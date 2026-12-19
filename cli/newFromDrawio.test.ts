@@ -495,6 +495,7 @@ describe('superglass new --from-drawio: a page that keeps a Sankey as Mermaid te
       'The Sankey table of page 2 was not used: it would take the file past 1,000 shapes or connectors.',
       'Left out: 1 picture, now a plain box.',
       'Left out: links and details of 1 shape.',
+      'To open every page as shapes and connectors instead, add --as-shapes.',
       'Nothing was made: --dry-run reads the file and writes nothing.',
     ])
     expect(await pagesOf(file, '--page', '2')).toEqual([{ number: 2, shapes: 1, connectors: 0, tableNotUsed: true }])
@@ -632,7 +633,7 @@ describe('superglass new --help: the draw.io file among what a diagram is made f
     expect(help.split('\n').slice(0, 3)).toEqual([
       expect.stringContaining(' new <name> [--from-ops <file|->]') as string,
       expect.stringContaining(' new [<name>] --from-open-factory <folder> [--dry-run]') as string,
-      `       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--dry-run] [options]`,
+      `       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--as-shapes|--as-sankey] [--dry-run] [options]`,
     ])
     expect(help).toContain(
       [
@@ -653,5 +654,97 @@ describe('superglass new --help: the draw.io file among what a diagram is made f
     const file = await fileOf(TWO)
     expect((await refused(file, ['new', 'One', 'Two', '--from-drawio', 'plan.drawio']))[0]).toBe(EXIT.usage)
     expect((await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dry-run'])).exit).toBe(EXIT.ok)
+  })
+})
+
+describe('superglass new --from-drawio: a page that is drawn as a Sankey with wide connectors, and --as-shapes', () => {
+  /** A quarry whose mill takes 50 and gives 30 and 20, drawn with thick lines that have no head. */
+  const thick = (width: number): string => `strokeWidth=${width};endArrow=none`
+  const WORKS = drawn(box('a', 'Quarry', 0, 0), box('b', 'Mill', 240, 0), box('c', 'Yard', 480, 0), box('d', 'Tip', 480, 120), arrow('e1', 'a', 'b', thick(50)), arrow('e2', 'b', 'c', thick(30)), arrow('e3', 'b', 'd', thick(20)))
+  const READ = 'Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.'
+  const NOTHING_MADE = 'Nothing was made: --dry-run reads the file and writes nothing.'
+  const looked = async (file: string, ...more: string[]): Promise<string[]> => (await reading(file, ['new', '--dry-run', ...more])).out.split('\n')
+
+  it('without the flag --dry-run says that the page would open as a Sankey, and how to open every page as shapes', async () => {
+    const file = await fileOf(WORKS)
+    const said = [READ, 'Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.', 'To open every page as shapes and connectors instead, add --as-shapes.', NOTHING_MADE]
+    expect(await looked(file, '--from-drawio', 'plan.drawio')).toEqual(said)
+    expect(await looked(file, '--from', 'plan.drawio')).toEqual(said)
+  })
+
+  it('with the flag the page opens as shapes and connectors, the answer says that it is drawn as a Sankey, and --json marks it', async () => {
+    const file = await fileOf(WORKS)
+    const said = [READ, 'Page 1 is drawn as a Sankey: it was opened as shapes and connectors, as asked.', NOTHING_MADE]
+    expect(await looked(file, '--from-drawio', 'plan.drawio', '--as-shapes')).toEqual(said)
+    expect(await looked(file, '--from', 'plan.drawio', '--as-shapes')).toEqual(said)
+    const json = JSON.parse((await looked(file, '--from-drawio', 'plan.drawio', '--as-shapes', '--json')).join('\n')) as { pages: unknown }
+    expect(json.pages).toEqual([{ shapes: 4, connectors: 3, asShapes: true }])
+  })
+
+  it('a page that is drawn as no Sankey reads the same with the flag and without it', async () => {
+    const file = await fileOf(TWO)
+    expect(await looked(file, '--from-drawio', 'plan.drawio', '--as-shapes')).toEqual(await looked(file, '--from-drawio', 'plan.drawio'))
+  })
+
+  it('the flag goes with a file that is read, and with --from only where that file is a draw.io file (exit 2)', async () => {
+    const file = await fileOf(WORKS)
+    expect(await refused(file, ['new', 'Plan', '--as-shapes'])).toEqual([EXIT.usage, usage('--as-shapes goes with --from-drawio <file> or --from <file>.')])
+    const flows = await fileOf('sankey-beta\nOrchard,Press,120\nOrchard,Market,45\n', 'flows.mmd')
+    const [exit, err] = await refused(flows, ['new', '--from', 'flows.mmd', '--as-shapes'])
+    expect([exit, err.split('\n')[0]]).toEqual([EXIT.usage, sentence('--as-shapes goes with a draw.io file: this file is none.')])
+  })
+})
+
+describe('superglass new --from-drawio: a page whose wide connectors are turned down as a Sankey, and --as-sankey', () => {
+  /** A year of a farm drawn with thick lines that have no head: it ends where it began. */
+  const thick = (width: number): string => `strokeWidth=${width};endArrow=none`
+  const YEAR = drawn(box('a', 'Sow', 0, 0), box('b', 'Reap', 240, 0), box('c', 'Store', 480, 0), arrow('e1', 'a', 'b', thick(10)), arrow('e2', 'b', 'c', thick(10)), arrow('e3', 'c', 'a', thick(9)))
+  const READ = 'Read “plan.drawio”: 1 page, 3 shapes, 3 connectors.'
+  const NOTHING_MADE = 'Nothing was made: --dry-run reads the file and writes nothing.'
+  const looked = async (file: string, ...more: string[]): Promise<string[]> => (await reading(file, ['new', '--dry-run', ...more])).out.split('\n')
+
+  it('without the flag --dry-run says why the page opens as shapes and connectors, and ends with how to ask for the Sankey', async () => {
+    const file = await fileOf(YEAR)
+    const said = [READ, 'Page 1 opened as shapes and connectors, not as a Sankey: its wide connectors lead round in a circle.', 'To open pages drawn with wide connectors as Sankeys instead, add --as-sankey.', NOTHING_MADE]
+    expect(await looked(file, '--from-drawio', 'plan.drawio')).toEqual(said)
+    expect(await looked(file, '--from', 'plan.drawio')).toEqual(said)
+    const json = JSON.parse((await looked(file, '--from-drawio', 'plan.drawio', '--json')).join('\n')) as { pages: unknown }
+    expect(json.pages).toEqual([{ shapes: 3, connectors: 3, turnedDown: 'ring', nearly: true }])
+  })
+
+  it('a page whose wide connectors are far from even at a shape says nothing of a Sankey, --json keeps the reason, and the flag still opens the Sankey', async () => {
+    // A trunk of routers with a switch hung on one: the router takes in 8 and gives out 13.
+    const file = await fileOf(drawn(...[box('a', 'Edge', 0, 0), box('b', 'Core', 240, 0), box('c', 'Hall', 480, 0), box('d', 'Switch', 240, 120), arrow('e1', 'a', 'b', thick(8)), arrow('e2', 'b', 'c', thick(8)), arrow('e3', 'b', 'd', thick(5))]))
+    expect(await looked(file, '--from-drawio', 'plan.drawio')).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', NOTHING_MADE])
+    const json = JSON.parse((await looked(file, '--from-drawio', 'plan.drawio', '--json')).join('\n')) as { pages: unknown }
+    expect(json.pages).toEqual([{ shapes: 4, connectors: 3, turnedDown: 'uneven' }])
+    expect((await looked(file, '--from-drawio', 'plan.drawio', '--as-sankey'))[1]).toBe('Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.')
+  })
+
+  it('with the flag the page opens as a Sankey, by either option that reads the file, and --json says its bands', async () => {
+    const file = await fileOf(YEAR)
+    const said = [READ, 'Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.', 'To open every page as shapes and connectors instead, add --as-shapes.', NOTHING_MADE]
+    expect(await looked(file, '--from-drawio', 'plan.drawio', '--as-sankey')).toEqual(said)
+    expect(await looked(file, '--from', 'plan.drawio', '--as-sankey')).toEqual(said)
+    const json = JSON.parse((await looked(file, '--from-drawio', 'plan.drawio', '--as-sankey', '--json')).join('\n')) as { pages: unknown }
+    expect(json.pages).toEqual([{ shapes: 3, connectors: 3, sankey: { bands: 3, barsMade: 0 } }])
+  })
+
+  it('a page with no wide connectors is no Sankey with the flag either, and the answer says so', async () => {
+    const file = await fileOf(drawn(box('a', 'Ask', 0, 0), box('b', 'Answer', 240, 0), arrow('e', 'a', 'b')))
+    const plain = await looked(file, '--from-drawio', 'plan.drawio')
+    const asked = await looked(file, '--from-drawio', 'plan.drawio', '--as-sankey')
+    expect(asked).toEqual([plain[0], 'Page 1 has no wide connectors that make a Sankey: it was opened as shapes and connectors.', ...plain.slice(1)])
+  })
+
+  it('the flag goes with a file that is read, with --from only where that file is a draw.io file, and never with --as-shapes (exit 2)', async () => {
+    const file = await fileOf(YEAR)
+    expect(await refused(file, ['new', 'Plan', '--as-sankey'])).toEqual([EXIT.usage, usage('--as-sankey goes with --from-drawio <file> or --from <file>.')])
+    const both = usage('--as-shapes and --as-sankey ask for two readings of one file: give one of them.')
+    expect(await refused(file, ['new', '--from-drawio', 'plan.drawio', '--as-sankey', '--as-shapes'])).toEqual([EXIT.usage, both])
+    expect(await refused(file, ['new', '--from', 'plan.drawio', '--as-shapes', '--as-sankey', '--dry-run'])).toEqual([EXIT.usage, both])
+    const flows = await fileOf('sankey-beta\nOrchard,Press,120\nOrchard,Market,45\n', 'flows.mmd')
+    const [exit, err] = await refused(flows, ['new', '--from', 'flows.mmd', '--as-sankey'])
+    expect([exit, err.split('\n')[0]]).toEqual([EXIT.usage, sentence('--as-sankey goes with a draw.io file: this file is none.')])
   })
 })

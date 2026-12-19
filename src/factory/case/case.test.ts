@@ -11,12 +11,13 @@ import type { ArchDocument, DiagramContent } from '../../model/types'
 import { after } from './after'
 import { before } from './before'
 import { changeWords } from './change'
-import { caseMissing, casePage, partsText } from './page'
+import { caseMissing, casePage, NO_TODAY, partsText } from './page'
 import type { CasePage, CaseRow } from './page'
 import { caseText } from './text'
 import { example, MADE, NORTHWIND, pageOf, ranOf } from './testkit'
 
 const SOFTWARE = 'ai-software-factory'
+const KEPT_ALIVE = 'The kept run stopped at its limit of 125,000 pieces of work and calls under way at once.'
 const REVIEW = 'review-bottleneck'
 const row = (page: CasePage, id: CaseRow['id']): CaseRow | undefined => page.rows.find((one) => one.id === id)
 
@@ -49,6 +50,23 @@ describe('today: the one reader (before.ts, rule 1)', () => {
     expect(today.numbers.costPerDone).toEqual({ value: kept.totals.costPerDone, source })
     expect(today.numbers.peopleTime).toEqual({ value: kept.totals.time.withPeople, source })
     expect(today.numbers.perDay).toEqual({ value: 3, source: { by: 'typed' } })
+  })
+
+  it('a kept run that ended too big gives no number: the typed numbers stand, and line 1 says how the kept run ended', () => {
+    const doc = example(SOFTWARE, NORTHWIND)
+    const kept = { ...summarize(ranOf(doc).run, 'Stopped early', '2026-11-20T10:00:00.000Z'), outgrew: 'alive' as const }
+    doc.factory = { ...factoryOf(doc), kept: [kept], today: { ...NORTHWIND, kept: kept.id } }
+    expect(before(doc)).toEqual({ ...before(example(SOFTWARE, NORTHWIND)), keptCut: 'alive' })
+    const page = pageOf(doc)
+    expect(page.lines[0]).toBe(`${pageOf(example(SOFTWARE, NORTHWIND)).lines[0]} ${KEPT_ALIVE}`)
+    expect(page.rows).toEqual(pageOf(example(SOFTWARE, NORTHWIND)).rows)
+  })
+
+  it('a kept run that ended too big, with no number typed: no page, as where no kept run is chosen, and why', () => {
+    const doc = example(SOFTWARE, NORTHWIND)
+    const kept = { ...summarize(ranOf(doc).run, 'Stopped early', '2026-11-20T10:00:00.000Z'), outgrew: 'alive' as const }
+    doc.factory = { ...factoryOf(doc), kept: [kept], today: { kept: kept.id } }
+    expect(caseMissing(doc)).toBe(`${NO_TODAY} ${KEPT_ALIVE}`)
   })
 
   it('a kept run that is no longer kept leaves the typed numbers', () => {

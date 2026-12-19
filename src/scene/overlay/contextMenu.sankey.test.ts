@@ -87,6 +87,7 @@ describe('the row “Sankey” in the menu of a bar', () => {
     look('sk1', { style: NEWER })
     expect(styles(picked(['Rent']))).toEqual([
       { label: RIBBONS, checked: false, disabled: false, description: undefined },
+      { label: STYLE_NAMES.paper, checked: false, disabled: false, description: undefined },
       { label: NEWER, checked: true, disabled: true, description: fromNewer(RIBBONS) },
     ])
     expect(fromNewer(RIBBONS)).toBe('From a newer version. Drawn as Ribbons.')
@@ -155,6 +156,7 @@ describe('the row “Sankey” where members of two Sankeys are picked', () => {
     const menu = picked(['Rent', 'Mill'])
     expect(styles(menu)).toEqual([
       { label: RIBBONS, checked: false, disabled: false, description: undefined },
+      { label: STYLE_NAMES.paper, checked: false, disabled: false, description: undefined },
       { label: NEWER, checked: false, disabled: true, description: fromNewer(RIBBONS) },
     ])
     expect(entry(menu, STEPS_ROW).checked).toBe(false)

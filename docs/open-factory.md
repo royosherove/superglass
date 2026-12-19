@@ -143,7 +143,9 @@ After you change a fact of a shape under "About it", the same command says which
 changed fact is one changed value in its file, and the rest of the file stays as it was read. A renamed worker,
 automation, runner, webhook, scorer or benchmark moves its folder or its file. A renamed stage or gate is its
 key in `factory.yaml`, and the name on the factory's card is the `name` there. A new name follows in the files
-that name the shape. What the folder does not take is listed under "Not written", with what to do. Here the
+that name the shape. What the folder does not take is listed under "Not written", with what to do. A factory
+folder has no place for the state of a shape or for the account id of an account zone: the first "Not written"
+line counts the shapes that say one, and both stay in the drawing. Here the
 model of the worker "reviewer" was changed, and the worker was renamed "checker":
 
 ```bash

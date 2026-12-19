@@ -19,6 +19,7 @@ import { useDoc } from '../store/docStore'
 import { noteSetAsideDownloaded } from './aside'
 import { barGoes, convert, useConverting } from './converting'
 import { showMade, showParsed } from './documents'
+import { keepOthers, otherReadings } from './drawioAsShapes'
 import { FILE_EXTENSION, fileNameFor } from './fileName'
 import { isNotADiagram, logRefusal, notify, notOpened, readerNotLoaded, reason, repairList } from './notify'
 import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
@@ -364,17 +365,26 @@ async function showDrawio(file: File): Promise<boolean | null> {
     }
     // The last report comes when the file is read: what is left is the stage's, which says nothing of how far it is.
     const progress: DrawioListener = ({ read, of, ...counts }) => bar.tell(read < of ? { label: convertingSays(file.name, counts), value: read / of } : { label: convertingSays(file.name, 'drawing'), value: null })
-    const read = await readDrawio(new Uint8Array(await file.arrayBuffer()), file.name, { progress })
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const read = await readDrawio(bytes, file.name, { progress })
     if (!('refused' in read)) {
       const { pages, inFile, notOpened } = read
-      showMade(
-        pages.map((page) => parseDocument(page.doc).doc),
-        (opened) => {
-          const shown = pages.slice(0, opened)
-          const leftOut = leftOutInAll(shown)
-          return { message: openedSays(file.name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut), tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info' }
-        },
+      const docs = pages.map((page) => parseDocument(page.doc).doc)
+      // Whether wide connectors are a flow is not in a file: a page that opened as a Sankey can be had as shapes, and one that was turned down as a Sankey, by the one command of the message.
+      const others = await otherReadings(
+        reader,
+        bytes,
+        file.name,
+        pages,
+        docs.map(({ id }) => id),
       )
+      showMade(docs, (opened) => {
+        const shown = pages.slice(0, opened)
+        const leftOut = leftOutInAll(shown)
+        const message = openedSays(file.name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut)
+        const action = keepOthers(others, docs.slice(0, opened).map(({ id }) => id))
+        return { message, tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info', ...(action !== undefined && { action }) }
+      })
       opened = true
       return true
     }

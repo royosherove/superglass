@@ -312,6 +312,15 @@ Examples
 }
 
 /**
+ * The text of a run with its first line in the words of the command line: where nothing in the drawing says how
+ * work runs, that line says how a load is asked for, and whoever typed the command asks with --part load.
+ */
+function headInFlags(text: string): string {
+  const [head, ...rest] = text.split('\n')
+  return [head.replaceAll('"part": "load"', '--part load'), ...rest].join('\n')
+}
+
+/**
  * A refusal of a run, in the words of the command line. The one reader of run requests names the fields of the
  * API ("whatIf", "compare": "asDrawn"), which is how a request over HTTP and a tool call are written; whoever
  * typed flags is told the flags (--what-if, --compare as-drawn).
@@ -423,7 +432,8 @@ Without a scenario: the diagram's first one, else the built-in "A working day". 
 first piece of work it sends, as the Build and Story views play it) and a load (everything it sends, as
 Simulate plays it): --part chooses; without it, the load when the scenario has one.
 
-Exits with 0, and with 4 when one of the scenario's checks ("expects") failed, so a script can stop on it.
+Exits with 0, and with 4 when one of the scenario's checks ("expects") failed or was not checked (the run
+ended too big, and the text says where it stopped), so a script can stop on it.
 Every drawing is run. Where nothing in the drawing says how work runs, no load is worked out unasked:
 without --part the scenario's first piece of work is run, --part load works the load out on the usual
 numbers of each kind of shape, and the first line says which.
@@ -560,8 +570,9 @@ Examples
       if (error instanceof FactoryRequestError || (error instanceof ServerError && error.status === 400)) throw new CliError(inFlags(error.message), EXIT.refused)
       throw error
     }
-    const failed = report.checks.some((check) => check.passed === false)
-    return { json: { ...identity(handle), ...report }, text: report.text.trimEnd(), exit: failed ? EXIT.refused : EXIT.ok }
+    // A check that was not judged is not passed: a script that stops on the checks stops on a run that ended too big too.
+    const failed = report.checks.some((check) => check.passed === false) || report.notChecked !== undefined
+    return { json: { ...identity(handle), ...report }, text: headInFlags(report.text.trimEnd()), exit: failed ? EXIT.refused : EXIT.ok }
   },
 }
 

@@ -11,3 +11,7 @@ export const wordsOf = (value: unknown): string => (typeof value === 'string' ? 
 
 /** Whether a rectangle or an arrow is drawn round: by the key of today, or by the key of older files. */
 export const isRound = (element: Element): boolean => (element.roundness !== null && element.roundness !== undefined) || element.strokeSharpness === 'round'
+
+/** Whether an element carries what a diagram does not keep of it: a link, or data of its own under `customData`. */
+export const carriesMore = (element: Element): boolean =>
+  (typeof element.link === 'string' && element.link !== '') || (isObject(element.customData) && Object.keys(element.customData).length > 0)

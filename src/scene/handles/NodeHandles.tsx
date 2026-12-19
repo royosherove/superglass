@@ -64,8 +64,8 @@ function resizeCursor(node: NodeItem, handle: ResizeHandle, at: Vec3): string {
  * own outline does not already do that), the rotate knob, and in the 3D view the height's handle, the lift arrow
  * and the gizmo.
  * A shape made of artwork has the four corner handles and no side ones: they scale it as a whole (Shift frees it).
- * A bar of a Sankey wears the handles that move it and no other: its Sankey lays its size, and it is neither
- * turned nor lifted (geometry/sankeyBar.ts).
+ * A bar of a Sankey wears the handles that move it and, in the 3D view, the handle of its height, and no other:
+ * its Sankey lays how long and how thick it is, and it is neither turned nor lifted (geometry/sankeyBar.ts).
  *
  * Pressing on the shape itself always moves it (crowding.ts): the handles thin out as it gets small on screen,
  * over the shape they grab only on what is drawn of them, and the 3D controls stand beside it, not on it.
@@ -147,7 +147,7 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
   const stand = gizmoStand(bounds)
   const gizmoAnchor = { x: stand.corner.x, y: top, z: stand.corner.z }
   const gizmoOffset = { x: stand.outset.x, y: 0, z: stand.outset.z }
-  const tall = vertical && !bar && kindHasBody(node.kind)
+  const tall = vertical && kindHasBody(node.kind)
   /**
    * On which side of the knob its angle stands under a resting pointer: clear of the height's capsule, which
    * stands beside the knob in the view 3D opens with (heightStand.ts `knobSaysSide`).

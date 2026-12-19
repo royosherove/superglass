@@ -9,7 +9,8 @@ import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
 import { followDecisions } from '../model/decisionsFollow'
-import { layCopies } from '../model/copy'
+import { layCopies, sankeysCopied } from '../model/copy'
+import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
@@ -36,6 +37,7 @@ import { themeDealt } from '../model/sankeyColours'
 import type { SankeyPatch } from '../model/sankey'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
+import { kindsSettled } from '../model/wentWithKind'
 import { asDrawn, sameInEveryValue, stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { StageGaps } from '../model/stageGaps'
 import { markStartView } from '../model/startView'
@@ -263,12 +265,13 @@ export interface DocState {
    * Inserts copies of a fragment with fresh ids. Edges whose ends are not both in the fragment are dropped.
    * `offset` shifts positions; `layerId` forces every node onto one layer (otherwise nodes keep their layer when
    * it still exists, else fall back to `fallbackLayerId`). A copy is a new thing: it comes in with the phase in
-   * hand.
+   * hand. Copied bars with the bands between them are a Sankey of their own: by the records that the fragment
+   * brings, and where it brings none by those of this drawing, whose shapes they then are.
    */
   insertFragment: (
     fragment: Fragment,
     opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID },
-  ) => { nodeIds: ID[]; edgeIds: ID[] }
+  ) => CopiesLaid
 
   /* saved views */
   saveView: (name: string, pose: CameraPose) => ID
@@ -733,11 +736,23 @@ function withShapesMoved(moved: Set<ID>, prev: ArchDocument, next: ArchDocument)
   return moved
 }
 
+/**
+ * The drawing with the copies that the open bracket laid, as they were first laid, where bands among them are a
+ * Sankey of their own (`insertFragment`); null where it laid none. The steps of a hand are read against it and
+ * not against the base of the bracket, which has no copy: copies that a drag takes away carry their Sankey, as
+ * bars that stood before the drag do (geometry/sankeySettle.ts).
+ */
+let startWithCopies: ArchDocument | null = null
+
+/** The drawing that the steps of a hand in the open bracket are read against: `base`, or the one with the copies of the bracket. */
+const handStart = (base: ArchDocument): ArchDocument => startWithCopies ?? base
+
 /** The bracket is closed, however it ended: what was said of it is said no longer. */
 function bracketClosed(): void {
   gestureBase = null
   previewOf = null
   movedByHand = null
+  startWithCopies = null
 }
 
 /**
@@ -832,7 +847,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     // let go (`commit`). Until then the record alone says where the bars stand that a hand moves, from the
     // drawing as it stood when the drag began: their bands and their words go with them.
     if (gestureBase && opts?.byHand) movedByHand = withShapesMoved(movedByHand ?? new Set(), prev, stepped)
-    const next = gestureBase ? (movedByHand ? withBarsInHand(gestureBase, stepped, movedByHand) : stepped) : withSankeysSettled(prev, stepped, opts?.byHand)
+    const next = gestureBase ? (movedByHand ? withBarsInHand(handStart(gestureBase), stepped, movedByHand) : stepped) : withSankeysSettled(prev, stepped, opts?.byHand)
     if (next === prev) return
     // A hand outside a bracket ends as a bracket does (`commit`): a step that leaves the drawing saying what it
     // said is no step, and one that amends the step before it back to where that one began takes it back.
@@ -870,7 +885,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     const base = gestureBase
     const held = get().doc
     // The drag is let go: the Sankeys follow what it left, once, from the drawing as it stood when the drag began.
-    const doc = base && base !== held ? withSankeysSettled(base, held, movedByHand ?? false) : held
+    const doc = base && base !== held ? withSankeysSettled(movedByHand ? handStart(base) : base, held, movedByHand ?? false) : held
     // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
     // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
     if (base && sameInEveryValue(base, doc)) return get().cancel()
@@ -1152,8 +1167,13 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       for (const id of turning) draft.nodes[id].style = shapeIntoLook(current(draft.nodes[id]), look).style
     }
     get().apply(turning.length > 0 ? inItsLook : become, { fromPhaseOn: true })
-    // Written inside the step of the change, so that one Undo takes both.
-    if (get().doc !== before) get().apply(shapesSettled(ids), { history: false })
+    // Written inside the step of the change, so that one Undo takes both. What only a kind has is asked of the
+    // shape of the file: one that a later phase alone draws as another kind is the kind that it was, and keeps it.
+    const settled = (draft: ArchDocument): void => {
+      shapesSettled(ids)(draft)
+      kindsSettled(ids)(draft)
+    }
+    if (get().doc !== before) get().apply(settled, { history: false })
   },
 
   removeNodes: (ids) => get().removeItems(ids, []),
@@ -1289,12 +1309,17 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   },
 
   insertFragment: (fragment, opts) => {
-    let created: { nodeIds: ID[]; edgeIds: ID[] } = { nodeIds: [], edgeIds: [] }
+    const none: CopiesLaid = { nodeIds: [], edgeIds: [], sankeyIds: [] }
+    let created = none
     const before = get().doc
+    // A fragment that brings no records is a copy of shapes of this drawing: the Sankeys of its bands are the drawing's.
+    const sankeyRecords = fragment.sankeyRecords ?? sankeysCopied(before, fragment.nodes, fragment.edges)
     get().apply((d) => {
-      created = layCopies(d as ArchDocument, d, fragment, { ...opts, inHand: get().phaseForNew, id: newId })
+      created = layCopies(d as ArchDocument, d, { ...fragment, sankeyRecords }, { ...opts, inHand: get().phaseForNew, id: newId })
     })
-    return get().doc === before ? { nodeIds: [], edgeIds: [] } : created
+    if (get().doc === before) return none
+    if (gestureBase && created.sankeyIds.length > 0) startWithCopies = get().doc
+    return created
   },
 
   /* ------------------------------------------------------- saved views */

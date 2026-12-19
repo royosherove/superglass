@@ -122,6 +122,7 @@ const WAYS: AgentWayTable['ways'] = {
   // The table of the clipboard is the person's; an agent sends its links.
   'sankey.add': { op: 'setSankey' },
   'sankey.style.ribbons': { op: 'setSankey' },
+  'sankey.style.paper': { op: 'setSankey' },
   'sankey.colours.drawing': { op: 'setSankey' },
   'sankey.colours.meaning': { op: 'setSankey' },
   'sankey.colours.one': { op: 'setSankey' },
@@ -415,6 +416,9 @@ const WAYS: AgentWayTable['ways'] = {
   'file.rename': { op: 'rename' },
   // The server saves what an agent changes at once. A file on the disk of the person is opened and written by their press: a file picker, a download.
   'file.open': { person: 'browser' },
+  // An agent asks for either reading where it reads the draw.io file: "asShapes" and "asSankey" of the tool.
+  'file.openAsShapes': { tool: 'create_diagram', chat: true },
+  'file.openAsSankey': { tool: 'create_diagram', chat: true },
   'file.openInTab': { person: 'browser' },
   'file.save': { person: 'browser' },
   'file.saveAs': { person: 'browser' },

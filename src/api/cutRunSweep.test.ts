@@ -3,7 +3,7 @@ import { simulate } from '../factory/engine'
 import type { SimulateOptions } from '../factory/engine'
 import { factoryDoc, scenario } from '../factory/engine/testkit'
 import type { ArchDocument, FactoryRun } from '../model/types'
-import { runAnswering, runScenario, withKeptRun } from './factory'
+import { asWanted, runAnswering, runScenario, withKeptRun } from './factory'
 import type { RunReport, RunRequest } from './factory'
 import { runScenarioInSlices } from './runInSlices'
 
@@ -81,7 +81,7 @@ function underBounds(doc: ArchDocument, asked: RunRequest, at: number, limits: N
   while (!step.done) {
     const run = simulate(step.value.graph, step.value.scenario, number++ === at ? { ...step.value.options, limits } : step.value.options)
     if (run.stopped === 'tooBig') cut.push(run)
-    step = asking.next(run)
+    step = asking.next(asWanted(step.value, run))
   }
   return { answer: step.value, cut }
 }
@@ -167,7 +167,7 @@ describe('a request of which one run meets a bound of its size', () => {
         const whole = runScenario(drawings[drawing], ASKED[asking], NOW)
         let runs = 0
         const asked = runAnswering(drawings[drawing], ASKED[asking], NOW)
-        for (let step = asked.next(); !step.done; step = asked.next(simulate(step.value.graph, step.value.scenario, step.value.options))) runs += 1
+        for (let step = asked.next(); !step.done; step = asked.next(asWanted(step.value, simulate(step.value.graph, step.value.scenario, step.value.options)))) runs += 1
         known.set(key, { whole, runs })
       }
       const { whole, runs } = known.get(key)!

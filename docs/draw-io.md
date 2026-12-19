@@ -11,9 +11,12 @@ each page. Your draw.io file is not changed.
 - **Drop**: drop the file on the drawing. Superglass converts it at once, and a progress bar shows the name of
   the file and how far the conversion is.
 - **Command line**: `superglass new --from-drawio plan.drawio`. Add `--dry-run` to look first: nothing is
-  made. [cli.md](cli.md) has the options.
+  made. Add `--as-shapes` to open every page as shapes and connectors, also a page that is drawn as a Sankey,
+  or `--as-sankey` to open as a Sankey also a page whose wide connectors do not add up as a flow.
+  [cli.md](cli.md) has the options.
 - **AI agent**: the MCP tool `create_diagram` takes `fromDrawio` with the `path` of a `.drawio`, `.dio` or
-  `.xml` file. [mcp.md](mcp.md) has the call.
+  `.xml` file, and `asShapes: true` to open every page as shapes and connectors, or `asSankey: true` to open
+  as a Sankey also a page whose wide connectors do not add up as a flow. [mcp.md](mcp.md) has the call.
 
 ## What you get
 
@@ -57,6 +60,31 @@ each page. Your draw.io file is not changed.
   but never fainter than one fifth. A filled connector gets the colour of its fill, or of its outline if the
   fill is black, white, grey or too dark to read. A connector that is not tied to a shape at both ends is left
   out.
+- A page that is drawn as a Sankey with wide connectors opens as a Sankey when the connectors have no
+  arrowheads, nothing else is drawn on the page, the connectors do not lead round in a circle, and every shape
+  with connectors coming in and going out gives out as much as it takes in, within 15 percent: each amount is
+  the width of its connector, and a connector that ends on nothing gets a bar there with its label. The shapes
+  are laid out anew as bars, and a label on a connector between two shapes is left out.
+- If you wanted such a page as it was drawn, press "Open as shapes instead" in the message: the page opens as
+  shapes and connectors in a new tab beside the Sankey. Where the strip of tabs is full the new tab takes the
+  place of the Sankey, and File, Reopen previous diagram brings the Sankey back. A connector of the Sankey
+  that ends on no shape is left out of the shapes, and the message says how many were. On the command line,
+  `--as-shapes` opens every page as shapes and connectors, and so does `asShapes: true` in `create_diagram`.
+- A page of wide connectors with no arrowheads and nothing else on it opens as shapes and connectors where
+  the connectors lead round in a circle, where a shape gives out more or less than it takes in, or where no
+  shape both takes in and gives out.
+- Where such a page is nearly a Sankey, the message says why it did not open as one and offers it. That is a
+  page whose connectors lead round in a circle while every shape is even, or a page where at every shape
+  what comes in and what goes out differ by no more than 24 percent of the larger of the two. Press "Open as
+  a Sankey instead" in the message to open the page as a Sankey in a new tab; a connector that leads back is
+  then drawn as a band that goes back. Where the strip of tabs is full the Sankey takes the place of the
+  shapes, and File, Reopen previous diagram brings them back. A page that is further from a Sankey, such as
+  a network map of thick lines, opens with no word about a Sankey.
+- On the command line `--as-sankey` opens any page of such wide connectors as a Sankey, and so does
+  `asSankey: true` in `create_diagram`. The answer about a page that is nearly a Sankey ends with how to ask.
+  A page without such wide connectors is never a Sankey, and the two choices do not go together.
+- Either button is offered for the draw.io file that was opened last, while the tab of its page stands open
+  and until the browser page is reloaded. After that, open the file again.
 - A shape that is turned by 90, 180 or 270 degrees opens turned the same way. A turn by any other angle is left
   out, and free text and the shapes of cloud services are not turned.
 - Three exceptions for colours: a colour that Superglass cannot read is replaced by its own; a black, white or

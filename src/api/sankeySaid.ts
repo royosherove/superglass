@@ -276,6 +276,13 @@ export const SANKEY_NOT_MADE = 'no Sankey can be made of these links.'
 /** Beside `sankey` an operation sent nothing to lay. */
 export const NOTHING_TO_LAY = 'beside "sankey" send "links", or what changes the Sankey: "unit", "style", "theme", "fall", "at", "size", "columns", "hand" or "order".'
 
+/** Links sent of a Sankey of which bars are locked (`bars`: their ids as the answer lists them, `first` the first of `count`): none is laid, and the sentence names the operation that unlocks a bar. */
+export function lockedBarsTakeNoLinks(sankey: ID, bars: string, first: ID, count: number): string {
+  const unlock = `{ "op": "updateShape", "shape": ${JSON.stringify(first)}, "locked": false }`
+  const has = count === 1 ? `a locked bar (${bars})` : `${count.toLocaleString('en')} locked bars (${bars})`
+  return `the Sankey ${sankey} has ${has}: no link is laid onto it and nothing is changed. ${count === 1 ? `Unlock it first with ${unlock}.` : `Unlock each first, as ${unlock} unlocks the first.`}`
+}
+
 /** `id` beside `sankey`: an id is given to a new Sankey alone. */
 export const keepsItsId = (sankey: ID): string => `"id" names a new Sankey, and the Sankey ${sankey} keeps its id: leave "id" out, or leave "sankey" out to make a new one.`
 

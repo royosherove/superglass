@@ -140,6 +140,18 @@ describe('the word of a sticky note, set by an operation', () => {
     expect(serializeDocument(doc)).toBe(kept)
   })
 
+  it('a document that is turned into a shape that is no sticky note does not keep the word, the answer says so, and turned back it is a plain note', () => {
+    for (const turn of [{ kind: 'box' }, { concept: 'secret' }]) {
+      const turned = applyOps(withDocumentNote(), [{ op: 'updateShape', shape: 'note', ...turn }])
+      expect('labelAs' in turned.doc.nodes.note).toBe(false)
+      expect(turned.warnings.filter((line) => line.includes('not kept'))).toEqual(['ops[0] (updateShape): "labelAs" of "# Plan - first - second A **bold** word." (note) is not kept: only a sticky note has one.'])
+      const back = applyOps(turned.doc, [{ op: 'updateShape', shape: 'note', kind: 'note', concept: null }])
+      expect('labelAs' in back.doc.nodes.note).toBe(false)
+    }
+    const stays = applyOps(withDocumentNote(), [{ op: 'updateShape', shape: 'note', size: { width: 300 } }])
+    expect([stays.doc.nodes.note.labelAs, stays.warnings]).toEqual(['markdown', []])
+  })
+
   it('null is nothing to a shape that is no sticky note, as a tool sends it for what it does not change', () => {
     const doc = start()
     const sent = applyOps(doc, [

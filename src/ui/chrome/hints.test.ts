@@ -238,6 +238,17 @@ describe('contextHint', () => {
     expect(idle).toContain('Hold Alt while dragging to move the zone alone')
   })
 
+  it('says while the dot of a picked band of a Sankey is dragged what the drag does and the way back, and where the band has stopped the words of its plate, in both views and both keyboards alike', () => {
+    const said = contextHint(ctx({ gesture: 'resize', bandBow: { held: null }, selection: { nodes: 0, edges: 1 } }))
+    expect(said).toBe('Drag to bend the band. Esc puts it back.')
+    expect(contextHint(ctx({ gesture: 'resize', viewMode: '3d', bandBow: { held: null }, keys: keyNames(false), selection: { nodes: 0, edges: 1 } }))).toBe(said)
+    const held = contextHint(ctx({ gesture: 'resize', bandBow: { held: 'Bend -40,000, as far as it goes: more room between the bars gives more' }, selection: { nodes: 0, edges: 1 } }))
+    expect(held).toBe('Bend -40,000, as far as it goes: more room between the bars gives more. Esc puts it back.')
+    expect(held.length).toBeLessThanOrEqual(120)
+    // A resize with no such dot in hand says what it said.
+    expect(contextHint(ctx({ gesture: 'resize', bandBow: null, selection: { nodes: 1, edges: 0 } }))).toBe(contextHint(ctx({ gesture: 'resize', selection: { nodes: 1, edges: 0 } })))
+  })
+
   it('says while a square of a picked loop is dragged which way is thinner and which rounder, in both keyboards alike and in 120 letters at the most', () => {
     const said = contextHint(ctx({ gesture: 'resize', loopWidth: true, selection: { nodes: 0, edges: 0 } }))
     expect(said).toBe('Drag towards the middle for a thinner loop, away from it for a rounder one. Esc cancels.')

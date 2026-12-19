@@ -96,14 +96,14 @@ beforeEach(() => {
 })
 
 describe('create_diagram with "fromFile": what the tool says of the key', () => {
-  it('lists the key as an optional object with "path" alone, described by its constant, and its line stands before the line of "fromDrawio"', async () => {
+  it('lists the key as an optional object with "path" and, for shapes, "asShapes", described by its constant, and its line stands before the line of "fromDrawio"', async () => {
     const { tools } = await client.listTools()
     const tool = tools.find((one) => one.name === 'create_diagram')
     const schema = tool?.inputSchema as { required: string[]; properties: Record<string, { type: string; description: string; required: string[]; additionalProperties: boolean; properties: Record<string, unknown> }> }
     expect(schema.required).toEqual(['name'])
     const key = schema.properties.fromFile
     expect(key).toMatchObject({ type: 'object', description: FROM_FILE.key, required: ['path'], additionalProperties: false, properties: { path: { type: 'string', minLength: 1, maxLength: 4000 } } })
-    expect(Object.keys(key.properties)).toEqual(['path'])
+    expect(Object.keys(key.properties)).toEqual(['path', 'asShapes', 'asSankey'])
     expect(tool?.description?.split('\n').slice(-2)).toEqual([FROM_FILE.tool, FROM_DRAWIO.tool])
   })
 
@@ -216,6 +216,20 @@ describe('"fromFile": a format that is read by a reader of the list, and a file 
       '“plan.chart” was not changed.',
     ])
     expect(made.pages.map((one) => [one.number, Object.values(one.doc.nodes).map((node) => node.label)])).toEqual([[1, ['Alpha', 'Beta']]])
+  })
+
+  it('"asShapes" goes with a draw.io file: it opens a page that is drawn as a Sankey as shapes, and a file of another format is refused in one sentence', async () => {
+    const thick = (width: number): string => `strokeWidth=${width};endArrow=none`
+    const works = drawn(box('a', 'Quarry', 0, 0), box('b', 'Mill', 240, 0), box('c', 'Yard', 480, 0), box('d', 'Tip', 480, 120), arrow('e1', 'a', 'b', thick(50)), arrow('e2', 'b', 'c', thick(30)), arrow('e3', 'b', 'd', thick(20)))
+    const file = await written('works.drawio', works)
+    expect((await fileSource(dir, file, dir, OWN)).lines[1]).toBe('Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.')
+    expect((await fileSource(dir, file, dir, OWN, { asShapes: true })).lines[1]).toBe('Page 1 is drawn as a Sankey: it was opened as shapes and connectors, as asked.')
+    const refused = await fileSource(dir, await written('plain.chart', chartOf('box Alpha')), dir, OWN, { asShapes: true }).then(
+      () => 'made',
+      (error: Error) => error.message,
+    )
+    expect(refused).toBe('"asShapes" goes with a draw.io file: this file is none.')
+    await expect(fileSource(dir, await written('plain.chart', chartOf('box Alpha')), dir, OWN, { asSankey: true })).rejects.toThrow('"asSankey" goes with a draw.io file: this file is none.')
   })
 
   it('the head wins over the ending: a chart named .drawio is read as a chart, a draw.io file named .chart as a draw.io file', async () => {

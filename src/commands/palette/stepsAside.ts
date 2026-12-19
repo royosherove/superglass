@@ -1695,7 +1695,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that makes a Sankey of a table that was pasted as text has a title that begins with "Make a": it led "make a" in Basic, where the row that creates a diagram inside leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and there it stands under the command that adds one.',
   },
   {
-    commands: ['sankey.style.ribbons', 'sankey.colours.drawing', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.steps'],
+    commands: ['sankey.style.ribbons', 'sankey.style.paper', 'sankey.colours.drawing', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.steps'],
     words: ['sankey', 'sankeys'],
     alsoWhileItCannotRun: true,
     why: 'The commands that change a picked Sankey have titles that begin with "Sankey" and rest unless a bar or a band of one is picked. They stand behind until "sankey" is typed whole and, while they cannot run, behind whatever is typed: with nothing of a Sankey picked "sankey" leads with the command that adds one, as before they came, and "s3" with what it led with.',

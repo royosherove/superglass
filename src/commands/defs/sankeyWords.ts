@@ -6,6 +6,7 @@
 
 /** After a pasted table became a Sankey: how many of its rows it was made from, what was left out, and why. */
 export { madeFromRows } from '../../model/sankeyRowsSaid.ts'
+import { LINES_NAMED_AT_MOST, rowsEnd, WHY_LEFT_OUT } from '../../model/sankeyRowsSaid.ts'
 
 const counted = (count: number, one: string): string => `${count.toLocaleString('en')} ${count === 1 ? one : `${one}s`}`
 
@@ -125,16 +126,50 @@ export function shareSaid(part: number, whole: number): string | null {
   return percent >= 100 && part < whole ? 'over 99%' : `${Math.min(percent, 100)}%`
 }
 
+/** What a picked band says of its bend: the sentence of the bend that its connector says, and whether the band wears the dot that bends it and says no bend yet. */
+export interface BandBendSays {
+  bend?: string
+  dot?: boolean
+}
+
 /**
  * A picked band in the status line: `“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Enter changes
  * the amount.` The names come in their marks (null: a bar without a name), the amount as its writer writes it,
  * the share from `shareSaid` (null: no share is said), and `key` is the key that changes the amount, written
- * out; without one the last sentence is left out.
+ * out; without one that sentence is left out. After the amounts comes the bend of a band that says one
+ * (`bendOfBand`), and at the end of the line of a straight band that wears its dot, how it is bent.
  */
-export function pickedBand(from: string | null, to: string | null, amount: string, share: string | null, key: string | undefined): string {
+export function pickedBand(from: string | null, to: string | null, amount: string, share: string | null, key: string | undefined, { bend, dot }: BandBendSays = {}): string {
   const of = share === null ? '' : `, ${share} of what ${to ?? A_BAR.again} takes in`
-  return `${from ?? A_BAR.head} to ${to ?? A_BAR.inside}: ${amount}${of}.${key ? ` ${key} changes the amount.` : ''}`
+  return `${from ?? A_BAR.head} to ${to ?? A_BAR.inside}: ${amount}${of}.${bend ? ` ${bend}` : ''}${key ? ` ${key} changes the amount.` : ''}${dot ? ` ${BAND_BENDS_BY_ITS_DOT}` : ''}`
 }
+
+/** After the amounts of a picked band whose connector says a bend: `Bend 40.`; and where the picture does not show that bend, `Bend 40, not drawn now.` */
+export const bendOfBand = (bow: number, drawn: boolean): string => `${bendSaid(bow)}${drawn ? '' : ', not drawn now'}.`
+
+/** Said last of a picked straight band that wears the dot at its middle. */
+export const BAND_BENDS_BY_ITS_DOT = 'Drag its dot to bend it.'
+
+/** What the plate beside the dot of a band says after its bend. */
+export type BendSays = 'pulled' | 'width' | 'file' | 'atRest'
+
+const BEND_ENDS: Record<BendSays, string> = {
+  pulled: '',
+  width: ', as far as it goes: more room between the bars gives more',
+  file: ', as far as it goes',
+  atRest: '. Double-click to straighten.',
+}
+
+/**
+ * The plate beside the dot at the middle of a picked band: `Bend 40` while the dot is pulled; held where the
+ * band would no longer keep its width, and at the largest bend that a file takes; and on a bent band under a
+ * pointer at rest, what two clicks do. The number is the bend as the file says it, in units of the page: one
+ * below nought is a bend toward the top of the page.
+ */
+export const bendSaid = (bow: number, says: BendSays = 'pulled'): string => `Bend ${bow.toLocaleString('en')}${BEND_ENDS[says]}`
+
+/** The plate while the dot of a band is pulled back to where the band is straight. */
+export const BAND_STRAIGHT = 'Straight'
 
 /**
  * A picked bar in the status line: `“Budget”: takes in $100, sends on $80. $20 goes no further.` A first bar
@@ -196,3 +231,64 @@ export function pickedSankey(bars: number, bands: number, inAll: string, thin: n
   const thinner = thin === 0 ? '' : ` ${thin === 1 ? '1 band is' : `${counted(thin, 'band')} are`} thinner than a line.`
   return `${SANKEY}: ${counted(bars, 'bar')}, ${counted(bands, 'band')}, ${inAll} in all.${thinner}`
 }
+
+/** A line of a table that does not read, and why: what the reader of a table says of it. */
+interface LineUnread {
+  line: number
+  fault: keyof typeof WHY_LEFT_OUT
+}
+
+/**
+ * After a table was pasted while everything picked lay in one Sankey: `Changed 3 amounts and added 2 bands
+ * and 1 bar.`, what of the three happened (`bars`: the new bars that the new bands brought), or that the
+ * Sankey holds the amounts already; then how the sentence of a
+ * pasted table ends (`rowsEnd`: the text outside the table, the lines that were left out). Where the drawing
+ * holds `several` Sankeys the sentence of a change says which: `Changed 3 amounts in the picked Sankey.`
+ */
+export function laidOntoSankey(changed: number, added: number, bars: number, several: boolean, leftOut: readonly LineUnread[] = [], outside = false): string {
+  const news = [...(added > 0 ? [counted(added, 'band')] : []), ...(bars > 0 ? [counted(bars, 'bar')] : [])].join(' and ')
+  const did = [...(changed > 0 ? [`changed ${counted(changed, 'amount')}`] : []), ...(news === '' ? [] : [`added ${news}`])].join(' and ')
+  const said = did === '' ? 'This Sankey holds these amounts already, so nothing was changed' : `${did[0].toUpperCase()}${did.slice(1)}${several ? ' in the picked Sankey' : ''}`
+  return `${said}${rowsEnd(leftOut, outside)}`
+}
+
+/**
+ * A table pasted onto a picked Sankey of which lines do not read: the lines by their numbers and why, each
+ * reason once; past `LINES_NAMED_AT_MOST`, how many and the first. Nothing of the table was laid.
+ */
+export function tableUnread(lines: readonly LineUnread[]): string {
+  const numbers = lines.map((row) => row.line)
+  const whys = [...new Set(lines.map((row) => WHY_LEFT_OUT[row.fault]))].join(', ')
+  const which =
+    numbers.length === 1
+      ? `Line ${numbers[0]} does not read: ${whys}.`
+      : numbers.length > LINES_NAMED_AT_MOST
+        ? `${counted(numbers.length, 'line')} do not read (${whys}), the first is line ${numbers[0]}.`
+        : `Lines ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]} do not read: ${whys}.`
+  return `${which} Nothing of the Sankey was changed.`
+}
+
+/** A table pasted onto a picked Sankey that would then hold more bands than a Sankey keeps. */
+export const tooManyBands = (most: number): string => `With these rows the Sankey would hold more than ${most.toLocaleString('en')} bands, the most it can, so nothing was changed.`
+
+/**
+ * Copied bars pasted or duplicated where the drawing holds as many Sankeys as it can, in the diagram in hand or
+ * `inAll` its diagrams: the copies are shapes with plain connectors. Where some of the copied Sankeys found room,
+ * `found` says so in the words of the model (`someFoundRoom`).
+ */
+export const copiedBandsPlain = (most: number, inAll = false, found?: string): string => `This drawing holds ${most.toLocaleString('en')} Sankeys${inAll ? ' in all' : ''}, the most it can${found ? `: ${found}` : ', so the copied bands are plain connectors'}.`
+
+/** Copied bands of one Sankey past the most that a Sankey keeps: so many came as plain connectors. */
+export const copiedBandsPast = (most: number, past: number): string => `A Sankey holds ${most.toLocaleString('en')} bands at the most, so ${past === 1 ? '1 more copied band is a plain connector' : `${past.toLocaleString('en')} more copied bands are plain connectors`}.`
+
+/** A pasted copy with a connector that names a Sankey which the copy does not hold whole. */
+export const COPIED_SANKEY_UNREAD = 'A Sankey of the copy does not read, so its bands are plain connectors.'
+
+/** A table for a Sankey of which bars are locked: nothing of it is laid. `toDo` says what the person was about to do: a pasted table, or the one typed into the sheet of the Sankey (`APPLY_THIS_TABLE`). */
+export const lockedBarsKeep = (locked: number, toDo = 'paste a table onto it'): string => `${locked === 1 ? 'This Sankey has a locked bar. Unlock it' : `This Sankey has ${locked.toLocaleString('en')} locked bars. Unlock them`} to ${toDo}.`
+
+/** What Apply of the sheet of a Sankey was about to do, for `lockedBarsKeep`. */
+export const APPLY_THIS_TABLE = 'apply this table'
+
+/** A paste while presenting, of whatever the clipboard holds: nothing of it is laid. */
+export const NOT_WHILE_PRESENTING = 'Nothing is pasted while presenting.'

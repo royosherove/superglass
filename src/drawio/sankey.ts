@@ -6,9 +6,10 @@ import type { Shape } from './shapes'
 /**
  * WHETHER A PAGE OF A draw.io FILE IS A SANKEY. One of two marks says so. The table: a cell carries the Mermaid
  * text of a Sankey, and then its rows are the diagram and nothing is guessed. The bands: enough of the connectors
- * of the page are wide, of more than one width, and enough of those have no arrowhead; that is sure where at some
- * shape as much comes in as goes out, and only a guess where at none. Nothing is written here: the answer is for
- * whoever opens the page.
+ * of the page are wide, of more than one width, and enough of those have no arrowhead; that is sure where as much
+ * comes in as goes out at every shape that something flows through, and only a guess where at one it does not or
+ * where there is no such shape. Nothing is written here: the answer is for whoever opens the page, and `flowOf`
+ * says whether the bands are a flow, and whether one that opens as a Sankey or only for whoever asks for one.
  */
 
 /** A connector that is a band of a Sankey: where it comes from, where it goes, and its width, which is its amount as drawn. */
@@ -81,6 +82,9 @@ const NEAR = 8
 /** The share of the larger of two amounts that they may differ by and still be equal: a drawing is made by hand. */
 const EQUAL_WITHIN = 0.15
 
+/** The share that they may differ by at every shape of a page that is turned down as uneven and is still nearly a Sankey: a drawing of thick lines that is no flow differs by more at some shape. */
+const NEARLY_WITHIN = 0.24
+
 /**
  * The most looks of a free end at a shape that one page is given: what the largest page that the reader keeps can
  * ask, each of its connectors a band with two free ends. A page that asks more is no Sankey here, and none of
@@ -141,11 +145,17 @@ function stood(end: End, shapes: readonly Shape[]): End {
 
 const freeEnds = (bands: readonly DrawnBand[]): number => bands.reduce((count, { source, target }) => count + ('at' in source ? 1 : 0) + ('at' in target ? 1 : 0), 0)
 
+/** Why bands that bear every other mark of a flow open as a Sankey only for whoever asks: a shape gives out more than it takes in, or less; no shape both takes in and gives out; the bands close a ring. */
+export type TurnedDown = 'uneven' | 'noThrough' | 'ring'
+
+/** What comes into a shape that takes in and gives out, and what goes out of it. */
+type Through = readonly [comes: number, goes: number]
+
 /**
- * At some shape what comes in equals what goes out, as near as a drawing by hand is. A band that stands on no
- * shape, or goes from a shape back to itself, says nothing of what flows through one.
+ * The amounts at each shape that takes in and gives out. A band that stands on no shape, or goes from a shape
+ * back to itself, says nothing of what flows through one.
  */
-function balanced(bands: readonly DrawnBand[]): boolean {
+function throughOf(bands: readonly DrawnBand[]): Through[] {
   const into = new Map<Shape, number>()
   const outOf = new Map<Shape, number>()
   for (const { source, target, width } of bands) {
@@ -155,12 +165,23 @@ function balanced(bands: readonly DrawnBand[]): boolean {
     if (from) outOf.set(from, (outOf.get(from) ?? 0) + width)
     if (to) into.set(to, (into.get(to) ?? 0) + width)
   }
+  const through: Through[] = []
   for (const [shape, comes] of into) {
     const goes = outOf.get(shape)
-    if (goes !== undefined && Math.abs(comes - goes) <= EQUAL_WITHIN * Math.max(comes, goes)) return true
+    if (goes !== undefined) through.push([comes, goes])
   }
-  return false
+  return through
 }
+
+/** At one of the shapes, what comes in and what goes out differ by more than this share of the larger. */
+const apart = (through: readonly Through[], share: number): boolean => through.some(([comes, goes]) => Math.abs(comes - goes) > share * Math.max(comes, goes))
+
+/**
+ * `'even'`: at every shape that takes in and gives out, what comes in equals what goes out, as near as a drawing
+ * by hand is, and there is such a shape. A drawing of thick lines that is no flow hangs a line of another width
+ * on a shape somewhere, and that shape then gives out more than it takes in, or less.
+ */
+const balanceOf = (through: readonly Through[]): 'even' | Exclude<TurnedDown, 'ring'> => (through.length === 0 ? 'noThrough' : apart(through, EQUAL_WITHIN) ? 'uneven' : 'even')
 
 /**
  * Tells a page as a Sankey or as none, from what was read of it: its connectors, its shapes, and the Mermaid texts
@@ -175,5 +196,83 @@ export function sankeyOf(connectors: Connectors, shapes: readonly Shape[], table
   const free = freeEnds(drawn.bands)
   if (free * shapes.length > MOST_LOOKS) return NO
   const bands = free === 0 ? drawn.bands : drawn.bands.map((band) => ({ ...band, source: stood(band.source, shapes), target: stood(band.target, shapes) }))
-  return { sankey: 'bands', bands, sure: balanced(bands) }
+  return { sankey: 'bands', bands, sure: balanceOf(throughOf(bands)) === 'even' }
+}
+
+/** The shape that an end stands on: none where it lies free. */
+const shapeAt = (end: End): Shape | undefined => ('shape' in end ? end.shape : undefined)
+
+/**
+ * A band says its amount and where it flows. Its width is said in the file and kept as said: one that is not
+ * said, is nought or no number, or is wider than a line is kept, is no amount. It has no head, since an arrow
+ * that was thickened is no band. And it stands on a shape at one end at the least and on another at the other:
+ * one with both ends free flows through nothing, and one that comes back to its shape carries nothing on.
+ */
+function flows({ connector, source, target }: DrawnBand): boolean {
+  const { lineWidth, lineCut, arrowStart, arrowEnd } = connector.cell.style
+  return lineWidth > 0 && !lineCut && arrowStart === 'none' && arrowEnd === 'none' && shapeAt(source) !== shapeAt(target)
+}
+
+/**
+ * Some of the bands close a ring: what flows round comes from nowhere and goes nowhere, and a Sankey has a first
+ * bar and a last. The shapes that no band comes into are taken first, then each shape whose bands in have all
+ * been taken; a band that is never taken lies on a ring or behind one. Each band is looked at once, and nothing
+ * calls itself, however long a chain is.
+ */
+function closesRing(bands: readonly DrawnBand[]): boolean {
+  const onward = new Map<Shape, Shape[]>()
+  const comesIn = new Map<Shape, number>()
+  let left = 0
+  for (const { source, target } of bands) {
+    const from = shapeAt(source)
+    const to = shapeAt(target)
+    if (!from || !to) continue
+    const next = onward.get(from)
+    if (next) next.push(to)
+    else onward.set(from, [to])
+    comesIn.set(to, (comesIn.get(to) ?? 0) + 1)
+    if (!comesIn.has(from)) comesIn.set(from, 0)
+    left++
+  }
+  const first: Shape[] = []
+  for (const [shape, count] of comesIn) if (count === 0) first.push(shape)
+  for (let shape = first.pop(); shape; shape = first.pop()) {
+    for (const to of onward.get(shape) ?? []) {
+      const still = (comesIn.get(to) ?? 0) - 1
+      comesIn.set(to, still)
+      if (still === 0) first.push(to)
+      left--
+    }
+  }
+  return left > 0
+}
+
+/**
+ * The bands of a page that are a flow. With `turnedDown` the page opens as any other unless a Sankey is asked for,
+ * and that is why. `nearly`: and it is nearly a Sankey, so whoever opens it is told why it is none and how to
+ * have it as one: its bands close a ring and are even, or its shapes are uneven by little (`NEARLY_WITHIN`).
+ */
+export interface Flow {
+  bands: DrawnBand[]
+  turnedDown?: TurnedDown
+  nearly?: true
+}
+
+/**
+ * THE BANDS OF A PAGE THAT CAN OPEN AS A SANKEY, or nothing where the page opens as any other whatever is asked.
+ * The marks of bands: the page is told by its bands; each of its connectors is a band, and each band `flows`; and
+ * each of its shapes is an end of a band, so that nothing of the page stands beside the flow. A wrong yes turns a
+ * drawing into something that it is not, so a page with those marks opens as a Sankey by itself only where it is
+ * sure and no bands close a ring: else it is turned down, for the first of the reasons that holds.
+ */
+export function flowOf(told: PageTold, { joined, free }: Connectors, shapes: readonly Shape[]): Flow | null {
+  if (told.sankey !== 'bands' || told.bands.length !== joined.length + free.length || !told.bands.every(flows)) return null
+  const stoodOn = new Set<Shape>()
+  for (const { source, target } of told.bands) for (const end of [source, target]) if ('shape' in end) stoodOn.add(end.shape)
+  if (!shapes.every((shape) => stoodOn.has(shape))) return null
+  const through = throughOf(told.bands)
+  const balance = balanceOf(through)
+  const turnedDown = balance !== 'even' ? balance : closesRing(told.bands) ? 'ring' : undefined
+  const nearly = turnedDown === 'ring' || (turnedDown === 'uneven' && !apart(through, NEARLY_WITHIN))
+  return { bands: told.bands, ...(turnedDown && { turnedDown }), ...(nearly && { nearly }) }
 }

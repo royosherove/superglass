@@ -1,4 +1,4 @@
-import { bandBetween, bandPieces, bandPoint, thinBandBow, type Band } from '../../geometry/sankeyBand'
+import { bandBetween, bandCuts, bandPoint, thinBandBow, type Band, type BandCourse } from '../../geometry/sankeyBand'
 import { sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { ArchDocument, ID, Vec2, Vec3 } from '../../model/types'
@@ -34,6 +34,8 @@ export interface ThinBand {
   to: Vec3
   /** The bend that its connector says, across the flow; none where it says none. */
   bow?: number
+  /** The course it runs where that is not one S. */
+  course?: BandCourse
 }
 
 /** The numbers of the mesh of the thin bands of one Sankey. */
@@ -109,6 +111,7 @@ function linesOf(laid: SankeyLaid, thin: readonly BandDrawn[]): readonly ThinBan
     const at = (end: Vec3, slot: Vec2, bar: ID): Vec3 => ({ ...end, z: end.z + moved(slot, filled(bar, slot), barAcross(bar)) })
     const line: ThinBand = { id: band.id, kind: band.width > 0 ? 'hairline' : 'nought', from: at(band.ends.from, place.from, bars.from), to: at(band.ends.to, place.to, bars.to) }
     if (bars.bow !== undefined) line.bow = bars.bow
+    if (band.course !== undefined) line.course = band.course
     return [line]
   })
 }
@@ -120,7 +123,7 @@ const drawn = new WeakMap<ThinBand, Band>()
 export function thinLine(line: ThinBand): Band {
   let band = drawn.get(line)
   if (!band) {
-    band = bandBetween(line.from, line.to, THICK, thinBandBow(line.from, line.to, line.bow))
+    band = bandBetween(line.from, line.to, THICK, thinBandBow(line.from, line.to, line.bow), line.course)
     drawn.set(line, band)
   }
   return band
@@ -133,11 +136,9 @@ export function thinCount(lines: readonly ThinBand[]): { hairlines: number; noug
 }
 
 /** The strips of a thin line, each as the shares of the way at which it is cut: one strip from end to end for a hairline, one short strip for each dot of a band of nought. */
-function stripsOf(kind: ThinBand['kind'], length: number): number[][] {
-  if (kind === 'hairline') {
-    const pieces = bandPieces(length)
-    return [Array.from({ length: pieces + 1 }, (_, cut) => cut / pieces)]
-  }
+function stripsOf(kind: ThinBand['kind'], band: Band): number[][] {
+  if (kind === 'hairline') return [bandCuts(band)]
+  const { length } = band.middle
   const dots = Math.max(1, Math.min(THIN_DOTS.most, Math.floor(length / (THIN_DOTS.long + THIN_DOTS.apart))))
   const between = length / dots
   return Array.from({ length: dots }, (_, dot) => {
@@ -152,7 +153,7 @@ export function thinArrays(lines: readonly ThinBand[]): ThinArrays {
   const corners: number[] = []
   for (const line of lines) {
     const band = thinLine(line)
-    for (const strip of stripsOf(line.kind, band.middle.length)) {
+    for (const strip of stripsOf(line.kind, band)) {
       strip.forEach((share, cut) => {
         const first = points.length / 3
         for (const across of [-1, 1]) {

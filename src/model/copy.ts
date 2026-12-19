@@ -2,15 +2,18 @@ import { keepExplanations } from './explanation'
 import { rectCenter, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { groupCopies } from './group'
+import { shapeIdsInAll, sankeysInAll } from './held'
 import { copyMarks, copyShape } from './phases'
+import { asPlainConnector, createSankey, framesNamed, freeSankeyId, readSankeys, SANKEY_LIMITS, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey } from './sankey'
 import { placeMoved, placesMoved } from './shapeDiffers'
-import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, Explanation, ID, NodeItem, Vec2 } from './types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, Explanation, ID, NodeItem, Sankey, Vec2 } from './types'
 import { WORLD } from './validate'
 
 /**
  * How copies of shapes are laid into a diagram: the one rule of a copy. Paste, Duplicate and every other copy
  * a person makes go through it by the store's `insertFragment`, and an agent's copy by the operation
- * `copyShapes` (src/api/ops.ts).
+ * `copyShapes` (src/api/ops.ts). Copied bars with the bands between them are a Sankey of their own through
+ * every one of them: no copy is a band of the Sankey of its original.
  */
 
 /** A self-contained set of nodes and the edges between them (clipboard / duplicate / templates). */
@@ -19,6 +22,33 @@ export interface Fragment {
   edges: EdgeItem[]
   /** The explanations that arrive with these items (a paste), by id: kept in the step that inserts the items that show them. */
   explanations?: Record<ID, Explanation>
+  /**
+   * The record of every Sankey that a connector of the fragment is a band of, by the id that the band names
+   * (`sankeysCopied`): its style, its colours, its unit and its frame. The copies are laid as a Sankey of their
+   * own under a new id. A connector that names a Sankey of which no record is here is copied as a plain connector.
+   */
+  sankeyRecords?: Record<ID, Sankey>
+}
+
+/** What `layCopies` laid. */
+export interface CopiesLaid {
+  /** The ids of the copied shapes, in the order of the fragment. */
+  nodeIds: ID[]
+  /** The ids of the copied connectors, in the order of the fragment. */
+  edgeIds: ID[]
+  /** The Sankeys that the copied bands are bands of, each made for them under an id of its own, in the order made. */
+  sankeyIds: ID[]
+  /** Which of the two holds as many Sankeys as it keeps, where copied bands came as plain connectors for it. */
+  full?: 'diagram' | 'document'
+  /** With `full`: how many Sankeys of the fragment found no room. `sankeyIds` says those that found it. */
+  sankeysLeft?: number
+  /** How many copied bands came as plain connectors because their Sankey holds as many bands as a Sankey keeps. */
+  bandsPast?: number
+}
+
+/** That only some copied Sankeys found room, in the words that end the sentence of what is full, for a person and for an agent alike. */
+export function someFoundRoom(made: number, left: number): string {
+  return `${made.toLocaleString('en')} of the ${(made + left).toLocaleString('en')} copied Sankeys found room, and the bands of the other${left === 1 ? '' : 's'} are plain connectors`
 }
 
 /** Where and how the copies of a fragment are laid. */
@@ -33,6 +63,8 @@ export interface CopyPlace {
   inHand: ID | null
   /** Makes the id of a new shape ('n') or connector ('e'), and the word of a new group ('u'). */
   id: (prefix: 'n' | 'e' | 'u') => ID
+  /** Makes the id of a new Sankey. Absent: the first of sk1, sk2 … that the diagram has free and that no shape of the document bears. */
+  sankeyId?: () => ID
 }
 
 /**
@@ -61,17 +93,94 @@ export function storeysLacking(active: number, top: number, lowest: number, high
   return { above, below }
 }
 
+const tableOf = <Item extends { id: ID }>(items: readonly Item[]): Record<ID, Item> => Object.fromEntries(items.map((item) => [item.id, item]))
+
+/** Of what a Sankey says by the ids of shapes, what it says of these (`asId`: under which id each is said); nothing where none is left. */
+function ofThese<T>(said: Record<ID, T> | undefined, asId: (shape: ID) => ID | undefined): Record<ID, T> | undefined {
+  const own = Object.entries(said ?? {}).flatMap(([shape, value]): Array<[ID, T]> => {
+    const id = asId(shape)
+    return id === undefined ? [] : [[id, value]]
+  })
+  return own.length > 0 ? Object.fromEntries(own) : undefined
+}
+
+/**
+ * The records to copy with shapes of a diagram (`Fragment.sankeyRecords`): one for each Sankey of the diagram
+ * that a copied connector is a band of. Where not every bar of a Sankey is copied, the frame is the room round
+ * the copied bars, and what the record says by the ids of bars it says of the copied bars alone.
+ */
+export function sankeysCopied(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>, nodes: readonly NodeItem[], edges: readonly EdgeItem[]): Record<ID, Sankey> | undefined {
+  const read = readSankeys(content)
+  const copied = new Map<ID, Set<ID>>()
+  for (const { id } of edges) {
+    const edge = Object.hasOwn(content.edges, id) ? content.edges[id] : undefined
+    if (!edge || !read.isBand(edge)) continue
+    copied.set(edge.sankey, (copied.get(edge.sankey) ?? new Set<ID>()).add(edge.source.nodeId).add(edge.target.nodeId))
+  }
+  if (copied.size === 0) return undefined
+  const frameOf = framesNamed({ nodes: tableOf(nodes), edges: tableOf(edges) })
+  const records = [...copied].map(([id, bars]): [ID, Sankey] => {
+    const { columns, hand, ...record } = structuredClone(read.sankeyOf(id)!)
+    const whole = read.barsOf(id).length === bars.size
+    const ofCopied = { columns: ofThese(columns, (bar) => (bars.has(bar) ? bar : undefined)), hand: ofThese(hand, (bar) => (bars.has(bar) ? bar : undefined)) }
+    return [id, { ...record, ...(!whole && frameOf(id)), ...(ofCopied.columns && { columns: ofCopied.columns }), ...(ofCopied.hand && { hand: ofCopied.hand }) }]
+  })
+  return Object.fromEntries(records)
+}
+
+/** A corner of a frame moved as the copies are, held to the furthest that a corner stands. */
+const cornerMoved = (at: number, by: number): number => Math.max(-SANKEY_LIMITS.at, Math.min(SANKEY_LIMITS.at, at + by))
+
+/**
+ * The copied connectors as they are laid, and the Sankeys that the bands among them are bands of. Each record
+ * that a copied connector names is made anew under an id of its own (`CopyPlace.sankeyId`), its
+ * frame moved as the copies are, and what it says by the ids of bars it says by the ids of their copies
+ * (`copyOf`). Where the diagram or the whole document holds as many Sankeys as it keeps (`full` says which),
+ * and for a Sankey of which the fragment brings no record, the copied bands are plain connectors. What comes
+ * of it is then held to the rules as a diagram of a file is (`sankeysMadeTrue`, asked of the copies alone:
+ * they share no shape with what stands): of too many bands of one Sankey the first are bands, and a band goes
+ * back only where it closes a ring among the copies.
+ */
+function bandsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragment, copies: readonly NodeItem[], edges: readonly EdgeItem[], copyOf: ReadonlyMap<ID, ID>, { offset = { x: 0, z: 0 }, sankeyId }: Pick<CopyPlace, 'offset' | 'sankeyId'>): { edges: readonly EdgeItem[]; sankeys: readonly Sankey[] } & Pick<CopiesLaid, 'full' | 'sankeysLeft' | 'bandsPast'> {
+  const named = new Set(edges.map((edge) => edge.sankey))
+  named.delete(undefined)
+  if (named.size === 0) return { edges, sankeys: [] }
+  const wanted = Object.entries(fragment.sankeyRecords ?? {}).filter(([id]) => named.has(id))
+  const room = { diagram: SANKEY_LIMITS.sankeys - sankeysHeld(into), document: SANKEY_LIMITS.sankeysOfDocument - sankeysInAll(doc) }
+  const full = wanted.length > room.diagram ? 'diagram' : wanted.length > room.document ? 'document' : undefined
+  let held = sankeysCarried(into)
+  let own: Pick<DiagramContent, 'sankeys'> = {}
+  const idOf = new Map<ID, ID>()
+  let borne: ReadonlySet<ID> | undefined
+  const freeId = (): ID => freeSankeyId(held, (id) => (borne ??= shapeIdsInAll(doc)).has(id))
+  for (const [id, { columns, hand, ...record }] of wanted.slice(0, Math.max(0, Math.min(room.diagram, room.document)))) {
+    const anew = { ...record, at: { x: cornerMoved(record.at.x, offset.x), z: cornerMoved(record.at.z, offset.z) }, columns: ofThese(columns, (bar) => copyOf.get(bar)), hand: ofThese(hand, (bar) => copyOf.get(bar)) }
+    // The id is free, so a record that is not made breaks a bound.
+    const made = createSankey(held, { ...anew, id: (sankeyId ?? freeId)() })
+    if (!made) continue
+    held = withSankey(held, made)
+    own = withSankey(own, made)
+    idOf.set(id, made.id)
+  }
+  const said = edges.map((edge) => {
+    if (edge.sankey === undefined) return edge
+    const sankey = idOf.get(edge.sankey)
+    return sankey === undefined ? asPlainConnector(edge) : { ...edge, sankey }
+  })
+  const made = sankeysMadeTrue({ nodes: tableOf(copies), edges: tableOf(said), ...own }, 0)
+  const bandsPast = [...idOf.values()].reduce((past, sankey) => past + Math.max(0, said.filter((edge) => edge.sankey === sankey).length - SANKEY_LIMITS.bands), 0)
+  return { edges: said.map((edge) => made.edges[edge.id]), sankeys: sankeysOf(made), ...(full && { full, sankeysLeft: wanted.length - idOf.size }), ...(bandsPast > 0 && { bandsPast }) }
+}
+
 /**
  * Lays copies of a fragment's shapes into `into`, a diagram of `doc`, in place, each under a new id, and copies
  * of its connectors between them: a connector whose two ends are not both in the fragment is left out. The
  * explanations that arrive with the fragment are kept in the same step. Copies that come together out of one
- * group are a group of their own, and no copy is in the group of its original (`groupCopies`).
- *
- * @returns the ids of the copies, in the order of the fragment
+ * group are a group of their own, and no copy is in the group of its original (`groupCopies`). Copied bars
+ * with the bands between them are a Sankey of their own, or Sankeys (`bandsOfCopies`).
  */
-export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragment, place: CopyPlace): { nodeIds: ID[]; edgeIds: ID[] } {
+export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragment, place: CopyPlace): CopiesLaid {
   const nodeIds: ID[] = []
-  const edgeIds: ID[] = []
   // With the items that show them: an explanation that nothing shows does not outlive a step.
   if (fragment.explanations) keepExplanations(doc, Object.values(fragment.explanations))
   const map = new Map<ID, ID>()
@@ -93,6 +202,7 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
     nodeIds.push(copy.id)
   }
   groupCopies(fragment.nodes, copies, () => place.id('u'))
+  const connectors: EdgeItem[] = []
   for (const source of fragment.edges) {
     const a = map.get(source.source.nodeId)
     const b = map.get(source.target.nodeId)
@@ -104,8 +214,10 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
     copy.target.nodeId = b
     const { offset } = place
     if (copy.waypoints && offset) copy.waypoints = copy.waypoints.map((p) => ({ x: p.x + offset.x, z: p.z + offset.z }))
-    into.edges[copy.id] = copy
-    edgeIds.push(copy.id)
+    connectors.push(copy)
   }
-  return { nodeIds, edgeIds }
+  const { edges, sankeys, ...plain } = bandsOfCopies(doc, into, fragment, copies, connectors, map, place)
+  for (const edge of edges) into.edges[edge.id] = edge
+  if (sankeys.length > 0) Object.assign(into, sankeys.reduce(withSankey, sankeysCarried(into)))
+  return { nodeIds, edgeIds: edges.map((edge) => edge.id), sankeyIds: sankeys.map((sankey) => sankey.id), ...plain }
 }

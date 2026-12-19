@@ -15,6 +15,8 @@ import {
   setAsideKind,
   startNewDocument,
 } from '../../persistence'
+import { canOpenOther, offersOtherReadings, openOther } from '../../persistence/drawioAsShapes'
+import type { MessageOpens } from '../../persistence/drawioAsShapes'
 import { inPractice } from '../../persistence/practice'
 import { CLEAR_KEEPS, clearRecentList, openRecentRow, RECENT_ROWS, recentRows, reopenPreviousFromWorkspace } from '../../persistence/recentList'
 import type { RecentRow } from '../../persistence/recentList'
@@ -22,7 +24,10 @@ import { openWorkspaceDiagram } from '../../remote'
 import { inNewTab } from '../../ui/docTabs/openTabs'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { forgetCommandMeta, splitDefs } from '../meta'
+import type { DrawioAsked } from '../../drawio'
 import type { CommandDef } from '../meta'
+import { getCommand, registerCommands, unregisterCommands } from '../registry'
 import { reasonOf } from './reasons'
 
 const EXPORTS: Array<{ format: ExportFormat; title: string; keywords: string; key?: string }> = [
@@ -175,7 +180,66 @@ function shapesSelected(): boolean {
   return useUI.getState().selection.nodeIds.length > 0
 }
 
+/** What tells the command of one other reading of a draw.io page from that of the other. */
+const OTHER_READINGS: Record<DrawioAsked, Pick<CommandDef, 'id' | 'title'> & { meta: { hint: string; unavailable: string } }> = {
+  shapes: {
+    id: 'file.openAsShapes',
+    title: 'Open as shapes instead',
+    meta: { hint: 'The draw.io page of this Sankey, as its shapes and connectors', unavailable: 'The diagram in front is not the Sankey of a draw.io page that can still be opened as shapes' },
+  },
+  sankey: {
+    id: 'file.openAsSankey',
+    title: 'Open as a Sankey instead',
+    meta: { hint: 'The draw.io page of this diagram, with its wide connectors as the bands of a Sankey', unavailable: 'The diagram in front is not a draw.io page with wide connectors that can still be opened as a Sankey' },
+  },
+}
+
+/**
+ * THE OTHER READING OF A draw.io PAGE, offered by the message about its file: the shapes of a page that opened as
+ * a Sankey, or the Sankey of a page whose wide connectors were turned down as one. The registry holds each
+ * command only while there is such a reading to open (src/persistence/drawioAsShapes.ts lays it and takes it
+ * away), so the list of commands shows it then and at no other time. `named`: the pages that a message names:
+ * the command then opens one of those, whatever is in front; with none, the diagram in front.
+ */
+const openOtherReading = (reading: DrawioAsked, named?: readonly string[]): CommandDef => ({
+  ...OTHER_READINGS[reading],
+  group: 'File',
+  // No word beside its title: "draw.io" and "sankey" lead to the commands that they led to before this one.
+  enabled: () => canOpenOther(reading, named),
+  // In a tab of its own beside the first reading, as File, Open lands a second diagram: neither reading is lost.
+  run: () => inNewTab(() => openOther(reading, named)),
+})
+
+function takeAway(id: string): void {
+  unregisterCommands([id])
+  forgetCommandMeta([id])
+}
+
+function layOtherReading(reading: DrawioAsked, offered: boolean): void {
+  const { id } = OTHER_READINGS[reading]
+  if (!offered) takeAway(id)
+  else if (!getCommand(id)) registerCommands(splitDefs([openOtherReading(reading)]))
+}
+
+/** The command of the message about the draw.io file that was opened last, and how many such commands were ever laid: each has an id of its own. */
+let ofMessage: string | null = null
+let messagesLaid = 0
+
+/**
+ * THE COMMAND OF ONE MESSAGE: it opens the other reading of the pages that the message names and of no other
+ * diagram, so the button beside a message acts on the file of that message whatever stands in front. It is in no
+ * list, and it is taken away when the next draw.io file is opened: the button of an older message then goes.
+ */
+function layOfMessage(opens: MessageOpens | null): string | undefined {
+  if (ofMessage !== null) takeAway(ofMessage)
+  ofMessage = opens && `${OTHER_READINGS[opens.reading].id}.ofMessage${++messagesLaid}`
+  if (opens === null || ofMessage === null) return undefined
+  registerCommands(splitDefs([{ ...openOtherReading(opens.reading, opens.pages), id: ofMessage, hidden: true }]))
+  return ofMessage
+}
+
 export function fileCommands(): CommandDef[] {
+  offersOtherReadings({ lay: layOtherReading, ofMessage: layOfMessage })
   return [
     {
       id: 'file.new',

@@ -248,6 +248,11 @@ export function barsOf(content: Held, sankey: ID): readonly NodeItem[] {
   return readSankeys(content).barsOf(sankey)
 }
 
+/** The bars of a Sankey of a diagram that are locked. A Sankey that has one takes no table: not a pasted one, not a typed one, not the links that an agent sends. */
+export function lockedBarsOf(content: Held, sankey: ID): readonly NodeItem[] {
+  return barsOf(content, sankey).filter((bar) => bar.locked)
+}
+
 /** Whether a connector of a diagram is a band of one of its Sankeys. */
 export function isBand(content: Held, edge: EdgeItem): edge is Band {
   return readSankeys(content).isBand(edge)
@@ -280,6 +285,14 @@ function formed(said: Sankey): Sankey | null {
   if (columns !== undefined) sankey.columns = columns
   if (hand !== undefined) sankey.hand = hand
   return isSankey(sankey) ? { ...sankey, at: { x: sankey.at.x, z: sankey.at.z } } : null
+}
+
+/** The id for a new Sankey of a diagram: the first of sk1, sk2 and so on under which the diagram holds no Sankey and that is not `taken`, as an id that a shape bears is. */
+export function freeSankeyId(content: Held, taken: (id: ID) => boolean = () => false): ID {
+  for (let number = 1; ; number++) {
+    const id = `sk${number}`
+    if (!Object.hasOwn(content.sankeys ?? {}, id) && !taken(id)) return id
+  }
 }
 
 /**

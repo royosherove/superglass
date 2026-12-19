@@ -33,12 +33,13 @@ export function opensInTabs(opener: typeof inTabs): void {
 /**
  * Puts the diagrams that were made of a file of another kind before the person: the first on the stage, and each
  * other in a tab of its own beside it for as long as a tab is free. `said` makes the words and their tone of how
- * many were opened. Such a diagram lives in no file, so it starts out with unsaved changes.
+ * many were opened, and names the one command that the message offers, where it offers one. Such a diagram lives
+ * in no file, so it starts out with unsaved changes.
  */
-export function showMade(docs: readonly ArchDocument[], said: (opened: number) => { message: string; tone: 'success' | 'info' }): void {
+export function showMade(docs: readonly ArchDocument[], said: (opened: number) => { message: string; tone: 'success' | 'info'; action?: string }): void {
   const kept = keptSaid(replaceDocument(docs[0], { unsaved: true }))
-  const { message, tone } = said(1 + inTabs(docs.slice(1)))
-  notify(`${message}${kept && ` ${kept}`}`, tone)
+  const { message, tone, action } = said(1 + inTabs(docs.slice(1)))
+  notify(`${message}${kept && ` ${kept}`}`, tone, action)
 }
 
 /**

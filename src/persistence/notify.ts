@@ -16,8 +16,9 @@ import { useKeeping } from './status'
 
 /** What this module tells the person, and the wording its messages share. */
 
-export function notify(message: string, tone: Toast['tone'] = 'info'): void {
-  useUI.getState().toast(message, tone)
+/** `action`: the id of the one command that the message offers. */
+export function notify(message: string, tone: Toast['tone'] = 'info', action?: string): void {
+  useUI.getState().toast(message, tone, action === undefined ? undefined : { action })
 }
 
 /** How much of the first repair a toast has room for. */

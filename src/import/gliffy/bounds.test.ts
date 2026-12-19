@@ -52,7 +52,8 @@ describe('the bounds of the reader of a Gliffy file', () => {
     const text = `{"contentType":"${MARK}","stage":{"objects":[{${proto}},{"id":1,"x":0,"y":0,"width":120,"height":60,"uid":"a.rectangle","graphic":{"type":"Shape","Shape":{}},${proto}}]}}`
     const { nodes, leftOut } = await opened(text)
     expect(nodes.map((node) => node.kind)).toEqual(['box'])
-    expect(leftOut).toEqual([{ kind: 'notRead', count: 1 }])
+    // The key itself is one that is none of Gliffy's, on both objects: counted, and nothing under it is read.
+    expect(leftOut).toEqual([{ kind: 'links', count: 2 }, { kind: 'notRead', count: 1 }])
     expect(({} as Drawn).polluted).toBeUndefined()
   })
 

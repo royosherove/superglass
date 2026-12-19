@@ -27,6 +27,8 @@ export interface ScoreInput {
   whatIf: WhatIf | null
   /** The run it is compared with: a record or a kept summary, and its name. */
   compared: (RunFacts & { name: string }) | null
+  /** Why a run that was chosen to compare with is set beside this one in no row: one of the two ended too big. The card says it in the place of what changed. */
+  apart?: string | null
   /** What is to fix (`useRun.advice`): the engine's problems fit as findings do, whatever the code. */
   problems: readonly (Omit<FactoryProblem, 'code'> & { code: string })[]
   /** The reader of `run`, when the caller has one: the card makes its own (`readRun`) when it is absent. */
@@ -444,7 +446,7 @@ export function scorecard(input: ScoreInput): Scorecard {
   }
 
   card.verdict = said
-  card.changed = compared ? whatChanged(run, compared, graph, { scenario, whatIf }) : null
+  card.changed = compared ? whatChanged(run, compared, graph, { scenario, whatIf }) : (input.apart ?? null)
   // With the reader: where a bottleneck limits what gets done, the things to try are for it (ai-factory-toc.md, T4.4).
   card.tries = thingsToTry(run, graph, { scenario, whatIf }, reader)
   if (errors > 0) card.offers = [{ label: 'Go to Build', action: 'build' }]

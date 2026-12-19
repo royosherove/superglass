@@ -47,10 +47,12 @@ const DAY = 86_400
 /** How many waiting places in a row a line is followed through before whoever serves it is found. */
 const SERVED_DEPTH = 8
 
-/** What a run came to: a record, or a kept summary. */
+/** What a run came to: a record, a kept summary, or what is kept of a record that was let go. */
 export interface RunFacts {
   totals: RunTotals
   stations: Record<StationId, StationTotals>
+  /** Of a record that was let go: the shape it fell behind at (`fellBehindIn`), which only the record could say. */
+  fellBehind?: StationId | null
 }
 
 /* ------------------------------------------------------------------- words */
@@ -413,15 +415,21 @@ function tooShortFor(run: FactoryRun): Seconds | null {
   return run.ended < TOO_SHORT * lead.typical ? lead.typical : null
 }
 
+/** The shape a record fell behind at; null where it kept up, and where it was too short to tell (its card said so). */
+export function fellBehindIn(run: FactoryRun): StationId | null {
+  return tooShortFor(run) === null ? fallsBehindAt(run, null) : null
+}
+
 /**
  * Whether the run something is compared with fell behind at a shape. A summary has no record, so what was
  * inside at its middle cannot be known: it goes by the first two conditions, by the shape most work came to
  * and did not leave, and then by what a summary can say of the third: over half of what started was still
- * open, or, where that shape has a limit, it was busy nearly all its hours. A record that was too short to tell
- * fell behind nowhere: its card said so.
+ * open, or, where that shape has a limit, it was busy nearly all its hours. A record says it itself, and so does
+ * what is kept of one that was let go.
  */
 function fellBehindAt(was: RunFacts, at: StationId): boolean {
-  if (isRecord(was)) return tooShortFor(was) === null && fallsBehindAt(was, null) === at
+  if (isRecord(was)) return fellBehindIn(was) === at
+  if (was.fellBehind !== undefined) return was.fellBehind === at
   const { totals, stations } = was
   if (!(totals.open > totals.started * THRESHOLDS.behindShare && totals.open > THRESHOLDS.behindMin)) return false
   const left = new Map<StationId, number>()

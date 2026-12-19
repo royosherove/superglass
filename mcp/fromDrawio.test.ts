@@ -85,7 +85,7 @@ afterAll(async () => {
 })
 
 describe('create_diagram with "fromDrawio": what the tool says of the key', () => {
-  it('lists the key as an optional object with "path" and, for one page, "page", described by its constant, and "name" is still the one required key', async () => {
+  it('lists the key as an optional object with "path", for one page "page" and for shapes "asShapes", described by its constant, and "name" is still the one required key', async () => {
     const { tools } = await client.listTools()
     const tool = tools.find((one) => one.name === 'create_diagram')
     const schema = tool?.inputSchema as { required: string[]; properties: Record<string, { type: string; description: string; required: string[]; additionalProperties: boolean; properties: Record<string, unknown> }> }
@@ -98,6 +98,8 @@ describe('create_diagram with "fromDrawio": what the tool says of the key', () =
     expect(key.properties).toEqual({
       path: { type: 'string', minLength: 1, maxLength: 4000 },
       page: { anyOf: [{ type: 'integer', minimum: 1, maximum: 999_999 }, { type: 'string', minLength: 1, maxLength: 200 }] },
+      asShapes: { type: 'boolean' },
+      asSankey: { type: 'boolean' },
     })
     expect(tool?.description?.split('\n').at(-1)).toBe(FROM_DRAWIO.tool)
     for (const ending of FROM_DRAWIO.endings) expect(FROM_DRAWIO.ending).toContain(ending)
@@ -432,5 +434,65 @@ describe('create_diagram with "fromDrawio": no answer and no refusal says a word
     says(await refusal({ name: 'Said', fromDrawio: { path: 'said/large.drawio' } }))
     await rm(path.join(dir, 'said', 'large.drawio'))
     says(await refusal({ name: 'Said', layers: ['Top'], fromDrawio: { path: 'said/damaged.drawio' } }))
+  })
+})
+
+describe('"fromDrawio" and "asShapes": a page that is drawn as a Sankey with wide connectors', () => {
+  /** A quarry whose mill takes 50 and gives 30 and 20, drawn with thick lines that have no head. */
+  const thick = (width: number): string => `strokeWidth=${width};endArrow=none`
+  const WORKS = drawn(box('a', 'Quarry', 0, 0), box('b', 'Mill', 240, 0), box('c', 'Yard', 480, 0), box('d', 'Tip', 480, 120), arrow('e1', 'a', 'b', thick(50)), arrow('e2', 'b', 'c', thick(30)), arrow('e3', 'b', 'd', thick(20)))
+  const READ = 'Read “works.drawio”: 1 page, 4 shapes, 3 connectors.'
+
+  it('opens as a Sankey where nothing is asked, and the answer says how to have every page as shapes', async () => {
+    await written('works.drawio', WORKS)
+    const { lines } = await drawioSource(dir, 'works.drawio', dir)
+    expect(lines.slice(0, 3)).toEqual([READ, 'Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.', 'To open every page as shapes and connectors instead, send "asShapes": true.'])
+  })
+
+  it('opens as shapes and connectors with "asShapes": true, through the tool, and the answer says that the page is drawn as a Sankey', async () => {
+    await written('works.drawio', WORKS)
+    const answer = await call('create_diagram', { name: 'Works as shapes', fromDrawio: { path: 'works.drawio', asShapes: true } })
+    expect(answer.isError ?? false, answer.text).toBe(false)
+    expect(answer.text).toContain(`${READ}\nPage 1 is drawn as a Sankey: it was opened as shapes and connectors, as asked.`)
+    expect(answer.text).not.toContain('Opened page 1 as a Sankey')
+    const { pages } = await drawioSource(dir, 'works.drawio', dir, { asShapes: true })
+    expect(pages.map(({ doc }) => [Object.keys(doc.nodes).length, Object.keys(doc.edges).length, Object.keys(doc.sankeys ?? {}).length])).toEqual([[4, 3, 0]])
+  })
+
+  it('says the choice in the words of the key', () => {
+    expect(FROM_DRAWIO.key).toContain('with "asShapes": true every page opens as shapes and connectors.')
+    expect(FROM_DRAWIO.key).toContain('with "asSankey": true it opens as a Sankey. Send one of the two.')
+  })
+
+  /** A year of a farm, which ends where it began. */
+  const YEAR = drawn(box('a', 'Sow', 0, 0), box('b', 'Reap', 240, 0), box('c', 'Store', 480, 0), arrow('e1', 'a', 'b', thick(10)), arrow('e2', 'b', 'c', thick(10)), arrow('e3', 'c', 'a', thick(9)))
+
+  it('opens a page whose wide connectors lead round in a circle as shapes, and the answer says why and ends with how to ask for the Sankey', async () => {
+    await written('year.drawio', YEAR)
+    const { lines } = await drawioSource(dir, 'year.drawio', dir)
+    expect(lines.slice(1, 3)).toEqual(['Page 1 opened as shapes and connectors, not as a Sankey: its wide connectors lead round in a circle.', 'To open pages drawn with wide connectors as Sankeys instead, send "asSankey": true.'])
+  })
+
+  it('says nothing of a Sankey of a page whose wide connectors are far from even at a shape, and opens it as one with "asSankey": true', async () => {
+    // A trunk of routers with a switch hung on one: the router takes in 8 and gives out 13.
+    await written('trunk.drawio', drawn(...[box('a', 'Edge', 0, 0), box('b', 'Core', 240, 0), box('c', 'Hall', 480, 0), box('d', 'Switch', 240, 120), arrow('e1', 'a', 'b', thick(8)), arrow('e2', 'b', 'c', thick(8)), arrow('e3', 'b', 'd', thick(5))]))
+    const { lines } = await drawioSource(dir, 'trunk.drawio', dir)
+    expect(lines.join(' ')).not.toContain('Sankey')
+    const asked = await drawioSource(dir, 'trunk.drawio', dir, { asSankey: true })
+    expect(asked.lines[1]).toBe('Opened page 1 as a Sankey: 3 bands. Its amounts are the widths as drawn, not figures from a table.')
+    expect(asked.pages.map(({ doc }) => Object.keys(doc.sankeys ?? {}).length)).toEqual([1])
+  })
+
+  it('opens that page as a Sankey with "asSankey": true, through the tool, and refuses both choices at once before the file is read', async () => {
+    await written('year.drawio', YEAR)
+    const answer = await call('create_diagram', { name: 'Year as a Sankey', fromDrawio: { path: 'year.drawio', asSankey: true } })
+    expect(answer.isError ?? false, answer.text).toBe(false)
+    expect(answer.text).toContain('Opened page 1 as a Sankey: 3 bands.')
+    const { pages } = await drawioSource(dir, 'year.drawio', dir, { asSankey: true })
+    expect(pages.map(({ doc }) => [Object.keys(doc.nodes).length, Object.keys(doc.edges).length, Object.keys(doc.sankeys ?? {}).length])).toEqual([[3, 3, 1]])
+    for (const key of ['fromDrawio', 'fromFile']) {
+      const both = await call('create_diagram', { name: 'Both', [key]: { path: 'none.drawio', asSankey: true, asShapes: true } })
+      expect([both.isError, both.text]).toEqual([true, '"asShapes" and "asSankey" ask for two readings of one file: give one of them.'])
+    }
   })
 })

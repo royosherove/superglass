@@ -322,6 +322,8 @@ describe('the message of a paste that offers the other thing', () => {
 
   it('of a Sankey leaves by the press of its own paste: the message of an older Sankey stays', () => {
     pasteText(rowsBetweenTabs(PAID))
+    // The pick is let go: a table pasted while the first Sankey is picked would be laid onto it.
+    ui().clearSelection()
     pasteText(rowsBetweenTabs(PAID.slice(0, 2)))
     expect(toasts()).toEqual(['Made a Sankey from 3 rows.', 'Made a Sankey from 2 rows.'])
     expect(pasteAsTextInstead()).toBe(true)

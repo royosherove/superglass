@@ -4,6 +4,7 @@ import { afterClosing, hasOtherTabs, isFull, tabOf, withDrawingInFront, withFron
 import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
 import type { ArchDocument, ID } from '../../model/types'
 import { opensInTabs } from '../../persistence/documents'
+import { keepsOthersOf } from '../../persistence/drawioAsShapes'
 import { inPractice } from '../../persistence/practice'
 import { takesNoPlace } from '../../persistence/recent'
 import { keptNote, replaceDocument, sayTogether, staysOpenBeside } from '../../persistence/replace'
@@ -33,6 +34,11 @@ useDoc.subscribe((state, previous) => {
   if (state.doc.id === previous.doc.id) return
   if (!isSwapping() && !inPractice()) hearOpening(previous)
   noteArrival()
+})
+
+// The other reading of a draw.io page goes with the tab of the diagram that the page opened as.
+useDocTabs.subscribe(({ strip }, previous) => {
+  if (strip !== previous.strip) keepsOthersOf((diagram) => tabOf(strip, diagram) !== undefined)
 })
 
 // A workspace diagram that keeps its tab is linked again when its tab comes back to the front: the link says nothing of letting it go.

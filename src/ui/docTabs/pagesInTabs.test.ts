@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_TABS } from '../../docTabs/tabs'
+import { MAX_TABS, tabOf } from '../../docTabs/tabs'
 import { shutdownPersistence } from '../../persistence'
 import { showMade } from '../../persistence/documents'
+import { canOpenOther, keepOthers } from '../../persistence/drawioAsShapes'
 import { diagram, recordToasts } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
-import { inNewTab } from './openTabs'
+import { closeTab, inNewTab } from './openTabs'
+import { useDocTabs } from './store'
 import { freshPage, openChanged, tabNames } from './testkit'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
@@ -60,5 +62,18 @@ describe('the diagrams of the pages of one file', () => {
     await switched()
     expect(heard).toEqual([MAX_TABS - 1])
     expect(tabNames()).toEqual(['Mine', 'Page 1*', ...Array.from({ length: MAX_TABS - 2 }, (_, at) => `Page ${at + 2}`)])
+  })
+
+  it('keep the other reading of a page for as long as a tab holds its diagram: closing the tab lets that one go', async () => {
+    openChanged('Mine')
+    const docs = pages(2)
+    const [first, second] = docs.map(({ id }) => id)
+    const others = new Map(docs.map(({ id }) => [id, { reading: 'shapes' as const, doc: diagram('Other'), says: said(1) }]))
+    await inNewTab(() => showMade(docs, (opened) => (keepOthers(others, docs.slice(0, opened).map(({ id }) => id)), said(opened))))
+    await switched()
+    expect([canOpenOther('shapes', [first]), canOpenOther('shapes', [second])]).toEqual([true, true])
+    await closeTab(tabOf(useDocTabs.getState().strip, second)!.key)
+    expect(tabNames()).toEqual(['Mine', 'Page 1*'])
+    expect([canOpenOther('shapes', [first]), canOpenOther('shapes', [second])]).toEqual([true, false])
   })
 })

@@ -11,6 +11,7 @@ import { loadSaid } from '../../scenarios'
 import { scorecard } from '../model/score'
 import type { ScoreInput, Scorecard as CardData } from '../model/score'
 import { whatIfsOf } from '../model/whatIf'
+import { besideOnStage } from '../../besideOnStage'
 import { comparedName, onStage, targetsOfSelection } from '../session'
 import { useSimulate } from '../store'
 import { Foot } from './Foot'
@@ -165,7 +166,7 @@ export function Card() {
       graph,
       scenario,
       whatIf,
-      compared: ready && comparing && comparedWith !== null ? { ...(comparing.run ?? comparing.summary), name: comparedWith } : null,
+      ...besideOnStage(ready ? run : null, comparing, comparedWith),
       problems,
     },
     [ready ? run : null, graph.basis, names, scenario, whatIf, ready ? comparing : null, comparedWith, errors],

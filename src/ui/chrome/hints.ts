@@ -115,6 +115,12 @@ export interface HintContext {
    * a resize too, and the keys of a shape's resize do nothing for a loop.
    */
   loopWidth?: boolean
+  /**
+   * While the dot at the middle of a picked band of a Sankey is dragged (scene/handles/bandBow.ts): `held` is the
+   * words of its plate where the band has stopped at a bound, null while it follows the hand. It reports a resize
+   * too. Null or absent while no such dot is dragged.
+   */
+  bandBow?: { held: string | null } | null
   /** True where the picked loop is one that a hand can bend, in the 2D view (scene/handles/loopPoints.ts): the line of the loop says how. */
   loopBends?: boolean
   /** True while a point that bends a side of a picked loop is dragged (scene/handles/loopPoints.ts). It reports a move, as the handles of a connector do. */
@@ -271,6 +277,7 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
     }
     case 'resize':
       if (ctx.loopWidth) return 'Drag towards the middle for a thinner loop, away from it for a rounder one. Esc cancels.'
+      if (ctx.bandBow) return ctx.bandBow.held === null ? BAND_BENDS : `${ctx.bandBow.held}. ${BAND_PUT_BACK}`
       // A corner of the frame of a group: all its shapes by one factor, off the grid, in both views.
       if (ctx.frameCorner === 'least') return GROUP_AT_LEAST
       if (ctx.frameCorner === 'held') return cornerHeldSays(group?.kind === 'whole' ? group.shapes : nodes, keys.alt)
@@ -312,6 +319,10 @@ const LOOP_NAME_LIMIT = 24
 
 /** The same where the line of a picked loop also says how to bend it: the whole line stays within 120 letters. */
 const BENT_LOOP_NAME_LIMIT = 22
+
+/** Said while the dot at the middle of a picked band of a Sankey is dragged: what the drag does and the way back; held at a bound, the words of its plate and the way back. */
+const BAND_PUT_BACK = 'Esc puts it back.'
+const BAND_BENDS = `Drag to bend the band. ${BAND_PUT_BACK}`
 
 /** Said of a picked loop that a hand can bend, between its two shapes and the key that removes it. */
 const LOOP_BENDS_BY_ITS_LINE = 'Drag its line to bend it.'

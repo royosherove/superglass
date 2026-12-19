@@ -6,7 +6,6 @@ export const LEFT_OUT: NonNullable<Importer['leftOut']> = {
   looseConnectors: { one: '1 arrow that ends on no shape', several: (n) => `${n} arrows that end on no shape` },
   otherShapes: { one: '1 web embed, now a plain box', several: (n) => `${n} web embeds, now plain boxes` },
   styles: { one: '1 arrowhead of another kind, now a plain arrow', several: (n) => `${n} arrowheads of another kind, now plain arrows` },
-  links: { one: '1 link', several: (n) => `${n} links` },
   merged: { one: '1 group inside a group, merged into it', several: (n) => `${n} groups inside groups, merged into them` },
 }
 

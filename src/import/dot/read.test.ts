@@ -238,6 +238,21 @@ describe('a DOT graph as a drawing', () => {
     ])
   })
 
+  it('counts once a shape that says a detail of its own or carries a link, and keeps no word of the detail', () => {
+    const id = '123456789012'
+    const read = opened(
+      digraph(
+        node('a', { state: 'planned', accountId: id }),
+        node('b', { URL: 'http://127.0.0.1:9/b', team: 'ledger' }),
+        node('c', { color: 'red', fontname: 'Arial', fillcolor: 'blue', penwidth: '2', width: '1.5', comment: 'no detail' }),
+        `{ ${defaults('node', { owner: 'desk' })} ${node('d')} ${node('e')} }`,
+        node('f'),
+      ),
+    )
+    expect(read.leftOut).toEqual([{ kind: 'links', count: 4 }])
+    expect(['planned', id, 'ledger', 'desk'].filter((word) => JSON.stringify(read).includes(word))).toEqual([])
+  })
+
   it('gives the same drawing of the same text read twice', () => {
     const text = digraph(cluster('x', 'X', node('a', { shape: 'record' })), edge(['a', set('b', 'c')], { style: 'invis' }), edge(['b', 'c']))
     expect(opened(text)).toEqual(opened(text))

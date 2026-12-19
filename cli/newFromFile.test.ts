@@ -351,7 +351,7 @@ describe('superglass new --help: --from among what a diagram is made from', () =
   it('names the option on a usage line of its own, lists the formats from the list, and says what it is not', async () => {
     const file = await fileOf('x', 'plan.chart')
     const help = (await said(file, ['--help'])).out
-    expect(help).toContain(`${NAME.command} new [<name>] --from <file> [--dry-run] [options]`)
+    expect(help).toContain(`${NAME.command} new [<name>] --from <file> [--as-shapes|--as-sankey] [--dry-run] [options]`)
     const told = help.replace(/\s+/g, ' ')
     expect(readsSaid({ formats: [drawio, chart], neverRead: [] })).toBe('draw.io files (.drawio, .dio) and Chart files (.chart)')
     expect(readsSaid()).toBe(readsSaid({ formats: [...FORMATS, chart], neverRead: [] }))
@@ -363,7 +363,7 @@ describe('superglass new --help: --from among what a diagram is made from', () =
 
   it('docs/cli.md and the reference of the skill name the option, and the page every format that the command reads with what its files end in', async () => {
     const page = async (file: string): Promise<string> => (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
-    const row = (await page('docs/cli.md')).split('| `superglass new [<name>] --from <file> [--dry-run]` |')[1]?.split(' | ')[0] ?? ''
+    const row = (await page('docs/cli.md')).split('| `superglass new [<name>] --from <file> [--as-shapes\\|--as-sankey] [--dry-run]` |')[1]?.split(' | ')[0] ?? ''
     for (const { name, endings } of READ) expect(row).toContain(`${name} files (${endings.map((ending) => `\`${ending}\``).join(', ')})`)
     expect(row).toContain('told from its first bytes')
     expect(await page('docs/cli.md')).toContain('| `new --from …` | `{ from, format, parts, partsNotRead, leftOut, made }`')

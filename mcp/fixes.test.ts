@@ -307,7 +307,8 @@ describe('a drawing marked as not meant to run as a factory, by all three doors'
     const unmarked = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load'], DAY), WITH_CALL)
     for (const door of ['api', 'cli', 'mcp'] as const) {
       expect(none[door].ok, door).toBe(true)
-      expect(none[door].text.split('\n')[0], door).toBe(LEAD_SAID)
+      // The command names its own flag where the API and the tool name the field.
+      expect(none[door].text.split('\n')[0], door).toBe(door === 'cli' ? LEAD_SAID.replace('"part": "load"', '--part load') : LEAD_SAID)
       expect(none[door].text, door).toMatch(FIGURE_OF_A_RUN)
       expect(load[door].ok, door).toBe(true)
       // Under its sentence the load is the load of the drawing without the mark, figure for figure; the fixes of a finding that rests are not offered.

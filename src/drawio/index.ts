@@ -9,7 +9,7 @@ import type { ArchDocument } from '../model/types'
 import { XmlWalk } from '../solid/model/xml'
 import { connectorsOf, leftOutFree } from './connectors'
 import type { Connectors } from './connectors'
-import { documentOf, namedAsFile, pageNameOf } from './draw'
+import { documentOf, namedAsFile, pageNameOf, sankeyDocumentOf } from './draw'
 import { emptyTally, leftOutOf } from './kinds'
 import type { LeftOut } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
@@ -17,7 +17,8 @@ import { soFar, stepOf, teller } from './progress'
 import type { DrawioListener } from './progress'
 import { Reading } from './read'
 import type { Cell, Waiting } from './read'
-import { sankeyOf } from './sankey'
+import { flowOf, sankeyOf } from './sankey'
+import type { DrawnBand, TurnedDown } from './sankey'
 import { shapesOf } from './shapes'
 import type { Placed } from './shapes'
 import { unpack, unpackingRoom } from './unpack'
@@ -26,22 +27,34 @@ import type { PageNotOpened, Refused, SankeyPage } from './words'
 
 export type { LeftOut } from './kinds'
 export type { DrawioListener, DrawioProgress } from './progress'
-export { convertingSays, openedSays, refusedSays } from './words'
+export { convertingSays, openedOtherSays, openedSays, refusedSays } from './words'
 export type { PageNotOpened, SankeyPage } from './words'
+export type { TurnedDown } from './sankey'
 export type { Refused } from './words'
 
 /**
  * A page of a file as a diagram: its number in the file, from 1, the diagram under the name of its page, how many
- * shapes and connectors were made, and what was left out. `sankey`: the page is one Sankey, made of the table that
- * a cell of it keeps as Mermaid text, with so many bands; its bars are its shapes and its bands its connectors.
+ * shapes and connectors were made, and what was left out. `sankey`: the page is one Sankey with so many bands; its
+ * bars are its shapes and its bands its connectors. It is made of the table that a cell of the page keeps as
+ * Mermaid text; or, with `barsMade`, of the wide connectors of the page, so many of its bars made at ends that
+ * lie free. `asShapes`: the page is drawn as a Sankey, by its wide connectors or by its table, and is made as any
+ * other page, since whoever read the file asked for shapes. `turnedDown`: its wide connectors bear the marks of a
+ * Sankey and it is made as any other page, for this reason; whoever asks for a Sankey gets one of it. `nearly`:
+ * and it is nearly a Sankey (`Flow.nearly`): only of such a page is the reason said in a sentence, and the Sankey offered.
+ * `noSankey`: a Sankey was asked for and the page is made as any other: it bears no marks of one (`'noBands'`),
+ * or no Sankey could be laid of its bands (`'notLaid'`).
  */
 export interface DrawioPage {
   number: number
   doc: ArchDocument
   counts: { shapes: number; connectors: number }
-  sankey?: { bands: number }
+  sankey?: { bands: number; barsMade?: number }
   /** A cell of the page keeps the table of a Sankey, and the page is drawn as any other: the bars and bands of the table would take the pages of the file together past the most that they may hold. */
   tableNotUsed?: true
+  asShapes?: true
+  turnedDown?: TurnedDown
+  nearly?: true
+  noSankey?: NoSankey
   leftOut: LeftOut[]
 }
 
@@ -52,6 +65,12 @@ export interface DrawioPage {
  */
 export type DrawioRead = { refused: Refused } | { pages: DrawioPage[]; inFile: number; notOpened: PageNotOpened[] }
 
+/** Why a page of which a Sankey was asked is made as any other. */
+export type NoSankey = 'noBands' | 'notLaid'
+
+/** What a reader of a file may ask of every page: its shapes and connectors whatever it is drawn as, or a Sankey wherever its wide connectors bear the marks of one. */
+export type DrawioAsked = 'shapes' | 'sankey'
+
 /** What was left out of several pages together, as `leftOutOf` orders the kinds. */
 export function leftOutInAll(pages: readonly DrawioPage[]): LeftOut[] {
   const tally = emptyTally()
@@ -59,9 +78,24 @@ export function leftOutInAll(pages: readonly DrawioPage[]): LeftOut[] {
   return leftOutOf(tally)
 }
 
-/** The pages among these that keep the table of a Sankey, as a sentence says each: those that are that Sankey, and those whose table was not used. */
+/** How many connectors of a page were left out because an end of theirs stands on no shape. */
+const looseIn = ({ leftOut }: DrawioPage): number => leftOut.find(({ kind }) => kind === 'looseConnectors')?.count ?? 0
+
+/**
+ * The pages among these that are a Sankey or are drawn as one, as a sentence says each: those that are a Sankey,
+ * by their table or by their wide connectors; those whose table was not used; those that were asked for as
+ * shapes, with the connectors that were left out of them at free ends; those that were turned down and are nearly
+ * a Sankey; and those of which a Sankey was asked in vain.
+ */
 export const sankeysAmong = (pages: readonly DrawioPage[]): SankeyPage[] =>
-  pages.flatMap<SankeyPage>(({ number, sankey, tableNotUsed }) => (sankey ? [{ number, ...sankey }] : tableNotUsed ? [{ number, notUsed: true }] : []))
+  pages.flatMap<SankeyPage>((page) => {
+    const { number, sankey, tableNotUsed, asShapes, turnedDown, nearly, noSankey } = page
+    if (sankey) return [{ number, ...sankey }]
+    if (tableNotUsed) return [{ number, notUsed: true }]
+    if (asShapes) return [{ number, asShapes: true, loose: looseIn(page) }]
+    if (turnedDown && nearly) return [{ number, turnedDown }]
+    return noSankey ? [{ number, noSankey }] : []
+  })
 
 /** What a walk of a draw.io file is asked: as many bytes of a value as a label or a style is read of, and numbered references. */
 const ASKS = { valueBytes: Math.max(DRAWIO_LIMITS.labelBytes, DRAWIO_LIMITS.styleBytes), numbered: true }
@@ -93,6 +127,23 @@ function sankeyPage(reading: Reading, fileName: string, text: string, others: nu
 }
 
 /**
+ * The page in hand as the one Sankey of its bands, which are a flow (`flowOf`). Its layers are one, so each after
+ * the first is counted as merged; a Sankey shows the names of its bars and no label of a band, so the label of a
+ * band that joins two shapes, which names no bar, is counted as not read; what else was counted of the page as
+ * it was read stays as it is, and none of its connectors is left out. Nothing where no Sankey is made of the
+ * bands, or its bars and bands are more than the pages of the file may still hold together: the page is then
+ * drawn as any other.
+ */
+function bandsPage(reading: Reading, fileName: string, bands: readonly DrawnBand[], { layers }: Placed): Made | null {
+  const made = sankeyDocumentOf(fileName, bands, layers[0])
+  if (!made || !reading.takenAs(made.counts.shapes, made.counts.connectors)) return null
+  const { doc, counts, barsMade } = made
+  reading.tally.merged += layers.length - 1
+  reading.tally.notRead += bands.filter(({ connector, source, target }) => connector.label !== '' && 'shape' in source && 'shape' in target).length
+  return { number: reading.number, written: reading.name, doc, counts, sankey: { bands: counts.connectors, barsMade }, leftOut: leftOutOf(reading.tally) }
+}
+
+/**
  * How many things a page holds beside the table that makes it a Sankey: its shapes and its connectors, of which
  * none is drawn. The cell that keeps the table is not one more where it is one of them, as the picture that
  * draw.io drew of the text is; a layer, or a cell of which no shape and no connector was made, never counted.
@@ -103,8 +154,13 @@ function besideTheTable(table: Cell | undefined, { shapes }: Placed, { joined, f
   return made.some((list) => list.some(({ cell }) => cell === table)) ? all - 1 : all
 }
 
-/** The diagram of the page in hand, named as the file; or why the page is none. */
-function pageOf(reading: Reading, fileName: string): Made | Refused {
+/**
+ * The diagram of the page in hand, named as the file; or why the page is none. With shapes asked the page is made
+ * as any other page whatever it is drawn as, and says so where it would have been made a Sankey. With a Sankey
+ * asked a page that was turned down is made one, and a page that is made as any other says why. With nothing
+ * asked a page that was turned down says so, where a Sankey can be laid of it, and says whether it is nearly one.
+ */
+function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefined): Made | Refused {
   if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
   const placed = shapesOf(reading)
   if (placed.shapes.length === 0) return { kind: 'nothingDrawn' }
@@ -112,12 +168,27 @@ function pageOf(reading: Reading, fileName: string): Made | Refused {
   const { joined: connectors, free } = found
   const kept = reading.mermaidTexts()
   const told = sankeyOf(found, placed.shapes, kept.map(({ text }) => text))
-  const ofTable = told.sankey === 'table' ? sankeyPage(reading, fileName, told.text, besideTheTable(kept.find(({ text }) => text === told.text)?.cell, placed, found)) : null
+  const asShapes = asked === 'shapes'
+  const ofTable = told.sankey === 'table' && !asShapes ? sankeyPage(reading, fileName, told.text, besideTheTable(kept.find(({ text }) => text === told.text)?.cell, placed, found)) : null
   if (ofTable !== null && ofTable !== PAST_THE_MOST) return ofTable
-  // A page of bands is not opened as a Sankey yet, where a connector with a free end gets a shape there.
+  // A page with a hidden layer is drawn as any other: a Sankey stands on one layer, and would show what the file hides.
+  const flow = placed.layers.some(({ hidden }) => hidden) ? null : flowOf(told, found, placed.shapes)
+  const opens = flow !== null && !asShapes && (asked === 'sankey' || !flow.turnedDown)
+  const ofBands = opens && bandsPage(reading, fileName, flow.bands, placed)
+  if (ofBands) return ofBands
+  // What a page that is made as any other says of the Sankey that it is not: the first of these that holds.
+  const laid = (): boolean => flow !== null && sankeyDocumentOf(fileName, flow.bands, placed.layers[0]) !== null
+  const said =
+    ofTable !== null
+      ? { tableNotUsed: true as const }
+      : asShapes
+        ? (told.sankey === 'table' || (!flow?.turnedDown && laid())) && { asShapes: true as const }
+        : asked === 'sankey'
+          ? { noSankey: flow === null ? ('noBands' as const) : ('notLaid' as const) }
+          : flow?.turnedDown && laid() && { turnedDown: flow.turnedDown, ...(flow.nearly && { nearly: flow.nearly }) }
   leftOutFree(free, reading, placed)
   const counts = { shapes: placed.shapes.length, connectors: connectors.length }
-  return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, ...(ofTable && { tableNotUsed: true as const }), leftOut: leftOutOf(reading.tally) }
+  return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, ...said, leftOut: leftOutOf(reading.tally) }
 }
 
 /**
@@ -147,9 +218,12 @@ const byNumber = (a: { number: number }, b: { number: number }): number => a.num
  * the plain pages come first to what the pages may hold together.
  *
  * `progress`: told how far the reading is and waited for (`teller` of progress.ts says when). With none the
- * reading waits only for the pages in the compressed form.
+ * reading waits only for the pages in the compressed form. `asked`: with `'shapes'` no page is made a Sankey: a
+ * page that is drawn as one is made of its shapes and connectors as any other page, and is marked
+ * (`DrawioPage.asShapes`). With `'sankey'` a page that bears the marks of bands and was turned down is made a
+ * Sankey too, and a page that is made as any other is marked (`DrawioPage.noSankey`).
  */
-export async function readDrawio(bytes: Uint8Array, fileName: string, { progress }: { progress?: DrawioListener } = {}): Promise<DrawioRead> {
+export async function readDrawio(bytes: Uint8Array, fileName: string, { progress, asked }: { progress?: DrawioListener; asked?: DrawioAsked } = {}): Promise<DrawioRead> {
   const tooLarge = tooLargeFor(bytes.length)
   if (tooLarge) return { refused: tooLarge }
   const made: Made[] = []
@@ -157,7 +231,7 @@ export async function readDrawio(bytes: Uint8Array, fileName: string, { progress
   const waiting: Waiting[] = []
   /** The page in hand is a diagram from here on, or is said with its reason and counts for nothing. */
   const take = (refused: Refused | null = null): void => {
-    const page = refused ?? pageOf(reading, fileName)
+    const page = refused ?? pageOf(reading, fileName, asked)
     if ('doc' in page) return void made.push(page)
     reading.givesBack()
     notOpened.push({ number: reading.number, refused: page })

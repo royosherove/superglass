@@ -113,9 +113,17 @@ describe('a pasted table of three columns', () => {
     expect(there.filter((one) => one.layerId === ui().activeLayerId && meet(groundOf(one), frame))).toEqual([])
   })
 
-  it('pasted a second time makes a second Sankey beside the first, with bars of its own', () => {
+  it('pasted a second time while the first is still picked is laid onto the first: no second Sankey is made', () => {
+    pasteText(BUDGET_TABLE)
+    pasteText(BUDGET_TABLE)
+    expect(records().map((one) => one.id)).toEqual(['sk1'])
+    expect(toasts().at(-1)).toBe('This Sankey holds these amounts already, so nothing was changed.')
+  })
+
+  it('pasted a second time after the pick is let go makes a second Sankey beside the first, with bars of its own', () => {
     pasteText(BUDGET_TABLE)
     const first = new Set(ui().selection.nodeIds)
+    ui().clearSelection()
     pasteText(BUDGET_TABLE)
     expect(records().map((one) => one.id)).toEqual(['sk1', 'sk2'])
     expect(ui().selection.nodeIds.filter((id) => first.has(id))).toEqual([])

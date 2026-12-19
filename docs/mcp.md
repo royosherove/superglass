@@ -304,6 +304,10 @@ Notes on a few of them:
   in (431,100 s)`). `"prove": true` works the trials out on the server and writes nothing; of a lead nothing
   is tried, and the text says so. Show it with `show_scenario { "view": "bottleneck", "whatIf", "time",
   "pick" }`.
+- **A run that ended as too big.** Its headline says the stop ("Stopped on day 1, too big to work out whole").
+  Nothing is set beside it and nothing is tried on it, and the checks of its scenario are not judged: the
+  text says "Not compared:", "Not tried:" and "Not checked:" with the reason, and each expectation ends "not
+  checked".
 - **Many runs at once: `run_scenario { "id", "scenario", "lucks": 40 }`.** One run is one draw of the chances. With `lucks`
   the server works the same scenario out that many times beside it, each with different chances (the scenario's own and the ones
   after it, whatever `seed` says) and the answer says, before its last line, on how many of them the verdict
@@ -381,7 +385,12 @@ Notes on a few of them:
   computer: give its path, ending in `.drawio`, `.dio` or `.xml` (a relative path is taken from the workspace
   folder), with `name` and no `layers` or `ops`. A file with several pages makes a diagram for each page: the
   first takes `name` and `id`, and each other is named `name` with the number of its page. Add `page`, a number
-  from 1 or the name of a page, to make that page alone. The answer says how many shapes and connectors were
+  from 1 or the name of a page, to make that page alone. A page that is drawn as a Sankey with wide connectors
+  opens as a Sankey, and the answer says so; add `asShapes: true` to open every page as shapes and connectors.
+  A page whose wide connectors lead round in a circle, do not balance at a shape or flow through no shape opens
+  as shapes and connectors; add `asSankey: true` to open it as a Sankey. Where the page is nearly a Sankey
+  (a circle of even shapes, or every shape within 24 percent of even) the answer says why and how to ask. Send
+  one of the two. The answer says how many shapes and connectors were
   made and what was left out, and names the file; it holds no word from inside the file. The draw.io file is
   not changed.
   A path with another ending is refused ("The draw.io file must end in .drawio, .dio or .xml."), and so is `layers` or
@@ -394,7 +403,7 @@ Notes on a few of them:
   `name` and no `layers` or `ops`. What the file is is told from its first bytes, and from the end of its name
   where they tell nothing. A draw.io file is converted as `fromDrawio` converts it, and a file with several
   pages makes a diagram for each page; for one page alone, or for a draw.io file that ends in `.xml`, use
-  `fromDrawio`. A Mermaid flowchart is laid out by Superglass. The file is read once, no further than the most
+  `fromDrawio`. `asShapes: true` and `asSankey: true` go with a draw.io file here too. A Mermaid flowchart is laid out by Superglass. The file is read once, no further than the most
   that its format reads, and is not changed. The answer says how many shapes and connectors were made and what
   was left out, and names the file; it holds no word from inside the file. A path may also end in `.vsdx`,
   `.vsdm`, `.vstx`, `.vstm`, `.vsd`, `.vst`, `.vss`, `.vdx`, `.lucid` or `.laf`: the tool never makes a diagram

@@ -1,18 +1,21 @@
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
 import { copyTurned, joinsLook } from '../look/joins'
-import { shiftOnto } from '../model/copy'
+import { shiftOnto, someFoundRoom } from '../model/copy'
+import type { CopiesLaid } from '../model/copy'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
+import { shapeIdsInAll } from '../model/held'
 import { newId } from '../model/ids'
 import { isNodeEditable, layerElevation } from '../model/layers'
 import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
-import { SANKEY_LIMITS } from '../model/sankey'
-import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
+import { lockedBarsOf, readSankeys, SANKEY_LIMITS, sankeysOf } from '../model/sankey'
+import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
+import type { SankeyParts } from '../model/sankeyMade'
 import { readSankeyTable, readSankeyTableOfTags, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
-import type { SankeyTableKept, SankeyTableRead, SankeyTableRow, SankeyTableRows } from '../model/sankeyTable'
-import type { ArchDocument, ID, Vec2 } from '../model/types'
+import type { RowLeftOut, SankeyTableKept, SankeyTableRead, SankeyTableRow, SankeyTableRows } from '../model/sankeyTable'
+import type { ArchDocument, ID, Sankey, Vec2 } from '../model/types'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
 import { bridge, stagePoint } from '../scene/bridge'
@@ -39,7 +42,7 @@ import {
   transact,
 } from './context'
 import { copyOffset, pasteOffset } from './copyBeside'
-import { drawingFullOfSankeys, madeFromRows, tableKeptText, tableTooLong } from './defs/sankeyWords'
+import { COPIED_SANKEY_UNREAD, copiedBandsPast, copiedBandsPlain, drawingFullOfSankeys, laidOntoSankey, lockedBarsKeep, NOT_WHILE_PRESENTING, madeFromRows, tableKeptText, tableTooLong, tableUnread, tooManyBands } from './defs/sankeyWords'
 import { buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withArrivingExplanations } from './fragment'
 import type { ClipboardFragment, LayerLook } from './fragment'
 import { addImageFromFile } from './images'
@@ -154,6 +157,21 @@ function selectCreated(created: { nodeIds: ID[]; edgeIds: ID[] }, beside: readon
   revealNodes([...created.nodeIds, ...beside])
 }
 
+const MOST_SANKEYS = SANKEY_LIMITS.sankeys
+
+/**
+ * Says why copied bands came as plain connectors, where they did: the drawing or the document keeps no Sankey
+ * more (and how many of the copied Sankeys found room, where some did), a copied Sankey brought more bands
+ * than a Sankey keeps, or the pasted copy named a Sankey that it does not hold whole (`unread`).
+ */
+function sayPlainBands(laid: CopiesLaid, unread = false): void {
+  if (laid.full) {
+    const found = laid.sankeyIds.length > 0 ? someFoundRoom(laid.sankeyIds.length, laid.sankeysLeft ?? 0) : undefined
+    toast(laid.full === 'diagram' ? copiedBandsPlain(MOST_SANKEYS, false, found) : copiedBandsPlain(SANKEY_LIMITS.sankeysOfDocument, true, found))
+  } else if (laid.bandsPast) toast(copiedBandsPast(SANKEY_LIMITS.bands, laid.bandsPast))
+  else if (unread) toast(COPIED_SANKEY_UNREAD)
+}
+
 function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
 }
@@ -197,7 +215,8 @@ function addLayers(below: ReadonlyArray<LayerLook | null>, above: ReadonlyArray<
  * one, the missing ones are added, named and coloured like the layers the shapes came from. Shapes that
  * explode into a diagram bring it along when the document does not have it. Shapes and connectors that show an
  * explanation bring it along too, each kept in the very step that brings an item that shows it: an explanation
- * that nothing shows does not outlive a step. Shapes that were copied while their drawing was in another look, or
+ * that nothing shows does not outlive a step. Copied bars with the bands between them are a Sankey of their own
+ * (`layCopies` of the model), and a toast says where their bands came as plain connectors instead. Shapes that were copied while their drawing was in another look, or
  * in none, come in the look of this drawing. All of it is one undo step, and a toast says what was added,
  * since none of it shows in the flat view, and how many explanations did not come along whole.
  */
@@ -221,7 +240,8 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     keepCarriedFiles(fragment.files)
     const placed = retargetFragment(fragment, currentDoc(), layer.id)
     const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
-    const created = useDoc.getState().insertFragment(placed, { offset, fallbackLayerId: layer.id })
+    const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {} }, { offset, fallbackLayerId: layer.id })
+    if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
   })
@@ -297,16 +317,18 @@ function addTextShape(raw: string, letters?: number): boolean {
 
 /* ----------------------------------------------------------- a table, pasted */
 
-const { sankeys: MOST_SANKEYS } = SANKEY_LIMITS
 /** How many lines of a text past a bound are read to tell whether it is a table at all. */
 const HEAD_LINES = 20
+
+/** Where a line of a pasted text ends. */
+const LINE_END = /\r\n?|\n/
 
 /**
  * True where a text past a bound begins as a table does, one that a rule keeps a text among them: only then
  * is a person told why it became no Sankey.
  */
 function beginsAsTable(text: string): boolean {
-  const head = text.slice(0, SANKEY_TABLE_LIMITS.characters).split(/\r\n?|\n/, HEAD_LINES + 1)
+  const head = text.slice(0, SANKEY_TABLE_LIMITS.characters).split(LINE_END, HEAD_LINES + 1)
   const read = readSankeyTable(head.slice(0, HEAD_LINES).join('\n'))
   return read.ok || read.kept !== undefined
 }
@@ -323,6 +345,13 @@ let madeSankey: { pasted: PastedText; said: string; before: ArchDocument; made: 
  */
 export type SankeyLaid = 'laid' | 'full' | 'layer' | 'rows' | 'drawing'
 
+/** The new bars and the new bands of rows as a new shape of the drawing comes: the bars in its look, both with the phase in hand. */
+function asNewOf(drawing: ArchDocument, made: SankeyParts): Pick<SankeyParts, 'bars' | 'bands'> {
+  const phase = phaseForNew()
+  const inPhase = phase === undefined ? {} : { phase }
+  return { bars: made.bars.map((bar) => joinsLook({ ...bar, ...inPhase }, drawing.settings)), bands: made.bands.map((band) => ({ ...band, ...inPhase })) }
+}
+
 /**
  * Lays a new Sankey of rows on the layer for new shapes: its frame stands in the next free spot, its bars come
  * in the look of the drawing and with the phase in hand, and the store settles their sizes and the sides of the
@@ -333,7 +362,8 @@ export function laySankey(rows: readonly SankeyTableRow[], unit?: string): Sanke
   const layer = layerForNewShapes()
   if (!layer) return 'layer'
   const drawing = currentDoc()
-  const ask = { rows, layer: layer.id, newId, drawing: drawing.settings, ...(unit !== undefined && { unit }) }
+  const shapes = shapeIdsInAll(drawing)
+  const ask = { rows, layer: layer.id, newId, drawing: drawing.settings, taken: (id: ID) => shapes.has(id), ...(unit !== undefined && { unit }) }
   // The maker is asked twice: once for the room of the frame, then for the Sankey at the free spot of that room.
   const room = sankeyMade(drawing, { ...ask, at: { x: 0, z: 0 } })
   if (!room.ok) return room.why === 'full' ? 'full' : 'rows'
@@ -341,10 +371,7 @@ export function laySankey(rows: readonly SankeyTableRow[], unit?: string): Sanke
   const middle = freeDropPoint(layer.id, { width: along, depth: across })
   const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 } })
   if (!made.ok) return 'rows'
-  const phase = phaseForNew()
-  const inPhase = phase === undefined ? {} : { phase }
-  const bars = made.bars.map((bar) => joinsLook({ ...bar, ...inPhase }, drawing.settings))
-  const bands = made.bands.map((band) => ({ ...band, ...inPhase }))
+  const { bars, bands } = asNewOf(drawing, made)
   const laid = withSankeyParts(drawing, { ...made, bars, bands })
   useDoc.getState().apply((draft) => void Object.assign(draft, laid))
   // A drawing that holds no more shapes took none and said so.
@@ -386,15 +413,114 @@ function sankeyPasted(pasted: PastedText, table: SankeyTableRows, before: ArchDo
   toast(said, undefined, PASTE_AS_TEXT)
 }
 
+/* ------------------------------------- a table, pasted onto a picked Sankey */
+
+/**
+ * The Sankey that everything picked lies in: each picked shape is a bar of it and each picked connector a band
+ * of it. None where nothing is picked, and where something picked is of another Sankey or of none.
+ */
+function sankeyOfPick(): Sankey | undefined {
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  const drawing = currentDoc()
+  const { sankeyOf, sankeyOfBar, isBand } = readSankeys(drawing)
+  const found = new Set<Sankey | undefined>(nodeIds.map(sankeyOfBar))
+  for (const id of edgeIds) {
+    const edge = drawing.edges[id]
+    found.add(edge && isBand(edge) ? sankeyOf(edge.sankey) : undefined)
+  }
+  return found.size === 1 ? [...found][0] : undefined
+}
+
+/** What a pasted text is for a picked Sankey: the rows of a table with what the reader left out, and its lines that do not read where it has such. */
+interface TableOnto extends Pick<SankeyTableRows, 'leftOut' | 'outside'> {
+  rows: readonly SankeyTableRow[]
+  unread?: readonly RowLeftOut[]
+}
+
+/** The first line that tells the reader of tables that a text is a Sankey: under it one row is a table, and a line that fails is left out and told (the sheet asks so, src/ui/sankeySheet/sankeyRaw.ts). */
+const SAYS_SANKEY = 'sankey'
+
+/**
+ * A pasted text read for a picked Sankey. First as every paste is read (`tablePasted`: each form, both
+ * flavours). Where that reads no table by a line or by too few rows, the same reader is asked again under a
+ * first line that says the text is a Sankey: one row is a table, and every line that does not read is told
+ * by its number in the text itself. A text of which no line is a row is no table and is pasted as any text;
+ * so is a table past a bound of the reader.
+ */
+function tableOnto(text: string, tagged: string): TableOnto | undefined {
+  const read = tablePasted(text, tagged)
+  if (read.ok) return read
+  if (read.why !== 'row' && read.why !== 'few') return undefined
+  const sure = readSankeyTable(`${SAYS_SANKEY}\n${text}`)
+  if (!sure.ok || sure.rows.length === 0) return undefined
+  const leftOut = sure.leftOut.map(({ line, fault }) => ({ line: line - 1, fault }))
+  const unread = leftOut.filter((line) => line.fault !== 'total')
+  return { rows: sure.rows, leftOut: leftOut.filter((line) => line.fault === 'total'), ...(unread.length > 0 && { unread }) }
+}
+
+/**
+ * Lays a pasted table onto the Sankey that everything picked lies in, where the table names at least one bar
+ * of it (names are compared as the reader of tables compares them, `barKey`): a table that names none is
+ * another Sankey's and is pasted as any table, so that a paste after the paste that made a Sankey, which
+ * leaves it picked, does not mix two sets of amounts. The rows are laid as the sheet and the operation lay
+ * rows onto a Sankey (`sankeyMerged`): a pair that is there gets the amount, a new pair is a band, a new name
+ * a bar, which comes as a new shape of the drawing does. A row names its bars by their names alone. It is one
+ * step of the store, and one toast says how many amounts changed and how many bands were added; the message
+ * of the paste that made the Sankey leaves with what it offered. The frame, the unit and the look of the
+ * Sankey stay, and so do the pick and the view. A table of which a line does not read, and one that would
+ * leave the Sankey with more bands than it keeps, changes nothing, and the toast says which lines or which
+ * bound: a line is named by its number, never by its words. Nor is a table laid onto a Sankey of which a bar
+ * is locked: one sentence says so, and nothing is changed.
+ * @returns whether the paste was answered here: not where no one Sankey is picked, the text is no table that names a bar of it, or the maker takes a row of it for none
+ */
+function addTableOnto(text: string, tagged: string): boolean {
+  const sankey = sankeyOfPick()
+  const table = sankey && tableOnto(text, tagged)
+  if (!table) return false
+  const drawing = currentDoc()
+  const bars = readSankeys(drawing).barsOf(sankey.id)
+  const names = new Set(bars.map((bar) => barKey(bar.label)))
+  if (!table.rows.some((row) => names.has(barKey(row.from)) || names.has(barKey(row.to)))) return false
+  const locked = lockedBarsOf(drawing, sankey.id).length
+  if (locked > 0) {
+    toast(lockedBarsKeep(locked))
+    return true
+  }
+  if (table.unread) {
+    toast(tableUnread(table.unread))
+    return true
+  }
+  const made = sankeyMerged(drawing, sankey.id, { rows: table.rows, layer: bars[0].layerId, newId, drawing: drawing.settings, byName: true })
+  if (!made.ok) {
+    // Rows that the maker takes for no row are not laid here: the paste is answered as any other.
+    if (made.why !== 'rows') return false
+    toast(tooManyBands(SANKEY_LIMITS.bands))
+    return true
+  }
+  const changes = made.changed.length + made.bands.length > 0
+  if (changes) {
+    const laid = withSankeyParts(drawing, { ...made, ...asNewOf(drawing, made) })
+    useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+    // A drawing that holds no more shapes took none and said so.
+    if (currentDoc() === drawing) return true
+    // The drawing no longer stands as a paste left it: what the message of that paste offers cannot be taken.
+    offersLeave(PASTE_AS_TEXT)
+  }
+  toast(laidOntoSankey(made.changed.length, made.bands.length, made.bars.length, sankeysOf(drawing).length > 1, table.leftOut, table.outside))
+  return true
+}
+
 /**
  * A pasted table of from, to and amount becomes a Sankey (`laySankey`), and a toast says how many rows it was
  * made from and offers to paste the text as text instead; a row is named by its line, never by its words.
  *
  * A table past a bound (too long, or a drawing that is full of Sankeys) is a text shape, and a toast says why.
  * A table that a rule of the reader kept a text is a text shape too (`addTableAsText`).
+ * While everything picked lies in one Sankey, a table that names a bar of it is laid onto that Sankey and none is made (`addTableOnto`).
  * @returns whether the paste was answered, as `pasteText` says
  */
 function addTableOrText(text: string, tagged: string): boolean {
+  if (addTableOnto(text, tagged)) return true
   const read = tablePasted(text, tagged)
   if (!read.ok) {
     const past = read.why === 'long' ? 'characters' : read.why === 'rows' ? 'rows' : null
@@ -603,10 +729,16 @@ function addArtworkFromText(text: string): Promise<ID | null> {
  * of an SVG picture (even when a bitmap of the same picture came with it), a picture when one came along (it
  * wins over plain text: copying an image in a browser often puts its address alongside as text), a whole
  * diagram when the text is one, a Sankey when the text is a table of from, to and amount (or, where it is
- * none, when the `tagged` flavour of the clipboard is one), and otherwise a text shape holding the text.
+ * none, when the `tagged` flavour of the clipboard is one; onto the Sankey that everything picked lies in,
+ * where the table names a bar of it), and otherwise a text shape holding the text. While presenting nothing is
+ * pasted, whatever the clipboard holds: one sentence says so.
  * @returns false when there was nothing to paste or nowhere to put it
  */
 export function pasteText(text: string, picture: Blob | null = null, tagged = ''): boolean {
+  if (useUI.getState().presenting) {
+    toast(NOT_WHILE_PRESENTING)
+    return true
+  }
   const fragment = text ? parseFragment(text) : null
   if (fragment) return pasteFragment(fragment, text)
   if (isSvgText(text)) {
@@ -623,7 +755,7 @@ export function pasteText(text: string, picture: Blob | null = null, tagged = ''
 
 /* --------------------------------------------------------------- duplicate */
 
-/** Copies the selected shapes beside themselves (./copyBeside.ts), on their own layers. Selects the copies. */
+/** Copies the selected shapes beside themselves (./copyBeside.ts), on their own layers: bars with the bands between them as a Sankey of their own (`layCopies` of the model), in one step. Selects the copies. */
 export function duplicateSelection(): boolean {
   const ui = useUI.getState()
   const fragment = buildFragment(currentDoc(), ui.selection.nodeIds, ui.activeLayerId, useDoc.getState().phaseForNew)
@@ -633,10 +765,8 @@ export function duplicateSelection(): boolean {
     delete copy.locked
     return copy
   })
-  const created = useDoc.getState().insertFragment(
-    { nodes, edges: fragment.edges },
-    { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId },
-  )
+  const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId }))
+  sayPlainBands(created)
   selectCreated(
     created,
     nodes.map((node) => node.id),

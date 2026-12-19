@@ -18,3 +18,9 @@ export const textOf = (value: unknown): string => (typeof value === 'string' ? v
 
 /** A list of a file, or the empty list where the value is none. */
 export const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
+
+/** The keys that Gliffy writes of an object of a stage. */
+const OF_GLIFFY: ReadonlySet<string> = new Set(['x', 'y', 'width', 'height', 'rotation', 'id', 'uid', 'order', 'lockAspectRatio', 'lockShape', 'graphic', 'children', 'constraints', 'linkMap', 'hidden', 'layerId'])
+
+/** Whether an object says something under a key that is none of Gliffy's: a detail of the file's own, of which no word is read. */
+export const saysMore = (object: Stranger): boolean => Object.keys(object).some((key) => !OF_GLIFFY.has(key))

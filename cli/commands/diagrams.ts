@@ -13,7 +13,7 @@ import { cutTo } from '../../src/model/line'
 import { cleanText, documentAnswered, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
 import { drawnKeepingItsFolder, factoryDrawing, notKept } from '../../src/api/openFactory'
-import { PAGE_NEEDS_THE_FILE } from '../../src/drawio/words'
+import { oneReadingOnly, PAGE_NEEDS_THE_FILE, readingNeedsTheFile } from '../../src/drawio/words'
 import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, keptSaid, linesLeftSaid, looksSecret, looksSecretSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
 import type { Factory, FactoryTree } from '../../src/openFactory'
 import { specAnswer, specChecked, specSaid } from '../../src/openFactory/schema'
@@ -37,7 +37,7 @@ import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
-import { drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
+import { AS_SANKEY, AS_SHAPES, drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, readingFlag, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
 import type { DrawioPageRead } from './newFromDrawio'
 import { FROM_READS, readFileOf } from './newFromFile'
 import { threatsCommand } from './threats'
@@ -263,7 +263,7 @@ const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--dry-run] [options]\n       ${NAME.command} new [<name>] --from <file> [--dry-run] [options]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--as-shapes|--as-sankey] [--dry-run] [options]\n       ${NAME.command} new [<name>] --from <file> [--as-shapes|--as-sankey] [--dry-run] [options]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -299,6 +299,15 @@ Options
                          several pages makes a diagram for each page, named after the page
   --page <number|name>   with --from-drawio: make a diagram of this page alone, named after
                          the page unless you give a name
+  --as-shapes            with --from-drawio, or with --from and a draw.io file: open every
+                         page as shapes and connectors, also a page that is drawn as a
+                         Sankey. Without it such a page opens as a Sankey, and the answer
+                         says so
+  --as-sankey            with --from-drawio, or with --from and a draw.io file: open as a
+                         Sankey also a page whose wide connectors do not balance at a
+                         shape, flow through no shape or lead round in a circle. Without
+                         it such a page opens as shapes and connectors, and the answer
+                         says why. Not together with --as-shapes
   --from <file>          make a new diagram from a file of another diagram tool:
                          ${FROM_READS}. What the file is is told
                          from its first bytes, and from the end of its name where they tell
@@ -331,6 +340,8 @@ Examples
     'leave-out': { type: 'string', multiple: true },
     'from-drawio': { type: 'string' },
     page: { type: 'string' },
+    'as-shapes': { type: 'boolean' },
+    'as-sankey': { type: 'boolean' },
     from: { type: 'string' },
   },
   positionals: [1, 1],
@@ -340,6 +351,9 @@ Examples
     const drawioFile = text(args, 'from-drawio')
     const anyFile = text(args, 'from')
     if (drawioFile === undefined && text(args, 'page') !== undefined) throw new UsageError(PAGE_NEEDS_THE_FILE, 'new')
+    if (flag(args, 'as-shapes') && flag(args, 'as-sankey')) throw new UsageError(oneReadingOnly(AS_SHAPES, AS_SANKEY), 'new')
+    const reading = readingFlag(args)
+    if (drawioFile === undefined && anyFile === undefined && reading !== undefined) throw new UsageError(readingNeedsTheFile(reading), 'new')
     if (drawioFile === undefined && anyFile === undefined) return newDiagram(ctx, args)
     const read = drawioFile !== undefined ? await readDrawioFileOf(ctx, args, drawioFile) : await readFileOf(ctx, args, anyFile ?? '')
     if (flag(args, 'dry-run')) return lookedAt(read)

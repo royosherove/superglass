@@ -2076,9 +2076,13 @@ function stationsOfRef(run: FactoryRun, at: NodeRef, graph: FactoryGraph | undef
  * is then found by its id alone, in whichever diagram it is, for every run alike (nothing is remembered from
  * the run's totals). Several copies of one inner shape (several doorways into one diagram): the copy that does
  * worst by the check speaks for all (4.7).
+ *
+ * A run that ended too big says how far the working out got, not what the run comes to: nothing is checked on
+ * it, and each expectation stands with no figure, neither met nor not met.
  */
 export function checkRun(run: FactoryRun, graph?: FactoryGraph): FactoryRun['checks'] {
   const known = graph
+  if (run.stopped === 'tooBig') return (run.scenario.expects ?? []).map((check) => ({ check, value: null, passed: null }))
   return (run.scenario.expects ?? []).map((check) => {
     let value: number | null
     if (!check.at) value = measureOn(run, check.measure, undefined, known)
@@ -2126,8 +2130,11 @@ function fingerprint(text: string): string {
   return (h >>> 0).toString(36)
 }
 
+/** A run without the record of how it went: what it was a run of and what it came to. */
+export type RunCame = Omit<FactoryRun, 'items' | 'spans' | 'marks'>
+
 /** What is kept of a run to compare with later: what it came to, not how it went. */
-export function summarize(run: FactoryRun, name: string, keptAt: string): RunSummary {
+export function summarize(run: RunCame, name: string, keptAt: string): RunSummary {
   return {
     id: `k_${fingerprint(`${run.id}|${run.basis}|${run.seed}|${name}|${keptAt}`)}`,
     name,

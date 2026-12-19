@@ -26,6 +26,8 @@ export interface NodeLook extends Look, Styled {
   picture?: boolean
   /** The file says where the node stands. */
   placed?: boolean
+  /** A key is none of Graphviz's for a node: a detail of the file's own. */
+  detail?: boolean
 }
 export interface EdgeLook extends Look, Styled {
   dir?: string
@@ -47,6 +49,10 @@ const LINKS: ReadonlySet<string> = new Set(
 )
 const PICTURES: ReadonlySet<string> = new Set(['image', 'shapefile'])
 const ASIDES: ReadonlySet<string> = new Set(['xlabel', 'headlabel', 'taillabel'])
+/** The keys of Graphviz for a node that are not read and are no detail of the file's own: how it is drawn and laid out, which a diagram says in its own way. */
+const DRAWN_BY_GRAPHVIZ: ReadonlySet<string> = new Set(
+  'area class color colorscheme comment distortion fillcolor fixedsize fontcolor fontname fontsize gradientangle group height id imagepos imagescale labelloc layer margin nojustify ordering orientation penwidth peripheries pin rects regular root samplepoints showboxes sides skew sortv vertices width xlp z _draw_ _ldraw_'.split(' '),
+)
 
 /** The words of a `style`, which are written with commas between them. */
 const stylesOf = (value: Id): Set<string> => new Set(value.text.slice(0, STYLE).split(',').map((word) => word.trim()))
@@ -72,6 +78,7 @@ export function nodeSays(look: NodeLook, key: string, value: Id): void {
     look.bold = styles.has('bold')
   } else if (PICTURES.has(key)) look.picture = true
   else if (key === 'pos') look.placed = true
+  else if (!DRAWN_BY_GRAPHVIZ.has(key)) look.detail = true
 }
 
 export function edgeSays(look: EdgeLook, key: string, value: Id): void {

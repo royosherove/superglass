@@ -38,6 +38,20 @@ export const FILLED = {
   label: 'Payments api\n[Gold]',
 }
 
+/** A point of a geometry that is an end of its connector. */
+export const point = (as: 'sourcePoint' | 'targetPoint', x: number, y: number): string => `<mxPoint x="${x}" y="${y}" as="${as}"/>`
+
+/** A connector that is tied as its attributes say, with the points of its free ends. */
+export const line = (id: string, ties: string, points: string, style: string, label = ''): string =>
+  cell(`id="${id}" value="${label}" style="${style}" edge="1" parent="1" ${ties}`, `<mxGeometry relative="1" as="geometry">${points}</mxGeometry>`)
+
+/** A thin dark bar. */
+export const bar = (id: string, label: string, x: number, y: number, width: number, height: number): string =>
+  cell(`id="${id}" value="${label}" style="fillColor=#1f2933;strokeColor=none" vertex="1" parent="1"`, geometry(x, y, width, height))
+
+/** The style of a connector that is drawn as a body in its fill, of a width where one is said. */
+export const ribbon = (width?: number): string => `shape=filledEdge;fillColor=#cfe8d8;strokeColor=#3f7f5a;endArrow=none;edgeStyle=entityRelationEdgeStyle${width === undefined ? '' : `;strokeWidth=${width}`}`
+
 /** One page: the first cell, the first layer and the cells of a row. */
 export const page = (...cells: string[]): string => `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel>`
 

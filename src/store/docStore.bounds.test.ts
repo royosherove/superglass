@@ -71,7 +71,7 @@ describe('a drawing that holds as many shapes as its file may', () => {
 
     const created = s().insertFragment({ nodes: [one, two], edges: [] }, { offset: { x: 40, z: 40 }, fallbackLayerId: layer() })
 
-    expect(created).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(created).toEqual({ nodeIds: [], edgeIds: [], sankeyIds: [] })
     expect(s().doc).toBe(doc)
     expect(said()).toEqual([{ message: NO_MORE_SHAPES, tone: 'error' }])
   })

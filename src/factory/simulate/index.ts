@@ -15,7 +15,7 @@ export type * from './types'
 
 // `verdict(run, graph, reader, was?)`: `was` is the run it is compared with, a record or a kept run's totals and
 // shapes (`Pick<FactoryRun, 'totals' | 'stations'>`).
-export { keepLoadOffered, notes, shapeToChange, thingsToTry, verdict, verdictText, whatChanged } from '../../ui/factory/simulate/model/verdict'
+export { fellBehindIn, keepLoadOffered, notes, shapeToChange, thingsToTry, verdict, verdictText, whatChanged } from '../../ui/factory/simulate/model/verdict'
 // The three rules of `thingsToTry`, each by itself, and two sentences the Bottleneck view takes and never writes
 // again (ai-factory-toc.md, T5.2 and T9.5; `pushSentence`, for "Send more work until it no longer keeps up").
 export { nothingMoreWords, pushSentence, tryAllHours, tryLetGo, tryOneMore } from '../../ui/factory/simulate/model/verdict'

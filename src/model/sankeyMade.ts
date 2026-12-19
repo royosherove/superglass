@@ -18,7 +18,7 @@ import { sankeyOrder } from '../geometry/sankeyOrder'
 import { createEdge, createNode } from './defaults'
 import type { NewNodeInput } from './defaults'
 import { cleanText, cutTo, withSingleSpaces } from './line'
-import { SANKEY_LIMITS, SANKEY_USUAL, createSankey, isAmount, isSankey, readSankeys, sankeysOf, withSankey } from './sankey'
+import { SANKEY_LIMITS, SANKEY_USUAL, createSankey, freeSankeyId, isAmount, isSankey, readSankeys, sankeysOf, withSankey } from './sankey'
 import type { Band } from './sankey'
 import { SANKEY_HUES, SANKEY_NEW, nextHue, sankeyStyleOf } from './sankeyStyle'
 import type { RowFault, SankeyTableRow } from './sankeyTable'
@@ -45,6 +45,8 @@ export interface SankeyRowsAsk {
 export interface SankeyNewAsk extends SankeyRowsAsk {
   at: Vec2
   unit?: string
+  /** Ids that the new Sankey does not get, beside those that a Sankey or a shape of the diagram bears: those of the shapes of the other diagrams of the document. */
+  taken?: (id: ID) => boolean
 }
 
 /** What rows give: the record, the new bars and the new bands in the order made, and the bands that were there with their new amounts. */
@@ -249,9 +251,9 @@ export function sankeyMade(content: Held, ask: SankeyNewAsk): SankeyMadeRead {
   const across = roomFor(SANKEY_NEW.across, Math.max(...stacks.map((stack) => stack.length)))
   const said = { at: ask.at, along, across, style, ...(ask.unit !== undefined && { unit: ask.unit }) }
   if (!isSankey({ ...said, id: 'sk1' })) return { ok: false, why: 'record' }
-  // The diagram is not full and every value is within its bound: only an id that is taken makes no record.
-  let sankey: Sankey | null = null
-  for (let number = 1; !sankey; number++) sankey = createSankey(content, { ...said, id: `sk${number}` })
+  // The diagram is not full, every value is within its bound and the id is free: nothing else makes no record.
+  const sankey = createSankey(content, { ...said, id: freeSankeyId(content, (id) => Object.hasOwn(content.nodes ?? {}, id) || ask.taken?.(id) === true) })
+  if (!sankey) return { ok: false, why: 'record' }
   const order = sankeyOrder(
     stacks,
     lines.bands.map((band) => ({ from: band.from, to: band.to, value: band.amount, ...(back.has(band.id) && { back: true as const }) })),

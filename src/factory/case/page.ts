@@ -1,4 +1,5 @@
 import { dayWords } from '../../api/document/words'
+import { whyCut } from '../../api/runCut'
 import { factoryOf, loadWords } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { givesToday, todayOf } from '../../model/today'
@@ -101,6 +102,9 @@ const words = (text: string): CasePart => ({ text, figure: false })
 /** Why a drawing has no page before any run is asked for: it is marked as not meant to run, or today is not given. Null: it may have one. */
 export function caseMissing(doc: ArchDocument): string | null {
   if (notMeantToRun(doc)) return MARKED_LINE
+  // A kept run that ended too big gives nothing of today: with no number typed either, today is not given, and the page says how that run ended.
+  const today = before(doc)
+  if (today.keptCut !== undefined && BEFORE_NUMBERS.every((id) => today.numbers[id] === null)) return `${NO_TODAY} ${whyCut(today.keptCut, 'kept')}`
   return givesToday(todayOf(factoryOf(doc))) ? null : NO_TODAY
 }
 
@@ -112,8 +116,13 @@ function listed(names: readonly string[]): string {
 
 const givenBy = (from: string | undefined): string => (from ? `as given by ${from}` : 'nobody is named as their source')
 
-/** Line 1: where each of today's numbers comes from, number by number where they differ. */
+/** Line 1: where each of today's numbers comes from, number by number where they differ; and of a kept run that gave none because it ended too big, how it ended. */
 function sourceLine(today: Before): string {
+  const from = sourceOfEach(today)
+  return today.keptCut === undefined ? from : `${from} ${whyCut(today.keptCut, 'kept')}`
+}
+
+function sourceOfEach(today: Before): string {
   const said = BEFORE_NUMBERS.filter((id) => today.numbers[id] !== null)
   const kept = said.filter((id) => today.numbers[id]?.source.by === 'kept')
   const typed = said.filter((id) => today.numbers[id]?.source.by === 'typed')

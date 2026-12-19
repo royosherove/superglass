@@ -12,6 +12,7 @@ import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { meaningOf } from '../model/lineMeaning'
 import { sheetMark } from '../model/layerSheet'
 import { shapeIn } from '../model/neighbours'
+import { isAccountZone } from '../model/accountId'
 import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
@@ -393,8 +394,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
   if (node.state !== undefined) parts.push(`state ${quotedWhole(node.state)}`)
-  // The id of the account a zone stands for, on any shape that keeps one: a zone that was turned into something else too.
-  if (node.accountId !== undefined) parts.push(`account id ${quotedWhole(node.accountId)}`)
+  // The id of the account a zone stands for: said of an account zone alone, as only that shows one.
+  if (node.accountId !== undefined && isAccountZone(node)) parts.push(`account id ${quotedWhole(node.accountId)}`)
   if (inGroup !== undefined) parts.push(`in group ${inGroup}`)
   if (node.explodesTo) parts.push(`explodes into ${node.explodesTo}`)
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)

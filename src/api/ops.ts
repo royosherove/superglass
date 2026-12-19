@@ -73,8 +73,9 @@ import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
 import { keepSheet } from '../model/layerSheet'
+import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
-import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
+import { layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { gridColourReads } from '../model/gridLook'
@@ -84,7 +85,7 @@ import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopW
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
-import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankey, isSankeyUnit, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
+import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
@@ -206,6 +207,7 @@ import {
   goesBackSaid,
   handLaidSaid,
   keepsItsId,
+  lockedBarsTakeNoLinks,
   linkFitsSeveral,
   linkNoObject,
   linkNotTaken,
@@ -2474,12 +2476,12 @@ function keepUpright(c: Context, node: NodeItem, rotation: number | undefined, w
  * drawing or a batch that adds a hundred shapes does not answer a hundred lines. A batch has one list of
  * warnings: what was said in it so far is kept by that list (`line` is where its one line stands, `head` what
  * the operation that said it put in front). The sentence of a shape's own picture that went (`ownPictureWent`)
- * is kept short the same way.
+ * and that of what went with a shape's old kind (`wentWithKind`) are kept short the same way.
  */
-const SAID_OF_ICONS = new WeakMap<string[], Record<'upright' | 'fill' | 'mark' | 'picture', { shapes: number; line: number; head: string }>>()
+const SAID_OF_ICONS = new WeakMap<string[], Record<'upright' | 'fill' | 'mark' | 'picture' | 'kind', { shapes: number; line: number; head: string }>>()
 
-function sayOfIcon(c: Context, which: 'upright' | 'fill' | 'mark' | 'picture', sentence: string, rest: (more: number) => string): void {
-  const said = SAID_OF_ICONS.get(c.warnings) ?? { upright: { shapes: 0, line: -1, head: '' }, fill: { shapes: 0, line: -1, head: '' }, mark: { shapes: 0, line: -1, head: '' }, picture: { shapes: 0, line: -1, head: '' } }
+function sayOfIcon(c: Context, which: 'upright' | 'fill' | 'mark' | 'picture' | 'kind', sentence: string, rest: (more: number) => string): void {
+  const said = SAID_OF_ICONS.get(c.warnings) ?? { upright: { shapes: 0, line: -1, head: '' }, fill: { shapes: 0, line: -1, head: '' }, mark: { shapes: 0, line: -1, head: '' }, picture: { shapes: 0, line: -1, head: '' }, kind: { shapes: 0, line: -1, head: '' } }
   SAID_OF_ICONS.set(c.warnings, said)
   const tally = said[which]
   tally.shapes += 1
@@ -3645,7 +3647,24 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
       node.accountId = accountId
     }
     if (layer) node.layerId = layer.id
+    // Last: what this very operation takes off the shape itself is not said to have gone with its kind.
+    if (sort) wentWithKind(c, node)
   }
+}
+
+/**
+ * A shape that became another sort does not keep what only its old sort has (`dropWhatItsKindHad`): the id of an
+ * account zone, the word of a sticky note. The answer says so in one clause each, kept short as `sayOfIcon`
+ * keeps a sentence.
+ */
+function wentWithKind(c: Context, node: NodeItem): void {
+  const went = dropWhatItsKindHad(node)
+  if (went === null) return
+  const said = [
+    ...(went.accountId === undefined ? [] : [`The account id ${show(went.accountId)} of ${nameShape(node)} is not kept: only an account zone has one.`]),
+    ...(went.labelAs === undefined ? [] : [`"labelAs" of ${nameShape(node)} is not kept: only a sticky note has one.`]),
+  ]
+  sayOfIcon(c, 'kind', said.join(' '), (more) => `and ${more} more ${more === 1 ? 'shape lost what only its' : 'shapes lost what only their'} old kind has the same way.`)
 }
 
 /** A picture and another kind in one operation contradict each other. */
@@ -5279,6 +5298,9 @@ function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, wa
   f.finish()
   const linksAlone = !replace && Object.keys(record).length === 0 && columnsAsked === undefined && handAsked === undefined && order === undefined
   if (links.length === 0 && linksAlone) return c.fail(NOTHING_TO_LAY)
+  // A locked bar keeps its Sankey from every table, as it keeps it from a pasted one.
+  const locked = links.length > 0 ? lockedBarsOf(content, was.id).map((bar) => bar.id) : []
+  if (locked.length > 0) return c.fail(lockedBarsTakeNoLinks(was.id, listed(locked), locked[0], locked.length))
   if (!linksAlone) {
     const readings = 2 + (columnsAsked === undefined ? 0 : 1) + (handAsked === undefined ? 0 : HAND_WORK.readings) + (record.theme === undefined ? 0 : 1) + (order === undefined ? 0 : order === 'tidy' ? 3 : 2)
     tellSankeyWork(c, content, readings, (replace ? links.length * REPLACE_WORK.link : 0) + (handAsked === undefined ? 0 : read.bandsOf(was.id).length * HAND_WORK.band))
@@ -6369,7 +6391,7 @@ const copyShapes: Handler = (c, f, scope) => {
   })
   if (elsewhere) warnOfOwnDiagrams(c, target, shapes)
   // An agent has no phase in hand: each copy keeps what its original says of phases.
-  const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix) })
+  const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between, sankeyRecords: sankeysCopied(scope.content, originals, between) }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix), sankeyId: () => c.ids.make('sk') })
   const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
   const ids = [...named].flatMap((node) => copyOf.get(node) ?? [])
   // The copies that the position laid exactly on their originals, each original beside its copy: asked of the copy as laid, since a shift too small to move a place leaves a copy there too.
@@ -6383,6 +6405,12 @@ const copyShapes: Handler = (c, f, scope) => {
   const are = (count: number, one: string): string => `the new ${one}${count === 1 ? ' is' : 's are'}`
   const news = `${are(ids.length, 'shape')} ${listed(ids)}${made.edgeIds.length > 0 ? ` and ${are(made.edgeIds.length, 'connector')} ${listed(made.edgeIds)}` : ''}`
   const lines = [`Copied ${some(ids.length, 'shape')}${made.edgeIds.length > 0 ? ` and ${some(made.edgeIds.length, 'connector')}` : ''} ${where}: ${news}.`]
+  // Copied bars with the bands between them are a Sankey of their own, never bands of the Sankey of their originals.
+  if (made.sankeyIds.length > 0) lines.push(`The copied bands are ${made.sankeyIds.length === 1 ? 'a Sankey' : 'Sankeys'} of their own, ${listed(made.sankeyIds)}.`)
+  if (made.full) {
+    const found = made.sankeyIds.length > 0 ? someFoundRoom(made.sankeyIds.length, made.sankeysLeft ?? 0) : 'the copied bands are plain connectors'
+    lines.push(`${made.full === 'diagram' ? `${target.where[0].toUpperCase()}${target.where.slice(1)}` : 'The document'} holds ${counted(made.full === 'diagram' ? SANKEY_LIMITS.sankeys : SANKEY_LIMITS.sankeysOfDocument)} Sankeys, which is the most: ${found}.`)
+  }
   if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
   const opening = shapes.filter((node) => node.explodesTo).length
   if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)

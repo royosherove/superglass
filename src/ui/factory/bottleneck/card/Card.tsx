@@ -14,6 +14,7 @@ import type { FactoryRun, MeasureId, Scenario, StationId, WhatIf } from '../../.
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, cx, IconButton, Progress, Tooltip } from '../../../kit'
+import { besideOnStage } from '../../besideOnStage'
 import { LEGEND_GAP, LEGEND_LINE, LEGEND_SENTENCE } from '../../legendContent'
 import { loadSaid } from '../../scenarios'
 import { openScenarioPicker, openView } from '../../shell'
@@ -338,7 +339,7 @@ export function Card() {
       graph,
       scenario,
       whatIf,
-      compared: ready && comparing ? { ...(comparing.run ?? comparing.summary), name: comparing.name } : null,
+      ...besideOnStage(ready ? run : null, comparing),
       problems,
       reader: ready && reader ? reader : undefined,
       doc,

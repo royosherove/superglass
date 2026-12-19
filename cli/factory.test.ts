@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
+import { factoryDoc, scenario } from '../src/factory/engine/testkit'
 import type { RunningServer } from '../server'
 import { runWritten } from './commands/factory'
 import { viewActions } from './commands/view'
@@ -226,6 +227,25 @@ describe('superglass run', () => {
     expect(runWritten(flags({ at: 'worst' }), undefined)).toEqual({ at: 'worst' })
     expect(runWritten(flags({ at: '90' }), undefined)).toEqual({ at: 90 })
     expect(() => runWritten(flags({ lucks: '2.5' }), undefined)).toThrow(/^--lucks must be a whole number from 2 to 200, not "2\.5"\.$/)
+  })
+
+  it('exits 4 where the run ended too big and the scenario has a check: the check is not judged, and the text says where the run stopped', async () => {
+    // Work arrives a hundred times a second at a shape that takes a day for each: the run ends at the count of work under way.
+    const drawn = factoryDoc(
+      [{ id: 'in', role: 'source', every: 0.01 }, { id: 'a', takes: 86_400, workers: 1 }, { id: 'end' }],
+      [{ id: 'e1', from: 'in', to: 'a' }, { id: 'e2', from: 'a', to: 'end' }],
+    )
+    const checked = scenario({ id: 'flood', name: 'A flood', load: 'stream', clock: { lasts: 7200 }, expects: [{ measure: 'done', is: 'under', value: 10, say: 'Fewer than ten done' }] })
+    const file = path.join(root, 'flood.superglass.json')
+    await writeFile(file, JSON.stringify({ ...drawn, factory: { ...drawn.factory!, scenarios: [checked] } }))
+    const ran = await arch3d(['run', file, 'A flood'])
+    expect(ran.code).toBe(EXIT.refused)
+    const why = 'This run stopped at its limit of 125,000 pieces of work and calls under way at once.'
+    expect(ran.out).toContain('- Fewer than ten done: not checked\n')
+    expect(ran.out).toContain(`Not checked: t${why.slice(1)}`)
+    expect(ran.out).not.toMatch(/\((not )?met\)/)
+    const json = (await arch3d(['run', file, 'A flood', '--json'])).json()
+    expect([json.stopped, json.checks, json.notChecked]).toEqual(['tooBig', [{ say: 'Fewer than ten done', value: null, passed: null }], { why }])
   })
 
   it('works on a file of its own, with no workspace and no server', async () => {

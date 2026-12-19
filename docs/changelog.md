@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+- Superglass tells you more about what it leaves out. When you write a factory folder, it counts the shapes
+  whose state or account id the folder has no place for. When you open a DOT, hand-drawn or Gliffy file, the
+  message counts the shapes that carried details it did not read. And when you change a shape into another
+  kind, it drops what only the old kind has (an account zone's account id, a note's formatting) and says so.
+  Undo brings it back.
+- A draw.io page of wide connectors that is nearly a Sankey opens as shapes and connectors, and the message
+  says why: its connectors lead round in a circle, or a shape gives out between 15 and 24 percent more or
+  less than it takes in. Press "Open as a Sankey instead" in the message to open it as a Sankey in a new tab.
+  On the command line `--as-sankey`, and in `create_diagram` `asSankey: true`, open any page of such wide
+  connectors as a Sankey.
+- A draw.io page that is drawn as a Sankey with wide connectors now opens as a Sankey. Each amount is the
+  width of its connector, and a connector that ends on nothing gets a bar there with its label and its
+  colour. The message says how many bands opened and that the amounts are widths as drawn, not figures from
+  a table. A page whose wide connectors have arrowheads or that has other shapes or connectors on it opens
+  as shapes and connectors. If you wanted the shapes, press "Open as shapes instead" in the message: the page
+  opens as shapes and connectors in a new tab; where the strip of tabs is full it takes the place of the
+  Sankey, and File, Reopen previous diagram brings the Sankey back. On the command line add `--as-shapes`,
+  and in `create_diagram` send `asShapes: true`.
+- Make a bar of a Sankey taller or shorter in 3D. Select the bar and drag the handle with the two arrows
+  beside it up or down, or use "Make taller" and "Make shorter". A small label says the height, such as
+  "Height 60", and the bands rise or fall to meet the bar. The bar keeps that height when its amounts
+  change. Esc while you drag puts it back, and one Undo takes the change back. Select several bars to
+  change them together.
+- Bend a band of a Sankey by hand. Select the band and drag the round dot at its middle across the flow: the
+  band bends and a small label says how far, such as "Bend 40". It stops where the band would no longer keep
+  its width. Double-click the dot to straighten the band, and one Undo takes a bend back. In 2D and in 3D.
+- Paste a table while a Sankey is picked and the table updates that Sankey. A row it already has gets the
+  new amount, a new row is added as a band, and one line says what changed, for example "Changed 3 amounts
+  and added 1 band and 1 bar." One Undo takes it back. A table that names none of its bars makes a new
+  Sankey beside it. A table with a line that does not read changes nothing and tells you which line. A
+  Sankey with a locked bar takes no table until you unlock the bar: not a pasted one, not one typed into
+  its options, and not links from an agent. Copy the bars of a Sankey and paste them, press Duplicate, or
+  drag them with Alt held, and you get a second Sankey of the same style where you put it. An agent that
+  copies the bars with `copyShapes` gets a second Sankey too, and the answer names it. While you are
+  presenting, Paste adds nothing.
+- A Sankey has a second style, Paper. Right-click a bar or a band and choose Sankey, Style, Paper, or type
+  "Sankey style: Paper" in the list of commands. The bands become flat strips with a fine edge that hide what
+  is under them, the wide ones at the bottom. A strip leaves its bar level, runs straight on a slant and
+  arrives level, and stays as wide on a steep slant as at its ends. It takes the colour of the bar at the end
+  where less flows. The bars are thin, and the name of a bar that nothing flows into stands to its left.
+  Paper is drawn flat and in 3D, and the dots of Play run along the strips. An agent sets it with
+  `setSankey` and `"style": "paper"`. Ribbons stays the style of a new Sankey.
+- A run that ended as too big is read as a result in fewer places. The checks of its scenario are not judged:
+  in an answer of the API, the command line and the tools each says "not checked", the answer says why once
+  (`notChecked`, "Not checked: ..."), and `superglass run` exits with 4. Its headline, in the strip, in a picture and in the first line of its text, says the stop
+  ("Stopped on day 1, too big to work out whole"). The cards of Simulate and of the Bottleneck view show no
+  "was" and no arrow beside such a run, kept or worked out, and say why; a kept run that ended so stays in
+  "Compared with", with how it stopped after its name. The business case takes no figure of today from it.
+  Beside such a run no compared run, no what-if and no trial is worked out, and a request for a run holds
+  its own record and one more at a time. A run that was kept before the file said `outgrew` is compared as its figures stand. `superglass
+  run` names `--part load` in the first line of a drawing that says nothing of how work runs.
 - A run that ended as too big, whatever limit it stopped at, is set beside no other run and is no trial, in
   every answer of the API, the command line and the tools: in place of its figures the answer says "Not
   compared" or "Not tried" with the run and the limit, in its text, in its JSON (`comparison.why`,

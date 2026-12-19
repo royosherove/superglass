@@ -27,7 +27,7 @@ export interface OutlineArrays {
 
 /** The edges that the outline of a band drawn as a line runs along: beside the line as it is drawn, the thickness of the outline away from it. */
 export function edgesBeside(line: ThinBand): BandEdges {
-  return bandOutline(bandBetween(line.from, line.to, THIN_ROOM, thinLine(line).bow))
+  return bandOutline(bandBetween(line.from, line.to, THIN_ROOM, thinLine(line).bow, line.course))
 }
 
 /** The dashes along one edge, laid into the numbers: a whole number of dashes and gaps, the first dash at the start of the edge. */

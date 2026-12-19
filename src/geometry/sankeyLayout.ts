@@ -120,7 +120,7 @@ export interface SankeyBandPlace {
 export interface SankeyLayout extends SankeyNotes {
   bars: Map<string, SankeyBarPlace>
   bands: Map<string, SankeyBandPlace>
-  /** Units of length for one unit of amount; `null` where nothing flows. */
+  /** Units of length for one unit of amount; `null` where nothing flows, or what flows is too small for a finite scale to show. */
   scale: number | null
   /** How many bands of an amount above nought are thinner than 1. */
   thin: number
@@ -346,7 +346,10 @@ function gapOf(count: number, across: number): number {
   return Math.min(gap, (across * RULES.gapsShare) / (count - 1))
 }
 
-/** Step 3: the one scale: the smallest over the columns through which something flows, or none. */
+/**
+ * Step 3: the one scale: the smallest over the columns through which something flows, or none. Amounts so small
+ * that no finite scale brings their column to its room show nothing: such a column sets no scale.
+ */
 function scaleOf(stacks: number[][], amount: Float64Array, across: number): number | null {
   let scale: number | null = null
   for (const stack of stacks) {
@@ -358,7 +361,8 @@ function scaleOf(stacks: number[][], amount: Float64Array, across: number): numb
     }
     if (sum === 0) continue
     const room = Math.max(across - gapOf(stack.length, across) * (stack.length - 1) - RULES.leastBar * noughts, across * RULES.leastRoomShare)
-    scale = Math.min(scale ?? Infinity, room / sum)
+    const fills = room / sum
+    if (Number.isFinite(fills)) scale = Math.min(scale ?? fills, fills)
   }
   return scale
 }

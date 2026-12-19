@@ -60,10 +60,10 @@ import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId,
 import type { ShapeIsField, ShowOnlyField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { readDrawio, tooLargeFor } from '../src/drawio'
-import type { DrawioPage } from '../src/drawio'
+import type { DrawioAsked, DrawioPage } from '../src/drawio'
 import { answerOf, pageWanted } from '../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
-import { notChangedSays, refusedSays } from '../src/drawio/words'
+import { asShapesNeedsTheFormat, notChangedSays, oneReadingOnly, refusedSays } from '../src/drawio/words'
 import { LISTS, TELL_BYTES } from '../src/drop/tell'
 import type { Lists } from '../src/drop/tell'
 import { cutName } from '../src/drop/words'
@@ -627,10 +627,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_".'),
         fromDrawio: z
-          .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional() })
+          .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional(), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() })
           .optional()
           .describe(FROM_DRAWIO.key),
-        fromFile: z.strictObject({ path: z.string().min(1).max(4000) }).optional().describe(FROM_FILE.key),
+        fromFile: z.strictObject({ path: z.string().min(1).max(4000), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() }).optional().describe(FROM_FILE.key),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -2339,6 +2339,21 @@ const aloneSays = (key: string, field: string): string =>
 const DRAWIO_ENDINGS = ['.drawio', '.dio', '.xml'] as const
 const DRAWIO_ENDS_IN = `${DRAWIO_ENDINGS.slice(0, -1).join(', ')} or ${DRAWIO_ENDINGS.at(-1)}`
 
+/** What `create_diagram` says of "asShapes" and "asSankey", the two choices that go with either key that reads a draw.io file. */
+export const AS_SHAPES = Object.freeze({
+  /** What a key that reads a draw.io file says of them. */
+  key:
+    'A page that is drawn as a Sankey opens as a Sankey, and the answer says so; with "asShapes": true every page opens as shapes and connectors. ' +
+    'A page whose wide connectors do not balance at a shape, flow through no shape or lead round in a circle opens as shapes and connectors, and the answer says why; with "asSankey": true it opens as a Sankey. Send one of the two.',
+  /** What the caller sends for each reading, as the answer about a page writes it. */
+  by: { shapes: 'send "asShapes": true', sankey: 'send "asSankey": true' },
+  /** Either sent with a file that is no draw.io file. */
+  notDrawio: asShapesNeedsTheFormat('"asShapes"'),
+  sankeyNotDrawio: asShapesNeedsTheFormat('"asSankey"'),
+  /** Both sent at once. */
+  both: oneReadingOnly('"asShapes"', '"asSankey"'),
+})
+
 /** What `create_diagram` says of its key "fromDrawio", by which it reads a draw.io file. docs/mcp.md quotes the two refusals. */
 export const FROM_DRAWIO = Object.freeze({
   endings: DRAWIO_ENDINGS,
@@ -2347,6 +2362,7 @@ export const FROM_DRAWIO = Object.freeze({
     `A draw.io file on this machine to make the diagram from: { "path" }. The path must end in ${DRAWIO_ENDS_IN}; a relative path is taken from the workspace folder. ` +
     'Send it with "name" (and "id") and nothing else. A file with several pages makes a diagram for each page: the first takes "name" and "id", ' +
     'and each other is named "name" with the number of its page. { "path", "page" } makes one page alone, by its number from 1 or by its name. ' +
+    `${AS_SHAPES.key} ` +
     'The file is read here and is not changed; what is made from it is saved like any other diagram. ' +
     'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
   /** The line that the description of the tool ends with. */
@@ -2381,24 +2397,38 @@ const DRAWIO_AT_PATH: ReadAtPath = { ends: (wanted) => endsIn(wanted, FROM_DRAWI
  * @throws Error as `openToRead`, for a file over the reader's limit, one that cannot be read and one that the
  * reader refuses, each in one fixed sentence
  */
-export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), page?: string | number): Promise<MadeFromAFile> {
+export async function drawioSource(workspace: string, wanted: string, home: string = homedir(), choices: DrawioChoices = {}): Promise<MadeFromAFile> {
   return withOpenFile(workspace, wanted, DRAWIO_AT_PATH, home, async ({ file, name, size }) => {
     const said = cutName(name, LONGEST_SHOWN)
     const tooLarge = tooLargeFor(size)
     if (tooLarge) throw new Error(refusedSays(said, tooLarge, 'made'))
     const bytes = await bytesWithin(file, DRAWIO_LIMITS.fileBytes).catch(notRead(wanted))
     if (bytes === PAST_BOUND) throw new Error(refusedSays(said, { kind: 'tooLarge' }, 'made'))
-    return drawioRead(bytes, name, said, page)
+    return drawioRead(bytes, name, said, choices)
   })
 }
 
+/** What a caller chooses of a draw.io file: one page alone, by its number or its name; every page as shapes and connectors, also one that is drawn as a Sankey; or a Sankey also of a page that was turned down as one. */
+interface DrawioChoices extends ReadingChoices {
+  page?: string | number
+}
+
+/** The two readings that a caller may ask of every page of a draw.io file: one of them at the most. */
+interface ReadingChoices {
+  asShapes?: boolean
+  asSankey?: boolean
+}
+
+/** What the choices of a caller ask of the reader: nothing where it sent neither, or sent false. */
+const askedBy = ({ asShapes, asSankey }: ReadingChoices): DrawioAsked | undefined => (asShapes ? 'shapes' : asSankey ? 'sankey' : undefined)
+
 /** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, and what the answer says of the file. `name`: the file's own name; `said`: as a sentence shows it. */
-async function drawioRead(bytes: Uint8Array, name: string, said: string, page?: string | number): Promise<MadeFromAFile> {
-  const read = await readDrawio(bytes, name)
+async function drawioRead(bytes: Uint8Array, name: string, said: string, { page, ...reading }: DrawioChoices): Promise<MadeFromAFile> {
+  const read = await readDrawio(bytes, name, { asked: askedBy(reading) })
   if ('refused' in read) throw new Error(refusedSays(said, read.refused, 'made'))
   const chosen = page === undefined ? undefined : pageWanted(read, page, said, '"page"')
   if (chosen !== undefined && 'refused' in chosen) throw new Error(chosen.refused)
-  const { pages, before, after } = answerOf(read, said, chosen)
+  const { pages, before, after } = answerOf(read, said, AS_SHAPES.by, chosen)
   return { pages: pages.map((one) => one.page), lines: [...before, ...pages.flatMap((one) => one.lines), ...after, notChangedSays(said)] }
 }
 
@@ -2412,9 +2442,9 @@ function nameOfPage(name: string, number: number): string {
  * What `create_diagram` makes of "fromDrawio". The file alone makes the diagram: a field beside it that builds
  * one is refused by its name before a file is looked at.
  */
-async function fromDrawioFile(workspace: string, { path: wanted, page }: { path: string; page?: string | number }, beside: BesideAFile): Promise<MadeFromAFile> {
+async function fromDrawioFile(workspace: string, { path: wanted, ...choices }: { path: string } & DrawioChoices, beside: BesideAFile): Promise<MadeFromAFile> {
   for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
-  return drawioSource(workspace, wanted, homedir(), page)
+  return drawioSource(workspace, wanted, homedir(), choices)
 }
 
 /** What `create_diagram` says of its key "fromFile", by which it reads a file of any format of the list. docs/mcp.md quotes the refusals. */
@@ -2425,6 +2455,7 @@ export const FROM_FILE = Object.freeze({
     `What the file is is told from its first bytes, and from the end of its name where they tell nothing: ${readsSaid()}. ` +
     'Send it with "name" (and "id") and nothing else. A draw.io file with several pages makes a diagram for each page: the first takes "name" and "id", ' +
     'and each other is named "name" with the number of its page. ' +
+    `${AS_SHAPES.key} ` +
     'The file is read here and is not changed; what is made from it is saved like any other diagram. ' +
     'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
   /** The line of the description of the tool, before the line of "fromDrawio". */
@@ -2449,7 +2480,7 @@ export const FROM_FILE = Object.freeze({
  * @throws Error as `openToRead`, for a file over its bound, one that cannot be read, one that is no file of the
  * list and one that its reader refuses, each in one fixed sentence
  */
-export async function fileSource(workspace: string, wanted: string, home: string = homedir(), lists: Lists = LISTS): Promise<MadeFromAFile> {
+export async function fileSource(workspace: string, wanted: string, home: string = homedir(), lists: Lists = LISTS, reading: ReadingChoices = {}): Promise<MadeFromAFile> {
   return withOpenFile(workspace, wanted, { ends: (asked) => endsAsListed(asked, lists), ending: FROM_FILE.ending(lists) }, home, async ({ file, name, real, size }) => {
     const said = cutName(name, LONGEST_SHOWN)
     const tooLarge = (row: ImportFormat): Error => new Error(tooLargeSays(row, { name: said, bytes: Math.max(size, row.fileBytes + 1) }))
@@ -2462,7 +2493,8 @@ export async function fileSource(workspace: string, wanted: string, home: string
     if (size > format.fileBytes) throw tooLarge(format)
     const bytes = await bytesWithin(file, format.fileBytes).catch(notRead(wanted))
     if (bytes === PAST_BOUND) throw tooLarge(format)
-    if (format.load === undefined) return drawioRead(bytes, name, said)
+    if (format.load === undefined) return drawioRead(bytes, name, said, reading)
+    if (askedBy(reading) !== undefined) throw new Error(reading.asShapes ? AS_SHAPES.notDrawio : AS_SHAPES.sankeyNotDrawio)
     const read = await readByRow(format, format.load, bytes, name, said)
     if ('refused' in read) throw new Error(read.refused)
     return { pages: [{ doc: read.doc, number: 1 }], lines: [...read.lines, read.notChanged] }
@@ -2474,10 +2506,12 @@ export async function fileSource(workspace: string, wanted: string, home: string
  * the diagram: a field beside it that builds one is refused by its name before a file is looked at. Undefined
  * where neither key was sent.
  */
-async function madeFromAFile(workspace: string, { fromDrawio, fromFile }: { fromDrawio?: { path: string; page?: string | number }; fromFile?: { path: string } }, beside: BesideAFile): Promise<MadeFromAFile | undefined> {
+async function madeFromAFile(workspace: string, { fromDrawio, fromFile }: { fromDrawio?: { path: string } & DrawioChoices; fromFile?: { path: string } & ReadingChoices }, beside: BesideAFile): Promise<MadeFromAFile | undefined> {
   if (fromDrawio !== undefined && fromFile !== undefined) throw new Error(FROM_FILE.both)
+  const reading = fromDrawio ?? fromFile
+  if (reading?.asShapes && reading.asSankey) throw new Error(AS_SHAPES.both)
   if (fromDrawio !== undefined) return fromDrawioFile(workspace, fromDrawio, beside)
   if (fromFile === undefined) return undefined
   for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_FILE.alone(field))
-  return fileSource(workspace, fromFile.path)
+  return fileSource(workspace, fromFile.path, homedir(), LISTS, fromFile)
 }

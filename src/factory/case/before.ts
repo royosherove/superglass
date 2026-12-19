@@ -1,13 +1,15 @@
 import { factoryOf } from '../../model/factory'
 import { todayOf } from '../../model/today'
-import type { ArchDocument, RunSummary } from '../../model/types'
+import type { ArchDocument, RunOutgrew, RunSummary } from '../../model/types'
 
 /**
  * Today, the left column of the business case: THE ONE READER. Where `today.kept` names a run that is still
  * kept, that run gives lead time (typical), cost a change and people's time a change, and the typed numbers
  * fill only what it cannot say; else the typed numbers. Changes a day are the typed number alone: a kept run
  * holds no length. A kept run of today is of the drawing AS IT WAS: the drawing has changed since, which is the
- * use, so nothing here answers "stale". Pure.
+ * use, so nothing here answers "stale". A kept run that ended too big says how far its working out got, not what
+ * a change takes: it gives no number, the typed numbers stand as where no kept run is chosen, and `keptCut` says
+ * what it outgrew. Pure.
  */
 
 /** Where a number of today comes from: typed, or a kept run by its name and the moment it was kept. */
@@ -31,14 +33,16 @@ export interface Before {
   personHour?: number
   /** Working days of a year, typed. */
   workingDays?: number
+  /** What the kept run that is chosen as today outgrew, where it ended too big: it gave no number. */
+  keptCut?: RunOutgrew
 }
 
 const TYPED: Source = { by: 'typed' }
 
-/** What a kept run says of one change: nothing of a run in which none was done. */
+/** What a kept run says of one change: nothing of a run in which none was done, and nothing of one that ended too big. */
 function keptSays(run: RunSummary): Partial<Record<BeforeNumber, number>> {
   const { totals } = run
-  if (!(totals.done > 0)) return {}
+  if (run.outgrew !== undefined || !(totals.done > 0)) return {}
   return { leadTime: totals.leadTime?.typical, costPerDone: totals.costPerDone ?? undefined, peopleTime: totals.time?.withPeople }
 }
 
@@ -59,5 +63,6 @@ export function before(doc: ArchDocument): Before {
     from: today.from,
     personHour: today.personHour,
     workingDays: today.workingDays,
+    ...(run?.outgrew === undefined ? {} : { keptCut: run.outgrew }),
   }
 }

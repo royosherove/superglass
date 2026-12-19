@@ -93,10 +93,20 @@ const HOLD_SANKEYS = ['sankeys', 'diagrams', 'trail'] as const
 const SANKEYS_OF_A_DIAGRAM = { of: 'Sankeys', limit: SANKEY_LIMITS.sankeys } as const
 const SANKEYS_IN_ALL = { of: 'Sankeys in all', limit: SANKEY_LIMITS.sankeysOfDocument } as const
 
+const sum = (held: Map<ID, number>): number => [...held.values()].reduce((all, one) => all + one, 0)
+
+/** The ids that the shapes of a whole document bear: those of its main diagram and of every diagram inside a shape. */
+export function shapeIdsInAll(doc: ArchDocument): ReadonlySet<ID> {
+  const file = flattenToRoot(doc)
+  return new Set([file, ...Object.values(subDiagramsOf(file))].flatMap((content) => Object.keys(content.nodes)))
+}
+
+/** How many Sankeys a whole document holds, as its file counts them: those of its main diagram and of every diagram inside a shape. */
+export const sankeysInAll = (doc: ArchDocument): number => sum(heldInEach(doc, sankeysHeld))
+
 /** The bound of the Sankeys that a change grew a document past: those of one diagram first, then those of the whole document. */
 export function grewPastSankeys(before: ArchDocument, after: ArchDocument): typeof SANKEYS_OF_A_DIAGRAM | typeof SANKEYS_IN_ALL | undefined {
   if (HOLD_SANKEYS.every((table) => before[table] === after[table])) return undefined
-  const sum = (held: Map<ID, number>): number => [...held.values()].reduce((all, one) => all + one, 0)
   const is = heldInEach(after, sankeysHeld)
   const past = [...is].filter(([, held]) => held > SANKEYS_OF_A_DIAGRAM.limit)
   // What stood before is asked only for a document that is past a bound now.

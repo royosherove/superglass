@@ -1,10 +1,11 @@
 import { startSimulation } from '../factory/engine'
 import { SLICE_EVENTS } from '../factory/lucks'
-import type { ArchDocument, FactoryRun } from '../model/types'
-import { readRunRequest, runAnswering } from './factory'
+import type { ArchDocument } from '../model/types'
+import { asWanted, readRunRequest, runAnswering } from './factory'
 import type { RunReport, RunRequest, RunWanted } from './factory'
 import { inLine, placeInLine, turn } from './inTurn'
 import type { Place } from './inTurn'
+import type { RunWorked } from './readDown'
 
 /**
  * `runScenario` for a process that must stay free while it works a run out (the server): every run that the
@@ -26,16 +27,20 @@ export interface InSlices {
 /** The drawing of a run: itself, or where it is read from once the request's turn has come. */
 export type DrawingAsked = ArchDocument | (() => Promise<ArchDocument>)
 
-/** One run of a request worked out in slices against the request's working time; null where its asker went away. */
-async function workedInSlices({ graph, scenario, options }: RunWanted, place: Place): Promise<FactoryRun | null> {
-  const simulation = startSimulation(graph, scenario, { ...options, workingTime: place.worked.time })
+/**
+ * One run of a request worked out in slices against the request's working time, and handed in as it was wanted:
+ * a record that is wanted read down is read here, so that it is in no hand once this is done. Null where the
+ * asker went away.
+ */
+async function workedInSlices(wanted: RunWanted, place: Place): Promise<RunWorked | null> {
+  const simulation = startSimulation(wanted.graph, wanted.scenario, { ...wanted.options, workingTime: place.worked.time })
   while (!simulation.done) {
     if (place.gone()) return null
     simulation.advance(Infinity, SLICE_EVENTS)
     // After the last slice too: the record is read in one piece, and whatever else waits is answered before that.
     await place.worked.giveWay()
   }
-  return simulation.run
+  return asWanted(wanted, simulation.run)
 }
 
 /**
@@ -60,7 +65,7 @@ export async function runScenarioInSlices(drawing: DrawingAsked, asked?: RunRequ
  *
  * @throws LineFullError at once where the line is full, and where its turn has not come after `LINE_WAITS` seconds
  */
-export async function workedOutInSlices<Made>(begin: () => Generator<RunWanted, Made, FactoryRun> | Promise<Generator<RunWanted, Made, FactoryRun>>, how: InSlices = {}): Promise<Made | null> {
+export async function workedOutInSlices<Made>(begin: () => Generator<RunWanted, Made, RunWorked> | Promise<Generator<RunWanted, Made, RunWorked>>, how: InSlices = {}): Promise<Made | null> {
   const place = how.place ?? placeInLine(how.gone, how.clock)
   try {
     return await inLine(async () => {
@@ -73,9 +78,9 @@ export async function workedOutInSlices<Made>(begin: () => Generator<RunWanted, 
       while (!step.done) {
         // The drawing was made ready, or a record read, in one piece: whatever else waits is answered before the next run.
         await place.worked.giveWay()
-        const run = await workedInSlices(step.value, place)
-        if (run === null) return null
-        step = asking.next(run)
+        const worked = await workedInSlices(step.value, place)
+        if (worked === null) return null
+        step = asking.next(worked)
       }
       return step.value
     }, place)

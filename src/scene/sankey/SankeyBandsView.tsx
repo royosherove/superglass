@@ -32,7 +32,8 @@ const AT_ITS_MESH = new Sphere()
  * columns (the first by that name, the next `sankey-bands:<id>:<n>`), each standing in the middle of its gap,
  * so the far gaps are painted before the near ones (./bandArrays.ts). Each band turns from the colour of the
  * bar it leaves to the colour of the bar it reaches, thinned by the strength at which the Sankey's style is drawn
- * on the canvas; where bands lie over each other both are seen. No mesh takes a press. A band that is too thin to be seen as a band is drawn beside
+ * on the canvas; where bands lie over each other both are seen. In a style of full strength a band hides what
+ * is under it, the widest lie lowest, and a style with a hairline draws it in the same mesh. No mesh takes a press. A band that is too thin to be seen as a band is drawn beside
  * them as a line (./SankeyThinView.tsx), mounted only where the Sankey has one.
  *
  * WHILE A BAR OR A BAND OF THE SANKEY IS POINTED AT, every band that is not up or down the flow from it

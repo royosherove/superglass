@@ -4,6 +4,7 @@
  * said in the words of "Change shape to …" (commands/defs/style.ts).
  */
 
+import { counted } from '../../extend/packs/leftSays'
 import { fromPhaseOnSays, sameAgainSays, shortName, stillFromSays } from '../phases/words'
 
 export const TITLE = 'Change shape…'
@@ -58,18 +59,40 @@ function inRoom(names: readonly string[], say: (...short: string[]) => string): 
 }
 
 /**
+ * What the changed shapes had that only their old kind has, and so do not keep (model/wentWithKind.ts): each
+ * account id as it was shown (empty where it showed nothing), and how many notes were documents.
+ */
+export interface WentSaid {
+  accountIds: readonly string[]
+  documents: number
+}
+
+/** The clause that says what went: `sole` is the one shape that changed, `id` the one account id that went as the message has room for it. */
+function wentSays({ accountIds, documents }: WentSaid, sole: boolean, id: string): string {
+  const ids = accountIds.length
+  if (ids > 0 && documents > 0) return `Not kept: ${counted(ids, 'account id')}, and ${counted(documents, 'note')} as ${documents === 1 ? 'a document' : 'documents'}.`
+  if (ids > 0) return `${ids === 1 ? `The account id${id && ` ${id}`} is` : `${counted(ids, 'account id')} are`} not kept: only an account zone has one.`
+  return `${sole ? 'Its words are' : `${counted(documents, 'note')} ${documents === 1 ? 'is' : 'are'}`} plain text now: only a sticky note is a document.`
+}
+
+/**
  * Said when shapes were changed, by their names; `undo` is the key that turns them back, where there is one.
  * Where the change counts from the phase shown on, where it was taken away and where a later phase still draws
  * the one shape as something else, the message says so (the words of phases: ../phases/words.ts) in 120 letters
- * at the most, whatever the names.
+ * at the most, whatever the names. So it does where the change took what only the old kind has (`went`): one
+ * clause after what changed.
  */
-export function changedToast(names: readonly string[], to: string, undo: string | undefined, counts: ChangeCounts = OF_EVERY_PHASE): string {
+export function changedToast(names: readonly string[], to: string, undo: string | undefined, counts: ChangeCounts = OF_EVERY_PHASE, went?: WentSaid): string {
   const one = names.length === 1
   const who = (name: string): string => (one ? name : `${names.length} shapes`)
   const back = `${undo ?? 'Undo'} turns ${one ? 'it' : 'them'} back.`
-  if (counts.how === 'sameAgain') return inRoom([names[0]], (name) => `${who(name)} ${sameAgainSays(one)} ${back}`)
-  if (counts.how === 'fromPhaseOn') return inRoom([names[0], to, counts.phase], (name, sort, phase) => `${who(name)} changed to ${sort} ${fromPhaseOnSays(phase, one)} ${back}`)
+  // The one account id that went takes its share of the room, as a name does.
+  const ids = went === undefined ? [] : [went.accountIds.length === 1 && went.documents === 0 ? went.accountIds[0] : '']
+  const lost = (id: string): string => (went === undefined ? '' : ` ${wentSays(went, one, id)}`)
+  if (counts.how === 'sameAgain') return inRoom([names[0], ...ids], (name, id = '') => `${who(name)} ${sameAgainSays(one)}${lost(id)} ${back}`)
+  if (counts.how === 'fromPhaseOn') return inRoom([names[0], to, counts.phase, ...ids], (name, sort, phase, id = '') => `${who(name)} changed to ${sort} ${fromPhaseOnSays(phase, one)}${lost(id)} ${back}`)
   const { still } = counts
-  if (still === undefined) return `${who(names[0])} changed to ${to}. ${back}`
-  return inRoom([names[0], to, still.phase, still.sort], (name, sort, phase, there) => `${who(name)} changed to ${sort}. ${stillFromSays(phase, there)} ${back}`)
+  if (still !== undefined) return inRoom([names[0], to, still.phase, still.sort, ...ids], (name, sort, phase, there, id = '') => `${who(name)} changed to ${sort}.${lost(id)} ${stillFromSays(phase, there)} ${back}`)
+  if (went === undefined) return `${who(names[0])} changed to ${to}. ${back}`
+  return inRoom([names[0], to, ...ids], (name, sort, id) => `${who(name)} changed to ${sort}.${lost(id)} ${back}`)
 }

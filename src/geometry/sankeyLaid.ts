@@ -2,7 +2,7 @@ import { nodeBaseY } from '../model/geometry'
 import { readSankeys, SANKEY_LIMITS, type Band, type SankeysRead } from '../model/sankey'
 import { SANKEY_PICTURE, sankeyStyleOf } from '../model/sankeyStyle'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
-import { bandBetween } from './sankeyBand'
+import { bandBetween, type BandCourse } from './sankeyBand'
 import { sankeyLayout, type SankeyBarPlace, type SankeyLayout } from './sankeyLayout'
 
 /**
@@ -91,6 +91,8 @@ export interface SankeyLaid {
   bands: readonly Band[]
   /** How thick each of its bars is along the flow: its style says it. */
   thickness: number
+  /** The course of each of its bands: its style says it. */
+  course: BandCourse
   /** Where its bars and bands lie, measured from the corner of its frame: a bar by hand where it stands, and the ends of its bands with it. */
   layout: SankeyLayout
   /** Where the middle of each column lies along the flow, by the number of the column: a column in which no bar stands has no line. */
@@ -558,7 +560,7 @@ function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], said: Read
 function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const bars = read.barsOf(sankey.id)
   const bands = read.bandsOf(sankey.id)
-  const thickness = sankeyStyleOf(sankey.style).barThickness
+  const { barThickness: thickness, course } = sankeyStyleOf(sankey.style)
   const columns = new Map(Object.entries(sankey.columns ?? {}))
   /** The layout of bars that stand so: each bar of `less` is asked where it would stand without its entry. */
   const lay = (standing: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>): SankeyLayout =>
@@ -572,7 +574,7 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const first = lay(bars, said)
   const columnLines = new Map<number, number>()
   for (const place of first.bars.values()) columnLines.set(place.column, place.x)
-  if (said.size === 0) return { sankey, bars, bands, thickness, layout: first, columnLines, hand: NO_BAR_BY_HAND }
+  if (said.size === 0) return { sankey, bars, bands, thickness, course, layout: first, columnLines, hand: NO_BAR_BY_HAND }
   // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
   const looks = { left: BY_HAND.heldToRead }
   const less = lessTheirEntry(sankey, bars, said, first, looks)
@@ -594,7 +596,7 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
     const stop = followed.has(bar) ? undefined : stops.get(bar)
     hand.set(bar, { laid: { x, z }, followed: followed.has(bar), ...(stop && { stop }) })
   }
-  return { sankey, bars, bands, thickness, layout: followed.size > 0 ? withPlacesByHand(laid, bands, followed) : laid, columnLines, hand }
+  return { sankey, bars, bands, thickness, course, layout: followed.size > 0 ? withPlacesByHand(laid, bands, followed) : laid, columnLines, hand }
 }
 
 /**
@@ -683,7 +685,7 @@ const boundTo = (most: number): number => Math.floor(most * 100) / 100
  * for a gesture; each place then costs one look at every other bar and one line for each band of the bar.
  */
 export function barRoom(laid: SankeyLaid, bar: ID): BarRoom | undefined {
-  const { sankey, layout, hand, thickness } = laid
+  const { sankey, layout, hand, thickness, course } = laid
   const own = layout.bars.get(bar)
   if (!own) return undefined
   const laidAt: Vec2 = hand.get(bar)?.laid ?? own
@@ -740,7 +742,7 @@ export function barRoom(laid: SankeyLaid, bar: ID): BarRoom | undefined {
   const thinner = (band: BandOfBar, by: Vec2): boolean => {
     const end = { x: laidAt.x + by.x + band.hangs.x, y: 0, z: laidAt.z + by.z + band.hangs.z }
     const other = { x: band.other.x, y: 0, z: band.other.z }
-    return bandBetween(band.leaves ? end : other, band.leaves ? other : end, band.width).simple
+    return bandBetween(band.leaves ? end : other, band.leaves ? other : end, band.width, 0, course).simple
   }
   const stands = { x: own.x - laidAt.x, z: own.z - laidAt.z }
   const keepWidth = bands.filter((band) => !thinner(band, stands))

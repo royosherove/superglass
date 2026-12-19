@@ -2,12 +2,13 @@ import { stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { LISTS, TELL_BYTES } from '../../src/drop/tell'
 import { heldUnread, largestOf, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../../src/import/door'
+import { asShapesNeedsTheFormat } from '../../src/drawio/words'
 import type { ImportFormat } from '../../src/import/format'
 import type { Parsed } from '../args'
 import type { Context } from '../command'
 import { CliError, EXIT } from '../errors'
 import { bytesOf, openPlain, PIPE_WITHIN } from '../files'
-import { drawioRead, fileToConvert } from './newFromDrawio'
+import { drawioRead, fileToConvert, readingFlag } from './newFromDrawio'
 import type { DrawioFileRead, ReadsAFile } from './newFromDrawio'
 
 /** What `new --from` says where its options do not go together. */
@@ -69,6 +70,8 @@ export async function readFileOf(ctx: Context, args: Parsed, written: string): P
     const { pages, pagesNotRead, ...keys } = json
     return { ...read, json: { ...keys, format: format.word, parts: pages, partsNotRead: pagesNotRead } }
   }
+  const reading = readingFlag(args)
+  if (reading !== undefined) throw new CliError(asShapesNeedsTheFormat(reading), EXIT.usage)
   const read = await readByRow(format, format.load, bytes, name, said)
   if ('refused' in read) throw new CliError(read.refused, EXIT.refused)
   return { pages: [{ doc: read.doc, lines: read.lines }], before: [], after: [], notChanged: read.notChanged, json: { from: file, ...read.json } }

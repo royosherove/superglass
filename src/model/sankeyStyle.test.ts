@@ -26,8 +26,8 @@ describe('the styles of a Sankey', () => {
     expect([...SANKEY_STYLES.keys()]).toEqual(['ribbons', 'paper', 'outline', 'labelled'])
   })
 
-  it('has Ribbons alone built', () => {
-    expect([...SANKEY_STYLES].filter(([, style]) => style.built).map(([word]) => word)).toEqual(['ribbons'])
+  it('has Ribbons and Paper built', () => {
+    expect([...SANKEY_STYLES].filter(([, style]) => style.built).map(([word]) => word)).toEqual(['ribbons', 'paper'])
   })
 
   it('gives every style a bar that has a thickness and a band strength above nought and at most 1', () => {

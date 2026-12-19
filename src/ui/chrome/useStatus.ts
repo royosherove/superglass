@@ -13,6 +13,7 @@ import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { homeLoopShapedByHand } from '../../geometry/homeLoopShape'
 import { LOOP_POINT, pickedLoopPoints } from '../../scene/handles/loopPoints'
+import { BAND_BOW, bandStopSaid, useBandBowInHand, useBandDotInSight } from '../../scene/handles/bandBow'
 import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -45,7 +46,7 @@ import type { ConnectorHandle, HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { noticeWith, useNoRoomNotice } from '../stageRoom/noRoomNotice'
 import { liveNoticeDrawn, liveNoticeIsUp, liveNoticeText, onLiveNotice } from './liveNotice'
-import { sankeyPickNow } from './sankeyPicked'
+import { pickedDotStands, sankeyPickNow } from './sankeyPicked'
 import { raisedOf } from './statusText'
 import type { Counts, Raised } from './statusText'
 import { paletteKeyLabel } from './usePaletteChord'
@@ -192,6 +193,9 @@ function useHintContext(): HintContext {
   const sideBeyond = useSideBeyond((s) => s.beyond)
   // A square of a picked loop in hand: it reports a resize, as the handles of a shape do.
   const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
+  // The dot of a picked band of a Sankey in hand: it reports a resize too; and the words of its plate where the band has stopped.
+  const bandDot = useHandleState((s) => handleFamily(s.pressed) === BAND_BOW)
+  const bandStop = useBandBowInHand((s) => bandStopSaid(s.said))
   // A point of a picked loop in hand: it reports a move, as the handles of a connector do.
   const loopPoint = useHandleState((s) => handleFamily(s.pressed) === LOOP_POINT)
   // The points of the picked loop and which of them is in hand: the keys are its own. Counted anew when the hand
@@ -282,6 +286,7 @@ function useHintContext(): HintContext {
     frameCorner: corner,
     sideBeyond,
     loopWidth,
+    bandBow: bandDot ? { held: bandStop } : null,
     loopPoint,
     loopPoints,
     loopBends,
@@ -487,11 +492,14 @@ function useDotsVoice(teaches: boolean): string | null {
 
 /**
  * What the picked band, bar or whole Sankey carries (./sankeyPicked.ts). Read again when the selection or the
- * drawing changes and when a hand lets go; the reader answers from memory while both stand.
+ * drawing changes, when a hand lets go and when the stage or the camera takes the dot of a picked band away or
+ * brings it back (once as it turns, not at every step of a zoom); the reader answers from memory while all stand.
  */
 function useSankeyVoice(): string | null {
   useUI((s) => s.selection)
   useUI((s) => s.gesture === null)
+  useUI(() => pickedDotStands())
+  useBandDotInSight((s) => s.seen)
   return useDoc(() => sankeyPickNow())
 }
 

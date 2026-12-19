@@ -10,7 +10,7 @@ import type { PageTold } from './sankey'
 import { shapesOf } from './shapes'
 import type { Shape } from './shapes'
 import { styleOf } from './style'
-import { arrow, box, bytesOf, cell, drawn, geometry, mermaidPicture } from './testing/file'
+import { arrow, bar, box, bytesOf, drawn, line, mermaidPicture, point, ribbon } from './testing/file'
 
 interface Page {
   connectors: Connectors
@@ -45,23 +45,9 @@ const bandsOf = (answer: PageTold): unknown[] => (answer.sankey === 'bands' ? an
 
 const NO: PageTold = { sankey: 'no' }
 
-/** A point of a geometry that is an end of its connector. */
-const point = (as: 'sourcePoint' | 'targetPoint', x: number, y: number): string => `<mxPoint x="${x}" y="${y}" as="${as}"/>`
-
-/** A connector that is tied as its attributes say, with the points of its free ends. */
-const line = (id: string, ties: string, points: string, style: string, label = ''): string =>
-  cell(`id="${id}" value="${label}" style="${style}" edge="1" parent="1" ${ties}`, `<mxGeometry relative="1" as="geometry">${points}</mxGeometry>`)
-
 /** A connector with two free ends, from one point to another. */
 const loose = (id: string, from: [number, number], to: [number, number], style: string, label = ''): string =>
   line(id, '', point('sourcePoint', ...from) + point('targetPoint', ...to), style, label)
-
-/** A thin dark bar. */
-const bar = (id: string, label: string, x: number, y: number, width: number, height: number): string =>
-  cell(`id="${id}" value="${label}" style="fillColor=#1f2933;strokeColor=none" vertex="1" parent="1"`, geometry(x, y, width, height))
-
-/** The style of a connector that is drawn as a body in its fill, of a width where one is said. */
-const ribbon = (width?: number): string => `shape=filledEdge;fillColor=#cfe8d8;strokeColor=#3f7f5a;endArrow=none;edgeStyle=entityRelationEdgeStyle${width === undefined ? '' : `;strokeWidth=${width}`}`
 
 /** The style of a plain connector of a width. */
 const wide = (width: number): string => `strokeWidth=${width};curved=1;endArrow=none;opacity=40`
@@ -164,9 +150,15 @@ describe('a draw.io page that is a Sankey by its bands', () => {
     [84, 100, false],
   ])('takes %i in and %i out at a shape as equal, within 15 parts of a hundred of the larger: %s', (comes, goes, sure) => {
     const [intake, sorting, packing, returns] = FOUR
-    // What leaves Packing is far from what reaches it, so Sorting alone can say that the page is sure.
-    const answer = told(drawn(intake, sorting, packing, returns, arrow('e1', 'a', 'b', wide(comes)), arrow('e2', 'b', 'c', wide(goes)), arrow('e3', 'c', 'd', wide(5))))
+    // Packing gives nothing out and Returns takes nothing in, so Sorting alone says whether the page is sure.
+    const answer = told(drawn(intake, sorting, packing, returns, arrow('e1', 'a', 'b', wide(comes)), arrow('e2', 'b', 'c', wide(goes)), arrow('e3', 'd', 'c', wide(5))))
     expect(answer).toMatchObject({ sankey: 'bands', sure })
+  })
+
+  it('is not sure where one shape takes in what it gives out and another does not', () => {
+    const [intake, sorting, packing, returns] = FOUR
+    const answer = told(drawn(intake, sorting, packing, returns, arrow('e1', 'a', 'b', wide(100)), arrow('e2', 'b', 'c', wide(100)), arrow('e3', 'c', 'd', wide(5))))
+    expect(answer).toMatchObject({ sankey: 'bands', sure: false })
   })
 
   it('counts a band that goes from a shape back to itself for nothing where the amounts are held against each other', () => {

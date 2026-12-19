@@ -47,8 +47,12 @@ export function isAccountId(value: unknown): value is string {
  * Undefined for a shape that is no account zone, and for a zone whose id shows nothing.
  */
 export function accountIdShown(shape: Pick<NodeItem, 'concept' | 'accountId'>): string | undefined {
-  if (shape.accountId === undefined || !isAccountZone(shape)) return undefined
-  const whole = accountIdOf(withoutLoneHalves(shape.accountId))
+  return shape.accountId === undefined || !isAccountZone(shape) ? undefined : accountIdSaid(shape.accountId)
+}
+
+/** A kept id as a drawing shows it and a sentence says it (see `accountIdShown`); undefined where it shows nothing. */
+export function accountIdSaid(kept: string): string | undefined {
+  const whole = accountIdOf(withoutLoneHalves(kept))
   return whole === undefined || whole.length <= ACCOUNT_ID_MAX_LENGTH ? whole : accountIdOf(cutTo(whole, ACCOUNT_ID_MAX_LENGTH))
 }
 

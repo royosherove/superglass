@@ -58,7 +58,7 @@ describe('the outline of a Sankey', () => {
   })
 
   it('says the colours and the steps in 3D only where they are not the usual ones, and what is drawn for a style that this build does not draw', () => {
-    expect(describeDocument(withRecord(made(), { style: 'paper', theme: 'pastel', fall: 40 }))).toContain('$100 in all, style Paper (drawn as Ribbons), colours Pastel, steps down 40 a column in 3D\n')
+    expect(describeDocument(withRecord(made(), { style: 'outline', theme: 'pastel', fall: 40 }))).toContain('$100 in all, style Outline (drawn as Ribbons), colours Pastel, steps down 40 a column in 3D\n')
     expect(describeDocument(withRecord(made(), { fall: 0 }))).toContain('$100 in all, style Ribbons, lies flat in 3D\n')
     expect(describeDocument(withRecord(made(), { style: 'neon', theme: 'mint' }))).toContain('$100 in all, style "neon" (drawn as Ribbons), colours "mint" (drawn as Drawing colours)\n')
   })

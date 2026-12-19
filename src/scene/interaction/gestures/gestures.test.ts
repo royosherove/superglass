@@ -14,6 +14,8 @@ import { createDocument, createEdge, createLayer, createNode } from '../../../mo
 import type { NewNodeInput } from '../../../model/defaults'
 import { zoneOfNode } from '../../../model/factory'
 import { group } from '../../../model/group'
+import { bandsOf, sankeysOf, withSankey } from '../../../model/sankey'
+import { sankeyRecord } from '../../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -664,6 +666,42 @@ describe('Alt-drag', () => {
     expect(history()).toBe(1)
     useDoc.getState().undo()
     expect(Object.keys(doc().nodes)).toHaveLength(3)
+  })
+
+  it('copies two bars with the band between them as a Sankey of their own: the band of the first stays its only band', () => {
+    const drawing = structuredClone(doc())
+    drawing.edges.ab = { ...drawing.edges.ab, sankey: 'sk1', value: 5 }
+    useDoc.getState().setDocument(withSankey(drawing, sankeyRecord()))
+    select(['a', 'b'], ['ab'])
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(0, 200, { alt: true }))
+    g.release(at(0, 200, { alt: true }))
+    expect(sankeysOf(doc()).map((sankey) => sankey.id)).toEqual(['sk1', 'sk2'])
+    expect(bandsOf(doc(), 'sk1').map((band) => band.id)).toEqual(['ab'])
+    expect(bandsOf(doc(), 'sk2').map((band) => [band.source.nodeId, band.target.nodeId])).toEqual([selected()])
+    useDoc.getState().undo()
+    expect(sankeysOf(doc()).map((sankey) => sankey.id)).toEqual(['sk1'])
+  })
+
+  it('leaves the copied Sankey where the drag let it go: its frame and its bars stand as far from the first as the drag went', () => {
+    const drawing = structuredClone(doc())
+    drawing.edges.ab = { ...drawing.edges.ab, sankey: 'sk1', value: 5 }
+    useDoc.getState().setDocument(withSankey(drawing, sankeyRecord()))
+    const first = { a: { ...pos('a') }, b: { ...pos('b') } }
+    select(['a', 'b'], ['ab'])
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(0, 200, { alt: true }))
+    g.release(at(0, 200, { alt: true }))
+    const [from, to] = selected()
+    const went = { x: pos(from).x - first.a.x, z: pos(from).z - first.a.z }
+    expect(Math.hypot(went.x, went.z)).toBeGreaterThan(100)
+    expect({ x: pos(to).x - first.b.x, z: pos(to).z - first.b.z }).toEqual(went)
+    const [sk1, sk2] = sankeysOf(doc())
+    expect({ x: sk2.at.x - sk1.at.x, z: sk2.at.z - sk1.at.z }).toEqual(went)
+    expect({ a: pos('a'), b: pos('b') }).toEqual(first)
+    useDoc.getState().undo()
+    expect(sankeysOf(doc()).map((sankey) => sankey.id)).toEqual(['sk1'])
+    expect(Object.keys(doc().nodes)).toHaveLength(Object.keys(drawing.nodes).length)
   })
 
   it('cancel removes the copies and gives the selection back', () => {

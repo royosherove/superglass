@@ -262,6 +262,18 @@ describe('what an Excalidraw file cannot do', () => {
     expect([left, said.includes('example'), said.includes('wiki')]).toEqual([{ links: 4, otherShapes: 1 }, false, false])
   })
 
+  it('counts once an element that carries data of its own or a link, and keeps no word of the data', async () => {
+    const id = '123456789012'
+    const elements = [
+      box('a', 0, 0, { customData: { state: 'planned', accountId: id } }),
+      box('b', 300, 0, { link: 'https://one.example/b', customData: { team: 'ledger' } }),
+      box('c', 600, 0, { customData: {} }),
+      box('d', 900, 0, { customData: 'no object' }),
+    ]
+    const { said, left } = await opened(scene(elements))
+    expect([left, ['planned', id, 'ledger'].filter((word) => said.includes(word))]).toEqual([{ links: 2 }, []])
+  })
+
   it('refuses a library by a key of its own, and a JSON of another kind as no Excalidraw drawing', async () => {
     const answers = [scene([], { type: 'excalidrawlib', libraryItems: [] }), scene([box('a', 0, 0)], { type: 'other' }), scene([box('a', 0, 0)], { type: 7 }), '[1, 2]', '"excalidraw"']
     expect(await Promise.all(answers.map(refused))).toEqual([{ kind: 'own', key: 'library' }, { kind: 'notThis' }, { kind: 'notThis' }, { kind: 'notThis' }, { kind: 'notThis' }])
@@ -298,7 +310,6 @@ describe('what an Excalidraw file cannot do', () => {
       ['looseConnectors', '1 arrow that ends on no shape', '3 arrows that end on no shape'],
       ['otherShapes', '1 web embed, now a plain box', '3 web embeds, now plain boxes'],
       ['styles', '1 arrowhead of another kind, now a plain arrow', '3 arrowheads of another kind, now plain arrows'],
-      ['links', '1 link', '3 links'],
       ['merged', '1 group inside a group, merged into it', '3 groups inside groups, merged into them'],
     ])
   })

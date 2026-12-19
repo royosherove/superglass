@@ -2,7 +2,7 @@ import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { boxAround, nodeTopY } from '../../model/geometry'
 import type { Box3 } from '../../model/geometry'
 import { amountSaid, sankeysOf } from '../../model/sankey'
-import { SANKEY_PICTURE } from '../../model/sankeyStyle'
+import { SANKEY_PICTURE, sankeyStyleOf } from '../../model/sankeyStyle'
 import type { ArchDocument, ID } from '../../model/types'
 import { lineWidth } from '../names/nameRules'
 import { displayText } from '../nodes/labelText'
@@ -13,6 +13,10 @@ import { displayText } from '../nodes/labelText'
  *
  * THE SIDE IS THE COLUMN'S: left of a bar of the first column, right of every other bar. In a column between
  * the first and the last the bands run under the words, so there they lie on a pale plate.
+ *
+ * IN A STYLE THAT SAYS SO THE WORDS LIE JUST PAST AN OPEN END: left of a bar that no band comes to, in whatever
+ * column it stands, and right of every other. They lie on a plate only where bands of their own bar run under
+ * them: right of a bar from which bands go on.
  *
  * THE ROOM OF A CROWDED COLUMN GOES TO THE LARGEST AMOUNTS FIRST, two of one amount in the order made: words
  * that would lie over words that stand do not fit, and are drawn only while their bar is pointed at or picked.
@@ -95,6 +99,7 @@ export function barWords(doc: ArchDocument, id: ID): readonly BarWords[] {
   const shown = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const last = Math.max(0, ...[...layout.bars.values()].map((place) => place.column))
   const reach = thickness / 2 + SANKEY_PICTURE.wordsAway
+  const pastOpenEnd = sankeyStyleOf(sankey.style).wordsAt === 'openEnd'
 
   const placed = laid.bars.flatMap((bar) => {
     const place = layout.bars.get(bar.id)
@@ -102,7 +107,7 @@ export function barWords(doc: ArchDocument, id: ID): readonly BarWords[] {
     const amount = Math.max(place.in, place.out)
     const said = linesSaid(nameSaid(bar.label), amountSaid(amount, sankey.unit), place.length).map((one) => ({ ...one, width: widthOf(one.text, one.bold) }))
     const width = Math.max(...said.map((one) => one.width))
-    const left = place.column === 0
+    const left = pastOpenEnd ? place.in === 0 : place.column === 0
     const middle = { x: sankey.at.x + place.x, z: sankey.at.z + place.z }
     const west = left ? middle.x - reach - width : middle.x + reach
     const y = nodeTopY(doc, bar)
@@ -112,7 +117,7 @@ export function barWords(doc: ArchDocument, id: ID): readonly BarWords[] {
       side: left ? 'left' : 'right',
       lines: said.map((one, nth) => ({ ...one, x: left ? west + width - one.width : west, z: middle.z - half + (nth + 0.5) * SIZE * LINE })),
       box: { min: { x: west, y, z: middle.z - half }, max: { x: west + width, y, z: middle.z + half } },
-      plate: place.column > 0 && place.column < last,
+      plate: pastOpenEnd ? !left && place.out > 0 : place.column > 0 && place.column < last,
       fits: true,
     }
     /** What the bar itself takes, seen from above. */

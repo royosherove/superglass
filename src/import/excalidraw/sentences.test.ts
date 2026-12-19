@@ -99,7 +99,7 @@ describe('what a person is told of an Excalidraw file', () => {
 
   it('says what was left out of a drawing by its counts alone', async () => {
     expect((await told(WORDY, 'plan.excalidraw')).opened).toBe(
-      `Opened “plan.excalidraw” as a new diagram, in ${NAME.display}'s own colours. Left out: 2 links; 1 picture, now a plain box; 1 web embed, now a plain box; 1 arrowhead of another kind, now a plain arrow; 1 arrow that ends on no shape; 1 group inside a group, merged into it; 1 other thing that was not read; 1 line or drawing by hand. The Excalidraw file stays as it is.`,
+      `Opened “plan.excalidraw” as a new diagram, in ${NAME.display}'s own colours. Left out: links and details of 2 shapes; 1 picture, now a plain box; 1 web embed, now a plain box; 1 arrowhead of another kind, now a plain arrow; 1 arrow that ends on no shape; 1 group inside a group, merged into it; 1 other thing that was not read; 1 line or drawing by hand. The Excalidraw file stays as it is.`,
     )
   })
 

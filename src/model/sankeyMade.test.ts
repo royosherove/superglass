@@ -304,3 +304,17 @@ describe('the parts laid into a diagram', () => {
     expect(bandsOf(laid, 'sk1')).toHaveLength(8)
   })
 })
+
+describe('the id of a Sankey made of rows', () => {
+  it('is the first of sk1, sk2 and so on that no Sankey and no shape of the diagram bears', () => {
+    const doc = budget()
+    doc.nodes.sk2 = createNode({ id: 'sk2', layerId: doc.layers[0].id, x: 0, z: 900, label: 'A shape' })
+    expect(partsOf(made([['Ore', 'Mill', 3]], doc)).sankey.id).toBe('sk3')
+  })
+
+  it('is not an id that the caller says is taken', () => {
+    const doc = createDocument()
+    const read = sankeyMade(doc, { rows: rowsOf([['Ore', 'Mill', 3]]), layer: doc.layers[0].id, at: AT, newId: counting(), taken: (id) => id === 'sk1' || id === 'sk2' })
+    expect(partsOf(read).sankey.id).toBe('sk3')
+  })
+})

@@ -10,7 +10,7 @@ import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { isHexColor } from '../model/colors'
-import { storeysLacking } from '../model/copy'
+import { sankeysCopied, storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { NO_MARK_COLOUR } from '../model/drawn'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
@@ -26,6 +26,7 @@ import { isStickyNote } from '../model/noteDoc'
 import { connectorIn, shapeIn } from '../model/neighbours'
 import { diagramIn, ownEntry } from '../model/ownEntry'
 import { drawnInHand, readCopiedMarks } from '../model/phases'
+import { createSankey, isAmount, isBandBow, SANKEY_LIMITS } from '../model/sankey'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { restyleNode, shapeThemeOf } from '../model/themes'
 import type {
@@ -39,6 +40,7 @@ import type {
   NodeItem,
   NodeSim,
   NodeStyle,
+  Sankey,
   ShapeKind,
   Size3,
   SubDiagram,
@@ -108,6 +110,8 @@ export interface ClipboardFragment extends Fragment {
    * its hash.
    */
   files?: FileTable
+  /** A connector of the text names a Sankey of which the text holds no record that reads: it is a plain connector, and the paste says so. */
+  bandsUnread?: true
   /**
    * How many of the explanations on the clipboard did not come along whole (`parseFragment` counts them): the
    * one reader of explanations left part of one out, or none of it arrives. A paste says so.
@@ -210,6 +214,8 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
   if (explanations) fragment.explanations = explanations
   const files = carriedFiles(doc, nodes)
   if (files) fragment.files = files
+  const sankeys = sankeysCopied(doc, nodes, edges)
+  if (sankeys) fragment.sankeyRecords = sankeys
   return fragment
 }
 
@@ -226,6 +232,7 @@ export function serializeFragment(fragment: ClipboardFragment): string {
     diagrams: fragment.diagrams,
     explanations: fragment.explanations,
     files: fragment.files,
+    sankeyRecords: fragment.sankeyRecords,
   })
 }
 
@@ -407,7 +414,7 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   return node
 }
 
-function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
+function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<ID, Sankey>): EdgeItem | null {
   if (!isRecord(raw)) return null
   const id = text(raw.id, 200)
   const source = isRecord(raw.source) ? raw.source : {}
@@ -475,7 +482,32 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
   const headsSaid = oneOf(raw.headsSaid, HEADS_SAID)
   if (headsSaid) edge.headsSaid = headsSaid
   readCopiedMarks(raw, edge)
+  // A band: its amount and its Sankey, where the copy holds the record of that Sankey. Any other connector that names one is a plain connector.
+  if (typeof raw.sankey === 'string' && sankeys.has(raw.sankey) && isAmount(raw.value) && from !== to) {
+    edge.sankey = raw.sankey
+    edge.value = raw.value
+    if (raw.back === true) edge.back = true
+    if (isBandBow(raw.bow)) edge.bow = raw.bow
+  }
   return edge
+}
+
+/** A diagram that holds nothing: the room in which the record of a copied Sankey is made anew. */
+const NOTHING = { nodes: {}, edges: {} }
+
+/**
+ * The records of Sankeys that a clipboard's text says, each made anew of its own keys (`createSankey`): one
+ * that breaks a bound of the model or stands under another id than its own is not taken, and no more are
+ * taken than a diagram holds.
+ */
+function parseSankeys(raw: unknown): Map<ID, Sankey> {
+  const records = new Map<ID, Sankey>()
+  for (const [id, said] of isRecord(raw) ? Object.entries(raw) : []) {
+    if (records.size === SANKEY_LIMITS.sankeys) break
+    const record = isRecord(said) && said.id === id ? createSankey(NOTHING, said as unknown as Sankey) : null
+    if (record) records.set(id, record)
+  }
+  return records
 }
 
 /**
@@ -515,9 +547,12 @@ export function parseFragment(input: string): ClipboardFragment | null {
   const edges: EdgeItem[] = []
   const edgeIds = new Set<ID>()
   const saidOfEdges = new Map<ID, Raw>()
+  const records = parseSankeys(raw.sankeyRecords)
+  let unread = false
   for (const item of Array.isArray(raw.edges) ? raw.edges : []) {
-    const edge = parseEdge(item, ids)
+    const edge = parseEdge(item, ids, records)
     if (!edge || edgeIds.has(edge.id)) continue
+    if (isRecord(item) && typeof item.sankey === 'string' && !records.has(item.sankey)) unread = true
     edgeIds.add(edge.id)
     edges.push(edge)
     if (isRecord(item) && isRecord(item.factory)) saidOfEdges.set(edge.id, item.factory)
@@ -551,6 +586,11 @@ export function parseFragment(input: string): ClipboardFragment | null {
   // The cards of the files the shapes name, read as a document's table is: nothing of an entry is trusted.
   const files = readFiles(raw.files, () => undefined)
   if (files && Object.keys(files).length > 0) fragment.files = files
+  // A record travels with its bands alone: one that no connector of the copy names is not carried.
+  const named = new Set(edges.map((edge) => edge.sankey))
+  const carried = [...records].filter(([id]) => named.has(id))
+  if (carried.length > 0) fragment.sankeyRecords = Object.fromEntries(carried)
+  if (unread) fragment.bandsUnread = true
   return fragment
 }
 

@@ -12,9 +12,11 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { drawnRoutes } from './carried'
+import { bandBowByHand, startBandBowDrag, useBandDotInSight } from './bandBow'
 import { startBendMove, startEndDrag, startLinePull } from './edgeDrags'
 import { EdgeHandles } from './EdgeHandles'
 import { IDLE, useHandleState } from './handleStore'
+import { Handles } from './Handles'
 
 /**
  * The handles of a selected band of a Sankey, beside those of a plain connector of the same drawing: the budget of
@@ -31,6 +33,8 @@ vi.mock('./edgeDrags', () => ({
   startEndDrag: vi.fn(),
   startLinePull: vi.fn(),
 }))
+
+vi.mock('./bandBow', async (real) => ({ ...(await real<typeof import('./bandBow')>()), startBandBowDrag: vi.fn() }))
 
 extend(THREE as unknown as Parameters<typeof extend>[0])
 
@@ -72,20 +76,25 @@ function taker({ x, z }: Pick<Vec3, 'x' | 'z'>): string | null {
     (object as THREE.Object3D & { __r3f?: { handlers: { onPointerDown?: (e: ThreeEvent<PointerEvent>) => void } } }).__r3f?.handlers
   const first = raycaster.intersectObjects(scene.children, true).find((hit) => handlersOf(hit.object)?.onPointerDown)
   if (!first) return null
-  for (const drag of [startEndDrag, startBendMove, startLinePull]) vi.mocked(drag).mockClear()
+  for (const drag of [startEndDrag, startBendMove, startLinePull, startBandBowDrag]) vi.mocked(drag).mockClear()
   handlersOf(first.object)?.onPointerDown?.({ stopPropagation: () => {} } as unknown as ThreeEvent<PointerEvent>)
   const end = vi.mocked(startEndDrag).mock.calls[0]
   if (end) return `end:${end[2]}`
+  if (vi.mocked(startBandBowDrag).mock.calls.length > 0) return 'dot of the bend'
   if (vi.mocked(startBendMove).mock.calls.length > 0) return 'bend point'
   return vi.mocked(startLinePull).mock.calls.length > 0 ? 'faint dot' : 'another'
 }
 
-/** The handles that take a press somewhere along a selected connector as the stage draws it, each once, in the order met from its start. */
-function handlesAlong(edgeId: ID, viewMode: '2d' | '3d'): string[] {
+/**
+ * The handles that take a press somewhere along a selected connector as the stage draws it, each once, in the
+ * order met from its start. `whole`: all that the stage mounts for the pick, not the handles of a connector alone;
+ * `file` is the drawing and `handles` what the handles are told.
+ */
+function handlesAlong(edgeId: ID, viewMode: '2d' | '3d', whole = false, file = drawing(), handles: Partial<typeof IDLE> = {}): string[] {
   time = 0
-  useDoc.getState().setDocument(drawing())
-  useUI.setState({ viewMode, selection: { nodeIds: [], edgeIds: [edgeId] } })
-  useHandleState.setState({ ...IDLE })
+  useDoc.getState().setDocument(file)
+  useUI.setState({ viewMode, tool: 'select', editing: null, gesture: null, exporting: false, diagramTransition: null, selection: { nodeIds: [], edgeIds: [edgeId] } })
+  useHandleState.setState({ ...IDLE, ...handles })
   root = createRoot(document.createElement('canvas'))
   const renderer = {
     render: () => {},
@@ -99,7 +108,7 @@ function handlesAlong(edgeId: ID, viewMode: '2d' | '3d'): string[] {
   } as unknown as WebGLRenderer
   void root.configure({ gl: renderer, frameloop: 'never', dpr: 1, size: { width: 1600, height: 1200, top: 0, left: 0 }, orthographic: true, camera: { position: [0, 500, 0], zoom: 1 } })
   act(() => {
-    store = root.render(<EdgeHandles edgeId={edgeId} />)
+    store = root.render(whole ? <Handles /> : <EdgeHandles edgeId={edgeId} />)
   })
   bridge.store = store
   frame()
@@ -110,7 +119,8 @@ function handlesAlong(edgeId: ID, viewMode: '2d' | '3d'): string[] {
     const from = route.samples[at]
     return Array.from({ length: 16 }, (_, step) => ({ x: from.x + ((to.x - from.x) * step) / 16, z: from.z + ((to.z - from.z) * step) / 16 }))
   })
-  const met = [...along, route.samples[route.samples.length - 1], ...(doc().edges[edgeId].waypoints ?? [])].map(taker).filter((handle) => handle !== null)
+  const middle = bandBowByHand(doc(), edgeId, 'curve')?.at
+  const met = [...along, ...(middle ? [middle] : []), route.samples[route.samples.length - 1], ...(doc().edges[edgeId].waypoints ?? [])].map(taker).filter((handle) => handle !== null)
   return [...new Set(met)]
 }
 
@@ -133,5 +143,83 @@ describe.each(['2d', '3d'] as const)('the handles of a selected connector in the
 
   it('are, on a plain connector of the same drawing, its two ends and the faint dot at its middle', () => {
     expect(handlesAlong(PLAIN, viewMode)).toEqual(['end:source', 'faint dot', 'end:target'])
+  })
+})
+
+/** A slim band of the budget, which bends a long way; and the same drawing with a bend said on it. */
+const SLIM = 'e-Budget-Spending'
+function bentBy(bow: number): ArchDocument {
+  const file = drawing()
+  file.edges[SLIM] = { ...file.edges[SLIM], bow }
+  return file
+}
+
+describe.each(['2d', '3d'] as const)('what the stage mounts for a picked band of a Sankey in the %s view', (viewMode) => {
+  it('is its two ends and one dot at its middle, which takes the press where the middle line of the band is drawn', () => {
+    expect([...new Set(handlesAlong(SLIM, viewMode, true))].sort()).toEqual(['dot of the bend', 'end:source', 'end:target'])
+    // Where the dot stands, and nowhere a tenth of the band away from it.
+    const { at, from, to } = bandBowByHand(doc(), SLIM, 'curve')!
+    expect(taker(at)).toBe('dot of the bend')
+    expect(vi.mocked(startBandBowDrag).mock.calls[0].slice(1)).toEqual([SLIM, at])
+    expect(taker({ x: at.x + (to.x - from.x) / 10, z: at.z + (to.z - from.z) / 10 })).toBeNull()
+  })
+
+  it('follows the bend that is drawn: the dot of a bent band takes the press on the bent line and not where the straight one lay', () => {
+    const straight = bandBowByHand(drawing(), SLIM, 'curve')!.at
+    expect(handlesAlong(SLIM, viewMode, true, bentBy(40))).toContain('dot of the bend')
+    expect(taker({ x: straight.x, z: straight.z + 40 })).toBe('dot of the bend')
+    expect(taker(straight)).toBeNull()
+  })
+
+  it('is, for a plain connector of the same drawing, what it was: its two ends and the faint dot at its middle', () => {
+    expect(handlesAlong(PLAIN, viewMode, true)).toEqual(['end:source', 'faint dot', 'end:target'])
+  })
+
+  it('has no dot while an end of the band is carried', () => {
+    expect(handlesAlong(SLIM, viewMode, true, drawing(), { pressed: 'end:source', dragging: true })).not.toContain('dot of the bend')
+  })
+
+  it('has no dot while the stage is shown to a room, and has it again after', () => {
+    useUI.setState({ presenting: true })
+    try {
+      expect(handlesAlong(SLIM, viewMode, true)).toEqual(['end:source', 'end:target'])
+      act(() => useUI.setState({ presenting: false }))
+      frame()
+      expect(taker(bandBowByHand(doc(), SLIM, 'curve')!.at)).toBe('dot of the bend')
+    } finally {
+      useUI.setState({ presenting: false })
+    }
+  })
+
+  it('gives the dot up far out and wears it again nearer, and tells who follows it once each way: not at every step of the zoom', () => {
+    handlesAlong(SLIM, viewMode, true)
+    const { at } = bandBowByHand(doc(), SLIM, 'curve')!
+    const camera = state().camera as THREE.OrthographicCamera
+    let told = 0
+    const stop = useBandDotInSight.subscribe(() => (told += 1))
+    const zoomTo = (zoom: number): void => {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+      frame()
+    }
+    try {
+      // Sixty steps out to a fiftieth, where the band is a few pixels long, and sixty back.
+      for (let step = 1; step <= 60; step += 1) zoomTo(1 - (step / 60) * 0.98)
+      expect(useBandDotInSight.getState().seen).toBe(false)
+      expect(taker(at)).not.toBe('dot of the bend')
+      for (let step = 59; step >= 0; step -= 1) zoomTo(1 - (step / 60) * 0.98)
+      expect(useBandDotInSight.getState().seen).toBe(true)
+      expect(taker(at)).toBe('dot of the bend')
+      expect(told).toBe(2)
+    } finally {
+      stop()
+    }
+  })
+
+  it('has no dot on a band that takes no bend: the widest band of the budget on a short run', () => {
+    const wide = drawing()
+    wide.sankeys = { sk1: { ...wide.sankeys!.sk1, along: 80 } }
+    expect(bandBowByHand(wide, BAND, 'curve')).toBeNull()
+    expect(handlesAlong(BAND, viewMode, true, wide)).toEqual(['end:source', 'end:target'])
   })
 })

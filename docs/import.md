@@ -57,7 +57,8 @@ connector with its label, arrowheads and dashes, and each cluster is a zone arou
 table keeps its words, one field or row to a line. Superglass lays the graph out itself, to the right or
 downwards as the file asks: the places in the file are not read. Only the first graph of a file opens.
 Colours, fonts, pictures, ports and links are left out, and a shape that Superglass does not have becomes a
-plain box.
+plain box. An attribute of a node that is not one of Graphviz's own is not read: the message after opening
+counts those shapes together with the links, as details.
 
 ### PlantUML
 
@@ -92,14 +93,16 @@ they stood. A frame becomes a zone, and so does a box with other shapes inside i
 attached but ends at one shape is connected to that shape. Colours are not kept, and a picture becomes a
 plain box. Where more than half of its shapes and arrows have rough lines, the drawing opens in the icon set
 Hand-drawn, which draws lines by hand; a drawing with clean lines opens in the usual icon set. Lines, drawings
-by hand and arrows that end on no shape are left out, and the message says how many.
+by hand and arrows that end on no shape are left out, and the message says how many. Data that a shape
+carries under `customData` is not read: the message counts those shapes together with the links, as details.
 
 ### Gliffy
 
 A Gliffy file opens with its shapes where they stood, on the layers of the file, with the connectors between
 them. A class or an entity becomes one box with its rows as lines of text. A box that holds other shapes
 becomes a zone. A Gliffy diagram that was saved from a wiki page may have no file ending: drop it on the
-drawing. An agent's tool takes a file whose name ends in `.gliffy`.
+drawing. An agent's tool takes a file whose name ends in `.gliffy`. A key of a shape that is not one of Gliffy's
+own is not read: the message after opening counts those shapes together with the links, as details.
 
 ### Markdown
 

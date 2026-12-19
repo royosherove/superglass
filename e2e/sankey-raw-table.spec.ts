@@ -111,3 +111,20 @@ test('the whole Sankey as a raw table: typing writes nothing, a pasted table of 
   expect(await held(page)).toEqual(before)
   expect(errors).toEqual([])
 })
+
+test('a Sankey with a locked bar takes no typed table: Apply says to unlock the bar and changes nothing', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  const dialog = await openRawTable(page)
+  await page.evaluate(() => {
+    const { useDoc } = window.__app
+    const rent = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Rent')!
+    useDoc.getState().updateNode(rent.id, { locked: true })
+  })
+  const before = await held(page)
+  await dialog.getByRole('textbox', { name: RAW_TABLE }).fill(['From, To, Amount', 'Salary, Budget, $95', ...BUDGET.slice(1).map((row) => row.join(', '))].join('\n'))
+  await dialog.getByRole('button', { name: APPLY }).click()
+  await expect(dialog.getByRole('status').first()).toHaveText('This Sankey has a locked bar. Unlock it to apply this table.')
+  expect(await held(page)).toEqual(before)
+  if (process.env.LOOK_OUT) await page.screenshot({ path: `${process.env.LOOK_OUT}/sheet-locked-bar.png` })
+  expect(errors).toEqual([])
+})

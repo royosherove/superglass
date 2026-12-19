@@ -11,6 +11,7 @@ import type { Constraint, Waiting } from '../../../factory/waits'
 import type { ArchDocument, FactoryRun, ID, ScenarioChange, StationId, WhatIf } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { besideOnStage } from '../besideOnStage'
 import { handNow, onStage, wasRow, whatIfOfPlay } from './session'
 import { useBottleneck } from './store'
 
@@ -307,8 +308,7 @@ function captionText(): string | null {
   const { run, status, comparing, advice: problems } = useRun.getState()
   if (!run || status === 'none') return null
   const { graph } = stageOfRun()
-  const facts = comparing ? (comparing.run ? { totals: comparing.run.totals, stations: comparing.run.stations } : { totals: comparing.summary.totals, stations: comparing.summary.stations }) : null
-  return headline(scorecard({ run: status === 'working' ? null : run, graph, scenario: openScenario(), whatIf: onStage(), compared: facts && comparing ? { ...facts, name: comparing.name } : null, problems }))
+  return headline(scorecard({ run: status === 'working' ? null : run, graph, scenario: openScenario(), whatIf: onStage(), ...besideOnStage(run, comparing), problems }))
 }
 
 /* ------------------------------------------------------------------------- following */

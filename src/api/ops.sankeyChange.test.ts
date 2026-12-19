@@ -51,9 +51,15 @@ describe('setSankey lays what it says of the record on the Sankey that it names'
   })
 
   it('keeps the word of a style that this build does not draw yet, and says what it draws', () => {
+    const { doc, results } = change(budget(), { style: 'outline' })
+    expect(sankeyOf(doc, 'sk1')!.style).toBe('outline')
+    expect(results[0].say).toBe('Changed the Sankey sk1: style outline. This build draws the style "outline" as "ribbons"; the word is kept.')
+  })
+
+  it('changes the style to one that this build draws, and says no more than that', () => {
     const { doc, results } = change(budget(), { style: 'paper' })
     expect(sankeyOf(doc, 'sk1')!.style).toBe('paper')
-    expect(results[0].say).toBe('Changed the Sankey sk1: style paper. This build draws the style "paper" as "ribbons"; the word is kept.')
+    expect(results[0].say).toBe('Changed the Sankey sk1: style paper.')
   })
 
   it('says so where the Sankey holds all of it already, and changes nothing', () => {

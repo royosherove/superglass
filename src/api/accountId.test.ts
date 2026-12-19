@@ -146,15 +146,47 @@ describe('an account id on a shape that is no account zone', () => {
     expect(refusal(start(), [{ op: 'updateShape', shape: 'aws', concept: null, accountId: 'acct-prod-01' }])).toContain('"Payments" (aws) is none')
   })
 
-  it('a zone with an id that is turned into something else keeps the id: the outline says it, null takes it off, and turned back it is there', () => {
+  const notKept = (warnings: readonly string[]): string[] => warnings.filter((line) => line.includes('not kept') || line.includes('old kind'))
+
+  it.each([{ concept: 'service' }, { concept: null }])('a zone with an id that is turned into something else by %o does not keep the id, and the answer says so in one clause', (turn) => {
     const zone = applyOps(start(), [{ op: 'updateShape', shape: 'aws', accountId: 'acct-prod-01' }]).doc
-    const turned = applyOps(zone, [{ op: 'updateShape', shape: 'aws', concept: 'service' }])
-    expect(turned.doc.nodes.aws).toMatchObject({ concept: 'service', accountId: 'acct-prod-01' })
-    expect(lineOf(turned.doc, 'aws')).toContain('account id "acct-prod-01"')
-    expect(parseDocument(JSON.parse(serializeDocument(turned.doc))).doc.nodes.aws.accountId).toBe('acct-prod-01')
-    expect(refusal(turned.doc, [{ op: 'updateShape', shape: 'aws', accountId: 'acct-prod-02' }])).toContain('"Payments" (aws) is none')
-    expect(applyOps(turned.doc, [{ op: 'updateShape', shape: 'aws', concept: 'aws-account' }]).doc.nodes.aws.accountId).toBe('acct-prod-01')
-    expect('accountId' in applyOps(turned.doc, [{ op: 'updateShape', shape: 'aws', accountId: null }]).doc.nodes.aws).toBe(false)
+    const turned = applyOps(zone, [{ op: 'updateShape', shape: 'aws', ...turn }])
+    expect('accountId' in turned.doc.nodes.aws).toBe(false)
+    expect(notKept(turned.warnings)).toEqual(['ops[0] (updateShape): The account id "acct-prod-01" of "Payments" (aws) is not kept: only an account zone has one.'])
+    expect(lineOf(turned.doc, 'aws')).not.toContain('account id')
+    expect(parseDocument(JSON.parse(serializeDocument(turned.doc))).doc.nodes.aws.accountId).toBeUndefined()
+    expect('accountId' in applyOps(turned.doc, [{ op: 'updateShape', shape: 'aws', concept: 'aws-account' }]).doc.nodes.aws).toBe(false)
+  })
+
+  it('a zone that becomes the other account zone keeps its id, and so does one whose operation takes the id off or changes something else: nothing is said', () => {
+    const zone = applyOps(start(), [{ op: 'updateShape', shape: 'aws', accountId: 'acct-prod-01' }]).doc
+    const other = applyOps(zone, [{ op: 'updateShape', shape: 'aws', concept: 'cloud-account' }])
+    expect([other.doc.nodes.aws.accountId, notKept(other.warnings)]).toEqual(['acct-prod-01', []])
+    const takenOff = applyOps(zone, [{ op: 'updateShape', shape: 'aws', concept: 'service', accountId: null }])
+    expect(['accountId' in takenOff.doc.nodes.aws, notKept(takenOff.warnings)]).toEqual([false, []])
+    const moved = applyOps(zone, [{ op: 'updateShape', shape: 'aws', lift: 2 }])
+    expect([moved.doc.nodes.aws.accountId, notKept(moved.warnings)]).toEqual(['acct-prod-01', []])
+  })
+
+  it('the id of a shape that is no account zone, as a file may hold one, is said in no outline and goes when the shape is turned', () => {
+    const held = structuredClone(start())
+    held.nodes.api.accountId = 'acct-prod-01'
+    expect(lineOf(held, 'api')).not.toContain('account id')
+    const turned = applyOps(held, [{ op: 'updateShape', shape: 'api', concept: 'database' }])
+    expect(['accountId' in turned.doc.nodes.api, notKept(turned.warnings)]).toEqual([false, ['ops[0] (updateShape): The account id "acct-prod-01" of "API" (api) is not kept: only an account zone has one.']])
+  })
+
+  it('a rule that turns many zones says the first three and counts the rest in one line', () => {
+    const zones = applyOps(
+      start(),
+      PLAIN_ZONES.slice(0, 5).map((shape, at) => ({ op: 'updateShape', shape, concept: 'aws-account', accountId: idOf(at + 1) })),
+    ).doc
+    const turned = applyOps(zones, [{ op: 'updateWhere', shapes: { concept: 'aws-account' }, set: { concept: 'service' } }])
+    expect(ids(turned.doc)).toEqual({})
+    expect(notKept(turned.warnings)).toEqual([
+      ...[1, 2, 3].map((at) => `ops[0] (updateWhere): The account id "${idOf(at)}" of "Account ${at}" (z${at}) is not kept: only an account zone has one.`),
+      'ops[0] (updateWhere): and 2 more shapes lost what only their old kind has the same way.',
+    ])
   })
 })
 

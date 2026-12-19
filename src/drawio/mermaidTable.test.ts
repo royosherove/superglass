@@ -10,6 +10,7 @@ import { arrow, box, bytesOf, cell, drawn, file, geometry, holdsOfEveryFixture, 
 import { openedSays } from './words'
 
 /** The Mermaid text of a Sankey: the word, then its rows. */
+const BY = { shapes: 'add --as-shapes', sankey: 'add --as-sankey' }
 const GRAIN = 'sankey-beta\n\nField,Mill,90\nMill,Flour,70\nMill,Bran,20\n'
 
 /** A Mermaid text as draw.io keeps it in a cell: JSON on several lines, the text under `data`. */
@@ -189,15 +190,17 @@ describe('what is said of the pages that are a Sankey', () => {
     expect(openedSays('rows.drawio', { inFile: 3, opened: 3, notOpened: [], asSankey: sankeysAmong(three.pages) }, leftOutInAll(three.pages))).toBe(
       `Opened the 3 pages of “rows.drawio” as tabs. Pages 1 and 2 are Sankeys from the tables in the file: 798 bands in all. ${notUsed} Left out in all: 1 picture, now a plain box; links and details of 1 shape. The draw.io file stays as it is.`,
     )
-    expect(answerOf(three, 'rows.drawio').pages[2].lines).toEqual(['Page 3: 1 shape, 0 connectors.', notUsed, 'Left out: 1 picture, now a plain box.', 'Left out: links and details of 1 shape.'])
+    expect(answerOf(three, 'rows.drawio', BY).pages[2].lines).toEqual(['Page 3: 1 shape, 0 connectors.', notUsed, 'Left out: 1 picture, now a plain box.', 'Left out: links and details of 1 shape.'])
     const two = openedSays('plan.drawio', { inFile: 3, opened: 3, notOpened: [], asSankey: [{ number: 2, notUsed: true }, { number: 3, notUsed: true }] }, [])
     expect(two).toBe('Opened the 3 pages of “plan.drawio” as tabs. The Sankey tables of pages 2 and 3 were not used: they would take the file past 1,000 shapes or connectors. The draw.io file stays as it is.')
   })
 
-  it('says it in a line of the answer of a command, after the line of the page', async () => {
+  it('says it in a line of the answer of a command, after the line of the page, and after the pages how to open every page as shapes', async () => {
     const answer = await read(drawn(mermaidPicture('m', kept(GRAIN))))
     if ('refused' in answer) throw new Error('refused')
-    expect(answerOf(answer, 'plan.drawio').pages[0].lines).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', 'Page 1 is a Sankey from the table in the file: 3 bands.'])
+    const { pages, after } = answerOf(answer, 'plan.drawio', BY)
+    expect(pages[0].lines).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 3 connectors.', 'Page 1 is a Sankey from the table in the file: 3 bands.'])
+    expect(after).toEqual(['To open every page as shapes and connectors instead, add --as-shapes.'])
   })
 })
 

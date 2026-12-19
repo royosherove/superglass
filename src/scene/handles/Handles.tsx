@@ -7,6 +7,7 @@ import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { useGroupHeld } from '../../ui/groups/heldNow'
 import { clearHandleCursors } from './cursor'
+import { BandHandles } from './BandHandles'
 import { cancelHandleDrag } from './drag'
 import { EdgeHandles } from './EdgeHandles'
 import { GroupFrame } from './GroupFrame'
@@ -47,6 +48,7 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *   one whole group  one frame with four corner handles that make its shapes larger or smaller together, and what several shapes have
  *   one connector    a handle on each end (drag it along its shape's edge, to the middle of the shape, or onto
  *                    another shape) and on each bend
+ *   a band of a Sankey  its two ends and a dot at its middle (drag it across the flow to bend the band: bandBow.ts)
  *   the picked loop  a handle on each of its two ends (drag it onto another shape); in the flat view a square
  *                    outside each arch (drag it for the width)
  *
@@ -138,7 +140,12 @@ export function Handles() {
     case 'group':
       return <GroupFrame nodeIds={targets.nodeIds} several={targets.several} />
     case 'edge':
-      return <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
+      return (
+        <>
+          <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
+          <BandHandles key={`band:${targets.edgeId}`} edgeId={targets.edgeId} />
+        </>
+      )
     case 'homeLoop':
       return <LoopHandles key={targets.loopId} loopId={targets.loopId} />
     default:

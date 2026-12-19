@@ -3,7 +3,7 @@ import type { Finding } from '../factory/advice'
 import { cardSentence, inLineAt, playsFor, proofAsks, triedRows } from '../factory/bottleneck'
 import type { Offer, PlayContext, Tried } from '../factory/bottleneck'
 import { compareTotals, insideLeftOut, MEASURES, readFactory, readRun, simulate, summarize as summarizeRun } from '../factory/engine'
-import type { FactoryGraph, RunReader, SimulateOptions } from '../factory/engine'
+import type { FactoryGraph, RunCame, RunReader, SimulateOptions } from '../factory/engine'
 import type { Beat } from '../factory/engine/types'
 import { findingsOf } from '../factory/findings'
 import { verdict } from '../factory/simulate'
@@ -24,7 +24,9 @@ import { closest, isRecord, show, showSome } from './fields'
 import { phaseMeant } from './phases'
 import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
 import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines, withBlock } from './factoryText'
-import { cutShort, notCompared, notTried, whyApart, whyCut } from './runCut'
+import { readDown, readOf, recordOf } from './readDown'
+import type { AskedOfRecord, ReadDown, RunWorked } from './readDown'
+import { cutShort, notChecked, notCompared, notTried, whyApart, whyCut, whyUnchecked } from './runCut'
 import { quoted, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import type { LucksReport } from './lucks'
 import { moviesNamed, moviesTold } from './movieTold'
@@ -513,6 +515,8 @@ export interface RunReport {
   trials?: Tried[]
   /** Where the run of a trial or a what-if that was asked ended too big, or the working time of the request did not reach it: why, of the first such. Those are in no row. */
   notTried?: { why: string }
+  /** Where the run ended too big and its scenario has checks: why none of them was judged. Each check then has no figure and is neither met nor not met. */
+  notChecked?: { why: string }
   /**
    * Of a recorded run alone (`importRun` of ./traces): what the trace says of itself (when it began, its file, what
    * was placed, the table of names with null for no shape, the pairs with no connector, what is not known) and the
@@ -638,35 +642,47 @@ interface TriedInTime {
   why: string | null
 }
 
+/** A run as a row of what was tried is made of it: what it came to, and its bottleneck. */
+interface TriedOf {
+  came: RunCame
+  constraint: Constraint | null
+}
+
 function* triedOn(
   graph: FactoryGraph,
   scenario: Scenario,
   run: FactoryRun,
   constraint: Constraint,
-  given: { part: RunPart; whatIf: WhatIf | null; seed: number | undefined; now: string; more: boolean; prove: boolean; held: ReadonlyArray<{ run: FactoryRun; whatIf: WhatIf | null }> },
-): Generator<RunWanted, TriedInTime, FactoryRun> {
+  given: { part: RunPart; whatIf: WhatIf | null; seed: number | undefined; now: string; more: boolean; prove: boolean; held: ReadonlyArray<{ beside: ReadDown; whatIf: WhatIf | null }> },
+): Generator<RunWanted, TriedInTime, RunWorked> {
   const { part, whatIf, seed, now } = given
   // The working time of the request ran out: no further run is asked for.
   let late = false
   let why: string | null = null
   /** A run that ended too big is no row: the first such says why, and one that the working time cut ends the trying. */
-  const missed = (record: FactoryRun, which: 'beside' | 'tried'): void => {
-    why ??= whyCut(record.outgrew, which)
-    if (record.outgrew === 'workingTime') late = true
+  const missed = (ended: Pick<FactoryRun, 'outgrew'>, which: 'beside' | 'tried'): void => {
+    why ??= whyCut(ended.outgrew, which)
+    if (ended.outgrew === 'workingTime') late = true
   }
-  const constraintIn = (record: FactoryRun): Constraint => {
-    if (record === run) return constraint
-    const read = readRun(record, graph)
-    return constraintOf(record, graph, read, verdict(record, graph, read))
+  /** A run that is worked out for a row is wanted read down, with its bottleneck: nothing holds its record when the next run is asked for. */
+  const down = { constraint: true, lineAt: null }
+  const triedOf = (worked: RunWorked): TriedOf => {
+    const came = readOf(worked)
+    return { came, constraint: came.constraint }
+  }
+  const own: TriedOf = { came: run, constraint }
+  const heldOf = (of: WhatIf | null): TriedOf | null => {
+    const beside = given.held.find((one) => (one.whatIf?.id ?? null) === (of?.id ?? null))?.beside
+    return beside ? { came: beside, constraint: beside.constraint } : null
   }
   let tried: Tried[] = []
-  // The record of the run with no what-if, where this request has one: the run itself, or the one it is set beside.
-  let base: FactoryRun | null = whatIf === null ? run : (given.held.find((one) => one.whatIf === null)?.run ?? null)
+  // The run with no what-if, where this request has one: the run itself, or the one it is set beside.
+  let base: TriedOf | null = whatIf === null ? own : heldOf(null)
   if (part === 'load') {
     // One ground for every row: they are all worked out now, on the scenario's own changes as they stand, by the
     // one fingerprint the runtime's trail and the reader of the rows have.
     const ground = groundOf(scenario)
-    const rowOf = (record: FactoryRun, of: WhatIf | null): TriedRun => {
+    const rowOf = (read: TriedOf, of: WhatIf | null): TriedRun => {
       // The one shape a what-if changes, by the reading the runtime's trail has: a row
       // says the same shape wherever it was made. None for the run with no what-if, and for a what-if of several.
       const at = changedShape(of, graph)
@@ -674,26 +690,23 @@ function* triedOn(
         whatIf: of?.id ?? null,
         name: of?.name ?? NO_WHAT_IF_NAME,
         ground,
-        summary: summarizeRun(record, of?.name ?? NO_WHAT_IF_NAME, now),
-        constraint: constraintIn(record),
+        summary: summarizeRun(read.came, of?.name ?? NO_WHAT_IF_NAME, now),
+        constraint: read.constraint,
         ...(at === undefined ? {} : { at }),
       }
     }
-    /** The record this request has of a what-if already: the run itself, or one it was handed. */
-    const inHand = (of: WhatIf | null): FactoryRun | null => {
-      if ((of?.id ?? null) === (whatIf?.id ?? null)) return run
-      return given.held.find((one) => (one.whatIf?.id ?? null) === (of?.id ?? null))?.run ?? null
-    }
+    /** What this request has of a what-if already: the run itself, or one it was handed. */
+    const inHand = (of: WhatIf | null): TriedOf | null => ((of?.id ?? null) === (whatIf?.id ?? null) ? own : heldOf(of))
     const trail: TriedRun[] = []
     for (const of of [null, ...(scenario.whatIfs ?? [])]) {
-      const record = inHand(of) ?? (given.more && !late ? yield { graph, scenario, options: simulateOptions(part, of, false, seed) } : null)
-      if (!record) continue
-      if (cutShort(record)) {
-        missed(record, of === null ? 'beside' : 'tried')
+      const read = inHand(of) ?? (given.more && !late ? triedOf(yield { graph, scenario, options: simulateOptions(part, of, false, seed), down }) : null)
+      if (!read) continue
+      if (cutShort(read.came)) {
+        missed(read.came, of === null ? 'beside' : 'tried')
         continue
       }
-      trail.push(rowOf(record, of))
-      if (of === null) base = record
+      trail.push(rowOf(read, of))
+      if (of === null) base = read
     }
     // With the drawing handed in, as the dock and the browser's export hand it: a round
     // before would be named by its changes in words. Nothing is kept here, and every row above is of one ground.
@@ -704,25 +717,25 @@ function* triedOn(
     // of the bottleneck of the run with NO what-if, and each is that one change alone, whichever what-if the run
     // itself was made with. So the trials, the run they are compared with ("was") and what is said of them are of
     // one ground: a trial on top of a what-if, set beside the run with none, would call the what-if's gain its own.
-    const ground = base ?? (yield { graph, scenario, options: simulateOptions(part, null, false, seed) })
+    const ground = base ?? triedOf(yield { graph, scenario, options: simulateOptions(part, null, false, seed), down })
     const taken = new Set((scenario.whatIfs ?? []).map((one) => one.id))
-    if (cutShort(ground)) missed(ground, 'beside')
-    // With that run's shapes handed in, the other shapes are tried the busiest first.
-    for (const [index, ask] of late || cutShort(ground) ? [] : proofAsks(constraintIn(ground), graph, scenario, null, ground.stations).entries()) {
+    if (cutShort(ground.came)) missed(ground.came, 'beside')
+    // With that run's shapes handed in, the other shapes are tried the busiest first. A ground that ended too big has no bottleneck to ask them of.
+    for (const [index, ask] of late || ground.constraint === null ? [] : proofAsks(ground.constraint, graph, scenario, null, ground.came.stations).entries()) {
       // The thing to try's own what-if is in the scenario and has its numbers: that is its trial.
       if (ask.play !== null && tried.some((row) => !row.trial && row.whatIf !== null && row.play === ask.play && row.totals !== null)) continue
       // A what-if for this one run, with the trial's changes alone. It is in no file.
       let id = `trial${index + 1}`
       while (taken.has(id)) id = `${id}x`
       const trial: WhatIf = { id, name: ask.name, changes: [...ask.changes] }
-      const record = yield { graph, scenario: { ...scenario, whatIfs: [...(scenario.whatIfs ?? []), trial] }, options: simulateOptions(part, trial, false, seed) }
-      if (cutShort(record)) {
-        missed(record, 'tried')
+      const read = triedOf(yield { graph, scenario: { ...scenario, whatIfs: [...(scenario.whatIfs ?? []), trial] }, options: simulateOptions(part, trial, false, seed), down })
+      if (cutShort(read.came)) {
+        missed(read.came, 'tried')
         if (late) break
         continue
       }
       // Each row says the one shape it changed, so that its readers need not lean on the order of the rows.
-      tried.push({ whatIf: null, name: ask.name, play: ask.play, by: null, totals: record.totals, constraint: constraintIn(record), before: null, trial: ask.play === null, at: ask.at })
+      tried.push({ whatIf: null, name: ask.name, play: ask.play, by: null, totals: read.came.totals, constraint: read.constraint, before: null, trial: ask.play === null, at: ask.at })
     }
   }
   return { rows: tried, why }
@@ -732,29 +745,29 @@ function* triedOn(
  * What was tried on the load of a scenario, for a text that lists it (the export "The bottleneck": ai-factory-toc.md,
  * T8.2): the run with no what-if and every what-if of the scenario, each worked out here with the engine alone,
  * as rows of the dock "Tried". `run` is the record the text is of, made with `whatIf`; `was` the run with no
- * what-if, where the caller has it already. Empty for a lead, and for a record that outgrew the engine's limits.
+ * what-if read down with its bottleneck, where the caller has it already. Empty for a lead, and for a record that outgrew the engine's limits.
  */
-export function whatWasTried(document: ArchDocument, scenario: Scenario, run: FactoryRun, given: { whatIf: WhatIf | null; was?: FactoryRun | null; now?: string }): Tried[] {
+export function whatWasTried(document: ArchDocument, scenario: Scenario, run: FactoryRun, given: { whatIf: WhatIf | null; was?: ReadDown | null; now?: string }): Tried[] {
   return workedOutWhole(whatWasTriedAsking(document, scenario, run, given)).rows
 }
 
 /** `whatWasTried`, handing out each run it needs to whoever works them out (whole, or a slice at a time: ./runInSlices). */
-export function* whatWasTriedAsking(document: ArchDocument, scenario: Scenario, run: FactoryRun, given: { whatIf: WhatIf | null; was?: FactoryRun | null; now?: string }): Generator<RunWanted, TriedInTime, FactoryRun> {
+export function* whatWasTriedAsking(document: ArchDocument, scenario: Scenario, run: FactoryRun, given: { whatIf: WhatIf | null; was?: ReadDown | null; now?: string }): Generator<RunWanted, TriedInTime, RunWorked> {
   if (run.part !== 'load' || cutShort(run)) return { rows: [], why: run.part === 'load' && cutShort(run) ? whyCut(run.outgrew, 'this') : null }
   const graph = readFactory(flattenToRoot(document))
   const reader = readRun(run, graph)
   const constraint = constraintOf(run, graph, reader, verdict(run, graph, reader, given.was ?? null))
-  const held = given.was ? [{ run: given.was, whatIf: null }] : []
+  const held = given.was ? [{ beside: given.was, whatIf: null }] : []
   return yield* triedOn(graph, scenario, run, constraint, { part: 'load', whatIf: given.whatIf, seed: undefined, now: given.now ?? new Date().toISOString(), more: true, prove: false, held })
 }
 
 
-/** What a run is set beside: the rows of the comparison, what the text says of the other run, and that run whole where it was worked out here. */
+/** What a run is set beside: the rows of the comparison, what the text says of the other run, and that run read down where it was worked out here. */
 interface Beside {
   comparison: RunComparison
   /** Not there where the two were not compared (`RunComparison.why`). */
   compare?: { name: string; totals: RunTotals; note?: string }
-  was: FactoryRun | null
+  was: ReadDown | null
 }
 
 /**
@@ -774,54 +787,67 @@ function keptRunNamed(doc: ArchDocument, scenario: Scenario, compared: string): 
 
 /**
  * The run that `compared` names, set beside `run`: the factory as drawn, no what-if, another what-if of the
- * scenario or a kept run, asked in that order. A run worked out for it has the part and the seed of `run`; a kept
- * run has only its totals. Where either run ended too big, whatever it outgrew, the two are not compared: the
- * comparison has no rows and says why.
+ * scenario or a kept run, asked in that order. A run worked out for it has the part and the seed of `run`, and is
+ * read down at once (./readDown); a kept run has only its totals. Where either run ended too big, whatever it
+ * outgrew, the two are not compared: the comparison has no rows and says why, and beside a run of the request
+ * that ended too big nothing is worked out at all.
  *
  * @throws FactoryRequestError where there is nothing to compare with, saying what would have been accepted
  */
 function* setBeside(
   compared: string,
   of: { doc: ArchDocument; graph: FactoryGraph; scenario: Scenario; run: FactoryRun; part: RunPart; whatIf: WhatIf | null; asDrawn: boolean; seed: number | undefined },
-): Generator<RunWanted, Beside, FactoryRun> {
+): Generator<RunWanted, Beside, RunWorked> {
   const { doc, graph, scenario, run, part, whatIf, asDrawn, seed } = of
   let comparison: RunComparison
-  let compare: NonNullable<Beside['compare']>
-  let was: FactoryRun | null = null
-  let kept: RunSummary | null = null
-  const wanted = compared.trim()
+  /** How the text names the other run, and what it says of it. */
+  let named: { name: string; note?: string }
+  /** The other run: one to work out, or a kept one, which has only its totals. */
+  let beside: { options: SimulateOptions } | { kept: RunSummary }
   const other = findWhatIf(scenario, compared)
-  if (AS_DRAWN.test(wanted)) {
+  const wantedWords = compared.trim()
+  if (AS_DRAWN.test(wantedWords)) {
     if (asDrawn) throw new FactoryRequestError('This run is already the factory as drawn ("asDrawn": true), so there is nothing to compare it with: leave one of the two out.')
-    was = yield { graph, scenario, options: simulateOptions(part, null, true, seed) }
+    beside = { options: simulateOptions(part, null, true, seed) }
     const none = (scenario.changes ?? []).length === 0 && !whatIf
-    compare = { name: 'the factory as drawn', totals: was.totals, note: none ? 'the scenario has no changes, so this is the same run' : undefined }
+    named = { name: 'the factory as drawn', note: none ? 'the scenario has no changes, so this is the same run' : undefined }
     comparison = { with: 'the factory as drawn', what: 'asDrawn', sameBasis: true, rows: [] }
-  } else if (NO_WHAT_IF.test(wanted) && !other) {
+  } else if (NO_WHAT_IF.test(wantedWords) && !other) {
     if (asDrawn) throw new FactoryRequestError('This run is the factory as drawn ("asDrawn": true), which leaves every what-if out already: there is nothing to compare it with. Leave one of the two out.')
     if (!whatIf) throw new FactoryRequestError(`This run has no what-if, so "compare": "noWhatIf" would compare it with itself. Send "whatIf" too (${whatIfNames(scenario)}), or compare with "asDrawn" or a kept run.`)
-    was = yield { graph, scenario, options: simulateOptions(part, null, false, seed) }
-    compare = { name: 'no what-if', totals: was.totals }
+    beside = { options: simulateOptions(part, null, false, seed) }
+    named = { name: 'no what-if' }
     comparison = { with: 'no what-if', what: 'noWhatIf', sameBasis: true, rows: [] }
   } else if (other) {
     // A what-if's name wins over a kept run's.
     if (asDrawn) throw new FactoryRequestError(`This run is the factory as drawn ("asDrawn": true), and a what-if is tried on the scenario, not on the drawing alone: to compare with ${show(other.name)}, send "whatIf": ${show(other.name)} with "compare": "asDrawn".`)
     if (whatIf && other.id === whatIf.id) throw new FactoryRequestError(`"compare" ${show(compared)} is the what-if this run is made with, so there is nothing to compare: compare with "noWhatIf", "asDrawn" or another what-if. ${whatIfNames(scenario)}`)
-    was = yield { graph, scenario, options: simulateOptions(part, other, false, seed) }
-    compare = { name: `the what-if ${show(other.name)}`, totals: was.totals }
+    beside = { options: simulateOptions(part, other, false, seed) }
+    named = { name: `the what-if ${show(other.name)}` }
     comparison = { with: other.name, what: 'whatIf', sameBasis: true, rows: [] }
   } else {
-    const found = keptRunNamed(doc, scenario, compared)
-    kept = found
-    const same = found.basis === run.basis
-    compare = { name: `the kept run ${show(found.name)}`, totals: found.totals, note: same ? undefined : 'the factory or the scenario has changed since it was kept' }
-    comparison = { with: found.name, what: 'kept', sameBasis: same, rows: [] }
+    const kept = keptRunNamed(doc, scenario, compared)
+    beside = { kept }
+    const same = kept.basis === run.basis
+    named = { name: `the kept run ${show(kept.name)}`, note: same ? undefined : 'the factory or the scenario has changed since it was kept' }
+    comparison = { with: kept.name, what: 'kept', sameBasis: same, rows: [] }
   }
-  // A run that ended too big is no figure to set beside another, whichever of the two it is.
-  const why = whyApart(run, was) ?? (kept?.outgrew === undefined ? null : whyCut(kept.outgrew, 'kept'))
-  if (why !== null) return { comparison: { ...comparison, why }, was: null }
-  comparison.rows = compareTotals(run.totals, compare.totals).map((row) => ({ measure: row.measure, name: MEASURES[row.measure].name, unit: MEASURES[row.measure].unit, here: row.a, there: row.b, better: row.better }))
-  return { comparison, compare, was }
+  const apart = (why: string): Beside => ({ comparison: { ...comparison, why }, was: null })
+  const rowsWith = (totals: RunTotals, was: ReadDown | null): Beside => {
+    comparison.rows = compareTotals(run.totals, totals).map((row) => ({ measure: row.measure, name: MEASURES[row.measure].name, unit: MEASURES[row.measure].unit, here: row.a, there: row.b, better: row.better }))
+    return { comparison, compare: { ...named, totals }, was }
+  }
+  // A run that ended too big is no figure to set beside another, whichever of the two it is: beside such a run of
+  // the request nothing is worked out, and a kept run says in its file that it ended so.
+  const mine = whyApart(run, null)
+  if (mine !== null) return apart(mine)
+  if ('kept' in beside) return beside.kept.outgrew === undefined ? rowsWith(beside.kept.totals, null) : apart(whyCut(beside.kept.outgrew, 'kept'))
+  // Of the other run a load's answer says more: its bottleneck is a row of what was tried, and where a what-if moved a line, how long the line was without it.
+  const load = part === 'load'
+  const down = { constraint: load && comparison.what !== 'asDrawn', lineAt: load && comparison.what === 'noWhatIf' ? run.totals.bottleneck : null }
+  const was = readOf(yield { graph, scenario, options: beside.options, down })
+  const cut = whyApart(run, was)
+  return cut === null ? rowsWith(was.totals, was) : apart(cut)
 }
 
 /** The block of a run's text that says what about the scenario cannot happen on the drawing, each with its fixes by name; empty where nothing is in its way. */
@@ -875,13 +901,27 @@ export function runScenario(document: ArchDocument, asked?: RunRequest, now?: st
   return workedOutWhole(runAnswering(document, asked, now))
 }
 
-/** A run that an answer needs, as the door asks for it to be worked out. */
-export type RunWanted = Pick<RunAsked, 'graph' | 'scenario' | 'options'>
+/**
+ * A run that an answer needs, as the door asks for it to be worked out. With `down` the answer keeps of the run
+ * only what is read down of its record (./readDown): the door reads it down and hands that in, so that nothing
+ * holds the record once it is read. An answer wants one run whole, its own, and every run beside it read down.
+ */
+export type RunWanted = Pick<RunAsked, 'graph' | 'scenario' | 'options'> & { down?: AskedOfRecord }
+
+/** What a door hands in for a run that it worked out: the record, or the record read down where that was wanted. */
+export function asWanted(wanted: RunWanted, record: FactoryRun): RunWorked {
+  return wanted.down ? readDown(record, wanted.graph, wanted.down) : record
+}
+
+/** One run worked out whole and handed in as it was wanted; its record is in no hand but this one's. */
+function workedWhole(wanted: RunWanted): RunWorked {
+  return asWanted(wanted, simulate(wanted.graph, wanted.scenario, wanted.options))
+}
 
 /** What `asking` comes to with every run it hands out worked out whole, one after another, in its caller's turn. */
-export function workedOutWhole<Made>(asking: Generator<RunWanted, Made, FactoryRun>): Made {
+export function workedOutWhole<Made>(asking: Generator<RunWanted, Made, RunWorked>): Made {
   let step = asking.next()
-  while (!step.done) step = asking.next(simulate(step.value.graph, step.value.scenario, step.value.options))
+  while (!step.done) step = asking.next(workedWhole(step.value))
   return step.value
 }
 
@@ -893,7 +933,7 @@ export function workedOutWhole<Made>(asking: Generator<RunWanted, Made, FactoryR
  *
  * @throws FactoryRequestError as `runScenario` does
  */
-export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, now: string = new Date().toISOString()): Generator<RunWanted, RunReport, FactoryRun> {
+export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, now: string = new Date().toISOString()): Generator<RunWanted, RunReport, RunWorked> {
   // Read here too, so that whoever calls this without `readRunRequest` is refused the same way, in the same words.
   const request = readRunRequest(asked)
   if (request.import !== undefined) throw new FactoryRequestError('This request has "import": a recorded run is read by importRun, which works nothing out, and not by runScenario.')
@@ -932,7 +972,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
   const tooLarge = insideLeftOut(graph)
   if (tooLarge) problems.unshift(textSaid(tooLarge.say))
   const options = simulateOptions(part, whatIf, asDrawn, request.seed)
-  const run = yield { graph, scenario, options }
+  const run = recordOf(yield { graph, scenario, options })
   // A moment asked for is a moment of this run (ai-factory-toc.md, T8.2): nothing is said of one the record does not hold.
   if (typeof request.at === 'number' && request.at > run.ended && run.totals.started > 0 && run.stopped !== 'tooBig' && !(part === 'lead' && isTour(scenario))) {
     throw new FactoryRequestError(`"at" ${request.at} is after the end of this run, which lasts ${Math.floor(run.ended)} s: send a moment of the run in seconds (0 to ${Math.floor(run.ended)}) or "worst".`)
@@ -941,7 +981,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
 
   let comparison: RunComparison | undefined
   let compare: Beside['compare'] | undefined
-  let was: FactoryRun | null = null
+  let was: ReadDown | null = null
   // A what-if on the stage is compared with no what-if unasked (5.3): so is a run asked with one, and its text
   // then says what the card says, the verdict with what changed and "was" beside every row.
   const compared = request.compare ?? (whatIf ? 'noWhatIf' : undefined)
@@ -964,11 +1004,11 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
   if (reader && run.stopped !== 'tooBig' && run.totals.started !== 0) {
     const said = verdict(run, graph, reader, whole ? was : null)
     const constraint = constraintOf(run, graph, reader, said)
-    // The records this request has whole already, beside the run itself: the run it is compared with.
-    const held: Array<{ run: FactoryRun; whatIf: WhatIf | null }> = []
-    if (was && comparison?.what === 'noWhatIf') held.push({ run: was, whatIf: null })
+    // What this request has read already, beside the run itself: the run it is compared with.
+    const held: Array<{ beside: ReadDown; whatIf: WhatIf | null }> = []
+    if (was && comparison?.what === 'noWhatIf') held.push({ beside: was, whatIf: null })
     const other = was && comparison?.what === 'whatIf' && compared !== undefined ? findWhatIf(scenario, compared) : undefined
-    if (was && other) held.push({ run: was, whatIf: other })
+    if (was && other) held.push({ beside: was, whatIf: other })
     const { rows: tried, why } = asDrawn ? { rows: [], why: null } : yield* triedOn(graph, scenario, run, constraint, { part, whatIf, seed: request.seed, now, more: wants.plays || wants.prove, prove: wants.prove, held })
     read = { reader, said, constraint, tried }
     untried = why
@@ -986,7 +1026,8 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
     // Of a lead nothing is tried: the text then says why the answer has no trials.
     ...(read && wants.prove ? { prove: true } : {}),
   })
-  const unreached = [...(comparison?.why === undefined ? [] : [notCompared(comparison.why)]), ...(untried === null ? [] : [notTried(untried)])]
+  const unchecked = whyUnchecked(run)
+  const unreached = [...(comparison?.why === undefined ? [] : [notCompared(comparison.why)]), ...(untried === null ? [] : [notTried(untried)]), ...(unchecked === null ? [] : [notChecked(unchecked)])]
   if (unreached.length > 0) text = withBlock(text, unreached.join('\n'))
   text += aboutScenario(findings)
   if (tooLarge) text = `${textSaid(tooLarge.say)}\n\n${text}`
@@ -1026,7 +1067,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
     // for the card, for this answer and for what a tab reports.
     const none = whatIf && was && comparison?.what === 'noWhatIf' ? read.tried.find((row) => row.whatIf === null && !row.trial) : undefined
     const longest = run.totals.bottleneck
-    const moved = none && was && longest !== null ? { now: inLineAt(run, graph, read.reader, longest, run.ended), was: inLineAt(was, graph, readRun(was, graph), longest, was.ended) } : undefined
+    const moved = none && was && was.inLine !== null && longest !== null ? { now: inLineAt(run, graph, read.reader, longest, run.ended), was: was.inLine } : undefined
     const say = cardSentence({ run, graph, reader: read.reader, scenario, whatIf: asDrawn ? null : whatIf, constraint, was: none ? { constraint: none.constraint, totals: none.totals } : null, ...(moved === undefined ? {} : { lines: moved }), tried: read.tried })
     if (say !== '') report.bottleneck = { at: constraint.none === null && constraint.at !== null ? (graph.stations.get(constraint.at)?.label ?? constraint.at) : null, kind: constraint.kind, say, moment: constraint.moment }
   }
@@ -1053,6 +1094,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
   }
   if (wants.prove) report.trials = read ? read.tried : []
   if (untried !== null) report.notTried = { why: untried }
+  if (unchecked !== null) report.notChecked = { why: unchecked }
   if (request.keep !== undefined) {
     report.kept = summary
     const name = show(summary.name)

@@ -17,7 +17,8 @@ import { StageStatus } from './StageStatus'
  * a DOM without layout. The sentences themselves are held in sankeyPicked.test.ts; this is the wiring.
  */
 
-const BAND = '“Salary” to “Budget”: 80, 80% of what “Budget” takes in.'
+const AMOUNTS = '“Salary” to “Budget”: 80, 80% of what “Budget” takes in.'
+const BAND = `${AMOUNTS} Drag its dot to bend it.`
 const BAR = '“Budget”: takes in 100, sends on 100.'
 const WHOLE = 'Sankey: 9 bars, 8 bands, 100 in all.'
 
@@ -67,11 +68,11 @@ describe('a picked band, bar and Sankey in the status bar', () => {
     act(() => root.render(<StatusBar />))
     pick([], ['e-Salary-Budget'])
     act(() => useDoc.getState().updateEdge('e-Salary-Budget', { value: 30 }))
-    expect(hint()).toBe('“Salary” to “Budget”: 30, 60% of what “Budget” takes in.')
+    expect(hint()).toBe('“Salary” to “Budget”: 30, 60% of what “Budget” takes in. Drag its dot to bend it.')
   })
 
   it('reads on the line of the simple interface as it reads in the bar', () => {
-    for (const said of [BAND, `${BAND} Enter changes the amount.`, BAR, '“Budget”: takes in $100, sends on $80. $20 goes no further.', WHOLE, `${WHOLE} 3 bands are thinner than a line.`]) expect(footInSimpleWords(said)).toBe(said)
+    for (const said of [BAND, `${AMOUNTS} Enter changes the amount. Drag its dot to bend it.`, BAR, '“Budget”: takes in $100, sends on $80. $20 goes no further.', WHOLE, `${WHOLE} 3 bands are thinner than a line.`]) expect(footInSimpleWords(said)).toBe(said)
   })
 })
 

@@ -134,7 +134,8 @@ function shapesAtPress(nodeIds: readonly ID[]): NodeItem[] {
 /**
  * Makes the shapes taller or shorter, together, from their heights at the press (axisMath.ts `heightsFromDrag`:
  * the first is the shape the handle stands at). `at` is where the handle stands: the pointer is followed along
- * the upright through it.
+ * the upright through it. The drag is a hand's: a bar of a Sankey among the shapes stands as tall as it is left,
+ * and the record of its Sankey says so (geometry/sankeySettle.ts).
  */
 export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], at: Vec3, cursor: string): void {
   const starts = shapesAtPress(nodeIds)
@@ -152,12 +153,15 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
       const y = screenToVertical(input.clientX, input.clientY, x, z)
       if (y === null || Math.abs(y - grabY) > MAX_REACH) return
       const next = heightsFromDrag(heights, y - grabY, snapStep(input.mod, 2))
-      useDoc.getState().apply((d) => {
-        starts.forEach((start, i) => {
-          const node = d.nodes[start.id]
-          if (node) node.size.height = next[i]
-        })
-      })
+      useDoc.getState().apply(
+        (d) => {
+          starts.forEach((start, i) => {
+            const node = d.nodes[start.id]
+            if (node) node.size.height = next[i]
+          })
+        },
+        { byHand: true },
+      )
     },
   })
 }

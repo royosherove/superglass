@@ -1,4 +1,4 @@
-import { bandPieces } from '../../geometry/sankeyBand'
+import { bandCuts } from '../../geometry/sankeyBand'
 import { sankeysOf } from '../../model/sankey'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import type { LineOfSight } from '../homeLoops/homeLoopAt'
@@ -134,9 +134,8 @@ const lines = new WeakMap<ThinBand, Vec3[]>()
 function lineOf(thin: ThinBand): Vec3[] {
   let line = lines.get(thin)
   if (!line) {
-    const { middle } = thinLine(thin)
-    const pieces = bandPieces(middle.length)
-    line = Array.from({ length: pieces + 1 }, (_, cut) => middle.pointAt(cut / pieces))
+    const band = thinLine(thin)
+    line = bandCuts(band).map((cut) => band.middle.pointAt(cut))
     lines.set(thin, line)
   }
   return line

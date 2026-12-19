@@ -206,8 +206,12 @@ export function worstCopy(check: ScenarioCheck, run: Pick<FactoryRun, 'stations'
   return worst
 }
 
+/** What stands for the answer to an expectation of a run that ended too big: nothing is checked on such a run. */
+const NOT_CHECKED = 'not checked'
+
 /** Why an expectation has no answer. */
-function unanswered(check: ScenarioCheck, run: Pick<FactoryRun, 'stations' | 'totals' | 'names'>, graph: FactoryGraph): string {
+function unanswered(check: ScenarioCheck, run: Pick<FactoryRun, 'stations' | 'totals' | 'names' | 'stopped'>, graph: FactoryGraph): string {
+  if (run.stopped === 'tooBig') return NOT_CHECKED
   const cannot = 'cannot be said'
   const at = check.at
   if (!at) {

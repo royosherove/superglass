@@ -292,6 +292,21 @@ describe('Apply at the edges', () => {
     expect(picked).toEqual(['Alpha', 'Beta', 'Gamma'])
   })
 
+  it('says that a bar is locked where the Sankey has one, and changes nothing', async () => {
+    const drawing = structuredClone(doc())
+    drawing.nodes.Rent.locked = true
+    act(() => useDoc.getState().setDocument(drawing))
+    openRaw()
+    const before = doc()
+    type(field(), field().value.replace('80', '95'))
+    click(button(APPLY)!)
+    await settle()
+    expect(said()).toBe('This Sankey has a locked bar. Unlock it to apply this table.')
+    expect(doc()).toBe(before)
+    expect(undoSteps()).toBe(0)
+    expect(field().value).toContain('95')
+  })
+
   it('says that the drawing has no room where it takes none of a table, and changes nothing', async () => {
     openRaw()
     const before = doc()

@@ -1,5 +1,6 @@
+import { accountIdShown } from '../model/accountId'
 import { bytesOfKept, readFactoryFolder } from '../model/factoryFolder'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, NodeItem } from '../model/types'
 import { patchYaml } from '../yaml'
 import type { YamlChange, YamlMap, YamlPatched, YamlStep, YamlValue } from '../yaml'
 import { drawFactory, namesInside, wordDrawn } from './draw'
@@ -49,7 +50,8 @@ export function factoryOfDrawing(doc: { factoryFolder?: unknown }, files: readon
  * such a shape. `notOneLine`: the value is not a text on one line, in the file or as it is asked. `looksSecret`
  * and `tooLarge`: with its changed values, or with the new name of what the folder calls `was`, the file would
  * look like it holds a secret or be larger than a file of a folder may be. `folderTooLarge`: with the changes
- * the folder would be larger than a folder may be, so none is written.
+ * the folder would be larger than a folder may be, so none is written. `noField`: so many shapes of the drawing
+ * say a state, and so many account zones an account id, and no file of a factory folder has a field for either.
  */
 export type NotWritten =
   | { why: 'renamed'; shape: string; was: string }
@@ -60,6 +62,7 @@ export type NotWritten =
   | { why: 'noPlace'; shape: string; fact: string }
   | { why: 'looksSecret' | 'tooLarge'; file: string; values: number }
   | { why: 'looksSecret' | 'tooLarge'; file: string; was: string }
+  | { why: 'noField'; states: number; accountIds: number }
   | { why: 'folderTooLarge' }
 
 /** A folder or a file of the folder that stands under another name. */
@@ -403,6 +406,13 @@ function settleAll(files: readonly OpenedFile[], asks: ReadonlyMap<string, { fen
   return { settled, dropped }
 }
 
+/** The states and the account ids that a drawing shows, as the one thing that is not written of them; nothing where it shows none. */
+function noFieldFor(shapes: readonly NodeItem[]): NotWritten[] {
+  const states = shapes.filter((shape) => shape.state !== undefined).length
+  const accountIds = shapes.filter((shape) => accountIdShown(shape) !== undefined).length
+  return states + accountIds === 0 ? [] : [{ why: 'noField', states, accountIds }]
+}
+
 /**
  * The folder of a drawing as the drawing says it now: its kept files, with each fact that was changed in the
  * drawing written as one value of the file that holds it, and each shape with another name written as the
@@ -417,6 +427,7 @@ export function folderOfDrawing(doc: Pick<ArchDocument, 'nodes' | 'edges'> & { f
   const factory = factoryOfDrawing(doc, files)
   if (factory === null || 'refused' in factory) return now
   if (factory.name !== undefined) now.name = factory.name
+  now.notWritten.push(...noFieldFor(Object.values(doc.nodes)))
 
   const redraw = drawFactory(factory).ops
   const filed = filesOf(factory)

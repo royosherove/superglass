@@ -1,5 +1,5 @@
 import { SANKEY_LIMITS } from '../model/sankey'
-import { SANKEY_PICTURE } from '../model/sankeyStyle'
+import { SANKEY_PICTURE, type SankeyStyle } from '../model/sankeyStyle'
 import type { Vec2, Vec3 } from '../model/types'
 
 /**
@@ -27,7 +27,17 @@ import type { Vec2, Vec3 } from '../model/types'
  * on their slots, the line still leaves and lands level, and every place of it keeps its place along the flow
  * and its height. A band takes a bend as it is set or not at all: with a bend that would make an edge fold it
  * is the straight band. So a bent band always has its true width. A bend smaller than the least is none.
+ *
+ * A BAND OF THE COURSE `slant` RUNS LEVEL, SLANT, LEVEL: its middle line leaves its slot along the flow, runs
+ * straight on a slant and lands along the flow, with two corners. Its edges are that line moved by half the
+ * width with a mitre at each corner: both long sides are level at both ends, and the band is as wide on the
+ * slant as at its ends. Each level stretch is a share of the run, and longer where a wide band on a steep
+ * slant needs it at its inner corner; where even half the run is too short the band is drawn the simple way.
+ * Its height goes by the S of every band, by where it stands along the flow. Such a band takes no bend.
  */
+
+/** The course of a band, as the table of the styles says it. */
+export type BandCourse = SankeyStyle['course']
 
 /** How many pieces the mesh of a band has along its way: one for every so many units of its length, between the fewest (a short band is still a smooth S) and the most. */
 const MESH = SANKEY_PICTURE.mesh
@@ -37,6 +47,9 @@ const STEPS = MESH.most * 2
 
 /** How many times a stretch is cut smaller while a place in it is looked for (the tightest turn by a third, the largest bend by half): after them it is told to the last digits. */
 const ROUNDS = 40
+
+/** The least that each level stretch of a band that runs level, slant, level is, as a share of its run. */
+const LEVEL = SANKEY_PICTURE.levelShare
 
 /** The least bend that is one, and the farthest a bend goes, each way: as far as the longest frame reaches. */
 const LEAST = SANKEY_LIMITS.bowLeast
@@ -201,6 +214,106 @@ export function bandMiddle(from: Vec3, to: Vec3, bow = 0): BandMiddle {
   }
 }
 
+/** A line of two corners as seen from above: its four places, the way behind at each, the direction of each of its three stretches, and how far an edge stands from each corner for each unit of half the width. */
+interface SlantLine {
+  places: readonly Vec2[]
+  ways: readonly number[]
+  headings: readonly Vec2[]
+  mitre: Vec2
+}
+
+/** The lines of the middles that run level, slant, level; a middle that has none is one S. */
+const slants = new WeakMap<BandMiddle, SlantLine>()
+
+/** Across the flow, toward +z: where an edge stands from a level stretch for each unit of half the width. */
+const ACROSS: Vec2 = { x: 0, z: 1 }
+
+/** The stretch of a line of two corners on which a way along it lies, and the share of that stretch that lies behind. A corner is of the slant. */
+function stretchAt(line: SlantLine, way: number): { stretch: number; behind: number } {
+  const stretch = way < line.ways[1] ? 0 : way <= line.ways[2] ? 1 : 2
+  const span = line.ways[stretch + 1] - line.ways[stretch]
+  return { stretch, behind: span > 0 ? (way - line.ways[stretch]) / span : 0 }
+}
+
+/** How far an edge stands from a line of two corners at a way along it, for each unit of half the width: across the flow at both ends, on the mitre from corner to corner. */
+function asideAt(line: SlantLine, way: number): Vec2 {
+  const { stretch, behind } = stretchAt(line, way)
+  const [a, b] = stretch === 0 ? [ACROSS, line.mitre] : stretch === 1 ? [line.mitre, line.mitre] : [line.mitre, ACROSS]
+  return { x: between(a.x, b.x, behind), z: between(a.z, b.z, behind) }
+}
+
+/** The middle line of a band that runs level, slant, level, each level stretch this long. */
+function slantMiddle(from: Vec3, to: Vec3, level: number): BandMiddle {
+  const run = to.x - from.x
+  const flow = run < 0 ? -1 : 1
+  const places: Vec2[] = [
+    { x: from.x, z: from.z },
+    { x: from.x + flow * level, z: from.z },
+    { x: to.x - flow * level, z: to.z },
+    { x: to.x, z: to.z },
+  ]
+  const [ahead, over] = [places[2].x - places[1].x, places[2].z - places[1].z]
+  const sloped = Math.hypot(ahead, over)
+  const along: Vec2 = { x: flow, z: 0 }
+  const slant: Vec2 = sloped > 0 ? { x: ahead / sloped, z: over / sloped } : along
+  /** The slant's own edge stands square to it; the mitre is where it meets the edge of a level stretch. */
+  const square: Vec2 = { x: -slant.z * flow, z: slant.x * flow }
+  const line: SlantLine = { places, ways: [0, level, level + sloped, level + sloped + level], headings: [along, slant, along], mitre: { x: square.x / (1 + square.z), z: 1 } }
+  const length = line.ways[3]
+  /** The height of every band between these two heights, by where it stands along the flow. */
+  const rise = from.y === to.y ? null : bandMiddle({ x: from.x, y: from.y, z: 0 }, { x: to.x, y: to.y, z: 0 })
+  const alongFlow = (x: number, share: number): number => (run !== 0 ? (x - from.x) / run : share)
+
+  const pointAt = (share: number): Vec3 => {
+    const part = shareOf(share)
+    const { stretch, behind } = stretchAt(line, part * length)
+    const x = between(places[stretch].x, places[stretch + 1].x, behind)
+    return { x, y: rise ? rise.pointAt(alongFlow(x, part)).y : from.y, z: between(places[stretch].z, places[stretch + 1].z, behind) }
+  }
+  const headingAt = (share: number): Vec2 => line.headings[stretchAt(line, shareOf(share) * length).stretch]
+  const tangentAt = (share: number): Vec3 => {
+    const heading = headingAt(share)
+    const climb = rise?.tangentAt(alongFlow(pointAt(share).x, shareOf(share)))
+    const up = climb && climb.x !== 0 && climb.y !== 0 ? (climb.y / climb.x) * heading.x : 0
+    const speed = Math.hypot(heading.x, up, heading.z)
+    return { x: heading.x / speed, y: up / speed, z: heading.z / speed }
+  }
+
+  const middle: BandMiddle = { from, to, length, turn: over === 0 ? 0 : Infinity, pointAt, tangentAt, headingAt }
+  slants.set(middle, line)
+  return middle
+}
+
+/** The tangent of half the turn at a corner of a line whose slant goes this far ahead along the flow and this far over across it. */
+const halfTurn = (ahead: number, over: number): number => (over === 0 ? 0 : Math.abs(over) / (Math.hypot(ahead, over) + ahead))
+
+/**
+ * How long each level stretch of a band that runs level, slant, level is: the least share of its run, and
+ * where a band of this width would fold at its inner corner with that, the shortest that it does not fold
+ * with. Null where it folds with every stretch: its run is shorter than it is wide.
+ */
+function levelHeld(run: number, over: number, wide: number): number | null {
+  const room = Math.abs(run)
+  /** The inner corner takes half the width times the tangent of half its turn from the level stretch beside it. */
+  const keeps = (level: number): boolean => level >= (wide / 2) * halfTurn(room - 2 * level, over)
+  let short = room * LEVEL
+  if (keeps(short)) return short
+  let held = room / 2
+  if (!keeps(held)) return null
+  for (let round = 0; round < ROUNDS; round++) {
+    const half = (short + held) / 2
+    if (keeps(half)) held = half
+    else short = half
+  }
+  return held
+}
+
+/** The band that runs level, slant, level between two ends: drawn the simple way where no level stretch keeps its width. */
+function slantBand(from: Vec3, to: Vec3, wide: number): Band {
+  const level = levelHeld(to.x - from.x, to.z - from.z, wide)
+  return { middle: slantMiddle(from, to, level ?? Math.abs(to.x - from.x) * LEVEL), width: wide, bow: 0, simple: level === null }
+}
+
 /** Whether the true edges of a band of this width would fold: its middle line turns tighter than half the width. */
 const folds = (middle: BandMiddle, wide: number): boolean => wide > 0 && (middle.turn * wide) / 2 > 1
 
@@ -208,9 +321,11 @@ const folds = (middle: BandMiddle, wide: number): boolean => wide > 0 && (middle
  * The band between two ends with its width and the bend it is given: none unless one is said. A width that is
  * no number above nought is nought. A bend is taken as it is set where the band keeps its true width with it;
  * else the band is the straight one, drawn the simple way where its own line turns tighter than half the width.
+ * The course is one S unless another is said; a band that runs level, slant, level takes no bend.
  */
-export function bandBetween(from: Vec3, to: Vec3, width: number, bow = 0): Band {
+export function bandBetween(from: Vec3, to: Vec3, width: number, bow = 0, course: BandCourse = 'curve'): Band {
   const wide = widthOf(width)
+  if (course === 'slant') return slantBand(from, to, wide)
   const bend = bendOf(bow)
   if (bend !== 0) {
     const bent = bandMiddle(from, to, bend)
@@ -269,19 +384,44 @@ export function bandPoint(band: Band, along: number, across: number): Vec3 {
   const aside = ((Number.isNaN(across) ? 0 : Math.max(-1, Math.min(1, across))) * band.width) / 2
   const on = middle.pointAt(along)
   if (band.simple) return { x: on.x, y: on.y, z: on.z + aside }
+  const line = slants.get(middle)
+  if (line) {
+    const by = asideAt(line, shareOf(along) * middle.length)
+    return { x: on.x + by.x * aside, y: on.y, z: on.z + by.z * aside }
+  }
   const heading = middle.headingAt(along)
   /** The edge toward +z lies to the right of the travel, and to its left on a band that runs against the flow: a band keeps its sides. */
   const right = middle.to.x < middle.from.x ? -aside : aside
   return { x: on.x - heading.z * right, y: on.y, z: on.z + heading.x * right }
 }
 
-/** The two edges of a band as the mesh takes them: a point on each at every piece. */
+/**
+ * The shares of the way at which the mesh of a band is cut, over a part of the band (the whole unless one is
+ * said): even steps, as many as the pieces of a band as long as the part and one more. On a band with two
+ * corners the cut nearest each corner inside the part stands on the corner, so every stretch is drawn straight.
+ */
+export function bandCuts(band: Band, from = 0, to = 1): number[] {
+  const { length } = band.middle
+  const pieces = bandPieces(length * (to - from))
+  const cuts = Array.from({ length: pieces + 1 }, (_, cut) => from + ((to - from) * cut) / pieces)
+  const line = slants.get(band.middle)
+  if (!line || !(length > 0)) return cuts
+  let free = 1
+  for (const corner of [line.ways[1] / length, line.ways[2] / length]) {
+    if (!(corner > from && corner < to) || free > pieces - 1) continue
+    const nearest = Math.min(pieces - 1, Math.max(free, Math.round(((corner - from) / (to - from)) * pieces)))
+    cuts[nearest] = corner
+    free = nearest + 1
+  }
+  return cuts
+}
+
+/** The two edges of a band as the mesh takes them: a point on each at every cut. */
 export function bandOutline(band: Band): BandOutline {
-  const pieces = bandPieces(band.middle.length)
   const outline: BandOutline = { minus: [], plus: [] }
-  for (let piece = 0; piece <= pieces; piece++) {
-    outline.minus.push(bandPoint(band, piece / pieces, -1))
-    outline.plus.push(bandPoint(band, piece / pieces, 1))
+  for (const cut of bandCuts(band)) {
+    outline.minus.push(bandPoint(band, cut, -1))
+    outline.plus.push(bandPoint(band, cut, 1))
   }
   return outline
 }

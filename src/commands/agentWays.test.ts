@@ -29,11 +29,13 @@ const TABLE = 'src/api/agentWays.ts'
 const COPIED_SHAPE = 'insert.concept.x-garden.rose'
 
 /**
- * The commands that the page lays when it mounts, so the registry of a test has none: each id with the file
- * that types it, from the root of the repository.
+ * The commands that the page lays when it mounts, or only while there is something for them to do, so the
+ * registry of a test has none: each id with the file that types it, from the root of the repository.
  */
 const LAID_BY_THE_PAGE: Readonly<Record<string, string>> = {
   'help.messages': 'src/ui/Toasts.tsx',
+  'file.openAsShapes': 'src/commands/defs/file.ts',
+  'file.openAsSankey': 'src/commands/defs/file.ts',
   'help.menuBar': 'src/ui/chrome/AppMenus.tsx',
   'view.shell.more': 'src/ui/lean/leanCommands.ts',
   'view.shell.bars': 'src/ui/lean/leanCommands.ts',

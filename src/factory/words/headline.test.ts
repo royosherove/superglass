@@ -672,3 +672,23 @@ describe('the reference, "Agent platform 2027": a headline for the lead and for 
     }
   })
 })
+
+describe('the headline of a run that ended too big', () => {
+  const flood = factoryDoc(
+    [{ id: 'in', role: 'source', every: 5 }, { id: 'a', takes: 30, workers: 4 }, { id: 'end' }],
+    [{ id: 'e1', from: 'in', to: 'a' }, { id: 'e2', from: 'a', to: 'end' }],
+  )
+  const hours = scenario({ id: 'hours', name: 'Two hours', load: 'stream', clock: { lasts: 7200 } })
+  const graph = readFactory(flood)
+
+  it('says the stop and the day of it, and no count of what was done by then as if it were the whole run', () => {
+    const whole = simulate(graph, hours, { part: 'load' })
+    expect(runHeadline(whole, graph)).toMatch(/^[\d,]+ of [\d,]+ done, /)
+    const cut = simulate(graph, hours, { part: 'load', limits: { items: 300 } })
+    expect(cut.stopped).toBe('tooBig')
+    expect(runHeadline(cut, graph)).toBe('Stopped on day 1, too big to work out whole')
+    expect(runHeadline(cut, graph, false)).toBe('Stopped on day 1, too big to work out whole')
+    const chip = chipWords({ run: cut, status: 'ready', graph, scenario: hours, part: 'load', advice: [], whatIf: 'More at a', alone: false, lastChange: null, now: 0 })
+    expect([chip.before, chip.text]).toEqual(['What if: More at a', 'Stopped on day 1, too big to work out whole'])
+  })
+})

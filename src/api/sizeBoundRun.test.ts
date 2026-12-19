@@ -4,7 +4,7 @@ import type { SimulateOptions } from '../factory/engine'
 import { factoryDoc, scenario } from '../factory/engine/testkit'
 import type { ArchDocument } from '../model/types'
 import { parseDocument } from '../model/validate'
-import { runAnswering, runScenario, withKeptRun } from './factory'
+import { asWanted, runAnswering, runScenario, withKeptRun } from './factory'
 import type { RunReport, RunRequest } from './factory'
 import { runScenarioInSlices } from './runInSlices'
 
@@ -37,7 +37,7 @@ function answered(doc: ArchDocument, asked: RunRequest, small: (number: number) 
   let step = asking.next()
   while (!step.done) {
     const limits = small(runs++)
-    step = asking.next(simulate(step.value.graph, step.value.scenario, limits ? { ...step.value.options, limits } : step.value.options))
+    step = asking.next(asWanted(step.value, simulate(step.value.graph, step.value.scenario, limits ? { ...step.value.options, limits } : step.value.options)))
   }
   return { answer: step.value, runs }
 }

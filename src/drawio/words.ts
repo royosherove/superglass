@@ -4,6 +4,7 @@ import { FORMAT } from './firstElement'
 import { convertingBegins } from './firstWords'
 import type { LeftOut, LeftOutKind } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
+import type { TurnedDown } from './sankey'
 
 /** Why a file is not read into a diagram. Of one that holds too many, `shapes` counts every cell that is no connector, the first layer aside. */
 export type Refused = { kind: 'tooLarge' | 'unpacksTooLarge' | 'noUnpacking' | 'nothingDrawn' | 'damaged' | 'notDrawio' } | { kind: 'tooMany'; shapes: number; connectors: number }
@@ -33,11 +34,21 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
 export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
 
 /**
- * A page that keeps the table of a Sankey in a cell, by its number, from 1. With `bands` it is that Sankey, of so
- * many bands. `notUsed`: it is drawn as any other page, since the bars and bands of the table would take the pages
- * of the file together past the most that they may hold.
+ * A page that is a Sankey or keeps the table of one in a cell, by its number, from 1. With `bands` it is a Sankey
+ * of so many bands: that of its table, or, with `barsMade`, that of its wide connectors, so many of its bars made
+ * at ends that lie free. `notUsed`: it is drawn as any other page, since the bars and bands of the table would
+ * take the pages of the file together past the most that they may hold. `asShapes`: it is drawn as a Sankey and
+ * was made as any other page, since whoever read the file asked for shapes; `loose`: so many of its connectors
+ * were left out because an end of theirs stands on no shape. `turnedDown`: its wide connectors bear the marks of
+ * a Sankey and it was made as any other page, for this reason. `noSankey`: a Sankey was asked of it and it was
+ * made as any other page: it bears no marks of one, or none could be laid.
  */
-export type SankeyPage = { number: number; bands: number } | { number: number; notUsed: true }
+export type SankeyPage =
+  | { number: number; bands: number; barsMade?: number }
+  | { number: number; notUsed: true }
+  | { number: number; asShapes: true; loose: number }
+  | { number: number; turnedDown: TurnedDown }
+  | { number: number; noSankey: 'noBands' | 'notLaid' }
 
 /** The pages of a file as a door opened them: how many the file has, how many were opened, the pages that were read and are no diagram, and those among the opened that keep the table of a Sankey. */
 export interface PagesOpened {
@@ -78,6 +89,9 @@ function notOpenedSays({ inFile, opened, notOpened }: PagesOpened): string {
   return said.length > 0 ? ` Not opened: ${said.join('; ')}.` : ''
 }
 
+/** What was left out, as a sentence of an opened file says it after its first sentence, with its leading space: nothing where nothing was. `inAll`: of several pages together. */
+const leftSays = (leftOut: readonly LeftOut[], inAll: boolean): string => (leftOut.length > 0 ? ` Left out${inAll ? ' in all' : ''}: ${leftOut.map(leftOutSays).join('; ')}.` : '')
+
 /**
  * THE ONE SENTENCE of a file that was opened: as a new diagram where it has one page, and else how many of its
  * pages were opened as tabs and which were not; what was left out of all that were opened; and that the file stays.
@@ -86,9 +100,21 @@ export function openedSays(fileName: string, pages: PagesOpened, leftOut: readon
   const file = saidAlone(fileName, `a ${FORMAT} file`)
   const { inFile, opened, asSankey = [] } = pages
   const as = inFile === 1 ? `${file} as a new diagram` : `${opened < inFile ? `${count(opened)} of the` : 'the'} ${count(inFile)} pages of ${file} as ${opened === 1 ? 'a tab' : 'tabs'}`
-  const left = leftOut.length > 0 ? ` Left out${opened > 1 ? ' in all' : ''}: ${leftOut.map(leftOutSays).join('; ')}.` : ''
+  const left = leftSays(leftOut, opened > 1)
   const sankeys = sankeysSay(asSankey).map((sentence) => ` ${sentence}`).join('')
   return `Opened ${as}.${sankeys}${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
+}
+
+/**
+ * WHAT A DOOR SAYS WHERE IT OPENS ONE PAGE OF A FILE IN ITS OTHER READING: as shapes and connectors after the page
+ * had opened as a Sankey, or as a Sankey after its wide connectors had been turned down as one. Of a file of one
+ * page what is said of any such file that opens, and of a file of several the page by its number; with
+ * `asSankey`, the page as `sankeysSay` says a Sankey; then what was left out of the page, and that the file stays.
+ */
+export function openedOtherSays(fileName: string, { inFile, number }: { inFile: number; number: number }, leftOut: readonly LeftOut[], asSankey: readonly SankeyPage[] = []): string {
+  if (inFile === 1) return openedSays(fileName, { inFile, opened: 1, notOpened: [], asSankey }, leftOut)
+  const sankey = sankeysSay(asSankey).join(' ')
+  return `Opened page ${count(number)} of ${saidAlone(fileName, `a ${FORMAT} file`)} ${sankey === '' ? 'as shapes and connectors.' : `again. ${sankey}`}${leftSays(leftOut, false)} The ${FORMAT} file stays as it is.`
 }
 
 /** One kind as the bar counts it: nothing where there is none of it. */
@@ -127,6 +153,24 @@ function madeSay(bandsOf: ReadonlyMap<number, number>): string[] {
   return [`${one ? 'Page' : 'Pages'} ${numbersNamed([...bandsOf.keys()])} ${one ? 'is a Sankey from the table' : 'are Sankeys from the tables'} in the file: ${bands}${one ? '' : ' in all'}.`]
 }
 
+/** A page that is a Sankey by its wide connectors, as `SankeyPage` says one. */
+type DrawnPage = Extract<SankeyPage, { bands: number }> & { barsMade: number }
+
+/**
+ * The pages that opened as a Sankey of their wide connectors, with their bands together and the bars that were
+ * made at open ends: nothing where no page did. It says where the amounts are from, since no figure of the file
+ * says them.
+ */
+function drawnSay(pages: readonly DrawnPage[]): string[] {
+  if (pages.length === 0) return []
+  const one = pages.length === 1
+  const total = (of: 'bands' | 'barsMade'): number => pages.reduce((all, page) => all + page[of], 0)
+  const made = total('barsMade')
+  const bars = made === 0 ? '' : `, ${some(made, 'bar')} made at ${made === 1 ? 'an open end' : 'open ends'}`
+  const opened = `Opened ${one ? 'page' : 'pages'} ${numbersNamed(pages.map(({ number }) => number))} as ${one ? 'a Sankey' : 'Sankeys'}: ${some(total('bands'), 'band')}${bars}${one ? '' : ' in all'}.`
+  return [`${opened} ${one ? 'Its' : 'Their'} amounts are the widths as drawn, not figures from a table.`]
+}
+
 /** The pages that keep the table of a Sankey and are drawn as any other: nothing where there is none. */
 function notUsedSay(numbers: readonly number[]): string[] {
   if (numbers.length === 0) return []
@@ -134,14 +178,77 @@ function notUsedSay(numbers: readonly number[]): string[] {
   return [`The Sankey ${one ? 'table of page' : 'tables of pages'} ${numbersNamed(numbers)} ${one ? 'was' : 'were'} not used: ${one ? 'it' : 'they'} ${PAST_THE_MOST}.`]
 }
 
+/** The pages that are drawn as a Sankey and were asked for as shapes, and how many of their wide connectors that left out: nothing where there is none. */
+function asShapesSay(pages: readonly { number: number; loose: number }[]): string[] {
+  if (pages.length === 0) return []
+  const one = pages.length === 1
+  const loose = pages.reduce((all, page) => all + page.loose, 0)
+  const without = loose === 0 ? '' : ` ${loose === 1 ? `1 of ${one ? 'its' : 'their'} wide connectors ends on no shape and was` : `${count(loose)} of ${one ? 'its' : 'their'} wide connectors end on no shape and were`} left out.`
+  return [`${one ? 'Page' : 'Pages'} ${numbersNamed(pages.map(({ number }) => number))} ${one ? 'is drawn as a Sankey: it was' : 'are drawn as Sankeys: they were'} opened as shapes and connectors, as asked.${without}`]
+}
+
+/** Why the wide connectors of a page were turned down, after "its wide connectors" or "the wide connectors of each". */
+const TURNED_DOWN: Record<TurnedDown, string> = {
+  uneven: 'do not balance at a shape, which gives out more or less than it takes in',
+  noThrough: 'flow through no shape: none both takes in and gives out',
+  ring: 'lead round in a circle',
+}
+
+/** Each reason in the order in which the sentences of the pages that were turned down stand. */
+const REASONS = Object.keys(TURNED_DOWN) as TurnedDown[]
+
+/** The pages whose wide connectors bear the marks of a Sankey and that opened as any other page, a sentence for each reason: nothing where there is none. */
+function turnedDownSay(pages: readonly { number: number; turnedDown: TurnedDown }[]): string[] {
+  return REASONS.flatMap((reason) => {
+    const numbers = pages.filter(({ turnedDown }) => turnedDown === reason).map(({ number }) => number)
+    if (numbers.length === 0) return []
+    const one = numbers.length === 1
+    return [`${one ? 'Page' : 'Pages'} ${numbersNamed(numbers)} opened as shapes and connectors, not as ${one ? 'a Sankey: its wide connectors' : 'Sankeys: the wide connectors of each'} ${TURNED_DOWN[reason]}.`]
+  })
+}
+
+/** How a sentence of the pages of which a Sankey was asked in vain begins after their numbers, of one page and of several. */
+const NO_SANKEY = {
+  noBands: { one: 'has no wide connectors that make a Sankey', several: 'have no wide connectors that make a Sankey' },
+  notLaid: {
+    one: 'could not be laid as a Sankey (two of its wide connectors join the same two shapes the same way, or it makes too many bars or bands)',
+    several: 'could not be laid as Sankeys (two wide connectors of a page join the same two shapes the same way, or it makes too many bars or bands)',
+  },
+}
+
+/** The pages of which a Sankey was asked and that opened as any other page, a sentence for each reason: nothing where there is none. */
+function noSankeySay(pages: readonly { number: number; noSankey: keyof typeof NO_SANKEY }[]): string[] {
+  return (Object.keys(NO_SANKEY) as (keyof typeof NO_SANKEY)[]).flatMap((why) => {
+    const numbers = pages.filter(({ noSankey }) => noSankey === why).map(({ number }) => number)
+    if (numbers.length === 0) return []
+    const one = numbers.length === 1
+    return [`${one ? 'Page' : 'Pages'} ${numbersNamed(numbers)} ${NO_SANKEY[why][one ? 'one' : 'several']}: ${one ? 'it was' : 'they were'} opened as shapes and connectors.`]
+  })
+}
+
 /**
- * WHAT IS SAID of the pages that keep the table of a Sankey, the same at every door: a door of the app says it
- * of all the pages that it opened, and a command of the page of a line. ONE SENTENCE of those that are that
- * Sankey, then one of those whose table was not used; nothing where no page keeps one.
+ * WHAT IS SAID of the pages that are a Sankey or are drawn as one, the same at every door: a door of the app
+ * says it of all the pages that it opened, and a command of the page of a line. ONE SENTENCE of those that are
+ * the Sankey of their table, then what is said of those that are one by their wide connectors, then one of those
+ * whose table was not used, then one of those that were asked for as shapes, then of those that were turned down
+ * and of those of which a Sankey was asked in vain; nothing where no page is any of these.
  */
 export function sankeysSay(pages: readonly SankeyPage[]): string[] {
-  const made = new Map(pages.flatMap((page) => ('bands' in page ? [[page.number, page.bands] as const] : [])))
-  return [...madeSay(made), ...notUsedSay(pages.flatMap((page) => ('notUsed' in page ? [page.number] : [])))]
+  const ofTable = new Map<number, number>()
+  const drawn: DrawnPage[] = []
+  const notUsed: number[] = []
+  const asShapes: Extract<SankeyPage, { asShapes: true }>[] = []
+  const turnedDown: Extract<SankeyPage, { turnedDown: TurnedDown }>[] = []
+  const noSankey: Extract<SankeyPage, { noSankey: string }>[] = []
+  for (const page of pages) {
+    if ('notUsed' in page) notUsed.push(page.number)
+    else if ('asShapes' in page) asShapes.push(page)
+    else if ('turnedDown' in page) turnedDown.push(page)
+    else if ('noSankey' in page) noSankey.push(page)
+    else if (page.barsMade === undefined) ofTable.set(page.number, page.bands)
+    else drawn.push({ ...page, barsMade: page.barsMade })
+  }
+  return [...madeSay(ofTable), ...drawnSay(drawn), ...notUsedSay(notUsed), ...asShapesSay(asShapes), ...turnedDownSay(turnedDown), ...noSankeySay(noSankey)]
 }
 
 /**
@@ -231,6 +338,21 @@ export function noPageSays(fileName: string, typed: string, inFile: number, by: 
 /** Said where an option that names one diagram comes with a file of which several are made. */
 export const namesOneOfSeveral = (what: string, pages: number): string =>
   `${what} names one diagram, and a diagram is made of each of the ${count(pages)} pages of this ${FORMAT} file: add --page <number or name> to make one page, or leave it out.`
+
+/** The way to the other reading, said by a command or a tool under a page that opened as a Sankey. `by`: what its caller adds or sends, as that door writes it. */
+export const asShapesBy = (by: string): string => `To open every page as shapes and connectors instead, ${by}.`
+
+/** The way to the other reading, said by a command or a tool under a page that was turned down as a Sankey. `by`: what its caller adds or sends, as that door writes it. */
+export const asSankeyBy = (by: string): string => `To open pages drawn with wide connectors as Sankeys instead, ${by}.`
+
+/** Said where a reading is asked for and the file that is read is no ${FORMAT} file. `choice`: the flag or the key, as its door writes it. */
+export const asShapesNeedsTheFormat = (choice: string): string => `${choice} goes with a ${FORMAT} file: this file is none.`
+
+/** Said where both readings are asked for at once. `shapes`, `sankey`: the two flags or keys, as their door writes them. */
+export const oneReadingOnly = (shapes: string, sankey: string): string => `${shapes} and ${sankey} ask for two readings of one file: give one of them.`
+
+/** Said where a flag that asks for a reading comes without the file that is read. */
+export const readingNeedsTheFile = (flag: string): string => `${flag} goes with --from-drawio <file> or --from <file>.`
 
 /** Said where --page comes without the file whose page it names. */
 export const PAGE_NEEDS_THE_FILE = `--page names a page of a ${FORMAT} file: it goes with --from-drawio <file>.`

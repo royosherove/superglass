@@ -147,3 +147,36 @@ describe('a typed table laid onto its Sankey', () => {
     expect(steps()).toBe(0)
   })
 })
+
+describe('a typed table and a Sankey of which a bar is locked', () => {
+  /** The drawing of these rows with the bar Rent locked. */
+  function lockRent(): void {
+    const drawing = structuredClone(doc())
+    drawing.nodes.Rent.locked = true
+    useDoc.getState().setDocument(drawing)
+  }
+  const applied = (text: string) => {
+    const of = rawOf(doc(), { of: 'bar', id: 'Budget' })!
+    const read = readRaw(text)
+    if (!of.own || read.is !== 'table') throw new Error('no table to lay')
+    return applyRaw(of.sankey, of.own.table, read.table)
+  }
+
+  it.each([
+    ['another amount', () => own((line) => line.replace('Salary, Budget, $80', 'Salary, Budget, $95'))],
+    ['no row of the locked bar', () => own((line) => (line.includes('Rent') ? null : line))],
+    ['a row more', () => `${own()}\nBudget, Pets, $4`],
+  ])('is not laid where it has %s: the drawing is the one that stood, the locked bar in it, and no step is made', (_what, text) => {
+    lockRent()
+    const before = doc()
+    expect(applied(text())).toBe('locked')
+    expect(doc()).toBe(before)
+    expect(bars()).toContain('Rent')
+    expect(steps()).toBe(0)
+  })
+
+  it('is the same as before where the table is that of the Sankey', () => {
+    lockRent()
+    expect(applied(own())).toBe('same')
+  })
+})

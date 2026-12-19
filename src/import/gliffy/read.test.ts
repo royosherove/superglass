@@ -189,6 +189,19 @@ describe('a Gliffy file that is opened', () => {
     expect(JSON.stringify(doc)).not.toContain('wiki.invalid')
   })
 
+  it('counts once an object that says a key that is none of Gliffy, with a link or without, and keeps no word of it', async () => {
+    const id = '123456789012'
+    const objects = [
+      box(1, 0, 0, '', { state: 'planned', accountId: id }),
+      box(2, 300, 0, '', { linkMap: [{ url: 'https://wiki.invalid/page' }], team: 'ledger' }),
+      box(3, 600, 0, '', { lockAspectRatio: false, lockShape: false, order: 3, hidden: false }),
+      line(4, 1, 2, { owner: 'desk' }),
+    ]
+    const { doc, leftOut } = await opened(file(objects))
+    expect(leftOut).toEqual([{ kind: 'links', count: 3 }])
+    expect(['planned', id, 'ledger', 'desk'].filter((word) => JSON.stringify(doc).includes(word))).toEqual([])
+  })
+
   it('opens two boxes of a file that carries two pictures of 5 MB each', async () => {
     const picture = { id: 1, mimeType: 'image/png', data: 'A'.repeat(5 * IMPORT_LIMITS.megabyte) }
     const { nodes } = await opened(file([box(1, 0, 0), box(2, 300, 0)], {}, { embeddedResources: { index: 2, resources: [picture, { ...picture, id: 2 }] } }))

@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import type { RootStore } from '@react-three/fiber'
+import * as THREE from 'three'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { BAND_BENDS_BY_ITS_DOT } from '../../commands/defs/sankeyWords'
 import { keyWord, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { cascadeOf, fanOf } from '../../geometry/testing/sankeysByHand'
@@ -8,6 +11,8 @@ import { BUDGET, budget, withSankeyOf } from '../../model/testing/sankeys'
 import type { Link } from '../../model/testing/sankeys'
 import { markOf } from '../../model/testing/unseenMarks'
 import type { ArchDocument, ID } from '../../model/types'
+import { bridge } from '../../scene/bridge'
+import { useBandDotInSight } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { holdsDiagram, LOCKED_SHAPE } from './hints'
@@ -33,29 +38,29 @@ const OPEN = 'diagram.open'
 describe('what the status line says of a picked band, bar and Sankey', () => {
   it('says a picked band by its two bars, its amount and its share of what the bar it reaches takes in', () => {
     const doc = budgetIn('$')
-    expect(band(doc, 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in.')
-    expect(band(doc, 'e-Budget-Rent')).toBe('“Budget” to “Rent”: $30, 100% of what “Rent” takes in.')
+    expect(band(doc, 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Drag its dot to bend it.')
+    expect(band(doc, 'e-Budget-Rent')).toBe('“Budget” to “Rent”: $30, 100% of what “Rent” takes in. Drag its dot to bend it.')
   })
 
   it('says how the amount is changed only where a key changes it', () => {
     const doc = budgetIn('$')
-    expect(band(doc, 'e-Salary-Budget', 'Enter')).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Enter changes the amount.')
+    expect(band(doc, 'e-Salary-Budget', 'Enter')).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Enter changes the amount. Drag its dot to bend it.')
     expect(band(doc, 'e-Salary-Budget', undefined)).not.toContain('changes the amount')
   })
 
   it('says a unit that is no money sign after the number, and plain numbers where the Sankey has no unit', () => {
-    expect(band(budgetIn('TWh'), 'e-Other-Budget')).toBe('“Other” to “Budget”: 20 TWh, 20% of what “Budget” takes in.')
-    expect(band(budget(), 'e-Other-Budget')).toBe('“Other” to “Budget”: 20, 20% of what “Budget” takes in.')
+    expect(band(budgetIn('TWh'), 'e-Other-Budget')).toBe('“Other” to “Budget”: 20 TWh, 20% of what “Budget” takes in. Drag its dot to bend it.')
+    expect(band(budget(), 'e-Other-Budget')).toBe('“Other” to “Budget”: 20, 20% of what “Budget” takes in. Drag its dot to bend it.')
   })
 
   it('says no share of a band that carries nothing, and a share that rounds to nothing or to all as under 1% and over 99%', () => {
-    expect(band(budgetIn('$', [['Salary', 'Budget', 0]]), 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $0.')
+    expect(band(budgetIn('$', [['Salary', 'Budget', 0]]), 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $0. Drag its dot to bend it.')
     const uneven = budgetIn('$', [
       ['Salary', 'Budget', 999],
       ['Other', 'Budget', 1],
     ])
-    expect(band(uneven, 'e-Other-Budget')).toBe('“Other” to “Budget”: $1, under 1% of what “Budget” takes in.')
-    expect(band(uneven, 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $999, over 99% of what “Budget” takes in.')
+    expect(band(uneven, 'e-Other-Budget')).toBe('“Other” to “Budget”: $1, under 1% of what “Budget” takes in. Drag its dot to bend it.')
+    expect(band(uneven, 'e-Salary-Budget')).toBe('“Salary” to “Budget”: $999, over 99% of what “Budget” takes in. Drag its dot to bend it.')
   })
 
   it('says a picked bar by what it takes in and sends on, and what goes no further', () => {
@@ -109,8 +114,8 @@ describe('what the status line says of a picked band, bar and Sankey', () => {
     const doc = budgetIn('$')
     doc.nodes.Budget.label = ' '
     expect(bar(doc, 'Budget')).toBe('A bar: takes in $100, sends on $100.')
-    expect(band(doc, 'e-Salary-Budget')).toBe('“Salary” to a bar: $80, 80% of what that bar takes in.')
-    expect(band(doc, 'e-Budget-Rent')).toBe('A bar to “Rent”: $30, 100% of what “Rent” takes in.')
+    expect(band(doc, 'e-Salary-Budget')).toBe('“Salary” to a bar: $80, 80% of what that bar takes in. Drag its dot to bend it.')
+    expect(band(doc, 'e-Budget-Rent')).toBe('A bar to “Rent”: $30, 100% of what “Rent” takes in. Drag its dot to bend it.')
   })
 
   it('keeps a name inside its marks: a mark that closes them, a mark that is not seen and a megabyte of letters stay a name, in 120 letters at the most', () => {
@@ -136,6 +141,58 @@ describe('what the status line says of a picked band, bar and Sankey', () => {
     expect(said.length).toBeLessThanOrEqual(120)
     expect(said).toContain('Return changes the amount.')
     expect(said).toContain('80 TWh a year, 80% of what “What the')
+  })
+})
+
+describe('what the status line says of the bend of a picked band', () => {
+  /** The budget with a bend said on a band. */
+  const bentBy = (id: ID, bow: number): ArchDocument => {
+    const doc = budgetIn('$')
+    doc.edges[id] = { ...doc.edges[id], bow }
+    return doc
+  }
+
+  it('says after the amounts the bend that the connector says, before the key, and teaches no dot on a bent band', () => {
+    expect(band(bentBy('e-Budget-Food', 40), 'e-Budget-Food')).toBe('“Budget” to “Food”: $10, 100% of what “Food” takes in. Bend 40.')
+    expect(band(bentBy('e-Budget-Food', -40), 'e-Budget-Food', 'Enter')).toBe('“Budget” to “Food”: $10, 100% of what “Food” takes in. Bend -40. Enter changes the amount.')
+  })
+
+  it('says of a bend that the picture does not show that it is not drawn now: the band does not keep its width with it', () => {
+    expect(band(bentBy('e-Salary-Budget', 300), 'e-Salary-Budget', 'Enter')).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Bend 300, not drawn now. Enter changes the amount.')
+  })
+
+  it('says last, of a straight band that wears the dot, how it is bent; and nothing of a band that takes no bend', () => {
+    expect(band(budgetIn('$'), 'e-Budget-Food', 'Enter')).toBe('“Budget” to “Food”: $10, 100% of what “Food” takes in. Enter changes the amount. Drag its dot to bend it.')
+    // The same band on a frame so short that it bends less than one unit: said to the letter as before.
+    const short = budgetIn('$', [['Salary', 'Budget', 80]])
+    short.sankeys = { sk1: { ...short.sankeys!.sk1, along: 80 } }
+    expect(band(short, 'e-Salary-Budget', 'Enter')).toBe('“Salary” to “Budget”: $80, 100% of what “Budget” takes in. Enter changes the amount.')
+  })
+
+  it('says nothing of a bend for tables that are no whole drawing', () => {
+    const { nodes, edges, sankeys } = bentBy('e-Budget-Food', 40)
+    expect(sankeyPickSays({ nodes, edges, sankeys }, picked([], ['e-Budget-Food']), undefined)).toBe('“Budget” to “Food”: $10, 100% of what “Food” takes in.')
+  })
+
+  it('keeps the line within 120 letters with three names of 48 letters, the largest amount, the key and a bend of 40,000: what teaches the dot leaves first, then the names are cut, and the amounts and the bend stay', () => {
+    const long = (doc: ArchDocument): ArchDocument => {
+      doc.nodes.Salary.label = 'S'.repeat(48)
+      doc.nodes.Budget.label = 'B'.repeat(48)
+      return doc
+    }
+    const most = budgetIn('$', [['Salary', 'Budget', 1e15]])
+    const taught = band(long(budgetIn('$', [['Salary', 'Budget', 1e15], ['Other', 'Budget', 1]])), 'e-Other-Budget', 'Return')!
+    expect(taught.length).toBeLessThanOrEqual(120)
+    expect(taught).not.toContain('Drag its dot')
+    expect(taught).toContain('Return changes the amount.')
+    most.edges['e-Salary-Budget'] = { ...most.edges['e-Salary-Budget'], bow: -40_000 }
+    const said = band(long(most), 'e-Salary-Budget', 'Return')!
+    expect(said.length).toBeLessThanOrEqual(120)
+    expect(said).toMatch(/^“S+…” to “B+…”: \$1000000B, 100% of what “B+…” takes in\. Bend -40,000(, not drawn now)?\. Return changes the amount\.$/u)
+    // Where all of it finds room, all of it is said: the longest line of the budget.
+    const whole = band(budgetIn('$'), 'e-Budget-Spending', 'Return')!
+    expect(whole).toBe('“Budget” to “Spending”: $5, 100% of what “Spending” takes in. Return changes the amount. Drag its dot to bend it.')
+    expect(whole.length).toBe(113)
   })
 })
 
@@ -180,7 +237,7 @@ describe('how often a pick asks the laid Sankey', () => {
       useUI.getState().select({ edgeIds: ['e-Source-Taker 7'] })
       const { laidOf, asked } = counting()
       const first = sankeyPickNow(laidOf)
-      expect(first).toBe('“Source” to “Taker 7”: $8, 100% of what “Taker 7” takes in.')
+      expect(first).toBe('“Source” to “Taker 7”: $8, 100% of what “Taker 7” takes in. Drag its dot to bend it.')
       for (let move = 0; move < 1_000; move += 1) expect(sankeyPickNow(laidOf)).toBe(first)
       expect(asked()).toBe(1)
       // A drag changes the drawing at every move: the sentence of the pick stands until the hand lets go.
@@ -189,7 +246,7 @@ describe('how often a pick asks the laid Sankey', () => {
       for (let move = 0; move < 1_000; move += 1) expect(sankeyPickNow(laidOf)).toBe(first)
       expect(asked()).toBe(1)
       useUI.setState({ gesture: null })
-      expect(sankeyPickNow(laidOf)).toBe('“Source” to “Taker 7”: $9, 100% of what “Taker 7” takes in.')
+      expect(sankeyPickNow(laidOf)).toBe('“Source” to “Taker 7”: $9, 100% of what “Taker 7” takes in. Drag its dot to bend it.')
       expect(asked()).toBe(2)
       // Another pick is another asking.
       useUI.getState().select({ nodeIds: ['Taker 7'] })
@@ -201,10 +258,10 @@ describe('how often a pick asks the laid Sankey', () => {
       useDoc.getState().setDocument(budgetIn('$'))
       useUI.getState().select({ edgeIds: ['e-Salary-Budget'] })
       expect(amountKey()).toBeUndefined()
-      expect(sankeyPickNow()).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in.')
+      expect(sankeyPickNow()).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Drag its dot to bend it.')
       registerCommands([{ id: AMOUNT_COMMAND, title: 'Change the amount of this band', group: 'Edit', keys: ['Enter'], run: () => {} }])
       expect(amountKey()).toBe(keyWord('Enter'))
-      expect(sankeyPickNow()).toBe(`“Salary” to “Budget”: $80, 80% of what “Budget” takes in. ${keyWord('Enter')} changes the amount.`)
+      expect(sankeyPickNow()).toBe(`“Salary” to “Budget”: $80, 80% of what “Budget” takes in. ${keyWord('Enter')} changes the amount. Drag its dot to bend it.`)
     })
 
     it('says after the amounts of a picked bar that it is locked, and says them alone again when it is unlocked', () => {
@@ -236,7 +293,7 @@ describe('how often a pick asks the laid Sankey', () => {
       useDoc.getState().setDocument(budgetIn('$', KEEPS_20))
       useDoc.getState().updateNodes(['Salary', 'Budget'], { locked: true })
       useUI.getState().select({ edgeIds: ['e-Salary-Budget'] })
-      expect(sankeyPickNow()).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in.')
+      expect(sankeyPickNow()).toBe('“Salary” to “Budget”: $80, 80% of what “Budget” takes in. Drag its dot to bend it.')
       const plain = createDocument('Plain')
       plain.nodes.Plain = { ...createNode({ id: 'Plain', layerId: plain.layers[0].id, x: 0, z: 0, label: 'Plain' }), locked: true }
       useDoc.getState().setDocument(plain)
@@ -363,5 +420,96 @@ describe('what is said of a bar that stops under a hand', () => {
     const named = { ...doc, nodes: { ...doc.nodes, Rent: { ...doc.nodes.Rent, label: long }, Budget: { ...doc.nodes.Budget, label: long }, Food: { ...doc.nodes.Food, label: long } } }
     const of = sankeyLaid(named, 'sk1')!
     for (const stop of [{ why: 'feeds', from: 'Budget', to: 'Rent' }, { why: 'thinner', band: 'e-Budget-Rent' }, { why: 'beside', bar: 'Food' }] as const) expect(stopSays(of, 'Rent', stop).length).toBeLessThanOrEqual(120)
+  })
+})
+
+describe('where the status line teaches the dot of a picked band', () => {
+  const FOOD = 'e-Budget-Food'
+  const AMOUNTS = '“Budget” to “Food”: $10, 100% of what “Food” takes in.'
+  const TAUGHT = `${AMOUNTS} ${BAND_BENDS_BY_ITS_DOT}`
+  const layerOfBars = (): ID => useDoc.getState().doc.layers[0].id
+
+  beforeEach(() => {
+    useDoc.getState().setDocument(budgetIn('$'))
+    useUI.getState().select({ edgeIds: [FOOD] })
+  })
+
+  afterEach(() => {
+    useUI.getState().select({})
+    useUI.setState({ tool: 'select', presenting: false, focusLayerIds: [] })
+    useDoc.getState().setDocument(createDocument('Empty'))
+  })
+
+  it('teaches it under the tool Select alone, and again when that tool is taken up', () => {
+    expect(sankeyPickNow()).toBe(TAUGHT)
+    useUI.setState({ tool: 'hand' })
+    expect(sankeyPickNow()).toBe(AMOUNTS)
+    useUI.setState({ tool: 'select' })
+    expect(sankeyPickNow()).toBe(TAUGHT)
+  })
+
+  it('says nothing in its place while the layer of the band is locked', () => {
+    useDoc.getState().updateLayer(layerOfBars(), { locked: true })
+    expect(sankeyPickNow()).toBe(AMOUNTS)
+    useDoc.getState().updateLayer(layerOfBars(), { locked: false })
+    expect(sankeyPickNow()).toBe(TAUGHT)
+  })
+
+  it('says nothing in its place while the layer of the band is faint: another layer is in focus', () => {
+    const other = useDoc.getState().addLayer({ name: 'Notes' })
+    useUI.getState().select({ edgeIds: [FOOD] })
+    expect(sankeyPickNow()).toBe(TAUGHT)
+    useUI.getState().setFocusLayers([other])
+    expect(sankeyPickNow()).toBe(AMOUNTS)
+    useUI.getState().setFocusLayers([])
+    expect(sankeyPickNow()).toBe(TAUGHT)
+  })
+
+  it('says nothing in its place while the stage is shown to a room', () => {
+    useUI.setState({ presenting: true })
+    expect(sankeyPickNow()).toBe(AMOUNTS)
+    useUI.setState({ presenting: false })
+    expect(sankeyPickNow()).toBe(TAUGHT)
+  })
+
+  it('says nothing in its place while the band is too short on the screen for its dot, and asks again only when the stage notes that the dot came or went', () => {
+    const camera = new THREE.OrthographicCamera(-640, 640, 360, -360, 0.1, 5000)
+    camera.position.set(0, 1000, 0)
+    camera.up.set(0, 0, -1)
+    camera.lookAt(0, 0, 0)
+    const zoomTo = (zoom: number): void => {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+    }
+    bridge.store = { getState: () => ({ camera, size: { width: 1280, height: 720 } }) } as unknown as RootStore
+    try {
+      expect(sankeyPickNow()).toBe(TAUGHT)
+      // A step of a zoom that the stage notes nothing of: the line stands as it was said.
+      zoomTo(0.01)
+      expect(sankeyPickNow()).toBe(TAUGHT)
+      // The frame that no longer shows the dot.
+      useBandDotInSight.setState({ seen: false })
+      expect(sankeyPickNow()).toBe(AMOUNTS)
+      zoomTo(1)
+      useBandDotInSight.setState({ seen: true })
+      expect(sankeyPickNow()).toBe(TAUGHT)
+      // Picked far out, before any frame has noted it: the camera is asked as it stands.
+      zoomTo(0.01)
+      useUI.getState().select({})
+      useUI.getState().select({ edgeIds: [FOOD] })
+      expect(sankeyPickNow()).toBe(AMOUNTS)
+    } finally {
+      bridge.store = null
+      useBandDotInSight.setState({ seen: true })
+    }
+  })
+
+  it('says the bend that a connector says wherever the band is picked: under another tool, on a locked layer and before a room', () => {
+    useDoc.getState().updateEdge(FOOD, { bow: 40 })
+    const BENT = `${AMOUNTS} Bend 40.`
+    expect(sankeyPickNow()).toBe(BENT)
+    useUI.setState({ tool: 'hand', presenting: true })
+    useDoc.getState().updateLayer(layerOfBars(), { locked: true })
+    expect(sankeyPickNow()).toBe(BENT)
   })
 })

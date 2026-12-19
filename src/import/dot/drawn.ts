@@ -17,7 +17,7 @@ export interface Read {
 }
 
 /** What is read of a label, beside its words: whether it stands between angle brackets, and the keys beside it that are not carried. */
-type Labelled = { angled?: boolean; link?: boolean; asides?: number }
+type Labelled = { angled?: boolean; link?: boolean; detail?: boolean; asides?: number }
 
 /** A name as an escape of a label writes it out: no more of it than a label keeps, to a whole letter. */
 const named = (name: string): string => cutTo(name, DOT_LIMITS.labelCharacters)
@@ -31,7 +31,8 @@ export function drawnOf(walked: Walked): Read | Refused {
   let left = IMPORT_LIMITS.labelCharactersInAll
   /** What a label says as a diagram keeps it, and counts the keys beside it that are not carried. `fields`: it is a record's. */
   const label = (raw: string, look: Labelled, fills: Fills, fields = false): string => {
-    if (look.link) leaveOut(tally, 'links')
+    // Once for a thing, whether it carries a link, a detail of its own or both.
+    if (look.link || look.detail) leaveOut(tally, 'links')
     leaveOut(tally, 'notRead', look.asides ?? 0)
     const most = Math.min(DOT_LIMITS.labelCharacters, left)
     const { text, cut } = look.angled ? wordsSaid(raw, most) : fields ? fieldsSaid(raw, most, fills) : said(raw, most, fills)

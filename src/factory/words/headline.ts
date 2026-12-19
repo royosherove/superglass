@@ -5,6 +5,9 @@ import type { FactoryGraph, Station } from '../engine'
 import { formatCount, formatMoney, formatSpan } from './format'
 import { KEEP_ARRIVING_TITLE, PLAY_ALL_TITLE } from './loadTitles'
 
+/** The seconds of a day: a run that ended too big says the day it stopped on. */
+const DAY = 86_400
+
 /**
  * The run chip in words (docs/design/ai-factory-spec.md, 2.5): `runHeadline` says a run in one sentence, the
  * sentence `describeRun` starts with, so a person and an agent read the same words; `chipWords` writes the whole
@@ -120,6 +123,8 @@ export function reachWords(run: FactoryRun, graph: FactoryGraph): string {
 export function runHeadline(run: FactoryRun, graph: FactoryGraph, saysWork = true): string {
   const { totals } = run
   if (totals.started <= 0) return nothingEntered(run) ? 'No work entered' : 'Working it out…'
+  // A run that ended too big says how far the working out got, not what the run comes to: its headline is the stop, with no count that would read as the whole run's.
+  if (run.stopped === 'tooBig') return `Stopped on day ${formatCount(Math.floor(run.ended / DAY) + 1)}, too big to work out whole`
   if (!saysWork) return reachWords(run, graph) || 'No work entered'
   const cost = spentWords(totals.cost)
   if (totals.started === 1) return leadHeadline(run, graph, cost === null ? '' : `, ${cost}`)

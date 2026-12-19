@@ -4,7 +4,7 @@ import { leaveOut } from '../leftOut'
 import type { Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Placed, PlacedConnector, PlacedShape } from '../placed/document'
-import { isObject, listOf, numberOf, own, textOf, under } from './fields'
+import { isObject, listOf, numberOf, own, saysMore, textOf, under } from './fields'
 import type { Stranger } from './fields'
 import { isGroup, kindOf } from './kinds'
 import { layersOf } from './layers'
@@ -221,7 +221,8 @@ export function drawnOf(stage: unknown): Drawn {
   /** What an object that stands in no box of rows becomes, by its graphic; with none, by what it holds. */
   const drawn = (read: Reading, owner: number): void => {
     const { object, children, inside, id } = read
-    if (listOf(own(object, 'linkMap')).length > 0) leaveOut(tally, 'links')
+    // Once for an object, whether it carries a link, a key of its own or both.
+    if (listOf(own(object, 'linkMap')).length > 0 || saysMore(object)) leaveOut(tally, 'links')
     const type = typeOf(object)
     const turn = numberOf(own(object, 'rotation'))
     if (type !== 'Line' && Number.isFinite(turn) && turn % 360 !== 0) leaveOut(tally, 'styles')

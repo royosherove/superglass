@@ -975,11 +975,12 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 
 `shape` (or `shapes`: a list, or `"all"`), then any of `label`, `labelAs` (as in [`addShape`](#addshape), on sticky
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
-it, so a note that reads as Markdown stays one), `artSvg`, `kind`, `concept`, `position` (`x` and /
+it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
+keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
 or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
-off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape, and a zone that becomes another shape keeps its id until then), `explanation` (as in [`addShape`](#addshape): the words
+off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape; a zone that becomes a shape that is no account zone does not keep its id, and the answer says so), `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
@@ -1417,7 +1418,8 @@ With `sankey` (the id of a Sankey, one of its bars by id or label, or one of its
 changes that Sankey instead. Its links are laid onto it: a pair of bars that already has a band gets the new
 amount, a new pair gets a band, a new name gets a bar, and nothing is removed. Here `from` and `to` may also be
 ids of bars. If two bars of the Sankey have the same name, a link that uses the name is left out and the
-warning asks for the id.
+warning asks for the id. If a bar of the Sankey is locked, the links are refused and nothing changes: the
+error names the locked bars and the `updateShape` that unlocks one.
 
 ```json
 { "op": "setSankey", "sankey": "sk1", "links": [{ "from": "Budget", "to": "Rent", "value": 35 }] }
@@ -1620,7 +1622,9 @@ On the example "AI software factory":
 
 `shapes` (required): one or more shapes, by id or label. Copies them with the connectors between them, as
 Duplicate does in the app. A copy has everything its original has (its look, its size, what it does in a run,
-its explanation) and opens the same diagram inside. A copy is never locked.
+its explanation) and opens the same diagram inside. A copy is never locked. Copied bars of a Sankey with the
+bands between them are a Sankey of their own, and `say` gives its id. Where the diagram or the document can
+keep no more Sankeys, `say` tells you, and those bands are copied as plain connectors.
 
 Optional: `into` (the diagram the copies go to: the id or name of a diagram inside a shape, or `"root"` for
 the main diagram; default: the diagram the shapes are in), `layer` (every copy goes onto this layer of that
@@ -2883,6 +2887,17 @@ as too big keeps `outgrew`, and a later run is not compared with it: the compari
 these runs out in small slices,
 one request at a time, so it answers other requests meanwhile. While heavy runs are worked out, another
 request may wait some seconds for its answer; it is not refused for that.
+Beside a run that ended as too big no compared run, no what-if and no trial is worked out. Every run that an
+answer sets beside its own
+(the run it is compared with, a what-if, a trial) is read down to its totals, its stop and its bottleneck
+before the next one is worked out, so a request holds the record of its own run and of one more run at a time.
+The checks of a scenario (`expects`) are not judged on a run that ended as too big: each entry of `checks`
+has `value: null` and `passed: null`, the answer has `notChecked: { why }`, and the text says "not checked"
+after each expectation and "Not checked:" with the reason once. An exported text of the results says the same.
+The `headline` of such a run and the first line of its text say the stop ("Stopped on day 1, too big to work
+out whole"), with no count of what was done by then. A run that was kept before the file said `outgrew` is
+compared as its figures stand.
+
 A run also ends as too big once it has held more than 250,000 pieces of work in all to gather batches or to
 wait for their other parts (`outgrew` is `held`): the text names the shape that held the most.
 

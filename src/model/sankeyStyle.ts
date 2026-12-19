@@ -34,15 +34,17 @@ export interface SankeyStyle {
   bandFrom: 'ends' | 'lesser' | 'ink' | 'target'
   /** The words by a bar: its name and amount, its name alone, or name and amount on a plate. */
   words: 'nameAmount' | 'name' | 'plate'
+  /** Where the words of a bar lie: on the side of its column, or just past the end of the bar that no band comes to. */
+  wordsAt: 'column' | 'openEnd'
 }
 
-const RIBBONS: SankeyStyle = { built: true, barThickness: 16, bandStrength: 0.5, edge: 'none', course: 'curve', bandFrom: 'ends', words: 'nameAmount' }
+const RIBBONS: SankeyStyle = { built: true, barThickness: 16, bandStrength: 0.5, edge: 'none', course: 'curve', bandFrom: 'ends', words: 'nameAmount', wordsAt: 'column' }
 
 export const SANKEY_STYLES: ReadonlyMap<SankeyStyleWord, SankeyStyle> = new Map<SankeyStyleWord, SankeyStyle>([
   ['ribbons', RIBBONS],
-  ['paper', { built: false, barThickness: 6, bandStrength: 1, edge: 'hairline', course: 'slant', bandFrom: 'lesser', words: 'nameAmount' }],
-  ['outline', { built: false, barThickness: 16, bandStrength: 0.15, edge: 'ink', course: 'curve', bandFrom: 'ink', words: 'name' }],
-  ['labelled', { built: false, barThickness: 24, bandStrength: 0.45, edge: 'none', course: 'curve', bandFrom: 'target', words: 'plate' }],
+  ['paper', { built: true, barThickness: 6, bandStrength: 1, edge: 'hairline', course: 'slant', bandFrom: 'lesser', words: 'nameAmount', wordsAt: 'openEnd' }],
+  ['outline', { built: false, barThickness: 16, bandStrength: 0.15, edge: 'ink', course: 'curve', bandFrom: 'ink', words: 'name', wordsAt: 'column' }],
+  ['labelled', { built: false, barThickness: 24, bandStrength: 0.45, edge: 'none', course: 'curve', bandFrom: 'target', words: 'plate', wordsAt: 'column' }],
 ])
 
 export interface SankeyTheme {
@@ -88,6 +90,10 @@ export const SANKEY_PICTURE = {
   mesh: { every: 8, least: 16, most: 48 },
   /** How far a band lies above the base of its bar. */
   bandAbove: 3,
+  /** Each level stretch of a band that runs level, slant, level, as a share of its run: the least, a wide band on a steep slant has more. */
+  levelShare: 0.25,
+  /** How thick the hairline along each long side of a band is, in a style that has one. */
+  hairline: 1,
   /** A band thinner than this is a line of this thickness in the ink. */
   thinBand: 1,
   /**

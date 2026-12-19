@@ -379,6 +379,12 @@ function faultSaid(one: Extract<NotWritten, { why: 'looksSecret' | 'tooLarge' }>
   return `Not written: ${counted(one.values, 'value')} of ${nameSaid(one.file)}. With ${one.values === 1 ? 'it' : 'them'} the file ${fault}: change it in the file.`
 }
 
+/** The states and the account ids of a drawing, which no file of a factory folder has a field for: how many shapes say each. */
+function noFieldSaid(states: number, accountIds: number): string {
+  const of = [states > 0 ? `the state of ${counted(states, 'shape')}` : '', accountIds > 0 ? `the account id of ${counted(accountIds, 'shape')}` : ''].filter((part) => part !== '')
+  return `Not written: ${of.join(' and ')}. A factory folder has no place for ${states + accountIds === 1 ? 'it: it stays' : 'them: they stay'} in the drawing.`
+}
+
 /** One thing that the drawing says and the folder does not take, with what to do about it. Of a fact its name is said, never its value. */
 function notWrittenSaid(one: NotWritten): string {
   switch (one.why) {
@@ -406,6 +412,8 @@ function notWrittenSaid(one: NotWritten): string {
       return faultSaid(one, 'looks like it holds a secret', 'give the shape another name')
     case 'tooLarge':
       return faultSaid(one, 'is larger than a file of a factory folder may be', 'give the shape a shorter name')
+    case 'noField':
+      return noFieldSaid(one.states, one.accountIds)
     case 'folderTooLarge':
       return 'Not written: any change. With them the folder is larger than a factory folder may be: make the changes in the folder.'
   }

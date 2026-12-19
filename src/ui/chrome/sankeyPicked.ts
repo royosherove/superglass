@@ -1,6 +1,7 @@
 import { nameInMarks } from '../../api/labelSaid'
 import { inAll, thinBands } from '../../api/sankeyRead'
-import { byHandSaid, NOT_FOLLOWED, notFollowedSaid, pickedBand, pickedBar, pickedSankey, putBeside, shareSaid, STOP_FAR, stopFeeds, stopThinner } from '../../commands/defs/sankeyWords'
+import { bendOfBand, byHandSaid, NOT_FOLLOWED, notFollowedSaid, pickedBand, pickedBar, pickedSankey, putBeside, shareSaid, STOP_FAR, stopFeeds, stopThinner } from '../../commands/defs/sankeyWords'
+import type { BandBendSays } from '../../commands/defs/sankeyWords'
 import { canonicalChord, formatChord, keyWord, liveChord, shortcutLabel } from '../../commands/registry'
 import { sameSankeyTables, sankeyLaid } from '../../geometry/sankeyLaid'
 import type { BarStop, NotFollowed, SankeyLaid } from '../../geometry/sankeyLaid'
@@ -8,6 +9,7 @@ import { canEnter } from '../../model/diagrams'
 import { IN_A_SENTENCE } from '../../model/labelCut'
 import { amountSaid } from '../../model/sankey'
 import type { ArchDocument, DiagramContent, ID } from '../../model/types'
+import { bandBowByHand, bandCourse, bandDotDrawnNow, bandDotStageNow, bandDotStands, useBandDotInSight } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { holdsDiagram, LOCKED_SHAPE } from './hints'
@@ -69,7 +71,22 @@ const amountIn = (laid: SankeyLaid) => (amount: number): string => amountSaid(am
 
 const labelOf = (laid: SankeyLaid, bar: ID): string => laid.bars.find((one) => one.id === bar)?.label ?? ''
 
-function bandSays(laid: SankeyLaid, id: ID, key: string | undefined): string | null {
+/**
+ * What the line says of the bend of a band of a drawing: the bend that its connector says, with whether the
+ * picture shows it; and of a band that says none, whether the dot that bends it is drawn now
+ * (`bandDotDrawnNow` of bandBow.ts: the rule by which the stage draws the dot, under the camera as it stands).
+ * Nothing of tables that are no whole drawing: nothing is drawn of them.
+ */
+function bendSays(content: Tables, id: ID): BandBendSays {
+  if (!Array.isArray((content as Partial<ArchDocument>).layers)) return {}
+  const doc = content as ArchDocument
+  const bow = doc.edges[id]?.bow
+  if (bow === undefined) return { dot: bandDotDrawnNow(doc, id) }
+  return { bend: bendOfBand(bow, bandBowByHand(doc, id, bandCourse(doc, id))?.drawn === bow) }
+}
+
+/** The sentence of a picked band. Where the line has no room for all of it, what teaches the dot leaves first; then the names are cut shorter. */
+function bandSays(laid: SankeyLaid, id: ID, key: string | undefined, { bend, dot }: BandBendSays = {}): string | null {
   const band = laid.bands.find((one) => one.id === id)
   if (!band) return null
   let takesIn = 0
@@ -77,7 +94,9 @@ function bandSays(laid: SankeyLaid, id: ID, key: string | undefined): string | n
   const [from, to] = [labelOf(laid, band.source.nodeId), labelOf(laid, band.target.nodeId)]
   const amount = amountIn(laid)(band.value)
   const share = shareSaid(band.value, takesIn)
-  return fitted((most) => pickedBand(named(from, most), named(to, most), amount, share, key))
+  const says = (most: number, taught: boolean): string => pickedBand(named(from, most), named(to, most), amount, share, key, { bend, dot: taught })
+  const whole = dot ? says(IN_A_SENTENCE, true) : null
+  return whole !== null && whole.length <= LINE_MOST ? whole : fitted((most) => says(most, false))
 }
 
 const NOTHING_STOOD: readonly string[] = []
@@ -184,17 +203,26 @@ export function sankeyPickSays(content: Tables, pick: Picked, key: string | unde
   if (first === undefined) return null
   const laid = laidOf(content, first)
   if (!laid) return null
-  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key) : barSays(laid, first, stood)
+  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key, bendSays(content, first)) : barSays(laid, first, stood)
   if (!isWhole(laid, pick)) return null
   return pickedSankey(laid.bars.length, laid.bands.length, amountIn(laid)(inAll(laid)), thinBands(laid).length)
 }
 
-/** The last answer of `sankeyPickNow`, with the drawing, the pick, the key and what stood that it was asked with. */
-let last: { tables: Tables; selection: Picked; key: string | undefined; stood: string; says: string | null } | null = null
+/**
+ * Whether the stage draws a dot on the one connector that is picked, as the stores hold it now, and the frame
+ * drawn last showed it: the status line asks its sentence again when this turns.
+ */
+export function pickedDotStands(): boolean {
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  return nodeIds.length === 0 && edgeIds.length === 1 && useBandDotInSight.getState().seen && bandDotStands(useDoc.getState().doc, edgeIds[0], bandDotStageNow())
+}
+
+/** The last answer of `sankeyPickNow`, with the drawing, the pick, the key, what stood and whether the dot stood that it was asked with. */
+let last: { tables: Tables; selection: Picked; key: string | undefined; stood: string; dot: boolean; says: string | null } | null = null
 
 /**
- * `sankeyPickSays` of the open diagram and the selection of the stores. Asked again with the same drawing and
- * the same selection it answers from memory; and while a hand drags, when the drawing changes at every move,
+ * `sankeyPickSays` of the open diagram and the selection of the stores. Asked again with the same drawing, the
+ * same selection and the dot of a picked band drawn or not as it was, it answers from memory; and while a hand drags, when the drawing changes at every move,
  * what was said of the pick stands until the hand lets go.
  */
 export function sankeyPickNow(laidOf: typeof sankeyLaid = sankeyLaid): string | null {
@@ -203,10 +231,11 @@ export function sankeyPickNow(laidOf: typeof sankeyLaid = sankeyLaid): string | 
   const key = amountKey()
   const oneShape = selection.nodeIds.length === 1 && selection.edgeIds.length === 0
   const stood = oneShape ? barStood(doc, selection.nodeIds[0], shortcutLabel(OPEN_COMMAND)) : NOTHING_STOOD
+  const dot = pickedDotStands()
   if (last !== null && last.selection === selection) {
-    const stands = sameSankeyTables(last.tables, doc) && last.key === key && last.stood === stood.join(' ')
+    const stands = sameSankeyTables(last.tables, doc) && last.key === key && last.stood === stood.join(' ') && last.dot === dot
     if (stands || gesture !== null) return last.says
   }
-  last = { tables: doc, selection, key, stood: stood.join(' '), says: sankeyPickSays(doc, selection, key, laidOf, stood) }
+  last = { tables: doc, selection, key, stood: stood.join(' '), dot, says: sankeyPickSays(doc, selection, key, laidOf, stood) }
   return last.says
 }

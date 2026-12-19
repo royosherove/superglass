@@ -1,7 +1,7 @@
 import { phaseForNew } from '../../commands/context'
 import { joinsLook } from '../../look/joins'
 import { newId } from '../../model/ids'
-import { patchedSankey, readSankeys, sankeyOf, withSankey } from '../../model/sankey'
+import { lockedBarsOf, patchedSankey, readSankeys, sankeyOf, withSankey } from '../../model/sankey'
 import { barKey, sankeyMerged, withSankeyParts } from '../../model/sankeyMade'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -18,10 +18,10 @@ import type { RawPlan, RawTable } from './sankeyRaw'
  */
 
 /**
- * What became of a table at Apply: it was `laid`; it is the `same` as the Sankey; the drawing has no `room` for
- * it; or the Sankey would hold something else than its rows (`differs`).
+ * What became of a table at Apply: it was `laid`; it is the `same` as the Sankey; a bar of the Sankey is
+ * `locked`; the drawing has no `room` for it; or the Sankey would hold something else than its rows (`differs`).
  */
-export type RawApplied = 'laid' | 'same' | 'room' | 'differs'
+export type RawApplied = 'laid' | 'same' | 'locked' | 'room' | 'differs'
 
 /** The drawing with the bars of a plan under the names that were typed for them. */
 function renamed(doc: ArchDocument, sankey: ID, plan: RawPlan): ArchDocument {
@@ -109,13 +109,14 @@ function rawLaid(doc: ArchDocument, sankey: ID, table: RawTable, plan: RawPlan):
 
 /**
  * Lays the table `now` onto a Sankey of the open drawing whose own table is `was`, in one step of the store:
- * one Undo takes all of it back.
+ * one Undo takes all of it back. Nothing is laid onto a Sankey of which a bar is locked.
  * @returns what became of the table: the drawing changed only where it was laid
  */
 export function applyRaw(sankey: ID, was: RawTable, now: RawTable): RawApplied {
   const plan = rawPlan(was, now)
   if (!changes(plan)) return 'same'
   const before = useDoc.getState().doc
+  if (lockedBarsOf(before, sankey).length > 0) return 'locked'
   const laid = rawLaid(before, sankey, now, plan)
   if (typeof laid === 'string') return laid
   useDoc.getState().apply((draft) => void Object.assign(draft, laid))

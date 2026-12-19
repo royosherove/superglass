@@ -1,6 +1,7 @@
 import { ChevronDown, Ellipsis, Plus, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
+import { howItStopped } from '../../../../api/runCut'
 import { factoryGraph, openScenario, useRun } from '../../../../factory'
 import type { RunState } from '../../../../factory'
 import type { FactoryGraph } from '../../../../factory/engine/types'
@@ -331,7 +332,8 @@ export function WhatIfSection() {
   const choices: SelectOption[] = [
     ...(stagedId !== null ? [{ value: NO_WHAT_IF, label: 'No what-if' }] : []),
     ...whatIfs.filter((whatIf) => whatIf.id !== stagedId).map((whatIf) => ({ value: `${WHAT_IF}${whatIf.id}`, label: whatIf.name })),
-    ...kept.map((run) => ({ value: `${KEPT}${run.id}`, label: run.name, description: `Kept ${keptWords(run.keptAt)}`.trim() })),
+    // A kept run that ended too big stays a choice and says so: the card then sets nothing beside it.
+    ...kept.map((run) => ({ value: `${KEPT}${run.id}`, label: run.outgrew === undefined ? run.name : `${run.name}: ${howItStopped(run.outgrew)}`, description: `Kept ${keptWords(run.keptAt)}`.trim() })),
     ...(scenario.changes.length > 0 ? [{ value: AS_DRAWN, label: 'As drawn', description: 'Without what this scenario changes' }] : []),
     { value: NOTHING, label: NO_OTHER_RUN },
   ]

@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { ApplyResult } from '../../src/api'
 import { LONGEST_SHOWN } from '../../src/api/fields'
 import { leftOutInAll, readDrawio } from '../../src/drawio'
-import type { DrawioPage, LeftOut } from '../../src/drawio'
+import type { DrawioAsked, DrawioPage, LeftOut } from '../../src/drawio'
 import { answerOf, pageWanted } from '../../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../../src/drawio/limits'
 import { cutName } from '../../src/drop/words'
@@ -45,7 +45,7 @@ export interface DrawioPageRead {
 export interface DrawioFileRead {
   /** In the order of the file: each page that is a diagram, or the one that --page names. Of a format of which one diagram is read: that one. */
   pages: DrawioPageRead[]
-  /** What is said before the lines of the pages, and after them of the pages that were not read: nothing where one page is read. */
+  /** What is said before the lines of the pages, and after them of the pages that were not read and of the way to shapes where a page opened as a Sankey. */
   before: string[]
   after: string[]
   /** That the file was not changed: the last line where a diagram was made. */
@@ -56,8 +56,16 @@ export interface DrawioFileRead {
 /** Each kind that was left out as --json says it: with the line that says it. */
 const leftOutSaid = (leftOut: readonly LeftOut[]): unknown[] => leftOut.map((one) => ({ ...one, says: leftOutSays(one) }))
 
-/** What was made of a page as --json says it: its shapes and connectors; where the table in the file made it a Sankey, that with its bands; and that its table was not used, where it keeps one and is drawn as any other page. */
-const madeSaid = ({ counts, sankey, tableNotUsed }: DrawioPage): Record<string, unknown> => ({ ...counts, ...(sankey && { sankey }), ...(tableNotUsed && { tableNotUsed }) })
+/** What was made of a page as --json says it: its shapes and connectors; where it opened as a Sankey, that with its bands; that its table was not used, where it keeps one and is drawn as any other page; that it is drawn as a Sankey and was asked for as shapes; why its wide connectors were turned down as a Sankey; and why a Sankey that was asked for was not made of it. */
+const madeSaid = ({ counts, sankey, tableNotUsed, asShapes, turnedDown, nearly, noSankey }: DrawioPage): Record<string, unknown> => ({
+  ...counts,
+  ...(sankey && { sankey }),
+  ...(tableNotUsed && { tableNotUsed }),
+  ...(asShapes && { asShapes }),
+  ...(turnedDown && { turnedDown }),
+  ...(nearly && { nearly }),
+  ...(noSankey && { noSankey }),
+})
 
 /** An option of `new` that reads a file of another diagram tool: its name, and its two sentences. */
 export interface ReadsAFile {
@@ -115,14 +123,27 @@ export async function fileToConvert(ctx: Context, args: Parsed, written: string,
   return { file, name, real: await realNameOf(file), said: cutName(name, LONGEST_SHOWN) }
 }
 
-/** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, or the one that --page names. Nothing in the file is run or fetched. */
+/** The flag that opens every page of a draw.io file as shapes and connectors, as a sentence writes it. */
+export const AS_SHAPES = '--as-shapes'
+
+/** The flag that opens as a Sankey every page of a draw.io file whose wide connectors bear the marks of one, as a sentence writes it. */
+export const AS_SANKEY = '--as-sankey'
+
+/** The flag of the reading that was asked for with the file: none where neither was given. Both together are refused before a file is looked at. */
+export const readingFlag = (args: Parsed): typeof AS_SHAPES | typeof AS_SANKEY | undefined => (flag(args, 'as-shapes') ? AS_SHAPES : flag(args, 'as-sankey') ? AS_SANKEY : undefined)
+
+/** What each flag asks of the reader. */
+const ASKED: Record<typeof AS_SHAPES | typeof AS_SANKEY, DrawioAsked> = { [AS_SHAPES]: 'shapes', [AS_SANKEY]: 'sankey' }
+
+/** The bytes of a draw.io file as its reader reads them: the pages of which a diagram is made, or the one that --page names; with --as-shapes none of them as a Sankey, and with --as-sankey also those as one that were turned down. Nothing in the file is run or fetched. */
 export async function drawioRead({ file, name, said }: FileToConvert, bytes: Uint8Array, args: Parsed): Promise<DrawioFileRead> {
-  const read = await readDrawio(bytes, name)
+  const reading = readingFlag(args)
+  const read = await readDrawio(bytes, name, { ...(reading && { asked: ASKED[reading] }) })
   if ('refused' in read) throw new CliError(refusedSays(said, read.refused, 'made'), EXIT.refused)
   const wanted = text(args, 'page')
   const chosen = wanted === undefined ? undefined : pageWanted(read, wanted, said, '--page')
   if (chosen !== undefined && 'refused' in chosen) throw new CliError(chosen.refused, EXIT.refused)
-  const { pages, before, after } = answerOf(read, said, chosen)
+  const { pages, before, after } = answerOf(read, said, { shapes: `add ${AS_SHAPES}`, sankey: `add ${AS_SANKEY}` }, chosen)
   const several = read.inFile > 1
   return {
     pages: pages.map(({ page, lines }) => ({ doc: page.doc, lines })),

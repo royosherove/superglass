@@ -6,7 +6,7 @@ import { IMPORT_LIMITS } from '../limits'
 import type { Placed, PlacedShape } from '../placed/document'
 import type { Refused } from '../result'
 import { connectorOf } from './arrows'
-import { isObject, isRound, numberOf, wordsOf } from './element'
+import { carriesMore, isObject, isRound, numberOf, wordsOf } from './element'
 import type { Element } from './element'
 
 /** What an element becomes: a shape of a kind; a zone whatever it holds (`zone: true`) or never one (`zone: false`); and the kind that it is counted under where it arrives as a plain box. */
@@ -43,7 +43,7 @@ const typed = (text: Element): string => (typeof text.originalText === 'string' 
 /**
  * The elements that are on the drawing, by their ids, in the order of the file. A deleted element and a
  * selection are not on it. An element with no id, and the second of one id, is not read, counted. Whether an
- * element carries a link is counted here: the link itself is never kept.
+ * element carries a link or data of its own is counted here, once: neither is ever kept.
  */
 function onTheDrawing(elements: readonly unknown[], tally: Tally): Map<string, Element> {
   const found = new Map<string, Element>()
@@ -54,7 +54,7 @@ function onTheDrawing(elements: readonly unknown[], tally: Tally): Map<string, E
       continue
     }
     found.set(element.id, element)
-    if (typeof element.link === 'string' && element.link !== '') leaveOut(tally, 'links')
+    if (carriesMore(element)) leaveOut(tally, 'links')
   }
   return found
 }

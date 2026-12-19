@@ -222,18 +222,26 @@ function sameSizeHint(): string {
   return later.some(Boolean) ? `${measure}. ${GROUP_KEEPS_PROPORTIONS}` : measure
 }
 
-/** Changes one number on every editable selected shape; quick repeats are a single undo step. */
-function step(name: string, change: (node: NodeItem, doc: ArchDocument) => void, applies?: (node: NodeItem) => boolean): void {
+/**
+ * Changes one number on every editable selected shape; quick repeats are a single undo step. `byHand`: the
+ * number is one that a hand sets on a bar of a Sankey too, and the record of its Sankey then says it.
+ */
+function step(name: string, change: (node: NodeItem, doc: ArchDocument) => void, applies?: (node: NodeItem) => boolean, byHand = false): void {
   const editable = editableSelection()
   if (editable.length === 0) return tellLocked()
   const ids = editable.filter((node) => !applies || applies(node)).map((node) => node.id)
   if (ids.length === 0) return
-  applyBurst(`${name}:${ids.join(',')}`, (draft) => {
-    for (const id of ids) {
-      const node = draft.nodes[id]
-      if (node) change(node, draft)
-    }
-  })
+  applyBurst(
+    `${name}:${ids.join(',')}`,
+    (draft) => {
+      for (const id of ids) {
+        const node = draft.nodes[id]
+        if (node) change(node, draft)
+      }
+    },
+    false,
+    byHand,
+  )
 }
 
 /** Free text has no body to make taller. */
@@ -258,13 +266,14 @@ function heightUnseen(): HeightUnseen | null {
 }
 
 /**
- * Makes every editable selected shape that has a height taller or shorter by one step. Where nothing of it is
- * seen to change one message says what the press did, in the place of the one a press before left up.
+ * Makes every editable selected shape that has a height taller or shorter by one step, a bar of a Sankey as the
+ * handle of its height does. Where nothing of it is seen to change one message says what the press did, in the
+ * place of the one a press before left up.
  */
 function changeHeight(delta: number): void {
   const heights = () => selectedNodes().map((node) => node.size.height)
   const before = heights()
-  step('height', (node) => void (node.size.height = stepHeight(node.size.height, delta)), hasBody)
+  step('height', (node) => void (node.size.height = stepHeight(node.size.height, delta)), hasBody, true)
   const unseen = heightUnseen()
   const says = unseen && heightChangeSays(before, heights(), unseen)
   if (!says) return

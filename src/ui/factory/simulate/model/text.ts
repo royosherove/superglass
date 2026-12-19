@@ -10,6 +10,7 @@ import { numbersNobodySet } from './numbers'
 import { scorecard } from './score'
 import type { Scorecard, ScoreRow } from './score'
 import { FEW_NOTE, shapeName, verdictText } from './verdict'
+import type { RunFacts } from './verdict'
 import type { WhatIf } from './whatIf'
 import { describeChange } from './words'
 
@@ -108,8 +109,11 @@ function leadOfMore(run: FactoryRun, doc: ArchDocument): boolean {
   return whole !== undefined && hasLoad(whole)
 }
 
-/** What the run is compared with, as far as the two records say it. */
-function comparedWith(run: FactoryRun, was: FactoryRun, whatIf: WhatIf | null): string {
+/** The run a text is compared with: its record, or what is kept of a record that was let go. */
+type Compared = RunFacts & Pick<FactoryRun, 'whatIf' | 'asDrawn'>
+
+/** What the run is compared with, as far as the two runs say it. */
+function comparedWith(run: FactoryRun, was: Compared, whatIf: WhatIf | null): string {
   if (was.whatIf) return `Compared with the what-if "${was.whatIf.name}".`
   if (was.asDrawn && !run.asDrawn) return 'Compared with the factory as drawn.'
   if (whatIf !== null || run.whatIf) return 'Compared with no what-if.'
@@ -165,7 +169,7 @@ export function resultsText(
   run: FactoryRun,
   graph: FactoryGraph,
   reader: RunReader,
-  opts: { was?: FactoryRun | null; whatIf?: WhatIf | null; doc?: ArchDocument; constraint?: Constraint | null; lucks?: string } = {},
+  opts: { was?: Compared | null; whatIf?: WhatIf | null; doc?: ArchDocument; constraint?: Constraint | null; lucks?: string } = {},
 ): string {
   const whatIf = opts.whatIf !== undefined ? opts.whatIf : whatIfOf(run)
   // A record may name a what-if its scenario no longer holds: then its name is all there is to say of it.

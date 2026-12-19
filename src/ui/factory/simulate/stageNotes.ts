@@ -6,12 +6,12 @@ import type { RunFinding } from '../../../factory/findings'
 import type { FactoryRun, ID, Seconds, StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { besideOnStage } from '../besideOnStage'
 import { plates } from './model/plates'
 import type { PlateInput } from './model/plates'
 import { scorecard } from './model/score'
 import { waitsMostSoFar } from './model/series'
 import { headline } from './model/text'
-import type { RunFacts } from './model/verdict'
 import { onStage } from './session'
 
 /**
@@ -77,12 +77,6 @@ function tell(callouts: readonly Callout[], scenario: ID | null): void {
   useRun.getState().setCallouts(OWNER, callouts)
 }
 
-/** The run it is compared with, as what it came to: its record's totals once that is whole, its summary's until then, and for a kept run. */
-function comparedFacts(comparing: RunState['comparing']): RunFacts | null {
-  if (!comparing) return null
-  return comparing.run ? { totals: comparing.run.totals, stations: comparing.run.stations } : { totals: comparing.summary.totals, stations: comparing.summary.stations }
-}
-
 /** The findings about the run on the stage, and the record and the graph they were asked for: asked once for each. */
 let found: { run: FactoryRun; graph: FactoryGraph; findings: readonly RunFinding[] } | null = null
 
@@ -146,7 +140,7 @@ function setPlates(): void {
     // shown, "Waits most" is not drawn. Which shape has it is followed all the same, so that with the signs
     // turned off the plate stands where it would have stood.
     const signs = useUI.getState().waits
-    const input: PlateInput = { run, graph, whatIf: onStage(), compared: comparedFacts(comparing), scope, waitsMost, findings: findingsFor(run, graph, reader), signs }
+    const input: PlateInput = { run, graph, whatIf: onStage(), compared: besideOnStage(run, comparing).compared, scope, waitsMost, findings: findingsFor(run, graph, reader), signs }
     tell(plates(input), run.scenario.id)
   } catch (error) {
     // A record that cannot be read at this moment has no plates; the run and the stage go on.
@@ -165,14 +159,13 @@ function captionText(): string | null {
   const { run, status, comparing, advice: problems } = useRun.getState()
   if (!run || status === 'none') return null
   const { graph } = stageOfRun()
-  const facts = comparedFacts(comparing)
   return headline(
     scorecard({
       run: status === 'working' ? null : run,
       graph,
       scenario: openScenario(),
       whatIf: onStage(),
-      compared: facts && comparing ? { ...facts, name: comparing.name } : null,
+      ...besideOnStage(run, comparing),
       problems,
     }),
   )

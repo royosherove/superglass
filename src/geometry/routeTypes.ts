@@ -1,4 +1,5 @@
 import type { AnchorSide, ID, Vec3 } from '../model/types'
+import type { BandCourse } from './sankeyBand'
 
 /** A connector's route through world space, as computed by the router (`geometry/routing.ts`). */
 export interface RoutedEdge {
@@ -25,4 +26,6 @@ export interface RoutedEdge {
   reach?: number
   /** For the band of a Sankey that is drawn bent: its bend across the flow. No straight band and no other route says it. */
   bow?: number
+  /** For the band of a Sankey that runs level, slant, level: that course. No band that is one S and no other route says it. */
+  course?: BandCourse
 }

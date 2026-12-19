@@ -428,6 +428,16 @@ describe('the folder of a drawing as the drawing says it now', () => {
     ])
   })
 
+  it('says once how many shapes say a state and how many an account id, which a factory folder has no place for', () => {
+    const said = (states: number, accountIds: number): string => KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: [], notWritten: [{ why: 'noField', states, accountIds }], differs: none }).split('\n')[1]
+    expect([said(2, 1), said(1, 0), said(0, 1), said(0, 3)]).toEqual([
+      'Not written: the state of 2 shapes and the account id of 1 shape. A factory folder has no place for them: they stay in the drawing.',
+      'Not written: the state of 1 shape. A factory folder has no place for it: it stays in the drawing.',
+      'Not written: the account id of 1 shape. A factory folder has no place for it: it stays in the drawing.',
+      'Not written: the account id of 3 shapes. A factory folder has no place for them: they stay in the drawing.',
+    ])
+  })
+
   it('says each folder and file that moves once, after the files that changed, the first eight named and the rest counted', () => {
     const moved = [{ from: 'workers/reviewer', to: 'workers/checker' }, { from: 'automations/New ticket', to: 'automations/Each ticket' }]
     expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed: [{ path: 'workers/checker/worker.md', values: 1 }], moved, notWritten: [{ why: 'renamed', shape: 'a', was: 'b' }], differs: none }).split('\n')).toEqual([

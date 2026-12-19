@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawnKeepingItsFolder, factoryDrawing } from '../api/openFactory'
+import { accountZoneConcepts } from '../model/accountId'
+import { createNode } from '../model/defaults'
 import { keepFolder } from '../model/factoryFolder'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -171,6 +173,48 @@ describe('what the drawing says and the folder does not take is named, and stops
     doc.edges[second] = { ...doc.edges[second], target: { ...doc.edges[second].target, nodeId: 'extra' } }
     delete doc.edges[third]
     expect(differing(doc)).toEqual({ ...NOTHING, differs: { newShapes: 2, goneShapes: 2, changedLines: 3 } })
+  })
+})
+
+describe('a state and an account id, which no file of a factory folder has a field for', () => {
+  const LEDGER_ID = '123456789012'
+
+  /** The drawing of the mill with an account zone drawn into it by hand. */
+  function millWithZone(accountId?: string): { doc: ArchDocument; zone: string } {
+    const doc = drawingOf('mill', MILL)
+    const zone = createNode({ concept: accountZoneConcepts()[0], layerId: doc.nodes[idOf(doc, 'miller')].layerId })
+    doc.nodes[zone.id] = { ...zone, label: 'Ledger', ...(accountId !== undefined && { accountId }) }
+    return { doc, zone: zone.id }
+  }
+
+  it('are counted once for the whole drawing as not written, first of what is named, and every file stays byte for byte', () => {
+    const { doc } = millWithZone(LEDGER_ID)
+    const asRead = folderOfDrawing(doc)
+    expect(asRead.notWritten).toEqual([{ why: 'noField', states: 0, accountIds: 1 }])
+    doc.nodes[idOf(doc, 'miller')].state = 'planned'
+    doc.nodes[idOf(doc, 'press')].state = 'on hold'
+    setFacts(doc, 'miller', { colour: 'green' })
+    const now = folderOfDrawing(doc)
+    expect(now.notWritten).toEqual([
+      { why: 'noField', states: 2, accountIds: 1 },
+      { why: 'noPlace', shape: 'miller', fact: 'colour' },
+    ])
+    expect(now.files).toEqual(asRead.files)
+    expect(now.files.map((one) => textOf(now.files, one.path))).toEqual(MILL.map((one) => textOf(MILL, one.path)))
+    expect([now.changed, now.moved]).toEqual([[], []])
+  })
+
+  it('are not named where no shape shows one: an account zone with no id, and an id on a shape that is no account zone', () => {
+    const { doc } = millWithZone()
+    doc.nodes[idOf(doc, 'miller')].accountId = LEDGER_ID
+    expect(folderOfDrawing(doc).notWritten).toEqual([])
+  })
+
+  it('are not named of a drawing whose kept files are not read as a factory: no folder is written of it', () => {
+    const doc = drawingOf('mill', MILL)
+    doc.nodes[idOf(doc, 'miller')].state = 'planned'
+    doc.factoryFolder = keepFolder([file('factory.yaml', 'name: &anchor mill\n')])
+    expect(folderOfDrawing(doc).notWritten).toEqual([])
   })
 })
 

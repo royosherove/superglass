@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { workedOutInSlices, workedOutWhole } from '../src/api'
+import { asWanted } from '../src/api/factory'
 import { simulate } from '../src/factory/engine'
 import { DAY, factoryDoc, scenario } from '../src/factory/engine/testkit'
 import type { ArchDocument, Scenario } from '../src/model/types'
@@ -57,7 +58,7 @@ function besideEndsTooBig(what: 'results' | 'bottleneck'): string {
   let step = asking.next()
   while (!step.done) {
     const { graph, scenario: of, options } = step.value
-    step = asking.next(simulate(graph, of, options.whatIf === undefined ? { ...options, limits: { items: 300 } } : options))
+    step = asking.next(asWanted(step.value, simulate(graph, of, options.whatIf === undefined ? { ...options, limits: { items: 300 } } : options)))
   }
   return step.value
 }

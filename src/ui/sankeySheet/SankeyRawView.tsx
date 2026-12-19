@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { tablePasted } from '../../commands/clipboard'
-import { readSankeys } from '../../model/sankey'
+import { APPLY_THIS_TABLE, lockedBarsKeep } from '../../commands/defs/sankeyWords'
+import { lockedBarsOf, readSankeys } from '../../model/sankey'
 import { writeSankeyTableTyped } from '../../model/sankeyTable'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -90,6 +91,7 @@ export function SankeyRawView({ of, id }: SheetSubject) {
   const apply = (): void => {
     if (!ready || read.is !== 'table') return
     const done = applyRaw(about.sankey, own.table, read.table)
+    if (done === 'locked') return setNotApplied(lockedBarsKeep(lockedBarsOf(useDoc.getState().doc, about.sankey).length, APPLY_THIS_TABLE))
     if (done !== 'laid') return setNotApplied(done === 'differs' ? NOT_AS_READ : NOT_APPLIED)
     hold(undefined)
     pickWhereGone({ of, id }, about.sankey)

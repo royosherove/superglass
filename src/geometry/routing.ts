@@ -42,7 +42,7 @@ import {
 } from './path'
 import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
 import type { RoutedEdge } from './routeTypes'
-import { bandBetween, bandPieces, thinBandBow } from './sankeyBand'
+import { bandBetween, bandCuts, thinBandBow } from './sankeyBand'
 import { bandHeightAt, sankeyLaid } from './sankeyLaid'
 
 /**
@@ -1989,6 +1989,7 @@ function samePoint(p: Vec3, q: Vec3): boolean {
  *
  * A band whose connector says a bend has the bent line for its route where the band is drawn bent: where it
  * keeps its width with that bend, and a band that is drawn as a line where that line does (`thinBandBow`).
+ * A band of a style whose bands run level, slant, level has that line for its route, and says the course.
  */
 function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   if (typeof edge.sankey !== 'string') return null
@@ -2001,13 +2002,13 @@ function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
   const from = end(place.from, edge.source.nodeId)
   const to = end(place.to, edge.target.nodeId)
   const known = bandsRouted.get(edge)
-  if (known && known.width === place.width && samePoint(known.from, from) && samePoint(known.to, to)) return known.route
-  const { middle, width, bow } = bandBetween(from, to, place.width, place.width < SANKEY_PICTURE.thinBand ? thinBandBow(from, to, edge.bow) : edge.bow)
-  const pieces = bandPieces(middle.length)
+  if (known && known.width === place.width && (known.route.course ?? 'curve') === laid.course && samePoint(known.from, from) && samePoint(known.to, to)) return known.route
+  const band = bandBetween(from, to, place.width, place.width < SANKEY_PICTURE.thinBand ? thinBandBow(from, to, edge.bow) : edge.bow, laid.course)
+  const { middle, width, bow } = band
   const route: RoutedEdge = {
     id: edge.id,
     points: [middle.from, middle.to],
-    samples: Array.from({ length: pieces + 1 }, (_, piece) => middle.pointAt(piece / pieces)),
+    samples: bandCuts(band).map((cut) => middle.pointAt(cut)),
     // Never exactly zero, as for every route.
     length: Math.max(middle.length, 1e-6),
     pointAt: middle.pointAt,
@@ -2018,6 +2019,7 @@ function bandRoute(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
     reach: width / 2,
   }
   if (bow !== 0) route.bow = bow
+  if (laid.course !== 'curve') route.course = laid.course
   bandsRouted.set(edge, { from, to, width: place.width, route })
   return route
 }

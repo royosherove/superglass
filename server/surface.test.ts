@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { applyOps, describeFactory, FACTORY_LENS_IDS, whatWasTried } from '../src/api'
 import { runScenario } from '../src/api/factory'
+import { readDown } from '../src/api/readDown'
 import { documentRefused } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
 import { documentMarkdown } from '../src/api/document/markdown'
@@ -656,7 +657,7 @@ describe('what work waits for, and the view Bottleneck, over HTTP (ai-factory-to
     // longest with the what-if, so that a line that moved is said with both counts.
     const longest = tried.run.totals.bottleneck!
     const lines = { now: inLineAt(tried.run, graph, tried.reader, longest, tried.run.ended), was: inLineAt(run, graph, reader, longest, run.ended) }
-    expect(beside.body).toBe(bottleneckDocument(tried.run, graph, tried.reader, verdict(tried.run, graph, tried.reader, run), { doc, scenario, trials: whatWasTried(doc, scenario, tried.run, { whatIf, was: run }), lines }))
+    expect(beside.body).toBe(bottleneckDocument(tried.run, graph, tried.reader, verdict(tried.run, graph, tried.reader, run), { doc, scenario, trials: whatWasTried(doc, scenario, tried.run, { whatIf, was: readDown(run, graph, { constraint: true, lineAt: null }) }), lines }))
     // Of a scenario with no load it is of its one piece of work, as a run request takes the part unasked: the
     // export says what the card and the run's text say of it, never the sentence of a load that keeps up (T4.1, row 1).
     const one = await markdown({ what: 'bottleneck', scenario: 'Ticket to merged pull request' })

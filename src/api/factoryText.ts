@@ -47,6 +47,7 @@ import type {
 import { idSaid } from '../factory/advice/askedCall'
 import { MOST_IDS_SHOWN, showSome } from './fields'
 import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSaid'
+import type { ReadDown } from './readDown'
 import { statesOfLooks } from './lookStates'
 import { logicNoted } from './loopSaid'
 import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
@@ -853,8 +854,8 @@ export interface DescribeRunOptions {
   doc?: ArchDocument
   /** The what-if the run was made with, when the record's own copy of the scenario is not to be asked. */
   whatIf?: WhatIf | null
-  /** The run this one is compared with (as drawn, with no what-if, with another what-if): the results then say "was". */
-  was?: FactoryRun | null
+  /** The run this one is compared with (as drawn, with no what-if, with another what-if), read down: the results then say "was". */
+  was?: ReadDown | null
   /** A second run of which only the totals are known (a kept run), or a run to compare a lead with: what it is called and what it came to. */
   compare?: { name: string; totals: RunTotals; note?: string }
   /** The piece of work to trace. */
@@ -1060,12 +1061,12 @@ function bottleneckLines(run: FactoryRun, graph: FactoryGraph, reader: RunReader
   const said = verdict(run, graph, reader, options.was ?? null)
   // Of a run made with a what-if, set beside the run with no what-if: how many stood in line at the end of
   // each, at the shape work waited at for longest in this one, so that a line that moved is said with both
-  // counts, as the card says it. Both records are in hand here; the writer has one.
+  // counts, as the card says it. The other run's count was read off its record before the record was let go.
   const was = options.was ?? null
   const longest = run.totals.bottleneck
   const moved =
-    run.whatIf && was && !was.whatIf && !was.asDrawn && longest !== null
-      ? { now: inLineAt(run, graph, reader, longest, run.ended), was: inLineAt(was, graph, readRun(was, graph), longest, was.ended) }
+    run.whatIf && was && !was.whatIf && !was.asDrawn && was.inLine !== null && longest !== null
+      ? { now: inLineAt(run, graph, reader, longest, run.ended), was: was.inLine }
       : undefined
   // A moment asked for is a moment of the run: one after its end is held to the end (a run request refuses it).
   const at = typeof options.at === 'number' ? Math.min(options.at, run.ended) : options.at
