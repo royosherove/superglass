@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - Jira and Linear show a drawing of ours that recalls their logo, in every icon set: three stepped corners
   for Jira, a disc with a striped half for Linear. Your saved drawings are not changed: a drawing saved
