@@ -25,20 +25,22 @@ export const textBytes = (text: string): Uint8Array => new TextEncoder().encode(
 /** The old XML form of a Visio drawing: one text whose first element says what it is. */
 export const VDX = '<?xml version="1.0" encoding="utf-8"?>\n<VisioDocument>\n  <Pages></Pages>\n</VisioDocument>\n'
 
-const VISIO_DRAWING = `is a Visio drawing, which ${NAME.display} does not open yet`
+const VISIO_DRAWING = `is a Visio drawing, which ${NAME.display} does not open`
+/** The way that works for a Visio drawing, which is said after its sentence. */
+const BY_DRAWIO = `draw.io opens .vsdx files, and a .drawio file saved there opens in ${NAME.display}`
 const OLD_VISIO = `is in Visio's old file format, which ${NAME.display} does not open`
 const LUCID_IMPORT = `is a Lucid import file, which ${NAME.display} does not open`
 const LUCID_BACKUP = `is a Lucid backup, which ${NAME.display} does not open`
 
-/** One file of each kind that is told and never read: its name, its bytes, the word it is told, the name of the file shape that a drop makes of it, and the middle of its sentence. */
+/** One file of each kind that is told and never read: its name, its bytes, the word it is told, the name of the file shape that a drop makes of it, the middle of its sentence, and the way that is said after it (nothing where the row has none). */
 export const UNREAD = [
-  { name: 'plan.vsdx', bytes: zipped('[Content_Types].xml'), word: 'visioDrawing', shape: 'Plan', why: VISIO_DRAWING },
-  { name: 'plan.vsd', bytes: compound(), word: 'visioOld', shape: 'Plan', why: OLD_VISIO },
-  { name: 'Base.VST', bytes: compound(), word: 'visioOld', shape: 'Base', why: OLD_VISIO },
-  { name: 'shapes.vss', bytes: compound(), word: 'visioOld', shape: 'Shapes', why: OLD_VISIO },
-  { name: 'plan.vdx', bytes: textBytes(VDX), word: 'visioOldXml', shape: 'Plan', why: OLD_VISIO },
-  { name: 'plan.lucid', bytes: zipped(), word: 'lucidImport', shape: 'Plan', why: LUCID_IMPORT },
-  { name: 'all.laf', bytes: compound(), word: 'lucidBackup', shape: 'All', why: LUCID_BACKUP },
+  { name: 'plan.vsdx', bytes: zipped('[Content_Types].xml'), word: 'visioDrawing', shape: 'Plan', why: VISIO_DRAWING, way: BY_DRAWIO },
+  { name: 'plan.vsd', bytes: compound(), word: 'visioOld', shape: 'Plan', why: OLD_VISIO, way: '' },
+  { name: 'Base.VST', bytes: compound(), word: 'visioOld', shape: 'Base', why: OLD_VISIO, way: '' },
+  { name: 'shapes.vss', bytes: compound(), word: 'visioOld', shape: 'Shapes', why: OLD_VISIO, way: '' },
+  { name: 'plan.vdx', bytes: textBytes(VDX), word: 'visioOldXml', shape: 'Plan', why: OLD_VISIO, way: '' },
+  { name: 'plan.lucid', bytes: zipped(), word: 'lucidImport', shape: 'Plan', why: LUCID_IMPORT, way: '' },
+  { name: 'all.laf', bytes: compound(), word: 'lucidBackup', shape: 'All', why: LUCID_BACKUP, way: '' },
 ] as const
 
 /** What the name of a file that is told and never read ends in. */
@@ -77,5 +79,11 @@ export const LINKS_TO_UNREAD: ReadonlyArray<{ link: string; to: string; bytes: U
 /** The middle of the sentence of a file that is told so. */
 export const whyOf = (word: (typeof UNREAD)[number]['word']): string => UNREAD.find((one) => one.word === word)!.why
 
+/** The way that is said after the sentence of a file that is told so. */
+export const wayOf = (word: (typeof UNREAD)[number]['word']): string => UNREAD.find((one) => one.word === word)!.way
+
+/** How a way stands after the end of a sentence: after a colon, and nothing where there is no way. */
+export const wayAfter = (way: string): string => (way === '' ? '' : `: ${way}`)
+
 /** The sentence of such a file at a door that keeps nothing: "opened" in File, Open diagram, "made" by the command and the tool. */
-export const unreadSays = (name: string, why: string, nothing: 'opened' | 'made'): string => `“${name}” ${why}, so nothing was ${nothing}.`
+export const unreadSays = (name: string, why: string, nothing: 'opened' | 'made', way = ''): string => `“${name}” ${why}, so nothing was ${nothing}${wayAfter(way)}.`

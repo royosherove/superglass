@@ -64,7 +64,13 @@ const OLD_VISIO = `is in Visio's old file format, which ${NAME.display} does not
 /** Every file that is told and never read. A file adds its row here. */
 export const NEVER_READ = [
   // A Visio drawing or template: a zip, which is told by its mark and its name and is not unpacked.
-  { word: 'visioDrawing', bytes: (head, lowerName) => begins(head, ZIP) && endsAs(lowerName, VISIO_DRAWING_ENDINGS), endings: VISIO_DRAWING_ENDINGS, why: `is a Visio drawing, which ${NAME.display} does not open yet` },
+  {
+    word: 'visioDrawing',
+    bytes: (head, lowerName) => begins(head, ZIP) && endsAs(lowerName, VISIO_DRAWING_ENDINGS),
+    endings: VISIO_DRAWING_ENDINGS,
+    why: `is a Visio drawing, which ${NAME.display} does not open`,
+    advice: `draw.io opens .vsdx files, and a .drawio file saved there opens in ${NAME.display}`,
+  },
   // Visio's old binary form: a drawing, a template or a stencil.
   { word: 'visioOld', bytes: (head, lowerName) => begins(head, COMPOUND_FILE) && endsAs(lowerName, VISIO_BINARY_ENDINGS), endings: VISIO_BINARY_ENDINGS, why: OLD_VISIO },
   // Visio's old XML form: one text.

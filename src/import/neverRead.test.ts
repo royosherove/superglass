@@ -20,9 +20,10 @@ describe('the list of the files that are told and never read', () => {
     for (const word of ['drawio', 'unknown', 'visio', 'constructor', '__proto__']) expect(isNeverRead(word)).toBe(false)
   })
 
-  it('says of each row what the file is and that it is not opened', () => {
+  it('says of each row what the file is and that it is not opened, and of a Visio drawing alone the way that works', () => {
     const oldVisio = `is in Visio's old file format, which ${NAME.display} does not open`
-    expect(NEVER_READ.map((row) => row.why)).toEqual([`is a Visio drawing, which ${NAME.display} does not open yet`, oldVisio, oldVisio, `is a Lucid import file, which ${NAME.display} does not open`, `is a Lucid backup, which ${NAME.display} does not open`])
+    expect(NEVER_READ.map((row) => row.why)).toEqual([`is a Visio drawing, which ${NAME.display} does not open`, oldVisio, oldVisio, `is a Lucid import file, which ${NAME.display} does not open`, `is a Lucid backup, which ${NAME.display} does not open`])
+    expect(NEVER_READ.map((row: NeverRead) => row.advice)).toEqual([`draw.io opens .vsdx files, and a .drawio file saved there opens in ${NAME.display}`, undefined, undefined, undefined, undefined])
   })
 
   it('answers no where a row is handed nothing: no byte, no letter, no name', () => {
@@ -60,5 +61,9 @@ describe('docs/import.md, of the files that do not open', () => {
     expect(words).toContain(`looks only at the first ${TELL_BYTES.toLocaleString('en-US')} bytes`)
     expect(words).toContain('If you drop such a file on the drawing, it is kept as a file. "Open diagram", the command line and an agent\'s tool make no diagram.')
     expect(words).toContain('its own name or the name of the file it leads to')
+  })
+
+  it('says the way that works for a Visio drawing', () => {
+    expect(part.replace(/\s+/g, ' ')).toContain(`draw.io opens \`.vsdx\` files, and a \`.drawio\` file saved there opens in ${NAME.display}`)
   })
 })

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When you drop or open a Visio drawing, Superglass says that it does not open it and names a way that
+  works: draw.io opens `.vsdx` files, and a `.drawio` file saved there opens in Superglass. The command line
+  and an agent's tool say the same.
 - ClickHouse shows a drawing of ours that recalls its logo in the Icon tiles set: four upright bars and
   one short bar on its yellow can. The other icon sets keep their own pictures. Your saved drawings are
   not changed: a drawing saved before opens with the new picture.
