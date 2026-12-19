@@ -157,6 +157,8 @@ repo {"by":"system"}
 artifact {"by":"system","makes":"release"}
 task-board {"role":"wait","by":"system"}
 github-issues {"role":"wait","by":"system"}
+jira {"role":"wait","by":"system"}
+linear {"role":"wait","by":"system"}
 merge-queue {"workers":1,"takes":420,"varies":0.5,"outcomes":{"passed":0.95,"failed":0.05},"catches":0.1}
 cicd-system {"workers":4,"takes":600,"varies":0.4,"outcomes":{"passed":0.8,"failed":0.2},"catches":0.3}
 github-actions {"workers":4,"takes":600,"varies":0.4,"outcomes":{"passed":0.8,"failed":0.2},"catches":0.3}

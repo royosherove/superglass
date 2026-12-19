@@ -1,4 +1,4 @@
-import { Bold, ChevronDown, FileUp, Italic, Shapes } from 'lucide-react'
+import { Bold, FileUp, Italic, Shapes } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { artworkFor, hasOfficialArt } from '../../art'
 import { MAX_HEIGHT, MIN_HEIGHT } from '../../commands/arrange'
@@ -9,8 +9,7 @@ import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
 import { conceptById, nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
 import { isNodeEditable } from '../../model/layers'
-import { sameName } from '../../model/shapeFilter'
-import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
+import { STATE_MAX_LENGTH } from '../../model/shapeState'
 import { autoMarkColor, backgroundPatch, colourParts, drawnFill, isRepainted, markPatch, resolveMarkColor } from '../../model/shapeColours'
 import { asDrawnSays, makersIconSays, ROW_WORDS } from '../shapeColours/words'
 import { paintAsDrawn, patchByRule } from '../shapeColours/write'
@@ -22,8 +21,8 @@ import { countedParts } from '../../solid/words'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useSetsNews } from '../extend/icons/sets'
-import { Button, ColorField, Field, IconButton, MenuButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
-import type { MenuItem, SelectOption } from '../kit'
+import { Button, ColorField, Field, IconButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
+import type { SelectOption } from '../kit'
 import {
   endGesture,
   moveToLayer,
@@ -50,9 +49,10 @@ import { common, commonNumber, isMixed, unmix } from './mixed'
 import { ARTWORK_FILL, NODE_ROLES, NODE_ROUTINGS } from './options'
 import { FigurePicture } from './FigurePicture'
 import { PictureStrip, ShapePicture } from './pictures'
+import { ReadyStates } from './ReadyStates'
 import { replaceArtwork } from './replaceArtwork'
 import { artworkSource } from './shapeThemes'
-import { NO_STATE, READY_STATES_BUTTON, STATE_ROW, stateFull, STATES_DIFFER } from './stateWords'
+import { NO_STATE, STATE_ROW, stateFull, STATES_DIFFER } from './stateWords'
 import { shapeName } from './summary'
 import { TEXT_SIZE, TextSizeField } from './TextSizeField'
 import { changeShapeDoor } from '../turnInto/door'
@@ -141,12 +141,10 @@ function MarkColour({ nodes, ids }: GroupProps) {
 
 /**
  * The state of the shapes, the short word of where they stand: typed into the field, or taken from the list of the
- * ready ones, whose first row takes it off. The row in use is ticked: one that every shape says, in any capitals.
+ * ready ones (`ReadyStates`), whose first row takes it off.
  */
 function ShapeState({ nodes, ids }: GroupProps) {
   const state = common(nodes, (n) => n.state)
-  const allSay = (word?: string) => nodes.every((n) => (word === undefined ? n.state === undefined : n.state !== undefined && sameName(n.state, word)))
-  const offer = (label: string, word?: string): MenuItem => ({ id: label, label, checked: allSay(word), onSelect: () => setNodeState(ids, word ?? '') })
   return (
     <WordField
       label={STATE_ROW}
@@ -156,7 +154,7 @@ function ShapeState({ nodes, ids }: GroupProps) {
       maxLength={STATE_MAX_LENGTH}
       full={stateFull(STATE_MAX_LENGTH)}
     >
-      <MenuButton label={READY_STATES_BUTTON} icon={<ChevronDown />} size="sm" align="end" items={() => [offer(NO_STATE), ...READY_STATES.map((word) => offer(word, word))]} />
+      <ReadyStates states={nodes.map((n) => n.state)} onPick={(word) => setNodeState(ids, word ?? '')} none />
     </WordField>
   )
 }

@@ -1,5 +1,6 @@
 import { neighbours, wordsOf, wordsOfRuns } from '../../model/explanation'
 import { linkOf, linkWords } from '../../model/explanationRead'
+import { headingScale } from '../../model/noteDoc'
 import type { ExplanationBlock, ExplanationRun, ShapeFont } from '../../model/types'
 import { NAME_EDGE } from '../names/nameRules'
 import { displayText } from '../nodes/labelText'
@@ -9,8 +10,6 @@ import { displayText } from '../nodes/labelText'
  * no scene. Nothing here reads marks: the blocks come from the one reader, and a row holds words alone.
  */
 
-/** How much larger than the note's own text a heading is set. */
-export const HEADING_SCALE = 1.3
 /** The air between two blocks, as a multiple of the note's text size. */
 export const BLOCK_GAP = 0.5
 /**
@@ -47,7 +46,7 @@ function words(runs: readonly ExplanationRun[]): string {
 function rowOf(block: ExplanationBlock): NoteDocRow {
   switch (block.block) {
     case 'heading':
-      return { text: words(block.runs), scale: HEADING_SCALE, bold: true }
+      return { text: words(block.runs), scale: headingScale(block.level), bold: true }
     case 'list':
       return { text: block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : DOT} ${words(item)}`).join('\n'), scale: 1, bold: false }
     case 'picture':

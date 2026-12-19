@@ -6,7 +6,8 @@ import { scenariosOf } from '../../model/factory'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
-import { canBeLedTo, holdsWords, markWords, nameOf, readEnd, readEnds, valueWords, waysOf } from './ends'
+import { stickyNote } from '../../model/testing/documentNote'
+import { canBeLedTo, holdsWords, markWords, nameBy, nameOf, readEnd, readEnds, valueWords, waysOf } from './ends'
 import { setEndInside } from './setEndInside'
 
 const s = () => useDoc.getState()
@@ -340,5 +341,12 @@ describe('what a run of everything the scenario sends does with the way back sai
       return { ended: run.ended, stopped: run.stopped, items: run.items.length, spans: run.spans.length, atCi: outcomes }
     }
     expect(ends(said)).toEqual(ends(doc))
+  })
+})
+
+describe('what a sticky note is called by the first line of its text', () => {
+  it('is the first line of its words where it is a small document, and of its text as typed where it is plain', () => {
+    expect(nameBy(stickyNote('l'), 'first')).toBe('Plan')
+    expect(nameBy(stickyNote('l', 'plain'), 'first')).toBe('# Plan')
   })
 })

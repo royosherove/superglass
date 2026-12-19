@@ -93,7 +93,7 @@ describe('ExamplesDialog', () => {
     expect(shown()).toEqual(['layered-system', 'bike-share-at-night'])
     const night = card('bike-share-at-night')
     expect(night.querySelector('.ex-card__name')?.textContent).toBe('A bike share at night')
-    expect(night.querySelector('.ex-card__desc')?.textContent).toBe('The jobs a bike share runs at night, in the drawing look Dark, with icons in one colour and a title in the monospace font.')
+    expect(night.querySelector('.ex-card__desc')?.textContent).toBe('The jobs a bike share runs at night, in the drawing look Dark, with lines that glow, icons in one colour and a title in the monospace font.')
     expect(night.querySelector('.ex-card__meta')?.textContent).toBe('1 layer, 11 shapes')
     show('Data')
     expect(shown()).toEqual(['event-pipeline', 'when-an-event-fails', 'recordings-to-tables'])

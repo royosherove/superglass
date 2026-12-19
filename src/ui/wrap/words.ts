@@ -1,5 +1,6 @@
 import { readingOrder } from '../../commands/navigate'
 import { conceptById, KINDS } from '../../model/defaults'
+import { labelWords } from '../../model/noteDocPlain'
 import type { DiagramContent, ID, NodeItem } from '../../model/types'
 
 /**
@@ -12,9 +13,9 @@ export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** What a shape is called: its text on one line, else the name of its kind. */
+/** What a shape is called: its words on one line (../../model/noteDocPlain.ts), else the name of its kind. */
 export function shapeName(node: NodeItem): string {
-  const label = node.label.replace(/\s+/g, ' ').trim()
+  const label = labelWords(node).replace(/\s+/g, ' ').trim()
   return label || conceptById(node.concept)?.name || KINDS[node.kind]?.name || 'Shape'
 }
 

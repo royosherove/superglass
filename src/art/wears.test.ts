@@ -50,6 +50,8 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-labs wears plugin',
       'strands-shell wears mcp-server',
       'github-issues wears task-board',
+      'jira wears task-board',
+      'linear wears task-board',
       'octopus-deploy wears deploy',
       'datadog wears monitoring',
       'strands-evals wears evals',

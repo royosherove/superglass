@@ -1,4 +1,4 @@
-import { nameOf } from '../../model/unwrap'
+import { nameByWords } from '../../model/nameByWords'
 import type { DiagramContent, EdgeItem, ID } from '../../model/types'
 import type { DocBlock } from './types'
 
@@ -22,7 +22,7 @@ export const othersLine = ({ lead, names }: Extract<DocBlock, { block: 'others' 
 
 /** The shape at an end of a connector by its name, or "a shape" where it is not there. */
 function endName(content: Pick<DiagramContent, 'nodes'>, id: ID): string {
-  return Object.hasOwn(content.nodes, id) ? nameOf(content.nodes[id]) : 'a shape'
+  return Object.hasOwn(content.nodes, id) ? nameByWords(content.nodes[id]) : 'a shape'
 }
 
 /** A connector as a sentence begins with it: "From Coding agent to Review agent", and its own words where it has some. */

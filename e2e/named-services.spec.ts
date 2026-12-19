@@ -4,8 +4,8 @@ import { NAMED_SERVICES } from '../src/testing/namedServices.ts'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The named services that have a shape of their own (GitHub Issues, Notion, E2B, Docker Sandboxes, Claude Platform,
- * Ollama, Octopus Deploy, Datadog) are found after "/" by their names, in both interfaces and both UIs, and land as their own shapes.
+ * The named services that have a shape of their own (GitHub Issues, Jira, Linear, Notion, E2B, Docker Sandboxes,
+ * Claude Platform, Ollama, Octopus Deploy, Datadog) are found after "/" by their names, in both interfaces and both UIs, and land as their own shapes.
  * "github" and "claude" still lead to GitHub and to Claude Code.
  */
 

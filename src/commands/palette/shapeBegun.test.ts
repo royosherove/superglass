@@ -116,22 +116,24 @@ const LEARN = 'learn: help.tutorials' // Learn station
 const TRACE = 'trace: edit.mark' // Traces and evals. Greyed with nothing selected: a greyed row stays where its name puts it.
 // A WORD THAT THE TABLES OF ./alsoSaid.ts GIVE IT.
 const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
+const LINE = 'line: tool.connect' // Linear
 const NEW = 'new: file.new' // New ticket
 const PACK = 'pack: insert.myShapes' // Package
 const SHARE = 'share: file.export' // Shared filesystem
 // THE WHOLE FIRST WORD OF ITS TITLE.
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
+const LINE_COLOUR = 'line: style.line.ink' // Linear. The classic Basic list leads with the colour of a line where the others lead with the tool that draws one.
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
 const TOP = 'top: view.top' // Topic
 const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TOP, TRACE, WHAT],
-  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, TOP, TRACE, WHAT],
+  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

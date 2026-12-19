@@ -22,7 +22,7 @@ registerShapeTheme({ id: 'fall-few', name: 'Few', description: '' }, { inbox: pi
 
 /** The sign of each named service that has a shape of its own: what the service does. */
 const NAMED_SERVICE_GLYPHS: Record<string, string> = {
-  'github-issues': 'ticket-check', notion: 'notebook-pen', e2b: 'square-terminal', 'docker-sandboxes': 'shield', 'claude-platform': 'braces', ollama: 'hard-drive',
+  'github-issues': 'ticket-check', jira: 'list-todo', linear: 'milestone', notion: 'notebook-pen', e2b: 'square-terminal', 'docker-sandboxes': 'shield', 'claude-platform': 'braces', ollama: 'hard-drive',
   'octopus-deploy': 'layers', datadog: 'chart-line',
 }
 
@@ -80,7 +80,7 @@ const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/nam
 describe('the glyph of a concept', () => {
   it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(127)
+    expect(WITH_GLYPH).toHaveLength(129)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

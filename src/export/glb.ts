@@ -1029,7 +1029,8 @@ function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometr
 function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly number[]): THREE.Group | null {
   const source = kit.doc.nodes[edge.source.nodeId]
   const target = kit.doc.nodes[edge.target.nodeId]
-  const name = `${plainName(source?.label ?? '', 'Shape')} to ${plainName(target?.label ?? '', 'Shape')}`
+  const end = (node: NodeItem | undefined): string => plainName(node ? labelWords(node) : '', 'Shape')
+  const name = `${end(source)} to ${end(target)}`
   const look = edgeLook(edge, kit.background, { selected: false, hovered: false })
 
   // The label first: the line leaves a gap for its plate.

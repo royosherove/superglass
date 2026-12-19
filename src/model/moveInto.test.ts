@@ -6,6 +6,7 @@ import { footprintBounds, rectsIntersect } from './geometry'
 import { lostInsides } from './insideEnds'
 import { applyMoveInto, moveIntoRefusal, planMoveInto, readyMoveInto } from './moveInto'
 import type { MoveIntoHints, MoveIntoIds, MoveIntoPlan } from './moveInto'
+import { NOTE_WORDS, stickyNote } from './testing/documentNote'
 import type { ArchDocument, ID, Scenario, SubDiagram } from './types'
 import { applyUnwrap, planUnwrap, wayOutFor } from './unwrap'
 import { LIMITS, parseDocument, serializeDocument } from './validate'
@@ -422,6 +423,7 @@ describe('what is refused, each in one sentence', () => {
     expect(locked((doc) => (doc.nodes.t.locked = true))).toBe('T is locked: unlock it to put shapes inside it.')
     expect(locked((doc) => (doc.layers[0].locked = true))).toBe(`${name} is locked: unlock it to put shapes inside what is on it.`)
     expect(locked((doc) => (doc.nodes.b.locked = true))).toBe('B is locked: unlock it to move it.')
+    expect(locked((doc) => (doc.nodes.b = { ...stickyNote('up'), id: 'b', locked: true }))).toBe(`${NOTE_WORDS} is locked: unlock it to move it.`)
     expect(locked((doc) => (doc.layers[1].locked = true))).toBe('Upper is locked: unlock it to move what is on it.')
     expect(locked((doc) => {
       doc.nodes.b.layerId = doc.groundLayerId

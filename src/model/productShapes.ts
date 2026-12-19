@@ -14,6 +14,8 @@
  */
 export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]> = [
   ['github-issues', 'issues'],
+  ['jira', 'jira'],
+  ['linear', 'linear'],
   ['notion', 'notion'],
   ['e2b', 'e2b'],
   ['docker-sandboxes', 'sandboxes'],

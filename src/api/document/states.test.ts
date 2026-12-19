@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stateSaid } from '../../cornerMark/said'
 import { renderSvg } from '../../export/svg'
+import { ACCOUNT_ID_MAX_LENGTH } from '../../model/accountId'
 import { createDocument, createNode } from '../../model/defaults'
 import { flattenToRoot } from '../../model/diagrams'
 import { STATE_MAX_LENGTH } from '../../model/shapeState'
@@ -163,5 +164,101 @@ describe('the state of a shape in the design document', () => {
     expect(figure).toMatch(/>States<\/tspan>/)
     expect(figure).toMatch(/>planned \(1\)<\/tspan>/)
     expect(figure).toMatch(/>built \(1\)<\/tspan>/)
+  })
+})
+
+/** An account zone of the first layer by its name, with an id and a state where they are given, and a fact where it is to have a block of its own. */
+function zone(doc: ArchDocument, label: string, told: { id?: string; state?: string; fact?: true; concept?: string } = {}): NodeItem {
+  const node = shape(doc, label, told)
+  node.concept = told.concept ?? 'aws-account'
+  if (told.id !== undefined) node.accountId = told.id
+  return node
+}
+
+/** An id of AWS's own examples. */
+const EXAMPLE_ID = '123456789012'
+
+describe('the id of an account zone in the design document', () => {
+  it('says the id after the name of the zone, after its state where it has one, in its heading and in the line of the others, in Markdown and in HTML', () => {
+    const doc = createDocument('Accounts')
+    zone(doc, 'Ledger', { id: '123456789012', state: 'planned', fact: true })
+    zone(doc, 'Vault', { id: 'acct-vault-0007', concept: 'cloud-account' })
+    zone(doc, 'Archive', { id: '111122223333', state: 'built' })
+    const { markdown, html } = written(doc)
+    expect(markdown).toContain('### Ledger (planned, account id 123456789012)\n')
+    expect(markdown).toContain('Also on this layer: Vault (account id acct-vault-0007), Archive (built, account id 111122223333).')
+    expect(html).toContain('<h3>Ledger (planned, account id 123456789012)</h3>')
+    expect(html).toContain('<p>Also on this layer: Vault (account id acct-vault-0007), Archive (built, account id 111122223333).</p>')
+  })
+
+  it('names a zone with no id, a zone whose id says nothing, and a shape that is no account zone but keeps an id, as before', () => {
+    const doc = createDocument('Accounts')
+    zone(doc, 'Ledger', { state: 'planned', fact: true })
+    zone(doc, 'Vault', { id: `  ${LEFT_TO_RIGHT} ` })
+    const plain = shape(doc, 'Sorter', { state: 'tested' })
+    plain.accountId = EXAMPLE_ID
+    const { markdown, html } = written(doc)
+    expect(markdown).toContain('### Ledger (planned)\n')
+    expect(markdown).toContain('Also on this layer: Vault, Sorter (tested).')
+    expect(html).toContain('<h3>Ledger (planned)</h3>')
+    expect(markdown).not.toContain('account id')
+    expect(html).not.toContain('account id')
+  })
+
+  it('says the id of a zone of a diagram inside the same way', () => {
+    const doc = drawing()
+    const inner = createDocument('In')
+    zone(inner, 'Ledger', { id: '123456789012', fact: true })
+    zone(inner, 'Vault', { id: 'acct-vault-0007', state: 'open' })
+    const holder = shape(doc, 'Warehouse')
+    holder.explodesTo = 'd1'
+    doc.diagrams = { d1: { ...inner, id: 'd1', name: 'Warehouse floor' } }
+    const { markdown, html } = written(doc)
+    expect(markdown).toContain('##### Ledger (account id 123456789012)\n')
+    expect(markdown).toContain('Also on this layer: Vault (open, account id acct-vault-0007).')
+    expect(html).toContain('<h5>Ledger (account id 123456789012)</h5>')
+  })
+
+  it('writes an id into HTML through the one escaper of the document, with no mark that is not seen', () => {
+    const hostile = `a${QUOTE}b${AND}c${LESS}i${MORE}d${BELL}e${OVERRIDE}f`
+    const doc = createDocument('Hostile')
+    zone(doc, 'Own block', { id: hostile, fact: true })
+    zone(doc, 'Quiet', { id: hostile })
+    const { html } = written(doc)
+    const safe = 'a&quot;b&amp;c&lt;i&gt;def'
+    expect(html).toContain(`<h3>Own block (account id ${safe})</h3>`)
+    expect(html).toContain(`<p>Also on this layer: Quiet (account id ${safe}).</p>`)
+    for (const raw of [`${LESS}i${MORE}`, BELL, OVERRIDE, `b${AND}c`]) expect(html).not.toContain(raw)
+  })
+
+  it('writes an id into Markdown as it writes a name that holds the same marks', () => {
+    const marks = `a${PIPE}b${BACKTICK}c${STAR}d${LINE_BREAK}e`
+    const doc = createDocument('Marks')
+    zone(doc, 'Own block', { id: marks, fact: true })
+    zone(doc, 'Quiet', { id: marks })
+    const { markdown } = written(doc)
+    const safe = `a\\${PIPE}b\\${BACKTICK}c\\${STAR}d e`
+    expect(markdown).toContain(`### Own block (account id ${safe})\n`)
+    expect(markdown).toContain(`Also on this layer: Quiet (account id ${safe}).`)
+    for (const raw of [`a${PIPE}b`, `b${BACKTICK}c`, `c${STAR}d`, `d${LINE_BREAK}e`]) expect(markdown).not.toContain(raw)
+  })
+
+  it('cuts an id of a megabyte where an id ends', () => {
+    const doc = createDocument('Long')
+    zone(doc, 'Long one', { id: '7'.repeat(1_000_000) })
+    const cut = written(doc)
+    expect(cut.markdown).toContain(`On this layer: Long one (account id ${'7'.repeat(ACCOUNT_ID_MAX_LENGTH)}).`)
+    expect(cut.markdown.length + cut.html.length).toBeLessThan(20_000)
+  })
+
+  it('writes the same document for a zone with no id as for the zone before an id was typed and taken off again', () => {
+    const before = createDocument('Accounts')
+    zone(before, 'Ledger', { state: 'planned', fact: true })
+    const after = structuredClone(before)
+    const [ledger] = Object.values(after.nodes)
+    ledger.accountId = EXAMPLE_ID
+    expect(written(after)).not.toEqual(written(before))
+    delete ledger.accountId
+    expect(written(after)).toEqual(written(before))
   })
 })

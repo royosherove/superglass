@@ -40,20 +40,24 @@ const IDS: ReadonlySet<string> = new Set(NAMED_SERVICES.map((service) => service
 const ofAService = (command: Command): boolean => IDS.has(command.id.replace('insert.concept.', ''))
 const TYPED = typingsOf(NAMED_SERVICES.map((service) => service.name))
 
-/** A WHOLE NAME, where Task item led: its hint names the service. */
-const GITHUB_ISSUES = `github issues: ${c('task-item')} -> ${c('github-issues')}`
+/** THE WHOLE NAMES, where Task item led: its hint names each service. */
+const WHOLE_NAMES = [
+  `github issues: ${c('task-item')} -> ${c('github-issues')}`,
+  `jira: ${c('task-item')} -> ${c('jira')}`,
+  `linear: ${c('task-item')} -> ${c('linear')}`,
+]
 
 /** What is said of each list opened by any door but “/”: the typings that lead to a named service where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [GITHUB_ISSUES],
-  'full BASIC': [GITHUB_ISSUES],
-  'lean B0': [GITHUB_ISSUES],
-  'lean BASIC': [GITHUB_ISSUES],
+  'full B0': WHOLE_NAMES,
+  'full BASIC': WHOLE_NAMES,
+  'lean B0': WHOLE_NAMES,
+  'lean BASIC': WHOLE_NAMES,
 }
 /** The same after “/”, where a name that was begun takes its row from a command. */
 const SAID_AFTER_THE_KEY: Record<string, readonly string[]> = {
-  'full B0': [GITHUB_ISSUES],
-  'lean BASIC': [GITHUB_ISSUES],
+  'full B0': WHOLE_NAMES,
+  'lean BASIC': WHOLE_NAMES,
 }
 
 /** The older shape that each of these words leads to, typed whole. */
@@ -99,7 +103,8 @@ describe('the list of commands with the shapes of named services', () => {
 const TYPED_INTO_THE_LIBRARY = [...new Set([...TYPED, ...hintTypingsOf([...IDS])])]
 const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'factory-engineer': ['platform'],
-  'task-item': ['github issues'],
+  'new-ticket': ['jira'],
+  'task-item': ['github issues', 'linear'],
   'work-queue': ['issues'],
 }
 

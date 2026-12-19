@@ -4,6 +4,7 @@ import { outcomeWords } from '../../factory/words/format'
 import { KINDS } from '../../model/defaults'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
+import { labelWords } from '../../model/noteDocPlain'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, LinkRole, NodeItem, ShapeKind } from '../../model/types'
 import { FIELD_WORDS, NO_PART, nothingSaidWords, otherEnd, wayWords } from './words'
 import type { EndName } from './words'
@@ -89,7 +90,7 @@ function readText(text: unknown, lines: Lines): string {
 
 /** What to call a shape by so much of its text; by its kind when it has none. */
 export function nameBy(node: NodeItem, lines: Lines): string {
-  return readText(node.label, lines) || KINDS[node.kind]?.name || 'Shape'
+  return readText(labelWords(node), lines) || KINDS[node.kind]?.name || 'Shape'
 }
 
 /** What to call a shape in a sentence: its text, or its kind when it has none. */

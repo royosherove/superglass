@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { FIELD, linksGoTo, TITLE } from '../src/ui/noteDoc/noteDocWords.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, stageCentre, ui, viewAtRest, shapeOnPage } from './helpers.ts'
 
 /*
  * A STICKY NOTE AS MARKDOWN. A double click on a sticky note opens a dialog: the note's words as Markdown in a
  * field and, beside it, how they read. In the classic and in the simple UI, flat and in 3D. What is typed there
  * is kept in the note as one step of Undo. A note that was just dropped is typed in place, as it was, and so is
- * a note whose words are opened by Shift+Enter. By real keys and a real pointer, at 1280 x 720.
+ * a note whose words are opened by Shift+Enter. Over the field stand the six buttons of an explanation's field.
+ * By real keys and a real pointer, at 1280 x 720.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -17,6 +19,11 @@ const NOTE_DOC = 'noteDoc'
 /** The field of a name that stands open in place. */
 const IN_PLACE = '[data-testid="label-editor"] textarea'
 const BEGAN = 'Ask the night shift'
+/** Where the browser keeps the size of the interface text. */
+const TEXT_SIZE = 'superglass.textSize'
+const LARGEST_TEXT = TEXT_STEPS[TEXT_STEPS.length - 1].step
+/** The buttons over the field, as a person reads them: the unit rows hold them against the list of an explanation's. */
+const SIX = ['Strong', 'Emphasis', 'Code', 'Link', 'List', 'Heading']
 const MARKDOWN = '# Before the shift\n\n- count the **open** tickets\n- read [the rota](https://rota.example/week)'
 
 const labelOf = (page: Page, id: string) => page.evaluate((nodeId) => (window.__app.useDoc.getState().doc.nodes[nodeId] as { label: string }).label, id)
@@ -116,5 +123,61 @@ test('a sticky note that was just dropped is typed in place, and Shift+Enter on 
   await expect(dialog.getByRole('textbox', { name: FIELD })).toHaveValue('# Call Ada\n\n- at nine')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('the six buttons over the field of a sticky note stand whole inside the dialog at the largest text in a window of 1,024 px; a press wraps what is selected, the undo of the field takes it back, and the note itself is made neither bold nor italic', async ({ page }) => {
+  await page.addInitScript(([key, step]) => window.localStorage.setItem(key, JSON.stringify({ step })), [TEXT_SIZE, LARGEST_TEXT] as const)
+  await page.setViewportSize({ width: 1024, height: 720 })
+  const errors = await openApp(page)
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(LARGEST_TEXT)
+  await oneNote(page)
+  const at = await shapeOnPage(page, 'note')
+  await page.mouse.dblclick(at.x, at.y)
+  const dialog = page.getByRole('dialog', { name: TITLE })
+  const field = dialog.getByRole('textbox', { name: FIELD })
+  await expect(field).toBeFocused()
+
+  const buttons = dialog.getByRole('toolbar', { name: 'Marks' }).getByRole('button')
+  await expect(buttons).toHaveCount(SIX.length)
+  const around = (await dialog.boundingBox())!
+  expect(around.x).toBeGreaterThanOrEqual(0)
+  expect(around.x + around.width).toBeLessThanOrEqual(1024)
+  const boxes = []
+  for (const [i, name] of SIX.entries()) {
+    const button = buttons.nth(i)
+    await expect(button).toContainText(name)
+    // Its words are not cut, and it stands inside the dialog, over the field.
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const box = (await button.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(around.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(around.x + around.width)
+    expect(box.y + box.height).toBeLessThanOrEqual((await field.boundingBox())!.y)
+    boxes.push(box)
+  }
+  // No button stands on another: where the line is short they go on to the next.
+  for (const [i, one] of boxes.entries()) {
+    for (const other of boxes.slice(i + 1)) {
+      const apart = one.x + one.width <= other.x || other.x + other.width <= one.x || one.y + one.height <= other.y || other.y + other.height <= one.y
+      expect(apart).toBe(true)
+    }
+  }
+
+  await page.keyboard.press('ControlOrMeta+a')
+  await buttons.nth(0).click()
+  await expect(field).toHaveValue(`**${BEGAN}**`)
+  await expect(field).toBeFocused()
+  await expect(dialog.getByTestId('note-doc-look').locator('strong')).toHaveText(BEGAN)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(field).toHaveValue(BEGAN)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+i')
+  await expect(field).toHaveValue(`*${BEGAN}*`)
+
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await labelOf(page, 'note')).toBe(`*${BEGAN}*`)
+  const { bold = false, italic = false } = await page.evaluate(() => (window.__app.useDoc.getState().doc.nodes.note as { style: { bold?: boolean; italic?: boolean } }).style)
+  expect({ bold, italic }).toEqual({ bold: false, italic: false })
   expect(errors).toEqual([])
 })

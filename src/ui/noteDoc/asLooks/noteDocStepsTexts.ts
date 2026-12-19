@@ -16,7 +16,6 @@ const AT = sign(0x40)
 
 /** Why a text is written back otherwise than it was typed: each is one rule of the reader or of the writer. */
 export const CHANGES = {
-  oneSize: 'A heading has one size.',
   parted: 'A heading, a list and a paragraph are parted by a blank line.',
   dashes: 'A list with dots is written with dashes.',
   counted: 'A list with numbers counts from one, each number with a dot.',
@@ -59,8 +58,8 @@ export const TYPED_TEXTS: readonly TypedText[] = [
   ['underscores', '__not strong__ and _not emphasis_'],
   ['a backslash before a star', 'a \\*literal\\* star'],
   ['a heading', '# Plan'],
-  ['a heading of the second size', '## Later', '# Later', 'oneSize'],
-  ['a heading of the sixth size', '###### Small', '# Small', 'oneSize'],
+  ['a heading of the second size', '## Later'],
+  ['a heading of the sixth size', '###### Small'],
   ['a hash with no space', '#hashtag'],
   ['a heading with marks', '# **Big** plan'],
   ['a heading and words on the next line', '# Plan\nfirst step', '# Plan\n\nfirst step', 'parted'],

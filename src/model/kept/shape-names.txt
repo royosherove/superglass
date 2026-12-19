@@ -747,3 +747,5 @@ AND node	threat-and
 OR node	threat-or
 Trust boundary line	threat-trust-line
 Trust boundary	threat-trust-boundary
+Jira	jira
+Linear	linear

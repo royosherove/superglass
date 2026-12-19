@@ -43,6 +43,7 @@ import {
   setRotation,
   setShowCounters,
   setSize,
+  stateTyped,
   storedLabel,
 } from './edits'
 import { loopsOf } from '../connectors/handling/loops'
@@ -365,6 +366,13 @@ describe('shape edits', () => {
     expect(file.warnings).toEqual([])
     setNodeState(['c'], first)
     expect('state' in doc().nodes.c).toBe(false)
+  })
+
+  it('reads a typed state in one place: the state as a drawing keeps one, none for a text that says nothing and for the word "None" in any capitals, and nothing to write for a longer one', () => {
+    expect(stateTyped('  In review \n')).toEqual({ state: 'In review' })
+    for (const none of ['', '   ', NO_STATE, NO_STATE.toLowerCase(), NO_STATE.toUpperCase()]) expect(stateTyped(none), none).toEqual({ state: undefined })
+    expect(stateTyped('W'.repeat(STATE_MAX_LENGTH))).toEqual({ state: 'W'.repeat(STATE_MAX_LENGTH) })
+    expect(stateTyped('W'.repeat(STATE_MAX_LENGTH + 1))).toBeUndefined()
   })
 
   it('files no undo step where no shape changes: the same word again, or none for shapes that have none', () => {

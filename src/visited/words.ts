@@ -1,3 +1,4 @@
+import { labelWords } from '../model/noteDocPlain'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, DiagramContent, EdgeItem, NodeItem } from '../model/types'
 import { sameWay } from './history'
@@ -27,7 +28,7 @@ const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 /** A shape by its text, else by the name of its kind. */
 function shapeSaid(node: NodeItem): string {
-  return quoted(onOneLine(node.label) || kindName(node))
+  return quoted(onOneLine(labelWords(node)) || kindName(node))
 }
 
 /** A connector by its text, else by the two shapes it joins. */

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
-import { readExplanation } from '../../model/explanationRead'
+import { AS_NOTE, readExplanation } from '../../model/explanationRead'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import type { ExplanationBlock } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
@@ -30,7 +30,7 @@ const MAY: Record<string, readonly string[]> = {
   button: ['type', 'class', 'aria-label'],
 }
 /** The only classes it writes: none of them comes from the data. */
-const CLASSES = ['explain', 'explain__heading', 'explain__host', 'explain__link', 'explain__picture', 'explain__missing']
+const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing']
 /** A picture as the page may show one: embedded, of one of four kinds. */
 const EMBEDDED = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 
@@ -110,6 +110,16 @@ describe('the one renderer of an explanation', () => {
     expect(body.innerHTML).toBe(
       '<div class="explain"><p class="explain__heading" dir="auto">Gate</p><p dir="auto">A <strong>person</strong> reads <em>every</em> <code>change</code>.</p><ul dir="auto"><li>one</li><li>two</li></ul><ol dir="auto"><li>first</li></ol></div>',
     )
+  })
+
+  it('draws a heading in one of three sizes where what is drawn says levels (a note), and a deeper one as the third', () => {
+    const blocks = blocksOfMarks('# One\n\n## Two\n\n### Three\n\n##### Five', [], AS_NOTE).blocks
+    const sized = (size: number, words: string): string => `<p class="explain__heading explain__heading--${size}" dir="auto">${words}</p>`
+    expect(renderToStaticMarkup(<Explanation blocks={blocks} live={false} as={AS_NOTE} />)).toBe(`<div class="explain">${sized(1, 'One')}${sized(2, 'Two')}${sized(3, 'Three')}${sized(3, 'Five')}</div>`)
+  })
+
+  it('draws a heading of an explanation as the one heading it is, whatever a store says of its level', () => {
+    expect(page([{ block: 'heading', level: 2, runs: [{ text: 'Gate' }] }], true).innerHTML).toBe('<div class="explain"><p class="explain__heading" dir="auto">Gate</p></div>')
   })
 
   it('where a link can be pressed it is an a to a new tab that says where it goes', () => {

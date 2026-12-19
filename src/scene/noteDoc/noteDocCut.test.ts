@@ -4,7 +4,8 @@ import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, layoutText } from '../nodes/textFit'
 import { cutPage, DOTS, TAG_LINES, tagWords } from './noteDocCut'
 import type { LaidRow } from './noteDocCut'
-import { BLOCK_GAP, HEADING_SCALE } from './noteDocRows'
+import { HEADING_SCALES } from '../../model/noteDoc'
+import { BLOCK_GAP } from './noteDocRows'
 import type { NoteDocRow } from './noteDocRows'
 
 /** How many letters the layout was asked to walk. */
@@ -23,13 +24,14 @@ const STYLE = { fontSize: 10, bold: false, italic: false }
 const WIDTH = 100
 /** A line of the note's own text, and of a heading. */
 const LINE = 12
-const HEADING_LINE = LINE * HEADING_SCALE
+const [HEADING_SCALE, SECOND_SCALE, THIRD_SCALE] = HEADING_SCALES
+const HEADING_LINE = (STYLE.fontSize * HEADING_SCALE * LINE) / STYLE.fontSize
 const GAP = STYLE.fontSize * BLOCK_GAP
 /** A letter that the label font lacks: the system's fonts paint a block that holds it. */
 const ARROW = String.fromCodePoint(0x2192)
 
 const text = (words: string): NoteDocRow => ({ text: words, scale: 1, bold: false })
-const heading = (words: string): NoteDocRow => ({ text: words, scale: HEADING_SCALE, bold: true })
+const heading = (words: string, scale: number = HEADING_SCALE): NoteDocRow => ({ text: words, scale, bold: true })
 const many = (count: number): string => Array.from({ length: count }, (_, index) => `word${index}`).join(' ')
 const page = (rows: readonly NoteDocRow[], height: number, said: readonly (number | undefined)[] = []): LaidRow[] =>
   cutPage(rows, { maxWidth: WIDTH, maxHeight: height }, STYLE, said)
@@ -124,7 +126,13 @@ describe('a page that is longer than its note', () => {
       [text(many(3)), heading(many(6)), text(`${ARROW} ${many(12)}`), text(many(30))],
       [text(`${ARROW} first`), text(many(25))],
       [text(`see ${WIDE} now ${many(20)}`), heading(`${WIDE} ${WIDE}`), text(WIDE.repeat(9))],
+      // The three sizes of a heading, each over words: each on one line, on several, and with a word wider than the page.
+      [heading('Plan'), text(many(8)), heading('Later', SECOND_SCALE), text(many(8)), heading('Last', THIRD_SCALE), text(many(8))],
+      [heading(many(5), THIRD_SCALE), heading(many(5), SECOND_SCALE), heading(many(5)), text(many(12))],
+      [heading(`${WIDE} one`, SECOND_SCALE), text('one\ntwo'), heading(`${WIDE} two`, THIRD_SCALE), heading(many(4)), text(many(20))],
     ]
+    // 61 heights, from no room at all to more than every document needs.
+    expect(Array.from({ length: 61 }, (_, step) => step * 7).at(-1)).toBe(420)
     for (const rows of documents) {
       for (let height = 0; height <= 420; height += 7) {
         const laid = page(rows, height)

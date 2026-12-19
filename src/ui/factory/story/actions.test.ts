@@ -30,6 +30,7 @@ import * as steps from '../../../factory/story/steps'
 import { otherWays } from '../../../factory/story/ways'
 import { createDocument } from '../../../model/defaults'
 import { factoryOf } from '../../../model/factory'
+import { STATE_MAX_LENGTH } from '../../../model/shapeState'
 import type { ArchDocument, ID, Scenario, ScenarioStep } from '../../../model/types'
 import { FACTORY_LIMITS, parseDocument, serializeDocument } from '../../../model/validate'
 import { bridge } from '../../../scene/bridge'
@@ -659,6 +660,75 @@ describe('how a shape looks from the step in hand on: setLook', () => {
     setLook('ci', { asDrawn: true })
     expect('looks' in openScenario().steps[3]).toBe(false)
     expect(doc().nodes.ci.state).toBeUndefined()
+  })
+
+  it('gives a shape a state from the step in hand on: one look of that shape, beside the name and the fill that the step gives it, one undo step, and the drawing is not written', () => {
+    at(3)
+    const drawn = doc().nodes.ci
+    expect(lookAtStep('ci')?.state).toBeUndefined()
+    setLook('ci', { state: '  In review \n' })
+    expect(looksOf(3)).toEqual([{ node: 'ci', state: 'In review' }])
+    expect(undoSteps()).toBe(1)
+    expect(lookAtStep('ci')).toEqual({ name: drawn.label, fill: drawn.style.fill, state: 'In review', worn: true })
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { fill: RED })
+    setLook('ci', { state: 'closed' })
+    expect(JSON.stringify(looksOf(3))).toBe(JSON.stringify([{ node: 'ci', label: 'CI: red', state: 'closed', style: { fill: RED } }]))
+    expect(undoSteps()).toBe(4)
+    expect(doc().nodes.ci).toBe(drawn)
+    // From that step on, and not before it.
+    run().seekBeat(4)
+    expect(lookAtStep('ci')?.state).toBe('closed')
+    run().seekBeat(2)
+    expect(lookAtStep('ci')?.state).toBeUndefined()
+  })
+
+  it('takes the state of this step off by an emptied field, by a text that says nothing and by the word None in any capitals, and leaves the name and the fill of this step', () => {
+    at(3)
+    for (const off of ['', '   ', 'None', 'none', 'NONE']) {
+      setLook('ci', { name: 'CI: red' })
+      setLook('ci', { state: 'closed' })
+      expect(looksOf(3), off).toEqual([{ node: 'ci', label: 'CI: red', state: 'closed' }])
+      setLook('ci', { state: off })
+      expect(looksOf(3), off).toEqual([{ node: 'ci', label: 'CI: red' }])
+      expect(lookAtStep('ci')?.state, off).toBeUndefined()
+    }
+    // A state alone that is taken off leaves no look.
+    setLook('ci', { name: doc().nodes.ci.label })
+    setLook('ci', { state: 'closed' })
+    setLook('ci', { state: '' })
+    expect('looks' in openScenario().steps[3]).toBe(false)
+  })
+
+  it('does not say a state that is the same word, in any capitals, as the one the shape would wear without this step, and shows that one again once the state of this step is off', () => {
+    lay(2, [{ node: 'ci', state: 'open' }])
+    at(3)
+    const step = onStage().step
+    expect(lookAtStep('ci')).toMatchObject({ state: 'open', stateWithout: 'open' })
+    setLook('ci', { state: 'Open' })
+    expect(openScenario().steps[3]).toEqual(step)
+    expect(undoSteps()).toBe(1)
+    setLook('ci', { state: 'closed' })
+    expect(lookAtStep('ci')).toMatchObject({ state: 'closed', stateWithout: 'open' })
+    setLook('ci', { state: '' })
+    expect(openScenario().steps[3]).toEqual(step)
+    expect(lookAtStep('ci')).toMatchObject({ state: 'open', stateWithout: 'open' })
+    // The state of the shape in the drawing is what it wears where no step says another.
+    useDoc.getState().updateNodes(['pr'], { state: 'tested' })
+    select('pr')
+    expect(lookAtStep('pr')).toMatchObject({ state: 'tested', stateWithout: 'tested', worn: false })
+    setLook('pr', { state: 'TESTED' })
+    expect(openScenario().steps[3]).toEqual(step)
+  })
+
+  it('does not write a state that is longer than a state can be, and keeps the one that the step gives', () => {
+    at(3)
+    setLook('ci', { state: 'W'.repeat(STATE_MAX_LENGTH) })
+    expect(looksOf(3)).toEqual([{ node: 'ci', state: 'W'.repeat(STATE_MAX_LENGTH) }])
+    const steps = undoSteps()
+    setLook('ci', { state: 'W'.repeat(STATE_MAX_LENGTH + 1) })
+    expect(looksOf(3)).toEqual([{ node: 'ci', state: 'W'.repeat(STATE_MAX_LENGTH) }])
+    expect(undoSteps()).toBe(steps)
   })
 
   it('takes a look off where a name is typed back to what the shape would wear without this step, where the name is empty, and by "as drawn"', () => {

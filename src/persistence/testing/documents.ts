@@ -10,7 +10,7 @@ import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { isState } from '../../model/shapeState'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -26,8 +26,9 @@ export type Raw = Record<string, unknown>
 
 /**
  * T with every optional property made required, all the way down: the type of a fixture that leaves nothing out.
- * Shapes, layers, connectors, diagrams and steps are the exceptions to "every property": see `CompleteShape`,
- * `CompleteLayer`, `CompleteConnector`, `CompleteDiagram` and `CompleteStep`.
+ * Shapes, layers, connectors, diagrams, steps and the heading of an explanation are the exceptions to "every
+ * property": see `CompleteShape`, `CompleteLayer`, `CompleteConnector`, `CompleteDiagram`, `CompleteStep` and
+ * `CompleteHeading`.
  */
 type Complete<T> = T extends NodeItem
   ? CompleteShape
@@ -41,6 +42,8 @@ type Complete<T> = T extends NodeItem
       ? CompleteDiagram<T>
       : T extends ScenarioStep
       ? CompleteStep
+      : T extends ExplanationHeading
+      ? CompleteHeading
       : T extends readonly unknown[]
       ? { [K in keyof T]: Complete<T[K]> }
       : T extends object
@@ -48,6 +51,10 @@ type Complete<T> = T extends NodeItem
         : T
 
 type CompleteFields<T> = { [K in keyof T]-?: Complete<T[K]> }
+
+type ExplanationHeading = Extract<ExplanationBlock, { block: 'heading' }>
+/** A heading of an explanation that leaves nothing out says no level: a file never holds one (model/explanationRead.ts). */
+type CompleteHeading = CompleteFields<Omit<ExplanationHeading, 'level'>> & { level?: never }
 
 /**
  * An AI factory part that leaves nothing out but the kept run today may name (`Today.kept`): every case that takes

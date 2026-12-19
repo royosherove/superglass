@@ -1,0 +1,11 @@
+{
+  "name": "Linear",
+  "hint": "Tickets a team keeps in Linear",
+  "group": "Work and code",
+  "kind": "box",
+  "glyph": "milestone",
+  "style": { "fill": "#4f52b8" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 1428
+}

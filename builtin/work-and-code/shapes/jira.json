@@ -1,0 +1,11 @@
+{
+  "name": "Jira",
+  "hint": "Tickets a team keeps in Jira",
+  "group": "Work and code",
+  "kind": "box",
+  "glyph": "list-todo",
+  "style": { "fill": "#0c4fb3" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 1427
+}

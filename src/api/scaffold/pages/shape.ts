@@ -10,7 +10,7 @@ import { factsFor, resolveNodeFactory, zoneOfNode } from '../../../model/factory
 import { phasesOf } from '../../../model/phases'
 import type { ConceptGroup } from '../../../model/defaults'
 import type { LinkRole, NodeItem } from '../../../model/types'
-import { nameOf } from '../../../model/unwrap'
+import { nameByWords } from '../../../model/nameByWords'
 import { mdText } from '../../document/markdown'
 import { shapeRunNotes } from '../../factoryText'
 import { README } from '../reading'
@@ -76,7 +76,7 @@ function head(page: Page, shape: Shape): string {
   return [
     whatItIs(node),
     `${stands(page, shape)} The work here is done by ${doerWords(resolveNodeFactory(diagram.content, node).by)}.`,
-    ...(zone ? [`It stands in the zone ${quoted(nameOf(zone))}.`] : []),
+    ...(zone ? [`It stands in the zone ${quoted(nameByWords(zone))}.`] : []),
     ...phaseMarks(page.reading, node),
   ].join('\n')
 }

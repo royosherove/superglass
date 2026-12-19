@@ -3,7 +3,7 @@ import { outcomeName } from '../../../factory/words'
 import { subDiagramsOf } from '../../../model/diagrams'
 import { factoryOf } from '../../../model/factory'
 import type { Scenario, ScenarioStep, StepHop } from '../../../model/types'
-import { nameOf } from '../../../model/unwrap'
+import { nameByWords } from '../../../model/nameByWords'
 import { NAME } from '../../../name.mjs'
 import { mdText } from '../../document/markdown'
 import { SCENARIOS_AT_MOST } from '../../document/telling'
@@ -76,7 +76,7 @@ function hopSays(reading: Reading, hop: StepHop): string[] {
   const content = hop.diagram === undefined ? reading.doc : subDiagramsOf(reading.doc)[hop.diagram]
   const edge = content && Object.hasOwn(content.edges, hop.edge) ? content.edges[hop.edge] : undefined
   if (!edge) return []
-  const ends = [edge.source.nodeId, edge.target.nodeId].map((id) => (Object.hasOwn(content.nodes, id) ? nameOf(content.nodes[id]) : 'a shape'))
+  const ends = [edge.source.nodeId, edge.target.nodeId].map((id) => (Object.hasOwn(content.nodes, id) ? nameByWords(content.nodes[id]) : 'a shape'))
   return [(hop.back ? ends.reverse() : ends).join(' to ')]
 }
 

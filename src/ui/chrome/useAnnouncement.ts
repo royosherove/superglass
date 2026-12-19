@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRun } from '../../factory'
 import { conceptById, KINDS } from '../../model/defaults'
 import { diagramDepth, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
+import { labelWords } from '../../model/noteDocPlain'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { useHandleState } from '../../scene/handles/handleStore'
 import { pickedLoopPoints } from '../../scene/handles/loopPoints'
@@ -52,7 +53,7 @@ function kindOf(node: NodeItem): string {
 
 function nameOf(doc: ArchDocument, nodeId: string): string {
   const node = doc.nodes[nodeId]
-  return (node && oneLine(node.label)) || 'an unnamed shape'
+  return (node && oneLine(labelWords(node))) || 'an unnamed shape'
 }
 
 function layerName(doc: ArchDocument, layerId: string): string {
@@ -92,7 +93,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
     selectedNodes: nodeIds.length,
     selectedEdges: edgeIds.length,
     selectionKey: [...nodeIds, ...edgeIds].join(' '),
-    shape: node ? { name: oneLine(node.label) || 'Unnamed', kind: kindOf(node), layer: layerName(doc, node.layerId) } : null,
+    shape: node ? { name: oneLine(labelWords(node)) || 'Unnamed', kind: kindOf(node), layer: layerName(doc, node.layerId) } : null,
     connector: edge
       ? { from: nameOf(doc, edge.source.nodeId), to: nameOf(doc, edge.target.nodeId), label: oneLine(edge.label) }
       : null,

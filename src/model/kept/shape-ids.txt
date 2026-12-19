@@ -156,6 +156,8 @@ repo
 artifact
 task-board
 github-issues
+jira
+linear
 merge-queue
 cicd-system
 github-actions

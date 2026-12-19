@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import { kindName } from '../model/shapeWords'
+import { NOTE_TYPED_ON_ONE_LINE, NOTE_WORDS, stickyNote } from '../model/testing/documentNote'
 import type { ArchDocument } from '../model/types'
 import type { By, Place, Standing, Step } from './history'
 import { standingOf } from './standing'
@@ -30,6 +31,12 @@ describe('what a place is called', () => {
   it('a shape by its text on one line, else by the name of its kind', () => {
     expect(saidOf(doc, at(['hook']))).toBe('“Web hook”')
     expect(saidOf(doc, at(['bare']))).toBe(`“${kindName(doc.nodes.bare)}”`)
+  })
+
+  it('a sticky note that is a small document by its words, a plain note of the same text as typed', () => {
+    const noted = (as: 'document' | 'plain'): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, note: { ...stickyNote('base', as), id: 'note' } } })
+    expect(saidOf(noted('document'), at(['note']))).toBe(`“${NOTE_WORDS}”`)
+    expect(saidOf(noted('plain'), at(['note']))).toBe(`“${NOTE_TYPED_ON_ONE_LINE}”`)
   })
 
   it('a connector by its text, else by the two shapes it joins', () => {

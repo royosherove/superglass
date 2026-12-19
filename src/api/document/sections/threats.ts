@@ -4,7 +4,7 @@ import { countOf } from '../../../factory/findings/sentences'
 import { headLine, inText } from '../../../model/decisionsText'
 import { subDiagramsOf } from '../../../model/diagrams'
 import type { ArchDocument, DiagramContent, ID } from '../../../model/types'
-import { nameOf } from '../../../model/unwrap'
+import { nameByWords } from '../../../model/nameByWords'
 import { readOrNot, stepsOf } from '../../../threats/bound'
 import { checkOf, drawingsOf, ROWS_BOUND } from '../../../threats/check'
 import type { ThreatCheck } from '../../../threats/check'
@@ -75,7 +75,7 @@ function readOf({ doc, inside }: Told, drawings: ReturnType<typeof drawingsOf>):
 function withEveryShapeNamed(doc: ArchDocument): ArchDocument {
   const named = <Content extends Pick<DiagramContent, 'nodes'>>(content: Content): Content => ({
     ...content,
-    nodes: Object.fromEntries(Object.entries(content.nodes).map(([id, shape]) => [id, shape.label.trim() ? shape : { ...shape, label: nameOf(shape) }])),
+    nodes: Object.fromEntries(Object.entries(content.nodes).map(([id, shape]) => [id, shape.label.trim() ? shape : { ...shape, label: nameByWords(shape) }])),
   })
   return { ...named(doc), diagrams: Object.fromEntries(Object.entries(subDiagramsOf(doc)).map(([id, inside]) => [id, named(inside)])) }
 }
@@ -101,7 +101,7 @@ function heldBy({ content, reading }: Read): Map<ID, Held> {
   for (const shape of inReadingOrder(content)) {
     const within = reading.boundaries.innermost(shape.id)
     const holder = within === undefined ? undefined : held.get(within)
-    if (holder) (boundaries.has(shape.id) ? holder.boundaries : holder.shapes).push(nameOf(shape))
+    if (holder) (boundaries.has(shape.id) ? holder.boundaries : holder.shapes).push(nameByWords(shape))
   }
   for (const line of reading.lines) held.set(line, { shapes: [], boundaries: [], line: true })
   return held
@@ -115,7 +115,7 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
     ...tableOf<BoundaryRow>(
       [
         ...diagramColumn(read),
-        { head: 'Trust boundary', cell: ({ content, boundary }) => nameOf(content.nodes[boundary]) },
+        { head: 'Trust boundary', cell: ({ content, boundary }) => nameByWords(content.nodes[boundary]) },
         { head: 'What stands in it', cell: ({ shapes, line }) => names(shapes, line ? NO_INSIDE : 'Nothing') },
         { head: 'Boundaries inside it', cell: ({ boundaries }) => names(boundaries, 'None') },
       ],
@@ -127,7 +127,7 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
 /** What a flow leaves, what it enters and the lines it crosses, in the order it meets them: "out of A; into B and C; across D". */
 function crossedWords({ content, crosses }: FlowRow): string {
   return WAYS_SAID.flatMap(([way, word]) => {
-    const said = crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => nameOf(content.nodes[boundary]))
+    const said = crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => nameByWords(content.nodes[boundary]))
     return said.length === 0 ? [] : [`${word} ${listed(said, NAMES_IN_A_CELL)}`]
   }).join('; ')
 }
@@ -136,7 +136,7 @@ function crossedWords({ content, crosses }: FlowRow): string {
 function flowsTable(telling: Told, read: readonly Read[]): DocBlock[] {
   const rows = read.flatMap((one) => one.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow): FlowRow => ({ ...one, connector: flow.connector, crosses: flow.crosses, move: flow.move })))
   if (rows.length === 0) return []
-  const end = (which: 'source' | 'target') => ({ content, connector }: FlowRow): string => nameOf(content.nodes[content.edges[connector][which].nodeId])
+  const end = (which: 'source' | 'target') => ({ content, connector }: FlowRow): string => nameByWords(content.nodes[content.edges[connector][which].nodeId])
   const decisions = ({ diagram, connector }: FlowRow): string[] => telling.decisionsAt(diagram, { edge: connector }).map((record) => headLine(telling.doc, record, inText))
   const decided = rows.slice(0, ROWS_BOUND).some((row) => decisions(row).length > 0)
   return [

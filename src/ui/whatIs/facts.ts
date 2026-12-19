@@ -2,6 +2,7 @@ import { rowName } from '../../drop/words'
 import { explanationOf } from '../../model/explanation'
 import { decidedAbout } from '../decisions/card'
 import { connectorIn, joinedBy, shapeIn } from '../../model/neighbours'
+import { labelWords } from '../../model/noteDocPlain'
 import { fromLibrary, kindName, kindSentence, namesItsKind } from '../../model/shapeWords'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
@@ -72,7 +73,7 @@ export function factsNow(): WhatIsFacts {
  */
 export function headOf(shape: NodeItem): { name: string; kind: string; sentence: string } {
   const kind = kindName(shape)
-  const name = rowName(shape.label, kind)
+  const name = rowName(labelWords(shape), kind)
   const made = fromLibrary(shape)
   return { name, kind: made && !namesItsKind(name, shape) ? kind : '', sentence: made ? kindSentence(shape) : '' }
 }

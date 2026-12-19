@@ -159,8 +159,8 @@ drawn as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside
 **AWS's services are concepts too, and `get_catalogue` lists them only when asked.** There are 346 of them in AWS's
 24 categories (AWS Bedrock, its parts and the model families it serves, AgentCore and its parts, Nova, Q,
 SageMaker AI, and every service of AWS's icon package), each drawn with AWS's own icon but the zone AWS account,
-which is a region: an SVG, a PDF and a deck draw AWS's icon of an account before its title, the stage draws
-none. An agent calls
+which is a region: the stage, a picture of it, an SVG, a PDF, a deck and the 3D model file draw AWS's icon
+of an account before its title. An agent calls
 `get_catalogue` before every drawing, so the overview does not list them: after the sections it says one line,
 
 ```

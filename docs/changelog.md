@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Jira and Linear have shapes of their own. Type "/" and the name to add one; in the Library both stand in
+  Work and code, behind GitHub Issues. The pictures are our own drawings, not logos.
+- In Story, a step can change the state of a shape by hand. Go to a step, select one shape and, in the Story
+  tab under Shapes that look different at this step, type a state or choose a ready one: planned, built,
+  tested, open or closed. The shape wears the mark of that state from that step on, and As drawn puts it
+  back. The drawing itself stays as you drew it.
+- The example "A bike share at night" now glows: the two lines that leave the bike share systems, Report and
+  Plan, have a soft halo in their own colour. Open it from File, Browse examples, under Architecture.
+- The design document names an account zone with its account id. The text says it after the name, as in
+  "Payments (planned, account id 123456789012)", and the pictures show the id under the zone's name, as
+  the stage does. In the pictures a Diagram shape also shows the diagram it links to under its name.
+- A sticky note that is a small Markdown document is named by its words, without its stars and hashes,
+  wherever the app names a shape in a sentence: in the design document, at the head of the shape's card, in
+  what a screen reader hears of a selection, in Back and Forward, in the sentences of Wrap and Move into, in
+  the pages of a starter and in the name of a connector in the 3D model file. A plain note is still named as
+  it is typed.
+- A sticky note that is a document shows headings in three sizes. One, two and three hashes (`#`, `##`,
+  `###`) make a large, a medium and a small heading, in the preview beside the field and on the canvas in
+  2D and in 3D. Four to six hashes look like three, and stay as you typed them. A heading of one hash is
+  the largest, 1.6 times the note's text, so a full note may show fewer lines and end with three dots. A
+  heading in an explanation has one size.
+- The editor of a sticky note has six buttons over its field: Strong, Emphasis, Code, Link, List and
+  Heading. Select words and press one, or press Ctrl+B or Ctrl+I (Cmd on a Mac) in the field. With nothing
+  selected a button adds sample words for you to type over. Ctrl+Z (Cmd+Z) in the field takes a press back.
+  A press that would go past the 10,000 characters a note holds adds nothing and says so.
 - In the 3D view, size the sheet of a layer by hand. Click the layer's name, bring the pointer to a side of
   its sheet until it becomes a two-way arrow, and drag: the side moves in steps of the grid and stops one
   step of the grid from the shapes of the layer. Esc puts it back, and one Undo takes the drag back. To let

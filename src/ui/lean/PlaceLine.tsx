@@ -3,6 +3,7 @@ import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { useRun } from '../../factory'
 import { BASIC, BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
+import { labelWords } from '../../model/noteDocPlain'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
 import { useSim } from '../../sim/simStore'
@@ -131,8 +132,9 @@ function usePressedShape(): NodeItem | undefined {
  */
 function pressedSays(shape: NodeItem): string {
   const kind = kindName(shape)
-  const carriesItsKind = namesItsKind(nameOnOneLine(shape.label), shape)
-  return pressedShape(saidName(shape.label, ''), carriesItsKind ? '' : kind)
+  const words = labelWords(shape)
+  const carriesItsKind = namesItsKind(nameOnOneLine(words), shape)
+  return pressedShape(saidName(words, ''), carriesItsKind ? '' : kind)
 }
 
 /**

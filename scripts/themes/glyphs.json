@@ -164,6 +164,8 @@
   "artifact": { "glyph": "package-check", "why": "the built, checked thing that ships" },
   "task-board": { "glyph": "square-kanban", "why": "columns of cards a team claims" },
   "github-issues": { "glyph": "ticket-check", "why": "a ticket ticked off when it is done" },
+  "jira": { "glyph": "list-todo", "why": "a list of work, some done and some to do" },
+  "linear": { "glyph": "milestone", "why": "a mark on the way of planned work" },
   "merge-queue": { "glyph": "git-merge", "why": "changes waiting their turn to merge" },
 
   "cicd-system": { "glyph": "refresh-cw", "why": "the loop that runs every change" },

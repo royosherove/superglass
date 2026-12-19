@@ -407,9 +407,14 @@
   overflow-wrap: anywhere;
 }
 
-/* The hand of a look: the colour and "As drawn" stand on the line of the name's box, under its label. */
+/* The hand of a look: the colour stands on the line of the name's box, under its label; the state has the next line to itself, and "As drawn" the last. */
 .story-looks__hand {
   align-items: flex-end;
+}
+
+.story-looks__state {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .story-step__facts {

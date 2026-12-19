@@ -252,7 +252,7 @@ const KEPT: readonly Row[] = [
     id: 'story.look',
     title: LOOK_TITLE,
     keywords: 'rename recolour colour color fill name label state wears look',
-    hint: 'A name or a fill colour, in the Story tab. The drawing stays as you drew it',
+    hint: 'A name, a state or a fill colour, in the Story tab. The drawing stays as you drew it',
     run: () => actions.editLook(),
   },
   {

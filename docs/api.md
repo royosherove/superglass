@@ -239,8 +239,8 @@ styling.
 **AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 346 of them in AWS's
 24 categories (`aws.categories`, Artificial Intelligence first: AWS Bedrock, its parts and the model families
 it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package, and the zone
-AWS account, which is a region: an SVG, a PDF and a deck draw AWS's icon of an account before its title, the
-stage draws none). Each is a
+AWS account, which is a region: the stage, a picture of it, an SVG, a PDF, a deck and the 3D model file draw
+AWS's icon of an account before its title). Each is a
 concept like the others, with two fields more: `category`, where AWS shelves it, and `short`, what people call it
 ("S3"). Its `name` is the service's whole name ("AWS Simple Storage Service"), its `label` what a new shape is labelled
 ("AWS S3"): the app says "AWS" where AWS itself writes "Amazon" before a name. Its `group` is the section of the catalogue it runs like in a factory. Their ids begin `aws-`; AWS
@@ -871,7 +871,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…"), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…". The [design document](design-document.md) says the id after the name of the zone, as in "Payments (account id 123456789012)", and its pictures draw the line), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone

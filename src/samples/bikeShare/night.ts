@@ -10,9 +10,10 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * three jobs, one each hour. Each job reads the rentals database. The backup goes to a store of its own, the
  * report goes to the managers and the plan for the vans goes to the depot.
  *
- * The drawing shows three things of the look of a drawing working together: it comes in the drawing look
- * Dark, its title is set in the monospace font, and its icons are drawn in one colour. The look is laid by the
- * rule that lays it on any drawing, so the look "As drawn" gives the light drawing back.
+ * The drawing shows four things of the look of a drawing working together: it comes in the drawing look
+ * Dark, the two lines that leave the systems glow, its title is set in the monospace font, and its icons are
+ * drawn in one colour. The look is laid by the rule that lays it on any drawing, so the look "As drawn" gives
+ * the light drawing back, where the two lines glow as well.
  *
  * The timer stands west of the jobs and the database east of them, so no two lines cross. The backup store
  * stands between the lines, and what leaves the systems runs along their north and south edge to two plain
@@ -44,8 +45,8 @@ const job = (label: string, z: number): ShapeSpec => ({ concept: 'function', lab
 
 /** A plain line inside the systems. */
 const inside: LinkSpec = { style: { dash: 'solid' } }
-/** A line that leaves the systems, in a colour that reads on a light and on a dark canvas. */
-const leaves: LinkSpec = { style: { dash: 'solid', color: lineColor('violet') } }
+/** A line that leaves the systems: it glows, in a colour that reads on a light and on a dark canvas. */
+const leaves: LinkSpec = { style: { dash: 'solid', color: lineColor('violet'), glow: 0.8 } }
 
 /** The drawing in its light colours on a light canvas, as it is before a look is laid on it. */
 export function nightJobsAsDrawn(theme?: string): ArchDocument {

@@ -1,14 +1,24 @@
 import { statesShown } from '../../cornerMark/key'
 import { stateSaid } from '../../cornerMark/said'
+import { accountIdShown } from '../../model/accountId'
 import type { NodeItem } from '../../model/types'
-import { nameOf } from '../../model/unwrap'
+import { nameByWords } from '../../model/nameByWords'
 
-/** What the document says of the states of the shapes: after the name of a shape, and counted in one line. Pure. */
+/**
+ * What the document says of a shape after its name: its state, and the id of the account that an account zone
+ * stands for. And the states of the shapes counted in one line. Pure.
+ */
 
-/** A shape as its layer lists it: its name and, where it has a state, the state after it: "Coding agent (planned)". */
+/**
+ * A shape as its layer lists it: its name and, in one pair of brackets after it, its state where it has one
+ * and the id of an account zone as it is shown (`accountIdShown`): "Coding agent (planned)", "Payments
+ * (planned, account id 123456789012)". The name alone where it has neither.
+ */
 export function shapeListed(node: NodeItem): string {
   const state = node.state === undefined ? '' : stateSaid(node.state)
-  return state === '' ? nameOf(node) : `${nameOf(node)} (${state})`
+  const id = accountIdShown(node)
+  const said = [...(state === '' ? [] : [state]), ...(id === undefined ? [] : [`account id ${id}`])]
+  return said.length === 0 ? nameByWords(node) : `${nameByWords(node)} (${said.join(', ')})`
 }
 
 /**

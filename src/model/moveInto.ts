@@ -5,9 +5,10 @@ import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { insideShape } from './insideEnds'
 import { sheetKept } from './layerSheet'
+import { nameByWords } from './nameByWords'
 import { placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
-import { freePlace, holds, idOf, nameOf, sameLayer, STEP, wayFor } from './unwrap'
+import { freePlace, holds, idOf, sameLayer, STEP, wayFor } from './unwrap'
 import type { UnwrapHints } from './unwrap'
 import { count, LIMITS, WORLD } from './validate'
 import { followNewIds } from './decisionsFollow'
@@ -44,7 +45,7 @@ export interface MoveIntoPlan {
   crossing: ID[]
   /**
    * The connectors between a shape that goes and T that go inside: `at` the shape of G each now joins, `name`
-   * that shape's name (`nameOf`), for a sentence.
+   * that shape's name (`nameByWords`), for a sentence.
    */
   joined: Array<{ edge: ID; at: ID; name: string }>
   /** The connectors between a shape that goes and T that are removed (G is new or holds no shape). */
@@ -113,12 +114,12 @@ export function moveIntoRefusal(doc: ArchDocument, content: DiagramContent, ids:
   const found = asked(doc, content, ids, targetId)
   if (!found) return null
   const { target, inner, going } = found
-  const name = nameOf(target)
+  const name = nameByWords(target)
   if (inner) {
     if (idOf(doc, content) === inner.id) return `${name} holds the diagram you are in: its shapes are inside it already.`
     if (holds(doc, inner.id, content)) return `${name} holds a diagram above this one: a shape is not moved out of a diagram this way.`
     const own = going.find((shape) => shape.explodesTo !== undefined && holds(doc, shape.explodesTo, inner))
-    if (own) return `${nameOf(own)} holds that diagram itself: a shape cannot go inside its own diagram.`
+    if (own) return `${nameByWords(own)} holds that diagram itself: a shape cannot go inside its own diagram.`
   } else if (Object.keys(subDiagramsOf(doc)).length >= LIMITS.diagrams) {
     return `This drawing has ${count(LIMITS.diagrams)} diagrams, the most a file holds: ${name} cannot get one.`
   }
@@ -127,7 +128,7 @@ export function moveIntoRefusal(doc: ArchDocument, content: DiagramContent, ids:
   const own = layer(target.layerId)
   if (own?.locked) return `${own.name} is locked: unlock it to put shapes inside what is on it.`
   for (const shape of going) {
-    if (shape.locked) return `${nameOf(shape)} is locked: unlock it to move it.`
+    if (shape.locked) return `${nameByWords(shape)} is locked: unlock it to move it.`
     const on = layer(shape.layerId)
     if (on?.locked) return `${on.name} is locked: unlock it to move what is on it.`
   }
@@ -220,7 +221,7 @@ function reckon(doc: ArchDocument, content: DiagramContent, ids: readonly ID[], 
       const entry = hints.entry !== undefined && has(inner.nodes, hints.entry) ? hints.entry : inside[0].id
       const exit = hints.exit !== undefined && has(inner.nodes, hints.exit) ? hints.exit : inside[inside.length - 1].id
       const at = wayFor(edge, stays, inner, entry, exit, hints.exitFor).to
-      joined.push({ edge: edge.id, at, name: nameOf(inner.nodes[at]) })
+      joined.push({ edge: edge.id, at, name: nameByWords(inner.nodes[at]) })
     }
   }
 

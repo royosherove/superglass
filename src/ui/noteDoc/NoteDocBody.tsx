@@ -1,28 +1,31 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import { AS_NOTE } from '../../model/explanationRead'
+import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Explanation } from '../explain/Explanation'
+import { MarksField } from '../explain/MarksField'
 import { newLinks } from '../explain/meanwhile'
-import { DONE, LOOK_EMPTY } from '../explain/words'
-import { Button, Dialog, TextArea, useModEnter } from '../kit'
-import { CUT, withinBound } from './noteDocBound'
+import { linkWaits } from '../explain/tools'
+import { DONE, LINK_HELP, LOOK_EMPTY } from '../explain/words'
+import { Button, Dialog, useModEnter } from '../kit'
+import { CUT, NO_ROOM, withinBound } from './noteDocBound'
 import { noteInHand } from './noteDocCommands'
 import { keepNote } from './noteDocKeep'
 import { FIELD, linksGoTo, LOOK, saidOfLook, TITLE } from './noteDocWords'
 import './noteDoc.css'
 
 /**
- * THE BODY OF A STICKY NOTE'S DIALOG: the note's words as Markdown in a plain field and, beside it, how they
- * read, drawn again after every key. The marks are read by the one reader the app has (`blocksOfMarks`) and
+ * THE BODY OF A STICKY NOTE'S DIALOG: the note's words as Markdown in a plain field under the six buttons of an
+ * explanation's field (../explain/MarksField.tsx) and, beside it, how they read, drawn again after every key. The marks are read by the one reader the app has (`blocksOfMarks`) and
  * drawn by its one renderer (`Explanation`), both asked as a note (`AS_NOTE`): the look shows the whole note, and
  * what it leaves out or shows another way is said under the field in the reader's sentences. The renderer is told
  * that nothing can be pressed: a link is drawn as a link and is a span. No markup is made of the text and nothing
  * is fetched: a picture by its address is a link's words.
  *
  * THE FIELD HOLDS AS MUCH AS A LABEL HOLDS (./noteDocBound.ts) and says so when more came: the reader is handed what
- * the field holds, never what was pasted.
+ * the field holds, never what was pasted. A button whose marks have no room lays nothing, and the dialog says so.
  *
  * EVERY WAY OUT KEEPS WHAT WAS TYPED, as the field on the stage does (`commitLabel`): Done, Mod+Enter, Esc, the
  * close button and a press beside the dialog. One step of Undo, and none where nothing was typed. Done and
@@ -35,11 +38,17 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   /** The field as it stood before anything was typed: a way out writes only where it differs from this. */
   const [began] = useState(() => withinBound((id === null ? undefined : useDoc.getState().doc.nodes[id]?.label) ?? ''))
   const [typed, setTyped] = useState(() => (typedAhead === '' ? began : withinBound(began.text + typedAhead)))
+  /** The last press of a button was refused for room: said until the field changes. */
+  const [noRoom, setNoRoom] = useState(false)
   const read = useMemo(() => blocksOfMarks(typed.text, [], AS_NOTE), [typed.text])
   const linked = useMemo(() => newLinks(read.blocks, []), [read])
   const root = useRef<HTMLDivElement>(null)
   const lookLabel = useId()
 
+  const type = (next: string): void => {
+    setTyped(withinBound(next))
+    setNoRoom(false)
+  }
   const keep = (pressedDone: boolean): void => {
     if (id !== null) keepNote(id, typed.text, began.text, pressedDone)
     useUI.getState().openDialog(null)
@@ -57,12 +66,18 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
     <Dialog open onClose={() => keep(false)} title={TITLE} footer={footer} width={860}>
       <div ref={root} className="note-doc" data-testid="note-doc">
         <div className="note-doc__write">
-          <TextArea data-autofocus aria-label={FIELD} rows={12} maxRows={18} value={typed.text} onChange={(next) => setTyped(withinBound(next))} spellCheck />
+          <MarksField label={FIELD} rows={12} maxRows={18} value={typed.text} onChange={type} atMost={LIMITS.label} onRefused={() => setNoRoom(true)} />
           {typed.cut && (
             <p className="note-doc__mind" role="status">
               {CUT}
             </p>
           )}
+          {noRoom && (
+            <p className="note-doc__mind" role="status">
+              {NO_ROOM}
+            </p>
+          )}
+          {linkWaits(typed.text) && <p className="note-doc__help">{LINK_HELP}</p>}
           {saidOfLook(read.notes).map((sentence) => (
             <p key={sentence} className="note-doc__mind" role="status">
               {sentence}

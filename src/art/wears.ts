@@ -49,6 +49,8 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['open-factory-scorer', 'evaluator'],
   ['open-factory-benchmark', 'evals'],
   ['github-issues', 'task-board'],
+  ['jira', 'task-board'],
+  ['linear', 'task-board'],
   ['notion', 'spec'],
   ['e2b', 'computer'],
   ['docker-sandboxes', 'computer'],

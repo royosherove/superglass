@@ -41,6 +41,23 @@
   font-weight: 600;
 }
 
+/*
+ * Where what is drawn says the levels of its headings (a sticky note), a heading is set in one of three sizes,
+ * those of the note on the stage. Each rule names the heading twice, so that it holds over the rule of a place
+ * that sets every heading at one size.
+ */
+.explain > .explain__heading.explain__heading--1 {
+  font-size: 1.6em;
+}
+
+.explain > .explain__heading.explain__heading--2 {
+  font-size: 1.3em;
+}
+
+.explain > .explain__heading.explain__heading--3 {
+  font-size: 1.15em;
+}
+
 .explain code {
   padding: 0 0.3em;
   border-radius: var(--radius-sm);

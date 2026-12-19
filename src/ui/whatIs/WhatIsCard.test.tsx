@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
 import { kindSentence } from '../../model/shapeWords'
+import { NOTE_TYPED_ON_ONE_LINE, NOTE_WORDS, stickyNote } from '../../model/testing/documentNote'
 import type { NodeItem } from '../../model/types'
 import { sayViewOut } from '../../peek/peeked'
 import { bridge, pointerRay, worldToScreen } from '../../scene/bridge'
@@ -687,6 +688,11 @@ describe('how the card of a shape is headed', () => {
     expect(headed(`A${turnsDirection}b${noWidth}c`)).toBe('Abc')
     expect(headed('x'.repeat(10_000))).toBe(`${'x'.repeat(79)}…`)
     expect(headed(' \n\t ')).toBe('Box')
+  })
+
+  it('says a sticky note that is a small document by its words, and a plain note of the same text as typed', () => {
+    expect(headOf(stickyNote('l')).name).toBe(NOTE_WORDS)
+    expect(headOf(stickyNote('l', 'plain')).name).toBe(NOTE_TYPED_ON_ONE_LINE)
   })
 
   it('draws the kind right under the name, and no kind and no sentence for a plain box', () => {

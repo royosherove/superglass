@@ -286,7 +286,7 @@ const REGISTRY: Sample[] = [
   {
     id: 'bike-share-at-night',
     name: 'A bike share at night',
-    description: 'The jobs a bike share runs at night, in the drawing look Dark, with icons in one colour and a title in the monospace font.',
+    description: 'The jobs a bike share runs at night, in the drawing look Dark, with lines that glow, icons in one colour and a title in the monospace font.',
     category: 'architecture',
     // One sheet: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },

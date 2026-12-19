@@ -3,12 +3,13 @@ import type { SharedMark } from './explanation'
 import { AS_EXPLANATION, EXPLAIN_LIMITS, linkOf, readExplanation, tooLong, typedTooLong } from './explanationRead'
 import type { ReadAs, ReadExplanation } from './explanationRead'
 import { cleanerOf, cutTo } from './line'
-import type { ExplanationBlock, ExplanationRun } from './types'
+import type { ExplanationBlock, ExplanationRun, HeadingDepth } from './types'
 
 /**
  * A person's marks: how an explanation is typed in a plain field, and how one is laid back into the field to
  * be changed. Pure. `code`, **strong**, *emphasis* and [words](address) inside a line; "# " a heading; "- "
  * and "1. " a list; a blank line parts paragraphs, and a line begun with Enter is a new line of its paragraph.
+ * One to six hashes begin a heading: they are its level where levels are read (a note), and one heading elsewhere.
  * Anything else, a tag of a web page among it, is the words
  * it is: a mark without its partner stays as typed, and so does a link whose address may not be opened.
  *
@@ -197,14 +198,18 @@ function readLine(line: string): Read {
 /** One line of a person's words as runs. */
 export const runsOfMarks = (line: string): ExplanationRun[] => readLine(line).runs
 
-const HEADING = /^#{1,6}\s+(.*)$/
+const HEADING = /^(#{1,6})\s+(.*)$/
+/** The level that a count of hashes says: none for one hash, the first. */
+const LEVELS: readonly (HeadingDepth | undefined)[] = [undefined, undefined, 2, 3, 4, 5, 6]
+/** The hashes that begin a heading: as many as its level, and one for no level or for what is none (blocks that no reader read). */
+const hashesOf = (level: HeadingDepth | undefined): string => '#'.repeat(level !== undefined && LEVELS.includes(level) ? level : 1)
 const BULLET = /^[-*•]\s+(.*)$/
 const NUMBERED = /^\d{1,3}[.)]\s+(.*)$/
 
-/** What a row begins, by the mark it begins with, and its words after that mark; null for a row of a paragraph. */
-function begun(row: string): { begins: 'heading' | 'bullet' | 'number'; words: string } | null {
+/** What a row begins, by the mark it begins with, and its words after that mark (a heading with its level); null for a row of a paragraph. */
+function begun(row: string): { begins: 'heading' | 'bullet' | 'number'; words: string; level?: HeadingDepth } | null {
   const heading = HEADING.exec(row)
-  if (heading) return { begins: 'heading', words: heading[1] }
+  if (heading) return { begins: 'heading', words: heading[2], level: LEVELS[heading[1].length] }
   const bullet = BULLET.exec(row)
   if (bullet) return { begins: 'bullet', words: bullet[1] }
   const numbered = NUMBERED.exec(row)
@@ -295,7 +300,8 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: R
     else if (!mark) paragraph.push(row)
     else if (mark.begins === 'heading') {
       endParagraph()
-      blocks.push({ block: 'heading', runs: runsOf(mark.words) })
+      const runs = runsOf(mark.words)
+      blocks.push(as.levels && mark.level !== undefined ? { block: 'heading', runs, level: mark.level } : { block: 'heading', runs })
     } else addItem(mark.begins === 'number', mark.words)
   }
   endParagraph()
@@ -431,7 +437,7 @@ export function marksOfBlocks(blocks: readonly ExplanationBlock[]): string {
   let pictures = 0
   return blocks
     .map((block) => {
-      if (block.block === 'heading') return `# ${marksOfRuns(block.runs)}`
+      if (block.block === 'heading') return `${hashesOf(block.level)} ${marksOfRuns(block.runs)}`
       if (block.block === 'text') return marksOfRuns(block.runs)
       if (block.block === 'picture') return pictureMark(block.alt, ++pictures)
       return block.items.map((runs, n) => `${block.ordered ? `${n + 1}.` : '-'} ${marksOfRuns(runs)}`).join('\n')

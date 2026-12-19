@@ -5,11 +5,14 @@ import { hearingWhatADocumentLeavesOut } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { toast } from '../../commands/context'
 import { diagramAsDocument, flattenToRoot } from '../../model/diagrams'
+import { documentAsDrawn } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
+import { useWorkspaceNames } from '../linkedDiagram/workspaceNames'
 
 /**
  * The design document of a drawing as the page makes it: the one pure function, then each picture it asks for
- * by the export's own `renderSvg` (the drawing from above; no stage is touched), then its two writings.
+ * by the export's own `renderSvg` (the drawing from above; no stage is touched), then its two writings. A
+ * picture names a shape as the stage draws it (`documentAsDrawn`); the text says a name as the drawing has it.
  */
 export interface MadeDocument {
   document: DesignDocument
@@ -54,7 +57,8 @@ async function picturesOf(doc: ArchDocument, document: DesignDocument, hear: Hea
  */
 export async function makeDocument(doc: ArchDocument, told: DocumentTold): Promise<MadeDocument> {
   const document = designDocument(doc, told)
-  const { made: pictures, leftOut } = await hearingWhatADocumentLeavesOut((hear) => picturesOf(drawingTold(doc, told), document, hear))
+  const drawn = documentAsDrawn(drawingTold(doc, told), useWorkspaceNames.getState().names)
+  const { made: pictures, leftOut } = await hearingWhatADocumentLeavesOut((hear) => picturesOf(drawn, document, hear))
   if (leftOut !== '') toast(leftOut, 'info')
   return { document, html: documentHtml(document, pictures), markdown: documentMarkdown(document) }
 }

@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLayer, createNode } from '../../model/defaults'
 import type { DiagramContent, NodeItem } from '../../model/types'
-import { asRead } from './words'
+import { NOTE_TYPED_ON_ONE_LINE, NOTE_WORDS, stickyNote } from '../../model/testing/documentNote'
+import { asRead, shapeName } from './words'
 
 /** The order a person reads a diagram in: what it answers on a small drawing, and what it costs on a large one, by count. */
 
@@ -62,5 +63,12 @@ describe('the order a person reads a diagram in', () => {
     expect(idsOf(read.slice(-50))).toEqual(idsOf(shapes.filter((_, n) => n % 400 === 0)))
     expect(layersRead).toBe(shapes.length)
     expect(walked).toBeLessThan(shapes.length)
+  })
+})
+
+describe('what a shape is called where shapes are wrapped', () => {
+  it('is the words of a sticky note that is a small document, and the text as typed of a plain note', () => {
+    expect(shapeName(stickyNote('ground'))).toBe(NOTE_WORDS)
+    expect(shapeName(stickyNote('ground', 'plain'))).toBe(NOTE_TYPED_ON_ONE_LINE)
   })
 })

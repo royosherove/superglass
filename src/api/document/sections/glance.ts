@@ -1,7 +1,7 @@
 import { inReadingOrder } from '../../../factory/engine/readingOrder'
 import { kindName, kindSentence } from '../../../model/shapeWords'
 import type { DiagramContent, NodeItem } from '../../../model/types'
-import { nameOf } from '../../../model/unwrap'
+import { nameByWords } from '../../../model/nameByWords'
 import { drawingNamed } from '../asOf'
 import { wholePicture } from '../pictures'
 import { statesCounted } from '../states'
@@ -16,7 +16,7 @@ function layerRows(content: DiagramContent): string[][] {
     .reverse()
     .map((layer) => ({ layer, shapes: ordered.filter((node) => node.layerId === layer.id) }))
     .filter(({ shapes }) => shapes.length > 0)
-    .map(({ layer, shapes }) => [layer.name, String(shapes.length), shapes.map(nameOf).join(', ')])
+    .map(({ layer, shapes }) => [layer.name, String(shapes.length), shapes.map(nameByWords).join(', ')])
 }
 
 /**

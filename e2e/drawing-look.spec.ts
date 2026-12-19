@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { lastNodeIds, nodeCount, openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { lastNodeIds, nodeCount, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /** The look of a whole drawing, by the list of commands: dark, neon, and back as it was drawn. */
 
@@ -226,11 +226,17 @@ const lookLine = (page: Page) => settings(page).locator('[data-settings-part="dr
 const lookChosen = (page: Page) => lookLine(page).locator('[role="radio"][aria-checked="true"]')
 /** How far the rows of the tab that shows are higher than their panel: nought where the tab shows whole. */
 const toScroll = (page: Page) => settings(page).locator('.settings__panel:not([hidden])').evaluate((panel) => panel.scrollHeight - panel.clientHeight)
+/** Whether the line stands whole among the rows of its tab as they show: behind an open heading the rows may scroll. */
+const lineInSight = (page: Page) =>
+  lookLine(page).evaluate((line) => {
+    const [rows, own] = [line.closest('.settings__panel')!, line].map((one) => one.getBoundingClientRect())
+    return rows.top <= own.top && own.bottom <= rows.bottom
+  })
 /** The name of a look as its row of the list of commands says it after the name of the thing. */
 const lookName = async (page: Page, id: string) => (await titleOf(page, id)).split(': ')[1]
 
 for (const [name, query] of Object.entries(INTERFACES)) {
-  test(`in Settings, Look, the line Drawing look shows the look of the drawing; a press of Neon turns the stage behind the dialog in one step of Undo and says the message of the row; Reset to defaults leaves the look; the tab shows whole (the ${name} interface)`, async ({ page }) => {
+  test(`in Settings, Look, the line Drawing look shows the look of the drawing; a press of Neon turns the stage behind the dialog in one step of Undo and says the message of the row; Reset to defaults leaves the look; the tab shows whole until the heading opens, and the line stays in sight at the largest text size (the ${name} interface)`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&${query}`)
     const before = await drawing(page)
     const stepsBefore = await steps(page)
@@ -240,11 +246,14 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await expect(lookChosen(page)).toHaveText(await lookName(page, AS_DRAWN))
     expect(await toScroll(page)).toBe(0)
 
-    // Tab reaches the three choices as one stop; from the first, the Left arrow goes round to the last and chooses it.
+    // The line stands behind the heading "This drawing". From the heading, Tab reaches the three choices as one stop;
+    // from the first, the Left arrow goes round to the last and chooses it.
+    await openSettingsHeading(page, 'This drawing')
     for (let tabs = 0; tabs < 40 && !(await lookLine(page).evaluate((line) => line.contains(document.activeElement))); tabs++) await page.keyboard.press('Tab')
     await expect(lookChosen(page)).toBeFocused()
     await page.keyboard.press('ArrowLeft')
     await expect(lookChosen(page)).toHaveText(await lookName(page, NEON))
+    await expect(lookChosen(page)).toBeFocused()
     const turned = await drawing(page)
     expect([turned.settings.palette, turned.settings.paletteOver]).toEqual(['neon', before.settings.background])
     expect(turned.settings.background).not.toBe(before.settings.background)
@@ -252,11 +261,11 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     const neonSaid = `${await titleOf(page, NEON)}. `
     expect((await messages(page)).filter((message) => message.startsWith(neonSaid))).toHaveLength(1)
 
-    // At the largest text size the three choices still stand on the line of the heading, and the tab still shows whole.
+    // At the largest text size the three choices still stand on the line of the heading, and the line is still in sight.
     for (let larger = 0; larger < 3; larger++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
     const [heading, choices] = await lookLine(page).evaluate((line) => [line.querySelector('.settings__part-head'), line.querySelector('[role="radiogroup"]')].map((one) => one!.getBoundingClientRect()).map((box) => ({ top: box.top, bottom: box.bottom })))
     expect(choices.top < heading.bottom && heading.top < choices.bottom, 'the choices beside the heading').toBe(true)
-    expect(await toScroll(page)).toBe(0)
+    expect(await lineInSight(page), 'the line in sight').toBe(true)
 
     // The reset brings the text size of this browser back and leaves the look, which the drawing keeps.
     await settings(page).getByRole('button', { name: 'Reset to defaults' }).click()

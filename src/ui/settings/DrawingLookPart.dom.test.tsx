@@ -27,6 +27,9 @@ const look = () => document.querySelector<HTMLElement>('[role="tabpanel"]:not([h
 const part = () => document.querySelector<HTMLElement>('[data-settings-part="drawingLook"]')!
 const choices = () => [...part().querySelectorAll<HTMLButtonElement>('[role="radio"]')]
 const chosen = () => choices().find((one) => one.getAttribute('aria-checked') === 'true')?.textContent
+/** The choice that holds the keyboard, if one of the three does. */
+const holdsKeyboard = () => choices().find((one) => one === document.activeElement)?.textContent
+const heading = () => part().closest('.settings__part:not([data-settings-part])')!.querySelector<HTMLButtonElement>('.settings-fold__line')!
 const reset = () => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === RESET)!
 const press = (el: HTMLElement): void => act(() => el.click())
 const messages = () => useUI.getState().toasts.map((toast) => toast.message)
@@ -69,6 +72,17 @@ describe('the part "Drawing look" of Settings', () => {
     expect(chosen()).toBe('Dark')
     act(() => useDoc.getState().undo())
     expect(chosen()).toBe('As drawn')
+  })
+
+  it('keeps the keyboard on the look that is chosen: the Left arrow from "As drawn" chooses "Neon" and stands on it, and a press of "Dark" leaves the keyboard on "Dark"', () => {
+    press(heading())
+    const [asDrawn, dark] = choices()
+    act(() => asDrawn.focus())
+    act(() => void asDrawn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })))
+    expect([chosen(), holdsKeyboard()]).toEqual(['Neon', 'Neon'])
+    act(() => dark.focus())
+    press(dark)
+    expect([chosen(), holdsKeyboard()]).toEqual(['Dark', 'Dark'])
   })
 
   it('a press of "Neon" turns the drawing in one step of Undo and says the message of the row; "As drawn" brings every colour back', () => {

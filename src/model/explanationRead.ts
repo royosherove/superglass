@@ -1,5 +1,5 @@
 import { cleanerOf, cutTo } from './line'
-import type { Explanation, ExplanationBlock, ExplanationRun, ID } from './types'
+import type { Explanation, ExplanationBlock, ExplanationRun, HeadingDepth, ID } from './types'
 import { isEmbeddedImage } from './validate'
 
 /**
@@ -208,6 +208,11 @@ export interface ReadAs {
   readonly shown: string
   /** The button that adds a picture itself, where what shows it has one. */
   readonly addPicture?: string
+  /**
+   * True where a heading says its level, from 1 to 6. Left out: every heading is one heading, and a level in
+   * what is read is a property this app does not know.
+   */
+  readonly levels?: true
   readonly bounds: ReadBounds
 }
 
@@ -227,9 +232,9 @@ export const AS_EXPLANATION: ReadAs = asRead({
  * The words of a sticky note. As many characters as a label holds (`LIMITS.label` of validate.ts, which reads
  * this file as it loads: the number is said here a second time and a test holds the two equal), and more of
  * what is drawn than a card has room for. What is typed in a note is the label itself, marks and all: one
- * number bounds both.
+ * number bounds both. A note's headings say their levels.
  */
-export const AS_NOTE: ReadAs = asRead({ noun: 'A note', named: 'a note', shown: 'a note', bounds: { text: 10_000, typed: 10_000, blocks: 200, items: 100, runs: EXPLAIN_LIMITS.runs } })
+export const AS_NOTE: ReadAs = asRead({ noun: 'A note', named: 'a note', shown: 'a note', levels: true, bounds: { text: 10_000, typed: 10_000, blocks: 200, items: 100, runs: EXPLAIN_LIMITS.runs } })
 
 /** Said by the reader of words where what is read holds more characters of words than its bound. */
 export const tooLong = (as: ReadAs): string => `${as.noun} has ${as.bounds.text.toLocaleString('en-US')} characters at most: the rest was left out.`
@@ -430,6 +435,13 @@ function read(raw: unknown, as: ReadAs): ReadExplanation {
     return src === undefined ? { block: 'picture', alt } : { block: 'picture', src, alt }
   }
 
+  /** The level of a heading where levels are read: the first is said by no level, and so is what is no level at all, with a note. */
+  const levelOf = (said: unknown, where: string): HeadingDepth | undefined => {
+    if (said === 2 || said === 3 || said === 4 || said === 5 || said === 6) return said
+    if (said !== undefined && said !== 1) note(`${where}: "level" is a whole number from 1 to 6, or left out. It was read as left out.`)
+    return undefined
+  }
+
   const blockOf = (entry: unknown, where: string): ExplanationBlock | null => {
     if (!isRecord(entry)) {
       note(`${where} is no block: a block is { "block": "text", "runs": [{ "text": "words" }] }. It was left out.`)
@@ -437,9 +449,12 @@ function read(raw: unknown, as: ReadAs): ReadExplanation {
     }
     const kind = own(entry, 'block')
     if (kind === 'text' || kind === 'heading') {
-      unknownFields(entry, ['block', 'runs'], `a block of ${as.named}`)
+      const levelled = kind === 'heading' && as.levels === true
+      unknownFields(entry, levelled ? ['block', 'runs', 'level'] : ['block', 'runs'], `a block of ${as.named}`)
       const runs = runsOf(own(entry, 'runs'), where, kind === 'text')
-      return runs ? { block: kind, runs } : null
+      if (!runs) return null
+      const level = levelled ? levelOf(own(entry, 'level'), where) : undefined
+      return level === undefined ? { block: kind, runs } : { block: 'heading', runs, level }
     }
     if (kind === 'list') {
       unknownFields(entry, ['block', 'ordered', 'items'], `a block of ${as.named}`)

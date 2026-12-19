@@ -110,14 +110,23 @@ function setOwnWord(ids: readonly ID[], key: 'state' | 'accountId', word: string
 }
 
 /**
+ * What a typed text says of a state: the state as a drawing keeps one, and none for a text that says nothing and
+ * for the word "None" in any capitals. Undefined for a text that is longer than a state can be: it is not
+ * written. The row of a shape and the look of a story step both read a typed state here.
+ */
+export function stateTyped(text: string): { state: string | undefined } | undefined {
+  const kept = stateOf(text)
+  const state = kept === undefined || sameName(kept, NO_STATE) ? undefined : kept
+  return state === undefined || isState(state) ? { state } : undefined
+}
+
+/**
  * Gives shapes a state, the short word of where they stand, in one undo step (`setOwnWord`); a text that says
  * nothing and the word "None" take it off. A text that is longer than a state can be is not written.
  */
 export function setNodeState(ids: readonly ID[], text: string): void {
-  const kept = stateOf(text)
-  const state = kept === undefined || sameName(kept, NO_STATE) ? undefined : kept
-  if (state !== undefined && !isState(state)) return
-  setOwnWord(ids, 'state', state, () => true)
+  const typed = stateTyped(text)
+  if (typed) setOwnWord(ids, 'state', typed.state, () => true)
 }
 
 /**

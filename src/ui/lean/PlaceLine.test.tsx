@@ -12,6 +12,7 @@ import { advancePlayback } from '../../factory/stage'
 import { BASIC, BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { kindName } from '../../model/shapeWords'
+import { NOTE_WORDS, stickyNote } from '../../model/testing/documentNote'
 import { flowReadout } from '../../sim/bar/readout'
 import { advanceFlow, flowAtRest, useSim } from '../../sim/simStore'
 import { docOf } from '../../sim/testkit'
@@ -196,6 +197,13 @@ describe('the place line of the simple UI', () => {
       const pressed = useDoc.getState().doc.nodes.a
       act(() => useUI.getState().select({ nodeIds: ['a'], edgeIds: [] }))
       expect([says(), counts()]).toEqual(['Build: paused. Space continues.', `${[saidName(pressed.label, ''), kindName(pressed)].join(', ')}.`])
+    })
+
+    it('names a pressed sticky note that is a small document by its words', () => {
+      const note = { ...stickyNote(useDoc.getState().doc.nodes.a.layerId), id: 'note' }
+      act(() => useDoc.setState((state) => ({ doc: { ...state.doc, nodes: { ...state.doc.nodes, note } } })))
+      act(() => useUI.getState().select({ nodeIds: ['note'], edgeIds: [] }))
+      expect(counts()).toBe(`${[saidName(NOTE_WORDS, ''), kindName(note)].join(', ')}.`)
     })
 
     it('says of Movie, and of Basic, what each says with no run, to the letter, while a run plays and after it was paused', () => {

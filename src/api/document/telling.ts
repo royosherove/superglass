@@ -10,7 +10,7 @@ import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { factoryOf } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, DiagramContent, ID, Scenario, SubDiagram } from '../../model/types'
-import { nameOf } from '../../model/unwrap'
+import { nameByWords } from '../../model/nameByWords'
 import { factoryProblems } from '../factoryText'
 import { drawingTold, phasesTold } from './asOf'
 import type { PhasesTold } from './asOf'
@@ -65,10 +65,10 @@ function insideOf(doc: ArchDocument): InsideDiagram[] {
       if (id === undefined || !Object.hasOwn(subs, id)) continue
       const known = found.get(id)
       if (known) {
-        known.openedBy.push(nameOf(node))
+        known.openedBy.push(nameByWords(node))
         continue
       }
-      found.set(id, { id, diagram: subs[id], openedBy: [nameOf(node)] })
+      found.set(id, { id, diagram: subs[id], openedBy: [nameByWords(node)] })
       unread.push(subs[id])
     }
   }

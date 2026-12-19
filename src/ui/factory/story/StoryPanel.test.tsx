@@ -14,12 +14,14 @@ import { readStep } from '../../../factory/story/captions'
 import { factsOf, waitInWords } from '../../../factory/story/facts'
 import { formatMoney, formatSpan, readingSeconds } from '../../../factory/words'
 import { factoryOf } from '../../../model/factory'
+import { READY_STATES, STATE_MAX_LENGTH } from '../../../model/shapeState'
 import type { ArchDocument, ID, ScenarioStep } from '../../../model/types'
 import { bridge } from '../../../scene/bridge'
 import { useDoc } from '../../../store/docStore'
 import { startShell } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
 import { fillRunning } from '../../../tutorials/running'
+import { NO_STATE, READY_STATES_BUTTON, stateFull } from '../../inspector/stateWords'
 import { FROM_PATH_TITLE, KEEP_PATH_TITLE, ONE_PIECE } from '../shellWords'
 import { addStep, editLook, moveStep, nextProblem, setLook, setRecorder } from './actions'
 import { BRANCH_TITLE, CAMERA_TITLE, FOLD_TITLE, LIGHTS_TITLE, LOOK_TITLE, NAME_TAG_TITLE, NOTE_TITLE } from './commands'
@@ -28,7 +30,7 @@ import { NEW_WORK, NO_STEPS_YET } from './nextStep'
 import { nextStepNow } from './nextStepNow'
 import { runBeats, STORY_DEFAULTS, useStory, waysOnNow } from './store'
 import { StoryPanel } from './StoryPanel'
-import { ALSO_CHOOSE, LIGHTS_OFF, LIT_AT_STEP, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
+import { ALSO_CHOOSE, LIGHTS_OFF, LIT_AT_STEP, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOK_STATE, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
 import { WorkCard } from './WorkCard'
 
 /**
@@ -2440,6 +2442,148 @@ describe('how shapes look at the step in hand: the line, and the hand for the on
     expect(toasts()).toEqual([LOOK_NOT_KEPT])
     expect(nameField().value).toBe('Pull request')
     expect(openScenario().steps.some((step) => step.looks)).toBe(false)
+  })
+
+  describe('the state of the one selected shape', () => {
+    const stateField = () => {
+      const field = stepField(LOOK_STATE)?.querySelector('input')
+      if (!field) throw new Error('No state field of a look')
+      return field
+    }
+    /** The button of the list: an icon, named by its label. */
+    const list = () => host.querySelector<HTMLButtonElement>(`.story-looks__hand button[aria-label="${READY_STATES_BUTTON}"]`)
+    const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
+    const wordOf = (row: Element) => row.querySelector('.k-menu__label')?.textContent
+    /** The rows of the list of the ready states, each with whether it is ticked; the list is left closed. */
+    const offered = () => {
+      click(list()!)
+      const said = rows().map((row) => [wordOf(row), row.getAttribute('aria-checked') === 'true'])
+      click(list()!)
+      return said
+    }
+    const choose = (word: string) => {
+      click(list()!)
+      click(rows().find((row) => wordOf(row) === word)!)
+    }
+    const hintOf = () => stepField(LOOK_STATE)?.querySelector('.k-field__hint')?.textContent
+
+    it('stands in the hand alone: with no shape or several selected the group holds no field of a state and no list', () => {
+      for (const selected of [[], ['ci', 'pr']]) {
+        select(...selected)
+        expect(stepField(LOOK_STATE)).toBeUndefined()
+        expect(list()).toBeNull()
+      }
+    })
+
+    it('shows "None" in an empty field for a shape that wears no state, and a list of "None", ticked, and the five ready states', () => {
+      select('ci')
+      expect([stateField().value, stateField().placeholder, stateField().maxLength]).toEqual(['', NO_STATE, STATE_MAX_LENGTH])
+      expect(offered()).toEqual([[NO_STATE, true], ...READY_STATES.map((word) => [word, false])])
+      expect(hasButton('As drawn')).toBe(false)
+    })
+
+    it('one press on a ready state is one undo step: the step holds it, the field shows it, its row is ticked, and the drawing is not written', () => {
+      select('ci')
+      const drawn = doc().nodes.ci
+      const history = undoSteps()
+      choose('open')
+      expect(looksOf(1)).toEqual([{ node: 'ci', state: 'open' }])
+      expect(undoSteps()).toBe(history + 1)
+      expect(stateField().value).toBe('open')
+      expect(offered()).toEqual([[NO_STATE, false], ...READY_STATES.map((word) => [word, word === 'open'])])
+      expect(line()).toBe('from this step: CI pipeline')
+      expect(doc().nodes.ci).toBe(drawn)
+      // The row "None" takes the state of this step off again.
+      choose(NO_STATE)
+      expect('looks' in openScenario().steps[1]).toBe(false)
+      expect(stateField().value).toBe('')
+    })
+
+    it('a word of ones own is kept on Enter as one undo step and ticks no row; Escape drops what was typed; the emptied field and the typed word None take the state off; "As drawn" does too', () => {
+      select('ci')
+      const history = undoSteps()
+      focus(stateField())
+      type(stateField(), ' In review ')
+      expect(looksOf(1)).toBeUndefined()
+      press('Enter')
+      expect(looksOf(1)).toEqual([{ node: 'ci', state: 'In review' }])
+      expect(undoSteps()).toBe(history + 1)
+      expect(stateField().value).toBe('In review')
+      expect(offered().filter(([, on]) => on)).toEqual([])
+      focus(stateField())
+      type(stateField(), 'Half a wo')
+      press('Escape')
+      expect(stateField().value).toBe('In review')
+      expect(undoSteps()).toBe(history + 1)
+      focus(stateField())
+      type(stateField(), '')
+      press('Enter')
+      expect('looks' in openScenario().steps[1]).toBe(false)
+      choose('built')
+      focus(stateField())
+      type(stateField(), NO_STATE.toUpperCase())
+      press('Enter')
+      expect('looks' in openScenario().steps[1]).toBe(false)
+      expect(stateField().value).toBe('')
+      choose('built')
+      click(button('As drawn'))
+      expect('looks' in openScenario().steps[1]).toBe(false)
+      expect(hasButton('As drawn')).toBe(false)
+    })
+
+    it('says the bound under the field once the field holds as much as a state can be', () => {
+      select('ci')
+      expect(hintOf()).toBeUndefined()
+      focus(stateField())
+      type(stateField(), 'W'.repeat(STATE_MAX_LENGTH))
+      expect(hintOf()).toBe(stateFull(STATE_MAX_LENGTH))
+      press('Enter')
+      expect(looksOf(1)).toEqual([{ node: 'ci', state: 'W'.repeat(STATE_MAX_LENGTH) }])
+    })
+
+    it('offers no row "None" for a shape that would wear a state without this step: one of the drawing, or one of an earlier step', () => {
+      go(() => useDoc.getState().updateNodes(['pr'], { state: 'tested' }))
+      select('pr')
+      expect([stateField().value, stateField().placeholder]).toEqual(['tested', NO_STATE])
+      expect(offered()).toEqual(READY_STATES.map((word) => [word, word === 'tested']))
+      select('ci')
+      choose('closed')
+      go(() => run().seekBeat(2))
+      expect(stateField().value).toBe('closed')
+      expect(offered()).toEqual(READY_STATES.map((word) => [word, word === 'closed']))
+      // The emptied field of the later step shows what the earlier step gives again.
+      choose('open')
+      expect(looksOf(2)).toEqual([{ node: 'ci', state: 'open' }])
+      focus(stateField())
+      type(stateField(), '')
+      press('Enter')
+      expect('looks' in openScenario().steps[2]).toBe(false)
+      expect(stateField().value).toBe('closed')
+    })
+
+    it('a step or a shape that changes while a state is typed drops the state and says so: it reaches no other step and no other shape', () => {
+      select('ci')
+      focus(stateField())
+      type(stateField(), 'Half a state')
+      go(() => run().seekBeat(2))
+      expect(toasts()).toEqual([LOOK_NOT_KEPT])
+      expect(stateField().value).toBe('')
+      go(() => useUI.setState({ toasts: [] }))
+      focus(stateField())
+      type(stateField(), 'Half a state')
+      select('pr')
+      expect(toasts()).toEqual([LOOK_NOT_KEPT])
+      expect(stateField().value).toBe('')
+      expect(openScenario().steps.some((step) => step.looks)).toBe(false)
+    })
+
+    it('follows at once a state that arrives from outside the tab, and an undo', () => {
+      select('ci')
+      go(() => setLook('ci', { state: 'tested' }))
+      expect(stateField().value).toBe('tested')
+      go(() => useDoc.getState().undo())
+      expect(stateField().value).toBe('')
+    })
   })
 
   it('names the shapes of this step first and then those that an earlier step dressed, six names in all and then how many more', () => {

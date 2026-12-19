@@ -8,7 +8,7 @@ in Triggers.
 **How the shapes go together.** A customer need or a production issue becomes a task item on a task board. The change is a pull request to a repository: it
 passes code review and waits in the merge queue. An artifact is what ships. Source control keeps the repositories.
 
-- Pack `work-and-code`: 14 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`). `--group` lists a whole category, from
+- Pack `work-and-code`: 16 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`). `--group` lists a whole category, from
   every pack.
 - In the simple UI: the button "Shape…", under Work and code.
 - In the advanced UI: the Library, under Work and code.
@@ -52,6 +52,10 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
 - **Task board** (`task-board`): The shared list of tasks that a team or a swarm claims from.
   - Outline: box. Also found by: kanban backlog.
 - **GitHub Issues** (`github-issues`): Tasks and bugs tracked in GitHub Issues.
+  - Outline: box.
+- **Jira** (`jira`): Tickets a team keeps in Jira.
+  - Outline: box.
+- **Linear** (`linear`): Tickets a team keeps in Linear.
   - Outline: box.
 - **Merge queue** (`merge-queue`): Finished changes waiting their turn to land, each tested on top of those ahead.
   - Outline: pipe. Ends as passed or failed when a diagram runs. Also found by: train.

@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import { AS_NOTE } from '../../model/explanationRead'
-import { firstLineOf, HEADING_SCALE, noteDocRows, PAGE_FLOOR, pageIsThin } from './noteDocRows'
+import { HEADING_SCALES } from '../../model/noteDoc'
+import { firstLineOf, noteDocRows, PAGE_FLOOR, pageIsThin } from './noteDocRows'
 
 const rowsOf = (text: string) => noteDocRows(blocksOfMarks(text, [], AS_NOTE).blocks)
 
 describe('the rows of a note that is a document', () => {
   it('are a row a block: a heading larger and bold, a paragraph and a list at the size of the note, none with its marks', () => {
     expect(rowsOf('# Plan\n\nShip the **first** cut *today*.\n\n- one\n- two')).toEqual([
-      { text: 'Plan', scale: HEADING_SCALE, bold: true },
+      { text: 'Plan', scale: HEADING_SCALES[0], bold: true },
       { text: 'Ship the first cut today.', scale: 1, bold: false },
       { text: '• one\n• two', scale: 1, bold: false },
     ])
+  })
+
+  it('set a heading in one of three sizes by its hashes, each bold, and a deeper one as the third', () => {
+    const typed = [1, 2, 3, 4, 6].map((count) => `${'#'.repeat(count)} Part`).join('\n\n')
+    expect(rowsOf(typed)).toEqual([1.6, 1.3, 1.15, 1.15, 1.15].map((scale) => ({ text: 'Part', scale, bold: true })))
   })
 
   it('number the items of a numbered list from one', () => {

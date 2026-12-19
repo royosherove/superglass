@@ -6,7 +6,7 @@ import type { Decision } from '../../../model/decisions'
 import { explanationOf } from '../../../model/explanation'
 import { kindName } from '../../../model/shapeWords'
 import type { DiagramContent, EdgeItem, ID, Layer, NodeItem } from '../../../model/types'
-import { nameOf } from '../../../model/unwrap'
+import { nameByWords } from '../../../model/nameByWords'
 import { shapeRunNotes } from '../../factoryText'
 import { pictureOf } from '../pictures'
 import type { InsideDiagram, Telling } from '../telling'
@@ -72,7 +72,7 @@ function shapeSays(telling: Telling, { diagram, content, level }: DiagramTold, n
 
 /** A shape with something to say, under its own heading (its name, and its state where it has one) with its kind's plain name. */
 function shapeBlock(told: DiagramTold, node: NodeItem, says: DocBlock[]): DocBlock {
-  const name = nameOf(node)
+  const name = nameByWords(node)
   const kind = kindName(node)
   const head: DocBlock[] = [{ block: 'heading', level: under(told.level), words: shapeListed(node) }]
   if (kind.toLowerCase() !== name.toLowerCase()) head.push({ block: 'words', words: `Kind: ${kind}.` })

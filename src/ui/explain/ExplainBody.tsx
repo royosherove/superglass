@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ClipboardEvent as ReactClipboardEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { pickImageFiles } from '../../commands/images'
 import { explainedSelection } from '../../model/explanation'
 import { blocksOfMarks, marksOfBlocks, pictureMark, picturesOfBlocks, readsBack } from '../../model/explanationMarks'
@@ -7,18 +7,19 @@ import { EXPLAIN_LIMITS, PICTURES_AT_MOST } from '../../model/explanationRead'
 import { newId } from '../../model/ids'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { Button, Dialog, isImeKey, Switch, TextArea, Toolbar, useModEnter } from '../kit'
+import { Button, Dialog, Switch, useModEnter } from '../kit'
 import { audienceSizes } from '../whatIs/sizes'
 // The look wears the card's own face.
 import '../whatIs/whatIs.css'
 import { CardWords } from './CardWords'
 import { useCut } from './cut'
 import type { Cut } from './cut'
+import { MarksField } from './MarksField'
+import type { MarksFieldHandle } from './MarksField'
 import { newLinks, showingNow, shownNow, showsTheSame, standingThere } from './meanwhile'
 import type { Shown } from './meanwhile'
 import { pastedPictures, pictureFromFile } from './pictures'
-import { addressAhead, linkWaits, ownLine, wrapped } from './tools'
-import type { Wrapped } from './tools'
+import { linkWaits, ownLine } from './tools'
 import {
   ADD_PICTURE,
   AS_THE_ROOM,
@@ -52,10 +53,7 @@ import {
   replacesSentence,
   THERE_NOW,
   THROW_AWAY,
-  TOOLS,
 } from './words'
-
-type Tool = (typeof TOOLS)[number]
 
 /** The stage the look is drawn for where it is asked "as the room sees it": a laptop's, 720 px high, in front of a room. */
 const ROOM_STAGE = 720
@@ -64,34 +62,10 @@ const ROOM_STAGE = 720
 const WHOLE: Cut = { box: () => {}, cut: false }
 
 /**
- * Lays words in the place of a range of the field as the keyboard would, so that the field's own Ctrl+Z takes
- * them back: a text set through React's state empties the browser's history of the field. False where the
- * browser has no such command: the text is then set as state, and what was typed before it cannot be taken back.
- */
-function typeOver(field: HTMLTextAreaElement, start: number, end: number, words: string): boolean {
-  field.focus()
-  field.setSelectionRange(start, end)
-  // The one command by which a script's edit joins a field's history: `setRangeText` and a set `value` do not.
-  return typeof document.execCommand === 'function' && document.execCommand('insertText', false, words)
-}
-
-/**
- * Tab from the words of a link that waits for its address goes to that address, selected to be typed over. Any
- * other Tab is the page's and leaves the field: the keyboard is never held in it.
- */
-function toAddress(e: ReactKeyboardEvent<HTMLTextAreaElement>): void {
-  if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || isImeKey(e.nativeEvent)) return
-  const field = e.currentTarget
-  const address = addressAhead(field.value, field.selectionStart, field.selectionEnd)
-  if (!address) return
-  e.preventDefault()
-  field.setSelectionRange(address.start, address.end)
-}
-
-/**
- * The body of the dialog of "Add an explanation…": ONE plain field that holds the explanation as marks, six
- * buttons that wrap what is selected in it, and beside it the look, drawn after every key by the renderer the
- * card and the side panel use. No element here takes markup: what a web page gives a plain field is words.
+ * The body of the dialog of "Add an explanation…": ONE plain field that holds the explanation as marks under six
+ * buttons that wrap what is selected in it (./MarksField.tsx), and beside it the look, drawn after every key by
+ * the renderer the card and the side panel use. No element here takes markup: what a web page gives a plain
+ * field is words.
  *
  * A PICTURE comes in by the button "Add a picture" or by a paste into the field. Its megabytes never stand in
  * the field: the dialog keeps its pictures in its hand, and the field gets a line that names one by its number.
@@ -134,11 +108,9 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
   /** The look as the room sees the card while someone presents, a caption's sizes; else as it is at the desk. */
   const [forRoom, setForRoom] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
+  const marksField = useRef<MarksFieldHandle>(null)
   const firstOfTwo = useRef<HTMLButtonElement>(null)
   const thereLabel = useId()
-  /** What a button selected in the field, laid once the field holds the new text. */
-  const select = useRef<Wrapped | null>(null)
 
   const selected = opened.shapes + opened.connectors
   const shared = opened.shared
@@ -203,7 +175,7 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
   const leave = (): void => {
     if (asking) {
       setAsking(false)
-      field.current?.focus()
+      marksField.current?.field?.focus()
     } else if (changed) setAsking(true)
     else close()
   }
@@ -219,37 +191,20 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
 
   // The keyboard goes on after what the field begins with: the explanation's own words, then those typed ahead of it.
   useLayoutEffect(() => {
-    const el = field.current
+    const el = marksField.current?.field
     el?.setSelectionRange(el.value.length, el.value.length)
   }, [])
 
-  useLayoutEffect(() => {
-    const next = select.current
-    select.current = null
-    if (!next || !field.current) return
-    field.current.focus()
-    field.current.setSelectionRange(next.start, next.end)
-  }, [marks])
-
-  const press = (tool: Tool): void => {
-    const el = field.current
-    if (!el) return
-    const { selectionStart, selectionEnd } = el
-    const next = wrapped(marks, selectionStart, selectionEnd, tool)
-    select.current = next
-    if (!typeOver(el, selectionStart, selectionEnd, next.laid)) setMarks(next.value)
-  }
   /** Takes a picture into the hand and names it on a line of its own, with what it shows selected to be typed over. */
   const layPicture = (picture: string): void => {
-    const el = field.current
+    const el = marksField.current?.field
     if (!el) return
     // A picture past the bound would not be kept (the reader leaves it out): it gets no line to be named in, and the reader's own sentence says why.
     if (picturesOfBlocks(blocksOfMarks(el.value, hand.current).blocks).length >= EXPLAIN_LIMITS.pictures) return setTrouble(PICTURES_AT_MOST)
     hand.current = [...hand.current, picture]
     setPictures(hand.current)
     const next = ownLine(el.value, el.selectionEnd, pictureMark(PICTURE_SHOWS, hand.current.length), PICTURE_SHOWS)
-    select.current = next
-    if (!typeOver(el, next.at, next.at, next.laid)) setMarks(next.value)
+    marksField.current?.lay(next.at, next.at, next)
   }
   const addPictures = async (files: readonly Blob[]): Promise<void> => {
     setTrouble(null)
@@ -266,15 +221,6 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
     e.preventDefault()
     void addPictures(files)
   }
-  const onFieldKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
-    if (e.key === 'Tab') return toAddress(e)
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || isImeKey(e.nativeEvent)) return
-    const tool = TOOLS.find((one) => one.chord === `Mod+${e.key.toUpperCase()}`)
-    if (!tool) return
-    e.preventDefault()
-    press(tool)
-  }
-
   const footer = asking ? (
     <div className="explain-dialog__ask" role="alert">
       <span>{LOSE_WORDS}</span>
@@ -330,19 +276,11 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
           {twoButtons && <p className="explain-dialog__mind">{othersSentence(showing.others)}</p>}
           {!shared && opened.explained > 0 && <p className="explain-dialog__mind">{replacesSentence(opened)}</p>}
           {!asMarks && <p className="explain-dialog__mind">{NOT_AS_MARKS}</p>}
-          <Toolbar flat className="explain-dialog__tools" aria-label="Marks">
-            {TOOLS.map((tool) => (
-              <Button key={tool.id} size="sm" shortcut={tool.chord} onClick={() => press(tool)}>
-                {tool.label}
-              </Button>
-            ))}
+          <MarksField ref={marksField} className="explain-dialog__field" label={FIELD} rows={7} maxRows={14} value={marks} onChange={setMarks} onPaste={onFieldPaste}>
             <Button size="sm" onClick={() => void pickImageFiles().then(addPictures)}>
               {ADD_PICTURE}
             </Button>
-          </Toolbar>
-          <div className="explain-dialog__field">
-            <TextArea ref={field} data-autofocus aria-label={FIELD} rows={7} maxRows={14} value={marks} onChange={setMarks} onKeyDown={onFieldKey} onPaste={onFieldPaste} spellCheck />
-          </div>
+          </MarksField>
           {added.links > 0 && (
             <p className="explain-dialog__mind" role="status">
               {newLinksLine(added.links, added.hosts)}

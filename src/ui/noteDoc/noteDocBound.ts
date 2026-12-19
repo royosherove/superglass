@@ -6,8 +6,11 @@ export interface Bounded {
   cut: boolean
 }
 
+const HOLDS = `A sticky note holds ${LIMITS.label.toLocaleString('en-US')} characters`
 /** Under the field while it is full and something more was pasted or typed. */
-export const CUT = `A sticky note holds ${LIMITS.label.toLocaleString('en-US')} characters: what came after them was left out.`
+export const CUT = `${HOLDS}: what came after them was left out.`
+/** Under the field after a press of a button whose marks have no room in it: the field is as it was. */
+export const NO_ROOM = `${HOLDS}: a button's marks would go past them, so nothing was added.`
 
 const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 

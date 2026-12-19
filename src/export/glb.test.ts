@@ -825,6 +825,8 @@ describe('a sticky note in the model', () => {
     const doc = createDocument('A note')
     doc.nodes.note = createNode({ id: 'note', layerId: doc.layers[0].id, kind: 'note', label: typed })
     if (labelAs) doc.nodes.note.labelAs = labelAs
+    doc.nodes.desk = createNode({ id: 'desk', layerId: doc.layers[0].id, label: 'Desk', x: 600 })
+    doc.edges.line = createEdge({ id: 'line', source: 'note', target: 'desk' })
     const painted: string[] = []
     const paint: LabelPainter = (spec: LabelSpec) => {
       painted.push(spec.text)
@@ -846,5 +848,10 @@ describe('a sticky note in the model', () => {
 
   it('that is a plain note is painted to the letter, stars and all', () => {
     expect(modelOf().painted).toContain(typed)
+  })
+
+  it('gives its words to the name of a connector that leaves it where it is a small document, and its text as typed where it is plain', () => {
+    expect(modelOf('markdown').names).toContain('Plan Buy fresh milk at the shop - call Ada to Desk')
+    expect(modelOf().names.filter((name) => name.endsWith(' to Desk') && name.includes('**fresh**'))).toHaveLength(1)
   })
 })

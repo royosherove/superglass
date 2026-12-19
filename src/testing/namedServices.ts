@@ -9,6 +9,8 @@ import { NAMED_AGENTS } from './namedAgents.ts'
  */
 export const NAMED_SERVICES: readonly { id: string; name: string; like: string; after?: string }[] = [
   { id: 'github-issues', name: 'GitHub Issues', like: 'task-board' },
+  { id: 'jira', name: 'Jira', like: 'task-board', after: 'github-issues' },
+  { id: 'linear', name: 'Linear', like: 'task-board', after: 'jira' },
   { id: 'notion', name: 'Notion', like: 'spec' },
   { id: 'e2b', name: 'E2B', like: 'sandbox' },
   { id: 'docker-sandboxes', name: 'Docker Sandboxes', like: 'sandbox', after: 'e2b' },
@@ -39,4 +41,4 @@ export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string; frame
  * The named services, the named always-on agents and the shapes of a cloud maker's services that Icon tiles has no file for yet: the app makes the
  * tile of each from its shape's file. A shape leaves this list when its file is drawn.
  */
-export const TILE_NOT_DRAWN_YET: readonly string[] = ['github-issues', 'notion', 'e2b', 'docker-sandboxes', 'ollama', 'octopus-deploy', 'datadog', ...MAKER_SHAPES.map((shape) => shape.id), ...NAMED_AGENTS.map((agent) => agent.id)]
+export const TILE_NOT_DRAWN_YET: readonly string[] = ['github-issues', 'jira', 'linear', 'notion', 'e2b', 'docker-sandboxes', 'ollama', 'octopus-deploy', 'datadog', ...MAKER_SHAPES.map((shape) => shape.id), ...NAMED_AGENTS.map((agent) => agent.id)]

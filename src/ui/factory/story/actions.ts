@@ -15,10 +15,12 @@ import { isHexColor } from '../../../model/colors'
 import { newId } from '../../../model/ids'
 import { connectorIn, shapeIn } from '../../../model/neighbours'
 import { emptyName, lookWritten } from '../../../model/shapeDiffers'
+import { sameName } from '../../../model/shapeFilter'
 import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, StepLight, StepLook, WorkKindId } from '../../../model/types'
 import { cleanText, FACTORY_LIMITS, LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { stateTyped } from '../../inspector/edits'
 import { stopRenamingScenario } from '../shell'
 import { KEEP_PATH_TITLE } from '../shellWords'
 import { nextStepNow } from './nextStepNow'
@@ -1231,17 +1233,34 @@ export function looksAtStep(): { fromThis: NodeRef[]; fromEarlier: NodeRef[] } {
   return { fromThis, fromEarlier }
 }
 
+/** What a shape of the diagram on the stage would wear at the step in hand if that step gave it no look. */
+function wornWithout({ scenario, step }: { scenario: Scenario; step: ScenarioStep }, ref: NodeRef): ReturnType<ReturnType<typeof looksAt>['get']> {
+  const others = looksOf(step).filter((look) => !sameShape(look, ref))
+  return wornBy(
+    scenario.steps.map((one) => (one.id === step.id ? { ...one, looks: others } : one)),
+    ref.diagram ?? null,
+  ).get(ref.node)
+}
+
 /**
- * The name and the fill colour that a shape of the diagram on the stage wears at the step in hand, over the
- * shape of the drawing where it wears none, and whether it wears anything. Undefined where no step of a story
- * is in hand, and for a shape that is not there.
+ * The name, the state and the fill colour that a shape of the diagram on the stage wears at the step in hand,
+ * over the shape of the drawing where it wears none, and whether it wears anything; `stateWithout` is the state
+ * that it would wear without this step. Undefined where no step of a story is in hand, and for a shape that is
+ * not there.
  */
-export function lookAtStep(node: ID): { name: string; fill: string; worn: boolean } | undefined {
+export function lookAtStep(node: ID): { name: string; fill: string; state: string | undefined; stateWithout: string | undefined; worn: boolean } | undefined {
   const here = stepOnStage()
   const shape = shapeIn(useDoc.getState().doc.nodes, node)
   if (!here || !shape) return undefined
-  const worn = wornBy(here.scenario.steps, useDoc.getState().doc.openDiagramId ?? null).get(node)
-  return { name: worn?.label ?? shape.label, fill: worn?.style?.fill ?? shape.style.fill, worn: worn !== undefined }
+  const ref = shapeOnStage(node)
+  const worn = wornBy(here.scenario.steps, ref.diagram ?? null).get(node)
+  return {
+    name: worn?.label ?? shape.label,
+    fill: worn?.style?.fill ?? shape.style.fill,
+    state: worn?.state ?? shape.state,
+    stateWithout: wornWithout(here, ref)?.state ?? shape.state,
+    worn: worn !== undefined,
+  }
 }
 
 /** How many looks the steps of the document's own scenarios hold. */
@@ -1250,18 +1269,20 @@ function looksInAll(): number {
 }
 
 /** What a person changes of how a shape looks from the step in hand on. */
-export type LookChange = { name: string } | { fill: string } | { asDrawn: true }
+export type LookChange = { name: string } | { state: string } | { fill: string } | { asDrawn: true }
 
 /**
  * How one shape of the diagram on the stage looks from the step in hand on (`ScenarioStep.looks`): a name, a
- * fill colour, or as the drawing has it again. The step then holds one look of that shape at the most, where
+ * state, a fill colour, or as the drawing has it again. The step then holds one look of that shape at the most, where
  * the first one stood or at the end of its list; every other look, and every other step, stays as it is. One
  * undo step; the drawing is not written.
  *
- * A name is kept as a file keeps the name of a shape. A name or a colour that the shape would wear without
- * this step, and an empty name, are not said: a look left saying nothing goes. A state that this step gives
- * the shape stays as it is beside a name or a colour that changes, and alone. As drawn takes the looks of this
- * step off the shape, its state too, and says `asDrawn` where an earlier step still dresses it.
+ * A name is kept as a file keeps the name of a shape, and a state as a drawing keeps one (`stateTyped`: a
+ * longer one is not written). A name, a state or a colour that the shape would wear without this step, an
+ * empty name, and a state typed as nothing or as the word "None", are not said: a look left saying nothing
+ * goes. A state that this step gives the shape stays as it is beside a name or a colour that changes, and
+ * alone. As drawn takes the looks of this step off the shape, its state too, and says `asDrawn` where an
+ * earlier step still dresses it.
  */
 export function setLook(node: ID, change: LookChange): void {
   if (refused('look')) return
@@ -1269,14 +1290,11 @@ export function setLook(node: ID, change: LookChange): void {
   const shape = shapeIn(useDoc.getState().doc.nodes, node)
   if (!here || !shape) return
   const ref = shapeOnStage(node)
-  const { scenario, step } = here
+  const { step } = here
   const held = looksOf(step)
   const others = held.filter((look) => !sameShape(look, ref))
   const mine = wornBy([step], ref.diagram ?? null).get(node)
-  const without = wornBy(
-    scenario.steps.map((one) => (one.id === step.id ? { ...one, looks: others } : one)),
-    ref.diagram ?? null,
-  ).get(node)
+  const without = wornWithout(here, ref)
 
   let look: StepLook | undefined
   if ('asDrawn' in change) {
@@ -1285,9 +1303,13 @@ export function setLook(node: ID, change: LookChange): void {
     const name = 'name' in change ? clip(cleanText(change.name, 'label').trim(), LIMITS.label) : mine?.label
     const fill = 'fill' in change ? change.fill.trim().toLowerCase() : mine?.style?.fill
     if (fill !== undefined && !isHexColor(fill)) return
+    const typed = 'state' in change ? stateTyped(change.state) : undefined
+    if ('state' in change && typed === undefined) return
+    const before = without?.state ?? shape.state
+    const state = typed === undefined ? mine?.state : typed.state !== undefined && before !== undefined && sameName(typed.state, before) ? undefined : typed.state
     const label = name === undefined || emptyName(name) || name === (without?.label ?? shape.label) ? undefined : name
     const style = fill === undefined || fill === (without?.style?.fill ?? shape.style.fill).toLowerCase() ? undefined : { fill }
-    look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(mine?.state === undefined ? {} : { state: mine.state }), ...(style === undefined ? {} : { style }) })
+    look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(style === undefined ? {} : { style }) })
   }
 
   const first = held.findIndex((one) => sameShape(one, ref))
@@ -1309,7 +1331,7 @@ export function setLook(node: ID, change: LookChange): void {
 
 /**
  * Shows the Story tab and puts the cursor in the name that the selected shape wears from the step in hand on,
- * beside its fill colour and "As drawn".
+ * beside its state, its fill colour and "As drawn".
  */
 export function editLook(): void {
   if (refused('look')) return

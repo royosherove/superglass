@@ -4,7 +4,7 @@ import type { ConceptGroup } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
 import type { ArchDocument, DiagramContent, ID, LinkRole, NodeItem } from '../../model/types'
-import { nameOf } from '../../model/unwrap'
+import { nameByWords } from '../../model/nameByWords'
 import { pathPart } from './pathPart'
 import { groupOf, placeOf } from './places'
 import type { Place } from './places'
@@ -90,7 +90,7 @@ function walk(doc: ArchDocument): Diagram[] {
   for (const diagram of diagrams) {
     for (const node of inReadingOrder(diagram.content)) {
       if (resolveNodeFactory(diagram.content, node).role === 'none') continue
-      const shape: Shape = { node, diagram, name: nameOf(node), group: groupOf(node), own: null, home: '' }
+      const shape: Shape = { node, diagram, name: nameByWords(node), group: groupOf(node), own: null, home: '' }
       diagram.shapes.push(shape)
       const id = node.explodesTo
       if (id === undefined || !Object.hasOwn(subs, id)) continue
@@ -134,7 +134,7 @@ function joinsOf(doc: ArchDocument, diagrams: readonly Diagram[], shapes: Readon
   const byId = new Map(diagrams.map((diagram) => [diagram.id, diagram]))
   const joins = new Map<Shape, Join[]>()
   const seen = new Set<string>()
-  const end = (diagram: Diagram, node: ID): Shape | string | undefined => shapes.get(keyOf(diagram.id, node)) ?? (Object.hasOwn(diagram.content.nodes, node) ? nameOf(diagram.content.nodes[node]) : undefined)
+  const end = (diagram: Diagram, node: ID): Shape | string | undefined => shapes.get(keyOf(diagram.id, node)) ?? (Object.hasOwn(diagram.content.nodes, node) ? nameByWords(diagram.content.nodes[node]) : undefined)
   for (const link of graph.links.values()) {
     const diagram = byId.get(link.diagram)
     const from = graph.stations.get(link.from)

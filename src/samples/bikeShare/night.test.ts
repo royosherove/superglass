@@ -3,10 +3,12 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { routeEdge } from '../../geometry/routing'
 import { takesIconMode } from '../../look/fields'
+import { glowOf, HALOS_MOST } from '../../look/glow'
+import { haloReadsAsLight } from '../../look/haloLight'
 import { keptOf, withKept } from '../../look/kept'
 import { monoCovers } from '../../look/mono'
 import { applyLook, lookGround, LOOKS, madeAutomatic, READS } from '../../look/palette'
-import { contrast } from '../../model/colors'
+import { contrast, resolveEdgeColor } from '../../model/colors'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
@@ -40,9 +42,13 @@ function holds(zone: NodeItem, shape: NodeItem): boolean {
 /** A connector as "from > to: its word". */
 const said = (drawing: ArchDocument, edge: EdgeItem): string => `${drawing.nodes[edge.source.nodeId].label} > ${drawing.nodes[edge.target.nodeId].label}: ${edge.label}`
 
+/** The connectors of a drawing that glow. */
+const glowing = (drawing: ArchDocument): EdgeItem[] => lines(drawing).filter((edge) => glowOf(edge.style) > 0)
+
 const JOBS = ['Daily report', 'Back up rentals', 'Van plan']
 const STORES = ['Rentals database', 'Backup store']
 const OUTSIDE = ["Managers' inbox", 'Depot screen']
+const LEAVE = ["Daily report > Managers' inbox: Report", 'Van plan > Depot screen: Plan']
 const TITLE = 'Night jobs, 1 to 4 a.m.'
 const NOTE = 'All three finish before the first riders at 5 a.m.'
 
@@ -73,7 +79,7 @@ describe('a bike share at night', () => {
     const drawing = doc()
     expect(SAMPLES.find((sample) => sample.id === ID)).toMatchObject({
       name: 'A bike share at night',
-      description: 'The jobs a bike share runs at night, in the drawing look Dark, with icons in one colour and a title in the monospace font.',
+      description: 'The jobs a bike share runs at night, in the drawing look Dark, with lines that glow, icons in one colour and a title in the monospace font.',
       category: 'architecture',
       opens: { mode: '2d' },
     })
@@ -150,6 +156,25 @@ describe.each(THEMES)('a bike share at night, in the %s theme', (theme) => {
     expect(coloured).toHaveLength(1)
     for (const ground of [drawn.settings.background, ...LOOKS.map(lookGround)]) expect(contrast(coloured[0], ground), ground).toBeGreaterThanOrEqual(READS.line)
     expect(lines(doc(theme)).map((edge) => edge.style.color)).toEqual(lines(drawn).map((edge) => edge.style.color))
+  })
+
+  it('lets the two lines that leave the systems glow, each as strongly as the other, and nothing else of the drawing: two halos, under the most that a drawing wears', () => {
+    for (const drawing of [doc(theme), nightJobsAsDrawn(theme)]) {
+      const lit = glowing(drawing)
+      expect(lit.map((edge) => said(drawing, edge))).toEqual(LEAVE)
+      expect(new Set(lit.map((edge) => glowOf(edge.style))).size).toBe(1)
+      const others = [...lines(drawing).filter((edge) => !lit.includes(edge)), ...shapes(drawing)]
+      expect(others.filter((thing) => 'glow' in thing.style)).toEqual([])
+      expect(lit.length).toBeLessThanOrEqual(HALOS_MOST)
+    }
+  })
+
+  it('gives those two lines a halo that reads as light on the light canvas and on the canvas of every look', () => {
+    const drawn = nightJobsAsDrawn(theme)
+    const lit = glowing(drawn)
+    expect(lit.map((edge) => said(drawn, edge))).toEqual(LEAVE)
+    for (const ground of [drawn.settings.background, ...LOOKS.map(lookGround)])
+      for (const edge of lit) expect(haloReadsAsLight(resolveEdgeColor(edge, ground), ground), `${said(drawn, edge)} on ${ground}`).toBe(true)
   })
 
   it('sets one title in the monospace font, above every other shape and every line, and joined to nothing', () => {

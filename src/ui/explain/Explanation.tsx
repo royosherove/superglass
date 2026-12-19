@@ -3,8 +3,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { neighbours, wordsOfRuns } from '../../model/explanation'
 import { linkOf, linkWords, readExplanation } from '../../model/explanationRead'
 import type { ReadAs } from '../../model/explanationRead'
+import { headingSize } from '../../model/noteDoc'
 import { measureOf } from '../../model/pictureMeasure'
-import type { ExplanationBlock, ExplanationRun } from '../../model/types'
+import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../model/types'
 import { Tooltip } from '../kit'
 import { largeOf, showLarge } from './shownLarge'
 import { PICTURE_MISSING, SHOW_LARGER, showLarger } from './words'
@@ -40,7 +41,7 @@ export function Explanation({ blocks, live, as }: ExplanationProps) {
   return (
     <div className="explain">
       {read.map((block, i) => (
-        <Block key={i} block={block} live={live} showLarge={(src) => showLarge(pictures, pictures.findIndex((one) => one.src === src))} />
+        <Block key={i} block={block} live={live} sized={as?.levels === true} showLarge={(src) => showLarge(pictures, pictures.findIndex((one) => one.src === src))} />
       ))}
     </div>
   )
@@ -49,11 +50,16 @@ export function Explanation({ blocks, live, as }: ExplanationProps) {
 interface BlockProps {
   block: ExplanationBlock
   live: boolean
+  /** True where a heading is set in a size by its level (a note); false where every heading is one heading. */
+  sized: boolean
   /** Shows the explanation's picture of this `src` large. */
   showLarge: (src: string) => void
 }
 
-function Block({ block, live, showLarge }: BlockProps) {
+/** The classes of a heading: the one of every heading and, where headings are sized, the one of its size. */
+const headingClass = (level: HeadingDepth | undefined, sized: boolean): string => (sized ? `explain__heading explain__heading--${headingSize(level)}` : 'explain__heading')
+
+function Block({ block, live, sized, showLarge }: BlockProps) {
   if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} live={live} showLarge={showLarge} />
   if (block.block === 'list') {
     const List = block.ordered ? 'ol' : 'ul'
@@ -68,7 +74,7 @@ function Block({ block, live, showLarge }: BlockProps) {
     )
   }
   return (
-    <p className={block.block === 'heading' ? 'explain__heading' : undefined} dir="auto">
+    <p className={block.block === 'heading' ? headingClass(block.level, sized) : undefined} dir="auto">
       <Runs runs={block.runs} live={live} />
     </p>
   )

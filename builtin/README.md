@@ -88,7 +88,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   factory.
 - [Triggers](triggers/README.md) (`triggers`, 18 shapes): What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an
   alarm, a manual run.
-- [Work and code](work-and-code/README.md) (`work-and-code`, 14 shapes): The work a software factory takes in and the code it changes: issues, tasks, pull
+- [Work and code](work-and-code/README.md) (`work-and-code`, 16 shapes): The work a software factory takes in and the code it changes: issues, tasks, pull
   requests, reviews, repos, artifacts.
 - [Workflows](workflows/README.md) (`workflows`, 6 shapes): Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow
   that holds them.

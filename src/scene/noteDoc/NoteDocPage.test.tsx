@@ -5,6 +5,7 @@ import { Quaternion, Vector3 } from 'three'
 import type { Mesh, Object3D } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createNode } from '../../model/defaults'
+import { HEADING_SCALES } from '../../model/noteDoc'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { labelFont } from '../fonts'
@@ -12,7 +13,7 @@ import { faceLabelBox } from '../nodes/labelLayout'
 import { followLabelView } from '../nodes/labelView'
 import { closeStage, frame, look, mount, node, openStage, shape, state } from '../nodes/ringStage.testkit'
 import { DOTS } from './noteDocCut'
-import { BLOCK_GAP, HEADING_SCALE, PAGE_FLOOR } from './noteDocRows'
+import { BLOCK_GAP, PAGE_FLOOR } from './noteDocRows'
 
 /** How often the reader of marks was asked. */
 const reader = vi.hoisted(() => ({ asked: 0 }))
@@ -49,6 +50,8 @@ vi.mock('@react-three/drei', async () => {
   return { ...drei, Text }
 })
 
+/** The first of the three sizes of a heading: that of one hash. */
+const HEADING_SCALE = HEADING_SCALES[0]
 const MARKED = '# Plan\n\nShip the **first** cut.\n\n- one\n- two'
 /** A document of forty short paragraphs: far more than a stock note holds. */
 const PARAGRAPHS = Array.from({ length: 40 }, (_, index) => `Part ${index} said.`)
@@ -128,6 +131,16 @@ describe('a sticky note on the stage', () => {
     for (const one of drawn) expect(one).toMatchObject({ anchorX: 'left', anchorY: 'top', maxWidth: room.maxWidth })
     expect(drawn[0].x).toBeCloseTo(-room.maxWidth / 2)
     expect(drawn[0].z).toBeCloseTo(-room.maxHeight / 2)
+  })
+
+  it('draws a heading of two hashes smaller than one of one hash, one of three smaller still, and a deeper one as the third, each bold', () => {
+    const made = note('doc', '## Two\n\n### Three\n\n##### Five', true)
+    mount(['doc'])
+    const drawn = texts('doc')
+    expect(drawn.map((one) => one.text)).toEqual(['Two', 'Three', 'Five'])
+    const size = made.style.fontSize
+    expect(drawn.map((one) => one.fontSize)).toEqual([size * 1.3, size * 1.15, size * 1.15])
+    expect(new Set(drawn.map((one) => one.font))).toEqual(new Set([labelFont(true, made.style.italic)]))
   })
 
   it('stacks the blocks by what each drawn text says of its size', () => {

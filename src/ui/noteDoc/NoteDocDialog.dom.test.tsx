@@ -3,14 +3,17 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { styleCommands } from '../../commands/defs/style'
+import { installHotkeys, registerCommands } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { LOOK_EMPTY } from '../explain/words'
-import { CUT } from './noteDocBound'
+import { LINK_HELP, LOOK_EMPTY, TOOLS } from '../explain/words'
+import { ariaKeyShortcut } from '../kit'
+import { CUT, NO_ROOM } from './noteDocBound'
 import { NOTE_DOC } from './noteDocCommands'
 import { NoteDocDialog } from './NoteDocDialog'
 import { linksGoTo, LOOK, TITLE } from './noteDocWords'
@@ -285,5 +288,136 @@ describe('the dialog of a sticky note', () => {
     expect(look().querySelectorAll('img, script, a, iframe')).toHaveLength(0)
     act(() => button('Done').click())
     expect(label()).toBe(hostile)
+  })
+})
+
+describe('the six buttons over the field of a sticky note', () => {
+  const tools = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('[role="toolbar"][aria-label="Marks"] button')]
+  const selectedWords = () => field().value.slice(field().selectionStart, field().selectionEnd)
+  /** A text in the field with some of its words selected, as a person selects them. */
+  async function selectedIn(text: string, chosen: string): Promise<void> {
+    await open()
+    type(text)
+    const at = text.indexOf(chosen)
+    field().setSelectionRange(at, at + chosen.length)
+  }
+
+  it('are the six of an explanation, in its order, each with its chord, and no other button', async () => {
+    await open()
+    expect(tools()).toHaveLength(TOOLS.length)
+    TOOLS.forEach((tool, i) => {
+      expect(tools()[i].textContent).toMatch(new RegExp(`^${tool.label}`))
+      expect(tools()[i].getAttribute('aria-keyshortcuts')).toBe(tool.chord ? ariaKeyShortcut(tool.chord) : null)
+    })
+  })
+
+  it('wraps what is selected in the marks of the button and leaves the words selected: the look shows them strong', async () => {
+    await selectedIn('one two three', 'two')
+    act(() => button('Strong').click())
+    expect(field().value).toBe('one **two** three')
+    expect(document.activeElement).toBe(field())
+    expect(selectedWords()).toBe('two')
+    expect(look().querySelector('strong')!.textContent).toBe('two')
+  })
+
+  it('with nothing selected lays the marks round words to type over, selected between them', async () => {
+    await selectedIn('one ', '')
+    field().setSelectionRange(4, 4)
+    act(() => button('Code').click())
+    expect(field().value).toBe('one `code`')
+    expect(selectedWords()).toBe('code')
+  })
+
+  it('makes each selected line an item of a list, and a heading begins on a line of its own', async () => {
+    await selectedIn('milk\nbread', 'milk\nbread')
+    act(() => button('List').click())
+    expect(field().value).toBe('- milk\n- bread')
+    expect([...look().querySelectorAll('li')].map((item) => item.textContent)).toEqual(['milk', 'bread'])
+    type('one two')
+    field().setSelectionRange(4, 7)
+    act(() => button('Heading').click())
+    expect(field().value).toBe('one \n# two')
+  })
+
+  it.each([
+    ['Ctrl+B', { key: 'b', ctrlKey: true }, 'one **two** three'],
+    ['Cmd+I', { key: 'i', metaKey: true }, 'one *two* three'],
+  ])('%s in the field presses its button', async (_chord, init, kept) => {
+    await selectedIn('one two three', 'two')
+    key(field(), init)
+    expect(field().value).toBe(kept)
+    expect(selectedWords()).toBe('two')
+  })
+
+  it('lays a press as the keyboard would, so that the undo of the field takes it back', async () => {
+    // What a browser does for this command: the words in the place of the selection, and the event of a key.
+    const typedByTheBrowser = vi.fn((_command: string, _ui: boolean, words: string) => {
+      const el = document.activeElement as HTMLTextAreaElement
+      el.setRangeText(words, el.selectionStart, el.selectionEnd, 'end')
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      return true
+    })
+    Object.assign(document, { execCommand: typedByTheBrowser })
+    try {
+      await selectedIn('one two three', 'two')
+      act(() => button('Emphasis').click())
+      expect(typedByTheBrowser.mock.calls).toEqual([['insertText', false, '*two*']])
+      expect(field().value).toBe('one *two* three')
+      expect(selectedWords()).toBe('two')
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+
+  it('refuses a press that would go past what a label holds: nothing is laid, the dialog says so, and the keyboard is in the field', async () => {
+    const full = `${'n'.repeat(LIMITS.label - 7)} two`
+    await selectedIn(full, 'two')
+    act(() => button('Strong').click())
+    expect(field().value).toBe(full)
+    expect(sentences()).toEqual([NO_ROOM])
+    expect(document.activeElement).toBe(field())
+    expect(selectedWords()).toBe('two')
+    // One character fewer, and the same press has its room: the sentence goes with the next change of the field.
+    const fits = full.slice(1)
+    type(fits)
+    expect(sentences()).toEqual([])
+    field().setSelectionRange(fits.length - 3, fits.length)
+    act(() => button('Strong').click())
+    expect(field().value).toHaveLength(LIMITS.label)
+    expect(field().value.endsWith(' **two**')).toBe(true)
+    expect(sentences()).toEqual([])
+  })
+
+  it('goes by Tab from the words of a link to its address, and says so while a link waits for one', async () => {
+    await selectedIn('read the rota', '')
+    expect(said()).not.toContain(LINK_HELP)
+    field().setSelectionRange(13, 13)
+    act(() => button('Link').click())
+    expect(field().value).toBe('read the rota[words of the link](https://)')
+    expect(said()).toContain(LINK_HELP)
+    key(field(), { key: 'Tab' })
+    expect(selectedWords()).toBe('https://')
+  })
+
+  describe('with the keys of the app listening', () => {
+    let uninstall: () => void
+    const bold = () => useDoc.getState().doc.nodes.note.style.bold === true
+    beforeEach(() => {
+      registerCommands(styleCommands())
+      uninstall = installHotkeys(window)
+    })
+    afterEach(() => uninstall())
+
+    it('never makes the note itself bold: Mod+B is the field’s, and beside the field it does nothing', async () => {
+      await selectedIn('one two three', 'two')
+      key(field(), { key: 'b', ctrlKey: true })
+      expect(field().value).toBe('one **two** three')
+      key(button('Done'), { key: 'b', ctrlKey: true })
+      expect(bold()).toBe(false)
+      // The same key with no dialog open is the shape's own: the note is selected still.
+      act(() => button('Done').click())
+      key(document.body, { key: 'b', ctrlKey: true })
+      expect(bold()).toBe(true)
+    })
   })
 })

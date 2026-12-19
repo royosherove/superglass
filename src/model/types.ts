@@ -572,14 +572,18 @@ export interface ExplanationRun {
   link?: string
 }
 
+/** The level of a heading under the first: the number of hashes it is typed with. The first is said by no level. */
+export type HeadingDepth = 2 | 3 | 4 | 5 | 6
+
 /**
  * One block of an explanation: a paragraph, a heading, a list of items, or a picture. Data, never markup. A
  * picture is embedded (`pictureOf` of model/explanationRead.ts) and says what it shows; one with no `src` is a
- * picture that is not there, kept in its place.
+ * picture that is not there, kept in its place. A heading says its `level` only in the blocks of a sticky note
+ * (model/noteDocBlocks.ts): an explanation's heading has none, in a file and on the page.
  */
 export type ExplanationBlock =
   | { block: 'text'; runs: ExplanationRun[] }
-  | { block: 'heading'; runs: ExplanationRun[] }
+  | { block: 'heading'; runs: ExplanationRun[]; level?: HeadingDepth }
   | { block: 'list'; ordered: boolean; items: ExplanationRun[][] }
   | { block: 'picture'; src?: string; alt: string }
 

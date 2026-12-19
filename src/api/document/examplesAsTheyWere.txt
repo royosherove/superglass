@@ -20,8 +20,8 @@ workflow-3d/markdown 6628 6f6b95393b1995aa
 workflow-3d/html 10414 5b59d1c316ebae70
 dev-workflow/markdown 6537 0a2dc263ccd9c086
 dev-workflow/html 10221 963e73ca469b488e
-factory-pack/markdown 26345 8790a2b743a0aa0a
-factory-pack/html 30321 8d71678cbb24c76a
+factory-pack/markdown 26453 dad4b7df8bc4aaf9
+factory-pack/html 30441 dea09c3b2ba19d50
 ai-software-factory/markdown 13957 adfd4a5c88de6f29
 ai-software-factory/html 18707 34357c253dd9b15b
 abstract-one-station/markdown 6485 7f645a9386c680f1

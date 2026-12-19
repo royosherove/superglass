@@ -136,7 +136,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['human-in-the-loop', { takes: min(5), outcomes: { approved: 0.85, changed: 0.1, rejected: 0.05 }, catches: 0.7 }],
   ['approval-gate', { by: 'person', workers: 1, hours: 'office', takes: min(10), varies: 1, outcomes: { approved: 0.9, rejected: 0.1 }, catches: 0.7 }],
   ['inbox', WAITING, { call: 'approval' }],
-  ['work-queue task-board github-issues queue c4-queue', WAITING],
+  ['work-queue task-board github-issues jira linear queue c4-queue', WAITING],
   ['trigger chat-message api-call manual-run', { makes: 'request' }],
   ['new-ticket agent-handoff', { makes: 'task' }],
   ['pr-event', { makes: 'pull-request' }],
