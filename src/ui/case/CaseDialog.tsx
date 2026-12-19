@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { dayWords } from '../../api/document/words'
 import { openScenario } from '../../factory'
 import { CASE_TITLE } from '../../factory/case'
 import { DEFAULT_FACTORY_DOC, factoryOf } from '../../model/factory'
@@ -19,7 +18,7 @@ import type { Ran } from './make'
 import { copyPage, savePage } from './save'
 import { FIELD_KINDS, todayTyped, typedOf } from './typed'
 import type { Typed } from './typed'
-import { COPY_TEXT, DIALOG_ABOUT, DONE, KEPT_LABEL, KEPT_LINE, KEPT_NONE, KEYS_LINE, NOT_KEPT, notTakenSays, PAGE_LABEL, SAVE_PDF, SCENARIO_LABEL, TODAY_HEAD, WORKING } from './words'
+import { COPY_TEXT, DIALOG_ABOUT, DONE, KEPT_LABEL, KEPT_LINE, keptChoices, KEYS_LINE, NOT_KEPT, notTakenSays, PAGE_LABEL, SAVE_PDF, SCENARIO_LABEL, TODAY_HEAD, WORKING } from './words'
 
 const close = (): void => useUI.getState().openDialog(null)
 
@@ -187,7 +186,7 @@ function CaseForm() {
           <Field label={KEPT_LABEL} hint={KEPT_LINE} stack>
             <Select
               value={typed.kept}
-              options={[{ value: '', label: KEPT_NONE }, ...kept.map((run) => ({ value: run.id, label: run.name, description: `kept on ${dayWords(run.keptAt)}` }))]}
+              options={keptChoices(kept)}
               onChange={set('kept')}
             />
           </Field>

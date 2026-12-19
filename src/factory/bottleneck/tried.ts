@@ -167,9 +167,10 @@ export function triedRows(scenario: Scenario, trail: readonly TriedRun[], kept: 
     held.rows.set(key, row)
     held.last = index
   })
-  // What a row of the trail says of its run: its numbers, where its bottleneck was, and the one shape it changed.
-  const numbers = (row: TriedRun | undefined): Pick<Tried, 'totals' | 'constraint' | 'at'> => ({
+  // What a row of the trail says of its run: its numbers, what it outgrew, where its bottleneck was, and the one shape it changed.
+  const numbers = (row: TriedRun | undefined): Pick<Tried, 'totals' | 'outgrew' | 'constraint' | 'at'> => ({
     totals: row ? row.summary.totals : null,
+    ...(row?.summary.outgrew === undefined ? {} : { outgrew: row.summary.outgrew }),
     constraint: row ? row.constraint : null,
     ...(row?.at === undefined ? {} : { at: row.at }),
   })

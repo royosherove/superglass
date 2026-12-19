@@ -40,7 +40,10 @@ async function workedInSlices(wanted: RunWanted, place: Place): Promise<RunWorke
     // After the last slice too: the record is read in one piece, and whatever else waits is answered before that.
     await place.worked.giveWay()
   }
-  return asWanted(wanted, simulation.run)
+  const worked = asWanted(wanted, simulation.run)
+  // What the asker reads of a run that it has worked out again in less detail is not counted: that run has the working time that the runs before it left.
+  if (wanted.down !== undefined && 'outgrown' in wanted.down && !('spans' in worked)) place.worked.resume()
+  return worked
 }
 
 /**

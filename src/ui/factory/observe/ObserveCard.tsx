@@ -5,6 +5,7 @@ import type { RunState } from '../../../factory'
 import { LOOKS } from '../../../factory/observe'
 import { workKind } from '../../../model/factory'
 import { IconButton, Kbd } from '../../kit'
+import { besideOnStage } from '../besideOnStage'
 import { runOr, useShellCommand } from '../useShellCommand'
 import { allWork, stepWork } from './actions'
 import { aheadInLine, cardForAll, cardForWork, comparedName, longestLineNow, waitCauseAt } from './card'
@@ -42,8 +43,10 @@ function cardNow(
 ): { model: CardModel; color: string | null; says: string | null } | null {
   const read = reading()
   if (!read) return null
-  // The run this one is compared with, by the name the tab gives it: both cards say what it was, whole.
-  const compared: ComparedRun | null = comparing ? { name: comparedName(comparing, lastChange?.before ?? null, SET_ASIDE), totals: comparing.summary.totals } : null
+  // The run this one is compared with, by the name the tab gives it: both cards say what it was, whole. Not
+  // beside a run that ended too big, whichever of the two it is.
+  const beside = besideOnStage(read.run, comparing, comparing ? comparedName(comparing, lastChange?.before ?? null, SET_ASIDE) : null).compared
+  const compared: ComparedRun | null = beside === null ? null : { name: beside.name, totals: beside.totals }
   const caseId = caseInHand()
   // What the card says of a piece of work is the engine's account of it; its strip is its main line, as the dock draws it.
   const work = caseId === null ? undefined : read.reader.cases().find((one) => one.case === caseId)

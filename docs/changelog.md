@@ -97,10 +97,13 @@
   in an answer of the API, the command line and the tools each says "not checked", the answer says why once
   (`notChecked`, "Not checked: ..."), and `superglass run` exits with 4. Its headline, in the strip, in a picture and in the first line of its text, says the stop
   ("Stopped on day 1, too big to work out whole"). The cards of Simulate and of the Bottleneck view show no
-  "was" and no arrow beside such a run, kept or worked out, and say why; a kept run that ended so stays in
-  "Compared with", with how it stopped after its name. The business case takes no figure of today from it.
-  Beside such a run no compared run, no what-if and no trial is worked out, and a request for a run holds
-  its own record and one more at a time. A run that was kept before the file said `outgrew` is compared as its figures stand. `superglass
+  "was" and no arrow beside such a run, kept or worked out, and say why; so do the rows of what was tried in
+  the panel of the Bottleneck view and the compared totals of the Observe view, and the table of shapes in
+  Simulate, the plates of the Bottleneck view and the Observe card say nothing of the other run. The Observe
+  view says "Not checked: ..." once in place of a count of expectations met. A kept run that ended so stays in "Compared
+  with" and in the chooser of the business case, with how it stopped after its name. The business case takes
+  no figure of today from it. Beside such a run no compared run, no what-if and no trial is worked out, and a
+  request for a run or for an exported text holds its own record and one more at a time. A run that was kept before the file said `outgrew` is compared as its figures stand. `superglass
   run` names `--part load` in the first line of a drawing that says nothing of how work runs.
 - A run that ended as too big, whatever limit it stopped at, is set beside no other run and is no trial, in
   every answer of the API, the command line and the tools: in place of its figures the answer says "Not

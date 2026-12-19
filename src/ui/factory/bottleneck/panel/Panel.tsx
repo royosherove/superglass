@@ -37,7 +37,7 @@ import {
   takeBack,
   tryPlay,
   useSession,
-  wasRow,
+  wasBeside,
 } from '../session'
 import { asideFor, useBottleneck } from '../store'
 import { linesNow } from './lines'
@@ -384,7 +384,7 @@ function HeadingView({ heading, scenario, staged }: { heading: Heading; scenario
  */
 function whereNow(): string | null {
   const ctx = context()
-  const was = wasRow()
+  const was = wasBeside()
   if (!ctx || !was || was.constraint === null) return null
   try {
     return sayAfter(ctx.constraint, was.constraint, ctx.run.totals, was.summary.totals, ctx.graph, linesNow(ctx))

@@ -47,7 +47,7 @@ vi.mock('../session', async (original) => {
     context: vi.fn(() => null),
     plays: vi.fn(() => []),
     handNow: vi.fn(() => ({ of: 1, play: null, offer: null, tried: null })),
-    wasRow: vi.fn(() => null),
+    wasBeside: vi.fn(() => null),
     cannotKeep: vi.fn((): string | undefined => actual.NO_WHAT_IF_SHOWN),
     tryPlay: vi.fn(() => true),
     prove: vi.fn(async () => true),
@@ -131,7 +131,7 @@ beforeEach(() => {
   vi.mocked(session.context).mockReturnValue(null)
   vi.mocked(session.plays).mockReturnValue([])
   vi.mocked(session.handNow).mockReturnValue({ of: 1, play: null, offer: null, tried: null })
-  vi.mocked(session.wasRow).mockReturnValue(null)
+  vi.mocked(session.wasBeside).mockReturnValue(null)
   vi.mocked(session.cannotKeep).mockReturnValue(session.NO_WHAT_IF_SHOWN)
   vi.mocked(baselineReader).mockReturnValue(null)
   vi.mocked(sayAfter).mockReset().mockReturnValue('')
@@ -394,7 +394,7 @@ describe('the tab "Bottleneck"', () => {
     const other = lineAtReviewer()
     const whatIf: WhatIf = { id: 'w2', name: 'Two agents at once', play: 'startLess', changes: [TWO_AT_ONCE] }
     const was = { whatIf: null, name: 'No what-if', ground: '', summary: { totals: other.run.totals } as never, constraint: AT_REVIEWER }
-    vi.mocked(session.wasRow).mockReturnValue(was)
+    vi.mocked(session.wasBeside).mockReturnValue(was)
     vi.mocked(sayAfter).mockReturnValue('Less gets done: 97, was 108. The line moved to Coding agents: 546 in line, was 185.')
     reads({ ...ctx, scenario: { ...ctx.scenario, whatIfs: [whatIf] }, whatIf }, [fits(START)], { of: 5, play: null })
     // Both records are held, whole: the run on the stage and the one it is compared with, each with its reader.

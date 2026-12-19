@@ -666,6 +666,15 @@ describe('the run (3.5 a)', () => {
       unmet: [`Not met: An agent costs next to nothing. Cost at Coding agent was ${formatMoney(run.checks?.[0].value ?? 0)}, over $0.10.`, 'Not met: Lead time could not be measured in this run.'],
     })
   })
+
+  it('judges no expectation of a run that ended too big: it says once why, and no count', () => {
+    const { doc } = line()
+    const graph = readFactory(doc)
+    const expects = scenario({ expects: [{ measure: 'failed', is: 'under', value: 5 }, { measure: 'leadTime', is: 'under', value: 3600 }] })
+    const run = simulate(graph, expects, { limits: { items: 1 } })
+    expect(run.stopped).toBe('tooBig')
+    expect(expectations(run, graph)).toEqual({ notChecked: 'Not checked: this run stopped at its limit of 400,000 pieces of work and calls.' })
+  })
 })
 
 describe('a selected shape (3.5 c)', () => {

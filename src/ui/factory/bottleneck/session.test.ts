@@ -694,6 +694,22 @@ describe('the keep, "Take back", writing the what-if into the drawing (T5.6, T5.
     again(constraint, [trailRow(null, was), trailRow(onStage()!.id, done, constraint)])
   }
 
+  it('sets nothing beside a what-if on the stage where its run or the run with no what-if ended too big', () => {
+    stage()
+    tried(40, 20)
+    expect(wasNow()?.totals.done).toBe(20)
+    const whole = useRun.getState().run!
+    const { tried: trail } = useRun.getState()
+    useRun.setState({ tried: trail.map((row) => (row.whatIf === null ? { ...row, summary: { ...row.summary, outgrew: 'alive' as const } } : row)) })
+    expect(wasNow()).toBeNull()
+    expect(gainNow()).toBeNull()
+    useRun.setState({ tried: trail, run: { ...whole, stopped: 'tooBig', outgrew: 'alive' } })
+    expect(wasNow()).toBeNull()
+    expect(gainNow()).toBeNull()
+    useRun.setState({ run: whole })
+    expect(wasNow()?.totals.done).toBe(20)
+  })
+
   it('is offered only for something tried that gained, by the one rule', () => {
     stage()
     expect(cannotKeep()).toBe(NO_WHAT_IF_SHOWN)

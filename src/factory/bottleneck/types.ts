@@ -1,4 +1,4 @@
-import type { ArchDocument, EdgeRef, FactoryRun, ID, NodeRef, RunTotals, Scenario, ScenarioChange, ScenarioCheck, StationId, WhatIf } from '../../model/types'
+import type { ArchDocument, EdgeRef, FactoryRun, ID, NodeRef, RunOutgrew, RunTotals, Scenario, ScenarioChange, ScenarioCheck, StationId, WhatIf } from '../../model/types'
 import type { FactoryGraph, RunReader } from '../engine'
 import type { RunFinding } from '../findings'
 import type { Verdict } from '../simulate'
@@ -67,6 +67,8 @@ export interface Tried {
   play: string | null
   by: 'agent' | null
   totals: RunTotals | null
+  /** What its run outgrew, where it ended too big: its numbers say how far the working out got and are set beside no other run's. */
+  outgrew?: RunOutgrew
   constraint: Constraint | null
   before: string | null
   trial: boolean

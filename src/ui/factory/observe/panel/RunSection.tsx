@@ -8,6 +8,7 @@ import { hasLoad, isTour } from '../../../../model/factory'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, EmptyState, Field, Segmented, StatusLine, Switch } from '../../../kit'
+import { besideOnStage } from '../../besideOnStage'
 import { ALL_THE_WORK, ONE_PIECE } from '../../shellWords'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { toggleCaptions } from '../actions'
@@ -170,8 +171,10 @@ export function RunSection() {
           ? THE_RUN_BEFORE
           : comparing.name.trim() || comparing.summary.name.trim() || 'another run'
   const column = !comparing ? '' : beside ? (beside.madeUp ? 'Made up' : 'Recorded') : comparing.what === 'asDrawn' ? 'As drawn' : comparing.what === 'kept' ? 'Kept' : before ? 'Before' : earlier ? 'Earlier' : 'The other'
+  // Beside a run that ended too big, whichever of the two it is, no total is set: the block says why.
+  const { apart } = besideOnStage(run, comparing)
   // A record that is being worked out has no totals before it is whole; a kept run always has its own.
-  const totals = comparing && (comparing.what === 'kept' || comparing.run !== null) ? compareLines(run.totals, comparing.summary.totals) : null
+  const totals = comparing && apart === null && (comparing.what === 'kept' || comparing.run !== null) ? compareLines(run.totals, comparing.summary.totals) : null
   // A recorded run's column never says "$0" of money the trace does not carry, and no wait a trace cannot say.
   const lines = totals !== null && beside && comparing ? recordedLines(totals, beside, comparing.summary.totals) : totals
   const onlyTotals = comparing !== null && comparing.what === 'kept' && comparing.run === null && comparing.summary.basis !== graph.basis
@@ -204,17 +207,26 @@ export function RunSection() {
       )}
       {expects && (
         <div className="observe-panel__block" data-testid="observe-expectations">
-          <p className="observe-panel__figures">
-            Expectations: {formatCount(expects.met)} of {formatCount(expects.of)} met
-          </p>
-          {expects.unmet.length > 0 && (
-            <ul className="observe-panel__list">
-              {expects.unmet.map((say, index) => (
-                <li key={index} className="observe-panel__muted">
-                  {say}
-                </li>
-              ))}
-            </ul>
+          {'notChecked' in expects ? (
+            <>
+              <p className="observe-panel__figures">Expectations</p>
+              <p className="observe-panel__muted">{expects.notChecked}</p>
+            </>
+          ) : (
+            <>
+              <p className="observe-panel__figures">
+                Expectations: {formatCount(expects.met)} of {formatCount(expects.of)} met
+              </p>
+              {expects.unmet.length > 0 && (
+                <ul className="observe-panel__list">
+                  {expects.unmet.map((say, index) => (
+                    <li key={index} className="observe-panel__muted">
+                      {say}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
       )}
@@ -243,7 +255,11 @@ export function RunSection() {
         <div className="observe-panel__block" data-testid="observe-compare">
           <p>Compared with {other}</p>
           {onlyTotals && <p className="observe-panel__muted">Only the totals of this kept run remain: the factory has changed since.</p>}
-          {lines === null ? (
+          {apart !== null ? (
+            <p className="observe-panel__muted" data-testid="observe-compare-apart">
+              {apart}
+            </p>
+          ) : lines === null ? (
             <StatusLine busy>{comparing.what === 'asDrawn' ? 'Working out the factory as drawn' : 'Working out the other run'}</StatusLine>
           ) : lines.length === 0 ? (
             <p className="observe-panel__muted">The two runs have no total in common.</p>

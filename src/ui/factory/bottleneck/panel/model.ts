@@ -8,6 +8,7 @@ import { cannotSay, sayKind } from '../../../../factory/waits'
 import type { Constraint } from '../../../../factory/waits'
 import { formatCount, formatMeasure } from '../../../../factory/words'
 import type { FactoryRun, ID, RunTotals, ScenarioChange, StationId, WhatIf } from '../../../../model/types'
+import { whyNoFigure } from '../../besideOnStage'
 
 /**
  * The side tab "Bottleneck" as data (ai-factory-toc.md, T3.4): what stands in it top to bottom, made from the
@@ -409,8 +410,13 @@ export function tabOf(ctx: PlayContext, rows: readonly PlaysRow[], state: TabSta
   const limits = ground?.constraint?.limits ?? constraint.limits
 
   // The tried run's own bottleneck goes to the one rule with its numbers: a run that
-  // falls behind where the ground kept up is worse whatever its counts say.
-  const resultFor = (tried: Tried | null): Result | null => (tried && tried.totals ? resultOf(tried.totals, base, limits, tried.constraint) : null)
+  // falls behind where the ground kept up is worse whatever its counts say. A run that ended too big, the tried
+  // one or the ground, is no figure: the row says why, with no number and no triangle.
+  const resultFor = (tried: Tried | null): Result | null => {
+    if (!tried || !tried.totals) return null
+    const apart = whyNoFigure(tried.outgrew, 'this') ?? whyNoFigure(ground?.outgrew, 'beside')
+    return apart === null ? resultOf(tried.totals, base, limits, tried.constraint) : { say: apart, gain: null, went: null }
+  }
   const triedOf = (id: ID): Tried | null => ctx.tried.find((row) => row.whatIf === id && row.before === null) ?? null
 
   // The what-if of the file that is a thing to try's own (`ownWhatIf`): the command that changes its number reads the same.

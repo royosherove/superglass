@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { example, MADE, NORTHWIND } from '../../factory/case/testkit'
+import { example, MADE, NORTHWIND, ranOf } from '../../factory/case/testkit'
+import { summarize } from '../../factory/engine/measures'
 import { factoryOf, hasLoad, scenariosOf } from '../../model/factory'
 import { TODAY_LIMITS, TODAY_NUMBERS } from '../../model/today'
 import type { TodayNumber } from '../../model/today'
+import type { RunSummary } from '../../model/types'
 import { random } from '../../persistence/testing/documents'
 import { FACTORY_ONLY } from '../../commands/interface'
 import { useDoc } from '../../store/docStore'
@@ -13,7 +15,7 @@ import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import { caseFileName } from './save'
 import { todayTyped, typedOf } from './typed'
 import { SWITCH } from '../factory/picture/words'
-import { KEYWORDS, MARKED_SAYS, mostSays, NO_UNIT, NOT_WHOLE, TWO_WAYS } from './words'
+import { KEPT_LINE, KEPT_NONE, keptChoices, KEYWORDS, MARKED_SAYS, mostSays, NO_UNIT, NOT_WHOLE, TWO_WAYS } from './words'
 
 const SOFTWARE = 'ai-software-factory'
 
@@ -211,5 +213,19 @@ describe('the page of the dialog and of the one press (make.ts)', () => {
     expect(sameName()).toEqual(['s_copy', built.id])
     useUI.setState({ scenarioId: null })
     useDoc.getState().setDocument(before)
+  })
+})
+
+describe('the chooser of a kept run as today (words.ts)', () => {
+  const keptRun = (name: string): RunSummary => summarize(ranOf(example('ai-software-factory')).run, name, '2026-03-04T10:00:00.000Z')
+
+  it('names how a kept run ended after its name where it ended too big, and a whole run by its name alone', () => {
+    const rows = keptChoices([keptRun('Spring'), { ...keptRun('Rush'), outgrew: 'alive' }])
+    expect(rows.map((row) => row.label)).toEqual([KEPT_NONE, 'Spring', 'Rush: stopped at its limit of 125,000 pieces of work and calls under way at once'])
+    expect(rows.map((row) => row.description)).toEqual([undefined, 'kept on 4 March 2026', 'kept on 4 March 2026'])
+  })
+
+  it('promises the figures of a run that was worked out whole, not of every kept run', () => {
+    expect(KEPT_LINE).toContain("A run that was worked out whole gives lead time, cost and people's time")
   })
 })

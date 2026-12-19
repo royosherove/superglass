@@ -13,6 +13,19 @@ export function cutShort(run: Pick<FactoryRun, 'stopped'>): boolean {
   return run.stopped === 'tooBig'
 }
 
+/**
+ * True of a run that ended too big at a bound of its size: worked out again in less detail it may come further.
+ * Not of a run that the working time of its request cut: nothing comes further in a time that is spent.
+ */
+export function outgrewItsSize(run: Pick<FactoryRun, 'stopped' | 'outgrew'>): boolean {
+  return cutShort(run) && run.outgrew !== 'workingTime'
+}
+
+/** True of a run that the working time of its request cut before anything arrived in it: it does not tell whether anything arrives. */
+export function cutBeforeAnyArrived(run: Pick<FactoryRun, 'outgrew' | 'totals'>): boolean {
+  return run.outgrew === 'workingTime' && run.totals.started === 0
+}
+
 const counted = (count: number): string => count.toLocaleString('en-US')
 
 /** What a run did where it ended too big, by what it outgrew: the bound as the run's own sentence names it. */
@@ -31,6 +44,11 @@ const ENDED: Record<RunOutgrew, string> = {
 /** The words of the stop of a run that ended too big, for whoever says them after the run's name: "stopped at its limit of ...". */
 export function howItStopped(outgrew: RunOutgrew): string {
   return ENDED[outgrew]
+}
+
+/** A run by its name in a list to choose from: how it stopped stands after the name where it ended too big. */
+export function namedWithStop(name: string, outgrew: RunOutgrew | undefined): string {
+  return outgrew === undefined ? name : `${name}: ${howItStopped(outgrew)}`
 }
 
 /** The run that ended too big, as the sentence names it: the run of the request, the one beside it, one of what is tried, or a kept run. */

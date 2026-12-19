@@ -43,6 +43,12 @@ describe('the rows of what was tried (T3.5, `triedRows`)', () => {
     expect(first).toMatchObject({ whatIf: null, name: NO_WHAT_IF, totals: { done: 8 }, constraint: AT_REVIEWER, before: null, trial: false })
   })
 
+  it('say what the run of a row outgrew, where it ended too big, and nothing of that of a run that was whole', () => {
+    const cut: TriedRun = { ...ran(null, 'No what-if', 8), summary: { ...ran(null, 'No what-if', 8).summary, outgrew: 'alive' } }
+    expect(triedRows(fixture.scenario, [cut])[0]).toMatchObject({ totals: { done: 8 }, outgrew: 'alive' })
+    expect(triedRows(fixture.scenario, [ran(null, 'No what-if', 8)])[0]).not.toHaveProperty('outgrew')
+  })
+
   it('list every what-if of the file: those of the playbook first, in its order, then the others as the file has them', () => {
     const scenario = withWhatIfs([
       whatIf('w1', 'Nothing goes to people first'),

@@ -12,7 +12,7 @@ import type { ArchDocument, FactoryRun, ID, ScenarioChange, StationId, WhatIf } 
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { besideOnStage } from '../besideOnStage'
-import { handNow, onStage, wasRow, whatIfOfPlay } from './session'
+import { handNow, onStage, wasBeside, whatIfOfPlay } from './session'
 import { useBottleneck } from './store'
 
 /**
@@ -335,11 +335,11 @@ function setPlates(): void {
     const { graph, scope } = stageOfRun()
     const whatIf = onStage()
     const { comparing } = useRun.getState()
-    const compared = !comparing ? null : comparing.run ? { totals: comparing.run.totals, stations: comparing.run.stations } : { totals: comparing.summary.totals, stations: comparing.summary.stations }
+    const { compared } = besideOnStage(run, comparing)
     const hand = handNow()
     // The what-if a press of the thing in hand's button puts on the stage as it is: the plate names its change, as the card's button names it.
     const own = hand.play !== null && hand.offer !== null ? whatIfOfPlay(openScenario(), hand.play.id, hand.offer.changes) : null
-    tell(platesOf({ run, graph, scope, constraint, was: whatIf ? (wasRow()?.constraint ?? null) : null, whatIf, compared, offer: hand.offer, own }))
+    tell(platesOf({ run, graph, scope, constraint, was: whatIf ? (wasBeside()?.constraint ?? null) : null, whatIf, compared, offer: hand.offer, own }))
   } catch (error) {
     // A record that cannot be read has no plates; the run and the stage go on.
     console.error('Bottleneck could not set its plates', error)
