@@ -2,11 +2,13 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { byApi, closeThreeDoors, DIAGRAM, freshWorkspace } from '../mcp/threeDoors'
+import type { ArchDocument } from '../src/model/types'
 import { serializeDocument } from '../src/model/validate'
 import { threatsByTrust } from '../src/samples/bikeShare/threatsByTrust'
 import { NOT_READ } from '../src/threats/bound'
 import { knot } from '../src/threats/largeDrawings'
-import { made } from '../src/threats/testing'
+import { seededInLayers } from '../src/threats/seededTesting'
+import { made, notesOverLevels, STRAYS_OF_THREE, withStrayLayer } from '../src/threats/testing'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { run } from './run'
@@ -74,6 +76,51 @@ describe('superglass threats', () => {
     expect(answered.out.split('\n')).toContain(heading)
   })
 
+  it('exits with 4 and lists the flow that skips a level with one shape alone on a new layer without a trust boundary: on top, at the bottom or in between, shown or hidden', async () => {
+    for (const { place, hidden } of STRAYS_OF_THREE) {
+      const { dir, file } = await workspaceOf(serializeDocument(withStrayLayer(threatsByTrust(), place, hidden)))
+      const answered = await threats(dir, file)
+      expect(answered.code, `at ${place}, hidden ${hidden}`).toBe(EXIT.refused)
+      expect(answered.out.split('\n').filter((line) => line.includes('Skips a level'))).toEqual(['- Skips a level: "Dock" to "Rentals database" goes from "Outside" straight to "Data tier", past "Bike share cloud".'])
+    }
+  })
+
+  it('of 500 drawings in layers made by chance, one more layer without a trust boundary, on top, at the bottom or in between, shown or hidden, changes no row Skips a level and no exit code', async () => {
+    // One file, written anew for each drawing.
+    const { dir, file } = await workspaceOf('')
+    const answered = async (doc: ArchDocument): Promise<{ code: number; skips: string }> => {
+      await writeFile(file, serializeDocument(doc))
+      const { code, out } = await threats(dir, file, '--json')
+      return { code, skips: JSON.stringify(JSON.parse(out).rows.filter((row: { code: string }) => row.code === 'level-skipped')) }
+    }
+    const changed: number[] = []
+    let withSkip = 0
+    for (let seed = 1; seed <= 500; seed++) {
+      const doc = seededInLayers(seed)
+      // Each flow says how it travels: a flow that skips a level is all that is worth fixing.
+      for (const flow of Object.values(doc.edges)) flow.label = 'HTTPS'
+      const alone = await answered(doc)
+      const withStray = await answered(withStrayLayer(doc, (seed >> 1) % (doc.layers.length + 1), seed % 2 === 0))
+      if (withStray.code !== alone.code || withStray.skips !== alone.skips) changed.push(seed)
+      if (alone.code === EXIT.refused && alone.skips !== '[]') withSkip++
+    }
+    expect(changed).toEqual([])
+    // Many of them hold a flow that skips a level, and exit with 4.
+    expect(withSkip).toBeGreaterThanOrEqual(50)
+  })
+
+  it('exits with 0 where a flow goes past a layer from a layer without a trust boundary, and with 4 where the same flow skips a level of trust', async () => {
+    const d = notesOverLevels()
+    for (const flow of Object.values(d.doc.edges)) flow.label = 'HTTPS'
+    const notes = await workspaceOf(serializeDocument(d.doc))
+    expect((await threats(notes.dir, notes.file)).code).toBe(EXIT.ok)
+    d.zone('desk', 'notes', [8000, 0, 1000, 1000])
+    const levels = await workspaceOf(serializeDocument(d.doc))
+    const answered = await threats(levels.dir, levels.file)
+    expect(answered.code).toBe(EXIT.refused)
+    expect(answered.out).toContain('Skips a level: "note" to "store" goes from "notes" straight to "data", past "cloud".')
+  })
+
   it('with --json gives the list as data, without the text', async () => {
     const { dir, file } = await workspaceOf(shopToApi('HTTP'))
     const { code, out } = await threats(dir, file, '--json')
@@ -100,6 +147,7 @@ describe('superglass threats', () => {
     expect(out).toContain('a third line names the levels, the least trusted first')
     expect(out).toContain('"It falls into more trust." or "It climbs out."')
     expect(out).toContain('A diagram inside a shape that\nshows levels has a line of its own, with its name.')
+    expect(out).toContain('A flow that crosses a trust boundary skips a level where the two layers it joins\nand a layer it passes each hold a trust boundary; a layer without one is no level.')
     expect(out).toContain('with read.levels where the drawing shows levels of trust')
     expect(out).toContain('read.levelsInside where a diagram inside a shape does')
     expect(out).toContain('Exits with 0 when nothing is worth fixing and with 4 when something is')

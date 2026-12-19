@@ -1,10 +1,14 @@
-/** The words a person reads in the part "The agent's voice" of Settings: each stands here once, for the part and for its cases. */
+/** The words a person reads in the part of Settings that has the agent's answers read aloud: each stands here once, for the part and for its cases. */
 
 /** The part's id among Settings' parts. */
 export const AGENT_VOICE_PART_ID = 'agentVoice'
 
-/** The part's heading. */
-export const AGENT_VOICE_TITLE = 'The agent’s voice'
+/**
+ * The part's heading: what the switch beside it turns, in the words of the command that turns it as well
+ * (`ALOUD_TITLE` of ../voice/words.ts). Written here too, and held equal by the part's cases: the browser cases
+ * read this file, which therefore imports nothing.
+ */
+export const AGENT_VOICE_TITLE = 'Read the agent’s answers aloud'
 
 /** The field that narrows the list: its name and the grey words in it. */
 export const SEARCH_VOICES = 'Search voices'

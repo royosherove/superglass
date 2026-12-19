@@ -81,7 +81,7 @@ function withCarried<T extends Diagram>(before: Diagram, next: T): T {
 }
 
 /** How near a hand must put a bar for the layout to take it. */
-interface Reach {
+export interface Reach {
   /** A bar that is put no further than this from its laid place, along the flow and across it, is laid again. */
   laid: number
   /** A bar that is put no further than this from the line of its column, past a neighbour, changes places with it. */
@@ -92,7 +92,7 @@ interface Reach {
 const LANE_LEAST = 8
 
 /** The reach of a hand in a drawing: half the step on which a move lands (a step of the grid; one unit where nothing snaps to it), and the lane that wide at the least. */
-function reachOf({ snapToGrid, gridSize }: Pick<DocSettings, 'snapToGrid' | 'gridSize'>): Reach {
+export function reachOf({ snapToGrid, gridSize }: Pick<DocSettings, 'snapToGrid' | 'gridSize'>): Reach {
   const laid = (snapToGrid ? Math.max(1, gridSize) : 1) / 2
   return { laid, lane: Math.max(LANE_LEAST, laid) }
 }
@@ -137,7 +137,7 @@ function laidAt({ sankey, layout, hand }: SankeyLaid, bar: ID): Vec2 {
 }
 
 /** Whether a bar that is put at `z` across the flow, measured from the corner of the frame, stands past the middle of a neighbour of its column as that column is laid. */
-function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number): boolean {
+export function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number): boolean {
   const own = layout.bars.get(bar)!
   const laidZ = (id: ID): number => hand.get(id)?.laid.z ?? layout.bars.get(id)!.z
   const from = laidZ(bar)
@@ -234,20 +234,23 @@ function withByHandOf(stands: Sankey, { at, hand }: Sankey): Sankey {
 }
 
 /**
- * The diagram in which no Sankey says a place or a height by hand for a shape that is no bar of it: the entry
- * of a bar that was removed, or whose last band was, goes with it, and the last entry takes the key along.
- * `next` itself where every entry is of a bar.
+ * The diagram in which no Sankey says a place or a height by hand, or a column, for a shape that is no bar of
+ * it: what the record says of a bar that was removed, or whose last band was, goes with it, and the last entry
+ * takes its key along. `next` itself where every entry is of a bar.
  */
 function withBarsByHandAlone<T extends Diagram>(next: T): T {
   let made = next
   for (const { sankey, bars } of sankeysLaid(next)) {
-    if (!sankey.hand) continue
+    if (!sankey.hand && !sankey.columns) continue
     const own = new Set(bars.map((bar) => bar.id))
-    const said = Object.entries(sankey.hand)
-    const kept = said.filter(([bar]) => own.has(bar))
-    if (kept.length === said.length) continue
-    const { hand: _before, ...rest } = sankey
-    made = withSankey(made, kept.length > 0 ? { ...rest, hand: Object.fromEntries(kept) } : rest)
+    const ofBars = <Said>(said: Record<ID, Said> = {}): { kept: [ID, Said][]; all: boolean } => {
+      const kept = Object.entries(said).filter(([shape]) => own.has(shape))
+      return { kept, all: kept.length === Object.keys(said).length }
+    }
+    const [columns, hand] = [ofBars(sankey.columns), ofBars(sankey.hand)]
+    if (columns.all && hand.all) continue
+    const { columns: _columns, hand: _hand, ...rest } = sankey
+    made = withSankey(made, { ...rest, ...(columns.kept.length > 0 && { columns: Object.fromEntries(columns.kept) }), ...(hand.kept.length > 0 && { hand: Object.fromEntries(hand.kept) }) })
   }
   return made
 }
@@ -394,7 +397,7 @@ export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held
  * Into each bar: its place, its size, no turn, and its height on the staircase. Into each band: the side and
  * the place at which it leaves and arrives, its curved course, and the mark that it goes back where the layout
  * newly took it as the return of a ring. Into the record: its corner, where the whole Sankey was carried, and
- * no word by hand of a shape that is no bar of it any more. A record without a band is left out. Numbers are
+ * no word by hand and no column of a shape that is no bar of it any more. A record without a band is left out. Numbers are
  * written to a hundredth.
  *
  * With `byHand` the edit is a hand's: a drag that was let go, or an arrow key. A bar of the open diagram that

@@ -167,8 +167,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   the stage says “Reading aloud”: press Quiet on it, or say “quiet” or “stop” while the microphone is on, and
   it is silent at once. A dialog that opens, a hidden page and another drawing on the stage silence it too.
   What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
-  listening”: say it again after. The same switch is in Settings, on the tab Agent, under “The agent's voice”:
-  open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one
+  listening”: say it again after. The same switch is in Settings, on the tab Agent, beside the heading “Read the
+  agent's answers aloud”: open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one
   sentence in that voice. A voice that shares its name with an online voice is not offered. If you had chosen
   it, a line under the switch says so and names the voice that reads instead. The
   row is greyed in a browser that offers no other voice of its own computer.
@@ -791,9 +791,11 @@ Where it makes sense to show an inner process or an algorithm, give the shape a 
 Draw deployment diagrams by default: services, integrations and what is deployed where, not blocks of code.
 ```
 
-**Make it yours.** In **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, the part **Agent's style guide** holds the
-text in a field of several lines; the chat's "…" menu leads there with **Style guide…**. Write what you want the
-agent to draw by; the text is kept when you leave the field or close the dialog. **Put back the app's own** takes
+**Make it yours.** In **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, press **Agent's style guide** for a field
+of several lines with the text; the chat's "…" menu opens it with **Style guide…**. Write what you want the
+agent to draw by; the text is kept when you leave the field, close the heading or close the dialog. If it could
+not be kept, the part says so and your text stays in the field; a heading you had just closed opens again.
+**Put back the app's own** takes
 yours away again. "Reset to defaults" does not touch it.
 
 **Tell the agent to change it.** Ask in the chat: "Change the style guide: purple for every store", "From now on

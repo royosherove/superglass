@@ -12,7 +12,9 @@ import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './
  * stands in the line of its column; a bar by hand, and the whole Sankey, that one hold takes out and back end
  * where they stood, with no step to undo; a bar that is brought back to where it was pressed with the grid on
  * stands where its Sankey laid it. Held on a staircase in 3D: a bar that is dragged by its body takes its
- * bands along, stays where it is put, and one Undo gives it back.
+ * bands along, stays where it is put, and one Undo gives it back. The stops: a bar goes no nearer than 24 to
+ * the bar that feeds it and no further than its band keeps its width, each said once; let go over another bar
+ * it is put beside it; let go, the status line says how far it stands by hand.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -285,4 +287,92 @@ test('a bar that is dragged by its body stays where it is put on a staircase in 
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => nodePosition(page, budget)).toEqual(laid)
   await expect.poll(() => bandsDrawn(page)).toBe(bandsLaid)
+})
+
+/** What the app has said in its messages. */
+const messages = (page: Page): Promise<string[]> => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+
+/** A bar as the drawing holds it: its middle, how thick it is along the flow and how long across it. */
+const barOf = (page: Page, id: string): Promise<Place & { thick: number; long: number }> =>
+  page.evaluate((id) => {
+    const { position, size } = window.__app.useDoc.getState().doc.nodes[id] as { position: { x: number; z: number }; size: { width: number; depth: number } }
+    return { x: position.x, z: position.z, thick: size.width, long: size.depth }
+  }, id)
+
+/** Where across the flow the middle of the bar `to` stands when the band that reaches it from `from` runs level. */
+const levelOf = (page: Page, from: string, to: string): Promise<number> =>
+  page.evaluate(
+    ({ from, to }) => {
+      interface End {
+        nodeId: string
+        offset?: number
+      }
+      const { nodes, edges } = window.__app.useDoc.getState().doc
+      const band = (Object.values(edges) as Array<{ source: End; target: End }>).find((edge) => edge.source.nodeId === from && edge.target.nodeId === to)!
+      const slot = (end: End): number => nodes[end.nodeId].position.z + ((end.offset ?? 0) * nodes[end.nodeId].size.depth) / 2
+      return nodes[to].position.z + slot(band.source) - slot(band.target)
+    },
+    { from, to },
+  )
+
+test('a bar under the hand stops clear of the bar that feeds it and where its band keeps its width, is put beside a bar that it is let go over, and each is said', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=2d')
+  const pasted = await layBudget(page, 0)
+  const { Budget: budget, Spending: spending, Travel: travel } = pasted.bars
+  // With the grid off the pointer says a place to the unit.
+  await page.evaluate(() => window.__app.useDoc.getState().apply((doc: { settings: { snapToGrid: boolean } }) => void (doc.settings.snapToGrid = false)))
+  const laid = await nodePosition(page, spending)
+  const fed = await barOf(page, budget)
+  const level = await levelOf(page, budget, spending)
+  const status = page.locator('.chrome-status')
+  const back = async (): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => nodePosition(page, spending)).toEqual(laid)
+  }
+
+  // Pulled onto Budget along the level of its band: it stops 24 clear, says why, and stays there.
+  await hold(page, spending, await onPage(page, { x: fed.x, z: level }))
+  const clear = await nodePosition(page, spending)
+  expect(clear.x - fed.x - fed.thick).toBeCloseTo(24, 1)
+  await expect.poll(() => messages(page)).toContain('“Budget” feeds “Spending”: it stays left of it.')
+  await letGo(page)
+  expect(await nodePosition(page, spending)).toEqual(clear)
+  await expect(status).toContainText('“Spending”: takes in $5. By hand: ')
+  await back()
+
+  // Near Budget and pulled far across the flow: it stops where its band would be drawn thinner than its amount.
+  const far = { x: clear.x + 4, z: level + 300 }
+  await hold(page, spending, await onPage(page, far))
+  const kept = await nodePosition(page, spending)
+  expect(kept.z).toBeLessThan(far.z - 20)
+  await expect.poll(() => messages(page)).toContain('Further and the band from “Budget” would be drawn thinner than $5.')
+  await letGo(page)
+  expect(await nodePosition(page, spending)).toEqual(kept)
+  await back()
+
+  // Let go over Travel, out of the lane of the column, with the key that keeps a drag from lining up: it is put beside it, 8 apart, and the line says so.
+  const other = await barOf(page, travel)
+  await page.keyboard.down('ControlOrMeta')
+  await hold(page, spending, await onPage(page, { x: other.x - 12, z: other.z }))
+  await letGo(page)
+  await page.keyboard.up('ControlOrMeta')
+  const put = await barOf(page, spending)
+  expect(put.x).toBe(other.x - other.thick - 8)
+  await expect.poll(() => messages(page)).toContain('“Spending” was put beside “Travel”.')
+  await expect(status).toContainText('By hand: ')
+  await back()
+})
+
+test('a bar on a staircase in 3D stops under the hand before the bar that feeds it, and says why', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=3d')
+  const pasted = await layBudget(page, 70)
+  const { Budget: budget, Spending: spending } = pasted.bars
+  const fed = await barOf(page, budget)
+  await hold(page, spending, await barOnPage(page, budget))
+  const held = await nodePosition(page, spending)
+  expect(held.x - fed.x - fed.thick).toBeGreaterThanOrEqual(24 - 0.01)
+  const stops = ['“Budget” feeds “Spending”: it stays left of it.', 'Further and the band from “Budget” would be drawn thinner than $5.']
+  await expect.poll(async () => (await messages(page)).some((message) => stops.includes(message))).toBe(true)
+  await letGo(page)
+  expect(await nodePosition(page, spending)).toEqual(held)
 })

@@ -3,15 +3,19 @@ import type { Page } from '@playwright/test'
 import { MOST_STYLE, OWN_STYLE, STYLE_CHANGED } from '../src/api/agentStyle.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK, PUT_BACK_OWN, STYLE_GUIDE_ROW, STYLE_IS_BACK, WAS_PUT_BACK } from '../src/ui/settings/agentStyleWords.ts'
-import { openApp, servedByTheServer, toSettingsTab, viewAtRest } from './helpers.ts'
+import { AGENT_VOICE_TITLE } from '../src/ui/settings/agentVoiceWords.ts'
+import { CONNECTIONS_TITLE } from '../src/ui/settings/connectionsWords.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
+import { openApp, openSettingsHeading, servedByTheServer, toSettingsTab, viewAtRest } from './helpers.ts'
 import { answerTo, standInServer } from './voice/standIn.ts'
 import type { StandIn } from './voice/standIn.ts'
 
 /*
  * THE AGENT's STYLE GUIDE IS SET IN SETTINGS: the instructions the agent starts with (its system prompt) can be
- * changed in the Settings dialog and as a file on disk. Settings has a part "Agent's style guide": a field of
- * several lines with the text the server holds, kept when the field is left, and its own way back to the app's
- * text; the chat's menu leads to it. Nothing of it is always shown. And where the agent changed it because the
+ * changed in the Settings dialog and as a file on disk. Settings has a part "Agent's style guide": behind its
+ * heading, a field of several lines with the text the server holds, kept when the field is left or the heading
+ * closes over it, and its own way back to the app's text; the chat's menu leads to it and opens the heading.
+ * Nothing of it is always shown. And where the agent changed it because the
  * person's message asked for it (a person can tell the agent to change its own instructions),
  * the chat says the deed in a line with "Put back" beside it: one press, and it is what it was before that turn.
  *
@@ -32,20 +36,23 @@ const VOICE = '.chrome-toast, [data-testid="lean-said"] .lean-said__words'
 
 /**
  * The style guide's address as the server keeps it: the text of the person's file (null: no file), every body
- * the page sent, and what the file held before the agent's tool changed it in a turn, for "Put back".
+ * the page sent, and what the file held before the agent's tool changed it in a turn, for "Put back". While it
+ * is `down` it answers no change and keeps none.
  */
 interface StyleServer {
   text: string | null
   sent: unknown[]
   was: string | null
+  down: boolean
 }
 
 async function styleServer(page: Page): Promise<StyleServer> {
-  const server: StyleServer = { text: null, sent: [], was: null }
+  const server: StyleServer = { text: null, sent: [], was: null, down: false }
   await page.route(
     (url) => url.pathname === '/api/agent/style',
     (route) => {
       if (route.request().method() === 'PUT') {
+        if (server.down) return route.abort()
         const body = route.request().postDataJSON() as { text?: string | null; back?: unknown }
         server.sent.push(body)
         server.text = body.back !== undefined ? server.was : (body.text ?? null)
@@ -95,15 +102,43 @@ async function open(page: Page, shell: Shell): Promise<{ server: StyleServer; st
 }
 
 const field = (page: Page) => page.locator(PART).getByRole('textbox', { name: AGENT_STYLE_TITLE })
+/** The field as the page holds it, in sight or behind the closed heading. */
+const inPage = (page: Page) => page.locator(`${PART} textarea`)
+/** The heading's line: the button that opens and closes the part's rows. */
+const heading = (page: Page) => page.locator(PART).getByRole('button', { name: AGENT_STYLE_TITLE, exact: true })
+const nothingScrolls = (page: Page): Promise<boolean> => page.locator('.k-dialog.settings [role="tabpanel"]:visible').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)
+/** The command that makes the words of the window one step larger. */
+const TEXT_LARGER = 'settings.textLarger'
 
 for (const shell of SHELLS) {
-  test(`${shell} UI: Settings holds the agent's style guide; a change is kept when the field is left, and "Put back the app's own" takes it away`, async ({ page }) => {
+  test(`${shell} UI: “Agent” opens as three lines with the style guide closed, and nothing scrolls, at each of the four interface text sizes`, async ({ page }) => {
+    const { errors } = await open(page, shell)
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    for (const { step, said } of TEXT_STEPS) {
+      // The page names its size only where it is not the usual one.
+      await expect.poll(() => page.evaluate((usual) => document.documentElement.getAttribute('data-text-size') ?? usual, TEXT_STEPS[0].step), said).toBe(step)
+      expect(await page.locator('.k-dialog.settings .settings__part-head:visible').allTextContents(), said).toEqual([CONNECTIONS_TITLE, AGENT_VOICE_TITLE, AGENT_STYLE_TITLE])
+      await expect(inPage(page), said).toBeHidden()
+      expect(await nothingScrolls(page), `${said}: the lines are no higher than their room`).toBe(true)
+      if (step !== TEXT_STEPS[TEXT_STEPS.length - 1].step) await page.evaluate((larger) => window.__app.runCommand(larger), TEXT_LARGER)
+    }
+    expect(errors).toEqual([])
+  })
+
+  test(`${shell} UI: Settings holds the agent's style guide behind its heading; a change is kept when the field is left and when the heading closes over it, and "Put back the app's own" takes it away`, async ({ page }) => {
     const { server, errors } = await open(page, shell)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Agent')
     await expect(page.locator(`${PART} .settings__part-head`)).toHaveText(AGENT_STYLE_TITLE)
-    // The app's own six lines, and no file made of them by looking.
+    // Closed as Settings opens: the field is in the page, out of sight, with the app's own six lines, and no file is made of them by looking.
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(inPage(page)).toBeHidden()
+    await expect(inPage(page)).toHaveValue(OWN_STYLE)
+    await openSettingsHeading(page, AGENT_STYLE_TITLE)
     await expect(field(page)).toHaveValue(OWN_STYLE)
+    // The field took its text while it was out of sight: in sight it is as tall as its six lines.
+    await expect.poll(() => field(page).evaluate((area) => area.clientHeight / parseFloat(getComputedStyle(area).fontSize))).toBeGreaterThanOrEqual(6)
     await expect(page.locator(PART)).toContainText(`This is the app’s own text. Change it, and yours is kept as the file ${FILE}.`)
     await expect(page.locator(PART).getByRole('button', { name: PUT_BACK_OWN })).toHaveAttribute('aria-disabled', 'true')
 
@@ -115,25 +150,61 @@ for (const shell of SHELLS) {
     await expect(page.locator(PART)).toContainText(`Yours, kept as the file ${FILE}.`)
     expect(server.sent).toEqual([{ text: 'Blue for every store.' }])
 
-    // Closed and opened again, the field holds what the server keeps.
+    // The heading pressed over a change that is not kept yet is the field left: the change is kept, the keyboard
+    // is on the heading, and the field stays in the page with it. The closed heading says its own words alone.
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Green for every store.')
+    await heading(page).click()
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(heading(page)).toBeFocused()
+    await expect.poll(() => server.sent).toEqual([{ text: 'Blue for every store.' }, { text: 'Green for every store.' }])
+    await expect(inPage(page)).toBeHidden()
+    await expect(inPage(page)).toHaveValue('Green for every store.')
+    await expect(page.locator(`${PART} .settings__part-line`)).toHaveText(AGENT_STYLE_TITLE)
+
+    // The heading pressed over a change while the server does not answer: the heading opens again, with the
+    // sentence in sight and the typed text in the field. Changed and left once the server answers, it is kept.
+    await openSettingsHeading(page, AGENT_STYLE_TITLE)
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Red for every store.')
+    server.down = true
+    await heading(page).click()
+    await expect(page.locator(PART).getByRole('status')).toContainText('Not kept.')
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(field(page)).toHaveValue('Red for every store.')
+    server.down = false
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Red for every queue.')
+    await page.keyboard.press('Tab')
+    await expect(page.locator(PART)).toContainText(`Yours, kept as the file ${FILE}.`)
+    const KEPT = [{ text: 'Blue for every store.' }, { text: 'Green for every store.' }, { text: 'Red for every queue.' }]
+    expect(server.sent).toEqual(KEPT)
+
+    // Settings closed and opened again: the heading is closed, and the field behind it holds what the server keeps.
     await page.keyboard.press('Escape')
     await expect(page.locator(PART)).toHaveCount(0)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Agent')
-    await expect(field(page)).toHaveValue('Blue for every store.')
+    await expect(inPage(page)).toBeHidden()
+    await openSettingsHeading(page, AGENT_STYLE_TITLE)
+    await expect(field(page)).toHaveValue('Red for every queue.')
 
     await page.locator(PART).getByRole('button', { name: PUT_BACK_OWN }).click()
     await expect(field(page)).toHaveValue(OWN_STYLE)
-    expect(server.sent).toEqual([{ text: 'Blue for every store.' }, { text: null }])
+    expect(server.sent).toEqual([...KEPT, { text: null }])
     expect(server.text).toBeNull()
     expect(errors).toEqual([])
   })
 
-  test(`${shell} UI: the chat menu's "${STYLE_GUIDE_ROW}" opens Settings at the style guide, the keyboard in its field; Esc under a change keeps it`, async ({ page }) => {
+  test(`${shell} UI: the chat menu's "${STYLE_GUIDE_ROW}" opens Settings at the style guide, its heading open and the keyboard in its field; Esc under a change keeps it`, async ({ page }) => {
     const { server, errors } = await open(page, shell)
     await page.keyboard.press('ControlOrMeta+j')
     await page.getByRole('button', { name: 'Chat menu' }).click()
     await page.getByRole('menuitem', { name: STYLE_GUIDE_ROW }).click()
+    await expect(heading(page)).toHaveAttribute('aria-expanded', 'true')
     await expect(field(page)).toBeFocused()
     await expect(field(page)).toBeInViewport()
 
@@ -167,10 +238,10 @@ for (const shell of SHELLS) {
     expect(server.sent).toEqual([{ back: { chat: expect.any(String), turn: '1' } }])
     expect(server.text).toBeNull()
 
-    // Settings shows what the server holds now: the app's own again.
+    // Settings holds what the server holds now, behind the heading: the app's own again.
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Agent')
-    await expect(field(page)).toHaveValue(OWN_STYLE)
+    await expect(inPage(page)).toHaveValue(OWN_STYLE)
     expect(errors).toEqual([])
   })
 }

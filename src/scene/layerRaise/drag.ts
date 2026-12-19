@@ -15,7 +15,8 @@ import { givePx } from './give'
 import { sheetGives } from './sheetGive'
 
 /**
- * A drag of a layer's name in the 3D view raises that layer: it follows the pointer up the screen with every
+ * A drag of a layer's name with Shift held in the 3D view raises that layer (without Shift the drag moves the
+ * layer across its plane: ../layerMove/drag.ts): it follows the pointer up the screen with every
  * layer above it, and comes down again no lower than where the drawing has it. The drag lays the room under the
  * layer that "Raise layer" and "Let layer down" lay (commands/defs/layerRaise.ts) and keeps nothing after the
  * letting go: a way of looking, no part of the drawing, of Undo or of a file.
@@ -122,7 +123,7 @@ function givesUnder(stop: number, now: number, at: { x: number; z: number }): nu
 }
 
 /**
- * Follows a press of the main mouse button on a layer's name, from its pointer-down event to the end. Until the
+ * Follows a press of the main mouse button on a layer's name with Shift alone held, from its pointer-down event to the end. Until the
  * pointer has gone further than a click may, nothing is done; from then on the press is the drag, unless
  * `held` says that the press had become a hold first. `at` is the point of the name that was pressed: the
  * heights are read on the upright line through it.
@@ -130,7 +131,7 @@ function givesUnder(stop: number, now: number, at: { x: number; z: number }): nu
  * Returns a function that says whether the press became a drag: such a press is no click.
  */
 export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z: number }, held: () => boolean): () => boolean {
-  if (down.pointerType !== 'mouse' || down.button !== 0 || down.shiftKey || down.altKey || down.ctrlKey || down.metaKey) return () => false
+  if (down.pointerType !== 'mouse' || down.button !== 0 || !down.shiftKey || down.altKey || down.ctrlKey || down.metaKey) return () => false
   let dragged = false
   let raise: Raise | null = null
   /** True once the drag has ended. Another drawing can end it inside the first write of its own beginning. */

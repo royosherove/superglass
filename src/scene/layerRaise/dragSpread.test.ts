@@ -31,7 +31,7 @@ const send = (type: string, y: number) => {
   window.dispatchEvent(event)
 }
 const pressName = (held = false) =>
-  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false }, 'mid', { x: 0, z: 0 }, () => held)
+  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false }, 'mid', { x: 0, z: 0 }, () => held)
 /** How far the opening of the Spread lifts Mid where no room is laid: its height once the layers stand apart. Asked while they lie together. */
 const lifted = () => layerElevation({ ...doc(), settings: { ...doc().settings, layerSpacing: ROOM_FULL_FROM } }, 'mid')
 const OPENED = `Spread is now ${ROOM_FULL_FROM} so that the layer has room to rise. Undo puts it back.`

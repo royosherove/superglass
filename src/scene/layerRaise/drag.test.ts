@@ -53,7 +53,7 @@ const setSpread = (spread: number) => store().apply((draft) => void (draft.setti
 const spread = () => doc().settings.layerSpacing
 /** What Undo and the unsaved mark know. */
 const kept = () => [store().past.length, store().dirty]
-const down = (with_: Partial<NamePress> = {}): NamePress => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...with_ })
+const down = (with_: Partial<NamePress> = {}): NamePress => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, ...with_ })
 const send = (type: string, y: number, pointerId = 1, x = 50) => {
   const event = new window.MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true })
   Object.defineProperty(event, 'pointerId', { value: pointerId })
@@ -232,10 +232,10 @@ describe('a press on a name that is no drag', () => {
   })
 
   it.each<[string, Partial<NamePress>]>([
-    ['Shift', { shiftKey: true }],
-    ['Alt', { altKey: true }],
-    ['Ctrl', { ctrlKey: true }],
-    ['Cmd', { metaKey: true }],
+    ['no key held', { shiftKey: false }],
+    ['Shift and Alt', { altKey: true }],
+    ['Shift and Ctrl', { ctrlKey: true }],
+    ['Shift and Cmd', { metaKey: true }],
     ['a finger', { pointerType: 'touch' }],
     ['a pen', { pointerType: 'pen' }],
     ['another button', { button: 2 }],

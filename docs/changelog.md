@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- In the 3D view, drag a layer by its name to move it across its plane: its shapes go with it in steps of the
+  grid, Esc puts it back and one Undo takes the move back. To raise a layer, hold Shift and drag its name: a
+  drag without Shift no longer raises it. The status bar says so while you hold the name.
+- The list of the threat model says "Skips a level" of a flow that crosses a trust boundary where the two
+  layers it joins and a layer it passes each hold a trust boundary, and names only the passed layers that
+  hold one. A layer without a trust boundary is no level of trust: a flow that begins or ends on one, such
+  as a flow from a note on a layer of its own, or that passes only such layers, is no longer listed there.
+  Every other flow that skips a level stays listed, whatever other layers the drawing has.
+  `superglass threats` exits with 0, not 4, on a drawing where flows that are no longer listed were all
+  that was worth fixing: a script that stops on 4 goes on. "Show the flows that cross a boundary" names
+  the flows that skip a level by the same rule.
+- The tab Agent of Settings opens as three lines. Press Agent's style guide for its field: what you type is
+  kept when you leave the field, close the heading or close Settings, and Style guide… of the chat's menu
+  opens it with the keyboard in the field. If a change could not be kept, the part says so with your text
+  in the field, and a heading you had just closed opens again. The heading of the voice says what its switch
+  does: Read the agent's answers aloud.
+- Move a bar of a Sankey out of its column and, zoomed far out, the readable names of the other bars stay on
+  the side of their bars where they stood, also when you open the drawing again.
+- Drag a bar of a Sankey and it stops where it could not stay, and a message says why: it keeps clear of the
+  bar that feeds it, and its band keeps its width. Let go over another bar, it is put beside that bar. Pick a
+  bar that you moved and the status line says how far it stands from its place in the Sankey.
 - `superglass sankey` given an answer that holds a table in a code block or between its sentences says that
   the text outside the table was left out, as a paste does. An empty pipe behind `|` is called empty at once,
   and a Sankey or a layer that is named `unit` or `sankey` keeps its name in a refusal. The help says the

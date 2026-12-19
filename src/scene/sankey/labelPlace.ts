@@ -17,6 +17,11 @@ import { displayText } from '../nodes/labelText'
  * THE ROOM OF A CROWDED COLUMN GOES TO THE LARGEST AMOUNTS FIRST, two of one amount in the order made: words
  * that would lie over words that stand do not fit, and are drawn only while their bar is pointed at or picked.
  *
+ * A BAR THAT STANDS BY HAND TAKES NO ROOM FROM A BAR THAT IS LAID: the words of the bars as they are laid are
+ * given their room first, and stay where they stood whatever a hand moved. The words of a bar by hand keep the
+ * side of its column and go with the bar; they fit where they lie over no words that stand, of any column,
+ * and over no other bar of the Sankey.
+ *
  * The words lie level at the height of the top of their bar, in the same place in the flat and in the tilted
  * view: so no bar stands between them and whoever looks from above. A bar on a layer that is not shown has none.
  */
@@ -79,14 +84,14 @@ function linesSaid(name: string, amount: string, length: number): { text: string
   ]
 }
 
-/** Whether two boxes share room across the flow. */
-const meet = (one: Box3, other: Box3): boolean => one.min.z < other.max.z && other.min.z < one.max.z
+/** Whether two boxes share room, across the flow and along it. */
+const meet = (one: Box3, other: Box3): boolean => one.min.z < other.max.z && other.min.z < one.max.z && one.min.x < other.max.x && other.min.x < one.max.x
 
 /** The words beside the bars of a Sankey of a drawing, in the order of its bars; none where the drawing has no such Sankey. */
 export function barWords(doc: ArchDocument, id: ID): readonly BarWords[] {
   const laid = sankeyLaid(doc, id)
   if (!laid) return []
-  const { sankey, layout, thickness } = laid
+  const { sankey, layout, thickness, hand } = laid
   const shown = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const last = Math.max(0, ...[...layout.bars.values()].map((place) => place.column))
   const reach = thickness / 2 + SANKEY_PICTURE.wordsAway
@@ -110,14 +115,22 @@ export function barWords(doc: ArchDocument, id: ID): readonly BarWords[] {
       plate: place.column > 0 && place.column < last,
       fits: true,
     }
-    return [{ words, column: place.column, amount }]
+    /** What the bar itself takes, seen from above. */
+    const bar3: Box3 = { min: { x: middle.x - thickness / 2, y, z: middle.z - place.length / 2 }, max: { x: middle.x + thickness / 2, y, z: middle.z + place.length / 2 } }
+    return [{ words, column: place.column, amount, byHand: hand.get(bar.id)?.followed === true, bar: bar3 }]
   })
 
+  const largestFirst = placed.toSorted((a, b) => b.amount - a.amount)
   const standing = new Map<number, Box3[]>()
-  for (const { words, column } of placed.toSorted((a, b) => b.amount - a.amount)) {
+  for (const { words, column } of largestFirst.filter((one) => !one.byHand)) {
     const others = standing.get(column) ?? []
     words.fits = !others.some((other) => meet(words.box, other))
     if (words.fits) standing.set(column, [...others, words.box])
+  }
+  const taken = [...standing.values()].flat()
+  for (const { words, bar } of largestFirst.filter((one) => one.byHand)) {
+    words.fits = !taken.some((other) => meet(words.box, other)) && !placed.some((other) => other.bar !== bar && meet(words.box, other.bar))
+    if (words.fits) taken.push(words.box)
   }
   return placed.map(({ words }) => words)
 }

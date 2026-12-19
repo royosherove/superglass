@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { HEADING, PUT_IT_BACK, PUT_THEM_BACK } from '../src/ui/layersHidden/words.ts'
 import { openApp, settled, viewAtRest } from './helpers.ts'
 import { pressChord, tellPlatform } from './keys.ts'
+import { nameAtRest, names } from './layerNameOnStage.ts'
 import type { Platform } from './keys.ts'
 
 /**
@@ -446,37 +447,18 @@ const WHILE_DRAGGED = 'Drag up or down to raise the layer with the layers above 
 const ROOM_FULL_FROM = 80
 const SPREAD_OPENED = `Spread is now ${ROOM_FULL_FROM} so that the layer has room to rise. Undo puts it back.`
 
-/** Where the middle of each layer's name is on the page, by the layer's name, as the stage draws it. */
-const names = (page: Page) =>
-  page.evaluate(() => {
-    const { bridge, useDoc } = window.__app
-    const { scene, camera, gl } = bridge.root
-    const box = gl.domElement.getBoundingClientRect()
-    const layers: Record<string, string> = Object.fromEntries(useDoc.getState().doc.layers.map((l: { id: string; name: string }) => [l.id, l.name]))
-    const found: Record<string, { x: number; y: number }> = {}
-    // oxlint-disable-next-line typescript/no-explicit-any
-    scene.traverse((o: any) => {
-      if (o.name !== 'sheet-tab') return
-      for (let up = o; up; up = up.parent) if (!up.visible) return
-      o.updateWorldMatrix(true, false)
-      const p = o.position.clone().set(o.userData.width / 2, o.userData.height / 2, 0).applyMatrix4(o.matrixWorld).project(camera)
-      found[layers[o.userData.layerId]] = { x: box.left + ((p.x + 1) / 2) * box.width, y: box.top + ((1 - p.y) / 2) * box.height }
-    })
-    return found
-  }) as Promise<Record<LayerName, { x: number; y: number }>>
-
-/** The middle of a layer's name, once the stage has drawn it and the view rests. */
-async function nameAtRest(page: Page, layer: LayerName): Promise<{ x: number; y: number }> {
-  await expect.poll(async () => (await names(page))[layer] !== undefined, { message: `the name of ${layer} is on the stage` }).toBe(true)
-  await viewAtRest(page)
-  return (await names(page))[layer]
+/** Presses the main button with Shift held, as a raise begins: the button stays down, and Shift is let go. */
+async function pressToRaise(page: Page): Promise<void> {
+  await page.keyboard.down('Shift')
+  await page.mouse.down()
+  await page.keyboard.up('Shift')
 }
 
-/** Presses the name of a layer and takes the pointer that many px up the page; the button stays down. */
+/** Presses the name of a layer with Shift held and takes the pointer that many px up the page; the button stays down. */
 async function pressAndDrag(page: Page, layer: LayerName, up: number): Promise<{ x: number; y: number }> {
   const at = await nameAtRest(page, layer)
   await page.mouse.move(at.x, at.y)
-  await page.mouse.down()
+  await pressToRaise(page)
   await page.mouse.move(at.x, at.y - up, { steps: 5 })
   return at
 }
@@ -911,7 +893,7 @@ for (const { name, query, platform } of INTERFACES) {
 
     // At the top the card says what a letting go will hide.
     await page.mouse.move(at.x, at.y)
-    await page.mouse.down()
+    await pressToRaise(page)
     await toTheTop()
     await expect(hides).toBeVisible()
 
@@ -931,7 +913,7 @@ for (const { name, query, platform } of INTERFACES) {
 
     // Let go at the top: the layer and the layer above it are hidden here, and nothing else has changed.
     await page.mouse.move(at.x, at.y)
-    await page.mouse.down()
+    await pressToRaise(page)
     await toTheTop()
     await expect(hides).toBeVisible()
     await page.mouse.up()

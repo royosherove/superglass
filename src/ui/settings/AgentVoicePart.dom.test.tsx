@@ -22,7 +22,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { DONE } from './words'
 
 /**
- * The part "The agent's voice" as Settings draws it on the tab "Agent": one line as the dialog opens (the
+ * The part "Read the agent's answers aloud" as Settings draws it on the tab "Agent": one line as the dialog opens (the
  * heading, the name of the voice that reads, the switch), and behind the heading the voices of this computer
  * with a search and "Hear it". The browser's voice is a stand-in that makes no sound: a row counts the lines it
  * was asked to say and how often it was silenced.
@@ -142,16 +142,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "The agent’s voice" of Settings', () => {
+describe('the part "Read the agent’s answers aloud" of Settings', () => {
   it('stands on the tab "Agent" between "Connections" and the style guide: one line as Settings opens, its heading the button that opens its rows, beside it the name of the voice that reads and the switch, off', () => {
     openOnAgent()
     expect(SETTINGS_PARTS.map((one) => one.id).slice(-3)).toEqual([CONNECTIONS_PART_ID, AGENT_VOICE_PART_ID, AGENT_STYLE_PART_ID])
     expect(part().querySelector('.settings__part-head')?.textContent).toBe(AGENT_VOICE_TITLE)
-    expect(AGENT_VOICE_TITLE).toBe('The agent’s voice')
+    expect(AGENT_VOICE_TITLE).toBe('Read the agent’s answers aloud')
     expect([line().type, line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['button', 'false', true])
     expect(reads()).toBe('Alba')
     expect([toggle().getAttribute('aria-label'), toggle().checked, toggle().disabled]).toEqual([ALOUD_TITLE, false, false])
     expect(part().querySelector('.settings__part-line')?.contains(toggle())).toBe(true)
+  })
+
+  it('its heading says what the switch beside it turns: the words of the switch\'s own name, which are the title of the command', () => {
+    openOnAgent()
+    expect(line().textContent).toBe(toggle().getAttribute('aria-label'))
+    expect(line().textContent).toBe(ALOUD_TITLE)
+    expect(line().parentElement?.parentElement).toBe(toggle().closest('.settings__part-line'))
   })
 
   it('its switch is the row "Read the agent’s answers aloud" of the list of commands: turned in Settings the row is ticked and this browser keeps it; turned by the row, the switch of the open Settings follows', () => {
@@ -504,7 +511,7 @@ describe('the part "The agent’s voice" of Settings', () => {
   })
 })
 
-describe('the list of voices of the part "The agent’s voice" of Settings', () => {
+describe('the list of voices of the part "Read the agent’s answers aloud" of Settings', () => {
   /** `count` voices of this computer, the first of them the browser's default. */
   const many = (count: number): ListedVoice[] => Array.from({ length: count }, (_, at) => ({ name: `Voice ${at + 1}`, lang: at % 2 === 0 ? 'en-GB' : 'pt-BR', localService: true, default: at === 0, voiceURI: `voice ${at + 1}` }))
   /** The names of the rows of voices, without the browser's default. */

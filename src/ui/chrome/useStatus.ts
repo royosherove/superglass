@@ -178,6 +178,9 @@ function useHintContext(): HintContext {
   const typingAmount = useUI((s) => s.editing?.type === 'amount')
   const placing = useUI((s) => s.placing)
   const selection = useUI((s) => s.selection)
+  // A layer that is moved by its name is the layer in hand for as long as the drag lasts.
+  const movedLayerId = useUI((s) => (s.gesture === 'layerMove' ? s.activeLayerId : null))
+  const layerInHand = useDoc((s) => (movedLayerId === null ? undefined : s.doc.layers.find((layer) => layer.id === movedLayerId)?.name))
   // The handle stays pressed for the whole drag, so this is known before the gesture is and until after it.
   const handle = useHandleState((s) => connectorHandle(s.pressed))
   // A corner of the frame of a group in hand, and whether its shapes have stopped at their least size.
@@ -283,6 +286,7 @@ function useHintContext(): HintContext {
     homeLoopDraft,
     gestures,
     scroll,
+    layerInHand,
     keys: keyNames(IS_MAC),
   }
 }

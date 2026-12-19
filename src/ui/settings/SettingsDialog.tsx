@@ -72,7 +72,8 @@ function useBehindHeading(rows: string, openAtFirst: boolean) {
     if (document.getElementById(rows)?.contains(document.activeElement)) currentTarget.focus()
     setOpen(!open)
   }
-  return { open, section, press }
+  const show = useCallback(() => setOpen(true), [])
+  return { open, section, press, show }
 }
 
 /**
@@ -80,12 +81,13 @@ function useBehindHeading(rows: string, openAtFirst: boolean) {
  * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
  * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
  * Settings was asked to open at (./openAt.ts). What stands beside the heading is outside the button: a press on
- * it does not open the rows.
+ * it does not open the rows. Rows that say what a person must not miss open by themselves (`onMustShow`).
  */
-function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { part: SettingsPart; strip: string }) {
+function Part({ part: { id, title, Beside, Body, folds = false, onMustShow }, strip }: { part: SettingsPart; strip: string }) {
   const head = `${strip}-head-${id}`
   const rows = `${strip}-rows-${id}`
-  const { open, section, press } = useBehindHeading(rows, folds && askedPart() === id)
+  const { open, section, press, show } = useBehindHeading(rows, folds && askedPart() === id)
+  useEffect(() => onMustShow?.(show), [onMustShow, show])
   return (
     <section ref={section} className="settings__part" aria-label={title} data-settings-part={id}>
       {Beside || folds ? (

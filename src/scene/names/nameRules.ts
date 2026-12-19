@@ -319,6 +319,12 @@ export interface NameAsk {
    */
   home?: NamePlace | null
   /**
+   * For a bar of a Sankey in which a bar stands by hand: the place its name has in the drawing as laid
+   * (`sidesAsLaid`). A name that comes tries it before the places of the order, so it does not take the room
+   * that a moved neighbour left; the place it stands at and its `home` still come first.
+   */
+  asLaid?: NamePlace
+  /**
    * The places it does not try again until the stage changes: those it has left by its own doing and those a
    * line as drawn took it from (`nameBars.ts` keeps them for each name and says what gives them back).
    */
@@ -931,14 +937,15 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const homeOf = (ask: NameAsk): NamePlace | null => (opts.goHome ? (ask.home ?? null) : null)
   /**
    * The places of a name: the one it has first, and before that the one it had when nothing was in hand. So a
-   * name that the pointer pushed aside on its way stands where it stood when its own shape is pointed at.
+   * name that the pointer pushed aside on its way stands where it stood when its own shape is pointed at. A
+   * name that has neither begins with the side it has in the drawing as laid (`asLaid`).
    */
   const placesOf = (ask: NameAsk): Array<{ place: NamePlace; box: Box; out?: number }> => {
     // The stack is formed in the first layout only, before the lines are laid out: once they are drawn, a name
     // whose shape wears a line finds its own line where the stack would hang it (or on the place itself), and the
     // book's boxes carry no shape. A name that went under then would be gone in the next drawing, and so on.
     const places: Array<{ place: NamePlace; box: Box; out?: number }> = namePlaces(ask, stack && opts.phase !== 'second', roomOf(ask.id))
-    for (const first of [ask.was, homeOf(ask)]) {
+    for (const first of [ask.asLaid, ask.was, homeOf(ask)]) {
       const had = first ? places.findIndex((entry) => entry.place === first) : -1
       if (had > 0) places.unshift(...places.splice(had, 1))
     }

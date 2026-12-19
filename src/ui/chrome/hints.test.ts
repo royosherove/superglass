@@ -22,8 +22,8 @@ function ctx(patch: Partial<HintContext> = {}): HintContext {
 
 describe('keyNames', () => {
   it('names the modifiers the way the keyboard does', () => {
-    expect(keyNames(true)).toEqual({ mod: 'Cmd', alt: 'Option' })
-    expect(keyNames(false)).toEqual({ mod: 'Ctrl', alt: 'Alt' })
+    expect(keyNames(true)).toEqual({ mod: 'Cmd', alt: 'Option', shift: 'Shift' })
+    expect(keyNames(false)).toEqual({ mod: 'Ctrl', alt: 'Alt', shift: 'Shift' })
   })
 })
 
@@ -591,8 +591,17 @@ describe('contextHint', () => {
     })
   })
 
+  it('says of a layer that is moved by its name that Shift raises it and which layer it is, first, in 120 letters at the most with a long name', () => {
+    const said = (layerInHand: string) => contextHint(ctx({ viewMode: '3d', gesture: 'layerMove', layerInHand }))
+    expect(said('Compute')).toBe('Hold Shift and drag to raise “Compute”. This drag moves it. Esc puts it back.')
+    expect(said('  ')).toBe('Hold Shift and drag to raise “Unnamed layer”. This drag moves it. Esc puts it back.')
+    const long = said('The storage of every region of the old and of the new estate')
+    expect(long.length).toBeLessThanOrEqual(120)
+    expect(long).toMatch(/^Hold Shift and drag to raise “The storage of every .+”\. This drag moves it\. Esc puts it back\.$/)
+  })
+
   it('has a sentence for every gesture and every tool, with no symbols or shouting', () => {
-    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift', 'layerRaise', 'pan', 'orbit']
+    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift', 'layerRaise', 'layerMove', 'pan', 'orbit']
     const tools: Tool[] = ['select', 'hand', 'connect', 'place']
     const sentences = [
       ...gestures.map((gesture) => contextHint(ctx({ gesture }))),

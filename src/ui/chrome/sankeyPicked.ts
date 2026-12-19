@@ -1,9 +1,9 @@
 import { nameInMarks } from '../../api/labelSaid'
 import { inAll, thinBands } from '../../api/sankeyRead'
-import { pickedBand, pickedBar, pickedSankey, shareSaid } from '../../commands/defs/sankeyWords'
+import { byHandSaid, NOT_FOLLOWED, notFollowedSaid, pickedBand, pickedBar, pickedSankey, putBeside, shareSaid, STOP_FAR, stopFeeds, stopThinner } from '../../commands/defs/sankeyWords'
 import { canonicalChord, formatChord, keyWord, liveChord, shortcutLabel } from '../../commands/registry'
 import { sameSankeyTables, sankeyLaid } from '../../geometry/sankeyLaid'
-import type { SankeyLaid } from '../../geometry/sankeyLaid'
+import type { BarStop, NotFollowed, SankeyLaid } from '../../geometry/sankeyLaid'
 import { canEnter } from '../../model/diagrams'
 import { IN_A_SENTENCE } from '../../model/labelCut'
 import { amountSaid } from '../../model/sankey'
@@ -16,7 +16,8 @@ import { holdsDiagram, LOCKED_SHAPE } from './hints'
  * What the status line and a screen reader say of a picked band, of a picked bar and of a whole picked Sankey:
  * the amounts that the picture shows as widths. The sentences are in src/commands/defs/sankeyWords.ts; here is
  * who is picked and what it carries. After the amounts of a bar the line says what it says of every shape that
- * is locked or holds a diagram (`barStood`).
+ * is locked or holds a diagram (`barStood`), and before that where a bar stands by hand, or why it does not
+ * stand where its record says (`byHandSays`). What stops a bar under a hand is said here too (`stopSays`).
  *
  * A pick asks the laid Sankey once (`sankeyLaid`, which the stage has asked before): `sankeyPickNow` keeps its
  * answer for as long as the pick and the drawing stand, so the bar and the announcer read one answer, and while
@@ -109,16 +110,60 @@ function withStood(amounts: (most: number, apartSaid?: boolean) => string, stood
   return fitted(amounts)
 }
 
+/**
+ * What stops a bar of a Sankey under a hand, as the line says it: the sentence of the stop with the names of
+ * its bars, and for a bar that was put beside another the sentence said after the drop.
+ */
+export function stopSays(laid: SankeyLaid, bar: ID, stop: BarStop): string {
+  const name = (id: ID, most: number): string | null => named(labelOf(laid, id), most)
+  switch (stop.why) {
+    case 'feeds':
+      return fitted((most) => stopFeeds(name(stop.from, most), name(stop.to, most)))
+    case 'thinner': {
+      const band = laid.bands.find((one) => one.id === stop.band)
+      if (!band) return STOP_FAR
+      const leaves = band.source.nodeId === bar
+      return fitted((most) => stopThinner(leaves, name(leaves ? band.target.nodeId : band.source.nodeId, most), amountIn(laid)(band.value)))
+    }
+    case 'beside':
+      return fitted((most) => putBeside(name(bar, most), name(stop.bar, most)))
+    case 'far':
+      return STOP_FAR
+  }
+}
+
+/** Why the drawing does not follow the place by hand of a bar, as the sentence of a picked bar ends. */
+function notFollowedCause(laid: SankeyLaid, stop: NotFollowed, most: number): string {
+  const name = (id: ID): string | null => named(labelOf(laid, id), most)
+  if (stop.why === 'beside') return NOT_FOLLOWED.beside(name(stop.bar))
+  if (stop.why === 'many') return NOT_FOLLOWED.many
+  return stop.why === 'feeds' ? NOT_FOLLOWED.feeds(name(stop.from), name(stop.to)) : NOT_FOLLOWED.far
+}
+
+/**
+ * What the line says of a bar whose record says a place by hand: how far it stands from its laid place, in the
+ * numbers of the record, or that the place is not followed now, and why. Null for every other bar.
+ */
+function byHandSays(laid: SankeyLaid, id: ID): string | null {
+  const says = laid.hand.get(id)
+  if (!says) return null
+  const { x = 0, z = 0 } = laid.sankey.hand?.[id] ?? {}
+  if (says.followed) return byHandSaid(x, z)
+  const { stop } = says
+  return stop ? fitted((most) => notFollowedSaid(notFollowedCause(laid, stop, most))) : null
+}
+
 function barSays(laid: SankeyLaid, id: ID, stood: readonly string[]): string | null {
   const bar = laid.bars.find((one) => one.id === id)
   if (!bar) return null
+  const byHand = byHandSays(laid, id)
   let takesIn = 0
   let sendsOn = 0
   for (const band of laid.bands) {
     if (band.target.nodeId === id) takesIn += band.value
     if (band.source.nodeId === id) sendsOn += band.value
   }
-  return withStood((most, apartSaid) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid), apartSaid), stood)
+  return withStood((most, apartSaid) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid), apartSaid), byHand === null ? stood : [byHand, ...stood])
 }
 
 /** Whether the pick is the Sankey whole: every one of its bars, and nothing that is not a bar or a band of it. */

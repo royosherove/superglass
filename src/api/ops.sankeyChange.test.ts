@@ -93,6 +93,13 @@ describe('the two examples of the page beside "sankey"', () => {
 })
 
 describe('setSankey sets the column of a bar', () => {
+  it('bars that are wrapped into the diagram of another shape take their columns out of the record', () => {
+    const set = change(budget(), { columns: { Rent: 2, Food: 2, Fun: 2 } }).doc
+    const wrapped = applyOps(set, [{ op: 'wrapShapes', shapes: ['Rent', 'Food'], id: 'Home', label: 'Home' }]).doc
+    expect(barsOf(wrapped, 'sk1').map((bar) => bar.id)).not.toContain('Rent')
+    expect(sankeyOf(wrapped, 'sk1')!.columns).toEqual({ Fun: 2 })
+  })
+
   it('by the id or the label of the bar, over the columns that stand, and the layout follows', () => {
     const first = change(budget(), { columns: { Rent: 3 } })
     expect(sankeyOf(first.doc, 'sk1')!.columns).toEqual({ Rent: 3 })

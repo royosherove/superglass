@@ -20,6 +20,11 @@ export interface SettingsPart {
    * the heading stays in sight. They are closed as Settings opens, but for the part it was asked to open at.
    */
   folds?: boolean
+  /**
+   * Hears when the part's rows say something that a person must not miss, such as a text of theirs that was not
+   * kept: where the rows stand behind the heading, the dialog opens them then. The answer ends the hearing.
+   */
+  onMustShow?: (reader: () => void) => () => void
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
   /**

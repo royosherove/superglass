@@ -282,7 +282,7 @@ describe('a bar that the record of a Sankey says by hand', () => {
     const rent = plain.layout.bars.get('Rent')!
     expect(rentAt(-252).layout.bars.get('Rent')).toMatchObject({ x: 340, z: rent.z + 40 })
     const near = rentAt(-252.01)
-    expect([...near.hand]).toEqual([['Rent', { laid: { x: 592, z: rent.z }, followed: false }]])
+    expect([...near.hand]).toEqual([['Rent', { laid: { x: 592, z: rent.z }, followed: false, stop: { why: 'feeds', from: 'Budget', to: 'Rent' } }]])
     expect(near.layout).toEqual(plain.layout)
     expect(near.sankey.hand).toEqual({ Rent: { x: -252.01, z: 40 } })
   })

@@ -34,7 +34,7 @@ const send = (type: string, y: number) => {
 }
 /** A press on the name of a layer, 500 px down the page unless said otherwise. */
 const pressName = (layerId = 'mid', clientY = 500) =>
-  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false }, layerId, { x: 0, z: 0 }, () => false)
+  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false }, layerId, { x: 0, z: 0 }, () => false)
 /** The pointer goes up the page in three moves and ends that far down it: at the lower edge of the band unless said otherwise. */
 const dragTo = (y = TOP_BAND) => {
   for (const at of [400, 200, y]) send('pointermove', at)

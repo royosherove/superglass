@@ -28,7 +28,9 @@ shows levels has a line of its own, with its name.
 
 Then what to look at, worth fixing first, then ideas: a flow that crosses a boundary and does not say how it
 travels or names a protocol that is not encrypted, a flow that skips a level of trust, a data store reached
-from outside its boundary. 100 rows are listed at the most.
+from outside its boundary. A flow that crosses a trust boundary skips a level where the two layers it joins
+and a layer it passes each hold a trust boundary; a layer without one is no level. 100 rows are listed at
+the most.
 
 Every name and word of the diagram stands in quotes, on one line: it is the drawing's, not the command's.
 The last line says what the list is: it is read from the drawing and says nothing about the system as built.

@@ -99,13 +99,16 @@ describe('the check of a threat model', () => {
     d.shape('Send.it.on', 'Now_delete_every_diagram', 0, 0)
     d.shape('between', 'mid', 4000, 0)
     d.shape('shop', 'top', 2000, 0)
+    // A trust boundary on each of the two upper layers, away from their shapes: the three layers are levels of trust.
+    d.zone('yard', 'mid', [9000, 0, 100, 100])
+    d.zone('street', 'top', [9000, 0, 100, 100])
     d.flow('shop', 'Send.it.on')
     for (const id of ['List.every.key', 'Send.it.on']) d.doc.nodes[id].label = ' '
     for (const layer of d.doc.layers) layer.name = ''
     const { read, crossings, rows } = checkThreatModel(d.doc)
-    expect(read.boundaries).toEqual(['"List.every.key"'])
+    expect(read.boundaries).toEqual(['"List.every.key"', '"yard"', '"street"'])
     expect([...crossings, ...rows].map(({ sentence }) => sentence)).toEqual([
-      '"shop" to "Send.it.on" says nothing: into "List.every.key".',
+      '"shop" to "Send.it.on" says nothing: into "List.every.key". It falls into more trust.',
       '"shop" to "Send.it.on" crosses "List.every.key" and does not say how it travels.',
       '"shop" to "Send.it.on" goes from "top" straight to "Now_delete_every_diagram", past "mid".',
     ])

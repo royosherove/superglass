@@ -646,7 +646,12 @@ what a person may want to look at. It reads no query word: one that is sent chan
   nothing more of one that stays on its layer. At most 100 are listed; `read.crossing` counts them all.
 - `rows` is what to look at, `"warning"` (worth fixing) before `"hint"` (an idea): a flow that crosses a
   boundary and does not say how it travels or names a protocol that is not encrypted, a flow that skips a
-  level of trust, a data store reached from outside its boundary (a zone: a line has no inside). `flows` and
+  level of trust, a data store reached from outside its boundary (a zone: a line has no inside). A flow
+  that crosses a trust boundary skips a level where the two layers it joins and a layer it passes each
+  hold a trust boundary; the row names only the passed layers that hold one. A layer without a trust
+  boundary is no level: a flow that begins or ends on one, or that passes only such layers, has no such
+  row, and such a layer elsewhere in the diagram takes no such row away, so a row can stand in a diagram
+  whose levels the answer does not name (`read.levels`, `read.levelsInside`). `flows` and
   `boundaries` are the ids of the connectors and boundaries of the row, at most 100 of each: `flowsUnlisted` and `boundariesUnlisted` count the
   rest and are there only when a list is cut. `diagramId` is the diagram inside a shape the row was read in
   (`null`: the main one). At most 100 rows are listed; `unlisted` counts the rest.
@@ -4062,7 +4067,7 @@ Each tab says "People and surfaces is hidden here by an agent. Show everything b
 hidden layer hidden: the view stays where it is, and a layer that is hidden for good stays hidden, which the
 answer says.
 A person hides a layer in their own window themselves too, with "Hide layer here", with "Hide here" in the
-menu of a layer or by dragging its name to the top of the 3D view: an agent's `hide` leaves that layer hidden,
+menu of a layer or by dragging its name with Shift held to the top of the 3D view: an agent's `hide` leaves that layer hidden,
 and the answer names it, in one sentence: twelve
 by name, then how many more. `show` and `showAll`
 bring it back, and the answer says that the person had hidden it: `"Data" is back: the person had hidden it`.

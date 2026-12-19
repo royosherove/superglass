@@ -49,6 +49,7 @@ import type { SmallName } from './index'
 import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, drawingLaidOut, NO_BARS, STAGE_UNSEEN, triesAgainAt } from './nameBars'
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
+import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
@@ -933,6 +934,9 @@ function Names() {
     // Every shape that is drawn, as it is seen; and of those the names that are small.
     const shapes: Array<{ id: ID; box: Box }> = []
     const ranks: Array<NameRank & { ask: NameAsk }> = []
+    // The bars of a Sankey that stand by hand, and how far from each the layout lays it, as it is seen.
+    const byHand = barsByHand(doc)
+    const back = new Map<ID, Pt>()
     const waits: Array<{ id: ID; sign: NonNullable<ReturnType<typeof stationLook>['wait']> }> = []
     const signs: NameSign[] = []
     const lines: Array<{ id: ID | null; box: Box }> = []
@@ -1033,6 +1037,9 @@ function Names() {
       const box: Box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
       const zone = node.kind === 'zone'
       if (!zone) shapes.push({ id, box })
+      const laidBack = byHand.back.get(id)
+      const seenBack = laidBack && backAsSeen(node.position, laidBack, (x, z) => seenAt(point.set(x, base, z), root, camera, width, height))
+      if (seenBack) back.set(id, seenBack)
       if (look.wait) {
         waits.push({ id, sign: look.wait })
         const sign = signPlace(id)
@@ -1256,6 +1263,12 @@ function Names() {
     const lentBefore = state.lent
     state.lent = new Set(lent)
     for (const id of lentBefore) lent.add(id)
+    // A bar of a Sankey stands by hand: the names of its Sankey begin with the side they have in the drawing as
+    // laid. Not while the camera moves, where no name comes; in a long move the names that come are laid so too.
+    if (back.size > 0 && (!seen.moving || seen.refresh)) {
+      const sides = sidesAsLaid(ranks, stage, back, byHand.bars, { beats, stack, lent })
+      for (const ask of asks) ask.asLaid = sides.get(ask.id)
+    }
     // Nothing is kept and a person has a shape or a connector in hand (the interface was changed, or a diagram
     // opened, with one selected or pointed at): no rest with nothing in hand has said where the names go back
     // to. They are laid out once as if nothing were in hand, from the order alone, without the bar that follows

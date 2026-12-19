@@ -22,6 +22,9 @@ function styleSays(held: AgentStyleGuide): string {
   return held.own ? `This is the app’s own text. Change it, and yours is kept as the file ${held.file}.` : `Yours, kept as the file ${held.file}.`
 }
 
+/** Who hears that the server refused a keep: the dialog, which then has the part's rows in sight (./part.ts). */
+const hearsRefusal = new Set<() => void>()
+
 /** A failure in the server's own sentence. */
 function sentenceOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -31,7 +34,10 @@ function sentenceOf(error: unknown): string {
  * The part "Agent's style guide" of Settings (what the agent is told can be changed here, and as a file on
  * disk as well): a field of several lines with what the chat's agent is
  * told about drawing. The text is the server's, a file of the workspace: it is read when the part is drawn and
- * kept when the field is left (a part of Settings has no "Save") or the dialog closes under a change.
+ * kept when the field is left (a part of Settings has no "Save") or the dialog closes under a change. The rows
+ * stand behind the part's heading and stay in the page while it is closed: the field keeps what was typed, and
+ * the heading closed over the field is the field left. Where the server refuses a keep the heading opens again:
+ * a text that was not kept is never left behind a closed heading.
  */
 function AgentStylePart() {
   /** What the server holds, once it has answered. */
@@ -53,7 +59,11 @@ function AgentStylePart() {
   }
   /** Has the server make the style guide this text (null: the app's own) and shows what it then holds. */
   const set = (text: string | null): void => {
-    agentApi.setStyle(text).then(take, (error: unknown) => setFailed(`Not kept. ${sentenceOf(error)}`))
+    agentApi.setStyle(text).then(take, (error: unknown) => {
+      setFailed(`Not kept. ${sentenceOf(error)}`)
+      // The press that left the field may have closed the heading over it: the sentence and the text are shown.
+      hearsRefusal.forEach((tell) => tell())
+    })
   }
 
   useEffect(() => {
@@ -112,10 +122,17 @@ function AgentStylePart() {
 /**
  * The part's row of the list of Settings' parts (./parts.ts). To the dialog's foot it is always at its defaults:
  * "Reset to defaults" brings back choices, each one press to make again, and never takes a person's text away.
+ * The rows stand behind the heading, which says its own words alone: a person's text is in the field and nowhere
+ * else, and the tab shows whole without a field of six lines.
  */
 export const AGENT_STYLE_PART: SettingsPart = {
   id: AGENT_STYLE_PART_ID,
   title: AGENT_STYLE_TITLE,
+  folds: true,
+  onMustShow: (reader) => {
+    hearsRefusal.add(reader)
+    return () => void hearsRefusal.delete(reader)
+  },
   Body: AgentStylePart,
   atDefaults: () => true,
   reset: () => undefined,

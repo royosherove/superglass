@@ -9,9 +9,10 @@ import { NOT_READ } from '../../threats/bound'
 import { checkOf, drawingsOf } from '../../threats/check'
 import { readingOf } from '../../threats/crossings'
 import type { Flow } from '../../threats/crossings'
-import { chanceFrom, knot } from '../../threats/largeDrawings'
+import { knot } from '../../threats/largeDrawings'
 import { moveSaid } from '../../threats/moves'
-import { made } from '../../threats/testing'
+import { seededInLayers } from '../../threats/seededTesting'
+import { made, notesOverLevels, withStrayLayer } from '../../threats/testing'
 import type { Made } from '../../threats/testing'
 import { commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
@@ -131,28 +132,6 @@ function bothSay(doc: ArchDocument): { command: Said; list: Said } {
   }
 }
 
-/**
- * A small drawing made from a number: one to four layers, a trust boundary on three layers in four, twelve
- * shapes in the boundaries and beside them, and flows between them by chance. The same number makes the same
- * drawing.
- */
-function seededInLayers(seed: number): ArchDocument {
-  // Spread first: the first numbers of two seeds that are near each other are near each other.
-  const chance = chanceFrom(Math.imul(seed, 2654435761))
-  const below = (count: number): number => Math.floor(chance() * count)
-  const layers = ['first', 'second', 'third', 'fourth'].slice(0, 1 + below(4))
-  const d = made(layers)
-  layers.forEach((layer, at) => {
-    if (below(4) > 0) d.zone(`zone ${at}`, layer, [at * 1000, 0, 600, 600])
-  })
-  for (let at = 0; at < 12; at++) {
-    const on = below(layers.length)
-    d.shape(`shape ${at}`, layers[on], on * 1000 + (below(3) === 0 ? 450 : below(500) - 250), below(500) - 250)
-  }
-  for (let at = 0; at < 16; at++) d.flow(`shape ${below(12)}`, `shape ${below(12)}`)
-  return d.doc
-}
-
 describe('what the command counts and what the list of the threat model says', () => {
   it('are the same of each of the three examples of a threat model', () => {
     for (const example of [threatsAndFixes, threatsInLayers, threatsByTrust]) {
@@ -167,22 +146,36 @@ describe('what the command counts and what the list of the threat model says', (
     expect(bothSay(threatsByTrust()).list).toEqual({ crossing: 5, moves: { falls: 4, climbs: 1, stays: 0 }, skips: 1 })
   })
 
+  it('say no flow that skips a level from a layer without a trust boundary: a note over two levels with a flow past the upper one', () => {
+    const { doc } = notesOverLevels()
+    expect(bothSay(doc)).toEqual({ command: { crossing: 2, skips: 0 }, list: { crossing: 2, skips: 0 } })
+    expect(crossingsSay(crossingsOf(contentOf(doc)).counts)).toBe('All 2 flows cross a boundary.')
+  })
+
+  it('say the flow that skips a level of the example on storeys with one shape alone on a new layer without a trust boundary, where neither counts a move', () => {
+    const doc = withStrayLayer(threatsByTrust(), 3)
+    expect(bothSay(doc)).toEqual({ command: { crossing: 5, skips: 1 }, list: { crossing: 5, skips: 1 } })
+    expect(crossingsSay(crossingsOf(contentOf(doc)).counts)).toBe('5 of 9 flows cross a boundary. 1 skips a level: “Dock” to “Rentals database”.')
+  })
+
   it('are the same of 500 drawings in layers made by chance, with levels of trust and without', () => {
     const differ: number[] = []
-    let [withLevels, betweenLayersAlone, skipping] = [0, 0, 0]
+    let [withLevels, betweenLayersAlone, skipping, skippingWithoutLevels] = [0, 0, 0, 0]
     for (let seed = 1; seed <= 500; seed++) {
       const doc = seededInLayers(seed)
       const { command, list } = bothSay(doc)
       if (JSON.stringify(command) !== JSON.stringify(list)) differ.push(seed)
       if (list.skips > 0) skipping++
+      if (list.skips > 0 && !list.moves) skippingWithoutLevels++
       if (list.moves) withLevels++
       else if (readingOf(doc).flows.some((flow) => flow.crosses.length > 0 && flow.move !== 'stays')) betweenLayersAlone++
     }
     expect(differ).toEqual([])
-    // All kinds are among them: drawings that show levels, drawings whose crossing flows change layer and show none, and flows that skip a level.
+    // All kinds are among them: drawings that show levels, drawings whose crossing flows change layer and show none, and flows that skip a level, with levels shown and without.
     expect(withLevels).toBeGreaterThan(50)
     expect(betweenLayersAlone).toBeGreaterThan(50)
     expect(skipping).toBeGreaterThan(50)
+    expect(skippingWithoutLevels).toBeGreaterThan(5)
   })
 })
 

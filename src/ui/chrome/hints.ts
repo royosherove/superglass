@@ -14,6 +14,7 @@ import type { GroupHeld } from '../groups/held'
 import { cornerHeldSays, GROUP_AT_LEAST, oneOfGroupSays, wholeGroupSays } from '../groups/words'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
+import { NAME_ROOM_ALONE, shortName } from '../phases/words'
 
 /**
  * The sentence at the left of the status bar: what the pointer and the modifier keys do right now.
@@ -79,6 +80,8 @@ export interface HintContext {
    * diagram has. Null or absent while everything is shown.
    */
   showing?: { shown: number; total: number } | null
+  /** The name of the layer that is moved across its plane by a drag of its name; absent while none is. */
+  layerInHand?: string
   /** The names of the layers that are hidden on this page (`useUI.asideLayerIds`); empty or absent while none is. */
   aside?: readonly string[]
   /** The person hid one of those layers themselves: the sentence then does not say who hid them. */
@@ -181,6 +184,7 @@ export interface KeyNames {
   /** The key that means "Mod" in the chord syntax. */
   mod: string
   alt: string
+  shift: string
 }
 
 /** The person's table of gestures as the context has it. */
@@ -191,6 +195,15 @@ function gesturesOf(ctx: HintContext): Gestures {
 /** What a scroll on the diagram does as the context has it. */
 function scrollOf(ctx: HintContext): Scroll {
   return ctx.scroll ?? DEFAULT_SCROLL
+}
+
+/**
+ * What a drag of a layer's name says while it moves the layer. Its first clause says that the same drag with
+ * Shift raises the layer, and which layer: the simple UI keeps that clause where its line is short of room. With
+ * the longest name it is 120 letters at the most.
+ */
+function layerMoveSays(name: string, shift: string): string {
+  return `Hold ${shift} and drag to raise “${shortName(name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer'}”. This drag moves it. Esc puts it back.`
 }
 
 function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): string {
@@ -265,6 +278,8 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       return `Drag up or down to lift it off its layer. Hold ${keys.mod} to ignore the grid. Esc cancels.`
     case 'layerRaise':
       return 'Drag up or down to raise the layer with the layers above it. Esc puts it back.'
+    case 'layerMove':
+      return layerMoveSays(ctx.layerInHand ?? '', keys.shift)
     case 'pan':
       // The Hand tool pans wherever the press lands and draws no box: there the sentence is whole.
       if (ctx.tool === 'hand') return PAN_BY_DRAG

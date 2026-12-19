@@ -15,9 +15,10 @@ import { SettingsDialog } from './SettingsDialog'
 import { RESET } from './words'
 
 /**
- * The part "Agent's style guide" as Settings draws it: where it stands, its field of several lines with the
- * text the server holds, that a change is kept when the field is left and when the dialog closes, its own way
- * back to the app's text, and that the dialog's reset leaves a person's text alone.
+ * The part "Agent's style guide" as Settings draws it: where it stands, behind its heading, its field of
+ * several lines with the text the server holds, that a change is kept when the field is left, when the heading
+ * closes over it and when the dialog closes, its own way back to the app's text, and that the dialog's reset
+ * leaves a person's text alone.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -34,6 +35,13 @@ let set: ReturnType<typeof vi.spyOn>
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${AGENT_STYLE_TITLE}"]`)!
 const field = () => part().querySelector<HTMLTextAreaElement>('textarea')!
+/** The heading's line: the button that opens and closes the rows behind it. */
+const line = () => part().querySelector<HTMLButtonElement>('.settings-fold__line')!
+/** The rows behind the heading: the field and all that the part says of it. */
+const rows = () => part().querySelector<HTMLElement>('.settings-fold__rows')!
+const press = (): void => act(() => line().click())
+/** Whether the rows show, as the heading's line says it and as the page has it. */
+const open = () => [line().getAttribute('aria-expanded'), rows().hidden]
 const said = () => [...part().querySelectorAll('p')].map((p) => p.textContent)
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent === name)!
 const greyed = (name: string) => button(name).getAttribute('aria-disabled') === 'true'
@@ -47,6 +55,11 @@ const draw = async (): Promise<void> => {
   show('Agent')
   await settle()
 }
+/** Draws the dialog on the part's tab and opens the part's heading, as a person does before they work in the field. */
+const drawOpen = async (): Promise<void> => {
+  await draw()
+  press()
+}
 const type = (text: string): void =>
   act(() => {
     field().focus()
@@ -56,6 +69,13 @@ const type = (text: string): void =>
 const leave = async (): Promise<void> => {
   act(() => field().blur())
   await settle()
+}
+/** Settings closed and opened again, on the tab of the part: the part is drawn anew and reads the server. */
+const closeAndOpen = async (): Promise<void> => {
+  act(() => useUI.getState().openDialog(null))
+  await settle()
+  act(() => useUI.getState().openDialog('settings'))
+  await draw()
 }
 
 beforeEach(() => {
@@ -89,6 +109,95 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
+  it('stands behind its heading: closed as Settings opens, the heading is the button that opens its rows, and the field is in the page behind it with the text the server holds', async () => {
+    server = MINE
+    await draw()
+    expect(line().type).toBe('button')
+    expect(open()).toEqual(['false', true])
+    expect(rows().contains(field())).toBe(true)
+    expect(field().value).toBe(MINE.text)
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it('the closed heading says its own words and nothing of a person\'s text: no word and no attribute outside the rows holds it', async () => {
+    server = MINE
+    await draw()
+    const inSight = part().cloneNode(true) as HTMLElement
+    inSight.querySelector('.settings-fold__rows')!.remove()
+    expect(inSight.textContent).toBe(AGENT_STYLE_TITLE)
+    expect(inSight.outerHTML).not.toContain(MINE.text)
+  })
+
+  it('a press on the heading shows the rows and the next hides them: the field stays in the page with what was typed', async () => {
+    await drawOpen()
+    expect(open()).toEqual(['true', false])
+    type('Typed, and the heading pressed.')
+    press()
+    expect(open()).toEqual(['false', true])
+    expect(rows().contains(field())).toBe(true)
+    expect(field().value).toBe('Typed, and the heading pressed.')
+  })
+
+  it('the heading closed over a typed change keeps it as leaving the field does: the whole text goes to the server, once, and the keyboard is on the heading', async () => {
+    await drawOpen()
+    type('Green for every store.')
+    expect(set).not.toHaveBeenCalled()
+    press()
+    await settle()
+    expect(set.mock.calls).toEqual([['Green for every store.']])
+    expect(document.activeElement).toBe(line())
+    expect(field().value).toBe('Green for every store.')
+  })
+
+  it('a text typed, the heading closed, Settings closed and opened again: the text stands behind the closed heading', async () => {
+    await drawOpen()
+    type('Green for every store.')
+    press()
+    await settle()
+    await closeAndOpen()
+    expect(open()).toEqual(['false', true])
+    expect(field().value).toBe('Green for every store.')
+    expect(set.mock.calls).toEqual([['Green for every store.']])
+  })
+
+  it('Settings closed before the server has answered the heading\'s keep asks again for the same text, and it stands when Settings opens', async () => {
+    await drawOpen()
+    type('Green for every store.')
+    press()
+    act(() => useUI.getState().openDialog(null))
+    await settle()
+    act(() => useUI.getState().openDialog('settings'))
+    await draw()
+    expect(new Set(set.mock.calls.flat())).toEqual(new Set(['Green for every store.']))
+    expect(field().value).toBe('Green for every store.')
+  })
+
+  it('a change that the server refuses as the heading closes over it: the heading opens again with "Not kept." in sight and the typed text in the field, and Settings closing asks once more with the same text', async () => {
+    await draw()
+    set.mockImplementation(async () => {
+      throw new AgentApiError('no-server', 'The local Superglass server is not answering.')
+    })
+    press()
+    type('Kept for later.')
+    press()
+    expect(open()).toEqual(['false', true])
+    await settle()
+    expect(open()).toEqual(['true', false])
+    expect(rows().contains(part().querySelector('[role="status"]'))).toBe(true)
+    expect(part().querySelector('[role="status"]')?.textContent).toBe('Not kept. The local Superglass server is not answering.')
+    expect(field().value).toBe('Kept for later.')
+    act(() => useUI.getState().openDialog(null))
+    await settle()
+    expect(set.mock.calls).toEqual([['Kept for later.'], ['Kept for later.']])
+  })
+
+  it('no fold stands inside a fold on the tab "Agent": the heading\'s line is a fold of the tab itself, and its rows hold none', async () => {
+    await draw()
+    const tab = part().closest('.settings__panel')!
+    expect([...tab.querySelectorAll('.settings-fold__line')]).toContain(line())
+    expect(tab.querySelectorAll('.settings-fold__rows .settings-fold__line')).toHaveLength(0)
+  })
+
   it('a field of several lines holds the app\'s own text, named, bounded, and says that it is the app\'s', async () => {
     await draw()
     expect(field().value).toBe(OWN.text)
@@ -103,7 +212,7 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     // No layout here: the words stand as tall as the browser would answer, in lines of 18 px.
     let wordsHeight = 0
     vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => wordsHeight)
-    await draw()
+    await drawOpen()
     expect(field().rows).toBe(6)
     field().style.lineHeight = '18px'
     wordsHeight = 7 * 18
@@ -126,7 +235,7 @@ describe('the part "Agent\'s style guide" of Settings', () => {
   })
 
   it('a change is kept when the field is left: the whole text goes to the server, once', async () => {
-    await draw()
+    await drawOpen()
     type('Green for every store.')
     expect(set).not.toHaveBeenCalled()
     await leave()
@@ -136,7 +245,7 @@ describe('the part "Agent\'s style guide" of Settings', () => {
   })
 
   it('a field that is left as the server holds it asks nothing: no file is made of the app\'s own text', async () => {
-    await draw()
+    await drawOpen()
     type('Something else.')
     type(OWN.text)
     await leave()
@@ -146,7 +255,7 @@ describe('the part "Agent\'s style guide" of Settings', () => {
   })
 
   it('the dialog closing under a change that was not kept keeps it', async () => {
-    await draw()
+    await drawOpen()
     type('Typed, and then Esc.')
     act(() => useUI.getState().openDialog(null))
     await settle()
@@ -155,7 +264,7 @@ describe('the part "Agent\'s style guide" of Settings', () => {
 
   it('"Put back the app\'s own" asks the server for the app\'s own, shows it, and is greyed again', async () => {
     server = MINE
-    await draw()
+    await drawOpen()
     act(() => button(PUT_BACK_OWN).click())
     await settle()
     expect(set.mock.calls).toEqual([[null]])
@@ -178,18 +287,22 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     await settle()
     expect(set).not.toHaveBeenCalled()
     expect(field().value).toBe(MINE.text)
+    show('Agent')
+    expect(open()).toEqual(['false', true])
   })
 
-  it('asked for from the chat\'s menu: the keyboard is in the field once its text has come', async () => {
+  it('asked for from the chat\'s menu: the heading is open, and the keyboard is in the field once its text has come', async () => {
     act(() => useUI.getState().openDialog(null))
     act(() => openSettingsAt(AGENT_STYLE_PART_ID))
     await draw()
+    expect(open()).toEqual(['true', false])
     expect(document.activeElement).toBe(field())
     forgetAskedPart()
   })
 
-  it('opened as Settings always opens: the keyboard is not taken into the field', async () => {
+  it('opened as Settings always opens: the heading is closed and the keyboard is not taken into the field', async () => {
     await draw()
+    expect(open()).toEqual(['false', true])
     expect(document.activeElement).not.toBe(field())
   })
 
@@ -222,8 +335,16 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     vi.unstubAllEnvs()
   })
 
+  it('a keep that the server takes leaves the closed heading closed', async () => {
+    await drawOpen()
+    type('Green for every store.')
+    press()
+    await settle()
+    expect(open()).toEqual(['false', true])
+  })
+
   it('a change the server refuses: its sentence is said, and the text stays in the field', async () => {
-    await draw()
+    await drawOpen()
     set.mockImplementation(async () => {
       throw new AgentApiError('refused', 'The style guide may be 4,000 letters long at the most: this one has 4,001.', 400, 'bad-style')
     })

@@ -26,3 +26,23 @@ describe('docs/api.md on what the answer about a threat model read', () => {
     expect(bullet).toContain(`\`levelsInside\` has one entry for each diagram inside a shape that shows levels (at most ${ROWS_BOUND}; \`levelsInsideUnlisted\` counts the rest)`)
   })
 })
+
+describe('the pages on a flow that skips a level of trust', () => {
+  const SKIPS = 'A flow that crosses a trust boundary skips a level where the two layers it joins and a layer it passes each hold a trust boundary'
+
+  it('docs/cli.md says that a flow which skips a level crosses a trust boundary, which layers hold one, and that a layer without one is no level', () => {
+    expect(rowWith('docs/cli.md', ' threats <diagram>` |')).toContain(`${SKIPS}; a layer without one is no level.`)
+  })
+
+  it('docs/api.md says it of the rows, with the layers a row names, where a layer without a trust boundary leaves no row, and that a row can stand where the answer names no levels', () => {
+    const bullet = onOneLine(bulletsOf(read('docs/api.md')).find((one) => one.startsWith('- `rows` is what to look at')) ?? '')
+    expect(bullet).toContain(`${SKIPS}; the row names only the passed layers that hold one.`)
+    expect(bullet).toContain('A layer without a trust boundary is no level: a flow that begins or ends on one, or that passes only such layers, has no such row, and such a layer elsewhere in the diagram takes no such row away, so a row can stand in a diagram whose levels the answer does not name (`read.levels`, `read.levelsInside`).')
+  })
+})
+
+describe('docs/design-document.md on the part Threat model', () => {
+  it('says the line of a diagram inside a shape that shows levels, and how many such lines the part has', () => {
+    expect(rowWith('docs/design-document.md', '| Threat model |')).toContain(`with a line of its own for each diagram inside a shape that shows levels (${INSIDE_LISTED} at the most, then a count of the rest)`)
+  })
+})

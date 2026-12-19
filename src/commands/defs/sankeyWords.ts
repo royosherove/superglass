@@ -152,6 +152,42 @@ export function pickedBar(name: string | null, takesIn: number, sendsOn: number,
 }
 
 /**
+ * What keeps a bar under a hand from going further, as the line says it while the bar is held: `“Budget” feeds
+ * “Rent”: it stays left of it.` for a bar that would stand nearer to a bar that it feeds, or that feeds it,
+ * than a band keeps clear; `Further and the band to “Rent” would be drawn thinner than $30.` for a band of the
+ * bar (`leaves`: the band leaves the bar in hand) that could not keep its width; and where the bar is as far
+ * from its Sankey as a bar goes.
+ */
+export const stopFeeds = (from: string | null, to: string | null): string => `${from ?? A_BAR.head} feeds ${to ?? A_BAR.inside}: it stays left of it.`
+export const stopThinner = (leaves: boolean, other: string | null, amount: string): string => `Further and the band ${leaves ? 'to' : 'from'} ${other ?? A_BAR.inside} would be drawn thinner than ${amount}.`
+export const STOP_FAR = 'This is as far from its Sankey as a bar goes.'
+
+/** After a bar was let go over another bar: `“Rent” was put beside “Food”.` */
+export const putBeside = (bar: string | null, other: string | null): string => `${bar ?? A_BAR.head} was put beside ${other ?? A_BAR.inside}.`
+
+/**
+ * After the amounts of a picked bar that stands by hand: `By hand: 90 along, 70 across.` The two numbers are
+ * those of the record: how far the bar stands from its laid place along the flow and across it. One that is
+ * nought is left out.
+ */
+export function byHandSaid(along: number, across: number): string {
+  const steps = [along !== 0 && `${along.toLocaleString('en')} along`, across !== 0 && `${across.toLocaleString('en')} across`].filter((step) => step !== false)
+  return `By hand: ${steps.join(', ')}.`
+}
+
+/**
+ * After the amounts of a picked bar whose place by hand the drawing does not follow: `Set by hand, not followed
+ * now: “Food” stands there.` The cause is one of `NOT_FOLLOWED`.
+ */
+export const notFollowedSaid = (cause: string): string => `Set by hand, not followed now: ${cause}`
+export const NOT_FOLLOWED = {
+  beside: (other: string | null): string => `${other ?? A_BAR.head} stands there.`,
+  feeds: (from: string | null, to: string | null): string => `${from ?? A_BAR.inside} feeds ${to ?? A_BAR.inside}.`,
+  far: 'it is too far from its Sankey.',
+  many: 'too many bars by hand stand over one another.',
+} as const
+
+/**
  * A whole picked Sankey in the status line: `Sankey: 9 bars, 8 bands, $100 in all. 3 bands are thinner than a
  * line.` `inAll` is what enters it, as the writer of an amount writes it; `thin` counts its bands that carry an
  * amount and are drawn as a line.

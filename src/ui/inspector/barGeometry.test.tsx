@@ -59,11 +59,12 @@ describe.each(VIEWS)('Position and size of a bar of a Sankey, drawn by the view 
   it('keeps a typed height beside a typed place', () => {
     const stood = doc().nodes.Rent.position
     const host = geometryOf(['Rent'], view)
-    enter(field(host, 'Y position'), String(stood.z + 50))
+    // Away from the bars of its column: a place over a neighbour is one that the Sankey does not follow.
+    enter(field(host, 'Y position'), String(stood.z - 50))
     enter(field(host, 'Height'), '64')
     expect(doc().nodes.Rent.size.height).toBe(64)
-    expect(doc().nodes.Rent.position).toEqual({ x: stood.x, z: stood.z + 50 })
-    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { z: 50, height: 64 } })
+    expect(doc().nodes.Rent.position).toEqual({ x: stood.x, z: stood.z - 50 })
+    expect(doc().sankeys!.sk1.hand).toEqual({ Rent: { z: -50, height: 64 } })
   })
 
   it('says the length of several bars without a number', () => {

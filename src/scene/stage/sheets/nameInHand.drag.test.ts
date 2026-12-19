@@ -38,7 +38,7 @@ const send = (type: string, y: number) => {
 }
 /** A press of the main button on the name of a layer, 500 px down the page. */
 const pressName = (layerId: string) =>
-  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false }, layerId, { x: 0, z: 0 }, () => false)
+  followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false }, layerId, { x: 0, z: 0 }, () => false)
 
 describe('the layer whose name is being dragged now, as the drag of a name says it', () => {
   it('is none through a press that has not gone further than a click may, the dragged layer from then on, and none after the letting go', () => {

@@ -57,3 +57,26 @@ export function storeys(): Made {
   d.flow('api', 'user')
   return d
 }
+
+/** The drawing given with one shape alone on a new layer that holds no trust boundary, laid at the place given among the layers from the lowest up, shown or hidden. */
+export function withStrayLayer(doc: ArchDocument, place: number, hidden = false): ArchDocument {
+  const spare = { ...createLayer('Spare', place, 'spare'), visible: !hidden }
+  const shape = createNode({ id: 'spare shape', layerId: spare.id, x: 90000, z: 90000, label: 'spare shape' })
+  return { ...doc, layers: doc.layers.toSpliced(place, 0, spare), nodes: { ...doc.nodes, [shape.id]: shape } }
+}
+
+/** Every place of such a layer in a drawing on three layers, shown and hidden. */
+export const STRAYS_OF_THREE = [0, 1, 2, 3].flatMap((place) => [false, true].map((hidden) => ({ place, hidden })))
+
+/** Two levels of trust under a layer of notes: a trust boundary and one shape in it on each of the two lower layers with a flow down, and on the upper layer a note alone, with a flow from it straight to the lowest layer. */
+export function notesOverLevels(): Made {
+  const d = made(['data', 'cloud', 'notes'])
+  d.zone('vault', 'data', [0, 0, 1000, 1000])
+  d.shape('store', 'data', 0, 0)
+  d.zone('site', 'cloud', [4000, 0, 1000, 1000])
+  d.shape('api', 'cloud', 4000, 0)
+  d.shape('note', 'notes', 8000, 0)
+  d.flow('api', 'store')
+  d.flow('note', 'store')
+  return d
+}

@@ -253,6 +253,17 @@ describe('a Sankey in the store', () => {
     expect(doc()).toBe(byHand)
   })
 
+  it('leaves no column of a bar once the bar is removed, and Undo gives the bar and its column back together', () => {
+    s().apply((d) => {
+      d.sankeys!.sk1 = { ...d.sankeys!.sk1, columns: { Rent: 2, Fun: 2 } }
+    })
+    const set = doc()
+    s().removeNodes(['Rent'])
+    expect(doc().sankeys!.sk1.columns).toEqual({ Fun: 2 })
+    s().undo()
+    expect(doc()).toBe(set)
+  })
+
   it('keeps a group that holds some of the bars, and the bars of the group follow all the same', () => {
     s().apply((d) => {
       d.nodes.Salary.groupId = 'u1'

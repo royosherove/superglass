@@ -89,14 +89,22 @@ describe('a bar that a hand moved', () => {
     expect(at(inLane, 'Rent').x).toBe(at(was, 'Rent').x)
     expect(inLane.sankeys).toBe(start.sankeys)
 
-    const beside = letGo(moved(start, ['Rent'], { x: lane + 1, z: pastAll() }), start)
-    expect(said(beside)).toEqual({ Rent: { x: lane + 1, z: pastAll() } })
+    // One unit out of the lane and clear of the last bar of the column, it stands by hand.
+    const clear = pastAll() + 200
+    const beside = letGo(moved(start, ['Rent'], { x: lane + 1, z: clear }), start)
+    expect(said(beside)).toEqual({ Rent: { x: lane + 1, z: clear } })
     for (const id of COLUMN.slice(1)) expect(beside.nodes[id]).toBe(was.nodes[id])
   })
 
+  it('goes back where it was put out of the lane and over another bar', () => {
+    const over = letGo(moved(was, ['Rent'], { x: 11, z: pastAll() }))
+    expect(said(over)).toBeUndefined()
+    expect(at(over, 'Rent')).toEqual(at(was, 'Rent'))
+  })
+
   it('stays in its place in the lane where it is put past no neighbour', () => {
-    const after = letGo(moved(was, ['Rent'], { x: 0, z: 40 }))
-    expect(said(after)).toEqual({ Rent: { z: 40 } })
+    const after = letGo(moved(was, ['Rent'], { x: 0, z: -40 }))
+    expect(said(after)).toEqual({ Rent: { z: -40 } })
     expect(byPlace(after)).toEqual(COLUMN)
   })
 
@@ -267,6 +275,12 @@ describe('a bar by hand that is no bar any more', () => {
     const after = withSankeysSettled(byHand, without(byHand, [], ['e-Budget-Fun']))
     expect(said(after)).toEqual({ Rent: { x: -100, z: 60 } })
     expect(after.nodes.Fun.position).toEqual(byHand.nodes.Fun.position)
+  })
+
+  it('leaves no column of a shape that is removed: the column of another bar stays, and the last one takes the key along', () => {
+    const set = (columns: Record<ID, number>): ArchDocument => ({ ...byHand, sankeys: { sk1: { ...byHand.sankeys!.sk1, columns } } })
+    expect(withSankeysSettled(byHand, without(set({ Rent: 2, Fun: 2 }), ['Rent'], [])).sankeys!.sk1.columns).toEqual({ Fun: 2 })
+    expect(Object.keys(withSankeysSettled(byHand, without(set({ Rent: 2 }), ['Rent'], [])).sankeys!.sk1)).not.toContain('columns')
   })
 
   it('leaves no key where the last bar by hand is removed', () => {

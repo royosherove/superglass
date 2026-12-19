@@ -47,7 +47,7 @@ describe('the tabs of Settings', () => {
     expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
   })
 
-  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, the agent’s voice and the style guide; "Icon packs" with no part of the list', () => {
+  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, read the agent’s answers aloud and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['General', 'Interface text size', 'Typing on the drawing', 'Mouse and track pad', 'Card of a shape'],
       [
@@ -58,7 +58,7 @@ describe('the tabs of Settings', () => {
         ['3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is'],
         ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'],
       ],
-      ['Agent', 'Connections', 'The agent’s voice', 'Agent’s style guide'],
+      ['Agent', 'Connections', 'Read the agent’s answers aloud', 'Agent’s style guide'],
       ['Icon packs'],
     ])
   })

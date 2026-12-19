@@ -3,10 +3,12 @@ import { useUI } from '../../../store/uiStore'
 import type { NameColumn } from './namePlate'
 
 /**
- * A layer that is dragged by its name follows the pointer (../../layerRaise/drag.ts), and its name stays with it:
+ * A layer that is dragged by its name follows the pointer, up the stage with Shift held (../../layerRaise/drag.ts)
+ * and across its plane without (../../layerMove/drag.ts), and its name stays with it:
  * for the length of the drag the name hangs on its sheet where it hung in the last frame before the drag began,
- * from the same box, at the same place in its column and as far along its edge. It rides with its sheet, and along
- * its own line it keeps the point that was pressed under the pointer. Every other name, and every name while none is dragged, hangs as the view has it (namePlate.ts,
+ * from the same box, at the same place in its column and as far along its edge. Raised, it rides with its sheet, and
+ * along its own line it keeps the point that was pressed under the pointer; moved, it goes as far across the plane
+ * as the pointer has gone. Every other name, and every name while none is dragged, hangs as the view has it (namePlate.ts,
  * tabSlide.ts).
  */
 
@@ -23,7 +25,7 @@ let dragged: ID | null = null
 // The drag takes its layer in hand and then says that it has begun: the layer in hand at that moment is the
 // dragged one. It is kept, because a key may take another layer in hand before the drag ends.
 useUI.subscribe((now, was) => {
-  if (now.gesture !== was.gesture) dragged = now.gesture === 'layerRaise' ? now.activeLayerId : null
+  if (now.gesture !== was.gesture) dragged = now.gesture === 'layerRaise' || now.gesture === 'layerMove' ? now.activeLayerId : null
 })
 
 /** The layer whose name is being dragged now, or null. */

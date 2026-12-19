@@ -162,3 +162,38 @@ describe('the words beside the bars of a Sankey', () => {
     expect(box.min.x).toBeLessThan(sankey.at.x + first.x)
   })
 })
+
+describe('the words beside a bar that stands by hand', () => {
+  /** The drawing with one bar that far from its laid place, as a hand leaves it. */
+  function byHand(doc: ArchDocument, name: string, by: { x: number; z: number }): ArchDocument {
+    const id = barNamed(doc, name)
+    const { position } = doc.nodes[id]
+    const moved = { ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], position: { x: position.x + by.x, z: position.z + by.z } } } }
+    return withSankey(moved, { ...sankeyOf(doc, 'sk1')!, hand: { [id]: by } })
+  }
+
+  it('go with the bar on the side of its column, and the words of every other bar stay as they stood', () => {
+    const doc = budgetIn('$')
+    const before = wordsByName(doc)
+    const after = wordsByName(byHand(doc, 'Rent', { x: -100, z: 60 }))
+    expect(sankeyLaid(byHand(doc, 'Rent', { x: -100, z: 60 }), 'sk1')!.hand.get(barNamed(doc, 'Rent'))?.followed).toBe(true)
+    for (const [name, words] of before) if (name !== 'Rent') expect(after.get(name), name).toEqual(words)
+    const [was, rent] = [before.get('Rent')!, after.get('Rent')!]
+    expect(rent).toMatchObject({ side: was.side, fits: true })
+    expect(rent.lines.map((one) => one.text)).toEqual(was.lines.map((one) => one.text))
+    rent.lines.forEach((one, nth) => {
+      expect(one.x).toBeCloseTo(was.lines[nth].x - 100, 6)
+      expect(one.z).toBeCloseTo(was.lines[nth].z + 60, 6)
+    })
+  })
+
+  it('do not fit where they would lie over another bar or over words that stand, and fit where they are clear', () => {
+    const doc = budgetIn('$')
+    const levelWithFun = doc.nodes[barNamed(doc, 'Fun')].position.z - doc.nodes[barNamed(doc, 'Spending')].position.z
+    const before = wordsByName(doc)
+    const near = wordsByName(byHand(doc, 'Spending', { x: -40, z: levelWithFun }))
+    expect(near.get('Spending')!.fits).toBe(false)
+    for (const [name, words] of before) if (name !== 'Spending') expect(near.get(name), name).toEqual(words)
+    expect(wordsByName(byHand(doc, 'Spending', { x: -150, z: levelWithFun })).get('Spending')!.fits).toBe(true)
+  })
+})

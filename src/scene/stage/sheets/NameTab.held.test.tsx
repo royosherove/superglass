@@ -181,7 +181,7 @@ describe('the name of a dragged layer, across the page', () => {
   const CORNER = { left: 40, top: 20 }
   /** How high the sheet of the dragged layer is raised: far enough that its upright line leans on the screen of a camera in perspective. */
   const RAISED = 150
-  const PRESS = { pointerId: 1, pointerType: 'mouse', button: 0 }
+  const PRESS = { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true }
 
   /** Where the middle of the plate of a layer's name is on the page, in pixels. */
   function middleOf(layerId: ID): { x: number; y: number } {

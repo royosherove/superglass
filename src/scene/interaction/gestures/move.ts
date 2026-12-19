@@ -23,6 +23,8 @@ import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
 import { clearGuides, showGuides } from '../visuals'
 import { bendsWithin, edgesWithin, moveSet } from '../zones'
+import { barStopsOf } from './barStops'
+import type { BarStops } from './barStops'
 import { createMarqueeGesture } from './marquee'
 
 /** How close, in screen pixels, an edge or centre must come to another shape's to snap onto it. */
@@ -102,6 +104,8 @@ interface Drag {
   back: boolean
   /** The selection to put back when a duplicating drag is cancelled. */
   restore: Selection | null
+  /** How far the one bar of a Sankey among the moving shapes goes; null where there is none, or several. */
+  stops: BarStops | null
 }
 
 /**
@@ -260,6 +264,7 @@ export function createMoveGesture(
       applied: { x: 0, z: 0 },
       back: false,
       restore,
+      stops: barStopsOf(doc, ids, (sentence) => useUI.getState().toast(sentence)),
     }
     useUI.getState().setGesture('move')
   }
@@ -337,6 +342,7 @@ export function createMoveGesture(
     if (held.back) return
     held.back = true
     held.applied = { x: 0, z: 0 }
+    held.stops?.step(held.applied)
     put(held, (start) => start)
   }
 
@@ -359,7 +365,7 @@ export function createMoveGesture(
       if (along === null) return
       raw = follow.axis === 'x' ? { x: along - follow.start, z: 0 } : { x: 0, z: along - follow.start }
     }
-    const { delta, guides } = resolveDrag({
+    const { delta: asked, guides } = resolveDrag({
       raw,
       lock: follow.on === 'rail' ? (follow.axis === 'x' ? 'z' : 'x') : undefined,
       grabStart: drag.grabStart,
@@ -371,7 +377,10 @@ export function createMoveGesture(
       toleranceZ: drag.toleranceZ,
       constrain: p.mods.shift,
     })
-    showGuides(guides, drag.guidesY)
+    // One bar of a Sankey goes no further than its room: where it stops short, no line says that it lines up.
+    const delta = drag.stops?.step(asked) ?? asked
+    if (delta === asked) showGuides(guides, drag.guidesY)
+    else clearGuides()
     if (delta.x === drag.applied.x && delta.z === drag.applied.z) return
     drag.applied = delta
     put(drag, (start) => ({ x: tidy(start.x + delta.x), z: tidy(start.z + delta.z) }))
@@ -416,6 +425,7 @@ export function createMoveGesture(
         // in this drag's own undo step, and one toast says how many went.
         const gone = giveBackBesideMoved(drag.starts)
         if (gone > 0) useUI.getState().toast(movedShapeSays(gone))
+        drag.stops?.dropped()
         settleDragged(drag.fromPhaseOn, drag.starts)
         useDoc.getState().commit()
         clearGuides()

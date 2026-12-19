@@ -548,7 +548,8 @@ for no frame itself.
   Half way to the next side it glides along the rim to the next corner. Where it hangs is a matter of the
   camera's angle alone, with nothing kept from the frame before, so nothing jumps. One thing is kept, for a
   drag of a layer by its name: the tab of the dragged layer keeps the place on its sheet that it had when the
-  drag began and moves along its own line to stay under the pointer, and it takes the place of this rule again
+  drag began and moves along its own line to stay under the pointer (in a move of the layer across its plane it
+  goes as far across the plane as the pointer has), and it takes the place of this rule again
   when the drag ends (`scene/stage/sheets/nameInHand.ts`). One pure function says where the plate hangs for a camera, `namePlate` of `scene/stage/sheets/namePlate.ts`: the stage, the fit
   and the frame of a clip (`export/capture.ts`) read it. The fit frames the stack of sheets, a box that stands
   still while the view turns within either half of a turn, and then backs off for the names of the layers by
@@ -1341,7 +1342,7 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   a layer has room of its own that shows, the status bar and the chip of the simple UI say so (`raisedLabel` of
   `src/ui/chrome/statusText.ts`): they, the button on the stage and the commands ask `roomThatShows` of
   `src/model/layerRoom.ts`, which is none at a Spread of 0, where the store keeps the room and nothing says it.
-  A drag of a layer's name in the 3D view (`followLayerDrag` of
+  A drag of a layer's name with Shift held in the 3D view (`followLayerDrag` of
   `src/scene/layerRaise/drag.ts`) lays the same room as the pointer travels, the room that shows as that rise
   at the Spread (`roomShownAs` of `src/model/layerRoom.ts`); where the Spread is 0 the drag and `layer.raise`
   first set the Spread to 80 by one function (`openSpreadForRaise` of `src/commands/defs/layerRaise.ts`)
@@ -1351,9 +1352,17 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   (`src/scene/layerRaise/give.ts`) says how far, 6 px of the page at the most and nothing where less motion
   is asked, the drag says it in `sheetGive.ts`, and the sheet with its name and the grid on it are drawn
   that much lower (`src/scene/stage/sheets/LayerSheet.tsx`, `src/scene/LayerSheets.tsx`).
-  While a name is dragged a small card stands beside the pointer (`src/scene/layerRaise/DragCard.tsx`);
+  While a layer is raised by its name a small card stands beside the pointer (`src/scene/layerRaise/DragCard.tsx`);
   `dragCardSays` of `src/commands/defs/layerRaise.ts` words it: the layer and how far it is raised, or the
   raised layer it rests on.
+  Without Shift the same drag moves the layer across its plane (`followLayerMove` of
+  `src/scene/layerMove/drag.ts`): its shapes that are not locked go in whole steps of the grid, in every phase,
+  with the bend points between two of them (`src/model/layerMove.ts`), each step through `shapesMoved`, so a
+  Sankey whose bars stand on the layer is carried whole. The move writes no field of the layer: its sheet is
+  worked out from its shapes. The whole drag is one step of Undo and Escape puts the layer back. A locked
+  layer, a hidden layer and a layer with no shape that may move each say why in one sentence
+  (`layerMoveRefusal`), and the status bar says while the name is held that Shift raises (`layerMoveSays` of
+  `src/ui/chrome/hints.ts`).
   While the pointer is within 40 px of the top edge of the stage and has gone up 80 px or more from the press
   (`atTheTop` of `src/scene/layerRaise/atTheTop.ts`), the card says what a letting go will hide, and a letting
   go there lays no room: it hides the dragged layer and the layers above it that are on the stage in this
@@ -2353,7 +2362,7 @@ A person, by a command or through the agent, shows only the shapes they want to 
   cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. A person hides
   the active layer with `layer.hideHere` (`src/commands/defs/layerHide.ts`) and any layer with the row "Hide
   here" of its menu (`layerMenuItems`), which reads "Bring back" while that layer is hidden here, and a
-  dragged layer with the layers above it by letting its name go at the top of the stage; all three go
+  layer dragged with Shift held, with the layers above it, by letting its name go at the top of the stage; all three go
   through `hideLayersAsPerson`. Escape leaves a layer that the person hid and brings back what an agent hid;
   "Show everything" brings back every layer. Whether the list
   stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is

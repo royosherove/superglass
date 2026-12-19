@@ -6,7 +6,7 @@ import { ALBA, BRUNO, CHIARA, REMOTE, speechThatThrows, standInVoice, voiceAsked
 import type { ListedVoice } from './voice/standInVoice.ts'
 
 /**
- * The part "The agent's voice" of Settings, in a window of 1280 x 720, in the classic and in the simple
+ * The part "Read the agent's answers aloud" of Settings, in a window of 1280 x 720, in the classic and in the simple
  * interface, by real keys and a real pointer. The browser's own voice is a stand-in that makes no sound.
  */
 

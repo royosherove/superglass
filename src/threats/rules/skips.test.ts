@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
 import { readingOf } from '../crossings'
-import { made } from '../testing'
+import { made, notesOverLevels, STRAYS_OF_THREE, withStrayLayer } from '../testing'
 import type { Made } from '../testing'
 import { LEVELS_NAMED } from '../text'
 import { skipsRows } from './skips'
 
 const rowsOf = ({ doc }: Pick<Made, 'doc'>) => skipsRows({ diagramId: null, content: doc, reading: readingOf(doc) })
-const sentencesOf = (d: Made): string[] => rowsOf(d).map((row) => row.sentence)
+const sentencesOf = (d: Pick<Made, 'doc'>): string[] => rowsOf(d).map((row) => row.sentence)
 
 /** Levels from the lowest up, each with a trust boundary named `<level>-zone` round one shape named `<level>-shape`. */
 function storeys(levels: readonly string[]): Made {
@@ -34,6 +34,23 @@ describe('the rule of a flow that skips a level of trust', () => {
         boundaries: ['n_outside', 'n_data'],
       },
     ])
+  })
+
+  it('the same example with one shape alone on a new layer without a trust boundary, on top, at the bottom or in between, shown or hidden: the same row', () => {
+    const asItIs = rowsOf({ doc: threatsByTrust() })
+    for (const { place, hidden } of STRAYS_OF_THREE) expect(rowsOf({ doc: withStrayLayer(threatsByTrust(), place, hidden) }), `at ${place}, hidden ${hidden}`).toEqual(asItIs)
+  })
+
+  it('names of the layers that a flow passes only those that hold a trust boundary', () => {
+    const d = storeys(THREE)
+    d.flow('street-shape', 'data-shape')
+    expect(sentencesOf({ doc: withStrayLayer(d.doc, 1) })).toEqual(['"street-shape" to "data-shape" goes from "street" straight to "data", past "cloud".'])
+  })
+
+  it('a layer without a trust boundary between two levels is no level: a flow past it alone says nothing', () => {
+    const d = storeys(['data', 'street'])
+    d.flow('street-shape', 'data-shape')
+    expect(rowsOf({ doc: withStrayLayer(d.doc, 1) })).toEqual([])
   })
 
   it('a drawing on one layer says nothing', () => {
@@ -68,6 +85,16 @@ describe('the rule of a flow that skips a level of trust', () => {
       '"l3-shape" to "l0-shape" goes from "l3" straight to "l0", past "l2" and "l1".',
       `"l0-shape" to "l${LEVELS_NAMED + 3}-shape" goes from "l0" straight to "l${LEVELS_NAMED + 3}", past "l1", "l2", "l3", "l4", "l5", "l6" and 2 more.`,
     ])
+  })
+
+  it('a flow from a layer without a trust boundary says nothing: a note on a layer of its own, over two levels, with a flow past the upper one', () => {
+    expect(rowsOf(notesOverLevels())).toEqual([])
+  })
+
+  it('the same diagram with a trust boundary round the note shows three levels, and the flow skips one', () => {
+    const d = notesOverLevels()
+    d.zone('desk', 'notes', [8000, 0, 1000, 1000])
+    expect(sentencesOf(d)).toEqual(['"note" to "store" goes from "notes" straight to "data", past "cloud".'])
   })
 
   it('a layer that holds no shape is no level', () => {

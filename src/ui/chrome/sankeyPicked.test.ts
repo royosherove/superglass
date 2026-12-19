@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { keyWord, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
+import { cascadeOf, fanOf } from '../../geometry/testing/sankeysByHand'
 import { createDocument, createNode } from '../../model/defaults'
 import { patchedSankey, withSankey } from '../../model/sankey'
 import { BUDGET, budget, withSankeyOf } from '../../model/testing/sankeys'
@@ -10,7 +11,7 @@ import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { holdsDiagram, LOCKED_SHAPE } from './hints'
-import { AMOUNT_COMMAND, amountKey, barStood, sankeyPickNow, sankeyPickSays } from './sankeyPicked'
+import { AMOUNT_COMMAND, amountKey, barStood, sankeyPickNow, sankeyPickSays, stopSays } from './sankeyPicked'
 
 /** The budget counted in a unit. */
 function budgetIn(unit: string, links: readonly Link[] = BUDGET): ArchDocument {
@@ -294,5 +295,73 @@ describe('what the status line says after the amounts of a picked bar', () => {
     // A shape that names a diagram which the drawing does not hold has no way in.
     const stray: ArchDocument = { ...doc, nodes: { ...doc.nodes, Budget: { ...doc.nodes.Budget, explodesTo: 'gone' } } }
     expect(barStood(stray, 'Budget', 'Ctrl+Enter')).toEqual([])
+  })
+})
+
+describe('what the status line says of a bar that the record says by hand', () => {
+  /** The budget in dollars with bars that far from their laid places, as the record says it. */
+  const byHand = (hand: Record<ID, { x?: number; z?: number; height?: number }>): ArchDocument => {
+    const doc = budgetIn('$')
+    return withSankey(doc, { ...patchedSankey(doc, 'sk1', {})!, hand })
+  }
+
+  it('says after its amounts how far it stands from its laid place, in the numbers of the record', () => {
+    expect(bar(byHand({ Rent: { x: -90, z: 70 } }), 'Rent')).toBe('“Rent”: takes in $30. By hand: -90 along, 70 across.')
+    expect(bar(byHand({ Rent: { z: 570.5 } }), 'Rent')).toBe('“Rent”: takes in $30. By hand: 570.5 across.')
+    expect(bar(byHand({ Rent: { x: -90 } }), 'Rent')).toBe('“Rent”: takes in $30. By hand: -90 along.')
+  })
+
+  it('says nothing more of a bar that stands as it is laid, and of one whose height alone is by hand', () => {
+    const doc = byHand({ Rent: { x: -90 }, Food: { height: 60 } })
+    expect(bar(doc, 'Food')).toBe('“Food”: takes in $10.')
+    expect(bar(doc, 'Travel')).toBe('“Travel”: takes in $15.')
+  })
+
+  it('says that a place is not followed now, and why', () => {
+    const level = (doc: ArchDocument, one: ID, other: ID): number => sankeyLaid(doc, 'sk1')!.layout.bars.get(other)!.z - sankeyLaid(doc, 'sk1')!.layout.bars.get(one)!.z
+    const plain = budgetIn('$')
+    expect(bar(byHand({ Spending: { x: 4, z: level(plain, 'Spending', 'Fun') + 6 } }), 'Spending')).toBe('“Spending”: takes in $5. Set by hand, not followed now: “Fun” stands there.')
+    expect(bar(byHand({ Spending: { x: -260, z: -30 } }), 'Spending')).toBe('“Spending”: takes in $5. Set by hand, not followed now: “Budget” feeds “Spending”.')
+    expect(bar(byHand({ Spending: { x: 5000 } }), 'Spending')).toBe('“Spending”: takes in $5. Set by hand, not followed now: it is too far from its Sankey.')
+  })
+
+  it('says of a bar that gave way with every bar that was left that too many stand over one another', () => {
+    // Each of 14 bars onto the laid place of the bar before it: thirteen give way one after the other, the last with what is left.
+    const doc = cascadeOf(fanOf(15))
+    expect(bar(doc, 't13')).toBe('“t13”: takes in 1. Set by hand, not followed now: “t12” stands there.')
+    expect(bar(doc, 't14')).toBe('“t14”: takes in 1. Set by hand, not followed now: too many bars by hand stand over one another.')
+  })
+
+  it('says it before what stood, and keeps within the line with long names', () => {
+    const doc = byHand({ Rent: { x: -90, z: 70 } })
+    const locked = sankeyPickSays(doc, picked(['Rent']), undefined, sankeyLaid, LOCKED_SHAPE)!
+    expect(locked.startsWith('“Rent”: takes in $30. By hand: -90 along, 70 across.')).toBe(true)
+    expect(locked.length).toBeLessThanOrEqual(120)
+    expect(sankeyPickSays(doc, picked(['Rent']), undefined, sankeyLaid, ['Locked.'])).toBe('“Rent”: takes in $30. By hand: -90 along, 70 across. Locked.')
+    const long = 'A bar with a name of very many words that goes on and on'
+    const named = { ...doc, nodes: { ...doc.nodes, Rent: { ...doc.nodes.Rent, label: long }, Budget: { ...doc.nodes.Budget, label: `${long} too` } } }
+    const said = sankeyPickSays(withSankey(named, { ...patchedSankey(named, 'sk1', {})!, hand: { Rent: { x: -260, z: 30 } } }), picked(['Rent']), undefined)!
+    expect(said.length).toBeLessThanOrEqual(120)
+    expect(said).toContain('Set by hand, not followed now: ')
+  })
+})
+
+describe('what is said of a bar that stops under a hand', () => {
+  const laid = () => sankeyLaid(budgetIn('$'), 'sk1')!
+
+  it('says each stop in its sentence, with the names of its bars and the amount of its band', () => {
+    expect(stopSays(laid(), 'Rent', { why: 'feeds', from: 'Budget', to: 'Rent' })).toBe('“Budget” feeds “Rent”: it stays left of it.')
+    expect(stopSays(laid(), 'Rent', { why: 'thinner', band: 'e-Budget-Rent' })).toBe('Further and the band from “Budget” would be drawn thinner than $30.')
+    expect(stopSays(laid(), 'Budget', { why: 'thinner', band: 'e-Budget-Rent' })).toBe('Further and the band to “Rent” would be drawn thinner than $30.')
+    expect(stopSays(laid(), 'Rent', { why: 'beside', bar: 'Food' })).toBe('“Rent” was put beside “Food”.')
+    expect(stopSays(laid(), 'Rent', { why: 'far' })).toBe('This is as far from its Sankey as a bar goes.')
+  })
+
+  it('keeps every sentence within the line, with names of 48 letters', () => {
+    const doc = budgetIn('$')
+    const long = 'N'.repeat(48)
+    const named = { ...doc, nodes: { ...doc.nodes, Rent: { ...doc.nodes.Rent, label: long }, Budget: { ...doc.nodes.Budget, label: long }, Food: { ...doc.nodes.Food, label: long } } }
+    const of = sankeyLaid(named, 'sk1')!
+    for (const stop of [{ why: 'feeds', from: 'Budget', to: 'Rent' }, { why: 'thinner', band: 'e-Budget-Rent' }, { why: 'beside', bar: 'Food' }] as const) expect(stopSays(of, 'Rent', stop).length).toBeLessThanOrEqual(120)
   })
 })

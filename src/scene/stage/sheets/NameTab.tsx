@@ -9,6 +9,7 @@ import { useUI } from '../../../store/uiStore'
 import { worldToScreen } from '../../bridge'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
+import { followLayerMove, layerMoveTravel } from '../../layerMove/drag'
 import { followLayerDrag, layerDragPointer } from '../../layerRaise/drag'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
 import { followLabelView } from '../../nodes/labelView'
@@ -255,7 +256,14 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // The names of one plane stand as a column down the line of their letters: side by side they are longer than any picture is wide.
     const under = -drop - (hangs.down + HEIGHT) * growth
     tab.current.position.set(head.x + along.x * slide - right.x * back + up.x * under, -right.y * back + up.y * under, head.z + along.z * slide - right.z * back + up.z * under)
-    // Across the page its sheet does not follow the pointer, so the dragged name goes along its own line: by the
+    // A layer that is moved across its plane goes in steps of the grid: its name goes as far as the pointer has.
+    const travel = held ? layerMoveTravel() : null
+    if (travel) {
+      tab.current.position.x += travel.x
+      tab.current.position.z += travel.z
+      return
+    }
+    // Raised, its sheet does not follow the pointer across the page, so the dragged name goes along its own line: by the
     // pixels between the pointer and the point of the plate that was pressed, as this frame would draw it.
     const pointer = held ? layerDragPointer() : null
     const pressedAt = held?.pressed
@@ -328,10 +336,11 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     if (useUI.getState().editing) return
     // Held, the press shows only this layer and the ones beneath it; until then it is the click it always was.
     const wasHeld = followLayerPress(down, layerId)
-    // Dragged before that, the press raises this layer with the layers above it, and is no click either. The
-    // name then keeps this point of its plate under the pointer.
+    // Dragged before that, the press moves this layer across its plane, or with Shift held raises it with the
+    // layers above it, and is no click either. The name then keeps this point of its plate under the pointer.
     if (hung.current && tab.current) hung.current.pressed = tab.current.worldToLocal(inTab.copy(e.point)).x
-    const wasDragged = followLayerDrag(down, layerId, e.point, wasHeld)
+    const wasRaised = followLayerDrag(down, layerId, e.point, wasHeld)
+    const wasMoved = followLayerMove(down, layerId, e.point, wasHeld)
     // The release is watched on the window rather than taken from the scene's click: the scene hands a click to
     // every object that was under the pointer when it went down, including a tab behind the shape that took it.
     const release = (up: PointerEvent) => {
@@ -340,7 +349,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       window.removeEventListener('pointercancel', release, true)
       const travelled = Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY)
       // A hold has made the layer the active one already, and letting go of it is no click.
-      if (up.type === 'pointerup' && travelled <= CLICK_SLOP && !wasHeld() && !wasDragged()) showAndActivate(layerId)
+      if (up.type === 'pointerup' && travelled <= CLICK_SLOP && !wasHeld() && !wasRaised() && !wasMoved()) showAndActivate(layerId)
     }
     window.addEventListener('pointerup', release, true)
     window.addEventListener('pointercancel', release, true)

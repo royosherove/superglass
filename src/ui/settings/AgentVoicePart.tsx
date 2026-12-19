@@ -97,8 +97,8 @@ function VoiceName({ className, children }: { className: string; children: strin
 
 /**
  * What stands beside the part's heading: the name of the voice that reads now, and the switch that has the
- * answers read aloud. The switch is the row of the list of commands and of the menu Agent: one choice, turned
- * in either place. It is greyed where the browser has no voice of this computer, keeps what was kept, and says
+ * answers read aloud. The heading says what the switch turns. The switch is the row of the list of commands and
+ * of the menu Agent: one choice, turned in either place. It is greyed where the browser has no voice of this computer, keeps what was kept, and says
  * as its title why: the command's own reason, so the rows need not be opened to read it. While the voice that a
  * person chose is not offered for its name and another voice reads, one line under the heading's line says so:
  * what was kept is compared with the voices of the browser and never drawn, and each name stands as text.
@@ -130,7 +130,7 @@ function AgentVoiceBeside() {
 }
 
 /**
- * The rows of the part "The agent's voice" of Settings, behind its heading: what the switch does, a field that
+ * The rows of the part "Read the agent's answers aloud" of Settings, behind its heading: what the switch does, a field that
  * narrows the list, the voices of this computer with the browser's default first, and "Hear it". The list draws
  * a bounded count of voices and one line under it says how many more there are: the field looks through all of
  * them. The list is one stop of the Tab key and the arrow keys move the choice among the rows drawn; a choice holds at once, is kept in this

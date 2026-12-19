@@ -59,6 +59,7 @@ describe('cursorFor', () => {
     expect(cursor({ tool: 'hand', pressed: true })).toBe('grabbing')
     expect(cursor({ gesture: 'pan' })).toBe('grabbing')
     expect(cursor({ gesture: 'layerRaise', hovering: true })).toBe('grabbing')
+    expect(cursor({ gesture: 'layerMove', hovering: true })).toBe('grabbing')
   })
 
   it('shows the closed hand while the view turns, as while it pans', () => {
