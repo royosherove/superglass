@@ -11,6 +11,7 @@ import { pageOf, PACKS_FOLDER, readListed, readPack, readStanding, standingIn } 
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
+import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
 import { describe } from '../../src/extend/format'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
 import { cardLines, idSaid } from '../../src/extend/packs/card'
@@ -610,9 +611,9 @@ Examples
   ${PRODUCT_NAME.command} pack check examples/packs/hello
   ${PRODUCT_NAME.command} pack check examples/packs/hello --page > examples/packs/hello/README.md
   ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams
-  ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml --dir ./diagrams
-  ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn
-  ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes --dir ./diagrams
+  ${PRODUCT_NAME.command} pack install ${EXTRA_SHAPES_TYPED}/uml --dir ./diagrams
+  ${PRODUCT_NAME.command} pack install ${EXTRA_SHAPES_TYPED}/uml ${EXTRA_SHAPES_TYPED}/bpmn
+  ${PRODUCT_NAME.command} pack install ${EXTRA_SHAPES_TYPED} --dir ./diagrams
   ${PRODUCT_NAME.command} pack list --dir ./diagrams
   ${PRODUCT_NAME.command} pack remove hello --dir ./diagrams`
 

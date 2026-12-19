@@ -41,6 +41,7 @@
     "cli/bin.js",
     "skills",
     "builtin",
+    "examples/packs/hello",
     "docs/api.md",
     "docs/cli.md",
     "docs/mcp.md",

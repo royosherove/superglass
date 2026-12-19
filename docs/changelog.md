@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The Superglass skill has a page of examples, `extend-examples.md`: the starter pack, every icon set that
+  comes with Superglass, and the example view, rule and icon sets. Each row says what it shows, where its
+  files are and how to get it. `extend.md` names the page. To get it into a skill you installed before:
+  `superglass skill install --force`.
+- Ask your own agent to extend Superglass. The Superglass skill has a new page, `extend.md`: what you can
+  add (a pack of shapes and icons, an icon set, a view, a rule), who makes each, and the steps to make a
+  pack, with a starter pack to copy. The agent stops when `superglass pack check` takes the folder and gives
+  you the one line that installs it: you install. The starter, `examples/packs/hello`, now comes with the
+  npm package. To get the page into a skill you installed before: `superglass skill install --force`.
 - Help has a new last row, Extend Superglass. It lists what you can add of your own: a pack of shapes and
   icons, a view, an icon set, a rule. Each row says who makes it and has a button to the place where you
   add it. You can also type "extend" in the list of commands.
