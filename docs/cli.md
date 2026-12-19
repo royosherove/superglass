@@ -526,7 +526,7 @@ superglass export ticket-line --what bottleneck --scenario "A busy day" --format
 | Command | |
 | --- | --- |
 | `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>]` | the shape kinds and the concepts (ready-made shapes, by section) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. `--packs` lists the packs of shapes and the icon sets (what `--theme` calls shape themes): each folder with its name, its count of shapes and what it is in one sentence. `--pack <folder>` prints one pack's page: what it is, when to use it and what each of its shapes means; it takes the folder (`c4`, `kiro`, `ci-cd`) or the name. Both also answer for the packs you installed, in the workspace that `superglass pack list` reads: `--packs` lists them last, under Your packs, and `--pack <id>` prints the page of one, by the name of its folder. Needs no server. |
-| `superglass extend [--page] [--json]` | what you can add of your own (a pack of shapes and icons, and each kind of extension), who makes it and where its steps are. Needs no server: [below](#what-can-be-added-superglass-extend) |
+| `superglass extend [--page] [--json]` | what you can add of your own (a pack, and each kind of extension), who makes it and where its steps are. Needs no server: [below](#what-can-be-added-superglass-extend) |
 
 **AWS's services** and their parts are concepts too (346 of them in AWS's 24 categories, each drawn with AWS's own
 icon but the zone AWS account, which is a region (the stage, a picture of it, an SVG, a PDF, a deck and the 3D model file draw AWS's icon of an account before its title); their ids begin `aws-`, and AWS Bedrock is `bedrock`). `superglass catalogue` does not list them unasked: after
@@ -554,7 +554,7 @@ the answer says so in a warning.
 
 #### What can be added: `superglass extend`
 
-`superglass extend` lists what you can add to Superglass of your own: a pack of shapes and icons, and each kind
+`superglass extend` lists what you can add to Superglass of your own: a pack, and each kind
 of extension. For each it prints what it is, who makes it, the command that checks it and the page of the agent
 skill that has its steps. Its last lines say who does the last step (an agent makes the thing, you add it) and
 where the pages are.
@@ -710,7 +710,7 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - Installing packs was tested on Linux only.
 
 `superglass pack list` lists the packs in `packs/` of the workspace: the ones that the app shows in Settings,
-under Icon packs, as "Your packs". It prints the folder it read, then one line for each pack, by folder name:
+under Packs, as "Your packs". It prints the folder it read, then one line for each pack, by folder name:
 
     Packs in "<workspace>/packs":
     "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures

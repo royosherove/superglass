@@ -1602,7 +1602,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
     commands: ['settings.iconPacks'],
     words: ['pack', 'packs'],
-    why: 'The command that opens Settings at its tab "Icon packs" is titled by the tab’s name, a shorter title than an icon set’s that begins with "icon": it led "ic", "ico" and "icon", where the icon set "Icon tiles" led, stood right under the shape "Package" for "pac", and by its second line it led "installed", where two shapes of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until "pack" or "packs" is typed whole. There it is asked for (the wordings of ./alsoSaid.ts) and leads: the tab says what is installed and where, and "My shapes…", which led those words, stands right under it. After "/", the key that adds a shape, "My shapes…" keeps the first row (./order.ts).',
+    why: 'The command that opens Settings at its tab "Packs" came with the title "Icon packs…" and is still found by it (../oldTitles.ts), a shorter title than an icon set’s that begins with "icon": it led "ic", "ico" and "icon", where the icon set "Icon tiles" led, stood right under the shape "Package" for "pac", and by its second line it led "installed", where two shapes of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until "pack" or "packs" is typed whole. There it is asked for (the wordings of ./alsoSaid.ts) and leads: the tab says what is installed and where, and "My shapes…", which led those words, stands right under it. After "/", the key that adds a shape, "My shapes…" keeps the first row (./order.ts).',
   },
   {
     commands: ['help.extend'],

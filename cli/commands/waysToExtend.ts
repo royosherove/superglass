@@ -62,7 +62,7 @@ export const waysToExtendCommand: Command = {
   group: 'Reference',
   summary: 'what you can add of your own, who makes it and where its steps are',
   usage: `${PRODUCT_NAME.command} ${NAME} [--page] [--json]`,
-  help: `What can be added to ${PRODUCT_NAME.display}: a pack of shapes and icons, and every kind of extension that this build
+  help: `What can be added to ${PRODUCT_NAME.display}: a pack, and every kind of extension that this build
 reads. For each it prints what it is, who makes it, the command that checks it and the page of the agent skill
 that has its steps. It reads no workspace, asks no server and writes nothing.
 

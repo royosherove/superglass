@@ -85,13 +85,13 @@ describe('Settings opened at a tab', () => {
   const tabThatShows = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent
   const panelThatShows = () => document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')
 
-  it('shows that tab: “Icon packs”, with what comes with the app under it', () => {
+  it('shows that tab: “Packs”, with what comes with the app under it', () => {
     act(() => openSettingsAt(PACKS_TAB))
     expect(tabThatShows()).toBe(TAB_PACKS)
     expect(panelThatShows()?.textContent).toContain(COMES_WITH)
   })
 
-  it('puts the keyboard on the panel of “Icon packs”, which is a stop of the Tab key: the keys that scroll its rows work at once', () => {
+  it('puts the keyboard on the panel of “Packs”, which is a stop of the Tab key: the keys that scroll its rows work at once', () => {
     act(() => openSettingsAt(PACKS_TAB))
     expect(document.activeElement).toBe(panelThatShows())
   })

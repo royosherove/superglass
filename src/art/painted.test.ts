@@ -137,6 +137,16 @@ describe('a picture with a mark colour', () => {
     ])
   })
 
+  it.each(['chatgpt-desktop', 'vscode-copilot'])('"%s": the sign in its window is in the mark\'s colour, the line and the three dots at the window\'s head in the line of the fill', (name) => {
+    const painted = paintedArtwork(shape(name, { fill: ORANGE, markColor: WHITE })) as Artwork
+    expect(painted.elements.map((e) => [e.role, e.fill, e.stroke])).toEqual([
+      ['body', ORANGE, tileLine(ORANGE)],
+      ['detail', null, tileLine(ORANGE)],
+      ['detail', null, tileLine(ORANGE)],
+      ['mark', null, WHITE],
+    ])
+  })
+
   it('the 36 "Icon tiles" whose sign stands on a plate, in four pairs: the plate is the file\'s own wherever the sign reads on it; where it would be lost, an opaque shade it reads on, with a line of that shade', () => {
     const withPlate = TILES_WITH_A_MARK.filter((node) => (markOf(node, artworkFor(node))?.plates.length ?? 0) > 0)
     expect(withPlate).toHaveLength(36)

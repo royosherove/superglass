@@ -68,7 +68,7 @@
   margin-right: calc(100% - 100cqw);
 }
 
-/* The panel of the icon packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
+/* The panel of the packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
 .settings__panel:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -372,7 +372,7 @@
 }
 
 /*
- * The tab "Icon packs": rows of words under their headings. A row's name is the size a room reads; what it holds
+ * The tab "Packs": rows of words under their headings. A row's name is the size a room reads; what it holds
  * and its folder's name stand after it, quieter, and every folder's name begins at the same place.
  */
 .settings-packs {

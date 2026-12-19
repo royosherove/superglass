@@ -735,7 +735,7 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
-    test('the list of commands leads with My shapes for “icons” and “my icons”, has it right under “Icon packs…” for “pack”, “packs” and “icon pack”, and finds it by “import”', async ({ page }) => {
+    test('the list of commands leads with My shapes for “icons” and “my icons”, has it right under “Packs…” for “pack”, “packs” and “icon pack”, and finds it by “import”', async ({ page }) => {
       await openApp(page, query)
       for (const typed of ['pack', 'packs', 'icon pack', 'my icons', 'icons', 'import']) {
         await page.keyboard.press('ControlOrMeta+k')

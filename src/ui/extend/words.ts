@@ -14,7 +14,7 @@ export function headOf(kinds: readonly KindRow[]): string {
   return asks === '' ? 'What this app is made of, and what you added.' : `What this app is made of, and what you added. Ask the agent for more: ${asks}.`
 }
 
-/** The line that leads to the dialog which says how each of these is made, here and in Settings, Icon packs: it ends in the button that opens it. */
+/** The line that leads to the dialog which says how each of these is made, here and in Settings, Packs: it ends in the button that opens it. */
 export const MAKE_YOUR_OWN = 'Make your own:'
 
 /** "the agent, 07:10" and "from a file, just now": who made a row of the list, and when. */

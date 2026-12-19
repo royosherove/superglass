@@ -124,9 +124,9 @@ describe('the reset in the foot of Settings', () => {
     expect(foot()).toEqual(['', RESET, DONE])
   })
 
-  it('is not in the foot on "Agent" and on "Icon packs", whatever the other tabs hold: "Done" stands alone', () => {
+  it('is not in the foot on "Agent" and on "Packs", whatever the other tabs hold: "Done" stands alone', () => {
     act(() => chooseGesture('pan', 'modDrag'))
-    for (const tab of ['Agent', 'Icon packs']) {
+    for (const tab of ['Agent', 'Packs']) {
       show(tab)
       expect(foot(), tab).toEqual([DONE])
     }

@@ -104,7 +104,7 @@ test('the four rows are the pack and the three kinds, each with its name, which 
   expect(errors).toEqual([])
 })
 
-test('each row’s button closes the dialog and opens where its last step is done: Settings at its icon packs for the pack, File, Extensions for a kind', async ({ page }) => {
+test('each row’s button closes the dialog and opens where its last step is done: Settings at its packs for the pack, File, Extensions for a kind', async ({ page }) => {
   const errors = await openApp(page, FULL)
   const extensions = await titleOf(page, 'extend.manage')
   for (const way of ['pack', 'view', 'icons', 'rule']) {
@@ -113,7 +113,7 @@ test('each row’s button closes the dialog and opens where its last step is don
     await page.locator(`${ROWS}[data-extend-way="${way}"] [data-extend-door]`).click()
     await expect(page.locator(GUIDE)).toHaveCount(0)
     if (way === 'pack') {
-      await expect(page.getByRole('tab', { name: 'Icon packs', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: 'Packs', exact: true })).toHaveAttribute('aria-selected', 'true')
       expect(await openDialog(page)).toBe('settings')
     } else {
       await expect(dialog(page).getByRole('heading', { name: extensions, exact: true })).toBeVisible()

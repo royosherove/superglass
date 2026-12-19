@@ -121,8 +121,8 @@ Google Cloud and the names of its services are trademarks of Google. The shapes 
 not affiliated with Google or endorsed by it.
 
 Claude Code and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the
-picture of Claude Code recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that
-you have the right to use: Insert, From a file.
+pictures of Claude Code, Gemini CLI, ChatGPT Desktop and VS Code with Copilot recall the logos so that you can tell the products. Superglass is not affiliated
+with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
 
 Claude Platform and the other product names and logos belong to their owners. The picture of Claude Platform is Superglass's own drawing, not the maker's logo
 file; it recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the

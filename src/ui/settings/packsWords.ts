@@ -2,7 +2,7 @@ import type { Pack } from '../../extend/packs/client'
 import { counted } from '../../extend/packs/leftSays'
 import { NAME } from '../../name.mjs'
 
-/** The words of the tab "Icon packs" of the dialog "Settings" (./PacksTab.tsx). */
+/** The words of the tab "Packs" of the dialog "Settings" (./PacksTab.tsx). */
 
 /** The heading over what the app brings by itself. */
 export const COMES_WITH = `Comes with ${NAME.display}`

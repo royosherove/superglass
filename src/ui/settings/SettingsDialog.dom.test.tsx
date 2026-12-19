@@ -112,12 +112,12 @@ const showing = () => ({
 const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })))
 
 describe('the tabs', () => {
-  it('are "General", "Look", "Agent" and "Icon packs" on one strip, and a plain opening shows "General" with its three parts of the advanced interface, the interface text size first', () => {
-    expect(tabs().map((tab) => tab.textContent)).toEqual(['General', 'Look', 'Agent', 'Icon packs'])
+  it('are "General", "Look", "Agent" and "Packs" on one strip, and a plain opening shows "General" with its three parts of the advanced interface, the interface text size first', () => {
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['General', 'Look', 'Agent', 'Packs'])
     expect(showing()).toEqual({ tab: 'General', parts: ['Interface text size', 'Mouse and track pad', 'Card of a shape'] })
   })
 
-  it('keep the twelve parts of the two tabs that do not show, and the one section of "Icon packs", in the page, each in its hidden panel', () => {
+  it('keep the twelve parts of the two tabs that do not show, and the one section of "Packs", in the page, each in its hidden panel', () => {
     expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 3], [true, 9], [true, 3], [true, 1]])
   })
 
@@ -129,11 +129,11 @@ describe('the tabs', () => {
     key('ArrowRight')
     expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'Read the agent’s answers aloud', 'Agent’s style guide'] })
     key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Icon packs', parts: [] })
+    expect(showing()).toEqual({ tab: 'Packs', parts: [] })
     key('ArrowRight')
     expect(showing().tab).toBe('General')
     key('ArrowLeft')
-    expect(showing().tab).toBe('Icon packs')
+    expect(showing().tab).toBe('Packs')
   })
 
   it('a part keeps what it says while another tab shows: the line of what a choice moved stands after Right and Left', () => {

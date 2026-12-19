@@ -57,13 +57,13 @@ const partsOn = (lines: readonly TabLine[]): readonly string[] => lines.flatMap(
 /** The tabs, in the order they stand on the strip. */
 export const SETTINGS_TABS: readonly SettingsTab[] = TABS.map(({ id, title, lines }) => ({ id, title, lines, parts: partsOn(lines) }))
 
-/** The tab of the icon packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
+/** The tab of the packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
 export const PACKS_TAB: SettingsTabId = 'packs'
 
 /**
  * The tabs whose foot has "Reset to defaults": those whose parts are choices, each one press to make again. The
  * tab of the agent has none: a reset does not change which agent answers, and it never takes a person's text
- * away. The tab of the icon packs sets nothing.
+ * away. The tab of the packs sets nothing.
  */
 const WITH_RESET: readonly SettingsTabId[] = ['general', 'look']
 

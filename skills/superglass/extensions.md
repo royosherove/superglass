@@ -4,7 +4,8 @@ Read this when the person asks for something the APP should have, not the diagra
 shape with what it costs", "give me a tab that shows where work waits". An **extension** is data that the app
 reads (a description), never a program. `superglass extension list` (over MCP: `get_extensions`) names the kinds
 this build can add: a **view**, id `view` (a tab of the AI factory beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases), an
-icon set, id `icons` (pictures for the shapes), and a rule, id `rule` (what Build's list flags). The steps are
+icon set, id `icons` (a new look for the shapes the app already has: it adds no shape),
+and a rule, id `rule` (what Build's list flags). The steps are
 the same for each kind, and the examples are of a view. What differs for an icon set is said below.
 
 ## The path, every time

@@ -9,7 +9,7 @@ import { NAME } from '../src/name.mjs'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
- * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace and the
+ * The tab "Packs" of the dialog "Settings": what comes with the app, the packs of the workspace and the
  * icon sets that a person added, each by name and where it lies, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
  * classic and in the simple interface, and reaches, reads and uses the tab by real keys alone. The server that
  * reads packs is stood in: the page's mark and the list it answers, and its own facts where a case reads the
@@ -19,7 +19,7 @@ import { openApp, toSettingsTab } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
-const PACKS = 'Icon packs'
+const PACKS = 'Packs'
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 /** The tab's rows: the panel that shows, which is the list that scrolls. */
@@ -116,7 +116,7 @@ async function openSettings(page: Page, query: string): Promise<void> {
   await showSettings(page)
 }
 
-/** Settings open at "Icon packs" on a page with a server that reads packs behind it, once the tab has its answer. `asked` holds the requests so far. */
+/** Settings open at "Packs" on a page with a server that reads packs behind it, once the tab has its answer. `asked` holds the requests so far. */
 async function openPacksOf(page: Page, query: string, listed: Listed): Promise<string[]> {
   await pageMarked(page, true)
   await packsAnswered(page, listed)
@@ -189,7 +189,7 @@ const FOUR = [planned('new', 'New pack', 'install'), planned('old', 'Old pack', 
 const inWorkspace = (id: string, name: string) => ({ ...HELLO, id, name })
 
 /**
- * Settings at "Icon packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in
+ * Settings at "Packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in
  * its field and the dialog has ended opening. While it opens it is scaled, and so is every box that a case reads inside it.
  */
 async function openInstaller(page: Page, query: string, listed: Listed, installs: Installs): Promise<void> {
@@ -212,7 +212,7 @@ async function lookAt(page: Page, address: string): Promise<void> {
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('by keys alone to “Icon packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
+    test('by keys alone to “Packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
       await pageMarked(page, false)
       const asked = packRequests(page)
       await openSettings(page, query)
@@ -411,7 +411,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(dialog(page)).toBeHidden()
     })
 
-    test('“icon pack” typed into the list of commands leads with “Icon packs…”; Enter opens Settings at that tab, with what comes with the app in sight and the keyboard on the list; Esc closes', async ({ page }) => {
+    test('“icon pack” typed into the list of commands leads with “Packs…”; Enter opens Settings at that tab, with what comes with the app in sight and the keyboard on the list; Esc closes', async ({ page }) => {
       await openApp(page, query)
       await page.keyboard.press('ControlOrMeta+k')
       await page.keyboard.type('icon pack')

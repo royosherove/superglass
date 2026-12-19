@@ -12,11 +12,11 @@ export const SETTINGS_TITLE = `${SETTINGS}…`
 /** The last line of the tab “Look”: what the Design tab holds for a drawing, beside what this tab sets. */
 export const DRAWINGS_OWN_LOOK = 'A drawing’s canvas, grid and icon set are in the Design tab, with nothing selected.'
 
-/** The tabs across its top: the first holds what a person changes more than once, with the mouse and the card of a shape under it, and no narrower word names the four; the others are one bare word each, a word the app has for the same thing elsewhere (a tab of “Options…”, a menu), and the two words a person asks for the last one by. */
+/** The tabs across its top: the first holds what a person changes more than once, with the mouse and the card of a shape under it, and no narrower word names the four; the others are one bare word each, a word the app has for the same thing elsewhere (a tab of “Options…”, a menu, the row “Pack” of “Extend Superglass”). */
 export const TAB_GENERAL = 'General'
 export const TAB_LOOK = 'Look'
 export const TAB_AGENT = 'Agent'
-export const TAB_PACKS = 'Icon packs'
+export const TAB_PACKS = 'Packs'
 
 /**
  * The two headings of the tab “Look” that hold parts behind them: the choices that are set once and then left

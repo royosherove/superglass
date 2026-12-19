@@ -79,7 +79,7 @@ describe('a folded line of Settings with no control beside its heading', () => {
     }
   })
 
-  it('is the only kind of line that says its values in words: a line with a control beside its heading says its value by that control, and the icon packs and the agent’s lines gain nothing', () => {
+  it('is the only kind of line that says its values in words: a line with a control beside its heading says its value by that control, and the packs and the agent’s lines gain nothing', () => {
     expect([...document.querySelectorAll('.settings-fold__says')].map((words) => words.previousElementSibling?.textContent)).toEqual([MOUSE, CARD, THE_3D, DRAWING])
   })
 
@@ -139,7 +139,7 @@ describe('a folded line of Settings with no control beside its heading', () => {
   })
 
   it('adds no stop of the Tab key: no words of a line are among the stops of the dialog, on any tab', () => {
-    for (const tab of ['General', 'Look', 'Agent', 'Icon packs']) {
+    for (const tab of ['General', 'Look', 'Agent', 'Packs']) {
       showTab(tab)
       expect(tabbables(document.querySelector<HTMLElement>('.k-dialog')!).filter((stop) => stop.closest('.settings-fold__says')), tab).toEqual([])
     }

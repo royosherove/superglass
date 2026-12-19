@@ -14,8 +14,8 @@ function listedInWords(things: readonly string[]): string {
 
 /** The two lines under the title: what can be added, read from the registry of kinds, and that none of it is code. */
 export function guideSays(): string {
-  const things = ['shapes', ...kinds().map((kind) => kind.plural.toLowerCase())]
-  return `Add your own ${listedInWords(things)}. Each is a file of data: ${NAME.display} runs no code from it.`
+  const things = ['packs', ...kinds().map((kind) => kind.plural.toLowerCase())]
+  return `Add your own ${listedInWords(things)}. Each is data: ${NAME.display} runs no code from it.`
 }
 
 /** Who makes what a row names. A pack is a folder of files: the agent of the chat writes no file, so its row names no chat. */

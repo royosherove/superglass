@@ -47,7 +47,7 @@ describe('the tabs of Settings', () => {
     expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
   })
 
-  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, read the agent’s answers aloud and the style guide; "Icon packs" with no part of the list', () => {
+  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, read the agent’s answers aloud and the style guide; "Packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['General', 'Interface text size', 'Typing on the drawing', 'Mouse and track pad', 'Card of a shape'],
       [
@@ -59,7 +59,7 @@ describe('the tabs of Settings', () => {
         ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'],
       ],
       ['Agent', 'Connections', 'Read the agent’s answers aloud', 'Agent’s style guide'],
-      ['Icon packs'],
+      ['Packs'],
     ])
   })
 
@@ -82,16 +82,16 @@ describe('the tabs of Settings', () => {
     expect(NINE_OF_LOOK.map(tabOf)).toEqual(NINE_OF_LOOK.map(() => 'look'))
   })
 
-  it('the reset of a foot reaches the parts of its own tab: on "General" the interface text size, the typing, the mouse and the card of a shape; on "Look" its nine; on "Agent" and "Icon packs", which have no reset, none', () => {
+  it('the reset of a foot reaches the parts of its own tab: on "General" the interface text size, the typing, the mouse and the card of a shape; on "Look" its nine; on "Agent" and "Packs", which have no reset, none', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, resetReaches(tab.id)])).toEqual([
       ['General', ['textSize', 'typedLetters', 'pointer', 'cardStay']],
       ['Look', NINE_OF_LOOK],
       ['Agent', []],
-      ['Icon packs', []],
+      ['Packs', []],
     ])
   })
 
-  it('hold the 16 parts of the list with their 34 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 3 with 6 on "Agent", none on "Icon packs"', () => {
+  it('hold the 16 parts of the list with their 34 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 3 with 6 on "Agent", none on "Packs"', () => {
     expect(Object.keys(SETTINGS_OF).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
     const settingsOn = (parts: readonly string[]) => parts.reduce((sum, id) => sum + SETTINGS_OF[id], 0)
     expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [9, 20], [3, 6], [0, 0]])

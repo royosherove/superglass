@@ -19,7 +19,13 @@ afterEach(() => {
 describe('the table of what can be added', () => {
   it('has four rows: the pack first, then the kinds in the order of the registry', () => {
     expect(ways().map((row) => row.id)).toEqual(['pack', ...kinds().map((kind) => kind.id)])
-    expect(ways().map((row) => row.name)).toEqual(['Pack of shapes and icons', 'View', 'Icon set', 'Rule'])
+    expect(ways().map((row) => row.name)).toEqual(['Pack', 'View', 'Icon set', 'Rule'])
+  })
+
+  it('says of the pack what it brings and that it is installed, and no word of it says icon', () => {
+    expect(PACK_WAY.about).toBe('New shapes, and pictures to place, in a folder that you install.')
+    expect(PACK_WAY.page.heading).toBe('A pack')
+    expect([PACK_WAY.name, PACK_WAY.about, PACK_WAY.page.heading, PACK_WAY.cannot].join(' ')).not.toMatch(/icon/i)
   })
 
   it('makes the row of a kind from the registry: its name, what it is and what a person says for one', () => {

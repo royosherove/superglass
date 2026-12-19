@@ -3,6 +3,7 @@ import { USE_CLASSIC, USE_CLASSIC_NAMES, USE_SIMPLE, USE_SIMPLE_NAMES } from '..
 import { NEXT_TITLE } from '../../runDebug/words'
 import { useUI } from '../../store/uiStore'
 import { RUN_AGAIN_TITLE } from '../../ui/factory/shellWords'
+import { TAB_PACKS } from '../../ui/settings/words'
 import { splitDefs } from '../meta'
 import type { CommandDef } from '../meta'
 import { oldTitlesOf } from '../oldTitles'
@@ -1786,12 +1787,12 @@ describe('a debugger’s words lead with the first command of their row that can
 })
 
 describe('after “/”, the key that adds a shape, a wording that asks for several commands leads with the one that adds to the drawing', () => {
-  const tab = command('settings.iconPacks', 'Icon packs…', { group: 'File' })
+  const tab = command('settings.iconPacks', `${TAB_PACKS}…`, { group: 'File' })
   const myShapes = (more: Partial<CommandDef> = {}) => command('insert.myShapes', 'My shapes…', { group: 'Insert', ...more })
   /** The ids of the list as “/” opens it, best first. */
   const afterSlash = (defs: readonly CommandDef[], typed: string) => listed(splitDefs(defs), typed, [], true).map((row) => row.command.id)
 
-  it.each(['pack', 'packs', 'icon pack'])('“%s” leads with “My shapes…” there and with the tab of the icon packs by any other door, the other right under it', (typed) => {
+  it.each(['pack', 'packs', 'icon pack'])('“%s” leads with “My shapes…” there and with the tab of the packs by any other door, the other right under it', (typed) => {
     const defs = [tab, myShapes()]
     expect(afterSlash(defs, typed)).toEqual(['insert.myShapes', 'settings.iconPacks'])
     expect(found(defs, typed)).toEqual(['settings.iconPacks', 'insert.myShapes'])

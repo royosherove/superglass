@@ -5,7 +5,7 @@ import type { KindRow } from './kinds'
 /**
  * What a person can add to the app of their own, who makes it and where it is added: one table.
  *
- * Four rows today. The first is the pack of shapes and icons, typed here once: a pack is a folder and no kind of
+ * Four rows today. The first is the pack, typed here once: a pack is a folder and no kind of
  * the registry. Then one row for every kind of the registry (`./kinds`), in the registry's order and MADE from
  * the kind's own row, so that a kind registered tomorrow brings its row by itself.
  *
@@ -53,14 +53,14 @@ export const EXTRA_SHAPES = 'https://github.com/royosherove/superglass-extra-sha
 /** The row of the pack: a folder with a file that names its shapes, and their pictures. */
 export const PACK_WAY: WayRow = {
   id: 'pack',
-  name: 'Pack of shapes and icons',
-  about: 'Shapes of your own with pictures of your own, kept in a folder and listed in the Library.',
+  name: 'Pack',
+  about: 'New shapes, and pictures to place, in a folder that you install.',
   ask: 'make me a pack of shapes for ...',
   whoMakes: 'ownAgentOrHand',
   whoAdds: `You install the folder: ${NAME.command} pack install <folder>.`,
   check: `${NAME.command} pack check <folder>`,
   door: 'settings.iconPacks',
-  page: { file: 'extend.md', heading: 'A pack of shapes and icons' },
+  page: { file: 'extend.md', heading: 'A pack' },
   examples: () => Promise.resolve(['hello']),
   cannot: 'A pack brings shapes and pictures: it runs no code and changes no shape that ships.',
 }

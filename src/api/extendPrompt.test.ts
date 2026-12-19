@@ -51,7 +51,7 @@ describe('the prompt of a row, with a server that answers', () => {
 
   it('names the file of the skill in its folder alone where the server hands no page out', () => {
     const facts = connectFacts({ skill: { folder: SKILL } })
-    expect(lines(extendPrompt(PACK_WAY, facts))[1]).toBe(`Read first: ${SKILL}/extend.md on this computer, the part “A pack of shapes and icons”.`)
+    expect(lines(extendPrompt(PACK_WAY, facts))[1]).toBe(`Read first: ${SKILL}/extend.md on this computer, the part “A pack”.`)
   })
 })
 
@@ -59,7 +59,7 @@ describe('the prompt of a row, with no server behind the page', () => {
   it('is the same three lines with no address and no folder: the page by its name, the check by the name of the command', () => {
     expect(lines(extendPrompt(PACK_WAY, null))).toEqual([
       `In ${NAME.display}, a diagram app on this computer: ${PACK_WAY.ask}`,
-      `Read first: extend.md of the ${NAME.display} skill, the part “A pack of shapes and icons”.`,
+      `Read first: extend.md of the ${NAME.display} skill, the part “A pack”.`,
       `Stop when ${PACK_WAY.check} takes your folder. Do not install it: tell me the folder and the one line that installs it, and I run it myself.`,
     ])
     expect(lines(extendPrompt(kindRow(), null))).toHaveLength(3)

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Settings: the tab that lists what is installed is now named Packs. It was named Icon packs, and it lists
+  packs of shapes as well as icon sets. Its command in the list of commands is "Packs…", and the Pack row
+  of Extend Superglass opens it by that name. Typing "icon pack" or "icon packs" still finds it.
+- Gemini CLI, ChatGPT Desktop and VS Code with Copilot show a drawing of ours that recalls their logo in
+  the Icon tiles set: a white star of four points, a ring of six bars, and an angle held by a bar. The
+  other icon sets keep their own pictures. Your saved drawings are not changed: a drawing saved before
+  opens with the new picture. Where you gave one of the three a mark colour, the drawing takes it and
+  the keys, or the line and dots at the top of the window, follow the fill.
+- Extend Superglass, in Help, tells a pack from an icon set. The first row is now called Pack: new shapes,
+  and pictures to place, in a folder that you install. An icon set is a new look for the shapes that
+  Superglass already has, and adds no shape. `superglass extend`, the tools and the pages of the skill say
+  the same. A prompt that you copied from the Pack row before this update names the part "A pack of shapes
+  and icons" of `extend.md`: that part is now headed "A pack".
 - The sheet of a layer can be square, rounded, a circle, a diamond or a hexagon. Right-click the name of a
   layer, or its row in Layers, and choose Sheet shape. The sheet is made large enough to keep the shapes of
   the layer inside it, and the shape is saved with the drawing. The list of commands has the same five, such

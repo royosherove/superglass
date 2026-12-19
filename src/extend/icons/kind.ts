@@ -1,4 +1,5 @@
 import { SHIPPED_SETS } from '../../art/shippedSets'
+import { NAME } from '../../name.mjs'
 import type { KindRow, KindWork } from '../kinds'
 import type { IconsContent } from './work'
 
@@ -37,7 +38,7 @@ export const iconsKind: KindRow = {
   name: 'Icon set',
   plural: 'Icon sets',
   contract: 1,
-  about: 'Icons of your own for the shapes the app already has.',
+  about: `A new look for the shapes that ${NAME.display} already has. It adds no shape.`,
   ask: 'make me a set of icons like ...',
   keeps: 3,
   builtIn: () => BUILT_IN_SETS,

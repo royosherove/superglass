@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { extendPrompt } from '../../api/extendPrompt'
 import { connectFacts } from '../../api/testing/connectFacts'
 import { registerAllCommands } from '../../commands/defs'
-import { runCommand } from '../../commands/registry'
+import { getCommand, runCommand } from '../../commands/registry'
 import { registerBuiltInKinds } from '../../extend/builtInKinds'
 import { examples } from '../../extend/exampleTable'
 import { kinds } from '../../extend/kinds'
@@ -75,6 +75,8 @@ const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-extend-way]')]
 const doors = () => rows().map((row) => row.querySelector<HTMLElement>('[data-extend-door]')!)
 const copies = () => rows().map((row) => row.querySelector<HTMLElement>('[data-extend-copy]')!)
+/** The title of the command that the row Pack leads to, as the registry says it: the tab's own rows spell it (../settings/commands.test.ts). */
+const packsTitle = () => getCommand(PACK_WAY.door)!.title
 const names = () => rows().map((row) => row.querySelector<HTMLElement>('[data-extend-opens]')!)
 const opened = () => [...document.querySelectorAll<HTMLElement>('[data-extend-more]')]
 const shown = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('[data-extend-example]')].map((line) => [...line.children].map(text))
@@ -101,7 +103,7 @@ describe('the dialog that says what a person can add', () => {
   it('says its title and its two lines: what can be added, from the registry, and that none of it is code', async () => {
     await openIt()
     expect(text(dialog())).toContain(`Extend ${NAME.display}`)
-    expect(text(dialog())).toContain(`Add your own shapes, views, icon sets and rules. Each is a file of data: ${NAME.display} runs no code from it.`)
+    expect(text(dialog())).toContain(`Add your own packs, views, icon sets and rules. Each is data: ${NAME.display} runs no code from it.`)
   })
 
   it('has four rows, the pack first: each its name, which is a button, what it is, who makes it, one button to where it is added and one that copies', async () => {
@@ -113,8 +115,8 @@ describe('the dialog that says what a person can add', () => {
       expect(text(row.querySelector('.xg__about')), way.id).toBe(way.about)
       expect([...row.querySelectorAll('button')], way.id).toEqual([names()[at], doors()[at], copies()[at]])
     }
-    expect(doors().map(text)).toEqual(['Icon packs…', 'Extensions', 'Extensions', 'Extensions'])
-    expect(doors().map((door) => door.getAttribute('aria-label'))).toEqual(['Icon packs…: Pack of shapes and icons', 'Extensions: View', 'Extensions: Icon set', 'Extensions: Rule'])
+    expect(doors().map(text)).toEqual([packsTitle(), 'Extensions', 'Extensions', 'Extensions'])
+    expect(doors().map((door) => door.getAttribute('aria-label'))).toEqual([`${packsTitle()}: Pack`, 'Extensions: View', 'Extensions: Icon set', 'Extensions: Rule'])
   })
 
   it('sends a person to the chat for a kind, with the sentence of the registry, and never for the pack', async () => {
@@ -128,7 +130,7 @@ describe('the dialog that says what a person can add', () => {
   it('shows no text of a prompt, no steps, no examples and no list of what is installed until a row is opened: the buttons are the four names, the four doors, the four that copy, Close and the corner', async () => {
     await openIt()
     const buttons = [...dialog()!.querySelectorAll('button')].filter((button) => !names().includes(button)).map((button) => button.getAttribute('aria-label') ?? text(button))
-    expect(buttons.filter((name) => !/^(Close|Icon packs…: |Extensions: |Copy the prompt: )/.test(name))).toEqual([])
+    expect(buttons.filter((name) => !name.startsWith(`${packsTitle()}: `) && !/^(Close|Extensions: |Copy the prompt: )/.test(name))).toEqual([])
     expect(buttons).toHaveLength(10)
     expect(names().map(text)).toEqual(ways().map((way) => way.name))
     expect([opened(), document.querySelectorAll('[data-extend-example]').length]).toEqual([[], 0])
@@ -142,7 +144,7 @@ describe('the dialog that says what a person can add', () => {
     await act(async () => void (back = registerNoteKind()))
     expect(rows().map((row) => row.dataset.extendWay)).toEqual(['pack', 'view', 'icons', 'rule', 'note'])
     expect(text(rows()[4].querySelector('.xg__who'))).toBe(`Ask in the chat: “${noteRow.ask}”`)
-    expect(text(dialog())).toContain('Add your own shapes, views, icon sets, rules and notes.')
+    expect(text(dialog())).toContain('Add your own packs, views, icon sets, rules and notes.')
     await act(async () => back())
     expect(rows()).toHaveLength(4)
   })
@@ -195,7 +197,7 @@ describe('the dialog that says what a person can add', () => {
     expect(shown(rows()[0]).map((line) => line[2])).toEqual([`examples/packs/hello in the folder of ${NAME.display}`])
     const pages = rows().map((row) => text(row.querySelector('[data-extend-page]')))
     expect(pages).toEqual([pageSays(PACK_WAY), '', '', ''])
-    expect(pages[0]).toBe(`How to make one, file by file: extend.md of the ${NAME.display} skill, the part “A pack of shapes and icons”.`)
+    expect(pages[0]).toBe(`How to make one, file by file: extend.md of the ${NAME.display} skill, the part “A pack”.`)
   })
 
   it('ends an open row with the one line of what it cannot be', async () => {

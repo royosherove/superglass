@@ -308,7 +308,7 @@ function OfWorkspace({ shown }: { shown: boolean }) {
 }
 
 /**
- * The tab "Icon packs" of Settings: which icon sets and packs of shapes the app has, which packs and icon sets a
+ * The tab "Packs" of Settings: which icon sets and packs of shapes the app has, which packs and icon sets a
  * person added, each by name and where it lies, and how to add more. It holds no setting, so it is no part of
  * the list (./parts.ts) and the dialog's foot has nothing of it to reset. `shown` says whether the tab is the
  * one that shows.

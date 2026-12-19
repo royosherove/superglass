@@ -1,4 +1,4 @@
-# Extend Superglass: shapes, icon sets, views and rules of your own
+# Extend Superglass: packs, views, icon sets and rules of your own
 
 Read this when the person wants something of their own in the app, not in one diagram. What is added is
 data: Superglass runs no code from it.
@@ -10,9 +10,9 @@ For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"pa
 <!-- ways:start -->
 | What | What it is | The person says | Who makes it | The check | The steps |
 | --- | --- | --- | --- | --- | --- |
-| Pack of shapes and icons | Shapes of your own with pictures of your own, kept in a folder and listed in the Library. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack of shapes and icons" |
+| Pack | New shapes, and pictures to place, in a folder that you install. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack" |
 | View | A tab of your own that shows the numbers of a run your way. | "make me a view that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
-| Icon set | Icons of your own for the shapes the app already has. | "make me a set of icons like ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
+| Icon set | A new look for the shapes that Superglass already has. It adds no shape. | "make me a set of icons like ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 | Rule | A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”. | "flag every ... that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 <!-- ways:end -->
 
@@ -29,7 +29,7 @@ Examples of each: `extend-examples.md`.
 - **The person installs and adds.** You never do it for them, also when they ask you to: say that the last
   step is theirs, and give them the line to type or name the button to press.
 
-## A pack of shapes and icons
+## A pack
 
 A pack is a folder: one small file that says what the pack is, a `.json` file for each shape, and pictures as
 `.svg` files. Write every file inside the folder of the pack and nowhere else. The starter is the pack
@@ -127,7 +127,7 @@ line to type, its path begun with `./`, `/` or `~`: `superglass pack install ./m
 That line is the person's to type. Never run it yourself.
 
 The command shows them the pack and asks once before it writes. Afterwards the pack is listed under
-Settings, Icon packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
+Settings, Packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
 
 No operation places a shape of a pack today, so you cannot draw with it: the person places its shapes. Say
 so when you hand it over.

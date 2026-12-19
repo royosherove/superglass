@@ -216,7 +216,7 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
  * the part that was (./openAt.ts), else the first. Every part that is there in the interface in use stays in the
  * page while another tab shows, so that it keeps what was typed into it and what it has read; a tab that does not
  * show takes no room and no key. The tab
- * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
+ * of the packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
  * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
  * that shows and no other. No sentence stands under the title: the one line that is no part's own ends a tab, in
  * the words of the interface in use. Every door of the dialog leaves by one way, which keeps what was typed
@@ -253,7 +253,7 @@ function Opened({ onClose }: { onClose: () => void }) {
 /**
  * The dialog "Settings" (opened by Cmd+, as in other apps): the app's one place for a
  * person's own choices, which this browser keeps and no drawing carries. Its parts (./parts.ts) stand on three
- * tabs and a fourth shows the icon packs; the dialog is as tall on each. A choice holds at once, so the foot has
+ * tabs and a fourth shows the packs; the dialog is as tall on each. A choice holds at once, so the foot has
  * no "Save": "Reset to defaults" brings back the defaults of the tab that shows, where that tab has choices to
  * bring back, and "Done" closes.
  */

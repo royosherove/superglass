@@ -327,7 +327,7 @@ const NO_TOOL_MAKES: Readonly<Record<NotByTools['whoMakes'], string>> = {
   ownAgentOrHand: 'No tool makes one: an agent that has a terminal does, or the person by hand.',
 }
 
-/** The rows of the table of ways that the tools do not make: today the pack of shapes and icons. */
+/** The rows of the table of ways that the tools do not make: today the pack. */
 export function notMadeByTools(): readonly NotByTools[] {
   return ways().filter((row): row is NotByTools => row.whoMakes !== 'chat')
 }

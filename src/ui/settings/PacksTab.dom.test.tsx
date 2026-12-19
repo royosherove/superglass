@@ -22,7 +22,7 @@ import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 
 /**
- * The tab "Icon packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
+ * The tab "Packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
  * from the app's own lists; the packs of the workspace as a stood-in server answers them; the icon sets that a
  * person added, as the app's list of extensions holds them; how to add more; and a foot that has nothing of it
  * to reset.
@@ -90,7 +90,7 @@ const answers = (list: unknown) => (): Promise<Response> => Promise.resolve(new 
 async function shownWith(list: unknown): Promise<void> {
   mark.laid = true
   answer = answers(list)
-  press(tab('Icon packs'))
+  press(tab('Packs'))
   await answered()
 }
 
@@ -130,13 +130,13 @@ afterEach(() => {
 
 describe('what comes with the app', () => {
   it('stands under a heading that says the app’s name: the shipped icon sets in the order of the chooser of icon sets, each with its folder’s name', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect([...packs().querySelectorAll('h3')].map((head) => head.textContent)).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
     expect(rowsOf(listUnder('Icon sets'))).toEqual(SHIPPED_SETS.map((set) => `${set.name} ${set.id}/`))
   })
 
   it('a fold says how many shapes stand in how many packs and is closed at first, its rows in the page; a press opens it to a row for each pack, whose shapes sum to the count of its line', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     const [, shapes, inPacks] = /^(\d+) shapes in (\d+) packs$/.exec(fold().textContent ?? '') ?? []
     expect(fold().getAttribute('aria-expanded')).toBe('false')
     expect(folded().hidden).toBe(true)
@@ -191,13 +191,13 @@ describe('your packs', () => {
     await answered()
     expect(asked).toEqual([])
 
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
     press(tab('General'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(asked).toEqual(['/api/packs', '/api/packs'])
     expect(laying.layCopiedShapes.mock.calls.map(([list]) => (list as { folder: string }).folder)).toEqual([FOLDER, FOLDER])
@@ -248,7 +248,7 @@ describe('your packs', () => {
   })
 
   it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line and the line that leads to making your own', async () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(says()).toEqual(['Packs are read by the app’s server, and this page has none behind it.'])
     expect(folderLine()).toEqual([undefined, undefined])
@@ -259,7 +259,7 @@ describe('your packs', () => {
   it('where the server gives no answer say that the packs could not be read, with no folder line, and “Look again” asks once more', async () => {
     mark.laid = true
     answer = () => Promise.reject(new Error('no answer'))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(says()).toEqual(['The packs of this workspace could not be read: the server did not answer.'])
     expect(folderLine()).toEqual([undefined, undefined])
@@ -275,12 +275,12 @@ describe('your packs', () => {
 describe('your icon sets', () => {
   it('are no group of the tab while no icon set is added: an offer that nobody added makes none, nor does an added view', () => {
     act(() => setKnown([onShelf('x-offered', 'Offered', { accepted: false }), COSTS]))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
   })
 
   it('stand between “Your packs” and “Add more” once one is added, in the order of the app’s list: a row says the set’s name and its id, which its file’s name begins with, and “switched off” where it is; the group follows the list, and goes with its last set', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     act(() => setKnown([BLUEPRINT, COSTS, onShelf('x-sketch', 'Sketch', { on: false })]))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
     expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint', 'Sketch switched off x-sketch'])
@@ -314,7 +314,7 @@ describe('your icon sets', () => {
 
   it('stand on a page with no server behind it too, where the browser keeps what was added: the rows, and no folder', () => {
     act(() => setKnown([BLUEPRINT]))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
     expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint'])
     expect(folderLines()).toEqual([])
@@ -357,14 +357,14 @@ describe('add more', () => {
   })
 
   it('“Add from a file…” runs the command that File, Extensions has for it: that dialog opens on the file chooser', async () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     press(button('Add from a file…'))
     expect(useUI.getState().dialog).toBe('extensions')
     expect(useExtendUi.getState().pick).toBe(true)
   })
 
   it('ends with the line “Make your own”, whose button runs the command that says how the app is extended: that dialog stands in place of Settings', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(steps().at(-1)).toBe(MAKE_YOUR_OWN)
     press(button(EXTEND_GUIDE_TITLE))
     expect(useUI.getState().dialog).toBe('extendGuide')
@@ -376,7 +376,7 @@ describe('the tab', () => {
   it('is no part of the list, so the foot has nothing of it to reset: “Done” stands alone there, and the reset with its line again on a tab of parts', () => {
     expect(SETTINGS_PARTS.map((part) => part.id)).not.toContain('packs')
     expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(foot()).toEqual(['Done'])
     press(tab('Look'))
     expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])

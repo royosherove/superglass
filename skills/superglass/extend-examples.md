@@ -6,7 +6,7 @@ A path starts at the folder of Superglass. A copy installed from npm has no `src
 
 | Example | Of what | What it shows | Its files | How to get it |
 | --- | --- | --- | --- | --- |
-| Hello pack | Pack of shapes and icons | Three icons and two shapes to try a pack with. | `examples/packs/hello` | It comes with Superglass. Copy the folder, change the copy and check it: `superglass pack check <folder>` |
+| Hello pack | Pack | Three icons and two shapes to try a pack with. | `examples/packs/hello` | It comes with Superglass. Copy the folder, change the copy and check it: `superglass pack check <folder>` |
 | Icon tiles | Icon set | Coloured tiles with a bold symbol, in the manner of cloud architecture icons. | `builtin/tiles/iconSet` | It comes with Superglass. This operation puts it on a diagram: `{"op":"setSettings","shapeTheme":"tiles"}` |
 | Notation | Icon set | The outline says who or what, the colour which side of the factory, a white sign which one. | `builtin/notation/iconSet` | It comes with Superglass. This operation puts it on a diagram: `{"op":"setSettings","shapeTheme":"notation"}` |
 | Schematic | Icon set | Outlined frames and line symbols in one pen weight; the pen's colour says who does the work. | `builtin/schematic/iconSet` | It comes with Superglass. This operation puts it on a diagram: `{"op":"setSettings","shapeTheme":"schematic"}` |
