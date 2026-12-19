@@ -502,10 +502,12 @@
 }
 
 /*
- * The agent's voice. Beside the heading stands the name of the voice that reads, on one line: where it is long
- * it is cut and gives way first, so the heading keeps its words and the switch its place.
+ * A value on a heading's line, in quiet words: the name of the agent's voice that reads, and what a closed fold
+ * says of the values behind it (./Fold.tsx). It stands on one line: where it is long it is cut and gives way
+ * first, so the heading keeps its words and the switch its place.
  */
-.settings__voice-reads {
+.settings__voice-reads,
+.settings-fold__says {
   flex: 0 100 auto;
   min-width: 0;
   overflow: hidden;
@@ -513,6 +515,21 @@
   font-size: var(--text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * A press on what a closed fold says is a press on its line: the words reach the heading's button and are as
+ * high as the line, so the line has no place that takes no press. The heading beside them never gives way.
+ */
+.settings-fold__says {
+  margin-inline-start: calc(-1 * var(--sp-2));
+  padding-inline-start: var(--sp-2);
+  line-height: var(--control-h);
+  cursor: pointer;
+}
+
+.settings__part-line > .settings__part-head:has(+ .settings-fold__says) {
+  flex-shrink: 0;
 }
 
 /*

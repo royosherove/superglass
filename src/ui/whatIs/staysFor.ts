@@ -12,6 +12,8 @@ export type CardStay = 'half' | 'one' | 'two' | 'five' | 'untilMovedOn'
 interface NamedStay {
   value: CardStay
   label: string
+  /** The time on the closed line of Settings, where the label is too long for it. */
+  onLine?: string
   ms: number | null
 }
 
@@ -24,7 +26,7 @@ export const CARD_STAYS: readonly NamedStay[] = [
   { value: 'one', label: '1 second', ms: USUAL_STAY_MS },
   { value: 'two', label: '2 seconds', ms: 2000 },
   { value: 'five', label: '5 seconds', ms: 5000 },
-  { value: 'untilMovedOn', label: 'Until I move on to something else', ms: null },
+  { value: 'untilMovedOn', label: 'Until I move on to something else', onLine: 'Until I move on', ms: null },
 ]
 
 export const USUAL_STAY: CardStay = 'one'

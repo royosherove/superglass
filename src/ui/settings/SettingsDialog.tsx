@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { MouseEvent } from 'react'
+import { useDoc } from '../../store/docStore'
 import { useLeanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
@@ -9,7 +10,8 @@ import { tabbables } from '../kit/focus'
 import { CLOSE_WITHOUT, GO_BACK } from '../shapeOptions/words'
 import { ASKS_CLASS, useClosingKept } from './closingKept'
 import type { ClosingKept } from './closingKept'
-import { FoldLine, FoldRows } from './Fold'
+import { closedLine } from './closedLine'
+import { FoldLine, FoldRows, FoldSays } from './Fold'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
 import type { SettingsPart } from './part'
@@ -80,14 +82,31 @@ function Foot({ resets, closing: { leave, question, keeping, goBack }, onCloseWi
   )
 }
 
+/** The parts with these ids that are there in the interface in use, in the order of the ids. */
+const partsBy = (ids: readonly string[]): SettingsPart[] => ids.flatMap((part) => partsThere().filter(({ id }) => id === part))
+
 /**
  * What stands behind a heading whose line is a fold, the rows of a part or the parts of a tab's heading alike:
  * whether it shows, the section that it opens in, and the press on the heading's line. Each opens and closes
  * alone. What opens comes into sight, and what closes under the keyboard hands it to the heading's line.
+ * While it is closed the line says the values of the parts behind it, by these ids, as one line
+ * (./closedLine.ts): `closedSays`, with its id in the page and the line's button for a press on the words; empty while
+ * the line is open, where its rows say the values, and where no part behind it says one. The words follow a
+ * choice of those parts and the drawing itself, which keeps some of the values and changes by Undo, by an
+ * agent and when another drawing opens.
  */
-function useBehindHeading(rows: string, openAtFirst: boolean) {
+function useBehindHeading(rows: string, openAtFirst: boolean, parts: readonly string[]) {
   const [open, setOpen] = useState(openAtFirst)
   const section = useRef<HTMLElement>(null)
+  const line = useRef<HTMLButtonElement>(null)
+  const hear = useCallback(
+    (reader: () => void) => {
+      const ends = [onPartsChange(parts, reader), useDoc.subscribe(reader)]
+      return () => ends.forEach((end) => end())
+    },
+    [parts],
+  )
+  const said = useSyncExternalStore(hear, () => closedLine(partsBy(parts).flatMap((part) => part.closedSays?.() ?? [])))
   // Rows that open under the lower edge of the tab are brought into sight: a press that showed nothing would look like no press.
   useEffect(() => {
     if (open) section.current?.scrollIntoView({ block: 'nearest' })
@@ -98,21 +117,22 @@ function useBehindHeading(rows: string, openAtFirst: boolean) {
     setOpen(!open)
   }
   const show = useCallback(() => setOpen(true), [])
-  return { open, section, press, show }
+  return { open, section, press, show, line, closedSays: open ? '' : said, saysId: `${rows}-says` }
 }
 
 /**
  * One part as its tab draws it: its heading, what the part says beside the heading, and its rows. Where the rows
  * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
  * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
- * Settings was asked to open at (./openAt.ts). What stands beside the heading is outside the button: a press on
- * it does not open the rows. Rows that say what a person must not miss open by themselves (`onMustShow`), and
+ * Settings was asked to open at (./openAt.ts). What the part's own choice stands in beside the heading is outside
+ * the button: a press on it does not open the rows. What a closed line says of its values stands there too, and a
+ * press on those words is a press on the line (./Fold.tsx). Rows that say what a person must not miss open by themselves (`onMustShow`), and
  * the heading does not close over them while they say it (`mustShow`).
  */
 function Part({ part: { id, title, Beside, Body, folds = false, mustShow, onMustShow }, strip }: { part: SettingsPart; strip: string }) {
   const head = `${strip}-head-${id}`
   const rows = `${strip}-rows-${id}`
-  const { open, section, press, show } = useBehindHeading(rows, folds && (askedPart() === id || (mustShow?.() ?? false)))
+  const { open, section, press, show, line, closedSays, saysId } = useBehindHeading(rows, folds && (askedPart() === id || (mustShow?.() ?? false)), useMemo(() => (folds ? [id] : []), [folds, id]))
   useEffect(() => onMustShow?.(show), [onMustShow, show])
   return (
     <section ref={section} className="settings__part" aria-label={title} data-settings-part={id}>
@@ -120,13 +140,18 @@ function Part({ part: { id, title, Beside, Body, folds = false, mustShow, onMust
         <div className="settings__part-line">
           <h3 id={head} className="settings__part-head">
             {folds ? (
-              <FoldLine open={open} rows={rows} onPress={(pressed) => !(open && mustShow?.()) && press(pressed)}>
+              <FoldLine ref={line} open={open} rows={rows} says={closedSays ? saysId : undefined} onPress={(pressed) => !(open && mustShow?.()) && press(pressed)}>
                 {title}
               </FoldLine>
             ) : (
               title
             )}
           </h3>
+          {closedSays && (
+            <FoldSays id={saysId} line={line}>
+              {closedSays}
+            </FoldSays>
+          )}
           {Beside && (
             // A control of the kit on the heading's line is named by the heading, as a row's control is by the row's name.
             <FieldContext value={{ labelId: head }}>
@@ -149,25 +174,30 @@ function Part({ part: { id, title, Beside, Body, folds = false, mustShow, onMust
 }
 
 /** The parts with these ids that are there in the interface in use, in the order of the ids, each as its tab draws it. */
-const partsDrawn = (ids: readonly string[], strip: string) => ids.flatMap((part) => partsThere().filter(({ id }) => id === part)).map((part) => <Part key={part.id} part={part} strip={strip} />)
+const partsDrawn = (ids: readonly string[], strip: string) => partsBy(ids).map((part) => <Part key={part.id} part={part} strip={strip} />)
 
 /**
  * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
- * that opens and closes them, with nothing beside it. The parts are closed as the dialog is drawn, unless
+ * that opens and closes them, with what its parts say of their values beside it while it is closed. The parts are closed as the dialog is drawn, unless
  * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden. The
  * sentence of the heading, where it has one, is the first line behind it.
  */
 function PartsBehind({ line: { heading, says, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
   const rows = useId()
-  const { open, section, press } = useBehindHeading(rows, parts.includes(askedPart() ?? ''))
+  const { open, section, press, line, closedSays, saysId } = useBehindHeading(rows, parts.includes(askedPart() ?? ''), parts)
   return (
     <section ref={section} className="settings__part" aria-label={heading}>
       <div className="settings__part-line">
         <h3 className="settings__part-head">
-          <FoldLine open={open} rows={rows} onPress={press}>
+          <FoldLine ref={line} open={open} rows={rows} says={closedSays ? saysId : undefined} onPress={press}>
             {heading}
           </FoldLine>
         </h3>
+        {closedSays && (
+          <FoldSays id={saysId} line={line}>
+            {closedSays}
+          </FoldSays>
+        )}
       </div>
       <FoldRows id={rows} open={open}>
         {says && <p className="settings__flag-whose">{says}</p>}

@@ -19,6 +19,13 @@ export const SCROLL_NAMES: Readonly<Record<Scroll, string>> = {
   byDevice: 'Mouse zooms, track pad pans',
 }
 
+/** A value as the closed line "Mouse and track pad" of Settings says it, where the row's name does not stand over it. */
+export const SCROLL_ON_LINE: Readonly<Record<Scroll, string>> = {
+  zoom: 'Scroll zooms',
+  pan: 'Scroll pans',
+  byDevice: 'Track pad pans',
+}
+
 /** What scrolling does under a value. */
 const SCROLL_DOES: Readonly<Record<Scroll, string>> = {
   zoom: 'Scrolling zooms about the pointer, with any mouse and with two fingers.',

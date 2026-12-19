@@ -6,8 +6,11 @@ import { DRAWING_LOOK, LOOK_NAMES } from '../look/words'
 import { KEPT_IN_THE_DRAWING } from './part'
 import type { SettingsPart } from './part'
 
+/** The drawing as it was drawn: what a drawing without a look says. */
+const AS_DRAWN: LookAsked = 'none'
+
 /** The three choices in the order they stand beside the heading: the drawing as it was drawn, then the two looks. */
-const LOOK_CHOICES: Array<{ value: LookAsked; label: string }> = (['none', 'dark', 'neon'] as const).map((look) => ({ value: look, label: LOOK_NAMES[look] }))
+const LOOK_CHOICES: Array<{ value: LookAsked; label: string }> = ([AS_DRAWN, 'dark', 'neon'] as const).map((look) => ({ value: look, label: LOOK_NAMES[look] }))
 
 /**
  * What stands beside the heading: the three choices, the look of the open drawing chosen. A press is the press
@@ -29,5 +32,7 @@ export const DRAWING_LOOK_PART: SettingsPart = {
   Beside: DrawingLooks,
   Body: NoRows,
   preview: 'stage',
+  // Asked of the drawing itself: the reset's answer below is the same whatever the drawing holds.
+  closedSays: () => [{ words: LOOK_NAMES[drawingLook()], usual: drawingLook() === AS_DRAWN }],
   ...KEPT_IN_THE_DRAWING,
 }

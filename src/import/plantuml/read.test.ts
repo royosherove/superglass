@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { LAID_SIZES } from '../laid/sizes'
 import { SHAPE_WORDS } from './kinds'
+import { PLANTUML_LIMITS } from './limits'
 import { diagramOf, drawnOf, fileOf, leftOutOfFile, refusalOf, walked } from './testing/text'
 
 const labels = (bytes: Uint8Array): string[] => drawnOf(bytes).shapes.map((shape) => shape.label)
@@ -214,17 +216,83 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
     expect(leftOutOfFile(file)).toEqual({ styles: 2, notRead: 1 })
   })
 
-  it('reads a shape with a body as one box and counts the body once, whatever it holds', () => {
-    const file = diagramOf('class Order {', '+id: int', 'component Hidden', '{static} count()', '}', 'entity Line {', '}', 'component After')
-    expect(labels(file)).toEqual(['Order', 'Line', 'After'])
-    expect(leftOutOfFile(file)).toEqual({ members: 2 })
+  it('keeps the lines of the body of a declared shape as lines of its label, under its name, in the order of the file, and counts nothing', () => {
+    const file = diagramOf('class Order {', '  +id: int', '', '-total: Money', '#lines: Line[]', '~tag', 'pay(by: Card): Receipt', '}', 'entity Line {', '* line_id : number', '--', 'name : text', '}', 'component After')
+    expect(labels(file)).toEqual(['Order\n+id: int\n-total: Money\n#lines: Line[]\n~tag\npay(by: Card): Receipt', 'Line\n* line_id : number\nname : text', 'After'])
+    expect(leftOutOfFile(file)).toEqual({})
   })
 
-  it('reads a class, an abstract class, an enum, an entity and an object with a body as one box each, and counts each body', () => {
-    const file = diagramOf('class Order {', '+id: int', '}', 'abstract class Shape {', '{abstract} area()', '}', 'enum Colour {', 'RED', '}', 'entity Line {', '* id', '--', 'name', '}', 'object first {', 'id = 1', '}', 'abstract Thing {', '}', 'Order --> Line')
-    expect(labels(file)).toEqual(['Order', 'Shape', 'Colour', 'Line', 'first', 'Thing'])
-    expect(new Set(kinds(file))).toEqual(new Set(['box']))
-    expect(leftOutOfFile(file)).toEqual({ members: 6 })
+  it('reads a class, an abstract class, an enum, an entity, an object, a struct and an interface with a body as one box each; an interface with no body stays an ellipse', () => {
+    const file = diagramOf('class Order {', '+id: int', '}', 'abstract class Shape {', '{abstract} area()', '}', 'enum Colour {', 'RED', 'GREEN', '}', 'entity Line {', '* id', '--', 'name', '}', 'object first {', 'id = 1', '}', 'abstract Thing {', '}', 'interface Paid {', 'pay()', '}', 'interface Bare', 'struct Point {', 'x', '}', 'Order --> Line')
+    expect(labels(file)).toEqual(['Order\n+id: int', 'Shape\nabstract area()', 'Colour\nRED\nGREEN', 'Line\n* id\nname', 'first\nid = 1', 'Thing', 'Paid\npay()', 'Bare', 'Point\nx'])
+    expect(kinds(file)).toEqual(['box', 'box', 'box', 'box', 'box', 'box', 'box', 'ellipse', 'box'])
+    expect(drawnOf(file).connectors).toHaveLength(1)
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('never reads a line of a body as a shape, a link, a group, a note or the sign of another kind of diagram', () => {
+    const lines = ['component Hidden', 'Order --> Line', 'package Inner', 'note left of Order : said', 'participant Buyer', 'state Open', ':pay;', 'start', '<> choice', 'Rel(a, b)']
+    const file = diagramOf('class Order {', ...lines, '== paid ==', '}', 'component After')
+    expect(drawnOf(file)).toEqual({
+      shapes: [
+        { kind: 'box', label: ['Order', ...lines, 'paid'].join('\n') },
+        { kind: 'box', label: 'After' },
+      ],
+      zones: [],
+      connectors: [],
+      direction: 'down',
+    })
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('keeps of a word in braces at the head of a member the word alone, after a mark of visibility too, and drops `{field}` and `{method}`', () => {
+    const file = diagramOf('class Shape {', '{static} count: int', '+{abstract} area()', '{classifier}made()', '{field} sides()', '{method}   turn', '- {Static}n', '{other} kept', 'last {static}', '}')
+    expect(labels(file)).toEqual(['Shape\nstatic count: int\n+abstract area()\nclassifier made()\nsides()\nturn\n- static n\n{other} kept\nlast {static}'])
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('makes no line of a separator of dashes, dots, equals signs or underlines, and a line of its title where it holds one', () => {
+    const file = diagramOf('entity Line {', '* id', '--', '..', '==', '__', '--------', '-- keys --', '..more..', '== last ==', '__ own __', '-- --', '-', '--x-', '}')
+    expect(labels(file)).toEqual(['Line\n* id\nkeys\nmore\nlast\nown\n-\n--x-'])
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('cleans each member by itself as every label is cleaned, and counts a box as one label that lost its marks of text', () => {
+    const file = diagramOf('class "**Order**" as o {', '+less(): i--', '+more(): j--', '<b>id</b>', '//slanted//', '[[http://127.0.0.1:9 docs]] here', '[[http://127.0.0.1:9/a]]', '<img:http://127.0.0.1:9/a.png> seal', 'open [[ never', 'one\\ntwo', '}')
+    expect(labels(file)).toEqual(['Order\n+less(): i--\n+more(): j--\nid\nslanted\ndocs here\nseal\nopen [[ never\none\ntwo'])
+    expect(leftOutOfFile(file)).toEqual({ styles: 1, links: 2, pictures: 1 })
+    expect(leftOutOfFile(diagramOf('component "+less(): i--\\n+more(): j--" as one'))).toEqual({ styles: 1 })
+  })
+
+  it('makes no member of a comment, of a line of the preprocessor, of the lines of braces inside a body and of a line that is too long', () => {
+    const tooLong = 'w'.repeat(PLANTUML_LIMITS.lineCharacters + 1)
+    const file = diagramOf('class Order {', "' a comment", "/' over", 'lines', "'/", '!define KIT', '!if (%true())', 'not run', '!endif', 'inner {', 'deeper {', '}', 'passed over', '}', tooLong, 'kept', '}', 'component After')
+    expect(labels(file)).toEqual(['Order\nkept', 'After'])
+    expect(leftOutOfFile(file)).toEqual({ preprocessor: 4, notRead: 2 })
+  })
+
+  it('keeps the first 20 lines of the members of a box and the first 200 signs of a member, and counts a class that lost any of them once', () => {
+    const members = (count: number): string[] => Array.from({ length: count }, (_, at) => `m${at}`)
+    const pair = String.fromCodePoint(0x1f600)
+    const file = diagramOf('class Full {', ...members(20), '--', '', "' said", '}', 'class Over {', ...members(25), '}', 'class Wide {', 'w'.repeat(200), '}', 'class Wider {', 'w'.repeat(201), `${'v'.repeat(199)}${pair}`, '}', 'class Broken {', ...members(19), 'a\\nb\\nc', '}')
+    const twenty = members(20).join('\n')
+    expect(labels(file)).toEqual([`Full\n${twenty}`, `Over\n${twenty}`, `Wide\n${'w'.repeat(200)}`, `Wider\n${'w'.repeat(200)}\n${'v'.repeat(199)}`, `Broken\n${members(19).join('\n')}\na`])
+    expect(leftOutOfFile(file)).toEqual({ members: 3 })
+  })
+
+  it('has room in the deepest box that the layout makes for a name and as many lines as a box keeps', () => {
+    expect((1 + PLANTUML_LIMITS.memberLines) * LAID_SIZES.line).toBeLessThanOrEqual(LAID_SIZES.mostDepth)
+  })
+
+  it('cuts the name and the members together at the most of one label, and counts the class as cut short', () => {
+    const [label] = labels(diagramOf(`class "${'w'.repeat(9_990)}" as a {`, 'a member of some signs', '}'))
+    expect(label).toBe(`${'w'.repeat(9_990)}\na member `)
+    expect(leftOutOfFile(diagramOf(`class "${'w'.repeat(9_990)}" as a {`, 'a member of some signs', '}'))).toEqual({ members: 1 })
+  })
+
+  it('gives the lines of a body to the shape that a link made of the name before', () => {
+    const file = diagramOf('Order --> Line', 'class Order {', '+id', '}')
+    expect(labels(file)).toEqual(['Order\n+id', 'Line'])
   })
 
   it('counts a note and reads none of its lines; a link to a note is part of it', () => {
@@ -337,9 +405,9 @@ describe('a PlantUML file that is not opened', () => {
       expect(labels(file)).toEqual(['a'])
       expect(leftOutOfFile(file).notRead).toBe(1)
     }
-    // The shape that the body belongs to was declared on the line that opens it.
+    // The shape that the body belongs to was declared on the line that opens it, and keeps the lines that were read.
     const body = fileOf('@startuml', 'component a', 'class Order {', 'component Swallowed', 'a --> b')
-    expect(labels(body)).toEqual(['a', 'Order'])
-    expect(leftOutOfFile(body)).toEqual({ members: 1, notRead: 1 })
+    expect(labels(body)).toEqual(['a', 'Order\ncomponent Swallowed\na --> b'])
+    expect(leftOutOfFile(body)).toEqual({ notRead: 1 })
   })
 })

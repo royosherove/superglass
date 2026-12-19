@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_GESTURES } from './gestures'
 import { SCROLLS } from './scroll'
-import { saidOnce, SCROLL_NAMES, SCROLL_ROW, scrollHint, scrollSays, zoomedOnSheet, zoomOnSheet } from './scrollWords'
+import type { Scroll } from './scroll'
+import { saidOnce, SCROLL_NAMES, SCROLL_ON_LINE, SCROLL_ROW, scrollHint, scrollSays, zoomedOnSheet, zoomOnSheet } from './scrollWords'
 
 describe('how the choice of scrolling is said', () => {
   it('names the row in the owner’s words and each value by what a person gets', () => {
@@ -54,5 +55,12 @@ describe('how the choice of scrolling is said', () => {
     expect([zoomOnSheet('pan', 'Cmd'), zoomedOnSheet('pan')]).toEqual(['Pinch or Cmd + scroll', 'Zooms about the pointer. Scrolling alone pans.'])
     expect(zoomOnSheet('pan', 'Ctrl')).toBe('Pinch or Ctrl + scroll')
     expect([zoomOnSheet('byDevice', 'Cmd'), zoomedOnSheet('byDevice')]).toEqual(['Mouse wheel or pinch', 'Zooms about the pointer. Two fingers on a track pad pan.'])
+  })
+})
+
+describe('the closed line "Mouse and track pad" of Settings', () => {
+  it('says every value of the scrolling in two or three words that need no row over them', () => {
+    const words: Record<Scroll, string> = { zoom: 'Scroll zooms', pan: 'Scroll pans', byDevice: 'Track pad pans' }
+    expect(SCROLLS.map((scroll) => SCROLL_ON_LINE[scroll])).toEqual(SCROLLS.map((scroll) => words[scroll]))
   })
 })

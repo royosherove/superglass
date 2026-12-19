@@ -78,17 +78,29 @@ describe('the reader of a PlantUML file', () => {
   })
 
   it('says what the diagram does not carry, the larger count first, each kind of its own in words of its own', async () => {
-    const read = await opened(diagramOf('!theme plain', '!pragma x', '!define KIT', 'class Order {', '+id', '}', 'class Line {', '}', 'note left of Order : said', 'Order x-- Line'))
+    const tooMany = Array.from({ length: PLANTUML_LIMITS.memberLines + 1 }, (_, at) => `m${at}`)
+    const read = await opened(diagramOf('!theme plain', '!pragma x', '!define KIT', 'class Order {', '+id', '}', 'class Line {', ...tooMany, '}', 'note left of Order : said', 'Order x-- Line'))
     expect(read.leftOut).toEqual([
       { kind: 'preprocessor', count: 3 },
-      { kind: 'members', count: 2 },
       { kind: 'styles', count: 1 },
+      { kind: 'members', count: 1 },
       { kind: 'notes', count: 1 },
     ])
     expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes'])
-    expect(importer.leftOut?.members.several('12')).toBe('the fields and methods of 12 classes')
+    expect(importer.leftOut?.members.one).toBe('the fields and methods of 1 class, cut short')
+    expect(importer.leftOut?.members.several('12')).toBe('the fields and methods of 12 classes, cut short')
     expect(importer.leftOut?.preprocessor.one).toBe('1 line of the preprocessor, not run')
     expect(importer.leftOut?.notes.several('2')).toBe('2 notes')
+  })
+
+  it('lays a class or an entity out as one box that is as deep as its lines need, with its fields and methods under its name', async () => {
+    const read = await opened(diagramOf('entity Depot {', '* depot_id : number', '--', 'town : text', 'opened : date', 'doors : number', '}', 'class Bare', 'Depot --> Bare'))
+    const [depot, bare] = Object.values(read.doc.nodes)
+    expect(depot).toMatchObject({ kind: 'box', label: 'Depot\n* depot_id : number\ntown : text\nopened : date\ndoors : number' })
+    expect(bare).toMatchObject({ kind: 'box', label: 'Bare' })
+    expect(depot.size.depth).toBeGreaterThan(bare.size.depth)
+    expect(depot.size.width).toBeGreaterThan(bare.size.width)
+    expect(read.leftOut).toEqual([])
   })
 
   it('hands on every refusal as it is, and has a sentence for each of its own', async () => {

@@ -88,6 +88,11 @@ describe('the reader of Markdown files', () => {
     expect(refused(made)).toBe('“README.md” holds no diagram in a fenced block that Superglass opens, so nothing was opened.')
   })
 
+  it('opens a PlantUML class in a fenced block with its fields and methods as lines of its box', async () => {
+    const made = await read(page(fenced('plantuml', '@startuml\nclass Parcel {\n+weight: int\nsend()\n}\nclass Depot\nParcel --> Depot\n@enduml')))
+    expect(labels(made)).toEqual(['Parcel\n+weight: int\nsend()', 'Depot'])
+  })
+
   it('opens the next block where one holds more shapes than its reader opens', async () => {
     const made = await read(page(fenced('mermaid', flowchart(many(1_001, (number) => node(`N${number}`, 'Step')))), fenced('mermaid', FLOW)))
     expect(made).toMatchObject({ counts: { parts: 2, shapes: 2, connectors: 1 }, part: 2 })

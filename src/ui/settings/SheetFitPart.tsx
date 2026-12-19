@@ -1,7 +1,8 @@
 import { Segmented } from '../kit'
+import { onLineOf } from './closedLine'
 import type { SettingsPart } from './part'
 import { SheetFitSample } from './SheetFitSample'
-import { chooseSheetFit, onSheetFitChange, resetSheetFit, SHEET_FITS, sheetFitAtDefault, useSheetFit } from './sheetFitChoices'
+import { chooseSheetFit, onSheetFitChange, resetSheetFit, SHEET_FITS, sheetFit, sheetFitAtDefault, useSheetFit } from './sheetFitChoices'
 
 /** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. That the choice shows in 3D is said by the heading that the part stands behind (./tabs.ts). */
 const SHEET_FIT_TITLE = 'A layer sheet fits'
@@ -23,6 +24,7 @@ export const SHEET_FIT_PART: SettingsPart = {
   Beside: SheetFits,
   Body: SheetsFitted,
   preview: 'picture',
+  closedSays: () => [{ words: onLineOf(SHEET_FITS, sheetFit()), usual: sheetFitAtDefault() }],
   atDefaults: sheetFitAtDefault,
   reset: resetSheetFit,
   onChange: onSheetFitChange,

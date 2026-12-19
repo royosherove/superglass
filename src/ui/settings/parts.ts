@@ -1,5 +1,7 @@
 import { areDefaults } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
+import { SCROLL_ON_LINE } from '../../pointer/scrollWords'
+import { dragOnLine } from '../../pointer/words'
 import { isDefaultChoice } from '../../startEnd/flag/choice'
 import { leanInUse } from '../../store/shellChoice'
 import { AGENT_STYLE_PART } from './AgentStylePart'
@@ -41,6 +43,11 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     folds: true,
     Body: PointerPart,
   preview: 'picture',
+    // The three rows of gestures are one arrangement, said as what a plain drag does; then the scrolling.
+    closedSays: () => [
+      { words: dragOnLine(gesturesInUse()), usual: areDefaults(gesturesInUse()) },
+      { words: SCROLL_ON_LINE[scrollInUse()], usual: scrollInUse() === DEFAULT_SCROLL },
+    ],
     atDefaults: () => areDefaults(gesturesInUse()) && scrollInUse() === DEFAULT_SCROLL,
     reset: () => {
       resetGestures()

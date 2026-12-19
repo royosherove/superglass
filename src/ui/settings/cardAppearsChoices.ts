@@ -14,9 +14,9 @@ export type CardAppears = 'corner' | 'beside'
 /** What the app opens with. */
 export const USUAL_APPEARS: CardAppears = 'corner'
 
-/** The two places as Settings offers them. */
-export const CARD_APPEARS: Array<{ value: CardAppears; label: string }> = [
-  { value: 'corner', label: 'In the nearest corner' },
+/** The two places as Settings offers them, and a place on the part's closed line where its label is too long for it. */
+export const CARD_APPEARS: Array<{ value: CardAppears; label: string; onLine?: string }> = [
+  { value: 'corner', label: 'In the nearest corner', onLine: 'In the corner' },
   { value: 'beside', label: 'Beside the shape' },
 ]
 

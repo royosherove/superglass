@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Shell } from '../../store/shellChoice'
+import type { SaidValue } from './closedLine'
 
 /**
  * One part of the dialog "Settings": a person's own choices about one thing, under one heading. A part is one
@@ -35,6 +36,12 @@ export interface SettingsPart {
    * who hears `onMustShow`. A part without it holds nothing that closing loses.
    */
   keepsAtClosing?: () => Promise<boolean> | null
+  /**
+   * The part's settings as a closed line says them, in the order of its rows: each in a few words, and whether it
+   * is the value that the app opens with. The line of a fold that the part stands behind says them while it is
+   * closed (./closedLine.ts). Asked of the value itself, never of `atDefaults`. A part without it says nothing there.
+   */
+  closedSays?: () => readonly SaidValue[]
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
   /**

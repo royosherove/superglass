@@ -25,6 +25,9 @@ export const SHAPE_WORDS: ReadonlyMap<string, ShapeKind> = new Map<string, Shape
   ['label', 'text'],
 ])
 
+/** The words whose shape is of another kind where it is declared with a body: the lines of a body are read in a box. */
+export const KIND_WITH_BODY: ReadonlyMap<string, ShapeKind> = new Map<string, ShapeKind>([['interface', 'box']])
+
 /** The words that, with `{` at the end of their line, open a group: a zone with its label as the title. */
 export const GROUP_WORDS: ReadonlySet<string> = new Set([
   'package', 'node', 'folder', 'frame', 'cloud', 'database', 'rectangle', 'component', 'card', 'artifact', 'file', 'hexagon', 'process', 'queue',

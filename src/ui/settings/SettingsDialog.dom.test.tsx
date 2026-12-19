@@ -184,7 +184,7 @@ describe('the tab "Look"', () => {
   it('shows five lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, and the six parts behind them are in the page and hidden', () => {
     showLook()
     expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'This drawing'])
-    expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 1], ['BUTTON', 'H3', 'false', 1]])
+    expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 2], ['BUTTON', 'H3', 'false', 2]])
     expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual([['layerNames', 'sheetFit', 'loopArch'], ['drawingLook', 'shapeTextSize', 'lineTextSize']])
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([true, true])
   })

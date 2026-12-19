@@ -1,4 +1,4 @@
-import { chooseLayerNames, layerNamesAtDefault, onLayerNamesChange, resetLayerNames, useLayerNamesShown } from './layerNameChoices'
+import { chooseLayerNames, LAYER_NAMES_ON_LINE, layerNamesAtDefault, layerNamesShown, onLayerNamesChange, resetLayerNames, useLayerNamesShown } from './layerNameChoices'
 import { LayerNamesSample } from './LayerNamesSample'
 import type { SettingsPart } from './part'
 import { ShownSwitch } from './ShownSwitch'
@@ -23,6 +23,7 @@ export const LAYER_NAMES_PART: SettingsPart = {
   Beside: LayerNamesShown,
   Body: NamesKept,
   preview: 'picture',
+  closedSays: () => [{ words: LAYER_NAMES_ON_LINE[layerNamesShown()], usual: layerNamesAtDefault() }],
   atDefaults: layerNamesAtDefault,
   reset: resetLayerNames,
   onChange: onLayerNamesChange,

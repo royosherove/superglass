@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
+import type { MouseEvent, ReactNode, Ref, RefObject } from 'react'
 
 interface FoldLineProps {
   /** Whether the rows behind the line show. */
@@ -7,6 +7,10 @@ interface FoldLineProps {
   /** The id of the rows that the line opens and closes (`FoldRows`). */
   rows: string
   onPress: (pressed: MouseEvent<HTMLButtonElement>) => void
+  /** The id of what the line says of the values behind it (`FoldSays`), while it says something: a screen reader hears that after the line's words. */
+  says?: string
+  /** The line's button, for what presses it from beside it. */
+  ref?: Ref<HTMLButtonElement>
   /** The words of the line: what stands behind it. */
   children: ReactNode
 }
@@ -16,12 +20,29 @@ interface FoldLineProps {
  * it is, the button says to a reader of the screen (`aria-expanded`); the mark before its words says it to the
  * eye (./settings.css).
  */
-export function FoldLine({ open, rows, onPress, children }: FoldLineProps) {
+export function FoldLine({ open, rows, onPress, says, ref, children }: FoldLineProps) {
   return (
-    <button type="button" className="settings-fold__line" aria-expanded={open} aria-controls={rows} onClick={onPress}>
+    <button ref={ref} type="button" className="settings-fold__line" aria-expanded={open} aria-controls={rows} aria-describedby={says} onClick={onPress}>
       <span className="settings-fold__mark" aria-hidden="true" />
       {children}
     </button>
+  )
+}
+
+/**
+ * What a closed line says of the values behind it, in quiet words at the right end of the line (./closedLine.ts).
+ * The words stand outside the line's button, which keeps its name and is described by them. A press on them is a
+ * press on the line, which takes the keyboard as at a press on itself; the words are no stop of the Tab key.
+ */
+export function FoldSays({ id, line, children }: { id: string; line: RefObject<HTMLButtonElement | null>; children: string }) {
+  const pressLine = (): void => {
+    line.current?.focus()
+    line.current?.click()
+  }
+  return (
+    <span id={id} className="settings-fold__says" onClick={pressLine}>
+      {children}
+    </span>
   )
 }
 

@@ -13,10 +13,10 @@ const KEY = browserKey('sheetFit')
 /** What a layer sheet fits: the shapes of its own layer, or all the shapes of the drawing. */
 export type SheetFit = 'own' | 'whole'
 
-/** The two ways as Settings offers them, side by side. */
-export const SHEET_FITS: Array<{ value: SheetFit; label: string }> = [
-  { value: 'own', label: 'Its own shapes' },
-  { value: 'whole', label: 'The whole drawing' },
+/** The two ways as Settings offers them, side by side, and each as a closed line says it, where the part's heading does not stand before it. */
+export const SHEET_FITS: Array<{ value: SheetFit; label: string; onLine: string }> = [
+  { value: 'own', label: 'Its own shapes', onLine: 'Sheets fit their shapes' },
+  { value: 'whole', label: 'The whole drawing', onLine: 'Sheets fit the drawing' },
 ]
 
 /** As the app opens: each sheet around its own shapes. */

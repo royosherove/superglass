@@ -28,7 +28,7 @@ describe('where a shape’s card appears, as this browser keeps it', () => {
     const page = await pageWith(null)
 
     expect(page.CARD_APPEARS).toEqual([
-      { value: 'corner', label: 'In the nearest corner' },
+      { value: 'corner', label: 'In the nearest corner', onLine: 'In the corner' },
       { value: 'beside', label: 'Beside the shape' },
     ])
     expect(page.USUAL_APPEARS).toBe('corner')

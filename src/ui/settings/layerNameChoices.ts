@@ -16,6 +16,9 @@ const KEY = browserKey('layerNames')
 /** As the app opens: the names stay. */
 const USUAL: Shown = 'always'
 
+/** The choice as a closed line of Settings says it: the part has a switch and no list, so its two values are named here. */
+export const LAYER_NAMES_ON_LINE: Readonly<Record<Shown, string>> = { always: 'Layer names shown', never: 'Layer names hidden' }
+
 /** Who draws by the choice: told whenever it changes, by Settings or by a picture whose request leaves the names out. */
 const readers = new Set<() => void>()
 

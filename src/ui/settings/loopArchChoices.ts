@@ -11,10 +11,10 @@ import { browserKey, declaredKey, removeItem, savedFields, saveJson } from '../.
 
 const KEY = browserKey('loopArch')
 
-/** The two trips as Settings offers them, side by side. */
-export const LOOP_ARCH_TRIPS: Array<{ value: LoopTrip; label: string }> = [
-  { value: 'wayOut', label: 'The way out' },
-  { value: 'wayBack', label: 'The way back' },
+/** The two trips as Settings offers them, side by side, and each as a closed line says it, where the part's heading does not stand before it. */
+export const LOOP_ARCH_TRIPS: Array<{ value: LoopTrip; label: string; onLine: string }> = [
+  { value: 'wayOut', label: 'The way out', onLine: 'Arch on the way out' },
+  { value: 'wayBack', label: 'The way back', onLine: 'Arch on the way back' },
 ]
 
 /** Who draws by the choice: told whenever Settings, its one writer, changes it. */

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { letGo, openByKeys, said, tabs } from './fileKit.ts'
+import { letGo, openByKeys, said, TAB, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -18,7 +18,7 @@ const ORDERS = file('left to right direction', 'actor Buyer', 'package Shop {', 
 const SEQUENCE = file('participant Buyer', 'Buyer -> Shop : order', 'Shop --> Buyer : receipt')
 const MACROS = file('!include /opt/kit/Container.puml', 'Person(buyer, "Buyer")', 'Container(shop, "Shop")', 'Rel(buyer, shop, "orders")')
 
-const OPENED = 'Opened “orders.puml” as a new diagram, laid out by Superglass in its own colours. Left out: the fields and methods of 1 class. The PlantUML file stays as it is.'
+const OPENED = 'Opened “orders.puml” as a new diagram, laid out by Superglass in its own colours. The PlantUML file stays as it is.'
 const WHY = {
   'seq.puml': 'a PlantUML sequence diagram, which Superglass does not open',
   'kit.puml': 'draws with included files or macros, which Superglass does not read',
@@ -32,7 +32,18 @@ const KEPT = {
   'kit.puml': `“kit.puml” was added as the file “Kit”, kept inside this drawing. It ${WHY['kit.puml']}, so it was kept as a file.`,
 } as const
 
-const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt', 'Shop'], connectors: 3, unsaved: true }
+/** A warehouse: a table with a key and three columns, a class with a field of each visibility and a static method, a class of twenty-five methods, and a class of a name alone. */
+const ROUND = Array.from({ length: 25 }, (_, at) => `step${at + 1}()`)
+const WAREHOUSE = file('entity Depot {', '  * depot_id : number', '  --', '  town : text', '  opened : date', '  doors : number', '}', 'class Parcel {', '  +weight: int', '  -seal: Seal', '  #route: Route', '  ~tag: string', '  {static} count(): int', '}', 'class Round {', ...ROUND, '}', 'class Slip', 'Parcel --> Depot')
+const WAREHOUSE_OPENED = 'Opened “warehouse.puml” as a new diagram, laid out by Superglass in its own colours. Left out: the fields and methods of 1 class, cut short. The PlantUML file stays as it is.'
+const BOXES = [
+  'Depot\n* depot_id : number\ntown : text\nopened : date\ndoors : number',
+  'Parcel\n+weight: int\n-seal: Seal\n#route: Route\n~tag: string\nstatic count(): int',
+  ['Round', ...ROUND.slice(0, 20)].join('\n'),
+  'Slip',
+]
+
+const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt\n+total', 'Shop'], connectors: 3, unsaved: true }
 
 /** What the stage holds, as the page tells it: the labels in the order of the alphabet. */
 const onStage = (page: Page) =>
@@ -77,6 +88,29 @@ for (const [ui, shell] of [
     await page.keyboard.type('plantuml')
     await expect(page.locator('.palette__rows [role="option"][data-command="file.open"]')).toContainText(title, { timeout: 60_000 })
     await page.keyboard.press('Escape')
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a PlantUML class and an entity that are let go on the drawing open as boxes with their fields and methods as lines`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+
+    await letGo(page, [{ name: 'warehouse.puml', text: WAREHOUSE }])
+    await expect(said(page, shell, 'warehouse.puml')).toContainText(WAREHOUSE_OPENED, { timeout: 60_000 })
+    // Each box holds its name and its lines to the letter; the class of twenty-five keeps its first twenty.
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'warehouse', labels: [...BOXES].sort(), connectors: 1, unsaved: true })
+    const depths = await page.evaluate(() => {
+      const nodes = Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; size: { depth: number } }>)
+      return Object.fromEntries(nodes.map((node) => [node.label.split('\n')[0], node.size.depth]))
+    })
+    expect(depths.Depot).toBeGreaterThan(depths.Slip)
+    expect(depths.Round).toBeGreaterThan(depths.Depot)
+
+    // The tab is new, and the first drawing is as it was.
+    expect(await tabs(page)).toEqual([first.name, 'warehouse*'])
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(first)
     expect(errors).toEqual([])
   })
 

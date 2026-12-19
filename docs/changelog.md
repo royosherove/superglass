@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A class or an entity of a PlantUML file opens with its fields and methods as lines in its box, so a database
+  diagram shows the columns of each table. See [PlantUML](import.md#plantuml).
+- In Settings, a folded line now says what is set behind it while it is closed. Mouse and track pad, Card of
+  a shape, 3D view and This drawing each end in their values, for example "Drag pans, scroll zooms", so you
+  can read a setting without opening it.
 - Jira and Linear have shapes of their own. Type "/" and the name to add one; in the Library both stand in
   Work and code, behind GitHub Issues. The pictures are our own drawings, not logos.
 - In Story, a step can change the state of a shape by hand. Go to a step, select one shape and, in the Story

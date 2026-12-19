@@ -23,7 +23,7 @@ export const REFUSALS: Readonly<Record<OwnKey, { why: string }>> = {
 
 /** What a diagram does not carry of a PlantUML file, in the kinds that are this reader's own: how one and how several are said. */
 export const LEFT_OUT: NonNullable<Importer['leftOut']> = {
-  members: { one: 'the fields and methods of 1 class', several: (n) => `the fields and methods of ${n} classes` },
+  members: { one: 'the fields and methods of 1 class, cut short', several: (n) => `the fields and methods of ${n} classes, cut short` },
   preprocessor: { one: '1 line of the preprocessor, not run', several: (n) => `${n} lines of the preprocessor, not run` },
   notes: { one: '1 note', several: (n) => `${n} notes` },
 }

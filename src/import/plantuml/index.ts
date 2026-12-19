@@ -12,10 +12,11 @@ type Counts = { shapes: number; connectors: number }
 const counted = (at: Counts): Counts => soFar(at.shapes, at.connectors, IMPORT_LIMITS.laidOfEach)
 
 /**
- * Reads a PlantUML file of components, of a deployment or of use cases: its first `@startuml` block becomes a
- * diagram that is laid out here, since the file says no places. Declared shapes and the names of links are
- * shapes, groups in braces are zones, links are connectors. The reader runs no line of the preprocessor, opens
- * no other file and asks no address.
+ * Reads a PlantUML file of components, of a deployment, of use cases or of classes: its first `@startuml` block
+ * becomes a diagram that is laid out here, since the file says no places. Declared shapes and the names of links
+ * are shapes, groups in braces are zones, links are connectors. A declared shape with a body keeps the lines of
+ * the body, the fields and methods of a class, as lines of its label. The reader runs no line of the
+ * preprocessor, opens no other file and asks no address.
  */
 async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
   const tell = teller(options.progress ?? (() => {}), bytes.byteLength)

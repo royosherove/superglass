@@ -10,4 +10,8 @@ export const PLANTUML_LIMITS = {
   lineCharacters: 16_384,
   /** Characters of a name that a link names a shape by: a longer one names nothing. */
   name: 200,
+  /** Lines of fields and methods that a box keeps under its name: the first ones, so that they stand inside the deepest box of the layout. */
+  memberLines: 20,
+  /** Characters of one field or method that a box keeps: the first ones. */
+  memberCharacters: 200,
 } as const

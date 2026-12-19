@@ -3,13 +3,26 @@ import { leaveOut, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Refused } from '../result'
 import type { Drawn, End } from '../laid'
-import { GROUP_WORDS, INCLUDES, KIND_WORDS, own, RUNS_TO, SHAPE_WORDS } from './kinds'
+import { GROUP_WORDS, INCLUDES, KIND_WITH_BODY, KIND_WORDS, own, RUNS_TO, SHAPE_WORDS } from './kinds'
 import { firstSigns, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
 import { afterBlanks, arrowAt, termAt, wordAt, type Form, type Term } from './link'
 
 type Connector = Drawn['connectors'][number]
+type Shape = Drawn['shapes'][number]
+
+/** The body of a declared shape while its lines are read: the fields and methods of a class, the columns of an entity. */
+interface Body {
+  /** The shape that the lines belong to; none where the drawing holds too many to keep it. */
+  shape: Shape | undefined
+  /** The lines that the label keeps under the name, each cleaned by itself. */
+  lines: string[]
+  /** Whether a line, or signs of a line, went past a bound. */
+  cut: boolean
+  /** What the cleaning of the name and of the lines left out: a box is one label. */
+  leftOut: Tally
+}
 
 /** Lines that are passed over until one ends them. */
 interface Skipping {
@@ -46,6 +59,46 @@ function afterColour(line: string, at: number): number {
 /** `<>` at the head of a line is the word `diamond`. */
 const withDiamondWord = (line: string): string => (line.startsWith('<> ') ? `diamond${line.slice(2)}` : line)
 
+/** The signs that a separator of a body is written with: two or more of one of them. */
+const SEPARATOR_SIGNS = '-.=_'
+
+/**
+ * The title of a separator of a body: a line of two or more of one sign, with a title between two such runs or
+ * with none, which is the empty title. Undefined where the line is no separator. One walk from each end.
+ */
+function separatorTitle(line: string): string | undefined {
+  const sign = line[0]
+  if (!SEPARATOR_SIGNS.includes(sign)) return undefined
+  let lead = 1
+  while (line[lead] === sign) lead++
+  if (lead === line.length) return lead >= 2 ? '' : undefined
+  let tail = line.length
+  while (line[tail - 1] === sign) tail--
+  return lead >= 2 && line.length - tail >= 2 ? line.slice(lead, tail).trim() : undefined
+}
+
+/** The marks that a member may begin with: the four of visibility, and the star of a column that must be filled. */
+const MEMBER_MARKS = '+-#~*'
+
+/** What a member keeps of a word in braces at its head: the plain word, or nothing of a word that only says whether the member is a field. */
+const KEPT_OF_BRACES: ReadonlyMap<string, string> = new Map([
+  ['static', 'static '],
+  ['abstract', 'abstract '],
+  ['classifier', 'classifier '],
+  ['field', ''],
+  ['method', ''],
+])
+const LONGEST_WORD_IN_BRACES = 10
+
+/** A member with the word in braces at its head, or straight after its mark, as the label keeps it. Any other word in braces stays as written. */
+function withoutBraces(member: string): string {
+  const at = afterBlanks(member, MEMBER_MARKS.includes(member[0]) ? 1 : 0)
+  if (member[at] !== '{') return member
+  const close = member.slice(at, at + LONGEST_WORD_IN_BRACES + 2).indexOf('}')
+  const kept = close < 0 ? undefined : KEPT_OF_BRACES.get(member.slice(at + 1, at + close).toLowerCase())
+  return kept === undefined ? member : member.slice(0, at) + kept + member.slice(at + close + 1).trimStart()
+}
+
 /** Whether a line begins with a name that `(` follows at once: a macro of an included file or of the preprocessor. */
 function callsAMacro(line: string): boolean {
   let end = 0
@@ -72,10 +125,10 @@ export interface BlockReader {
   end(whole: boolean): Drawn | Refused
 }
 
-/** Reads the lines of a component, deployment or use case diagram. What a diagram does not carry is counted into `tally`. */
+/** Reads the lines of a component, deployment, use case or class diagram. What a diagram does not carry is counted into `tally`. */
 export function blockReader(tally: Tally): BlockReader {
   const most = IMPORT_LIMITS.laidOfEach
-  const shapes: Array<{ kind: ShapeKind; label: string; zone?: number }> = []
+  const shapes: Shape[] = []
   const zones: Array<{ label: string; zone?: number }> = []
   const zoneDepth: number[] = []
   const connectors: Connector[] = []
@@ -87,6 +140,8 @@ export function blockReader(tally: Tally): BlockReader {
   const open: number[] = []
   let direction: Drawn['direction'] = 'down'
   let skipping: Skipping | null = null
+  /** The body that is open: its lines are members of its shape, whatever they say. */
+  let body: Body | null = null
   let labelCharacters = 0
   /** A line that reads another file, or a macro: what a block that draws nothing may have drawn with. */
   let drawsElsewhere = false
@@ -98,34 +153,93 @@ export function blockReader(tally: Tally): BlockReader {
   const inZone = (): { zone?: number } => (around() < 0 ? {} : { zone: around() })
   const withinBound = (): boolean => count.shapes + count.zones <= most
 
-  /** The label that the diagram keeps of what is written: cut to the most of one label, empty past the most of all labels. */
-  function kept(written: string): string {
-    const label = labelWords(firstSigns(written, IMPORT_LIMITS.labelCharacters), tally)
-    if (labelCharacters + label.length > IMPORT_LIMITS.labelCharactersInAll) {
-      notRead()
-      return ''
-    }
-    labelCharacters += label.length
-    return label
+  /** Whether the labels of the file have room for that many characters more; they are counted where they have. */
+  function roomFor(characters: number): boolean {
+    if (labelCharacters + characters > IMPORT_LIMITS.labelCharactersInAll) return false
+    labelCharacters += characters
+    return true
+  }
+
+  /**
+   * The label that the diagram keeps of what is written: cut to the most of one label, empty past the most of all
+   * labels. `leftOut`: where what the cleaning leaves out is counted.
+   */
+  function kept(written: string, leftOut = tally): string {
+    const label = labelWords(firstSigns(written, IMPORT_LIMITS.labelCharacters), leftOut)
+    if (roomFor(label.length)) return label
+    notRead()
+    return ''
   }
 
   function name(key: string, end: End): void {
     if (key.length <= PLANTUML_LIMITS.name && !names.has(key)) names.set(key, end)
   }
 
-  function newShape(kind: ShapeKind, label: string): End {
+  function newShape(kind: ShapeKind, label: string, leftOut = tally): { shape: number } {
     const end = { shape: count.shapes++ }
-    if (withinBound()) shapes.push({ kind, label: kept(label), ...inZone() })
+    if (withinBound()) shapes.push({ kind, label: kept(label, leftOut), ...inZone() })
     return end
   }
 
-  /** A declared shape: a new one, or the one that a link made of its name before. */
-  function declare(kind: ShapeKind, label: string, keys: readonly string[]): void {
+  /**
+   * A declared shape: a new one, or the one that a link made of its name before. It answers the shape, or nothing
+   * where the drawing holds too many to keep it. `leftOut`: where what the cleaning of the label leaves out is counted.
+   */
+  function declare(kind: ShapeKind, label: string, keys: readonly string[], leftOut = tally): Shape | undefined {
     const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'shape' in end)
     const made = known !== undefined && 'shape' in known ? shapes[known.shape] : undefined
-    if (made) Object.assign(made, { kind, label: kept(label) })
-    const end = known ?? newShape(kind, label)
+    if (made) Object.assign(made, { kind, label: kept(label, leftOut) })
+    const end = known !== undefined && 'shape' in known ? known : newShape(kind, label, leftOut)
     for (const key of keys) name(key, end)
+    return shapes[end.shape]
+  }
+
+  /** Opens the body of a declared shape: the name and the lines of the body are one label, so what their cleaning leaves out is counted where the body closes. */
+  function openBody(kind: ShapeKind, label: string, keys: readonly string[]): void {
+    const leftOut: Tally = new Map()
+    body = { shape: declare(kind, label, keys, leftOut), lines: [], cut: false, leftOut }
+  }
+
+  /**
+   * A line of a body. The closing brace on a line of its own closes the body; a line that ends with an opening
+   * brace begins lines that are passed over; a bare separator is no line. Any other line is a member, whatever it
+   * says: its first signs, cleaned by itself as a label is, on as many lines as it breaks into. A member past the
+   * most lines of a box is dropped unread.
+   */
+  function member(open: Body, line: string): void {
+    if (line === '}') return closeBody(open)
+    if (line.endsWith('{')) {
+      notRead()
+      return skipBody()
+    }
+    const written = separatorTitle(line) ?? line
+    if (written === '') return
+    if (open.lines.length >= PLANTUML_LIMITS.memberLines) return void (open.cut = true)
+    if (written.length > PLANTUML_LIMITS.memberCharacters) open.cut = true
+    const cleaned = labelWords(withoutBraces(firstSigns(written, PLANTUML_LIMITS.memberCharacters)), open.leftOut)
+    for (const one of cleaned.split('\n')) {
+      const words = one.trim()
+      if (words === '') continue
+      if (open.lines.length < PLANTUML_LIMITS.memberLines) open.lines.push(words)
+      else open.cut = true
+    }
+  }
+
+  /**
+   * Closes a body: the name and the lines become one label, cut to the most of one label, and the lines are
+   * dropped past the most of all labels. The marks of text that the label lost count once, every link and
+   * picture counts, and a class that lost a line or signs of one counts once.
+   */
+  function closeBody(open: Body): void {
+    body = null
+    for (const [kind, lost] of open.leftOut) leaveOut(tally, kind, kind === 'styles' ? 1 : lost)
+    const name = open.shape?.label ?? ''
+    const whole = name === '' ? open.lines.join('\n') : [name, ...open.lines].join('\n')
+    const label = firstSigns(whole, IMPORT_LIMITS.labelCharacters)
+    if (open.cut || label.length < whole.length) leaveOut(tally, 'members')
+    if (open.shape === undefined || open.lines.length === 0) return
+    if (roomFor(label.length - name.length)) open.shape.label = label
+    else notRead()
   }
 
   /** Opens a group: a zone, the one of that name where it was opened before, or the zone around it past the most that stand in one another. */
@@ -223,9 +337,10 @@ export function blockReader(tally: Tally): BlockReader {
   /**
    * What stands after the name of a declared shape: `as` with a second name, which may be a label in quotes
    * that runs over several lines, a label in `[` … `]` that may run over several lines too, a stereotype, a
-   * colour, and `{`, which opens a group after a group word and a body after any other.
+   * colour, and `{`, which opens a group after a group word and a body after any other. `withBody`: the kind of
+   * the shape where a body follows.
    */
-  function declared(kind: ShapeKind | undefined, group: boolean, first: Term, line: string): void {
+  function declared(kind: ShapeKind | undefined, group: boolean, first: Term, line: string, withBody = kind): void {
     let at = afterBlanks(line, first.next)
     let second: Term | null = null
     if (wordAt(line, at, 'as')) {
@@ -259,14 +374,9 @@ export function blockReader(tally: Tally): BlockReader {
     const opens = line.endsWith('{') && at < line.length
     if (line.slice(at, opens ? -1 : undefined).trim() !== '') notRead()
     if (opens && group) openGroup(long ?? label, keys)
-    else if (kind === undefined) notRead()
-    else {
-      declare(kind, long ?? label, keys)
-      if (opens) {
-        leaveOut(tally, 'members')
-        skipBody()
-      }
-    }
+    else if (kind === undefined || withBody === undefined) notRead()
+    else if (opens) openBody(withBody, long ?? label, keys)
+    else declare(kind, long ?? label, keys)
   }
 
   /** The end of a link: the shape or the zone of that name, or a new shape in the group where the line stands. */
@@ -327,7 +437,7 @@ export function blockReader(tally: Tally): BlockReader {
       if (shape === undefined && !group) return false
       const twoWords = word === 'abstract' && wordAt(rest, 0, 'class')
       const first = termAt(line, afterBlanks(line, twoWords ? line.indexOf('class') + 5 : word.length))
-      if (first !== null && !('marker' in first)) declared(shape, group, first, line)
+      if (first !== null && !('marker' in first)) declared(shape, group, first, line, KIND_WITH_BODY.get(word) ?? shape)
       else if (group && rest === '{') openGroup('', [])
       else return false
       onlyMessages = false
@@ -336,7 +446,7 @@ export function blockReader(tally: Tally): BlockReader {
   }
 
   function take(written: string): Refused | undefined {
-    const line = withDiamondWord(written.trim())
+    const line = body === null ? withDiamondWord(written.trim()) : written.trim()
     if (skipping !== null) {
       if (skipping.each !== undefined) leaveOut(tally, skipping.each)
       if (skipping.ends(line)) {
@@ -353,6 +463,7 @@ export function blockReader(tally: Tally): BlockReader {
       return undefined
     }
     if (line.startsWith('!')) return void preprocessor(line)
+    if (body !== null) return void member(body, line)
     if (line === '}') return void (open.length > 0 ? open.pop() : notRead())
     if (line.startsWith('==')) return own('sequence')
     if (line.startsWith(':') && line.endsWith(';')) return own('activity')
@@ -382,7 +493,8 @@ export function blockReader(tally: Tally): BlockReader {
   }
 
   function end(whole: boolean): Drawn | Refused {
-    if (skipping !== null) notRead()
+    if (skipping !== null || body !== null) notRead()
+    if (body !== null) closeBody(body)
     const made = count.shapes + count.zones
     if (made > most || count.connectors > most) return { kind: 'tooMany', shapes: made, connectors: count.connectors, most }
     if (made === 0) return drawsElsewhere ? own('macros') : { kind: whole ? 'notThis' : 'nothingDrawn' }

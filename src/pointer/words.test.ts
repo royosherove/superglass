@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTIONS, DEFAULT_GESTURES, give, offered } from './gestures'
-import type { Gesture, Gestures } from './gestures'
-import { ACTION_NAMES, alwaysTheSame, boxAtRest, boxOnSheet, choiceInSettings, DRAG_A_DOT, gestureName, movedInSettings, orbitOnSheet, PAN_BY_DRAG, panOnSheet, panWhileOrbiting, viewAtRest, whilePanning, ZOOM_FOR_DOTS } from './words'
+import type { Action, Gesture, Gestures } from './gestures'
+import { ACTION_NAMES, alwaysTheSame, boxAtRest, boxOnSheet, choiceInSettings, DRAG_A_DOT, dragOnLine, gestureName, movedInSettings, orbitOnSheet, PAN_BY_DRAG, panOnSheet, panWhileOrbiting, viewAtRest, whilePanning, ZOOM_FOR_DOTS } from './words'
 
 const BOX_ON_DRAG: Gestures = { pan: 'modDrag', orbit: 'rightDrag', box: 'drag' }
 const PAN_ON_RIGHT: Gestures = { pan: 'rightDrag', orbit: 'drag', box: 'modDrag' }
@@ -138,5 +138,12 @@ describe('the words in Settings', () => {
     expect(lines).toContain('Option + drag, the middle button and Shift + right-drag rotate the 3D view.')
     expect(lines[6]).toBe('The Hand tool pans.')
     expect(lines).toContain('The flat view never turns: a gesture that rotates pans there.')
+  })
+})
+
+describe('the closed line "Mouse and track pad" of Settings', () => {
+  it('says what a plain drag on an empty place does under every arrangement, by the action that holds it, and names no key', () => {
+    const words: Record<Action, string> = { pan: 'Drag pans', orbit: 'Drag rotates', box: 'Drag selects' }
+    expect(ACTIONS.map((action) => dragOnLine(give(DEFAULT_GESTURES, action, 'drag').gestures))).toEqual(ACTIONS.map((action) => words[action]))
   })
 })

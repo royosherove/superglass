@@ -3,6 +3,7 @@ import { Field, Select } from '../kit'
 import { CARD_APPEARS, cardAppears, chooseCardAppears, onCardAppearsChange, resetCardAppears, USUAL_APPEARS, useCardAppears } from './cardAppearsChoices'
 import { CardPicture } from './CardPicture'
 import { cardStay, chooseCardStay, onCardStayChange, resetCardStay, useCardStay } from './cardStayChoices'
+import { onLineOf } from './closedLine'
 import type { SettingsPart } from './part'
 import { useRowInHand } from './picturePlay'
 
@@ -59,6 +60,10 @@ export const CARD_STAY_PART: SettingsPart = {
   folds: true,
   Body: CardStayPart,
   preview: 'picture',
+  closedSays: () => [
+    { words: onLineOf(CARD_STAYS, cardStay()), usual: cardStay() === USUAL_STAY },
+    { words: onLineOf(CARD_APPEARS, cardAppears()), usual: cardAppears() === USUAL_APPEARS },
+  ],
   atDefaults: () => cardStay() === USUAL_STAY && cardAppears() === USUAL_APPEARS,
   reset: () => {
     resetCardStay()

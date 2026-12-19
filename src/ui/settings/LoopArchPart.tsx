@@ -1,4 +1,6 @@
+import { archedTrip } from '../../scene/homeLoops/arched'
 import { Segmented } from '../kit'
+import { onLineOf } from './closedLine'
 import { LoopArchSample } from './LoopArchSample'
 import { chooseLoopArch, loopArchAtDefault, LOOP_ARCH_TRIPS, onLoopArchChange, resetLoopArch, useLoopArch } from './loopArchChoices'
 import type { SettingsPart } from './part'
@@ -31,6 +33,7 @@ export const LOOP_ARCH_PART: SettingsPart = {
   Beside: LoopArchTrips,
   Body: OtherWay,
   preview: 'picture',
+  closedSays: () => [{ words: onLineOf(LOOP_ARCH_TRIPS, archedTrip()), usual: loopArchAtDefault() }],
   atDefaults: loopArchAtDefault,
   reset: resetLoopArch,
   onChange: onLoopArchChange,

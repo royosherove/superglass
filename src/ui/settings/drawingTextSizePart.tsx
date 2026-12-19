@@ -1,10 +1,14 @@
 import type { DocSettings } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { TextSizeField } from '../inspector/TextSizeField'
+import type { SaidValue } from './closedLine'
 import { KEPT_IN_THE_DRAWING } from './part'
 import type { SettingsPart } from './part'
 import { TextSizeSample } from './TextSizeSample'
 import type { TextOn } from './TextSizeSample'
+
+/** The text that a part sizes, as the closed line of Settings says it before the size. */
+const TEXT_ON: Readonly<Record<TextOn, string>> = { shape: 'Text on shapes', line: 'Text on lines' }
 
 /** What one part of Settings that sizes a text of the drawing says of itself: the rest stands once, in the maker. */
 interface DrawingTextSize {
@@ -58,5 +62,11 @@ export function drawingTextSizePart({ id, title, usual, shown, write, writes, se
     )
   }
 
-  return { id, title, Beside, Body, preview: 'picture', ...KEPT_IN_THE_DRAWING }
+  /** The size on a closed line, asked of the drawing itself: the reset's answer is the same whatever the drawing holds. */
+  const closedSays = (): SaidValue[] => {
+    const size = shown(useDoc.getState().doc.settings)
+    return [{ words: `${TEXT_ON[on]} ${size}`, usual: size === usual }]
+  }
+
+  return { id, title, Beside, Body, preview: 'picture', closedSays, ...KEPT_IN_THE_DRAWING }
 }

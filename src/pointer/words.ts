@@ -103,6 +103,21 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = {
   box: 'Select with a box',
 }
 
+/** What a plain drag on an empty place does, in two words, by the action that holds it. */
+const DRAG_DOES: Readonly<Record<Action, string>> = {
+  pan: 'Drag pans',
+  orbit: 'Drag rotates',
+  box: 'Drag selects',
+}
+
+/**
+ * An arrangement as the closed line "Mouse and track pad" of Settings says it: what a plain drag does. The words
+ * name no key: what a held key and the right button do stands behind the line.
+ */
+export function dragOnLine(gestures: Gestures): string {
+  return DRAG_DOES[holder(gestures, 'drag')]
+}
+
 /** A gesture as Settings says it, where a choice names its button: "Ctrl + left-drag on empty space". */
 function gestureInSettings(gesture: Gesture, mod: string): string {
   if (gesture === 'drag') return 'Left-drag on empty space'
