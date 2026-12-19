@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- ClickHouse shows a drawing of ours that recalls its logo in the Icon tiles set: four upright bars and
+  one short bar on its yellow can. The other icon sets keep their own pictures. Your saved drawings are
+  not changed: a drawing saved before opens with the new picture.
+- Claude Code and Claude Platform show a drawing of ours that recalls their logo, in the Icon tiles set: a
+  burst of ten white rays on the screen; the colour of the screen tells the two apart. Your saved drawings
+  are not changed: a drawing saved before opens with the new picture. Where you gave one of the two a mark
+  colour, the burst takes it and the keys under the screen follow the fill.
+- Slack, Microsoft Teams, Telegram and WhatsApp show a drawing of ours that recalls their logo in the Icon
+  tiles set, the one a new diagram starts with: a pinwheel of four pills and dots, a tile with a T and a
+  person behind it, a paper plane, a speech bubble with a receiver. The other icon sets keep their own
+  pictures. Your saved drawings are not changed: a drawing saved before opens with the new pictures.
+- Notion and E2B show a drawing of ours that recalls their logo, in every icon set: a box with an N on its
+  face for Notion, the three signs E, 2 and B for E2B. Your saved drawings are not changed: a drawing saved
+  before opens with the new pictures.
 - Jira and Linear show a drawing of ours that recalls their logo, in every icon set: three stepped corners
   for Jira, a disc with a striped half for Linear. Your saved drawings are not changed: a drawing saved
   before opens with the new pictures. The pictures are our own drawings, not the makers' logo files; to use

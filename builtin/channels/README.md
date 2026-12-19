@@ -56,4 +56,8 @@ waits for a person collects in the inbox, and an agent console shows every runni
 - **Agent console** (`agent-console`): One screen showing every running session and which of them need a person.
   - Outline: box. Also found by: mission control fleet.
 
+Slack, Microsoft Teams, Telegram, WhatsApp and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings,
+not the makers' logo files; in the Icon tiles set the pictures of Slack, Microsoft Teams, Telegram and WhatsApp recall the logo so that you can tell the
+product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

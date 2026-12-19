@@ -1426,6 +1426,7 @@ tiles/developer
 tiles/discord
 tiles/domain-owner
 tiles/dreaming
+tiles/e2b
 tiles/e2e-tests
 tiles/edelbyte
 tiles/egress-gateway
@@ -1506,6 +1507,7 @@ tiles/net-server
 tiles/net-switch
 tiles/new-ticket
 tiles/notebook
+tiles/notion
 tiles/on-call
 tiles/open-factory-automation
 tiles/open-factory-benchmark

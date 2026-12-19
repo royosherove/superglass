@@ -191,6 +191,8 @@ describe('the shapes of the pack "Data platforms"', () => {
 })
 
 describe('how a shape of the pack "Data platforms" is drawn', () => {
+  /** The tiles whose mark is a drawing of our own that recalls the product’s logo, in place of the sign of the table. */
+  const RECALLS_A_LOGO: readonly string[] = ['clickhouse']
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
   const everySet = shapeThemes().map((set) => set.id)
 
@@ -203,13 +205,24 @@ describe('how a shape of the pack "Data platforms" is drawn', () => {
     expect(new Set(DRAWN.map(({ id }) => JSON.stringify(packArtwork(`tiles/${id}`)))).size).toBe(DRAWN.length)
   })
 
-  it('is the tile that the app’s own tile maker draws with the sign of its row in the table of signs, and the tile shows that sign', () => {
+  it('is the tile that the app’s own tile maker draws with the sign of its row in the table of signs, and the tile shows that sign unless its mark recalls a logo', () => {
     for (const { id, sign } of DRAWN) {
       expect(SIGNS[id]?.glyph, id).toBe(sign)
       const made = fallbackTile({ ...concept(id), glyph: sign })
       expect(made, id).toContain('data-role="mark"')
-      expect(packArtwork(`tiles/${id}`), id).toEqual(parseArtwork(made as string).artwork)
+      if (!RECALLS_A_LOGO.includes(id)) expect(packArtwork(`tiles/${id}`), id).toEqual(parseArtwork(made as string).artwork)
     }
+  })
+
+  it.each(RECALLS_A_LOGO)('%s: the mark is one form of its own in the ink of the sign, and the rest of the tile is the tile maker’s', (id) => {
+    const made = parseArtwork(fallbackTile({ ...concept(id), glyph: SIGNS[id].glyph }) as string).artwork
+    const drawn = packArtwork(`tiles/${id}`)
+    const marks = (artwork: typeof drawn) => artwork?.elements.filter((element) => element.role === 'mark') ?? []
+    const butTheMark = (artwork: typeof drawn) => artwork && { ...artwork, elements: artwork.elements.filter((element) => element.role !== 'mark') }
+    expect(butTheMark(drawn)).toEqual(butTheMark(made))
+    expect(marks(drawn)).toHaveLength(1)
+    expect(marks(drawn)[0].stroke).toBe(marks(made)[0].stroke)
+    expect(marks(drawn)[0].geometry).not.toEqual(marks(made)[0].geometry)
   })
 
   it('wears, in each of the other sets, that set’s picture of the built-in shape it is most like', () => {

@@ -5,6 +5,7 @@
   "about": "What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that agents share.",
   "use": "When you want to show what an agent knows as it starts and what it remembers afterwards: its memory, the facts it looks up and the files it reads.",
   "together": "A shared filesystem is a zone that holds folders. A memory index is the small part of memory that every session loads, and it points at the long-term memory behind it. Short-term memory lasts for one session or one task.",
+  "notice": "Notion and the other product names and logos belong to their owners. Apart from AWS's icon on AWS context, the shapes in this pack are Superglass's own drawings, not the makers' logo files; the picture of Notion recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -53,22 +53,22 @@ dev-workflow/inside/g_inside_pipeline 21503 0f697a107fd29a42
 dev-workflow/slides 9 274256 b2cf26b740465ef1
 dev-workflow/check 0 2 4f53cda18c2baa0c
 dev-workflow/texts 10 1294 d5497186b39cacd9
-factory-pack/drawing 311416 29141540381cfb99
+factory-pack/drawing 311070 7b769c65b920e439
 factory-pack/slides 10 676542 7797c48216be3c1b
 factory-pack/check 8 1613 4cacf385335ba58e
 factory-pack/texts 0 2 4f53cda18c2baa0c
-ai-software-factory/drawing 116750 4f0deea31ba605a5
+ai-software-factory/drawing 116839 4b0e6e9bc84df6e0
 ai-software-factory/inside/g_inside_agent 44006 8bac320fa51dd24a
 ai-software-factory/inside/g_inside_ci 17866 08c6f887228aa7da
 ai-software-factory/inside/g_inside_pipeline 21503 255609d0cd14c707
 ai-software-factory/slides 15 615146 6b665a579a15c933
 ai-software-factory/check 0 2 4f53cda18c2baa0c
 ai-software-factory/texts 12 1533 32448f9138fa7287
-abstract-one-station/drawing 26548 cdef922677966727
+abstract-one-station/drawing 26393 6b5733a820ab1b16
 abstract-one-station/slides 5 67215 4053cf868d72b2b6
 abstract-one-station/check 0 2 4f53cda18c2baa0c
 abstract-one-station/texts 0 2 4f53cda18c2baa0c
-abstract-factory/drawing 114713 ca06e81072b7722f
+abstract-factory/drawing 114442 974e7944b8ff4b83
 abstract-factory/slides 5 234264 4b8aff8d6a495dfc
 abstract-factory/check 0 2 4f53cda18c2baa0c
 abstract-factory/texts 3 363 e53b281e664d004c
