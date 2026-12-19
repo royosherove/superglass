@@ -15,7 +15,7 @@ import { Inspector } from '../Inspector'
 import { ShapeOptionsDialog } from '../shapeOptions/ShapeOptionsDialog'
 import { forgetShapeOptions, openShapeOptions } from '../shapeOptions/store'
 import { MOUNTED_MOST } from '../kit/linesMounted'
-import { AMOUNTS, FIND, ONE, showing, UNIT, unitTooLong, WHOLE } from './words'
+import { AMOUNTS, FIND, ONE, REACH, showing, UNIT, unitTooLong, WHOLE } from './words'
 
 /*
  * The amounts of a bar and of a band of a Sankey in the dialog of their options, on the real stores: what the
@@ -48,7 +48,7 @@ const cells = (): HTMLInputElement[] => [...sheet()!.querySelectorAll<HTMLInputE
 /** Lets what a key decided after its field was left be drawn. */
 const settle = () => act(async () => {})
 /** The switch of the sheet: its choices as they read, the one that is on marked. */
-const reach = () => sheet()!.querySelector<HTMLElement>('[role="radiogroup"]')
+const reach = () => sheet()!.querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${REACH}"]`)
 const reaches = (): string[] => [...(reach()?.querySelectorAll('[role="radio"]') ?? [])].map((one) => `${one.textContent}${one.getAttribute('aria-checked') === 'true' ? ' (on)' : ''}`)
 const choose = (words: string): void => click([...reach()!.querySelectorAll('[role="radio"]')].find((one) => one.textContent === words)!)
 /** The lines of the whole sheet: the head of a group as its cells, a row as `lines` reads it. */

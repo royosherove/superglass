@@ -439,8 +439,9 @@ export function advanceFlow(delta: number, exact = false): void {
     else flowEngine.stepLive(dt)
     if (playing || flowEngine.active) watched += dt
     // Where a packet reached a shape that has a breakpoint in this step, the flow stands there (src/factory/breakStop.ts).
-    // Flows that play alone are no run to stop at a shape.
+    // Flows that play alone are no run to stop at a shape: their wave ends by itself, or at its bound.
     if (playing && !useLoopsAlone.getState().flows) pauseFlowAtBreak(flowEngine, useSim.getState().pause)
+    else if (waveCutAt !== null && (flowEngine.waveOver || watched >= waveCutAt)) flowsLeave()
   }
   const animating = playing || flowEngine.active
   sinceStats += dt
@@ -488,19 +489,39 @@ export function restoreFlow(snapshot: FlowSnapshot): void {
 let basicRun: FlowSnapshot | null = null
 
 /**
- * Plays what plays in AI factory with no run made: dots along every connector that carries data, from every
- * shape that sends by itself, as Basic plays them, and the loops. Null where something plays; else why no loop
- * travels, and nothing plays. The run that Basic keeps is set aside first and the dots start from scratch; they
- * play on at the speed that the drawing keeps for its data flow, also where less motion is asked, as in Basic.
+ * The seconds of play, whatever the speed, after which a wave that has not ended by itself is ended: a drawing
+ * whose longest way takes longer is not shown to its end.
+ */
+export const WAVE_BOUND_SECONDS = 60
+
+/** Where `watched` stands when the wave that plays is cut; null while no wave plays. */
+let waveCutAt: number | null = null
+
+/** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
+const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)
+
+/**
+ * Plays what plays in AI factory with no run made: the flows of the drawing and the loops. Null where something
+ * plays; else why no loop travels, and nothing plays. The flows are one wave (`FlowEngine.startWave`): a dot
+ * from every shape that sends by itself, along every connector that carries data, which ends by itself, and at
+ * `WAVE_BOUND_SECONDS` at the latest. A drawing in which a band of a Sankey plays plays as Basic plays it, on and
+ * on: one dot a band would say no amount. The run that Basic keeps is set aside first and the dots start from
+ * scratch; they play at the speed that the drawing keeps for its data flow, also where less motion is asked, as
+ * in Basic.
  */
 export function playAlone(): NoLoopTravels | null {
   const loops = whyNoLoopTravels()
+  const topology = syncFlowTopology()
   // A run on the stage has the stage: Play is its own there, and no dot of the data flow is sent beside it.
-  const flows = useRun.getState().run === null && syncFlowTopology().sources.length > 0
+  const flows = useRun.getState().run === null && topology.sources.length > 0
   if (!flows && loops !== null) return loops
   if (flows) {
     basicRun = flowEngine.snapshot()
-    flowEngine.reset()
+    if (bandPlays(topology)) flowEngine.reset()
+    else {
+      flowEngine.startWave()
+      waveCutAt = watched + WAVE_BOUND_SECONDS
+    }
     forgetLimit()
   }
   useLoopsAlone.setState({ playing: true, flows })
@@ -517,6 +538,7 @@ export function playAlone(): NoLoopTravels | null {
 function putBasicRunBack(stageStands: boolean): void {
   const run = basicRun
   basicRun = null
+  waveCutAt = null
   useLoopsAlone.setState({ flows: false })
   useSim.setState({ playing: false })
   if (!run) return
@@ -543,11 +565,15 @@ useSim.subscribe((state, prev) => {
   if (prev.playing && !state.playing && useLoopsAlone.getState().flows) endPlayingAlone()
 })
 
-// A run that comes onto the stage has the stage: the dots leave, and a loop that travels goes on as before.
-useRun.subscribe((state, prev) => {
-  if (state.run === null || prev.run !== null || !useLoopsAlone.getState().flows) return
+/** The dots that play alone leave; a loop that travels goes on as before, and Play stays lit for it alone. */
+function flowsLeave(): void {
   putBasicRunBack(true)
   useLoopsAlone.setState({ playing: whyNoLoopTravels() === null })
+}
+
+// A run that comes onto the stage has the stage.
+useRun.subscribe((state, prev) => {
+  if (state.run !== null && prev.run === null && useLoopsAlone.getState().flows) flowsLeave()
 })
 
 /* --------------------------------------------------------------------- speed */

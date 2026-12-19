@@ -1,4 +1,8 @@
+import { othersAtSaid } from '../../api/sankeySaid'
 import { A_BAR } from '../../commands/defs/sankeyWords'
+import { SANKEY_LIMITS } from '../../model/sankey'
+import { counted, LINES_NAMED_AT_MOST, WHY_LEFT_OUT } from '../../model/sankeyRowsSaid'
+import type { RawPlan, RawRead } from './sankeyRaw'
 
 /**
  * What a person reads in the sheet of amounts of a Sankey. The sentence of the sums, the sentence under a text
@@ -47,3 +51,60 @@ export const showing = (shown: number, of: number): string => `Showing ${shown.t
 
 /** What the field of an amount is called to a screen reader: by its row. */
 export const amountOf = (row: string): string => `Amount, ${row}`
+
+/** What a row is, after a sentence of a text that does not read. */
+const A_ROW = 'A row is a from, a to and an amount, like Rent, Bills, 40.'
+
+/** A text that is no table: past a bound of the reader, with the bound, with rows among lines that are none, or with nothing in it that reads as a row. */
+const NO_TABLE = {
+  long: `A table is ${SANKEY_LIMITS.tableCharacters.toLocaleString('en')} characters at the most.`,
+  rows: `A table is ${SANKEY_LIMITS.tableRows.toLocaleString('en')} rows at the most.`,
+  outside: `Some lines here are not rows. ${A_ROW}`,
+  none: `This does not read as a table yet. ${A_ROW}`,
+} as const
+
+/** Several things in one sentence: "a", "a and b", "a, b and c". */
+const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
+
+/** The bars and the bands that a verb is about: "2 bars and 1 band"; nothing where it is about none. */
+const barsAndBands = (verb: string, { bars, bands }: { bars: number; bands: number }): string[] => {
+  const what = [...(bars > 0 ? [counted(bars, 'bar')] : []), ...(bands > 0 ? [counted(bands, 'band')] : [])]
+  return what.length === 0 ? [] : [`${verb} ${what.join(' and ')}`]
+}
+
+/** What Apply does, each part that happens once, the `others` that go said after the bars that they go with; nothing where it changes nothing. */
+function applySaid(plan: RawPlan, others: number): string {
+  const parts = [
+    ...barsAndBands('adds', plan.added),
+    ...(plan.names.size > 0 ? [`renames ${counted(plan.names.size, 'bar')}`] : []),
+    ...barsAndBands('takes away', plan.gone).map((gone) => `${gone}${othersAtSaid(plan.gone.bars, others)}`),
+    ...(plan.amounts > 0 ? [`changes ${counted(plan.amounts, 'amount')}`] : []),
+    ...(plan.unit ? ['changes the unit'] : []),
+  ]
+  return parts.length === 0 ? '' : ` Apply ${listed(parts)}.`
+}
+
+/** The rows of totals of a typed table, by their lines: they are left out. */
+function totalsSaid(totals: readonly number[]): string {
+  if (totals.length === 0) return ''
+  return totals.length === 1 ? ` Line ${totals[0]} is a total and is left out.` : ` ${counted(totals.length, 'line')} are totals and are left out.`
+}
+
+/**
+ * The line under the field of the raw table: what the reader makes of the text as it stands. A table says how
+ * many rows it has and what Apply would do (`plan`; left out, or a plan that changes nothing: the rows are
+ * those of the Sankey), with the `others`: the connectors of the drawing that go with the bars that go. A text
+ * that does not read says its first lines that fail, each by its number and why, then how many more, then what
+ * a row is. No word of the text stands in the line.
+ */
+export function rawSaid(read: RawRead, plan: RawPlan | undefined, others = 0): string {
+  if (read.is === 'faults') {
+    const named = read.faults.slice(0, LINES_NAMED_AT_MOST).map(({ line, fault }) => `Line ${line} does not read: ${WHY_LEFT_OUT[fault]}.`)
+    const more = read.faults.length - named.length
+    return [...named, ...(more > 0 ? [`And ${counted(more, 'more line')} do${more === 1 ? 'es' : ''} not read.`] : []), A_ROW].join(' ')
+  }
+  if (read.is !== 'table') return NO_TABLE[read.is]
+  const rows = counted(read.table.rows.length, 'row')
+  const apply = plan ? applySaid(plan, others) : ''
+  return `${apply === '' ? `${rows}, the same as the Sankey.` : `Reads as ${rows}.${apply}`}${totalsSaid(read.totals)}`
+}

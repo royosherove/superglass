@@ -2,7 +2,8 @@ import type { ArchDocument } from '../../model/types'
 import { startDiagram } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, rings, textLine } from './kit'
+import { credit, creditSaid, meantAt, rings, textLine } from './kit'
+import type { Meant } from './kit'
 
 /**
  * "One change, five loops": one change on its way from a ticket to production, and the five loops that can
@@ -30,12 +31,15 @@ const STEPS = [
   ['production', 'production', 'Production', 1060],
 ] as const
 
+/** What comes back from each of these steps comes back on its loop: no connector takes it. */
+const MEANT: Meant = { checks: ['badEndsHere'], ci: ['badEndsHere'], review: ['softOutcomeLost'], approval: ['badEndsHere'], merge: ['badEndsHere'] }
+
 export function fiveLoops(theme?: string): ArchDocument {
   const d = startDiagram('One change, five loops', { background: background('blueprint'), shapeTheme: theme, picture: true })
   d.layer('change', { name: 'One change', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'The smaller the loop, the sooner the answer', [0, Z.says], 36)
-  for (const [key, concept, label, x] of STEPS) d.shape('change', key, { concept, label, at: [x, Z.row] })
+  for (const [key, concept, label, x] of STEPS) d.shape('change', key, { concept, label, at: [x, Z.row], ...meantAt(MEANT, key) })
   STEPS.slice(1).forEach(([key], before) => d.link(STEPS[before][0], key, { from: 'e', to: 'w' }))
   credit(d, 'change', [0, Z.credit])
 

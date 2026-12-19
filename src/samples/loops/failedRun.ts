@@ -3,7 +3,8 @@ import { startDiagram } from '../builder'
 import type { LinkSpec } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, READS, rings, textLine } from './kit'
+import { credit, creditSaid, meantAt, READS, rings, textLine } from './kit'
+import type { Meant } from './kit'
 
 /**
  * "Who fixes a failed run": one row from the push to the merge queue and, in two phases, the loops that fix a
@@ -42,6 +43,19 @@ const FIXERS = [
 /** The fixer agent reads the runbook, from the phase that brings them. */
 const reads: LinkSpec = { ...READS, phase: WITH_FIXER }
 
+/**
+ * A failed run of CI goes out and comes back on a loop, and no connector takes it. The row ends at the merge
+ * queue, and what a reviewer sends back is not this drawing's subject: neither has a way on from there. A loop
+ * is the only way to the author and to the two agents, and the runbook is only read: no connector reaches them.
+ */
+const MEANT: Meant = {
+  ci: ['badEndsHere'],
+  reviewer: ['softOutcomeLost'],
+  queue: ['badEndsHere'],
+  author: ['unreached'],
+  ...Object.fromEntries(FIXERS.map(([key]) => [key, ['unreached'] as const])),
+}
+
 export function failedRun(theme?: string): ArchDocument {
   const d = startDiagram('Who fixes a failed run', { background: background('blueprint'), shapeTheme: theme, picture: true })
   d.phases([
@@ -51,10 +65,10 @@ export function failedRun(theme?: string): ArchDocument {
   d.layer('change', { name: 'From push to merge', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'A failed run waits hours for the author and minutes for a fixer agent', [0, Z.says], 36)
-  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row] })
+  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row], ...meantAt(MEANT, key) })
   ROW.slice(1).forEach(([key], before) => d.link(ROW[before][0], key, { from: 'e', to: 'w' }))
-  d.shape('change', 'author', { concept: 'developer', label: 'Author', at: [0, Z.author] })
-  for (const [key, concept, label, x] of FIXERS) d.shape('change', key, { concept, label, at: [x, Z.fixers], phase: WITH_FIXER })
+  d.shape('change', 'author', { concept: 'developer', label: 'Author', at: [0, Z.author], ...meantAt(MEANT, 'author') })
+  for (const [key, concept, label, x] of FIXERS) d.shape('change', key, { concept, label, at: [x, Z.fixers], phase: WITH_FIXER, ...meantAt(MEANT, key) })
   d.link('runbook', 'fixer', reads)
   credit(d, 'change', [0, Z.credit])
 

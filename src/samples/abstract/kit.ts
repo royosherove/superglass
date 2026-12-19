@@ -1,7 +1,7 @@
 import { linkSpec } from '../builder'
 import type { ContentBuilder, LayerSpec, LinkSpec, PhaseSpec, PhasedSpec, Point } from '../builder'
 import type { Explained } from '../explain'
-import { HALF } from '../factory/kit'
+import { HALF, intended } from '../factory/kit'
 import { layerTint, lineColor } from '../palette'
 import { PRODUCTS } from './products'
 import type { Product, Way } from './products'
@@ -57,6 +57,13 @@ export function rowsFor(productRows: number): Rows {
   return { back2: top - 160, back1: top - HALF, line: top, lane: top + HALF, platform: top + 2 * HALF, zone }
 }
 
+/**
+ * What a shape beside the way of the work stores: a gate that decides on something other than a piece of work of
+ * the line, a slot and a product. A run follows the solid lines, and no line that carries work is meant to
+ * reach such a shape.
+ */
+export const BESIDE_THE_WORK = intended('unreached').facts
+
 /** A piece of work moves on: the only lines with a data flow. */
 export const moves: LinkSpec = { style: { dash: 'solid' } }
 /** The shape at the start needs the slot at the end. */
@@ -78,7 +85,7 @@ function binding(x: number, rows: Rows, row: number): Point[] {
 
 /** A slot: it says what it is by an id of the app's definition map, in the fact `is` (definition/words.ts), and states no need. */
 export function slot(d: ContentBuilder, key: string, label: string, is: string, at: Point): void {
-  d.shape('platform', key, { concept: 'abstract-slot', label, at, factory: { facts: { is } } })
+  d.shape('platform', key, { concept: 'abstract-slot', label, at, factory: { facts: { is, ...BESIDE_THE_WORK } } })
 }
 
 /**
@@ -87,7 +94,7 @@ export function slot(d: ContentBuilder, key: string, label: string, is: string, 
  */
 function plate(d: ContentBuilder, key: string, product: Product, at: Point, marks: PhasedSpec): void {
   const drawn = product.shape === undefined ? { kind: 'roundedBox' as const } : { concept: product.shape }
-  d.shape('products', key, { ...drawn, label: product.name, at, ...marks })
+  d.shape('products', key, { ...drawn, label: product.name, at, factory: { facts: BESIDE_THE_WORK }, ...marks })
 }
 
 /** A row of products: a zone that carries the name of its phase and holds the row's plates. */

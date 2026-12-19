@@ -144,3 +144,37 @@
     display: none;
   }
 }
+
+/* The whole Sankey as one table of text: the field, the line that says what it reads as, and Apply at the right. */
+.sankey-raw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* A fixed width, so that the cells of a row stand as they were typed; a long row scrolls and is not folded. */
+.sankey-raw__field {
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.sankey-raw__said {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.sankey-raw__said.is-refused {
+  color: var(--danger);
+}
+
+.sankey-raw__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}

@@ -4,6 +4,8 @@ import { commandHint } from '../../commands/meta'
 import { runCommand } from '../../commands/registry'
 import { chipWaits, chipWords, graphOfRun, openScenario, SEND_STREAM_COMMAND, useRun } from '../../factory'
 import type { ChipWords } from '../../factory'
+import { notMeantToRun } from '../../model/notMeantToRun'
+import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, Spinner, Tooltip } from '../kit'
@@ -35,12 +37,13 @@ const SAYS_CHANGE_FOR = 6000
  * time, or, where nothing held it, what the whole stream does there, and the button that plays the whole stream
  * (`StreamButton`). The words and the button's label are `chipWords`' too.
  *
- * It asks again when the run, its status, the document (the graph and the scenario in hand are read from it),
- * the scenario in hand, the part, the advice, the what-if, the load's bottleneck or the last change is another
- * one, and once more when the six seconds after an edit are over.
+ * It asks again when the run, its status, the document (the graph, the scenario in hand and whether the drawing
+ * says how work runs are read from it), the scenario in hand, the part, the advice, the what-if, the load's
+ * bottleneck or the last change is another one, when the flows of the drawing start or stop playing with no run
+ * made, and once more when the six seconds after an edit are over.
  */
 export function RunChip() {
-  useDoc((s) => s.doc)
+  const doc = useDoc((s) => s.doc)
   useUI((s) => s.scenarioId)
   const run = useRun((s) => s.run)
   const status = useRun((s) => s.status)
@@ -51,6 +54,7 @@ export function RunChip() {
   const lastChange = useRun((s) => s.lastChange)
   // What the lead waited for is read from the record on the stage and, for the stream, from the load's bottleneck.
   useRun((s) => s.constraint)
+  const flowsPlay = useLoopsAlone((s) => s.flows)
   const now = useChipClock()
 
   const scenario = openScenario()
@@ -69,6 +73,8 @@ export function RunChip() {
     ...chipWaits(),
     // A recorded run on the stage says "Recorded …" before its own headline (the owner's feature "traces"): null for every run the engine worked out.
     recorded: chipOfRecorded(run, graphOfRun()),
+    saysWork: !notMeantToRun(doc),
+    flowsPlay,
   })
   const button = chipButton(words, advice, run !== null && status !== 'none')
 

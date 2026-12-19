@@ -459,6 +459,13 @@ describe('runLine', () => {
     expect(strip.asked[0][1]).toBe(graph)
   })
 
+  it('where nothing in the drawing says how work runs, asks the strip so and says how far work got once', () => {
+    const { graph, run } = worked(lineToFinishDoc(), DAY)
+    strip.says = 'Work came to 9 of 11 shapes'
+    expect(runLine(run, graph, false)).toBe('From this run: Work came to 9 of 11 shapes.')
+    expect(strip.asked).toEqual([[run, graph, false]])
+  })
+
   it('ends the strip’s sentence with a full stop only where it has no end of its own', () => {
     const { graph, run } = worked(doorwayDoc(), ONE, 'in')
     strip.says = '1 failed after 9 min.'

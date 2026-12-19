@@ -11,6 +11,8 @@ import { SheetRows } from '../kit/SheetRows'
 import { TextField } from '../kit/TextField'
 import { sheetOf } from './rows'
 import type { BandLine, Reach, SheetLine, SheetSubject } from './rows'
+import { SankeyRawView } from './SankeyRawView'
+import { SHOW_AS, SHOWN_AS } from './sankeyRawWords'
 import { SheetCell } from './SheetCell'
 import { amountHead, amountOf, AMOUNTS, barNamed, FIND, ONE, REACH, rowName, rowUnder, SHARE_HEAD, showing, SIDE, UNIT, unitTooLong, WHOLE } from './words'
 import './sankeySheet.css'
@@ -19,7 +21,8 @@ import './sankeySheet.css'
  * THE AMOUNTS OF A SANKEY AS A SMALL SHEET: a row a band, its amount as a field, its share, and under the rows
  * the sums in the sentence that the status line says. A switch says how far it reaches: the bar or the band
  * that the options are about, or the whole Sankey, every band under the bar that it leaves, with the unit of
- * the Sankey as a field. Several bars of one Sankey have the whole sheet alone. The dialog of the options alone
+ * the Sankey as a field. Several bars of one Sankey have the whole sheet alone. The whole Sankey has a second
+ * switch: its rows, or all of it as one table of text (./SankeyRawView.tsx). The dialog of the options alone
  * draws it (the lists of parts say so).
  *
  * An amount is written by the field in place's own writer (`commitAmount`): one reader of what is typed, one
@@ -140,6 +143,9 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
   const { nodes, edges, sankeys } = doc
   const [chosen, setChosen] = useState<Reach>('one')
   const reach = whole ? 'whole' : chosen
+  /** The whole Sankey is shown as its rows, or as one table of text. */
+  const [shownAs, setShownAs] = useState<keyof typeof SHOWN_AS>('rows')
+  const raw = reach === 'whole' && shownAs === 'raw'
   /** The letters that a bar is looked for by. */
   const [find, setFind] = useState('')
   const sheet = useMemo(() => sheetOf({ nodes, edges, sankeys }, { of, id }, { reach, find }), [nodes, edges, sankeys, of, id, reach, find])
@@ -188,6 +194,23 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
     )
   }
 
+  const rows = (
+    <>
+      {/* Other lines start at their top: the sheet of another reach, the rows that are found. */}
+      <SheetRows key={`${reach} ${find}`} label={AMOUNTS} className="sankey-sheet__rows" head={head} columns={COLUMNS} lines={sheet.lines}>
+        {drawn}
+      </SheetRows>
+      {sheet.finds && find.trim() !== '' && (
+        <p className="sankey-sheet__showing" role="status">
+          {showing(sheet.bands, sheet.of)}
+        </p>
+      )}
+      {sheet.sums.map((bars) => (
+        <Sums key={bars[0]} bars={bars} />
+      ))}
+    </>
+  )
+
   return (
     <div className="sankey-sheet" data-testid="sankey-sheet">
       <div className="sankey-sheet__over">
@@ -203,21 +226,22 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
             onChange={setChosen}
           />
         )}
-        {sheet.finds && <TextField size="sm" className="sankey-sheet__find" aria-label={FIND} placeholder={FIND} value={find} onChange={setFind} />}
-        {reach === 'whole' && <UnitField sankey={sheet.sankey} unit={unit} />}
+        {reach === 'whole' && (
+          <Segmented
+            size="sm"
+            aria-label={SHOW_AS}
+            value={shownAs}
+            options={[
+              { value: 'rows', label: SHOWN_AS.rows },
+              { value: 'raw', label: SHOWN_AS.raw },
+            ]}
+            onChange={setShownAs}
+          />
+        )}
+        {!raw && sheet.finds && <TextField size="sm" className="sankey-sheet__find" aria-label={FIND} placeholder={FIND} value={find} onChange={setFind} />}
+        {!raw && reach === 'whole' && <UnitField sankey={sheet.sankey} unit={unit} />}
       </div>
-      {/* Other lines start at their top: the sheet of another reach, the rows that are found. */}
-      <SheetRows key={`${reach} ${find}`} label={AMOUNTS} className="sankey-sheet__rows" head={head} columns={COLUMNS} lines={sheet.lines}>
-        {drawn}
-      </SheetRows>
-      {sheet.finds && find.trim() !== '' && (
-        <p className="sankey-sheet__showing" role="status">
-          {showing(sheet.bands, sheet.of)}
-        </p>
-      )}
-      {sheet.sums.map((bars) => (
-        <Sums key={bars[0]} bars={bars} />
-      ))}
+      {raw ? <SankeyRawView key={sheet.sankey} of={of} id={id} /> : rows}
     </div>
   )
 }

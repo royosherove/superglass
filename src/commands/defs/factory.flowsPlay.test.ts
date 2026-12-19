@@ -6,7 +6,7 @@ import { loadSample } from '../../samples'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { flowIsAnimating, somethingPlays } from '../../sim/pulse'
 import { flowStandsDown } from '../../sim/runtime'
-import { advanceFlow, flowEngine, useSim } from '../../sim/simStore'
+import { advanceFlow, flowEngine, useSim, WAVE_BOUND_SECONDS } from '../../sim/simStore'
 import { docOf, snapshot } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { setBreakpoints } from '../../store/runDebug'
@@ -17,8 +17,8 @@ import { press, resetApp, toasts } from './testkit'
 
 /*
  * The key Space in AI factory where no piece of work would take a step and a connector carries data: the flows
- * of the drawing play alone, as Basic plays them, with no run made. The run that Basic keeps is set aside for
- * as long as they play and is put back as it was.
+ * of the drawing play alone with no run made, as one wave of dots that ends by itself; a Sankey plays as Basic
+ * plays it. The run that Basic keeps is set aside for as long as they play and is put back as it was.
  */
 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
@@ -34,6 +34,10 @@ beforeAll(() => {
 afterAll(() => uninstall())
 
 const FRAME = 1 / 60
+/** Seconds after which the one dot of the wave is still on the connector of `boxAndDatabase`. */
+const ON_ITS_WAY = 0.2
+/** Seconds after which that wave is over: the dot has arrived and the pulse of its arrival has faded. */
+const WAVE_PASSED = 3
 const lit = () => getCommand('run.toggle')!.checked?.()
 const run = () => useRun.getState()
 /** The dots of the data flow that the stage would draw now: none while the flow stands down. */
@@ -95,7 +99,7 @@ describe('the run that Basic keeps, where the flows played alone in AI factory m
     expect(kept.packets.length).toBeGreaterThan(1)
     onStage('factory')
     press('Space')
-    frames(3)
+    frames(ON_ITS_WAY)
     expect(flowRun()).not.toEqual(kept)
     press('Space')
     expect(flowRun()).toEqual(kept)
@@ -109,7 +113,7 @@ describe('the run that Basic keeps, where the flows played alone in AI factory m
     const kept = flowRun()
     onStage('factory')
     press('Space')
-    frames(3)
+    frames(ON_ITS_WAY)
     onStage('basic')
     expect([flowRun(), useSim.getState().playing, useLoopsAlone.getState().playing]).toEqual([kept, false, false])
   })
@@ -131,7 +135,7 @@ describe('the run that Basic keeps, where the flows played alone in AI factory m
     const withFlowsBetween = playedOn(() => {
       onStage('factory')
       press('Space')
-      frames(3)
+      frames(ON_ITS_WAY)
       press('Space')
     })
     expect(withFlowsBetween).toEqual(straight)
@@ -141,7 +145,7 @@ describe('the run that Basic keeps, where the flows played alone in AI factory m
     boxAndDatabase()
     onStage('factory')
     press('Space')
-    frames(2)
+    frames(ON_ITS_WAY)
     press('Space')
     expect([flowEngine.pristine, useSim.getState().playing]).toEqual([true, false])
   })
@@ -153,7 +157,7 @@ describe('the key Space in AI factory where no piece of work would take a step a
     onStage('factory')
     const steps = useDoc.getState().past.length
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     expect(dots()).toBeGreaterThan(0)
     expect([somethingPlays(), lit(), flowIsAnimating()]).toEqual([true, true, true])
     expect([run().run, run().playing, toasts()]).toEqual([null, false, []])
@@ -164,12 +168,12 @@ describe('the key Space in AI factory where no piece of work would take a step a
     boxAndDatabase()
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     press('Space')
     expect([dots(), somethingPlays(), lit(), flowIsAnimating()]).toEqual([0, false, false, false])
     press('Space')
     expect([somethingPlays(), lit(), flowEngine.stats.time]).toEqual([true, true, 0])
-    frames(1)
+    frames(ON_ITS_WAY)
     expect(dots()).toBeGreaterThan(0)
     expect([run().run, toasts()]).toEqual([null, []])
   })
@@ -178,7 +182,7 @@ describe('the key Space in AI factory where no piece of work would take a step a
     boxAndDatabase()
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     press('Shift+p')
     expect([dots(), somethingPlays(), lit(), run().run, toasts()]).toEqual([0, false, false, null, []])
   })
@@ -188,9 +192,9 @@ describe('the key Space in AI factory where no piece of work would take a step a
     onStage('factory')
     useUI.setState({ viewMode: '3d' })
     press('Space')
-    frames(0.5)
+    frames(ON_ITS_WAY / 2)
     useUI.getState().setViewMode('2d')
-    frames(0.5)
+    frames(ON_ITS_WAY / 2)
     expect(dots()).toBeGreaterThan(0)
     expect([somethingPlays(), lit(), run().run, toasts()]).toEqual([true, true, null, []])
   })
@@ -199,7 +203,7 @@ describe('the key Space in AI factory where no piece of work would take a step a
     boxAndDatabase('with a loop')
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     expect(dots()).toBeGreaterThan(0)
     expect([somethingPlays(), lit(), run().run, toasts()]).toEqual([true, true, null, []])
     press('Space')
@@ -211,31 +215,30 @@ describe('the key Space in AI factory where no piece of work would take a step a
     onStage('factory')
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     expect(dots()).toBeGreaterThan(0)
     expect([lit(), run().run, toasts()]).toEqual([true, null, []])
   })
 
-  it('does not stop them at a shape that has a breakpoint: no run is there to stop', () => {
+  it('does not stop them at a shape that has a breakpoint: no run is there to stop, and the arrival fades as always', () => {
     const doc = boxAndDatabase()
     onStage('factory')
     setBreakpoints(doc, ['data'], true)
     press('Space')
-    frames(3)
+    for (let frame = 0; flowEngine.stats.delivered === 0 && frame < 120; frame++) advanceFlow(FRAME, true)
     setBreakpoints(doc, ['data'], false)
-    expect(flowEngine.stats.delivered).toBeGreaterThan(5)
-    expect([somethingPlays(), lit()]).toEqual([true, true])
+    expect([flowEngine.stats.delivered, somethingPlays(), lit()]).toEqual([1, true, true])
   })
 
   it('takes them away when a run comes onto the stage, and the next Space plays that run', () => {
     boxAndDatabase()
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     run().ensure()
     expect([dots(), lit(), run().playing]).toEqual([0, false, false])
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     expect([dots(), flowEngine.pristine, run().playing, toasts()]).toEqual([0, true, true, []])
   })
 
@@ -243,14 +246,57 @@ describe('the key Space in AI factory where no piece of work would take a step a
     boxAndDatabase()
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     useDoc.getState().setDocument(docOf([{ id: 'other' }]))
     expect([dots(), somethingPlays(), lit(), flowEngine.pristine, useSim.getState().stats.inFlight]).toEqual([0, false, false, true, 0])
   })
 })
 
-describe('the dots that play alone in AI factory', () => {
-  it('are the dots that Basic plays on the same drawing, a Sankey by its amounts: the same packets at the same places', () => {
+describe('the wave of dots in AI factory', () => {
+  it('ends by itself once the connector has carried its dot: Play goes dark, nothing is said, and the next Space plays it again', () => {
+    boxAndDatabase()
+    onStage('factory')
+    press('Space')
+    frames(WAVE_PASSED)
+    expect([dots(), somethingPlays(), lit(), flowIsAnimating()]).toEqual([0, false, false, false])
+    expect([run().run, toasts(), flowEngine.pristine]).toEqual([null, [], true])
+    press('Space')
+    frames(ON_ITS_WAY)
+    expect([dots(), lit(), flowEngine.stats.emitted]).toEqual([1, true, 1])
+  })
+
+  it('leaves the run that Basic keeps as it was when it ends by itself', () => {
+    boxAndDatabase()
+    basicPlayedAndPaused()
+    const kept = flowRun()
+    onStage('factory')
+    press('Space')
+    frames(WAVE_PASSED)
+    expect([flowRun(), lit()]).toEqual([kept, false])
+  })
+
+  it('lets a loop travel on when the dots have left: Play stays lit until the next Space', () => {
+    boxAndDatabase('with a loop')
+    onStage('factory')
+    press('Space')
+    frames(WAVE_PASSED)
+    expect([dots(), useLoopsAlone.getState(), lit()]).toEqual([0, { playing: true, flows: false }, true])
+    press('Space')
+    expect([somethingPlays(), lit()]).toEqual([false, false])
+  })
+
+  it('ends where the system asks for less motion too: the loops are held, so Play goes dark', () => {
+    boxAndDatabase('with a loop')
+    onStage('factory')
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
+    press('Space')
+    frames(WAVE_PASSED)
+    expect([dots(), lit(), toasts()]).toEqual([0, false, []])
+  })
+})
+
+describe('the dots that play alone in AI factory where a band of a Sankey plays', () => {
+  it('are the dots that Basic plays on the same drawing, by its amounts, on and on: the same packets at the same places', () => {
     /** The Sankey example with its bands as resources in use, so that no piece of work would take a step. */
     const sankey = (): void => {
       const doc = loadSample('household-budget') as ArchDocument
@@ -270,6 +316,8 @@ describe('the dots that play alone in AI factory', () => {
     expect(packets.length).toBeGreaterThan(3)
     expect([run().run, useLoopsAlone.getState().flows]).toEqual([null, true])
     expect({ packets: flowRun().packets, stats: flowRun().stats }).toEqual({ packets, stats })
+    frames(WAVE_BOUND_SECONDS)
+    expect([dots() > 3, lit(), useLoopsAlone.getState().flows]).toEqual([true, true, true])
   })
 })
 
@@ -278,7 +326,7 @@ describe('the key Space in AI factory where a piece of work would take a step', 
     resetApp(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
     onStage('factory')
     press('Space')
-    frames(1)
+    frames(ON_ITS_WAY)
     expect([dots(), flowEngine.pristine, run().run !== null, run().playing]).toEqual([0, true, true, true])
   })
 })

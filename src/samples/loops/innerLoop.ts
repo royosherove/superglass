@@ -2,7 +2,8 @@ import type { ArchDocument } from '../../model/types'
 import { startDiagram } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, rings, textLine } from './kit'
+import { credit, creditSaid, meantAt, rings, textLine } from './kit'
+import type { Meant } from './kit'
 
 /**
  * "The inner loop": a coding agent in its own session, the four checks it runs itself, and the two slower
@@ -43,15 +44,18 @@ const CHECKS = [
   ['scan', 'security-scan', 'Secret scan', [CHECK.x, CHECK.z]],
 ] as const
 
+/** A failed run of CI comes back on its loop, and a loop is the only way to each check and to the person: no connector takes the one or reaches the others. */
+const MEANT: Meant = { ci: ['badEndsHere'], person: ['unreached'], ...Object.fromEntries(CHECKS.map(([key]) => [key, ['unreached'] as const])) }
+
 export function innerLoop(theme?: string): ArchDocument {
   const d = startDiagram('The inner loop', { background: background('blueprint'), shapeTheme: theme, picture: true })
   d.layer('push', { name: 'Before and after the push', color: layerTint('blue') })
 
   textLine(d, 'push', 'says', 'A check in the session answers within seconds', [0, Z.says], 36)
   d.shape('push', 'session', { concept: 'sandbox', label: "The agent's session", at: [0, 0], size: BOX })
-  for (const [key, concept, label, x] of ROW) d.shape('push', key, { concept, label, at: [x, 0] })
-  for (const [key, concept, label, at] of CHECKS) d.shape('push', key, { concept, label, at })
-  d.shape('push', 'person', { concept: 'human-in-the-loop', label: 'Person', at: [-FAR, 0] })
+  for (const [key, concept, label, x] of ROW) d.shape('push', key, { concept, label, at: [x, 0], ...meantAt(MEANT, key) })
+  for (const [key, concept, label, at] of CHECKS) d.shape('push', key, { concept, label, at, ...meantAt(MEANT, key) })
+  d.shape('push', 'person', { concept: 'human-in-the-loop', label: 'Person', at: [-FAR, 0], ...meantAt(MEANT, 'person') })
   ROW.slice(1).forEach(([key], before) => d.link(ROW[before][0], key, { from: 'e', to: 'w' }))
   credit(d, 'push', [0, Z.credit])
 

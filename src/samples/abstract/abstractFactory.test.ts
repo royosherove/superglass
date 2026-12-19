@@ -198,11 +198,11 @@ describe('abstract factories with phases', () => {
     expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 21])
   })
 
-  it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phases and its explanation', () => {
+  it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phases, its explanation and that no work is meant to reach it', () => {
     for (const plate of IN_A_SHAPE) {
       const { id, layerId, position, phase, until, explainedBy } = plate
       const made = createNode({ concept: plate.concept, label: plate.label, theme: CLASSIC_THEME, id, layerId, x: position.x, z: position.z })
-      expect(plate, plate.label).toEqual({ ...made, phase, until, explainedBy })
+      expect(plate, plate.label).toEqual({ ...made, factory: { facts: { 'intended.unreached': 'yes' } }, phase, until, explainedBy })
     }
   })
 
@@ -274,9 +274,9 @@ describe('abstract factories with phases', () => {
     expect(GATES.find((gate) => gate.label === 'Merge gate')?.factory?.facts?.['needs.exception-rule']).toBe('[{ when: change-risk, at-least: medium }]')
   })
 
-  it('lets a slot say what it is and state no need, and a station and the card state no fact at all', () => {
-    for (const slot of SLOTS) expect(Object.keys(slot.factory?.facts ?? {}), slot.label).toEqual(['is'])
-    for (const node of [CARD, ...STATIONS]) expect(node.factory?.facts, node.label).toBeUndefined()
+  it('lets a slot say what it is, that no work is meant to reach it, and state no need, and a station and the card state no fact at all but Intake, which says that the work starts there', () => {
+    for (const slot of SLOTS) expect(Object.keys(slot.factory?.facts ?? {}), slot.label).toEqual(['is', 'intended.unreached'])
+    for (const node of [CARD, ...STATIONS]) expect(node.factory?.facts, node.label).toEqual(node.label === 'Intake' ? { 'intended.noSource': 'yes' } : undefined)
   })
 
   it('moves the work from Intake to Learn along nine solid lines, and shows nothing else as a flow of data', () => {

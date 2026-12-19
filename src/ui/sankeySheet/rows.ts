@@ -11,7 +11,7 @@ import type { DiagramContent, ID, Sankey } from '../../model/types'
  */
 
 /** The three tables of a diagram that say its Sankeys. */
-type Tables = Partial<Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>>
+export type Tables = Partial<Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>>
 
 /** What a sheet is about: one shape that is a bar, or one connector that is a band. */
 export interface SheetSubject {

@@ -2,7 +2,8 @@ import type { ArchDocument } from '../../model/types'
 import { startDiagram } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, READS, rings, textLine } from './kit'
+import { credit, creditSaid, meantAt, OFF_THE_ROW, READS, rings, textLine } from './kit'
+import type { Meant } from './kit'
 
 /**
  * "Which changes wait for a person": one row from the coding agent to the merge queue, and the two loops that
@@ -27,17 +28,25 @@ const ROW = [
   ['queue', 'merge-queue', 'Merge queue', 600],
 ] as const
 
+/**
+ * The row starts at the coding agent and ends at the merge queue: what fails there has no way on in this
+ * drawing. Both reviews stand on loops, so no connector of the row passes one on the way to the queue. The
+ * shapes off the row take no part in a run: a run is started by the first shape that nothing leads to, and that
+ * is the coding agent only while the review rules and the reviewer agent north of it stand aside.
+ */
+const MEANT: Meant = { agent: ['noSource'], queue: ['releaseWithoutReview', 'badEndsHere'] }
+
 export function reviewByRisk(theme?: string): ArchDocument {
   const d = startDiagram('Which changes wait for a person', { background: background('blueprint'), shapeTheme: theme, picture: true })
   d.layer('change', { name: 'From pull request to merge', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'Only a change that is not low in risk waits hours for a person', [0, Z.says], 36)
   // The drawing claims no share of the changes for either way on from the question of risk, so that shape lists no way out with one.
-  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row], ...(key === 'risk' && { factory: { outcomes: {} } }) })
+  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row], ...meantAt(MEANT, key), ...(key === 'risk' && { factory: { outcomes: {} } }) })
   ROW.slice(1).forEach(([key], before) => d.link(ROW[before][0], key, { from: 'e', to: 'w' }))
-  d.shape('change', 'rules', { concept: 'skill', label: 'Review rules', at: [-560, Z.reviewer] })
-  d.shape('change', 'reviewer', { concept: 'reviewer-agent', label: 'Reviewer agent', at: [-200, Z.reviewer] })
-  d.shape('change', 'person', { concept: 'reviewer', label: 'Person', at: [200, Z.person] })
+  d.shape('change', 'rules', { concept: 'skill', label: 'Review rules', at: [-560, Z.reviewer], ...OFF_THE_ROW })
+  d.shape('change', 'reviewer', { concept: 'reviewer-agent', label: 'Reviewer agent', at: [-200, Z.reviewer], ...OFF_THE_ROW })
+  d.shape('change', 'person', { concept: 'reviewer', label: 'Person', at: [200, Z.person], ...OFF_THE_ROW })
   d.link('rules', 'reviewer', READS)
   credit(d, 'change', [0, Z.credit])
 

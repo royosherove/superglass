@@ -163,7 +163,7 @@ describe('one station, filled two ways', () => {
     }
     const [gate, ...stations] = onTheLine
     expect(said(gate)).toMatch(/^It stops .* In this factory a person decides/)
-    expect(gate.factory?.facts).toEqual({ is: 'gate-spec', 'needs.mode': 'human-approves' })
+    expect(gate.factory?.facts).toEqual({ is: 'gate-spec', 'needs.mode': 'human-approves', 'intended.noSource': 'yes' })
     for (const station of stations) {
       expect(said(station), station.label).toMatch(/comes? in.* leaves?.* Without /)
       expect(station.factory?.facts, station.label).toBeUndefined()
@@ -171,11 +171,11 @@ describe('one station, filled two ways', () => {
     expect(said(onTheLine[1])).toMatch(/It needs a coding agent, a sandbox to run in and a model to think with\.$/)
   })
 
-  it('explains a slot by what it is and why the factory needs it, then by three questions for a product; a slot says what it is and states no need', () => {
+  it('explains a slot by what it is and why the factory needs it, then by three questions for a product; a slot says what it is, that no work is meant to reach it, and states no need', () => {
     expect(SLOTS.map((slot) => [slot.label, slot.factory?.facts])).toEqual([
-      ['Code sandbox', { is: 'code-sandbox' }],
-      ['Coding agent', { is: 'coding-agent' }],
-      ['Model service', { is: 'ai-inference' }],
+      ['Code sandbox', { is: 'code-sandbox', 'intended.unreached': 'yes' }],
+      ['Coding agent', { is: 'coding-agent', 'intended.unreached': 'yes' }],
+      ['Model service', { is: 'ai-inference', 'intended.unreached': 'yes' }],
     ])
     for (const slot of SLOTS) {
       expect(slot.label.length, slot.label).toBeLessThanOrEqual(14)

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, isTour, scenariosOf } from '../../model/factory'
 import type { FactoryRun, Scenario, ScenarioStep } from '../../model/types'
+import { notMeantToRun } from '../../model/notMeantToRun'
 import { loadSample } from '../../samples'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { readFactory, simulate, startSimulation } from '../engine'
+import { readDrawio } from '../../drawio'
+import { arrow, box, bytesOf, drawn } from '../../drawio/testing/file'
 import type { FactoryGraph, SimulateOptions } from '../engine'
 import { doorway, lineWithReviewer, splitAndJoin } from '../engine/testcases'
 import { factoryDoc, scenario } from '../engine/testkit'
@@ -537,6 +540,92 @@ describe('runHeadline: one sentence for a run (2.5)', () => {
     expect(runHeadline(simulation.run, graph)).toBe('Working it out…')
     simulation.advance(Infinity)
     expect(runHeadline(simulation.run, graph)).toMatch(/^\d+ of \d+ done/)
+  })
+})
+
+describe('where nothing in the drawing says how work runs: how far the work got, never a time or a cost', () => {
+  /** A length of time or a sum of money, as a headline says them. */
+  const FIGURE = /\d ?(s|min|h|days?)\b|\$/
+
+  it.each([
+    ['done', closing, 'Work came to 3 of 3 shapes'],
+    ['failed', redBuild, 'Work came to 3 of 4 shapes'],
+    ['dropped', filtered, 'Work came to 2 of 3 shapes'],
+    ['not ended', waiting, 'Work came to 2 of 3 shapes'],
+  ] as const)('one piece of work, %s', (_how, make, said) => {
+    const { run, graph } = make()
+    expect(runHeadline(run, graph)).toMatch(FIGURE)
+    expect(runHeadline(run, graph, false)).toBe(said)
+  })
+
+  it('many pieces of work: the same sentence, with no count that was done in a time', () => {
+    const line = lineWithReviewer()
+    const listed = made(line.shapes, line.connectors, scenario({ starts: [{ at: { node: 'tickets' }, when: 0, count: 40 }] }))
+    const stream = made(line.shapes, line.connectors, scenario({ load: 'stream', clock: { lasts: 5 * DAY } }))
+    for (const { run, graph } of [listed, stream]) {
+      expect(runHeadline(run, graph)).toMatch(FIGURE)
+      expect(runHeadline(run, graph, false)).toMatch(/^Work came to \d+ of \d+ shapes$/)
+    }
+  })
+
+  it('one shape is said as one, and a shape that takes no part is not counted', () => {
+    const { run, graph } = made(
+      [
+        { id: 'desk', label: 'Desk', role: 'source', by: 'system', every: 600, varies: 0 },
+        { id: 'note', label: 'A note', role: 'none' },
+      ],
+      [],
+      scenario(),
+      { part: 'lead' },
+    )
+    expect(run.totals.started).toBe(1)
+    expect(runHeadline(run, graph, false)).toBe('Work came to 1 of 1 shape')
+  })
+
+  it('a record that nothing entered, and one still being worked out, read as on every drawing', () => {
+    const { run, graph } = closing()
+    const none: FactoryRun = { ...run, items: [], totals: { ...run.totals, started: 0, done: 0 } }
+    expect(runHeadline(none, graph, false)).toBe(runHeadline(none, graph))
+    const working: FactoryRun = { ...run, totals: { ...run.totals, started: 0, done: 0 } }
+    expect(runHeadline(working, graph, false)).toBe('Working it out…')
+  })
+
+  it('the chip says it in the headline’s place, after "This diagram alone:" too, and as before where the drawing says work', () => {
+    const one = closing()
+    expect(chipWords(ofRun(one, { saysWork: false })).text).toBe('Work came to 3 of 3 shapes')
+    expect(chipWords(ofRun(one, { saysWork: false, alone: true })).text).toBe('This diagram alone: Work came to 3 of 3 shapes')
+    expect(chipWords(ofRun(one, { saysWork: true })).text).toBe('Done in 2.1 days, $0.72')
+    expect(chipWords(ofRun(one)).text).toBe('Done in 2.1 days, $0.72')
+  })
+
+  it('a drawing read from a draw.io file: no "Done in" and no "$" after its one piece of work', async () => {
+    const file = drawn(box('a', 'Storefront', 40, 40), box('b', 'Orders', 300, 40), box('c', 'Ledger', 560, 40), arrow('d', 'a', 'b'), arrow('e', 'b', 'c'))
+    const read = await readDrawio(bytesOf(file), 'shop.drawio')
+    if ('refused' in read) throw new Error('the file was refused')
+    const { doc } = read.pages[0]
+    const graph = readFactory(doc)
+    const run = simulate(graph, scenario(), { part: 'lead' })
+    expect(run.totals.started).toBe(1)
+    expect(runHeadline(run, graph)).toMatch(/^Done in /)
+    const { text } = chipWords(chip({ graph, run, status: 'ready', scenario: run.scenario, saysWork: !notMeantToRun(doc) }))
+    expect(text).toBe('Work came to 3 of 3 shapes')
+    expect(text).not.toContain('Done in')
+    expect(text).not.toContain('$')
+  })
+})
+
+describe('the run chip while the flows of the drawing play with no run made', () => {
+  it('says nothing of a run where no shape takes part: never "Nothing to run yet" beside dots that move', () => {
+    const notes = readFactory(factoryDoc([{ id: 'note', label: 'A note', role: 'none' }], []))
+    expect(chipWords(chip({ graph: notes })).text).toBe('Nothing to run yet')
+    expect(chipWords(chip({ graph: notes, flowsPlay: true }))).toEqual({ before: '', text: '', tone: 'plain', after: '', busy: false, toFix: false })
+  })
+
+  it('says what it says at rest where a run can be made', () => {
+    const { graph } = closing()
+    const advice: ChipState['advice'] = [{ level: 'warning' }]
+    expect(chipWords(chip({ graph, advice, flowsPlay: true }))).toEqual(chipWords(chip({ graph, advice })))
+    expect(chipWords(chip({ graph, advice, flowsPlay: true }))).toMatchObject({ text: '', after: '1 worth fixing' })
   })
 })
 

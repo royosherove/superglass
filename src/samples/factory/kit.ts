@@ -1,4 +1,5 @@
 import { intendedFact } from '../../factory/advice'
+import type { FindingCode } from '../../factory/advice'
 import { edgeLookForRole } from '../../model/factory'
 import type { ArchDocument, LinkRole, NodeFactory, WhatIf } from '../../model/types'
 import { linkSpec } from '../builder'
@@ -58,10 +59,10 @@ export function on(outcome: string, look: 'plain' | 'bad' | 'warn' = 'plain', la
 }
 
 /**
- * "That is intended", as the Build view writes it at a shape: what its check of that name would say there is
- * how the factory is meant to be, so it is not listed.
+ * "That is intended", as the Build view writes it at a shape: what its checks of those names would say there
+ * is how the factory is meant to be, so it is not listed.
  */
-export const intended = (code: 'storeNeverRead'): Pick<NodeFactory, 'facts'> => ({ facts: { [intendedFact(code)]: 'yes' } })
+export const intended = (...codes: FindingCode[]): Pick<NodeFactory, 'facts'> => ({ facts: Object.fromEntries(codes.map((code) => [intendedFact(code), 'yes'])) })
 
 /**
  * "Skip it", for a what-if (10.6, rule 9): the shape passes work straight through, at once and for nothing, by

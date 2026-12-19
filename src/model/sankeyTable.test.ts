@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LIMITS } from './validate'
-import { readAmount, readSankeyTable, SANKEY_TABLE_LIMITS, writeSankeyTable, type SankeyTableRead, type SankeyTableRow } from './sankeyTable'
+import { readAmount, readSankeyTable, SANKEY_TABLE_LIMITS, writeSankeyTable, writeSankeyTableTyped, type SankeyTableRead, type SankeyTableRow } from './sankeyTable'
 
 const TAB = String.fromCodePoint(0x09)
 const lines = (...rows: string[]): string => rows.join('\n')
@@ -590,3 +590,34 @@ function stepsOf(text: string): number {
     asked.mockRestore()
   }
 }
+
+describe('a table written for a person to type in', () => {
+  const typed: SankeyTableRow[] = [
+    { from: 'Salary', to: 'Budget', value: 80 },
+    { from: 'Budget', to: 'Rent, heat', value: 30.25 },
+    { from: 'Budget', to: 'Food; drink', value: 10 },
+    { from: 'Budget', to: 'The "fun" jar', value: 5 },
+  ]
+
+  it('stands under the heading From, To, Amount, a row a line between commas, a name in quotes where it holds a comma, a semicolon or a quote', () => {
+    expect(writeSankeyTableTyped(typed).split('\n')).toEqual(['From, To, Amount', 'Salary, Budget, 80', 'Budget, "Rent, heat", 30.25', 'Budget, "Food; drink", 10', 'Budget, "The ""fun"" jar", 5'])
+  })
+
+  it('writes the unit beside every amount as the table for a sheet writes it', () => {
+    expect(writeSankeyTableTyped(typed.slice(0, 1), '$')).toBe('From, To, Amount\nSalary, Budget, $80')
+    expect(writeSankeyTableTyped(typed.slice(0, 1), 'TWh')).toBe('From, To, Amount\nSalary, Budget, 80 TWh')
+  })
+
+  it('is read back as the same rows and the same unit', () => {
+    const read = readSankeyTable(writeSankeyTableTyped(typed, 'TWh'))
+    expect(read).toMatchObject({ ok: true, rows: typed, unit: 'TWh', leftOut: [] })
+  })
+
+  it('is read back under its heading where every name is a number', () => {
+    const years: SankeyTableRow[] = [
+      { from: '2024', to: '2025', value: 7 },
+      { from: '2025', to: '2026', value: 3 },
+    ]
+    expect(readSankeyTable(writeSankeyTableTyped(years))).toMatchObject({ ok: true, rows: years })
+  })
+})

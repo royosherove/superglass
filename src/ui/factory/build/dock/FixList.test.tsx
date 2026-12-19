@@ -1108,6 +1108,17 @@ describe('the dock around the list', () => {
     act(() => useRun.setState({ run: null, status: 'none' }))
     expect(q('[data-testid="build-dock-run"]')).toBeNull()
   })
+
+  it('says how far work got, once, and no time or cost where nothing in the drawing says how work runs', () => {
+    const doc = gapsDoc()
+    doc.factory = { ...factoryOf(doc), picture: true }
+    act(() => useDoc.getState().setDocument(doc))
+    render(<BuildDock />)
+    const run = simulate(factoryGraph(), BUILT_IN_SCENARIOS[0])
+    expect(run.totals.started).toBeGreaterThan(0)
+    act(() => useRun.setState({ run, status: 'ready' }))
+    expect(q('[data-testid="build-dock-run"]')!.textContent).toMatch(/^From this run: Work came to \d+ of 11 shapes\.$/)
+  })
 })
 
 describe('the real list of "A line to finish"', () => {

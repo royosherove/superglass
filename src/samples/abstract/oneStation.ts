@@ -2,7 +2,7 @@ import type { ArchDocument } from '../../model/types'
 import { linkSpec, orbitPose, startDiagram } from '../builder'
 import { explain } from '../explain'
 import type { Explained } from '../explain'
-import { HALF, PITCH } from '../factory/kit'
+import { HALF, intended, PITCH } from '../factory/kit'
 import { background } from '../palette'
 import { LAYERS, hook, moves, needs, productRows, rowsFor, slot } from './kit'
 import type { WayLaid } from './kit'
@@ -52,8 +52,8 @@ export function oneStation(theme?: string): ArchDocument {
   d.shape('line', 'spec_gate', {
     concept: 'abstract-gate-spec',
     at: [-PITCH, rows.line],
-    // What the gate is, and who decides at it, as the app writes the first need said on a shape of the pack.
-    factory: { facts: { is: 'gate-spec', 'needs.mode': 'human-approves' } },
+    // What the gate is, and who decides at it, as the app writes the first need said on a shape of the pack; and the work comes in here.
+    factory: { facts: { is: 'gate-spec', 'needs.mode': 'human-approves', ...intended('noSource').facts } },
   })
   d.shape('line', 'build', { concept: 'abstract-station-build', at: [0, rows.line] })
   d.shape('line', 'verify', { concept: 'abstract-station-verify', at: [PITCH, rows.line] })

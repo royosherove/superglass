@@ -252,6 +252,14 @@ interface Bar {
 
 const NO_BARS: ReadonlyMap<ID, Bar> = new Map()
 
+/** One wave that plays in the place of the traffic (see `FlowEngine.startWave`). */
+interface Wave {
+  /** The connectors that have carried a dot of it: none carries a second. */
+  carried: Set<ID>
+  /** The shapes that still owe a dot to a connector: the starts at first, then whoever the packet limit held back. */
+  owing: Set<ID>
+}
+
 /**
  * The bars of a topology, by the id of the shape; none where it has no band. What a bar takes in and sends on
  * is summed over the bands that play, by their weights: within one Sankey the weights stand as the amounts do.
@@ -367,6 +375,8 @@ export class FlowEngine {
   private closed: ReadonlySet<ID> | null = null
   /** The bars of the topology's Sankeys, worked out on first use and dropped when the topology changes. */
   private bars: ReadonlyMap<ID, Bar> | null = null
+  /** The wave that plays; null while the traffic does. */
+  private wave: Wave | null = null
   /** Fades in real time, whatever the speed multiplier: it is a visual, not part of the simulated system. */
   private pulses = new Pulses()
   /** Deliveries per simulated second. */
@@ -468,6 +478,14 @@ export class FlowEngine {
     return this.time === 0 && this.emitted === 0 && this.alive === 0 && this.queued === 0
   }
 
+  /**
+   * True once a wave has shown all it had: no dot of it is alive, no shape owes one, and the pulse of the last
+   * arrival has faded. False while the traffic plays, which does not end.
+   */
+  get waveOver(): boolean {
+    return this.wave !== null && this.wave.owing.size === 0 && this.alive === 0 && this.queued === 0 && !this.pulses.active
+  }
+
   get stats(): FlowStats {
     return {
       time: this.time,
@@ -530,6 +548,8 @@ export class FlowEngine {
       this.stale = true
     }
     this.sweep()
+    // A wave was sent from the starts as they stood: no shape sends by itself while it plays.
+    if (this.wave) return
 
     const running = new Map<ID, Emitter>()
     for (const emitter of this.emitters) running.set(emitter.nodeId, emitter)
@@ -559,6 +579,7 @@ export class FlowEngine {
   /** Removes every packet and pulse, zeroes the counters and restarts the random sequence from the seed. */
   reset(): void {
     this.changes++
+    this.wave = null
     this.flights.length = 0
     this.waits.length = 0
     this.turns.clear()
@@ -583,6 +604,20 @@ export class FlowEngine {
     this.rate.clear()
     this.rng.reseed(this.topo.seed)
     this.emitters = startsOf(this.topo, this.barsOf()).map(({ id, rate }) => this.newEmitter(id, rate))
+  }
+
+  /**
+   * Starts over with one wave in the place of the traffic. Every shape that sends by itself sends one dot along
+   * each of its connectors, and none sends again. A dot that reaches a shape rests there as always and goes on
+   * along every connector from there that has not carried a dot of the wave, whatever the shape's routing; where
+   * none is left, or at an end point, it ends. So a fork carries on both ways, a join passes the first dot on, a
+   * ring ends where it closes, and `waveOver` comes true by itself. A dot that the packet limit holds back
+   * leaves its shape as soon as there is room. `reset`, `restart` and `restore` bring the traffic back.
+   */
+  startWave(): void {
+    this.reset()
+    this.wave = { carried: new Set(), owing: new Set(this.emitters.map((emitter) => emitter.nodeId)) }
+    this.emitters = []
   }
 
   /**
@@ -624,6 +659,7 @@ export class FlowEngine {
   restore(snapshot: FlowSnapshot): void {
     const n = snapshot.numbers
     this.topo = snapshot.topology
+    this.wave = null
     this.forgetRouting()
     this.queue.clear()
     this.pulses.load(snapshot.pulses)
@@ -754,6 +790,7 @@ export class FlowEngine {
     this.changes++
 
     if (!freeOnly) for (const emitter of this.emitters) this.scheduleEmitter(emitter, 0)
+    if (!freeOnly && this.wave) this.sendOwed(this.wave)
     // Whatever is created while events are handled schedules itself, so only scan what existed at the start.
     const waitCount = this.waits.length
     for (let i = 0; i < waitCount; i++) {
@@ -823,6 +860,12 @@ export class FlowEngine {
     let arrived = this.arrivals.get(nodeId)
     if (!arrived) this.arrivals.set(nodeId, (arrived = new Map()))
     arrived.set(colour, this.time)
+    if (this.wave) {
+      // A dot of a wave goes on wherever a connector has not carried one yet: no reply to find, no lap to count.
+      if (flight.terminal || flight.reverse || node.role === 'sink' || this.outputs(node).length === 0) this.deliver()
+      else this.dwell(flight, nodeId, flight.seen, '', at)
+      return
+    }
     // Back at the shape that sent it: a reply reaching whoever asked, or a lap of a loop reaching its starter,
     // is a completed round trip, not something to pass on again. Not so what a band of a Sankey brings: a ring
     // of bands carries its amounts round, so that packet goes on, here and at a bar it has been through.
@@ -864,9 +907,14 @@ export class FlowEngine {
       this.looped++
       return
     }
+    this.dwell(flight, nodeId, seen, via, at)
+  }
+
+  /** A packet that arrived rests in the shape for the shape's delay, and then moves on (`onRelease`). */
+  private dwell(flight: Flight, nodeId: ID, seen: readonly ID[], via: ID, at: number): void {
     const hold: Wait = {
       kind: HOLD,
-      remaining: node.delay,
+      remaining: this.topo.nodes.get(nodeId)!.delay,
       nodeId,
       edgeId: '',
       packetId: flight.id,
@@ -924,6 +972,7 @@ export class FlowEngine {
       made++
     }
     this.refused += outputs.length - made
+    if (made < outputs.length) this.wave?.owing.add(node.id)
     if (made === 0) return 0
     this.emitted += made
     this.count(node.id, made)
@@ -940,6 +989,11 @@ export class FlowEngine {
       return
     }
     const outputs = this.outputs(node)
+    // Another dot of the wave took the last way on while this one rested here.
+    if (outputs.length === 0) {
+      this.deliver()
+      return
+    }
     let made = 0
     for (const edgeId of outputs) {
       // The packet itself always continues; only the extra copies of an "all" fan-out respect the cap.
@@ -949,6 +1003,20 @@ export class FlowEngine {
       made++
     }
     this.refused += outputs.length - made
+    if (made < outputs.length) this.wave?.owing.add(node.id)
+  }
+
+  /**
+   * The shapes that owe the wave a dot send it now, on each of their connectors that has carried none, as far as
+   * the packet limit has room: a shape that it holds back again owes on (`send`).
+   */
+  private sendOwed(wave: Wave): void {
+    for (const id of [...wave.owing]) {
+      if (this.alive >= this.topo.maxPackets) return
+      wave.owing.delete(id)
+      const node = this.topo.nodes.get(id)
+      if (node && this.outputs(node).length > 0) this.send(node, 0, TRAFFIC)
+    }
   }
 
   /** An injected packet appears on a specific connector. Returns 1, or 0 when the packet limit refused it. */
@@ -1016,6 +1084,7 @@ export class FlowEngine {
     }
     this.flights.push(flight)
     this.alive++
+    this.wave?.carried.add(edge.id)
     // Between steps it simply sits at the start of its connector until the next one.
     if (this.windowEnd >= 0) this.scheduleFlight(flight, at)
     return flight
@@ -1053,8 +1122,13 @@ export class FlowEngine {
     this.queued++
   }
 
-  /** The connectors a packet leaving `node` takes: all of them, or the one whose turn / luck it is. */
+  /**
+   * The connectors a packet leaving `node` takes: all of them, or the one whose turn / luck it is. In a wave,
+   * every one that has not carried a dot of it.
+   */
   private outputs(node: FlowNode): readonly ID[] {
+    const { wave } = this
+    if (wave) return this.waysOut(node).filter((id) => !wave.carried.has(id))
     const out = this.waysOut(node)
     if (out.length <= 1 || node.routing === 'all') return out
     if (node.routing === 'roundRobin') {

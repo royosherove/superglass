@@ -3,8 +3,8 @@ import { orbitPose, startDiagram } from '../builder'
 import type { ShapeSpec } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, rings, textLine } from './kit'
-import type { Ring } from './kit'
+import { credit, creditSaid, meantAt, OFF_THE_ROW, rings, textLine } from './kit'
+import type { Meant, Ring } from './kit'
 
 /**
  * "What production sends back": the steps that build in one row on the upper layer, what production shows in one
@@ -29,7 +29,13 @@ const STEPS = [
 ] as const
 
 /** What production shows only comes back through a loop: it starts no work and takes no part in it, whatever its shape does in a factory. */
-const onlyComesBack: Pick<ShapeSpec, 'sim' | 'factory'> = { sim: { role: 'auto' }, factory: { role: 'none' } }
+const onlyComesBack: Pick<ShapeSpec, 'sim' | 'factory'> = { sim: { role: 'auto' }, ...OFF_THE_ROW }
+
+/**
+ * The row starts at the backlog. A failed run of CI has no way on, and no step reviews a change before Deploy:
+ * the drawing is about what production sends back, and draws neither.
+ */
+const MEANT: Meant = { backlog: ['noSource'], ci: ['badEndsHere'], deploy: ['releaseWithoutReview'] }
 
 export function fromProduction(theme?: string): ArchDocument {
   const d = startDiagram('What production sends back', { background: background('blueprint'), shapeTheme: theme, picture: true })
@@ -37,7 +43,7 @@ export function fromProduction(theme?: string): ArchDocument {
   d.layer('build', { name: 'From backlog to deploy', color: layerTint('blue') })
 
   textLine(d, 'build', 'says', 'Production answers every step, within minutes or after weeks', [0, Z.says], 36)
-  for (const [[key, concept, label], , x] of STEPS) d.shape('build', key, { concept, label, at: [x, Z.build] })
+  for (const [[key, concept, label], , x] of STEPS) d.shape('build', key, { concept, label, at: [x, Z.build], ...meantAt(MEANT, key) })
   STEPS.slice(1).forEach(([[key]], before) => d.link(STEPS[before][0][0], key, { from: 'e', to: 'w' }))
   for (const [, [key, concept, label], x] of STEPS) d.shape('production', key, { concept, label, at: [x, Z.production], ...onlyComesBack })
   credit(d, 'production', [0, Z.credit])

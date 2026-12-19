@@ -1,7 +1,9 @@
+import type { FindingCode } from '../../factory/advice'
 import { explainItems } from '../../model/explanation'
 import { createHomeLoop, HOME_LOOP_COLORS, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, Color } from '../../model/types'
-import type { ContentBuilder, LinkSpec, Point } from '../builder'
+import type { ContentBuilder, LinkSpec, Point, ShapeSpec } from '../builder'
+import { intended } from '../factory/kit'
 
 /**
  * What the examples of the tab "Loop engineering" share: who answers through a loop and in which colour, the
@@ -46,6 +48,24 @@ export function rings(doc: ArchDocument, loops: readonly Ring[]): ArchDocument {
   }
   return doc
 }
+
+/**
+ * A shape off the row of the change that would start work where it stands, by its kind or by its place before
+ * the row: it starts none and takes no part in a run, which follows the connectors of the row. Any other shape
+ * off the row keeps its part and says in its drawing's `Meant` that no connector is meant to reach it.
+ */
+export const OFF_THE_ROW: Pick<ShapeSpec, 'factory'> = { factory: { role: 'none' } }
+
+/**
+ * What a drawing means as drawn, by the key of the shape: the names of what Build would say there, as "That is
+ * intended" stores them. A way out and back is a loop in these drawings and no connector: a step of the row that
+ * can fail or send work back is meant to have no connector for it, and a shape at the far end of a loop is meant
+ * to have none that reaches it; and the first step of a row is meant to start.
+ */
+export type Meant = Readonly<Record<string, readonly FindingCode[]>>
+
+/** What the shape of that key stores of `meant`: nothing for a key it does not name. */
+export const meantAt = (meant: Meant, key: string): Pick<ShapeSpec, 'factory'> | undefined => (Object.hasOwn(meant, key) ? { factory: intended(...meant[key]) } : undefined)
 
 /**
  * One shape reads another, west to east: a dotted connector, and nothing travels along it. Reading sends nothing

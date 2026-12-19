@@ -67,11 +67,14 @@ export function linksLaidSaid(laid: { bars: number; bands: number; changed: numb
   return [...(added.length > 0 ? [`${added.join(' and ')} added`] : []), ...(laid.changed > 0 ? [`${counted(laid.changed, 'amount')} changed`] : [])]
 }
 
+/** After what is said of bars that go: the `others` that go with them, the connectors at those bars that are no bands of the Sankey. Nothing where there is none. */
+export const othersAtSaid = (bars: number, others: number): string => (others > 0 ? ` with ${counted(others, 'other connector')} at ${bars === 1 ? 'it' : 'them'}` : '')
+
 /** `replace` took away the bands that no link names, the bars that were left without a band, and the `others`: the connectors at those bars that were no bands of the Sankey. */
 export function unnamedRemovedSaid(gone: { bands: number; bars: number; others: number }): string[] {
   const what = [...(gone.bands > 0 ? [counted(gone.bands, 'band')] : []), ...(gone.bars > 0 ? [counted(gone.bars, 'bar')] : [])]
   if (what.length === 0) return []
-  return [`${what.join(' and ')} removed${gone.others > 0 ? ` with ${counted(gone.others, 'other connector')} at ${gone.bars === 1 ? 'it' : 'them'}` : ''}`]
+  return [`${what.join(' and ')} removed${othersAtSaid(gone.bars, gone.others)}`]
 }
 
 /** What the record of a Sankey says now that it did not say before, each value as the record holds it. A unit is a stranger's text: said as `amountWith` says one. */

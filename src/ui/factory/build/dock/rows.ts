@@ -1,7 +1,7 @@
-import { diagramOf, endsOf, GROUP_WORDS, listNames, nodeOf, nothingStarts, readingOrder, scopeOf, startsOf, takesPart } from '../../../../factory/advice'
+import { diagramOf, endsOf, GROUP_WORDS, listNames, nodeOf, nothingStarts, readingOrder, scopeOf, startsOf } from '../../../../factory/advice'
 import type { Finding, Fix } from '../../../../factory/advice'
 import type { FactoryGraph, Station } from '../../../../factory/engine/types'
-import { runHeadline } from '../../../../factory/words'
+import { reachWords, runHeadline } from '../../../../factory/words'
 import { subDiagramsOf } from '../../../../model/diagrams'
 import { resolveNodeFactory } from '../../../../model/factory'
 import type { ArchDocument, EdgeRef, FactoryRun, ID, NodeRef } from '../../../../model/types'
@@ -322,25 +322,17 @@ export function whereWords(doc: ArchDocument, finding: Finding): string {
 /**
  * The line of the dock about the run on the stage: "From this run: Done in 58 min, $2.31. Work came to 21 of
  * 42 shapes." How the run ended is the strip's own headline (`runHeadline`, docs/design/ai-factory-spec.md,
- * 2.5), word for word and with its capital: one sentence for each thing said, never a second wording of it. The
- * count is of the shapes of the main diagram that take part, and of those the record says work arrived at.
- * `graph` is the graph the run was worked out on: for a run of one inner diagram alone, that diagram is its
- * main one.
+ * 2.5), word for word and with its capital: one sentence for each thing said, never a second wording of it. How
+ * far work got is `reachWords`, for the graph the run was worked out on. `saysWork` false: nothing in the drawing
+ * says how work runs, and the headline is then how far work got, said once: "From this run: Work came to 3 of
+ * 12 shapes."
  */
-export function runLine(run: FactoryRun, graph: FactoryGraph): string {
-  const headline = runHeadline(run, graph)
+export function runLine(run: FactoryRun, graph: FactoryGraph, saysWork = true): string {
+  const headline = runHeadline(run, graph, saysWork)
   const ended = /[.…!?]$/.test(headline) ? headline : `${headline}.`
-  let part = 0
-  let reached = 0
-  for (const station of graph.stations.values()) {
-    // Inside no other shape: a shape of the diagram the run starts in.
-    if (station.parent !== null || !takesPart(station)) continue
-    part += 1
-    const totals = Object.hasOwn(run.stations, station.id) ? run.stations[station.id] : undefined
-    if (totals && totals.arrived > 0) reached += 1
-  }
-  if (part === 0) return `From this run: ${ended}`
-  return `From this run: ${ended} Work came to ${reached} of ${part} ${part === 1 ? 'shape' : 'shapes'}.`
+  const reach = reachWords(run, graph)
+  if (reach === '' || reach === headline) return `From this run: ${ended}`
+  return `From this run: ${ended} ${reach}.`
 }
 
 /** What the list says when it has no row to show. */

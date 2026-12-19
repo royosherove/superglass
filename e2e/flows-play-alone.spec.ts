@@ -5,9 +5,10 @@ import { PLAY_KEY } from './keys.ts'
 
 /**
  * In AI factory, on a drawing where no piece of work would take a step, Play sends dots along the connectors
- * that carry data, as Basic plays them, and makes no run. The example of a review by risk: its connectors hand
- * no work on. What is read is the data flow of the page, which only the clock of the stage moves: its dots,
- * and how far along its connector each one is.
+ * that carry data and makes no run: one wave, which ends by itself once every connector has carried a dot. The
+ * examples of a review by risk and of an attack tree: their connectors hand no work on. What is read is the
+ * data flow of the page, which only the clock of the stage moves: its dots, and how far along its connector
+ * each one is.
  */
 
 /** The Play of the run bar, as it stands while something plays with no run on the stage. */
@@ -28,6 +29,26 @@ async function seeADotMove(page: Page): Promise<void> {
   )
 }
 
+/**
+ * Watches the dots frame by frame, from now until the data flow of the page plays no more: how many connectors
+ * were seen to carry a dot, and how many the flow has.
+ */
+const watchTheDotsOut = (page: Page): Promise<{ carried: number; connectors: number }> =>
+  page.evaluate(
+    () =>
+      new Promise<{ carried: number; connectors: number }>((done) => {
+        const { flowEngine, useSim } = window.__app.sim
+        const connectors: number = flowEngine.topology.edges.size
+        const carried = new Set<string>()
+        const look = (): void => {
+          for (const dot of flowEngine.packets) carried.add(dot.edgeId as string)
+          if (useSim.getState().playing) requestAnimationFrame(look)
+          else done({ carried: carried.size, connectors })
+        }
+        look()
+      }),
+  )
+
 /** Nothing but the dots came: no run, and no message. */
 async function nothingElse(page: Page): Promise<void> {
   const seen = await page.evaluate(() => {
@@ -39,7 +60,8 @@ async function nothingElse(page: Page): Promise<void> {
 
 test('in AI factory, where no piece of work would take a step, Play sends dots along the connectors in the flat view and in 3D, is lit meanwhile, makes no run and says nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=review-by-risk')
+  // An example where no shape is a start: the loop examples say where work starts, so Play makes a run there.
+  const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=data-flows')
   await viewAtRest(page)
   expect(await dotCount(page)).toBe(0)
   await expect(page.locator(RUN_BAR_PLAYS)).toHaveCount(0)
@@ -64,5 +86,34 @@ test('in AI factory, where no piece of work would take a step, Play sends dots a
   await page.keyboard.press('Shift+p')
   await expect.poll(() => dotCount(page)).toBe(0)
   await nothingElse(page)
+  expect(errors).toEqual([])
+})
+
+test('in AI factory the dots end by themselves once every connector has carried one: Play is then no longer lit, and a press plays them again, in the flat view and in 3D', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=attack-tree')
+  for (const mode of ['2d', '3d'] as const) {
+    await page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
+    await viewAtRest(page)
+    await page.keyboard.press(PLAY_KEY)
+    const watched = watchTheDotsOut(page)
+    await seeADotMove(page)
+    await expect(page.locator(RUN_BAR_PLAYS)).toBeVisible()
+
+    const { carried, connectors } = await watched
+    expect(connectors).toBeGreaterThan(5)
+    expect(carried).toBe(connectors)
+    expect(await dotCount(page)).toBe(0)
+    await expect(page.locator(RUN_BAR_PLAYS)).toHaveCount(0)
+    await nothingElse(page)
+
+    // A press plays the wave again from the start; a second one takes it away.
+    await page.keyboard.press(PLAY_KEY)
+    await seeADotMove(page)
+    await expect(page.locator(RUN_BAR_PLAYS)).toBeVisible()
+    await page.keyboard.press(PLAY_KEY)
+    await expect.poll(() => dotCount(page)).toBe(0)
+    await expect(page.locator(RUN_BAR_PLAYS)).toHaveCount(0)
+  }
   expect(errors).toEqual([])
 })

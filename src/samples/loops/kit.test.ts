@@ -6,7 +6,7 @@ import type { ArchDocument, ExplanationRun } from '../../model/types'
 import { startDiagram } from '../builder'
 import type { DiagramBuilder } from '../builder'
 import { background } from '../palette'
-import { credit, creditSaid, PACES, paceColor, rings, textLine } from './kit'
+import { credit, creditSaid, meantAt, OFF_THE_ROW, PACES, paceColor, rings, textLine } from './kit'
 
 /** A drawing of three plain shapes in a row, as the builder hands it to an example of the tab. */
 function started(): DiagramBuilder {
@@ -107,5 +107,17 @@ describe('the line of credit', () => {
 
   it('is not explained before it is drawn', () => {
     expect(() => creditSaid(built())).toThrow('Sample "Three in a row": the line of credit is explained before it is drawn')
+  })
+})
+
+describe('what a shape of an example stores of a run', () => {
+  it('is that it takes no part, for a shape off the row', () => {
+    expect(OFF_THE_ROW).toEqual({ factory: { role: 'none' } })
+  })
+
+  it('is each thing the drawing means at that shape, as "That is intended" stores it, and nothing at a shape the table does not name', () => {
+    const meant = { queue: ['releaseWithoutReview', 'badEndsHere'] } as const
+    expect(meantAt(meant, 'queue')).toEqual({ factory: { facts: { 'intended.releaseWithoutReview': 'yes', 'intended.badEndsHere': 'yes' } } })
+    expect(meantAt(meant, 'ticket')).toBeUndefined()
   })
 })

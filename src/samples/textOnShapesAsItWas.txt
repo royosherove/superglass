@@ -11,8 +11,8 @@ workflow-3d/file 88177 af8dcde1ccde75bc
 dev-workflow/file 87283 4169633c18506774
 factory-pack/file 145131 d8d8399cacb253e7
 ai-software-factory/file 120905 a92e714b44321648
-abstract-one-station/file 23948 43a7124becda69ca
-abstract-factory/file 91303 990420f03ecc41ed
+abstract-one-station/file 24525 7bc061394b5e9019
+abstract-factory/file 93920 1e0a642a4259b56b
 open-factory-ticket-line/file 19525 29a2a6ecd6786dbc
 open-factory-page-line/file 25170 2eb5b814d70d01a4
 whiteboard-workflow/file 88495 9aae4ec959fa13e3
@@ -25,11 +25,11 @@ threats-in-layers/file 17564 14b39302720dd2ce
 c4-three-levels/file 103087 c48ce4b7c3d3968a
 c4-deployment/file 90625 51d8109d07100e8d
 c4-in-layers/file 120020 b9571ad159508b01
-five-loops/file 12960 ef8274547a48847e
-inner-loop/file 13120 7eed27d6f534772d
-failed-run/file 12971 22a00d2824f3955b
-review-by-risk/file 10433 d41eaa99b91335a8
-from-production/file 13647 4c4e6bbf0224019c
+five-loops/file 13359 33d1489b8a43ebb9
+inner-loop/file 13584 4ddb20ad0c09897b
+failed-run/file 13520 1215fad2597cbb77
+review-by-risk/file 10739 c936f5ca4b296add
+from-production/file 13890 22ff245aab72c1c9
 line-to-finish/file 11908 987a3962a8de96f0
 tiny/file 2808 24e52384c39c0e89
 kitchen/file 14087 16d69a7309ac38ff

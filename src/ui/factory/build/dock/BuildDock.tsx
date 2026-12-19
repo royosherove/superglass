@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { drawingOfRun, graphOfRun, runNamesGraph, useRun } from '../../../../factory'
 import { countFindings, readDrawing } from '../../../../factory/advice'
+import { notMeantToRun } from '../../../../model/notMeantToRun'
 import { restLine } from '../../picture/actions'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
@@ -30,7 +31,7 @@ export function BuildDock() {
   useUI((s) => s.phaseHolds?.phase)
   const drawing = useDoc((s) => restLine(drawingOfRun(s.doc), graphOfRun()) ?? readDrawing(drawingOfRun(s.doc), graphOfRun()).join('\n'))
   const onStage = run !== null && (status === 'ready' || status === 'old')
-  const fromRun = useDoc(() => (onStage && run ? runLine(run, runNamesGraph()) : ''))
+  const fromRun = useDoc((s) => (onStage && run ? runLine(run, runNamesGraph(), !notMeantToRun(s.doc)) : ''))
   const { toFix } = countFindings(findings)
 
   return (

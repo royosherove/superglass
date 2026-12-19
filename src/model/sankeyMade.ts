@@ -37,6 +37,8 @@ export interface SankeyRowsAsk {
   newId: (prefix: 'n' | 'e') => ID
   /** The settings of the drawing: a new bar then has the text size of a new shape of that drawing. */
   drawing?: NewNodeInput['drawing']
+  /** The rows were typed by a person who sees names alone: an end of a row is never taken for the bar with that id. */
+  byName?: true
 }
 
 /** What a new Sankey is made with: the rows, the corner of its frame, and what it counts. */
@@ -111,10 +113,10 @@ function amountFault(value: number): SankeyRowFault | undefined {
 
 /**
  * The rows walked over the bars and the bands of a Sankey. An end of a row is the bar of this Sankey with that
- * id, else a bar of this Sankey of that name (the one made first of two), else a new bar: a bar of another
- * Sankey and a shape that is no bar are never taken.
+ * id (not where the rows go `byName`), else a bar of this Sankey of that name (the one made first of two), else
+ * a new bar: a bar of another Sankey and a shape that is no bar are never taken.
  */
-function walked(nodes: Held['nodes'], bars: readonly NodeItem[], bands: readonly Band[], rows: readonly SankeyTableRow[]): Walk | Refusal {
+function walked(nodes: Held['nodes'], bars: readonly NodeItem[], bands: readonly Band[], { rows, byName }: Pick<SankeyRowsAsk, 'rows' | 'byName'>): Walk | Refusal {
   if (rows.length === 0) return { ok: false, why: 'few' }
   if (rows.length > SANKEY_LIMITS.bands) return { ok: false, why: 'rows' }
   const ends: End[] = []
@@ -131,7 +133,7 @@ function walked(nodes: Held['nodes'], bars: readonly NodeItem[], bands: readonly
   const byId = new Map<ID, End>()
   for (const bar of bars) {
     numberOf(bar)
-    byId.set(bar.id, bar)
+    if (!byName) byId.set(bar.id, bar)
     if (!named.has(barKey(bar.label))) named.set(barKey(bar.label), bar)
   }
   const endOf = (name: string): number => {
@@ -236,7 +238,7 @@ const roomFor = (room: { each: number; least: number; most: number }, count: num
  */
 export function sankeyMade(content: Held, ask: SankeyNewAsk): SankeyMadeRead {
   if (sankeysOf(content).length >= MOST_IN_A_DIAGRAM) return { ok: false, why: 'full' }
-  const walk = walked(content.nodes, [], [], ask.rows)
+  const walk = walked(content.nodes, [], [], ask)
   if ('ok' in walk) return walk
   const style = SANKEY_USUAL.style
   const lines = linesOf(walk, sankeyStyleOf(style).barThickness)
@@ -271,7 +273,7 @@ export function sankeyMerged(content: Held, id: ID, ask: SankeyRowsAsk): SankeyM
   const read = readSankeys(content)
   const sankey = read.sankeyOf(id)
   if (!sankey) return { ok: false, why: 'none' }
-  const walk = walked(content.nodes, read.barsOf(sankey.id), read.bandsOf(sankey.id), ask.rows)
+  const walk = walked(content.nodes, read.barsOf(sankey.id), read.bandsOf(sankey.id), ask)
   if ('ok' in walk) return walk
   const lines = linesOf(walk, sankeyStyleOf(sankey.style).barThickness)
   const columns = sankey.columns ?? {}

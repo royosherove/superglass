@@ -1,11 +1,11 @@
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, NodeFactory } from '../../model/types'
 import { linkSpec, startDiagram } from '../builder'
 import { explain } from '../explain'
 import type { Explained } from '../explain'
-import { HALF, PITCH } from '../factory/kit'
+import { HALF, intended, PITCH } from '../factory/kit'
 import { background } from '../palette'
 import { CARD_LINE_SAYS, PHASES, ROW_SAYS, SAYS, SLOT_SAYS, WAYS_BACK } from './factoryWords'
-import { LAYERS, back, hook, moves, needs, productRows, rowsFor, slot } from './kit'
+import { BESIDE_THE_WORK, LAYERS, back, hook, moves, needs, productRows, rowsFor, slot } from './kit'
 import type { WayLaid } from './kit'
 import { needsWords, slotWords } from './sharedWords'
 
@@ -41,24 +41,28 @@ const x = (column: number): number => (column - 5.5) * PITCH
 type OnTheLine = Exclude<keyof typeof SAYS, 'binding_gate'>
 type Slot = keyof typeof SLOT_SAYS
 
-/** The line west to east. A gate says what it is and who decides at it, as the app writes the first need said on a shape of the pack. */
-const LINE: readonly { key: OnTheLine; concept: string; facts?: Record<string, string> }[] = [
-  { key: 'definition', concept: 'abstract-definition' },
-  { key: 'intake', concept: 'abstract-station-intake' },
+/**
+ * The line west to east. A gate says what it is and who decides at it, as the app writes the first need said on a
+ * shape of the pack. The work starts at Intake: the card before it takes no part in a run, and no line that
+ * carries work reaches the Ops gate after it.
+ */
+const LINE: readonly { key: OnTheLine; concept: string; factory?: Partial<NodeFactory> }[] = [
+  { key: 'definition', concept: 'abstract-definition', factory: { role: 'none' } },
+  { key: 'intake', concept: 'abstract-station-intake', factory: intended('noSource') },
   { key: 'specify', concept: 'abstract-station-specify' },
-  { key: 'spec_gate', concept: 'abstract-gate-spec', facts: { is: 'gate-spec', 'needs.mode': 'human-approves' } },
+  { key: 'spec_gate', concept: 'abstract-gate-spec', factory: { facts: { is: 'gate-spec', 'needs.mode': 'human-approves' } } },
   { key: 'build', concept: 'abstract-station-build' },
   { key: 'verify', concept: 'abstract-station-verify' },
   {
     key: 'merge_gate',
     concept: 'abstract-gate-merge',
-    facts: { is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' },
+    factory: { facts: { is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } },
   },
   { key: 'accept', concept: 'abstract-station-accept' },
-  { key: 'deploy_gate', concept: 'abstract-gate-deploy', facts: { is: 'gate-deploy', 'needs.mode': 'automated' } },
+  { key: 'deploy_gate', concept: 'abstract-gate-deploy', factory: { facts: { is: 'gate-deploy', 'needs.mode': 'automated' } } },
   { key: 'release', concept: 'abstract-station-release' },
   { key: 'learn', concept: 'abstract-station-learn' },
-  { key: 'ops_gate', concept: 'abstract-gate-production-action', facts: { is: 'gate-production-action', 'needs.mode': 'human-approves' } },
+  { key: 'ops_gate', concept: 'abstract-gate-production-action', factory: { facts: { is: 'gate-production-action', 'needs.mode': 'human-approves', ...BESIDE_THE_WORK } } },
 ]
 const column = (key: OnTheLine): number => LINE.findIndex((one) => one.key === key)
 
@@ -108,11 +112,11 @@ export function abstractFactory(theme?: string): ArchDocument {
   d.layer('platform', LAYERS.platform)
   d.layer('line', LAYERS.line)
 
-  LINE.forEach(({ key, concept, facts }, at) => d.shape('line', key, { concept, at: [x(at), rows.line], ...(facts && { factory: { facts } }) }))
+  LINE.forEach(({ key, concept, factory }, at) => d.shape('line', key, { concept, at: [x(at), rows.line], ...(factory && { factory }) }))
   d.shape('platform', 'binding_gate', {
     concept: 'abstract-gate-binding-change',
     at: [x(0), rows.platform],
-    factory: { facts: { is: 'gate-binding-change', 'needs.mode': 'human-approves' } },
+    factory: { facts: { is: 'gate-binding-change', 'needs.mode': 'human-approves', ...BESIDE_THE_WORK } },
   })
   for (const one of slots) slot(d, one.key, one.label, one.is, [one.x, rows.platform])
 

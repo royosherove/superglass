@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- In AI factory, the dots that Play sends where no work would move now cross the drawing once and stop. One
+  dot leaves every starting shape and takes every way at a fork. When the last one has arrived, or after a
+  minute, Play is no longer lit: press it to see them again. A Sankey keeps playing by its amounts and loops
+  keep travelling until you press Play again.
+- After a run on an example of an architecture, or on a drawing opened from a draw.io, Mermaid or other file,
+  the strip says how far the work got, such as "Work came to 3 of 12 shapes", and Build's list of what to fix
+  says it once. It says no time and no cost, because such a drawing sets none. A drawing of a factory says its
+  time and cost. While Play sends dots along the connectors, the strip does not say "Nothing to run yet".
+- The five examples of the tab Loop engineering and the two drawn with the pack Abstract bindings store how
+  each is meant to run: where its work starts, that a loop stands for the connector back from a check, and that
+  no work goes to a slot or a product. Each still opens marked as not meant to run as a factory and looks as
+  it did. Switch "This drawing runs as a factory" on for one of them and Build has nothing to fix.
+- Edit a whole Sankey as one table of text. In the options of a Sankey bar, open the tab "Amounts", choose
+  "Whole Sankey" and then "Raw table". Each band is a line: from, to, amount. Change a name or an amount,
+  add or delete lines, or paste a table from a spreadsheet or from a chat answer. The line under the table
+  tells you what Apply will change, or which lines it cannot read. Nothing changes until you press Apply
+  (Cmd or Ctrl with Enter), and one Undo takes it back.
 - Play a Sankey and each dot rides its band as a round bead that hops as it goes, comes into sight where the
   band begins and leaves it where the band ends; nothing is drawn behind a bead. With less motion asked of
   your computer the beads travel and do not hop. A dot on any other connector keeps its trail.

@@ -819,3 +819,22 @@ function amountWritten(value: number, unit: string | undefined): string {
 export function writeSankeyTable(rows: readonly SankeyTableRow[], unit?: string): string {
   return rows.map((row) => [cellWritten(row.from), cellWritten(row.to), amountWritten(row.value, unit)].join('\t')).join('\n')
 }
+
+/** The heading of a table that a person types in: the three columns by the names that the reader knows them by. */
+const TYPED_HEADING = 'From, To, Amount'
+
+/** A name between commas: in quotes where it holds a comma, a semicolon or a quote, so that the reader of rows gives it back as it is. */
+function cellTyped(cell: string): string {
+  const line = cellWritten(cell)
+  if (line.charCodeAt(0) === QUOTE || !/[,;"]/.test(line)) return line
+  return `"${line.replaceAll('"', '""')}"`
+}
+
+/**
+ * The rows as a table that a person types in: under a heading, a row a line, from, to and amount between
+ * commas, since a tab cannot be typed into a field. The heading makes the columns sure where every name is a
+ * number. `readSankeyTable` gives the rows back.
+ */
+export function writeSankeyTableTyped(rows: readonly SankeyTableRow[], unit?: string): string {
+  return [TYPED_HEADING, ...rows.map((row) => [cellTyped(row.from), cellTyped(row.to), amountWritten(row.value, unit)].join(', '))].join('\n')
+}

@@ -26,8 +26,8 @@ ai-software-factory/markdown 13957 adfd4a5c88de6f29
 ai-software-factory/html 18707 34357c253dd9b15b
 abstract-one-station/markdown 6485 7f645a9386c680f1
 abstract-one-station/html 10174 8be51baadc8b7ee7
-abstract-factory/markdown 21586 3a881d3ff0569daa
-abstract-factory/html 29006 d3dbd27e8eadad94
+abstract-factory/markdown 21617 ac4627203bbe31d6
+abstract-factory/html 29043 dc6a2ca835cc0452
 open-factory-ticket-line/markdown 2695 466a79a011a07f26
 open-factory-ticket-line/html 5772 21d56ed928f1a4e6
 open-factory-page-line/markdown 3166 f3e6a42d659ffe40
@@ -58,8 +58,8 @@ inner-loop/markdown 3254 faba5d95fc0b821a
 inner-loop/html 6111 26987733261a7a7f
 failed-run/markdown 3470 4b9e431c7923eb53
 failed-run/html 6264 dab645931c3f7f37
-review-by-risk/markdown 2782 a4564297952aa4b5
-review-by-risk/html 5498 9cf0848eaa54a9f7
+review-by-risk/markdown 2875 312101f90ddbd2d8
+review-by-risk/html 5609 138446d91cb44732
 from-production/markdown 3428 ecec741dc065453a
 from-production/html 6290 8f01cdab40565397
 line-to-finish/markdown 2195 b332afe7280fd973

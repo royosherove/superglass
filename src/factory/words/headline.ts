@@ -1,7 +1,7 @@
 import { hasLoad, isTour } from '../../model/factory'
 import type { Tone } from '../../model/factory'
 import type { FactoryRun, RunItem, Scenario, Seconds, StationId } from '../../model/types'
-import type { FactoryGraph } from '../engine'
+import type { FactoryGraph, Station } from '../engine'
 import { formatCount, formatMoney, formatSpan } from './format'
 import { KEEP_ARRIVING_TITLE, PLAY_ALL_TITLE } from './loadTitles'
 
@@ -83,6 +83,27 @@ function nothingEntered(run: FactoryRun): boolean {
   return run.totals.started <= 0 && !(Array.isArray(run.items) && run.items.length > 0)
 }
 
+/** True when a shape takes part in a run. */
+const takesPart = (station: Station): boolean => station.role !== 'none'
+
+/**
+ * How far the work of a run got: "Work came to 21 of 42 shapes". The count is of the shapes of the main diagram
+ * that take part, and of those the record says work arrived at; `graph` is the graph the run was worked out on,
+ * so for a run of one inner diagram alone that diagram is its main one. Empty where no shape takes part.
+ */
+export function reachWords(run: FactoryRun, graph: FactoryGraph): string {
+  let part = 0
+  let reached = 0
+  for (const station of graph.stations.values()) {
+    // Inside no other shape: a shape of the diagram the run starts in.
+    if (station.parent !== null || !takesPart(station)) continue
+    part += 1
+    const totals = Object.hasOwn(run.stations, station.id) ? run.stations[station.id] : undefined
+    if (totals && totals.arrived > 0) reached += 1
+  }
+  return part === 0 ? '' : `Work came to ${formatCount(reached)} of ${formatCount(part)} ${part === 1 ? 'shape' : 'shapes'}`
+}
+
 /**
  * The one line that says what a run came to, for the strip and for `describeRun` (2.5).
  *
@@ -92,10 +113,14 @@ function nothingEntered(run: FactoryRun): boolean {
  * $6.50 each". What is listed (and what was sent by hand beside a lead): "40 of 40 done in 4.4 days, $1.76
  * each", with the run's length. A cost of nothing is left out. A record that is still being worked out has work
  * in it and no totals yet: it reads "Working it out…", never "No work entered".
+ *
+ * `saysWork` false: nothing in the drawing says how work runs, so every time and cost of the record comes from
+ * usual numbers that nobody set. The line then says how far the work got (`reachWords`) and no time or cost.
  */
-export function runHeadline(run: FactoryRun, graph: FactoryGraph): string {
+export function runHeadline(run: FactoryRun, graph: FactoryGraph, saysWork = true): string {
   const { totals } = run
   if (totals.started <= 0) return nothingEntered(run) ? 'No work entered' : 'Working it out…'
+  if (!saysWork) return reachWords(run, graph) || 'No work entered'
   const cost = spentWords(totals.cost)
   if (totals.started === 1) return leadHeadline(run, graph, cost === null ? '' : `, ${cost}`)
   // A record that does not say what its scenario was (one that was not written by the engine) is read as a stream.
@@ -146,6 +171,16 @@ export interface ChipState {
    * here. Absent or null: the chip is what it is without it, character for character.
    */
   recorded?: { before: string; text: string } | null
+  /**
+   * False where nothing in the drawing says how work runs: the headline of a run then says how far the work got
+   * and no time or cost (`runHeadline`). Absent: the drawing says work.
+   */
+  saysWork?: boolean
+  /**
+   * True while the flows of the drawing play with no run made: dots travel along its connectors. The chip then
+   * never says that there is nothing to run. Absent: they do not play.
+   */
+  flowsPlay?: boolean
 }
 
 /** The chip, part by part. The shell's `RunChip` draws what this returns and decides nothing. */
@@ -188,7 +223,7 @@ export const NOTHING_TO_RUN = 'Nothing to run yet'
 
 /** True when a shape of the drawing takes part in a run. */
 export function somethingTakesPart(graph: FactoryGraph): boolean {
-  for (const station of graph.stations.values()) if (station.role !== 'none') return true
+  for (const station of graph.stations.values()) if (takesPart(station)) return true
   return false
 }
 
@@ -250,7 +285,7 @@ function waitsWords(state: ChipState): Pick<ChipWords, 'waits' | 'button'> {
 /**
  * The whole chip, from what the store holds (2.5), the first row that applies:
  *
- * - no shape takes part: "Nothing to run yet";
+ * - no shape takes part: "Nothing to run yet"; nothing while the flows of the drawing play with no run made;
  * - a tour in the lead's part, run or not: "A tour in 8 steps: nothing travels";
  * - being worked out: "Working it out…", with the spinner;
  * - no run, and something will not run: "2 will not run", in the bad tone;
@@ -275,7 +310,7 @@ export function chipWords(state: ChipState): ChipWords {
   const worth = count('warning')
   const after = worth > 0 ? `${formatCount(worth)} worth fixing` : ''
   const toFix = broken > 0 || worth > 0
-  if (!somethingTakesPart(state.graph)) return { before: '', text: NOTHING_TO_RUN, tone: 'plain', after: '', busy: false, toFix: false }
+  if (!somethingTakesPart(state.graph)) return { before: '', text: state.flowsPlay ? '' : NOTHING_TO_RUN, tone: 'plain', after: '', busy: false, toFix: false }
   if (state.part === 'lead' && isTour(state.scenario)) {
     const steps = state.scenario.steps.length
     return { before: '', text: `A tour in ${formatCount(steps)} ${steps === 1 ? 'step' : 'steps'}: nothing travels`, tone: 'plain', after, busy: false, toFix }
@@ -292,6 +327,6 @@ export function chipWords(state: ChipState): ChipWords {
   // A recorded run says where it comes from and its own figures. Nothing is worth fixing beside a record (it
   // cannot follow a change of the drawing), and it has no line of what the lead waited for: a trace says no wait.
   if (state.recorded) return { before: state.recorded.before, text: state.recorded.text, tone: 'plain', after: '', busy: false, toFix: false }
-  const headline = runHeadline(state.run, state.graph)
+  const headline = runHeadline(state.run, state.graph, state.saysWork)
   return { before, text: state.alone ? `This diagram alone: ${headline}` : headline, tone: 'plain', after, busy: false, toFix, ...waitsWords(state) }
 }

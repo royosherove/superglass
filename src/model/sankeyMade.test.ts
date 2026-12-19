@@ -191,6 +191,21 @@ describe('rows laid onto a Sankey that is there', () => {
     expect(read.sankey).toBe(doc.sankeys?.sk1)
   })
 
+  it('an end that is the id of a bar is that bar, and a new bar of that name where the rows go by name', () => {
+    // The bars of the budget have ids that no bar is named by.
+    const doc = budget()
+    for (const bar of ['Budget', 'Rent']) doc.nodes[bar] = { ...doc.nodes[bar], label: `The ${bar.toLowerCase()}` }
+    const rows = rowsOf([['Budget', 'Rent', 45]])
+    const ask = { rows, layer: doc.layers[0].id, newId: counting() }
+    const byId = partsOf(sankeyMerged(doc, 'sk1', ask))
+    expect(byId.bars).toEqual([])
+    expect(byId.changed).toEqual([{ ...doc.edges['e-Budget-Rent'], value: 45 }])
+    const byName = partsOf(sankeyMerged(doc, 'sk1', { ...ask, byName: true }))
+    expect(names(byName.bars)).toEqual(['Budget', 'Rent'])
+    expect(byName.bands).toMatchObject([{ source: { nodeId: byName.bars[0].id }, target: { nodeId: byName.bars[1].id }, value: 45 }])
+    expect(byName.changed).toEqual([])
+  })
+
   it('a new pair adds a band between the bars that are there', () => {
     const read = partsOf(merged(budget(), 'sk1', [['Salary', 'Savings', 7]]))
     expect(read.bars).toEqual([])
