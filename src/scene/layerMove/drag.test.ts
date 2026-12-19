@@ -6,22 +6,28 @@ import { installHotkeys } from '../../commands/registry'
 import { createEdge } from '../../model/defaults'
 import { layerElevation } from '../../model/layers'
 import type { Vec2 } from '../../model/types'
+import { parseDocument, serializeDocument, WORLD } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import type { NamePress } from '../layerRaise/drag'
 import { nameDragged } from '../stage/sheets/nameInHand'
+import { layerSheet } from '../stage/sheets/sheetBox'
+import { fitSheetsToOwnShapes, sheetsFitOwnShapes } from '../stage/sheets/sheetFit'
 import { CLICK_SLOP } from '../stage/sheets/tabHit'
 import { followLayerMove, layerMoveTravel } from './drag'
 
 /*
  * A drag of a layer's name across its plane on the real stores: the sample drawing, bottom to top Base (three
  * shapes and two connectors), Mid (one shape) and Top (none), in the 3D view. The stage is stood in for by one
- * rule: a pixel across the page is a unit along x, a pixel down the page is a unit along z.
+ * rule: a pixel across the page is a unit along x, a pixel down the page is a unit along z. Where `stage.lost`
+ * is set, the pointer has a place on the plane that is no number.
  */
+
+const stage = vi.hoisted(() => ({ lost: false }))
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToPlane: (clientX: number, clientY: number, planeY: number) => ({ x: clientX, y: planeY, z: clientY }) }))
+vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToPlane: (clientX: number, clientY: number, planeY: number) => ({ x: stage.lost ? Number.NaN : clientX, y: planeY, z: clientY }) }))
 
 let uninstall = () => {}
 
@@ -35,6 +41,7 @@ afterAll(() => uninstall())
 beforeEach(() => {
   resetApp()
   ui().setViewMode('3d')
+  stage.lost = false
 })
 
 /** The press: 500 px across and down the page, which the stand-in stage shows as that point of the plane. */
@@ -149,7 +156,6 @@ describe('a drag of the name of a layer with no key held', () => {
   it.each<[string, (draft: ReturnType<typeof doc>) => void, string, string]>([
     ['a locked layer', (draft) => void (draft.layers[0].locked = true), 'base', '“Base” is locked: unlock it to move it'],
     ['a hidden layer', (draft) => void (draft.layers[0].visible = false), 'base', '“Base” is hidden: show it to move it'],
-    ['a layer with nothing on it', () => {}, 'top', '“Top” has no shapes to move'],
     ['a layer whose every shape is locked', (draft) => void (draft.nodes.m.locked = true), 'mid', 'Every shape of “Mid” is locked: unlock one to move the layer'],
   ])('%s is not moved, and one sentence says why', (_what, change, layerId, says) => {
     store().apply(change)
@@ -160,6 +166,21 @@ describe('a drag of the name of a layer with no key held', () => {
     expect([places('a', 'b', 'c', 'm'), kept()]).toEqual(before)
     // The press was a drag all the same: it is no click on the name.
     expect([wasMoved(), ui().gesture, toasts()]).toEqual([true, null, [says]])
+  })
+
+  it('a layer with nothing on it moves by the box of its sheet, and the box that a layer keeps goes with its shapes', () => {
+    pressName('top')
+    dragBy({ x: 3 * step(), z: 0 })
+    send('pointerup', { x: 3 * step(), z: 0 })
+    const top = doc().layers.find((layer) => layer.id === 'top')
+    expect([typeof top?.sheetX, top?.sheetWidth !== undefined, toasts()]).toEqual(['number', true, []])
+    const before = top?.sheetX ?? 0
+    pressName('top')
+    dragBy({ x: -2 * step(), z: step() })
+    send('pointerup', { x: -2 * step(), z: step() })
+    expect(doc().layers.find((layer) => layer.id === 'top')?.sheetX).toBe(before - 2 * step())
+    store().undo()
+    expect(doc().layers.find((layer) => layer.id === 'top')?.sheetX).toBe(before)
   })
 
   it('does nothing until the pointer has gone further than a click may, and stays a hold once the press has become one', () => {
@@ -209,5 +230,65 @@ describe('a drag of the name of a layer with no key held', () => {
     send('pointermove', { x: 6 * step(), z: 0 })
     send('pointerup', { x: 6 * step(), z: 0 })
     expect([places('a', 'b', 'c'), kept()]).toEqual([before, [0, false]])
+  })
+})
+
+describe('a drag of the name of a layer, where the world ends and where nothing is written', () => {
+  const far = { x: 5_000_000, z: 0 }
+
+  it('a pointer that runs far out leaves the layer at the bound of the world, whole, and the layer comes back with the pointer', () => {
+    const before = places('a', 'b', 'c')
+    pressName()
+    dragBy(far)
+    const out = places('a', 'b', 'c')
+    const went = out[0].x - before[0].x
+    expect(out).toEqual(before.map((at) => ({ x: at.x + went, z: at.z })))
+    expect(Math.max(...out.map((at) => at.x))).toBe(WORLD)
+    // What the move wrote is what a file gives back.
+    const text = serializeDocument(doc())
+    const read = parseDocument(text)
+    expect([read.warnings, serializeDocument(read.doc)]).toEqual([[], text])
+    send('pointermove', { x: 2 * step(), z: 0 })
+    send('pointerup', { x: 2 * step(), z: 0 })
+    expect(places('a', 'b', 'c')).toEqual(before.map((at) => ({ x: at.x + 2 * step(), z: at.z })))
+    expect(kept()).toEqual([1, true])
+  })
+
+  it('a pointer whose place on the plane is no number moves nothing, and one sentence says so once', () => {
+    const before = [places('a', 'b', 'c'), kept()]
+    pressName()
+    stage.lost = true
+    dragBy({ x: 3 * step(), z: 0 })
+    dragBy({ x: 5 * step(), z: 0 })
+    expect([layerMoveTravel(), places('a', 'b', 'c')]).toEqual([null, before[0]])
+    send('pointerup', { x: 5 * step(), z: 0 })
+    expect([places('a', 'b', 'c'), kept(), toasts()]).toEqual([...before, ['That distance is not a number: the layer stays where it is']])
+  })
+
+  it('a layer with nothing on it that is brought back where it began keeps no box and leaves nothing for Undo', () => {
+    const was = [doc().layers, kept()]
+    pressName('top')
+    dragBy({ x: 2 * step(), z: 0 })
+    expect(doc().layers.find((layer) => layer.id === 'top')?.sheetX).toBeTypeOf('number')
+    dragBy({ x: 0, z: CLICK_SLOP + 1 })
+    send('pointerup')
+    expect([doc().layers, kept(), toasts()]).toEqual([...was, []])
+  })
+
+  it.each([
+    ['the shapes of their own layer', true],
+    ['the whole drawing', false],
+  ])('the sheet of a layer with nothing on it is as large after its first move as before, where sheets fit %s', (_fit, own) => {
+    const chosen = sheetsFitOwnShapes()
+    fitSheetsToOwnShapes(own)
+    try {
+      const before = layerSheet(doc(), 'top')
+      pressName('top')
+      dragBy({ x: 3 * step(), z: -step() })
+      send('pointerup', { x: 3 * step(), z: -step() })
+      expect(layerSheet(doc(), 'top')).toEqual({ minX: before.minX + 3 * step(), maxX: before.maxX + 3 * step(), minZ: before.minZ - step(), maxZ: before.maxZ - step() })
+    } finally {
+      fitSheetsToOwnShapes(chosen)
+    }
   })
 })

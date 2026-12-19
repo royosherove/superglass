@@ -350,7 +350,8 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
     const layer = content.layers.find((l) => l.id === entry.id)
     if (!layer) return
     copyOf.set(layer.id, ids.layers[i])
-    // A layer's sheet is the same inside: as solid, or outline only.
+    // A layer's sheet looks the same inside: as solid, or outline only. A box that the layer keeps of its sheet
+    // stays with the layer outside: the sheet inside is worked out from what went in.
     layers.push({ id: ids.layers[i], name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) })
   })
   const ground = copyOf.get(content.groundLayerId) ?? layers[0].id

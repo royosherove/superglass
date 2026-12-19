@@ -520,7 +520,8 @@ for no frame itself.
 - **Layer focus** (`useUI.focusLayerIds`): when the list is not empty, content on every other layer is drawn at
   about 22% opacity and does not respond to the pointer. Packets (§4.5) are the exception: on a layer out of focus
   they are not drawn at all (a dot at a fifth of its strength is a smudge) and the flow bar says how many are
-  out of view; packet counters follow their layer at 22%. Cmd/Ctrl-clicking a layer in the layers panel TICKS it (the
+  out of view; packet counters follow their layer at 22%. Cmd/Ctrl-clicking a layer in the layers panel, or its
+  name on the stage in the 3D view, TICKS it (the
   ticked layers are the pane's own set, `src/ui/layers/ticks.ts`: for doing one thing to several layers, not saved,
   not part of undo, kept per diagram); a layer joins or leaves the focus set from its row's menu ("Add to the
   layers that stay bright", "Dim this layer too"), and the active layer with `layer.focusToggle` (Shift+Mod+F,
@@ -1164,6 +1165,14 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   stage's overlays (`--z-on-canvas`, one rule of `src/styles/shell.css`), so whatever floats over an eye covers it
   and takes the click. Tests: beside the code in `scene/stage/sheets` (`TabEye.test.tsx`, `eyeHost.test.ts`,
   `tabHit.test.ts`, `tabMenuPress.test.ts`), `src/ui/layers/tagMenu.test.tsx`, and `e2e/layer-tags.spec.ts`.
+  A click on the tag with Cmd held on a Mac, with Ctrl held elsewhere, ticks the layer (`ticksByClick` and
+  `toggleTick` of `src/ui/layers/ticks.ts`, the rule and the deed of a row of the pane): the press begins no hold
+  and no drag and the layer in hand stays. A ticked tag wears a tick before its eye (`TabTick.tsx`, in the eyes'
+  overlay; `tabButtons.ts` holds what the two buttons share): a click on it unticks, and asked for a menu it
+  opens the tag's, where "Merge the ticked layers into this one" is. While layers are ticked in the 3D view the
+  status bar says how they are merged and how many they are (`tickedHint` of `src/ui/chrome/hints.ts`). Tests:
+  `NameTab.tick.test.tsx`, `TabTick.test.tsx`, `e2e/layer-tick.spec.ts`, and `e2e/layer-says-large.spec.ts` for
+  the first clause of that sentence at the largest text.
 - **With the sheets hidden, a layer that shows keeps its name tab and nothing else** (3D view,
   `settings.showLayerPlanes` off): `LayerSheet` is told `bare`, and its group is `layer-name` where a sheet's is
   `layer-sheet` and a hidden layer's `layer-tag`. That the names stay is a person's own choice, on by default and
@@ -1362,7 +1371,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   worked out from its shapes. The whole drag is one step of Undo and Escape puts the layer back. A locked
   layer, a hidden layer and a layer with no shape that may move each say why in one sentence
   (`layerMoveRefusal`), and the status bar says while the name is held that Shift raises (`layerMoveSays` of
-  `src/ui/chrome/hints.ts`).
+  `src/ui/chrome/hints.ts`). The move and the raise hear the window through one follower
+  (`followNameDrag` of `src/scene/layerRaise/nameDragFollow.ts`): each says what it does with the pointer, its
+  release, its loss, Escape and another drawing.
   While the pointer is within 40 px of the top edge of the stage and has gone up 80 px or more from the press
   (`atTheTop` of `src/scene/layerRaise/atTheTop.ts`), the card says what a letting go will hide, and a letting
   go there lays no room: it hides the dragged layer and the layers above it that are on the stage in this
@@ -4621,8 +4632,9 @@ sheet back; `Layer.outlineOnly`, §4.9) · `layer.sheetsSeeThrough` ("Make every
 sheet see-through": the way back in one step).
 The ticked layers, for doing one thing to several (the boxes of the layers pane: a box, a Cmd- or Ctrl-click on
 a row, a Shift-click for a run, the box above the list for all or none; in the list Space, Shift+arrows, Mod+A,
-and Escape to untick. The set is the pane's own, `src/ui/layers/ticks.ts`: not saved in the file, not part of
-undo, and ticking changes nothing on the stage): `layer.tick` (the active layer) · `layer.tickAll` ·
+and Escape to untick; in the 3D view a Cmd- or Ctrl-click on a layer's name on the stage. The set is the pane's
+own, `src/ui/layers/ticks.ts`: not saved in the file, not part of undo, and ticking changes nothing of the
+drawing: in the 3D view a ticked layer's name wears a tick): `layer.tick` (the active layer) · `layer.tickAll` ·
 `layer.tickNone` · `layer.showOnlyTicked` Alt+S (hides every other layer and shows the ticked ones; again, or
 `layer.showAll`, gives back what was visible before: one mechanism with `layer.solo`, and like it no undo step; a
 layer added meanwhile shows beside them and ends nothing) ·

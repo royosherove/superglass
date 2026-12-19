@@ -1,10 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
-import { isTicked, noteShownAlone, setTick, tickAll, tickedIds, tickNone, tickRunTo, toggleTick, useTicks } from './ticks'
+import { isTicked, noteShownAlone, setTick, tickAll, tickedIds, tickNone, tickRunTo, ticksByClick, toggleTick, useTicks } from './ticks'
+
+/** The keyboard in front of the person, as a row says it. */
+const platform = vi.hoisted(() => ({ mac: false }))
+vi.mock('../../commands/registry', async (original) => ({
+  ...(await original<typeof import('../../commands/registry')>()),
+  get IS_MAC() {
+    return platform.mac
+  },
+}))
 
 /** Stack bottom → top: a, b, c, d, e. A shape on b, which can be exploded into a diagram of its own. */
 function sample(): ArchDocument {
@@ -27,7 +36,10 @@ beforeEach(() => {
   stopSync = startStoreSync()
 })
 
-afterEach(() => stopSync())
+afterEach(() => {
+  stopSync()
+  platform.mac = false
+})
 
 describe('ticking layers', () => {
   it('starts with nothing ticked in a document that has just been opened', () => {
@@ -182,5 +194,18 @@ describe('the ticks are kept valid', () => {
     // Whoever ends it (the eye of a layer, "Show all layers", Shift+S): what was asked for is over with it.
     useUI.getState().setSoloRestore(null)
     expect(ticks().alone).toBeNull()
+  })
+})
+
+describe('the click that ticks', () => {
+  const press = (keys: Partial<Record<'metaKey' | 'ctrlKey', boolean>>) => ticksByClick({ metaKey: false, ctrlKey: false, ...keys })
+
+  it('is a click with Ctrl held off a Mac', () => {
+    expect([press({ ctrlKey: true }), press({ metaKey: true }), press({})]).toEqual([true, false, false])
+  })
+
+  it('is a click with Cmd held on a Mac, where Ctrl and a click ask for the menu', () => {
+    platform.mac = true
+    expect([press({ metaKey: true }), press({ ctrlKey: true }), press({ metaKey: true, ctrlKey: true }), press({})]).toEqual([true, false, false, false])
   })
 })

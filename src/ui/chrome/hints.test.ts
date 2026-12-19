@@ -591,13 +591,51 @@ describe('contextHint', () => {
     })
   })
 
-  it('says of a layer that is moved by its name that Shift raises it and which layer it is, first, in 120 letters at the most with a long name', () => {
+  it('says of a layer that is moved by its name first that Shift raises it, in a clause without its name, then which layer the drag moves, in 120 letters at the most with a long name', () => {
     const said = (layerInHand: string) => contextHint(ctx({ viewMode: '3d', gesture: 'layerMove', layerInHand }))
-    expect(said('Compute')).toBe('Hold Shift and drag to raise “Compute”. This drag moves it. Esc puts it back.')
-    expect(said('  ')).toBe('Hold Shift and drag to raise “Unnamed layer”. This drag moves it. Esc puts it back.')
+    expect(said('Compute')).toBe('Hold Shift and drag to raise; this drag moves “Compute”. Esc puts it back.')
+    expect(said('  ')).toBe('Hold Shift and drag to raise; this drag moves “Unnamed layer”. Esc puts it back.')
     const long = said('The storage of every region of the old and of the new estate')
     expect(long.length).toBeLessThanOrEqual(120)
-    expect(long).toMatch(/^Hold Shift and drag to raise “The storage of every .+”\. This drag moves it\. Esc puts it back\.$/)
+    expect(long).toMatch(/^Hold Shift and drag to raise; this drag moves “The storage of every .+”\. Esc puts it back\.$/)
+  })
+
+  describe('while layers are ticked', () => {
+    const MERGE = 'Alt+Shift+M'
+    const said = (ticked: number, patch: Partial<HintContext> = {}) => contextHint(ctx({ viewMode: '3d', ticked, keys: keyNames(false), commandKeys: { merge: MERGE }, ...patch }))
+
+    it('says in the 3D view first that a right click on a tick merges them, then how many are ticked, in 120 letters at the most', () => {
+      expect(said(3)).toBe('Right-click a tick to merge them; 3 layers are ticked. Alt+Shift+M merges them too. Ctrl-click unticks a name.')
+      expect(said(2, { keys: keyNames(true) })).toBe('Right-click a tick to merge them; 2 layers are ticked. Alt+Shift+M merges them too. Cmd-click unticks a name.')
+      expect(said(3, { commandKeys: {} })).toBe('Right-click a tick to merge them; 3 layers are ticked. Ctrl-click unticks a name.')
+      expect(said(128, { commandKeys: { merge: 'Option+Shift+M' } }).length).toBeLessThanOrEqual(120)
+    })
+
+    it('says with one layer ticked first how a second is ticked', () => {
+      expect(said(1)).toBe('Ctrl-click a name to tick it too; 1 layer is ticked. Right-click a tick to merge the ticked layers.')
+      expect(said(1, { keys: keyNames(true) })).toBe('Cmd-click a name to tick it too; 1 layer is ticked. Right-click a tick to merge the ticked layers.')
+    })
+
+    it('speaks with nothing selected only: a selected shape or connector says its own, and so do a drag and an armed tool', () => {
+      const selected = { selection: { nodes: 1, edges: 0 } }
+      const line = { selection: { nodes: 0, edges: 1 } }
+      expect(said(2, selected)).toBe(contextHint(ctx({ viewMode: '3d', keys: keyNames(false), commandKeys: { merge: MERGE }, ...selected })))
+      expect(said(2, line)).toBe(contextHint(ctx({ viewMode: '3d', keys: keyNames(false), commandKeys: { merge: MERGE }, ...line })))
+      expect(said(2, selected)).not.toBe(said(2))
+      expect(said(2, { gesture: 'move', ...selected })).toBe(contextHint(ctx({ viewMode: '3d', gesture: 'move', keys: keyNames(false), ...selected })))
+      expect(said(2, { tool: 'connect' })).toBe(contextHint(ctx({ viewMode: '3d', tool: 'connect', keys: keyNames(false) })))
+    })
+
+    it('says nothing of them in the flat view, where no name stands on the stage, nor while none is ticked', () => {
+      expect(said(2, { viewMode: '2d' })).toBe(contextHint(ctx({ viewMode: '2d', keys: keyNames(false) })))
+      expect(said(0)).toBe(contextHint(ctx({ viewMode: '3d', keys: keyNames(false) })))
+    })
+
+    it('speaks in the AI factory interface after what the keys do where the keyboard is, and before the place', () => {
+      const context = ctx({ viewMode: '3d', ticked: 2, keys: keyNames(false), commandKeys: { merge: MERGE }, inside: 'Orders' })
+      expect(statusHint(context, { focus: 'Space ticks the row.' })).toBe('Space ticks the row.')
+      expect(statusHint(context, { view: 'Add a step.' })).toBe(said(2))
+    })
   })
 
   it('has a sentence for every gesture and every tool, with no symbols or shouting', () => {

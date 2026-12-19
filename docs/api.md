@@ -791,6 +791,11 @@ but a striped outer edge and its name tag, the far left of the pane's slider; it
 { "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
 ```
 
+In the file of a drawing a layer may also say where its sheet lies and how large it is: `sheetX` and `sheetZ`
+(the middle of the sheet) with `sheetWidth` and `sheetDepth`, all four together. The 3D view then draws that
+sheet, and makes it larger on a side where a shape of the layer would stand outside it. A layer that says none
+of the four has the sheet that fits its shapes. No operation sets the four yet.
+
 ### removeLayer
 
 `layer`. Its shapes go with it, and so do their connectors and their loops (`removedShapes`,

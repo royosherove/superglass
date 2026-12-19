@@ -3,6 +3,7 @@ import { edgeLookForRole, resolveEdgeFactory } from './factory'
 import { footprintBounds, footprintUnion, rectCenter, rectUnion } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
+import { withoutSheetBox } from './layerSheet'
 import { docAsOf, layPhases, phasesOf, ranksOf, thereAsOf, thereIn } from './phases'
 import type { MarkWrite } from './phases'
 import { placesMoved } from './shapeDiffers'
@@ -275,7 +276,8 @@ function layersFor(content: DiagramContent, block: ArchDocument, holderLayer: La
 /** B's main diagram as it goes under the holder: moved by `move`, every shape on a layer of C. */
 function diagramOf(block: Block, onto: ReadonlyMap<ID, Layer>, holderLayer: Layer, move: Vec2): SubDiagram {
   const shifted = (p: Vec2): Vec2 => ({ x: p.x + move.x, z: p.z + move.z })
-  const layers = [...new Set([...onto.values()])].map((layer) => ({ ...layer }))
+  // A box that a layer keeps of its sheet stays with the layer of the drawing, as where shapes are wrapped or moved into a shape.
+  const layers = [...new Set([...onto.values()])].map(withoutSheetBox)
   const nodes: Record<ID, NodeItem> = {}
   for (const node of Object.values(block.doc.nodes)) {
     nodes[node.id] = { ...structuredClone(node), layerId: (onto.get(node.layerId) ?? holderLayer).id, position: shifted(node.position), ...(node.later ? { later: placesMoved(node.later, move, WORLD) } : {}) }

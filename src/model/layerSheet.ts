@@ -5,10 +5,24 @@ import type { Layer } from './types'
  * above 0: how solid its sheet is), or that it is outline only (`Layer.outlineOnly`: no surface, a striped
  * edge), or nothing: the see-through sheet every layer starts with. Never both. Pure, so that a file's reader,
  * an operation, the outline and the diff a script reads, and the Layers pane keep it and say it by these lines.
+ *
+ * Apart from how its sheet looks, a layer may keep the box of its sheet (`SheetBox`): where the sheet lies and
+ * how large it is. A copy of a layer in another diagram takes the look (`sheetKept`) and not the box.
  */
 
 /** What a layer keeps of its sheet: nothing (the see-through sheet), a number, or that it is outline only. Never both. */
 export type SheetKept = Pick<Layer, 'solid' | 'outlineOnly'>
+
+/** The box of a sheet on the plane of its layer: its middle and its size. */
+export interface SheetBox {
+  x: number
+  z: number
+  width: number
+  depth: number
+}
+
+/** The four numbers a layer keeps of that box, by their names in a file, in the order they are written there. */
+export const SHEET_BOX_NAMES = ['sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'] as const
 
 /** The sheet with no surface, as it is called wherever it is said. */
 export const OUTLINE_ONLY = 'outline only'
@@ -30,6 +44,31 @@ export function keepSheet(layer: Layer, of: SheetKept): void {
   else layer.solid = solid
   if (outlineOnly) layer.outlineOnly = true
   else delete layer.outlineOnly
+}
+
+/** The box that a layer keeps of its sheet, or null where it keeps none: four numbers or nothing. */
+export function sheetBoxKept(layer: Pick<Layer, (typeof SHEET_BOX_NAMES)[number]>): SheetBox | null {
+  const { sheetX: x, sheetZ: z, sheetWidth: width, sheetDepth: depth } = layer
+  return x === undefined || z === undefined || width === undefined || depth === undefined ? null : { x, z, width, depth }
+}
+
+/** A copy of the layer that keeps no box of its sheet: a copy made for another diagram has its sheet worked out from what went with it. */
+export function withoutSheetBox(layer: Layer): Layer {
+  const copy = { ...layer }
+  keepSheetBox(copy, null)
+  return copy
+}
+
+/** Makes a layer keep that box of its sheet, or none (null): the one writer of the four numbers. */
+export function keepSheetBox(layer: Layer, box: SheetBox | null): void {
+  if (!box) {
+    for (const name of SHEET_BOX_NAMES) delete layer[name]
+    return
+  }
+  layer.sheetDepth = box.depth
+  layer.sheetWidth = box.width
+  layer.sheetX = box.x
+  layer.sheetZ = box.z
 }
 
 /**

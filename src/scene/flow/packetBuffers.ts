@@ -11,7 +11,8 @@ import type { RouteTable } from './routeTable'
 
 /**
  * Turns the engine's packets into the flat arrays the GPU draws from: one small sphere per packet, plus soft
- * glow sprites (a halo around the packet and a short tapering trail behind it).
+ * glow sprites (a halo around the packet and, on a connector that is no band of a Sankey, a short tapering
+ * trail behind it). On a band a packet is a bead: round, with nothing behind it, hopping as it travels.
  *
  * Pure number crunching with no three.js, written to allocate nothing per frame: with thousands of packets
  * this runs sixty times a second.
@@ -72,6 +73,8 @@ export interface PacketLook {
    * (sim/shownAlone.ts). Absent while every colour is shown.
    */
   shows?: (carried: Color | null) => boolean
+  /** The person asked for less motion: a bead of a band travels and does not hop. Absent means it hops. */
+  still?: boolean
 }
 
 export interface DrawCounts {
@@ -153,6 +156,14 @@ const TRAIL_MAX_RADII = 8
 /** Radius of the trail's first and last sprite, as fractions of the packet's radius: it tapers like a comet's. */
 const TRAIL_WIDE = 1
 const TRAIL_NARROW = 0.35
+/** A bead of a band makes one hop over this many of its radii of way… */
+const HOP_RADII = 10
+/** …rises this many radii at the top of it… */
+const HOP_HEIGHT_RADII = 2.2
+/** …and from straight above, where a height cannot be seen, is larger by this share at the top instead. */
+const HOP_GROWTH = 0.3
+/** The halo of a bead stays on the band, and is smaller by this share while the bead is at the top of a hop. */
+const HOP_HALO_LOSS = 0.3
 /**
  * A packet is never drawn smaller than this many pixels in radius: seen from far enough to take in a whole
  * diagram, true-size packets would be specks and the flow would not read at all…
@@ -241,6 +252,22 @@ const GOLDEN_SHARE = (Math.sqrt(5) - 1) / 2
  */
 function placeAcross(id: number, radius: number, reach: number): number {
   return radius < reach ? (((id * GOLDEN_SHARE) % 1) * 2 - 1) * (1 - radius / reach) : 0
+}
+
+/**
+ * A second such number. A dot's number times the one and times the other fall evenly over a square: what is
+ * read from the second says nothing of what is read from the first.
+ */
+const SILVER_SHARE = Math.SQRT2 - 1
+
+/**
+ * How high a bead of a band is in its hop: 0 on the band, 1 at the top. It comes from the way the bead has
+ * travelled and from its own number and nothing else, so a bead lands at the same places in every frame and
+ * in every replay and stands still while the run is paused. Beads abreast are out of step, wherever across
+ * the band they ride: no line of beads rises together.
+ */
+export function hopOf(id: number, travelled: number, size: number): number {
+  return Math.abs(Math.sin(Math.PI * (travelled / (HOP_RADII * size) + id * SILVER_SHARE)))
 }
 
 /**
@@ -358,11 +385,16 @@ export function writePackets(
     const travelled = (packet.reverse ? 1 - packet.t : packet.t) * length
     const ease = Math.min(EASE_RADII * size, EASE_SHARE * length)
     const presence = ease > 0 ? smooth(Math.min(travelled, length - travelled) / ease) : 1
-    const radius = size * (END_SCALE + (1 - END_SCALE) * presence) * shrink
+    const atRest = size * (END_SCALE + (1 - END_SCALE) * presence) * shrink
+    // A packet of a band is a bead that hops: higher, or seen from straight above larger.
+    const bead = halfWidth > 0
+    const hop = bead && !look.still ? hopOf(packet.id, travelled, size) : 0
+    const radius = atRest * (1 + HOP_GROWTH * hop * plan)
 
     const lift = size * LIFT + 1
     const x = point[0]
-    const y = point[1] + lift
+    const onLine = point[1] + lift
+    const y = onLine + HOP_HEIGHT_RADII * size * hop
     const z = point[2]
 
     const m = spheres * 16
@@ -380,16 +412,18 @@ export function writePackets(
     colors[c] = core[0]
     colors[c + 1] = core[1]
     colors[c + 2] = core[2]
-    alphas[spheres] = strength
-    if (strength < 1) faint++
+    // A bead comes out of nothing where its band starts and goes into nothing where it ends.
+    const opacity = bead ? strength * presence : strength
+    alphas[spheres] = opacity
+    if (opacity < 1) faint++
     spheres++
 
     if (glows >= glowCapacity) continue
     let g = glows * 4
     glowCenters[g] = x
-    glowCenters[g + 1] = y
+    glowCenters[g + 1] = onLine
     glowCenters[g + 2] = z
-    glowCenters[g + 3] = radius * HALO_RADII
+    glowCenters[g + 3] = atRest * HALO_RADII * (1 - HOP_HALO_LOSS * hop)
     glowTints[g] = tint[0]
     glowTints[g + 1] = tint[1]
     glowTints[g + 2] = tint[2]
@@ -410,7 +444,7 @@ export function writePackets(
       glows++
     }
 
-    if (trail === 0 || length <= 0) continue
+    if (bead || trail === 0 || length <= 0) continue
     const reach = Math.max(TRAIL_MIN_RADII * size, Math.min(TRAIL_MAX_RADII * size, unitsPerSecond * TRAIL_SECONDS))
     const spacing = reach / trail
     const backwards = packet.reverse ? 1 : -1

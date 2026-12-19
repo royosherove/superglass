@@ -82,6 +82,8 @@ export interface HintContext {
   showing?: { shown: number; total: number } | null
   /** The name of the layer that is moved across its plane by a drag of its name; absent while none is. */
   layerInHand?: string
+  /** How many layers are ticked (ui/layers/ticks.ts); nought or absent while none is. */
+  ticked?: number
   /** The names of the layers that are hidden on this page (`useUI.asideLayerIds`); empty or absent while none is. */
   aside?: readonly string[]
   /** The person hid one of those layers themselves: the sentence then does not say who hid them. */
@@ -144,10 +146,10 @@ export interface HintContext {
   /**
    * Keys as the registry prints them, for the hints that name a command's own key: `open` for "Open the
    * diagram inside", `add` for "Add to the selection", `rename` for "Rename" (Shift+Enter, never typed here: a
-   * Mac's keyboard has no F2 in reach), `showAll` for "Show everything". Absent when the command has no key right
-   * now: the clause is then left out.
+   * Mac's keyboard has no F2 in reach), `showAll` for "Show everything", `merge` for "Merge the ticked layers". Absent
+   * when the command has no key right now: the clause is then left out.
    */
-  commandKeys?: { open?: string; add?: string; rename?: string; showAll?: string; delete?: string }
+  commandKeys?: { open?: string; add?: string; rename?: string; showAll?: string; delete?: string; merge?: string }
   /**
    * The loop that is picked, by the names of its two shapes (empty for a shape without a name). Null or absent
    * while none is picked.
@@ -199,11 +201,11 @@ function scrollOf(ctx: HintContext): Scroll {
 
 /**
  * What a drag of a layer's name says while it moves the layer. Its first clause says that the same drag with
- * Shift raises the layer, and which layer: the simple UI keeps that clause where its line is short of room. With
- * the longest name it is 120 letters at the most.
+ * Shift raises the layer: the simple UI keeps that clause where its line is short of room, so it is short and
+ * the layer's name comes after it. With the longest name the sentence is 120 letters at the most.
  */
 function layerMoveSays(name: string, shift: string): string {
-  return `Hold ${shift} and drag to raise “${shortName(name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer'}”. This drag moves it. Esc puts it back.`
+  return `Hold ${shift} and drag to raise; this drag moves “${shortName(name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer'}”. Esc puts it back.`
 }
 
 function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): string {
@@ -553,6 +555,22 @@ function busyHint(ctx: HintContext, keys: KeyNames): string | null {
   }
 }
 
+/**
+ * What the bar says in the 3D view while layers are ticked and the hands are free: that a right click on a tick
+ * (the ticked name's own menu) merges them, and how many are ticked. Its first clause teaches the next step, the
+ * merge or with one layer ticked the tick of a second: the simple UI keeps that clause where its line is short
+ * of room, so it is short. Null in the flat view, where no name stands on the stage, while no layer is ticked,
+ * and under a selection, which says its own: ticks may stand for long (they also dim the other layers).
+ */
+function tickedHint(ctx: HintContext, keys: KeyNames): string | null {
+  const count = ctx.ticked ?? 0
+  if (count === 0 || ctx.viewMode !== '3d') return null
+  if (ctx.selection.nodes > 0 || ctx.selection.edges > 0) return null
+  if (count === 1) return `${keys.mod}-click a name to tick it too; 1 layer is ticked. Right-click a tick to merge the ticked layers.`
+  const byKey = ctx.commandKeys?.merge ? ` ${ctx.commandKeys.merge} merges them too.` : ''
+  return `Right-click a tick to merge them; ${count} layers are ticked.${byKey} ${keys.mod}-click unticks a name.`
+}
+
 /** What the key of the list of commands does on an empty drawing: the head of the sentence of rest, and what the first hint of an empty plain diagram asks the interface in use. */
 export const listKeyAdds = (list: string): string => `Press ${list} to add a shape by its name`
 
@@ -566,7 +584,7 @@ export function startsDrawing(list: string | undefined): string {
 
 /** What to tell the person right now, as one or two short sentences. */
 export function contextHint(ctx: HintContext): string {
-  return busyHint(ctx, ctx.keys) ?? selectionHint(ctx, ctx.keys)
+  return busyHint(ctx, ctx.keys) ?? tickedHint(ctx, ctx.keys) ?? selectionHint(ctx, ctx.keys)
 }
 
 /** Who has something to say in the status bar of the AI factory interface, beside the pointer and the keys. */
@@ -666,7 +684,8 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  *    stage. It is said also while the keyboard is in a view's dock: Observe opens with
  *    the keyboard in its dock, and a person who went to a shape from there (Alt+G) would read what Enter does
  *    on a row in place of what the shape waits for.
- * 4. What the keys do where the keyboard is (`data-status-hint`).
+ * 4. What the keys do where the keyboard is (`data-status-hint`); then, in the 3D view while layers are ticked
+ *    and nothing is selected, how many and how they are merged from the stage (`tickedHint`).
  * 5. The picked loop, by its two shapes. Else, with nothing selected: "show only" held by a person, then the
  *    diagram inside a shape that is open. Both change what Esc does, which the bar must not stop saying.
  * 6. What work waits for at the step that rests in Build, with nothing selected: the wait's own sentence.
@@ -696,6 +715,7 @@ export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
     said(voices.notice) ??
     (selected ? said(voices.wait) : null) ??
     afterPhases(phases, said(voices.focus)) ??
+    tickedHint(ctx, keys) ??
     pickedLoopHint(ctx) ??
     placeHint(ctx) ??
     said(voices.wait) ??

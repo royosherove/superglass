@@ -1,12 +1,13 @@
 import { create } from 'zustand'
+import { IS_MAC } from '../../commands/registry'
 import type { ArchDocument, ID, Layer } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { panelOrder, rowRun, tickedLayers, validTicks } from './layerMath'
 
 /**
- * The ticked layers: the ones a person picked with the boxes of the layers pane, to do one thing to several
- * layers at once (show only those, merge them, hide, lock or delete them, focus on them).
+ * The ticked layers: the ones a person picked with the boxes of the layers pane or on their names on the stage
+ * (scene/stage/sheets/NameTab.tsx), to do one thing to several layers at once (show only those, merge them, hide, lock or delete them, focus on them).
  *
  * They are the pane's own: not saved in the file and not part of undo. Ticking never changes what is on the
  * stage by itself. The set is kept valid here: a layer that goes (deleted, merged away, taken back by undo)
@@ -56,7 +57,15 @@ export function setTick(id: ID, on: boolean): void {
   useTicks.setState(on ? { ids: [...ids, id], last: id } : { ids: ids.filter((other) => other !== id), last: last === id ? null : last })
 }
 
-/** The box of a row, a Cmd-click (Ctrl-click off macOS) on it, Space with the keyboard on it. */
+/**
+ * Whether a click ticks a layer rather than picks it, by the keys held: Cmd on a Mac, where Ctrl and a click ask
+ * for the menu, and Ctrl elsewhere. On a row of the list and on a layer's name on the stage alike.
+ */
+export function ticksByClick(press: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  return IS_MAC ? press.metaKey && !press.ctrlKey : press.ctrlKey
+}
+
+/** The box of a row, a click that ticks (`ticksByClick`) on it or on its name on the stage, Space with the keyboard on it. */
 export function toggleTick(id: ID): void {
   setTick(id, !isTicked(id))
 }

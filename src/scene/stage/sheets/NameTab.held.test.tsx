@@ -25,8 +25,10 @@ import { TAB } from './tabSlide'
 // The eye of the layer in hand is of the page, not of the stage: it has no part in where a plate hangs.
 vi.mock('@react-three/drei', async () => ({ ...(await import('../../nodes/fontGate.testkit')).gatedDrei, Html: () => null }))
 // The drag is stood in for: a test says where its pointer is on the page.
-const drag = vi.hoisted(() => ({ pointer: null as { x: number; y: number } | null }))
+const drag = vi.hoisted(() => ({ pointer: null as { x: number; y: number } | null, travel: null as { x: number; z: number } | null }))
 vi.mock('../../layerRaise/drag', () => ({ followLayerDrag: () => () => false, layerDragPointer: () => drag.pointer }))
+// So is the move across the plane: a test says how far its pointer has gone on the plane.
+vi.mock('../../layerMove/drag', () => ({ followLayerMove: () => () => false, layerMoveTravel: () => drag.travel }))
 // A press on a name takes the pointer from the stage: there is no stage to take it from here.
 vi.mock('../../interaction', () => ({ interaction: { claimPointer: () => {} } }))
 
@@ -94,6 +96,7 @@ beforeEach(async () => {
   lookFrom(30, 35)
 })
 afterEach(() => {
+  drag.travel = null
   closeStage()
   stageView.flat = 1
 })
@@ -117,6 +120,21 @@ describe('the name of a layer that is dragged by it', () => {
     gestureIs(null)
     frame()
     expect(endOf(dragged)).toEqual(slid)
+  })
+
+  it('goes as far across its plane as the pointer of a move has gone, from where it hung, and no other name goes; after the move it hangs where the view has it', () => {
+    const [hung, over] = [footOf(dragged), footOf(above)]
+    gestureIs('layerMove', dragged)
+    for (const travel of [{ x: 37.5, z: -22 }, { x: -130, z: 64.25 }]) {
+      drag.travel = travel
+      frame()
+      expect(footOf(dragged), JSON.stringify(travel)).toEqual([hung[0] + travel.x, hung[1], hung[2] + travel.z])
+      expect(footOf(above)).toEqual(over)
+    }
+    drag.travel = null
+    gestureIs(null)
+    frame()
+    expect(footOf(dragged)).toEqual(hung)
   })
 
   it('slides as every name does while a gesture of another kind holds', () => {

@@ -11,7 +11,7 @@ export function fitSheetsToOwnShapes(yes: boolean): void {
   own = yes
 }
 
-/** Whether each layer sheet fits the shapes of its own layer. Asked by the reckoning of the sheets alone (./sheetBox.ts). */
+/** Whether each layer sheet fits the shapes of its own layer. Asked by the reckoning of the sheets (./sheetBox.ts) and by the move that gives a layer with no shape the box of its sheet (../../layerMove/drag.ts). */
 export function sheetsFitOwnShapes(): boolean {
   return own
 }

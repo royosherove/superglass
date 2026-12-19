@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC } from './factory'
+import { keepSheetBox, sheetBoxKept } from './layerSheet'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from './textSize'
 import type { ArchDocument, ID, NodeItem, Scenario, ScenarioStep } from './types'
 import { parseDocument, serializeDocument } from './validate'
@@ -203,6 +204,15 @@ describe('carrying a wrap out', () => {
     expect(high.next.diagrams?.g1.layers.map((layer) => layer.name)).toEqual(['Tools', 'People'])
     expect(high.next.diagrams?.g1.groundLayerId).toBe('gl1')
     expect(high.next.nodes.w.layerId).toBe(top.id)
+  })
+
+  it('leaves the box that a layer keeps of its sheet with the layer outside: its copy inside keeps none', () => {
+    const doc = line()
+    const box = { x: 0, z: 0, width: 4000, depth: 3000 }
+    keepSheetBox(doc.layers[0], box)
+    const { next } = wrapped(doc, MIDDLE)
+    expect(next.diagrams?.g1.layers.map((layer) => sheetBoxKept(layer))).toEqual([null])
+    expect(sheetBoxKept(next.layers[0])).toEqual(box)
   })
 
   it('keeps a crossing connector’s bend points as far as the box round the shapes, its label, look and run properties', () => {

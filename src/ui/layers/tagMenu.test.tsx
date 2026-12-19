@@ -188,6 +188,15 @@ describe('the rows of a tag’s menu', () => {
   it('is empty for a layer that has gone', () => {
     expect(tagMenuItems('nowhere', AT)).toEqual([])
   })
+
+  it('with two layers ticked, on the tag of one of them: a row merges the ticked layers into that one, in one undo step; with one ticked there is no such row', () => {
+    useTicks.setState({ ids: [top], alone: null })
+    expect(words(tagMenuItems(top, AT)).some((label) => label.startsWith('Merge the ticked'))).toBe(false)
+    useTicks.setState({ ids: [top, base], alone: null })
+    const steps = useDoc.getState().past.length
+    row(tagMenuItems(base, AT), 'Merge the ticked layers into this one').onSelect?.()
+    expect([layers().map((l) => l.id), useTicks.getState().ids, useDoc.getState().past.length - steps]).toEqual([[base, middle], [], 1])
+  })
 })
 
 describe('what the eye at a tag’s end says', () => {

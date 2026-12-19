@@ -8,13 +8,11 @@ import { IconButton } from '../../../ui/kit'
 import { soloedLayerId } from '../../../ui/layers/layerMath'
 import { chordOf, useRegistryVersion } from '../../../ui/rail/run'
 import { askTagMenu, EYE_ATTRIBUTE, eyeCommand, eyeLabel, toggleFromTag } from '../../../ui/layers/tagMenu'
+import { useTicks } from '../../../ui/layers/ticks'
 import '../../../ui/layers/layers.css'
 import { interaction } from '../../interaction'
-import { pageIsFilm } from '../cubeShown'
-import { layersAboveCut } from '../../layerDive'
 import { useEyeHost } from './eyeHost'
-import { cutLayerOf } from './layerCut'
-import { TAB } from './tabSlide'
+import { PAST_END, SIDE, useTabButtons } from './tabButtons'
 
 /**
  * The eye at the end of a layer's name tab: one click hides the layer, one more shows it, so a layer can be
@@ -37,21 +35,8 @@ import { TAB } from './tabSlide'
 /** The eye stays this long after the pointer has left the tab: the way from the name to the eye crosses bare stage. */
 export const LINGER_MS = 700
 
-/**
- * The eye's side, in pixels: under the distance between the names of a stack as a diagram of eight layers opens
- * (22 px and more), so that no eye lies on the eye of the next layer.
- */
-const SIDE = 20
-
-/**
- * How far past the end of the plate the middle of the eye stands, in the tab's own units along its own line: the
- * names of a stack run aslant, and an eye beside the end of its plate rather than on its line would lie on the
- * end of a longer name above or beneath it.
- */
-const PAST_END = TAB.height * 0.75
-
-/** Where the pin of the cut stands at this tab, the eye stands this far further, in pixels: the pin's width and its gap (TabPin.tsx). */
-const PAST_PIN = 32
+/** Where the tick of a ticked layer stands at this tab, the eye stands this far further, in pixels: the tick's side and its gap (TabTick.tsx). */
+const PAST_TICK = SIDE + 4
 
 export interface TabEyeProps {
   layerId: ID
@@ -86,20 +71,16 @@ export function TabEye({ layerId, at, pointed }: TabEyeProps) {
   /** The focus on this layer has left it on its own: its eye is then the way back to the others, as in the pane. */
   const alone = useUI((s) => soloedLayerId(stack, s.soloRestore) === layerId)
   const inHand = useUI((s) => s.activeLayerId === layerId)
-  const spatial = useUI((s) => s.viewMode === '3d')
-  const bare = useUI((s) => s.exporting || s.presenting || pageIsFilm(s))
-  const cutAt = useUI((s) => cutLayerOf(s, { layers: stack }))
-  const hiddenHere = useUI((s) => s.asideLayerIds.includes(layerId))
-  // A layer the cut has taken off the stage has no tab, hidden or not; nor has a layer that is hidden in this window.
-  const onStage = spatial && !bare && !hiddenHere && !layersAboveCut({ layers: stack }, cutAt).includes(layerId)
+  const ticked = useTicks((s) => s.ids.includes(layerId))
+  const { onStage, pastPin } = useTabButtons(layerId)
   const { near, onEye } = useNear(pointed, onStage)
   const host = useEyeHost()
   if (!layer || !onStage) return null
   if (layer.visible && !inHand && !near) return null
   const [alongTab, acrossTab, above] = at
-  const pastPin = cutAt === layerId ? PAST_PIN : 0
+  const past = pastPin + (ticked ? PAST_TICK : 0)
   return (
-    <Html position={[alongTab + PAST_END, acrossTab, above]} portal={host} style={{ transform: `translate3d(calc(-50% + ${pastPin}px), -50%, 0)` }}>
+    <Html position={[alongTab + PAST_END, acrossTab, above]} portal={host} style={{ transform: `translate3d(calc(-50% + ${past}px), -50%, 0)` }}>
       <IconButton
         size="sm"
         // The look of the pin beside a tab: a small button on a plate of its own, so that it reads over any diagram.

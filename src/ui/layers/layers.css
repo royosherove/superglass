@@ -597,6 +597,13 @@
   color: var(--accent);
 }
 
+/* The tick beside the name of a ticked layer on the stage: a ticked box, as the one of its row. */
+.k-iconbtn.layers__tick--stage,
+.k-iconbtn.layers__tick--stage:enabled:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* The mark of a layer in focus: the accent, because focus is something that is switched on. */
 .layers__focus {
   display: inline-flex;

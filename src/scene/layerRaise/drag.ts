@@ -12,6 +12,7 @@ import { CLICK_SLOP } from '../stage/sheets/tabHit'
 import { atTheTop, goesToTheTop } from './atTheTop'
 import { looksDownTheStack } from './fromAbove'
 import { givePx } from './give'
+import { followNameDrag } from './nameDragFollow'
 import { sheetGives } from './sheetGive'
 
 /**
@@ -138,7 +139,6 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
   let over = false
 
   const move = (e: PointerEvent) => {
-    if (e.pointerId !== down.pointerId) return
     if (!dragged) {
       // A press that became a hold stays one, and a click may slip a little.
       if (held()) return stop()
@@ -170,8 +170,7 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     invalidate()
     if (raise) useUI.getState().setGesture(null)
   }
-  const up = (e: PointerEvent) => {
-    if (e.pointerId !== down.pointerId) return
+  const letGo = () => {
     if (layerDragAtTheTop()) return hide()
     const opened = raise?.opened
     end()
@@ -191,31 +190,7 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     raise?.opened?.putBack()
     end()
   }
-  const lost = (e: PointerEvent) => {
-    if (e.pointerId === down.pointerId) putBack()
-  }
-  const key = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !raise) return
-    // Escape belongs to the drag: it must not also put a tool down or clear the selection.
-    e.preventDefault()
-    e.stopPropagation()
-    putBack()
-  }
-  const stop = () => {
-    window.removeEventListener('pointermove', move, true)
-    window.removeEventListener('pointerup', up, true)
-    window.removeEventListener('pointercancel', lost, true)
-    window.removeEventListener('blur', putBack)
-    window.removeEventListener('keydown', key, true)
-    offDoc()
-  }
-  window.addEventListener('pointermove', move, true)
-  window.addEventListener('pointerup', up, true)
-  window.addEventListener('pointercancel', lost, true)
-  window.addEventListener('blur', putBack)
-  window.addEventListener('keydown', key, true)
-  const offDoc = useDoc.subscribe((state, prev) => {
-    if (state.doc.id !== prev.doc.id) end()
-  })
+  // Escape is the drag's once it has begun.
+  const stop = followNameDrag(down.pointerId, { moved: move, letGo, putBack, escapes: () => raise !== null, drawingWent: end })
   return () => dragged
 }

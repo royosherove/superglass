@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Play a Sankey and each dot rides its band as a round bead that hops as it goes, comes into sight where the
+  band begins and leaves it where the band ends; nothing is drawn behind a bead. With less motion asked of
+  your computer the beads travel and do not hop. A dot on any other connector keeps its trail.
+- The file of a drawing can say where the sheet of a layer lies and how large it is: `sheetX`, `sheetZ`,
+  `sheetWidth` and `sheetDepth` on the layer. The 3D view draws that sheet, larger on a side where a shape
+  would stand outside it, and saving writes the four back as they were.
+- In the 3D view, tick layers on the stage: click a layer's name with Cmd held on a Mac, with Ctrl held on
+  Windows and Linux. A ticked name wears a tick. Right-click a tick or a ticked name and choose "Merge the
+  ticked layers into this one"; a click on a tick unticks its layer. The status bar says how many layers are
+  ticked.
 - In AI factory, Play sends dots along the connectors of a drawing where no work would move, such as a box
   that uses a database, the way Basic does. Play stays lit while they travel. Press it again, or Shift+P, and
   they are gone. Loops travel with them.

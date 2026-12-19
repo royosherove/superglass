@@ -11,6 +11,7 @@ import { flowEngine, reportPacketsNotShown, reportUnseenPackets } from '../../si
 import { usePartOnStage } from '../../store/shapeOnStage'
 import { drawnRoutes } from '../handles/carried'
 import { diagramAsDrawn } from '../stage/drawn'
+import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { createConnectorFades, createLayerWatch, unseenDwelling, watchLayers } from './layerFade'
 import { linearColor, packetCapacity, writePackets } from './packetBuffers'
 import type { PacketLook, PacketView } from './packetBuffers'
@@ -190,6 +191,7 @@ function PacketMeshes({ capacity }: { capacity: number }) {
     last.revision = flowEngine.revision
     last.alone = alone
     look.shows = someShownAlone(alone) ? shows : undefined
+    look.still = prefersReducedMotion()
     last.routes = routes
     last.background = background
     const counts = writePackets(packets, routes, flowEngine.topology, look, meshes.buffers)

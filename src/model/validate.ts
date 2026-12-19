@@ -65,7 +65,8 @@ import { dropLooseWords } from './group'
 import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
-import { keepSheet } from './layerSheet'
+import { keepSheet, keepSheetBox, SHEET_BOX_NAMES, sheetBoxKept } from './layerSheet'
+import type { SheetBox } from './layerSheet'
 import { CLEANED_SAYS, cleanText, cutTo } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
@@ -712,6 +713,11 @@ class Reader {
   peek(key: string): unknown {
     this.known.push(key)
     return this.raw ? own(this.raw, key) : undefined
+  }
+
+  /** Whether the field is written as JSON `null`, which `peek` reads as "not there". */
+  empty(key: string): boolean {
+    return this.raw !== null && Object.hasOwn(this.raw, key) && this.raw[key] === null
   }
 
   /** Like `peek`, and notes the field as missing when it is absent. */
@@ -1431,8 +1437,41 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   // never beside a number: a file that says both is read as its number (`sheetKept`), which is what every build
   // from before that field draws from the same file, so one file reads one way everywhere.
   keepSheet(layer, { solid: r.optional('solid', number(0, 1)), outlineOnly: r.optional('outlineOnly', boolean) || undefined })
+  keepSheetBox(layer, readSheetBox(r))
   r.finish(layer)
   return layer
+}
+
+/** How each number of the box that a layer keeps of its sheet is read: the middle as a place, the size as a side of a shape. */
+const SHEET_BOX_READERS: Readonly<Record<(typeof SHEET_BOX_NAMES)[number], Coerce<number>>> = {
+  sheetDepth: number(1, EXTENT),
+  sheetWidth: number(1, EXTENT),
+  sheetX: number(-WORLD, WORLD),
+  sheetZ: number(-WORLD, WORLD),
+}
+
+/**
+ * The box that a layer keeps of its sheet: four numbers, each brought into its bounds as any number of a file
+ * is, or none. A layer that says some of them, or one that is no number, keeps no box, and one sentence names
+ * each that could not be read, as the reader says it of any number: a box made up from part of what was written
+ * would lay a sheet where nobody put it.
+ */
+function readSheetBox(r: Reader): SheetBox | null {
+  const said = SHEET_BOX_NAMES.map((name) => [name, r.peek(name)] as const)
+  if (said.every(([, value]) => value === undefined)) return null
+  const read = said.map(([name, value]) => [name, value !== undefined || r.empty(name) ? SHEET_BOX_READERS[name](value ?? null) : ({ ok: false, note: 'was missing' } as const)] as const)
+  const kept: Partial<Record<(typeof SHEET_BOX_NAMES)[number], number>> = {}
+  const unread: string[] = []
+  for (const [name, outcome] of read) {
+    if (outcome.ok) kept[name] = outcome.value
+    else unread.push(`"${name}" ${outcome.note}`)
+  }
+  if (unread.length > 0) {
+    r.warn(`the box of its sheet is ${listOf(SHEET_BOX_NAMES)} together, and ${unread.join(' and ')}; left the box out.`)
+    return null
+  }
+  for (const [name, outcome] of read) if (outcome.ok && outcome.note) r.warn(`"${name}" ${outcome.note}.`)
+  return sheetBoxKept(kept)
 }
 
 function buildNodeSim(r: Reader): Partial<NodeSim> | undefined {
@@ -4746,7 +4785,8 @@ const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name'
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
-const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
+// The box of its sheet last, in the order in which a build that does not know the four writes them back (by name).
+const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])

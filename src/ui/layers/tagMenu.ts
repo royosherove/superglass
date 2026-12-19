@@ -59,6 +59,11 @@ export function eyeLabel(layer: Layer, alone: boolean): string {
   return wayBack ?? `${layer.visible ? 'Hide' : 'Show'} the layer ${nameOf(layer.name)}`
 }
 
+/** What a click on the tick beside the name of a ticked layer does, named for whoever reads the button alone. */
+export function untickLabel(layer: Layer): string {
+  return `Untick the layer ${nameOf(layer.name)}`
+}
+
 /**
  * The command a layer's eye stands for, whose key it shows while its layer is in hand: on the layer that is
  * shown alone the eye is the way back to the others, as the row with the same words is; otherwise it hides and

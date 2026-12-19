@@ -17,6 +17,7 @@ import { IDLE as NO_HANDLE, useHandleState } from '../../scene/handles/handleSto
 import { useUI } from '../../store/uiStore'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { HOVER_DELAY } from '../kit/Tooltip'
+import { setTick, tickNone } from '../layers/ticks'
 import { StageStatus } from './StageStatus'
 import { StatusBar } from '../StatusBar'
 import { registerFactoryView } from '../factory/slots'
@@ -790,5 +791,36 @@ describe('a screen reader hears each step (the specification, 6.5)', () => {
     // The same sentence twice in a row is still new text to a screen reader.
     expect(region()?.trim()).toBe('Step 2 of 2. The agent answers.')
     expect(region()).not.toBe('Step 2 of 2. The agent answers.')
+  })
+})
+
+describe('layers are ticked', () => {
+  it('the bar says in the 3D view that a right click on a tick merges them and how many are ticked, the sentence of a selected shape while one is selected, and its own sentence again once none is ticked', () => {
+    const [a] = diagram()
+    const base = useDoc.getState().doc.layers[0].id
+    let above = ''
+    act(() => {
+      above = useDoc.getState().addLayer({ relativeTo: base, where: 'above' })
+      useUI.setState({ appMode: 'basic', viewMode: '3d' })
+    })
+    act(() => root.render(<StatusBar />))
+    const rests = hint()
+    act(() => setTick(base, true))
+    expect(hint()).toMatch(/^\S+-click a name to tick it too; 1 layer is ticked\. Right-click a tick to merge the ticked layers\.$/)
+    act(() => setTick(above, true))
+    const two = hint()
+    expect(two).toMatch(/^Right-click a tick to merge them; 2 layers are ticked\./)
+    select([a])
+    expect(hint()).not.toBe(two)
+    expect(hint()).toMatch(/^Drag to move it on its layer\./)
+    select([])
+    expect(hint()).toBe(two)
+    act(() => useUI.setState({ viewMode: '2d' }))
+    expect(hint()).not.toBe(two)
+    act(() => {
+      useUI.setState({ viewMode: '3d' })
+      tickNone()
+    })
+    expect(hint()).toBe(rests)
   })
 })

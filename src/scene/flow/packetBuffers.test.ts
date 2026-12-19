@@ -5,7 +5,7 @@ import type { FlowPacket } from '../../sim/engine'
 import type { Vec3 } from '../../model/types'
 import { straightRoute } from '../../sim/testkit'
 import { assembleTopology } from '../../sim/topology'
-import { createPacketBuffers, linearColor, MAX_TRAIL, packetCapacity, trailLength, writePackets } from './packetBuffers'
+import { createPacketBuffers, hopOf, linearColor, MAX_TRAIL, packetCapacity, trailLength, writePackets } from './packetBuffers'
 import type { PacketLook } from './packetBuffers'
 import { itByTheClock } from '../../testing/time'
 import { routeTable } from './routeTable'
@@ -584,13 +584,147 @@ describe('writePackets, on the band of a Sankey', () => {
     }
   })
 
-  it('lays the halo and every sprite of the trail at the place across of their dot', () => {
+  /** The height of the middle of a dot of radius 3 that rides the band `wide` and is not in the air. */
+  const ON_BAND = 3 + 3 * 0.35 + 1
+  /** Every sprite that a call drew, in the order drawn. */
+  const sprites = (buffers: ReturnType<typeof createPacketBuffers>, counts: { glows: number }) =>
+    Array.from({ length: counts.glows }, (_, i) => glow(buffers, i))
+
+  it.each([
+    ['dark', dark, 1],
+    ['light', light, 2],
+  ] as const)('draws a bead with nothing behind it on a %s canvas: every sprite stands where the bead does', (_name, look, most) => {
+    for (const t of [0.05, 0.3, 0.5, 0.9]) {
+      for (const reverse of [false, true]) {
+        const buffers = createPacketBuffers(64)
+        const counts = writePackets([dot(7, { t, reverse })], wide, topology, look, buffers)
+        const bead = sphere(buffers, 0)
+        expect(bead.z).not.toBe(0)
+        expect(counts.glows, `at ${t}`).toBe(most)
+        for (const sprite of sprites(buffers, counts)) expect([sprite.x, sprite.z], `at ${t}`).toEqual([bead.x, bead.z])
+      }
+    }
+  })
+
+  it('keeps each look in a drawing that holds a band and a plain connector: the bead has no trail, the dot of the line has its own', () => {
+    const both = new Map<string, RoutedEdge>([...routes, ['cd', wide.get('ab')!]])
+    const two = assembleTopology(
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
+      [
+        { id: 'ab', from: 'a', to: 'b', length: 240, speed: 240 },
+        { id: 'cd', from: 'c', to: 'd', length: 240, speed: 240 },
+      ],
+    )
     const buffers = createPacketBuffers(64)
-    const counts = writePackets([dot(7)], wide, topology, dark, buffers)
-    const z = sphere(buffers, 0).z
-    expect(z).not.toBe(0)
-    expect(counts.glows).toBe(1 + MAX_TRAIL)
-    for (let i = 0; i < counts.glows; i++) expect(glow(buffers, i).z).toBe(z)
+    const counts = writePackets([dot(7, { edgeId: 'cd' }), packet()], both, two, dark, buffers)
+    expect(counts).toMatchObject({ spheres: 2, glows: 1 + 1 + MAX_TRAIL })
+    const alone = createPacketBuffers(64)
+    const asBefore = writePackets([packet()], routes, topology, dark, alone)
+    // The dot of the line with its halo and its ten sprites behind it, number for number what it is with no band beside it.
+    expect(sprites(buffers, counts).slice(1)).toEqual(sprites(alone, asBefore))
+    expect(sphere(buffers, 1)).toEqual(sphere(alone, 0))
+    expect(glow(buffers, 2).x).toBeLessThan(sphere(buffers, 1).x)
+  })
+
+  it('lets a bead hop as it travels: from the band to two radii and a fifth above it, a hop every ten radii of way', () => {
+    const buffers = createPacketBuffers(64)
+    const height = (t: number, id = 7) => {
+      writePackets([dot(id, { t })], wide, topology, dark, buffers)
+      return sphere(buffers, 0).y - ON_BAND
+    }
+    // From 60 to 180 units of way, well clear of both ends: four hops of 30 units each.
+    const heights = Array.from({ length: 961 }, (_, i) => height(0.25 + i / 1920))
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0)
+    expect(Math.min(...heights)).toBeLessThan(0.1)
+    expect(Math.max(...heights)).toBeGreaterThan(6.5)
+    expect(Math.max(...heights)).toBeLessThanOrEqual(6.6 + 1e-6)
+    expect(heights.filter((h, i) => i > 0 && i < 960 && h < heights[i - 1] && h < heights[i + 1])).toHaveLength(4)
+    expect(height(0.3 + 30 / 240)).toBeCloseTo(height(0.3), 4)
+    expect(height(0.3)).toBeCloseTo(6.6 * hopOf(7, 72, 3), 4)
+  })
+
+  it('lets beads abreast hop out of step, wherever across the band they ride: every fifth of the width holds one near the band and one high', () => {
+    const buffers = createPacketBuffers(256)
+    writePackets(hundreds, wide, topology, dark, buffers)
+    const fifths = Array.from({ length: 5 }, () => [] as number[])
+    for (let i = 0; i < hundreds.length; i++) {
+      const bead = sphere(buffers, i)
+      fifths[Math.min(4, Math.floor(((bead.z + 37) / 74) * 5))].push(bead.y - ON_BAND)
+    }
+    for (const heights of fifths) {
+      expect(Math.min(...heights)).toBeLessThan(1.5)
+      expect(Math.max(...heights)).toBeGreaterThan(5)
+    }
+  })
+
+  it('lands a bead at the same places in every frame and in every replay, whoever else is on the way', () => {
+    const y = (dots: FlowPacket[], i: number) => {
+      const buffers = createPacketBuffers(64)
+      writePackets(dots, wide, topology, dark, buffers)
+      return sphere(buffers, i).y
+    }
+    const alone = y([dot(7, { t: 0.4 })], 0)
+    expect(y([dot(7, { t: 0.4 })], 0)).toBe(alone)
+    expect(y([dot(3), dot(7, { t: 0.4, color: '#00ff00' }), dot(12)], 1)).toBe(alone)
+  })
+
+  it('leaves the halo of a bead on the band under it, smaller while the bead is in the air', () => {
+    const at = (t: number) => {
+      const buffers = createPacketBuffers(64)
+      writePackets([dot(7, { t })], wide, topology, dark, buffers)
+      return { bead: sphere(buffers, 0), halo: glow(buffers, 0), hop: hopOf(7, t * 240, 3) }
+    }
+    // Over one hop of the way: where the bead is nearest the band and where it is highest.
+    const byHop = Array.from({ length: 61 }, (_, i) => at(0.3 + i / 480)).sort((a, b) => a.hop - b.hop)
+    const [low, high] = [byHop[0], byHop[60]]
+    expect(high.hop - low.hop).toBeGreaterThan(0.9)
+    for (const one of [low, high]) expect(one.halo.y).toBeCloseTo(ON_BAND, 5)
+    expect(high.bead.y).toBeGreaterThan(low.bead.y + 1)
+    expect(high.halo.radius).toBeLessThan(low.halo.radius)
+    expect(high.bead.scale).toBeCloseTo(3)
+  })
+
+  it('shows a hop from straight above, where a height cannot be seen, as a bead that is larger by up to three tenths', () => {
+    const above = (plan: number, t: number) => {
+      const buffers = createPacketBuffers(64)
+      const view = { flat: true, lens: 100, eye: [0, 0, 0] as const, forward: [0, -1, 0] as const, plan }
+      writePackets([dot(7, { t })], wide, topology, { ...dark, view }, buffers)
+      return sphere(buffers, 0).scale
+    }
+    const scales = Array.from({ length: 121 }, (_, i) => above(1, 0.25 + i / 480))
+    expect(Math.min(...scales)).toBeCloseTo(3, 1)
+    expect(Math.max(...scales)).toBeCloseTo(3.9, 1)
+    for (const t of [0.3, 0.36, 0.5]) expect(above(0, t)).toBeCloseTo(3)
+  })
+
+  it('lets a bead travel without a hop for a person who asked for less motion', () => {
+    const buffers = createPacketBuffers(64)
+    for (const plan of [0, 1]) {
+      const view = { flat: true, lens: 100, eye: [0, 0, 0] as const, forward: [0, -1, 0] as const, plan }
+      const places = [0.3, 0.36, 0.5, 0.7].map((t) => {
+        writePackets([dot(7, { t })], wide, topology, { ...dark, view, still: true }, buffers)
+        return sphere(buffers, 0)
+      })
+      for (const bead of places) {
+        expect(bead.y).toBeCloseTo(ON_BAND, 5)
+        expect(bead.scale).toBeCloseTo(3)
+      }
+      expect(places[1].x).toBeGreaterThan(places[0].x)
+    }
+  })
+
+  it('fades a bead in where its band starts and out where it ends; a dot of a plain connector is drawn in full from end to end', () => {
+    const seen = (t: number, on: Map<string, RoutedEdge>) => {
+      const buffers = createPacketBuffers(64)
+      const counts = writePackets([dot(7, { t })], on, topology, dark, buffers)
+      return { alpha: sphere(buffers, 0).alpha, faint: counts.faint }
+    }
+    expect(seen(0, wide)).toEqual({ alpha: 0, faint: 1 })
+    expect(seen(1, wide)).toEqual({ alpha: 0, faint: 1 })
+    expect(seen(0.01, wide).alpha).toBeGreaterThan(0)
+    expect(seen(0.01, wide).alpha).toBeLessThan(seen(0.02, wide).alpha)
+    expect(seen(0.5, wide)).toEqual({ alpha: 1, faint: 0 })
+    for (const t of [0, 0.01, 0.5, 1]) expect(seen(t, routes)).toEqual({ alpha: 1, faint: 0 })
   })
 
   it('keeps the place across in the flat view from above and at every tilt on the way there', () => {
@@ -639,8 +773,10 @@ describe('writePackets, on the band of a Sankey', () => {
     })
     expect(counts).toMatchObject({ spheres: 0, unseen: 200 })
     expect(reads).toBe(0)
-    // Drawn, a dot reads its step once and each sprite of its trail once: six numbers a time.
+    // Drawn, a bead reads its step across once, six numbers, and its place on the way once, nine numbers after the two heights of the ends.
     const drawn = readsOf(wide.get('ab')!, 'across', () => writePackets(hundreds.slice(0, 3), wide, topology, dark, buffers))
-    expect(drawn).toBe(3 * (1 + MAX_TRAIL) * 6)
+    expect(drawn).toBe(3 * 6)
+    const along = readsOf(wide.get('ab')!, 'points', () => writePackets(hundreds.slice(0, 3), wide, topology, dark, buffers))
+    expect(along).toBe(2 + 3 * 9)
   })
 })

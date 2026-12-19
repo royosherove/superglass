@@ -16,7 +16,7 @@ const INTERFACES: ReadonlyArray<{ name: string; query: string; platform: Platfor
   { name: 'the classic UI, with the keys of Windows', query: EXAMPLE, platform: 'windows' },
   { name: 'the simple UI, with the keys of a Mac', query: `${EXAMPLE}&shell=lean`, platform: 'mac' },
 ]
-const WHILE_MOVED = 'Hold Shift and drag to raise “Services”. This drag moves it. Esc puts it back.'
+const WHILE_MOVED = 'Hold Shift and drag to raise; this drag moves “Services”. Esc puts it back.'
 /** How near the name stays to the pointer, in px. */
 const UNDER_THE_POINTER = 4
 

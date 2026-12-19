@@ -32,6 +32,7 @@ import { useGroupHeld } from '../groups/heldNow'
 import { useBendsAsideVoice } from '../connectors/handling/shownBends'
 import { useInsideHint, useRimDragHint } from '../inside/useInsideHint'
 import { dialogStands, inFloatingLayer } from '../kit/focus'
+import { useTicks } from '../layers/ticks'
 import { useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from '../phases/statusVoice'
 import { connectorsThere } from '../phases/there'
 import { useWatchHint } from '../runWatch/useWatchHint'
@@ -181,6 +182,7 @@ function useHintContext(): HintContext {
   // A layer that is moved by its name is the layer in hand for as long as the drag lasts.
   const movedLayerId = useUI((s) => (s.gesture === 'layerMove' ? s.activeLayerId : null))
   const layerInHand = useDoc((s) => (movedLayerId === null ? undefined : s.doc.layers.find((layer) => layer.id === movedLayerId)?.name))
+  const ticked = useTicks((s) => s.ids.length)
   // The handle stays pressed for the whole drag, so this is known before the gesture is and until after it.
   const handle = useHandleState((s) => connectorHandle(s.pressed))
   // A corner of the frame of a group in hand, and whether its shapes have stopped at their least size.
@@ -281,12 +283,13 @@ function useHintContext(): HintContext {
     pulledOntoZone,
     adding,
     // Read from the registry, so the bar names the same keys as the menus and the cheat sheet.
-    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll'), delete: shortcutLabel('edit.delete') },
+    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll'), delete: shortcutLabel('edit.delete'), merge: shortcutLabel('layer.merge') },
     homeLoop,
     homeLoopDraft,
     gestures,
     scroll,
     layerInHand,
+    ticked,
     keys: keyNames(IS_MAC),
   }
 }

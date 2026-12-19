@@ -6,6 +6,7 @@ import type { RefObject } from 'react'
 import * as THREE from 'three'
 import type { Color, ID } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
+import { ticksByClick, toggleTick } from '../../../ui/layers/ticks'
 import { worldToScreen } from '../../bridge'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
@@ -25,6 +26,7 @@ import type { NameColumn, RimPlace } from './namePlate'
 import { noRaycast } from './noRaycast'
 import { TabEye } from './TabEye'
 import { TabPin } from './TabPin'
+import { TabTick } from './TabTick'
 import { showAndActivate, CLICK_SLOP, hitReach, noteMenuPress, onAnotherPlate, onTab, registerName, registerPlate, setTabUnderPointer, tabResponds } from './tabHit'
 import { insetFrame, spanInside, TAB, tabLabel, tabSlide, roughTabWidth } from './tabSlide'
 import type { ClipPoint } from './tabSlide'
@@ -129,6 +131,22 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
 }
 
 /**
+ * Calls `then` when the press that began with `down` is let go where it went down. The release is watched on the
+ * window rather than taken from the scene's click: the scene hands a click to every object that was under the
+ * pointer when it went down, including a tab behind the shape that took it.
+ */
+function whenClicked(down: PointerEvent, then: () => void): void {
+  const release = (up: PointerEvent) => {
+    if (up.pointerId !== down.pointerId) return
+    window.removeEventListener('pointerup', release, true)
+    window.removeEventListener('pointercancel', release, true)
+    if (up.type === 'pointerup' && Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY) <= CLICK_SLOP) then()
+  }
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('pointercancel', release, true)
+}
+
+/**
  * The layer's name on a plate that hangs from the rim of its sheet, outside it, and faces the camera at every
  * angle (namePlate.ts): it turns and tilts with the view, a little for every little move of the camera. Looked at
  * straight from above it lies flat as print just outside the edge; as the camera comes down it tilts by the same
@@ -159,7 +177,9 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * a hold is no click.
  *
  * The tab is also where its layer is hidden and shown: an eye stands at its end (TabEye.tsx), and a press of the
- * other button asks for the layer's own menu (tabHit.ts, `noteMenuPress`). A hidden layer keeps its tab, on a
+ * other button asks for the layer's own menu (tabHit.ts, `noteMenuPress`). A click with Cmd held on a Mac, with
+ * Ctrl elsewhere, ticks the layer as the box of its row in the list does, and a ticked layer wears a tick beside
+ * its name (TabTick.tsx): the menu of a ticked name merges the ticked layers into it. A hidden layer keeps its tab, on a
  * fainter plate and with its eye struck through (LayerSheet.tsx); a click on that name shows the layer again
  * (`showAndActivate`).
  */
@@ -334,6 +354,9 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     interaction.claimPointer(e)
     // A press while a label is being typed only ends the edit, as it does everywhere else on the stage.
     if (useUI.getState().editing) return
+    // With the key that ticks a row of the list held, the click ticks this layer or unticks it: the press is
+    // neither a hold nor a drag, and the layer in hand stays.
+    if (ticksByClick(down)) return whenClicked(down, () => toggleTick(layerId))
     // Held, the press shows only this layer and the ones beneath it; until then it is the click it always was.
     const wasHeld = followLayerPress(down, layerId)
     // Dragged before that, the press moves this layer across its plane, or with Shift held raises it with the
@@ -341,18 +364,10 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     if (hung.current && tab.current) hung.current.pressed = tab.current.worldToLocal(inTab.copy(e.point)).x
     const wasRaised = followLayerDrag(down, layerId, e.point, wasHeld)
     const wasMoved = followLayerMove(down, layerId, e.point, wasHeld)
-    // The release is watched on the window rather than taken from the scene's click: the scene hands a click to
-    // every object that was under the pointer when it went down, including a tab behind the shape that took it.
-    const release = (up: PointerEvent) => {
-      if (up.pointerId !== down.pointerId) return
-      window.removeEventListener('pointerup', release, true)
-      window.removeEventListener('pointercancel', release, true)
-      const travelled = Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY)
-      // A hold has made the layer the active one already, and letting go of it is no click.
-      if (up.type === 'pointerup' && travelled <= CLICK_SLOP && !wasHeld() && !wasRaised() && !wasMoved()) showAndActivate(layerId)
-    }
-    window.addEventListener('pointerup', release, true)
-    window.addEventListener('pointercancel', release, true)
+    // A hold has made the layer the active one already, and letting go of it is no click.
+    whenClicked(down, () => {
+      if (!wasHeld() && !wasRaised() && !wasMoved()) showAndActivate(layerId)
+    })
   }
 
   return (
@@ -387,6 +402,8 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       <TabPin layerId={layerId} at={[width, HEIGHT / 2, 0]} />
       {/* The eye beside it: one click hides the layer or shows it. Always there on the tab of a hidden layer. */}
       <TabEye layerId={layerId} at={[width, HEIGHT / 2, 0]} pointed={hovered} />
+      {/* The tick of a ticked layer, between the name and its eye. */}
+      <TabTick layerId={layerId} at={[width, HEIGHT / 2, 0]} />
       {/* Stopping the hover keeps shapes behind the tab from lighting up for a press that the tab would take. */}
       <group
         ref={sensor}

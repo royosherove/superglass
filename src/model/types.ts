@@ -349,6 +349,15 @@ export interface Layer {
    * never beside a number: a sheet that is outline only keeps no `solid`.
    */
   outlineOnly?: true
+  /**
+   * The box that the layer keeps of its sheet on its plane: the middle (`sheetX`, `sheetZ`) and the size
+   * (`sheetWidth`, `sheetDepth`). All four or none: a layer with none has the sheet that is worked out from its
+   * shapes. Read and written through src/model/layerSheet.ts; where the sheet then lies is src/model/sheetPlace.ts.
+   */
+  sheetDepth?: number
+  sheetWidth?: number
+  sheetX?: number
+  sheetZ?: number
 }
 
 export type LabelMode = 'flat' | 'billboard'
