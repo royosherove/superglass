@@ -11,8 +11,8 @@ const at = (h: number, m: number, day = 24) => new Date(2026, 10, day, h, m, 0).
 
 describe('the words of extensions', () => {
   it('the head is made of the registered kinds: the app offers no kind it cannot read', () => {
-    expect(headOf([viewKind])).toBe('What this app is made of, and what you added. Ask the agent for more: "add a view that ...".')
-    expect(headOf([viewKind, iconsKind])).toBe('What this app is made of, and what you added. Ask the agent for more: "add a view that ...", "make me a set of icons like ...".')
+    expect(headOf([viewKind])).toBe('What this app is made of, and what you added. Ask the agent for more: "make me a view that ...".')
+    expect(headOf([viewKind, iconsKind])).toBe('What this app is made of, and what you added. Ask the agent for more: "make me a view that ...", "make me a set of icons like ...".')
     expect(headOf([])).toBe('What this app is made of, and what you added.')
   })
 

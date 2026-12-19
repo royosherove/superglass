@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { registerBuiltInKinds } from '../extend/builtInKinds'
 import { registerNoteKind } from '../extend/testKind'
 import { PACK_WAY, ways } from '../extend/ways'
 import type { WayRow } from '../extend/ways'
@@ -34,11 +35,11 @@ describe('the prompt of a row, with a server that answers', () => {
     }
   })
 
-  it('ends a kind at an offer of the thing by its name, whatever the verb of what was asked: the person adds it with the button', () => {
+  it('ends a kind at an offer of the thing by its name: the person adds it with the button', () => {
     const row = kindRow()
     expect(row.name).toBe('Note')
     expect(lines(extendPrompt(row, connectFacts()))[2]).toBe(
-      'Stop when you have offered the note. Do not add it to the app, even if my words above say “add”: I press the button on its card myself. Tell me what you made and what it leaves out.',
+      'Stop when you have offered the note. Do not add it to the app: I press the button on its card myself. Tell me what you made and what it leaves out.',
     )
   })
 
@@ -66,7 +67,7 @@ describe('the prompt of a row, with no server behind the page', () => {
 })
 
 describe('what a prompt never holds', () => {
-  const PERSONS = ['Do not add it to the app, even if my words above say “add”', 'Do not install it', 'tell me the folder and the one line that installs it, and I run it myself']
+  const PERSONS = ['Do not add it to the app', 'Do not install it', 'tell me the folder and the one line that installs it, and I run it myself']
   const crowded = connectFacts({
     workspace: '/srv/drawings-of-ada',
     open: [{ id: 'payroll-2031', name: 'Payroll of the north office', tabs: 2 }],
@@ -86,6 +87,12 @@ describe('what a prompt never holds', () => {
       const addresses = extendPrompt(row, connectFacts()).match(/https?:\/\/[^\s,]+/g) ?? []
       expect(addresses.filter((address) => !address.startsWith(ADDRESS)), row.id).toEqual([])
     }
+  })
+
+  it('no order to add or install in what a person says: the ending has no word of theirs to take back', () => {
+    registerBuiltInKinds()
+    expect(ways().length).toBeGreaterThanOrEqual(4)
+    expect(ways().filter((row) => /\b(add|install)/i.test(row.ask)).map((row) => row.id)).toEqual([])
   })
 
   it('no word that adds or installs without the person, and no order to do either', () => {

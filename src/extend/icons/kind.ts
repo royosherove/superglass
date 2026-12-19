@@ -37,7 +37,7 @@ export const iconsKind: KindRow = {
   name: 'Icon set',
   plural: 'Icon sets',
   contract: 1,
-  about: 'An icon set: pictures for the shapes.',
+  about: 'Icons of your own for the shapes the app already has.',
   ask: 'make me a set of icons like ...',
   keeps: 3,
   builtIn: () => BUILT_IN_SETS,

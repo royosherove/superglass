@@ -1,7 +1,7 @@
 # Extend Superglass: shapes, icon sets, views and rules of your own
 
-Read this when the person wants something of their own in the app, not in one diagram: a pack of shapes, an
-icon set, a view or a rule. Each is a file of data. Superglass runs no code from anything that is added.
+Read this when the person wants something of their own in the app, not in one diagram. What is added is
+data: Superglass runs no code from it.
 
 For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"parts"` (`reference.md`).
 
@@ -11,9 +11,9 @@ For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"pa
 | What | What it is | The person says | Who makes it | The check | The steps |
 | --- | --- | --- | --- | --- | --- |
 | Pack of shapes and icons | Shapes of your own with pictures of your own, kept in a folder and listed in the Library. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack of shapes and icons" |
-| View | A view of the AI factory: a tab beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases. | "add a view that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
-| Icon set | An icon set: pictures for the shapes. | "make me a set of icons like ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
-| Rule | A rule of a drawing: what Build's list flags. | "flag every ... that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
+| View | A tab of your own that shows the numbers of a run your way. | "make me a view that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
+| Icon set | Icons of your own for the shapes the app already has. | "make me a set of icons like ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
+| Rule | A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”. | "flag every ... that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 <!-- ways:end -->
 
 <!-- examples:start -->
@@ -24,8 +24,8 @@ Examples of each: `extend-examples.md`.
 
 - **An agent with a terminal**, the person's own, can make all four.
 - **The agent of the chat inside Superglass** has tools only: no terminal, and it writes no file. If you are
-  that agent, you can make a view, an icon set and a rule, and you offer them. You cannot make a pack: say
-  so, and that their own agent or they themselves can, with this page.
+  that agent, you make a view, an icon set and a rule, and offer them. You cannot make a pack: say so, and
+  that their own agent or they themselves can, with this page.
 - **The person installs and adds.** You never do it for them, also when they ask you to: say that the last
   step is theirs, and give them the line to type or name the button to press.
 
@@ -33,14 +33,16 @@ Examples of each: `extend-examples.md`.
 
 A pack is a folder: one small file that says what the pack is, a `.json` file for each shape, and pictures as
 `.svg` files. Write every file inside the folder of the pack and nowhere else. The starter is the pack
-`examples/packs/hello`, which comes with Superglass. Three of its files stand below, to the letter.
+`examples/packs/hello`, which comes with Superglass. It lies in the Superglass folder, two folders above what
+`superglass skill path` prints. If the command is not on the PATH: `SKILL.md`.
 
 1. **Make the folder**, such as `my-pack`, where the person says or in the folder you work in. Never make it
    inside `packs/` of a workspace: a folder there is an installed pack. Its name is the id of the pack:
    lower-case letters, digits and hyphens, 30 at most. Saved diagrams keep it, so pick one that will not change.
-2. **Write the small file**, `my-pack/superglass-pack.json`. `format`, `version` and `brings` must be there.
-   `brings` names the folders that are read: `shapes`, `icons` or both. `samples` names up to six shapes of
-   the pack. This is the starter's `superglass-pack.json`:
+2. **Write the small file**, `my-pack/superglass-pack.json`. `format`, `version` and `brings` must be there;
+   the rest may be left out. `brings` names the folders that are read: `shapes`, `icons` or both. For shapes
+   alone it is `{ "shapes": { "contract": 1 } }`. `samples` names up to six shapes by id: the pack's card
+   shows them. This is the starter's `superglass-pack.json`:
 
 ```json
 {
@@ -56,10 +58,10 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
 }
 ```
 
-3. **Write a file for each shape**, `my-pack/shapes/<id>.json`. The name of the file is the id of the shape:
+3. **Write a file for each shape**, `my-pack/shapes/<id>.json`. The file's name is the shape's id:
    lower-case letters, digits and hyphens. `name` (40 characters at most), `hint` (one sentence, 120 at
    most), `group` and `kind` must be there; `style`, `size`, `words` and `order` may. For a shape that is only
-   drawn and does nothing when a diagram runs, add `"run": { "role": "none" }`. This is the starter's
+   drawn and does nothing in a run, add `"run": { "role": "none" }`. This is the starter's
    `shapes/router.json`:
 
 ```json
@@ -78,14 +80,15 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
    `group` is one of `Agents`, `Agent processes`, `People`, `Channels`, `Triggers`, `Workflows`, `Harnesses`,
    `Models`, `Decisions`, `Context`, `Extensions`, `Tools`, `Work and code`, `CI/CD`, `Tests`, `Environments`,
    `Access and safety`, `Flow` and `Architecture`. No fit: `Flow`.
-   `kind` is the outline, such as `box`, `roundedBox`, `hexagon`, `cylinder`, `diamond`, `ellipse`, `cloud`,
-   `person` and `note`. The check names every one when a file says another.
+   `kind` is the outline, such as `box`, `roundedBox`, `hexagon`, `cylinder`, `diamond` and `person`. The
+   check names every one when a file says another.
 4. **Draw a picture for a shape**, if it shall have its own: `my-pack/shapes/<id>.svg`, beside the `.json`
-   of the same name. Without one the shape is its outline in its colour: the starter's `shapes/crate.json` is
-   such a shape. The root has `xmlns` and `viewBox="0 0 W D"`. Inside it: up to 60 of `rect`, `circle`,
-   `ellipse`, `line`, `polyline`, `polygon` and `path`, each with `fill` and `stroke` as a hex colour or
-   `none`. No groups, text, images, gradients, styles or transforms. Draw every picture yourself: copy no
-   icon and no logo of a product. This is the starter's `shapes/router.svg`:
+   of the same name. Without one the `.json` is enough: the shape is its outline in its colour, as the
+   starter's `shapes/crate.json`. The root has `xmlns` and `viewBox="0 0 W D"`. Inside it: up to 60 of
+   `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path`, each with `fill` (black if left
+   out), `stroke` or both, as a hex colour or `none`. No groups, text, images, gradients, styles or
+   transforms. Draw every picture yourself: copy no icon and no logo of a product. This is the starter's
+   `shapes/router.svg`:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -109,12 +112,12 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
 6. **Check the pack**: `superglass pack check my-pack`. It writes nothing. Mend what it says and check again
    until the last line is `Superglass takes this pack.` and no line says `Left out:` or `Fault:`. The exit
    code is then 0. With `--json`: `taken` is `true` and every `left` is empty.
-7. **Write the page of the pack**: `superglass pack check my-pack --page > my-pack/README.md`. The starter's
-   `README.md` is such a page.
+7. **Write the page of the pack**, only after step 6 ends as said:
+   `superglass pack check my-pack --page > my-pack/README.md`. The starter's `README.md` is such a page.
 8. **Look at the pictures.** The check does not open the `.svg` files. Look at each one if your tools show
-   pictures, and ask the person to look at every shape once the pack is installed.
+   pictures, and ask the person to look at every shape once it is installed.
 
-More that a file of a shape may say: `builtin/README.md` of Superglass, "A pack of shapes".
+More that a shape's file may say: `builtin/README.md`, "A pack of shapes".
 
 ## Where you stop
 
@@ -123,11 +126,11 @@ line to type, its path begun with `./`, `/` or `~`: `superglass pack install ./m
 
 That line is the person's to type. Never run it yourself.
 
-The command shows them the pack and asks once before it writes anything. Afterwards the pack is listed under
+The command shows them the pack and asks once before it writes. Afterwards the pack is listed under
 Settings, Icon packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
 
-No operation places a shape of a pack today, so you cannot draw with the pack you made: the person places
-its shapes. Say so when you hand the pack over.
+No operation places a shape of a pack today, so you cannot draw with it: the person places its shapes. Say
+so when you hand it over.
 
 ## A view, an icon set, a rule
 
@@ -138,18 +141,19 @@ its shapes. Say so when you hand the pack over.
 <!-- kinds:end -->
 
 Each time: read the contract, write the file, try it until it passes, offer it. The person presses "Add to
-my app". An offer adds nothing by itself.
+my app". An offer adds nothing by itself. Draw every picture of an icon set yourself: copy no icon and no
+logo of a product.
 
 ## What cannot be added
 
-- **Code that runs.** No plugin, script or program of a stranger runs inside Superglass, whatever brings it.
+- **Code that runs.** No plugin, script or program of a stranger runs inside Superglass.
 - **A button, a command or a key of its own.** A view shows a diagram and its run. It changes neither.
-- **A view, an icon set or a rule inside a pack.** A pack brings shapes and pictures, and nothing else.
+- **A view, an icon set or a rule inside a pack.** A pack brings shapes and pictures only.
 - **A change to a shape that comes with Superglass.** A pack adds shapes. It replaces none.
 
-Asked for one of these, say that it cannot be added, and make the nearest thing that can.
+Asked for one, say so and make the nearest thing that can.
 
 ## A program of your own
 
-A UI or a tool of your own is a program outside the app. It drives Superglass through the same doors as an
-agent: the HTTP API, the command line and the MCP server (`reference.md`, `connect.md`).
+A UI or a tool of your own is a program outside the app. It drives Superglass as an agent does: by the
+HTTP API, the command line and the MCP server (`reference.md`, `connect.md`).

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Extend Superglass, in Help, says what each thing is for: a view is a tab of your own that shows the
+  numbers of a run, an icon set is icons of your own for the shapes the app already has, and a rule is a
+  check of your own that marks the shapes that break it. To ask for a view, say "make me a view that ..."
+  in the chat.
+- The pages of the Superglass skill on extending say more of what the app does. `extensions.md` now covers
+  an icon set and a rule as well as a view. `reference.md` lists the commands `pack`, `extension` and
+  `example`, and the four tools for extensions. `extend.md` says where the starter pack is on your computer,
+  how a pack of shapes alone and a shape with no picture are written, and that you draw every picture
+  yourself. To get the pages into a skill you installed before: `superglass skill install --force`.
+- In Extend Superglass, in Help, press the name of a row to open it. It lists the examples that come with
+  Superglass, each with what it shows and where to find it, and says in one line what that kind of thing
+  cannot be. Press the name again to close it. Nothing is started from there.
 - Extend Superglass, in Help, has a Copy the prompt button in each row. It copies three lines to paste to
   your own agent: what to make, the page of the Superglass skill to read first, and where to stop. The
   agent stops at an offer or at a checked folder: you add or install it yourself.

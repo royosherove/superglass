@@ -45,12 +45,11 @@ function fromAnyFolder(command: string, facts: ServerSays | null): string {
 /**
  * Where the agent stops. What the agent of the chat can make is offered through a tool and added by a button;
  * the rest is a folder that the check takes and the person installs. Neither ending names the step that adds.
- * What a person says for a kind may itself begin with “add”, and may not name the kind: the ending names what is
- * offered and says which word holds.
+ * What a person says for a kind may not name the kind: the ending names what is offered.
  */
 function stopsAt(way: PromptWay, facts: ServerSays | null): string {
   return way.whoMakes === 'chat'
-    ? `Stop when you have offered the ${way.name.toLowerCase()}. Do not add it to the app, even if my words above say “add”: I press the button on its card myself. Tell me what you made and what it leaves out.`
+    ? `Stop when you have offered the ${way.name.toLowerCase()}. Do not add it to the app: I press the button on its card myself. Tell me what you made and what it leaves out.`
     : `Stop when ${fromAnyFolder(way.check, facts)} takes your folder. Do not install it: tell me the folder and the one line that installs it, and I run it myself.`
 }
 

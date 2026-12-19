@@ -22,8 +22,23 @@ describe('the rows of what a person can add', () => {
     expect(doors.get('gap')).toMatch(/^var\(--sp-[0-9]\)$/)
   })
 
+  it('make the name a button that reads as the name: no padding, no border, the name’s own letters, and a sign no taller than a letter', () => {
+    const opens = declarations(CSS, '.xg__opens')
+    expect([opens.get('padding'), opens.get('border'), opens.get('font'), opens.get('color'), opens.get('background')]).toEqual(['0', '0', 'inherit', 'inherit', 'none'])
+    expect(declarations(CSS, '.xg__chevron').get('height')).toBe('1em')
+    expect(declarations(CSS, ".xg__opens[aria-expanded='false'] > .xg__chevron").get('transform')).toBe('rotate(-90deg)')
+  })
+
+  it('lay what an open row adds across the whole row, under its words and its buttons, and break a long word there', () => {
+    const more = declarations(CSS, '.xg__more')
+    expect([more.get('grid-column'), more.get('overflow-wrap')]).toEqual(['1 / -1', 'anywhere'])
+    // Shown and hidden by being there or not: nothing of the sheet can show a closed row's part.
+    expect(more.has('display')).toBe(false)
+    expect(declarations(CSS, '.xg__example').get('grid-template-columns')).toBe('minmax(0, 1fr) minmax(0, 2fr)')
+  })
+
   it('set every size and colour by a token', () => {
-    for (const selector of ['.xg__name', '.xg__about', '.xg__who']) {
+    for (const selector of ['.xg__name', '.xg__about', '.xg__who', '.xg__chevron', '.xg__more', '.xg__examples-head', '.xg__example-name', '.xg__found']) {
       for (const [property, value] of declarations(CSS, selector)) {
         if (property === 'color' || property === 'font-size') expect(value, `${selector} ${property}`).toMatch(/^var\(--[a-z-]+\)$/)
       }

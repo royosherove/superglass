@@ -31,7 +31,7 @@ export const ruleKind: KindRow = {
   name: 'Rule',
   plural: 'Rules',
   contract: 1,
-  about: 'A rule of a drawing: what Build\'s list flags.',
+  about: 'A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”.',
   ask: 'flag every ... that ...',
   keeps: 10,
   builtIn: () => Object.entries(SHIPPED_RULE_TITLES).map(([id, name]) => ({ id, name })),

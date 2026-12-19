@@ -376,7 +376,7 @@ describe('a kind that is registered before its contract\'s words are laid', () =
 describe('what there is, as text', () => {
   it('lists the kinds by what a person would say, the five as built in, and nothing added', async () => {
     const { text } = await getExtensions(portOn(new MemoryShelf()), {}, 'tool')
-    expect(text).toContain('- view: A view of the AI factory: a tab beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases. A person would say: "add a view that ...".')
+    expect(text).toContain('- view: A tab of your own that shows the numbers of a run your way. A person would say: "make me a view that ...".')
     expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
     expect(text).toContain('Nothing is added and nothing is offered.')
   })

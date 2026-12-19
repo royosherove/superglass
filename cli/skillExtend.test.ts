@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createFromOps } from '../src/api'
+import { EXTENSION_TOOLS } from '../src/api/extensions'
+import { readArtwork } from '../src/art/parse'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
+import { kinds } from '../src/extend/kinds'
 import { EXAMPLES_PAGE } from '../src/extend/exampleTable'
 import { PACK_WAY, ways } from '../src/extend/ways'
 import type { WayRow } from '../src/extend/ways'
@@ -135,6 +138,30 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(() => createFromOps('A drawing', [{ op: 'addShape', concept: 'x-my-pack.router' }])).toThrow('no operation takes such an id')
   })
 
+  it('says that an element of a picture has a fill, a stroke or both, and that a closed one with no fill is black, as the app reads a picture', () => {
+    expect(sentences()).toContain('each with `fill` (black if left out), `stroke` or both, as a hex colour or `none`')
+    const read = readArtwork('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="8" y="8" width="20" height="20" stroke="#16335f"/><circle cx="44" cy="44" r="8" fill="#2f6fde"/></svg>')
+    expect(read.artwork?.elements.map(({ fill, stroke }) => [fill, stroke])).toEqual([['#000000', '#16335f'], ['#2f6fde', null]])
+  })
+
+  it('says that the page of a pack is written only after the check took the pack, and that the pictures of an icon set are the maker\'s own', () => {
+    expect(sentences()).toContain('**Write the page of the pack**, only after step 6 ends as said:')
+    expect(sentences()).toContain('Draw every picture of an icon set yourself: copy no icon and no logo of a product.')
+  })
+
+  it('says where the starter lies: two folders above the folder that "skill path" prints', async () => {
+    expect(sentences()).toContain(`two folders above what \`${NAME.command} skill path\` prints`)
+    const out: string[] = []
+    const io: Io = { out: (text) => out.push(text), err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: HELLO, home: HELLO }
+    expect(await run(['skill', 'path'], io)).toBe(EXIT.ok)
+    expect(path.resolve(out.join(''), '../..', 'examples/packs/hello')).toBe(HELLO)
+  })
+
+  it('sends a reader whose command is not on the PATH to the first page of the skill, which says how to run it', async () => {
+    expect(sentences()).toContain('If the command is not on the PATH: `SKILL.md`.')
+    expect(await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8')).toContain(`If \`${NAME.command}\` is not on the PATH, run it as`)
+  })
+
   it('is short: 160 lines and 9,200 characters at the most', () => {
     expect(page().split('\n').length).toBeLessThanOrEqual(160)
     expect(page().length).toBeLessThanOrEqual(9200)
@@ -161,6 +188,25 @@ describe('the check of the starter pack, as the page of the skill says it ends',
 
   afterAll(async () => {
     await rm(root, { recursive: true, force: true })
+  })
+
+  it('takes a pack of shapes alone whose one shape has no picture, written as the page says: the small file with its three musts, the shape with its four', async () => {
+    const [brings] = /For shapes alone it is `([^`]+)`/.exec(sentences())?.slice(1) ?? []
+    expect(brings).toBeDefined()
+    const plain = path.join(root, 'plain-pack')
+    await mkdir(path.join(plain, 'shapes'), { recursive: true })
+    await writeFile(path.join(plain, 'superglass-pack.json'), `{ "format": "superglass-pack", "version": 1, "brings": ${brings} }`)
+    await writeFile(path.join(plain, 'shapes', 'gate.json'), JSON.stringify({ name: 'Gate', hint: 'Lets work through when it is ready', group: 'Flow', kind: 'box' }))
+    const out: string[] = []
+    const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: path.join(root, home) }
+    const code = await run(['pack', 'check', 'plain-pack', '--dir', path.join(root, workspace), '--json'], io)
+    const said = JSON.parse(out.join('\n')) as { taken: boolean; packs: { shapes: number; left: string[] }[] }
+    expect([code, said.taken, said.packs.map((one) => [one.shapes, one.left])]).toEqual([EXIT.ok, true, [[1, []]]])
+  })
+
+  it('prints the samples of the starter on its card, as the page says of the samples', async () => {
+    expect(sentences()).toContain('`samples` names up to six shapes by id: the pack\'s card shows them.')
+    expect((await check()).out).toMatch(/^ *Samples: "Router", "Crate"\.$/m)
   })
 
   it('ends with the line that the page names, with nothing left out and no fault, and exits with 0', async () => {
@@ -206,9 +252,46 @@ describe('how the page and the starter pack reach an agent', () => {
     for (const file of [FILE, EXAMPLES_PAGE]) expect(files).toContain(file)
   })
 
+  /** The page as a link names it from a folder of the repository, such as its root or `docs`. */
+  const linkFrom = (folder: string): string => `(${path.relative(path.resolve(__dirname, '..', folder), PAGE).split(path.sep).join('/')})`
+
+  it('the list of the pages of docs/ leads to the page, and its row of the page on extensions names every kind that can be added', async () => {
+    registerBuiltInKinds()
+    const rows = (await readFile(path.resolve(__dirname, '../docs/README.md'), 'utf8')).split('\n')
+    expect(rows.filter((row) => row.includes(linkFrom('docs')))).toHaveLength(1)
+    const [about] = rows.filter((row) => row.startsWith('| [extensions.md](extensions.md) |'))
+    for (const kind of kinds()) expect(about?.toLowerCase(), kind.id).toContain(`${kind.name.toLowerCase()}s`)
+  })
+
+  it('the page for people who change the code leads to the page', async () => {
+    expect(await readFile(path.resolve(__dirname, '../CONTRIBUTING.md'), 'utf8')).toContain(linkFrom('.'))
+  })
+
   it('the package ships the starter pack', () => {
     const { files } = JSON.parse(readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')) as { files: string[] }
     expect(files).toContain(path.relative(path.resolve(__dirname, '..'), HELLO).split(path.sep).join('/'))
     expect(sentences()).toContain('`examples/packs/hello`, which comes with Superglass')
+  })
+})
+
+describe('what the other pages of the skill say of extending', () => {
+  /** The part of the reference under a heading, up to the next heading of its rank. */
+  const under = (heading: string): string => readFileSync(path.join(skillDir(), 'reference.md'), 'utf8').split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
+
+  it('the reference has a row in its list of commands for pack, extension and example, each with every verb that the command has', () => {
+    const rows = under('The command line').split('\n')
+    for (const name of ['pack', 'extension', 'example']) {
+      const verbs = COMMANDS.find((known) => known.name === name)?.verbs?.names ?? []
+      expect(verbs.length, name).toBeGreaterThan(2)
+      expect(rows.filter((line) => line.startsWith(`| \`${name} <${verbs.join('\\|')}>`)), name).toHaveLength(1)
+    }
+  })
+
+  it('the reference has a row in its list of tools for each tool of the extensions', () => {
+    for (const tool of EXTENSION_TOOLS) expect(under('The MCP tools'), tool).toContain(`\n| \`${tool}\` |`)
+  })
+
+  it('the first page of the skill names the page of the examples among its pages', async () => {
+    expect(await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8')).toContain(`\`${EXAMPLES_PAGE}\``)
   })
 })

@@ -78,7 +78,7 @@ describe('the kinds this build reads', () => {
     })
     expect(kinds().map((row) => row.id)).toEqual(['view', 'icons', 'rule'])
     const view = kindOf('view')!
-    expect(view).toMatchObject({ id: 'view', name: 'View', plural: 'Views', contract: 1, ask: 'add a view that ...', keeps: 10 })
+    expect(view).toMatchObject({ id: 'view', name: 'View', plural: 'Views', contract: 1, ask: 'make me a view that ...', keeps: 10 })
     expect(view.builtIn()).toEqual([
       { id: 'build', name: 'Build' },
       { id: 'story', name: 'Story' },

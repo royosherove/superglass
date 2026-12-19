@@ -4,11 +4,13 @@ import { importsOf, loadedWith } from '../../testing/imports'
 /**
  * The dialog that says what a person can add, and the app's first download: the command and the dialog's mount
  * are there from the start; the body, its words, its sheet, the table of the ways and the maker of a row's prompt
- * come when the dialog is first opened. Held from the text of the imports.
+ * come when the dialog is first opened, and the table of examples when a row is first opened. Held from the text
+ * of the imports.
  */
 
 const BODY = 'src/ui/extendGuide/ExtendGuideBody.tsx'
-const LATE = [BODY, 'src/ui/extendGuide/guideWords.ts', 'src/extend/ways.ts', 'src/api/extendPrompt.ts']
+const TABLE_OF_EXAMPLES = '../../extend/exampleTable'
+const LATE = [BODY, 'src/ui/extendGuide/guideWords.ts', 'src/extend/ways.ts', 'src/api/extendPrompt.ts', 'src/extend/exampleTable.ts']
 
 describe('what of the dialog loads with the app', () => {
   it('the command brings neither the body, its words, the table nor the maker of a prompt', () => {
@@ -20,6 +22,12 @@ describe('what of the dialog loads with the app', () => {
     const { files } = loadedWith(BODY)
     for (const late of LATE.slice(1)) expect(files, late).toContain(late)
     expect(importsOf(BODY).map((line) => line.from)).toContain('./extendGuide.css')
+  })
+
+  it('the words take the table of examples by `import()` alone, and the body names it nowhere: it comes with the first row that is opened', () => {
+    const taken = importsOf('src/ui/extendGuide/guideWords.ts').filter((line) => line.from === TABLE_OF_EXAMPLES && line.runs)
+    expect(taken.map((line) => line.takes)).toEqual([''])
+    expect(importsOf(BODY).filter((line) => line.from === TABLE_OF_EXAMPLES)).toEqual([])
   })
 
   it('the mount takes its body by `import()` alone', () => {

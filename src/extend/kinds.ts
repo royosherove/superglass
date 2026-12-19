@@ -27,7 +27,7 @@ export interface KindRow {
   contract: number
   /** One sentence: what a member of this kind is. */
   about: string
-  /** The sentence a person would say for one: "add a view that ...". */
+  /** The sentence a person would say for one: "make me a view that ...". */
   ask: string
   /** How many earlier states of one member are kept to be put back. */
   keeps: number

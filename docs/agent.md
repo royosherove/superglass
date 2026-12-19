@@ -1888,7 +1888,7 @@ use no tool, and none is taken from it: it has the tools of any chat, and no dia
 
 ## Extensions
 
-A person may ask the agent for something the app itself should have: "add a view that lists every shape with
+A person may ask the agent for something the app itself should have: "make me a view that lists every shape with
 what it costs in a run". The four tools about extensions are on the chat's list (`get_extensions`,
 `try_extension`, `set_extension`, `remove_extension`): they read what can be added, try an extension and keep
 nothing, offer or change one, switch one off and take one out. What the agent sends is kept as offered: a card

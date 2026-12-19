@@ -69,7 +69,7 @@ function read(): RuleContent {
 
 describe('the row of the kind', () => {
   it('names the kind and what a person would say for one', () => {
-    expect(ruleKind).toMatchObject({ id: 'rule', name: 'Rule', plural: 'Rules', contract: 1, keeps: 10, ask: 'flag every ... that ...', about: 'A rule of a drawing: what Build\'s list flags.' })
+    expect(ruleKind).toMatchObject({ id: 'rule', name: 'Rule', plural: 'Rules', contract: 1, keeps: 10, ask: 'flag every ... that ...', about: 'A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”.' })
   })
 
   it('lists the six rules the app ships as built in, by code and short name, in the order of the list', () => {

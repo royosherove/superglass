@@ -6,8 +6,8 @@ import { openApp } from './helpers.ts'
  * Help, its last row: the dialog that says what a person can add of their own.
  *
  * Opened from Help and from the list of commands, in the full and in the simple interface. Four rows, each with
- * one button that opens where its last step is done and a quiet one that copies three lines for an agent; Escape closes and the focus comes back; nothing of the
- * dialog is in the page before it is asked for.
+ * one button that opens where its last step is done and a quiet one that copies three lines for an agent; the name of a row opens it to its examples and to what
+ * it cannot be; Escape closes and the focus comes back; nothing of the dialog is in the page before it is asked for.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -78,28 +78,28 @@ test('nothing of the dialog is in the page before it is asked for; Help ends wit
   expect(errors).toEqual([])
 })
 
-test('the four rows are the pack and the three kinds, each with its two buttons; Tab reaches every button and stays in the dialog', async ({ page }) => {
+test('the four rows are the pack and the three kinds, each with its name, which opens it, and its two buttons; Tab reaches every button and stays in the dialog', async ({ page }) => {
   const errors = await openApp(page, FULL)
   await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
   await guideStands(page)
   expect(await page.locator(ROWS).evaluateAll((rows) => rows.map((row) => [row.getAttribute('data-extend-way'), row.querySelectorAll('button').length]))).toEqual([
-    ['pack', 2],
-    ['view', 2],
-    ['icons', 2],
-    ['rule', 2],
+    ['pack', 3],
+    ['view', 3],
+    ['icons', 3],
+    ['rule', 3],
   ])
   // The row of the pack names no chat: the agent of the chat writes no file.
   await expect(page.locator(`${ROWS}[data-extend-way="pack"]`)).not.toContainText(/chat/i)
   for (const kind of ['view', 'icons', 'rule']) await expect(page.locator(`${ROWS}[data-extend-way="${kind}"] .xg__who`)).toContainText('Ask in the chat: ')
 
   const reached = new Set<string>()
-  for (let press = 0; press < 12; press++) {
+  for (let press = 0; press < 16; press++) {
     await page.keyboard.press('Tab')
     reached.add(await focused(page))
     expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null), 'the focus stays in the dialog').toBe(true)
   }
-  const doors = await page.locator(`${ROWS} button`).evaluateAll((buttons) => buttons.map((button) => `button ${button.getAttribute('aria-label')}`))
-  expect(doors).toHaveLength(8)
+  const doors = await page.locator(`${ROWS} button`).evaluateAll((buttons) => buttons.map((button) => `button ${button.getAttribute('aria-label') ?? button.textContent?.trim()}`))
+  expect(doors).toHaveLength(12)
   for (const door of [...doors, 'button Close']) expect([...reached], door).toContain(door)
   expect(errors).toEqual([])
 })
@@ -155,6 +155,65 @@ test('each row’s quiet button copies three lines for an agent: what is asked, 
   expect(new Set(copied.map((lines) => lines[0])).size).toBe(4)
   // Nothing opened and nothing closed: the four rows stand.
   await guideStands(page)
+  expect(errors).toEqual([])
+})
+
+test('the name of a row opens it to its examples and to what it cannot be, and closes it again; open, the dialog scrolls inside and stays in the window; every row is closed at the next opening', async ({ page }) => {
+  const errors = await openApp(page, FULL)
+  await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
+  await guideStands(page)
+  const names = page.locator(`${ROWS} [data-extend-opens]`)
+  const parts = page.locator(`${GUIDE} [data-extend-more]`)
+  const examplesOf = (way: string) => page.locator(`${ROWS}[data-extend-way="${way}"] [data-extend-example]`)
+  const expanded = () => names.evaluateAll((all) => all.map((name) => name.getAttribute('aria-expanded')))
+  // As the page lays it out: the dialog opens with a short move that a measure on the screen would catch midway.
+  const height = () => dialog(page).evaluate((box) => (box as HTMLElement).offsetHeight)
+  expect(await expanded()).toEqual(['false', 'false', 'false', 'false'])
+  await expect(parts).toHaveCount(0)
+  const closed = await height()
+
+  // By the keyboard: Enter on the name opens the row and the focus stays on the name.
+  const icons = page.locator(`${ROWS}[data-extend-way="icons"] [data-extend-opens]`)
+  await icons.focus()
+  await page.keyboard.press('Enter')
+  await expect(icons).toHaveAttribute('aria-expanded', 'true')
+  await expect(icons).toBeFocused()
+  await expect(examplesOf('icons').first()).toBeVisible()
+  expect(await examplesOf('icons').count()).toBeGreaterThan(3)
+  // A set that ships is found by its folder, an example that the app offers by where it is offered.
+  await expect(examplesOf('icons').filter({ hasText: /builtin\/[a-z0-9-]+\/iconSet/ }).first()).toBeVisible()
+  await expect(examplesOf('icons').filter({ hasText: 'Try an example' }).first()).toBeAttached()
+  await expect(parts.locator('p').last()).toContainText('runs no code')
+
+  // By the pointer: the pack opens beside it, to the pack to copy and the page that shows its files.
+  await page.locator(`${ROWS}[data-extend-way="pack"] [data-extend-opens]`).click()
+  expect(await expanded()).toEqual(['true', 'false', 'true', 'false'])
+  await expect(examplesOf('pack')).toHaveCount(1)
+  await expect(examplesOf('pack')).toContainText('examples/packs/hello')
+  await expect(page.locator(`${GUIDE} [data-extend-page]`)).toContainText('extend.md')
+
+  // Open, a row adds words alone, and the dialog scrolls inside: it never leaves the window.
+  await expect(page.locator(`${ROWS} button`)).toHaveCount(12)
+  await expect(dialog(page).locator('a, input, pre, code')).toHaveCount(0)
+  const box = (await dialog(page).boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(720)
+  expect(await page.locator('.k-dialog__body').evaluate((body) => body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY === 'auto')).toBe(true)
+
+  // Space on the name closes its row.
+  await icons.focus()
+  await page.keyboard.press('Space')
+  await expect(icons).toHaveAttribute('aria-expanded', 'false')
+  await expect(examplesOf('icons')).toHaveCount(0)
+
+  // Escape closes the dialog, and it opens again with every row closed, as tall as it was.
+  await page.keyboard.press('Escape')
+  await expect(page.locator(GUIDE)).toHaveCount(0)
+  await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
+  await guideStands(page)
+  expect(await expanded()).toEqual(['false', 'false', 'false', 'false'])
+  await expect(parts).toHaveCount(0)
+  expect(await height()).toBe(closed)
   expect(errors).toEqual([])
 })
 

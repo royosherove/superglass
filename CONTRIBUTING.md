@@ -7,7 +7,7 @@ How a change comes in:
 2. **Run it from the sources**: `npm install`, then `npm run dev`. That shows the page with no API and no
    agent behind it. For those, run `npm run build:server` once, then `npx superglass serve` in a second
    terminal, in this repository's folder. After a change in `cli/`, `mcp/`, `server/` or `src/api/`, run
-   `npm run build:server` again, and start the server and the MCP server again: until then they run the old
+   `npm run build:server` again, and start the server and MCP server again: until then they run the old
    build. `docs/ARCHITECTURE.md` says how the code is laid out.
 3. **Keep a change small and give it a test.** `npm run check` must pass: it runs the type check, the linter,
    the tests and the guard, which reads the tracked files for text that looks private. When `npm run guard`
@@ -19,7 +19,7 @@ How a change comes in:
    and 26. The server's tests may ask an agent program that is installed on your computer for its version
    (`claude --version` and the like, and `kiro-cli whoami`); they send no message to one.
 4. **The browser tests** are not part of `npm run check`. Run `npm run e2e:install` once: it downloads
-   Chromium for Playwright, and on Linux it also installs system libraries and may ask for your password. Then
+   Chromium for Playwright, and on Linux also installs system libraries and may ask for your password. Then
    `npm run e2e:smoke` runs the tests that walk every part of the app once, in about twelve minutes on a
    machine with no graphics card; a pull request runs them too. `npm run e2e` runs the whole suite, which
    takes hours there. `npm run test:mcp` is separate too, and needs `npm run build` first.
@@ -28,10 +28,11 @@ How a change comes in:
 6. **Never report a security fault in an issue or a pull request**: [SECURITY.md](SECURITY.md) says how.
 7. Superglass is under the MIT licence ([LICENSE](LICENSE)). Send only work that you may give under it.
 
-To change the product's name, follow [The product's name](docs/ARCHITECTURE.md#the-products-name).
+To change the product's name: [The product's name](docs/ARCHITECTURE.md#the-products-name).
+To add your own shapes, icons, views or rules: [extend.md](skills/superglass/extend.md).
 
-The main branch takes a commit only after its check is green. Changes arrive as small commits from the
-maintainers' own work and from pull requests that were taken.
+The main branch takes a commit only after its check is green: small commits from the maintainers' own work
+and from pull requests that were taken.
 
-Comments in the code name sections of design papers under `docs/design/`. Those papers are working notes that
-are not published: `docs/ARCHITECTURE.md` says what each part does.
+Comments in the code name sections of design papers under `docs/design/`. Those are unpublished working
+notes: `docs/ARCHITECTURE.md` says what each part does.

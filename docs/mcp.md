@@ -488,7 +488,7 @@ Notes on a few of them:
 
 ## Extensions: adding to the app itself
 
-A person may ask the agent for something the app should have: "add a view that lists every shape with what it
+A person may ask the agent for something the app should have: "make me a view that lists every shape with what it
 costs in a run". Four tools do it, and [extensions.md](extensions.md) says what an extension is and holds each
 kind's contract.
 

@@ -8,7 +8,7 @@ import type { Notice } from './open'
 
 export const PAGE_ONLY = 'Kept until this page closes: there is no workspace here.'
 
-/** "Ask the agent for more: "add a view that ..."." from the kinds that are registered: the app offers no other. */
+/** "Ask the agent for more: "make me a view that ..."." from the kinds that are registered: the app offers no other. */
 export function headOf(kinds: readonly KindRow[]): string {
   const asks = kinds.map((kind) => `"${kind.ask}"`).join(', ')
   return asks === '' ? 'What this app is made of, and what you added.' : `What this app is made of, and what you added. Ask the agent for more: ${asks}.`

@@ -84,7 +84,7 @@ beforeEach(() => {
 describe('get_extensions', () => {
   it('lists the kinds, the five views as built in, and nothing added', async () => {
     const { text } = await call('get_extensions')
-    expect(text).toContain('A person would say: "add a view that ...". Its contract (number 1) in full: get_extensions with "kind": "view".')
+    expect(text).toContain('A person would say: "make me a view that ...". Its contract (number 1) in full: get_extensions with "kind": "view".')
     expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
     expect(text).toContain('Nothing is added and nothing is offered.')
   })

@@ -8,7 +8,7 @@
   list-style: none;
 }
 
-/* A row: its words, and its two buttons. */
+/* A row: its words, and its two buttons; open, its examples under both. */
 .xg__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -47,4 +47,79 @@
 /* What to say is the line a person acts on: it reads as the name does. */
 .xg__who {
   color: var(--text);
+}
+
+/* The name is the button that opens its row: it reads as the name does and adds no line and no pixel to the row. */
+.xg__opens {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+/* Its sign is no taller than a letter, so the name keeps its height; it points down while the row is open. */
+.xg__chevron {
+  width: 1em;
+  height: 1em;
+  color: var(--text-faint);
+  transition: transform var(--k-ease);
+}
+
+.xg__opens:hover > .xg__chevron {
+  color: var(--text-muted);
+}
+
+.xg__opens[aria-expanded='false'] > .xg__chevron {
+  transform: rotate(-90deg);
+}
+
+/* What an open row adds: its examples and what it cannot be, across the whole row. */
+.xg__more {
+  grid-column: 1 / -1;
+  margin-top: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.xg__more > p {
+  margin: var(--sp-2) 0 0;
+}
+
+.xg__examples-head {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.xg__examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An example: its name, beside it what it shows, and under that where it is found. */
+.xg__example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: var(--sp-3);
+  margin-top: var(--sp-1);
+}
+
+.xg__example-name {
+  color: var(--text);
+}
+
+.xg__found {
+  grid-column: 2;
+  color: var(--text-faint);
 }
