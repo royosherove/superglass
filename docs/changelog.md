@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `superglass pack check` now opens each picture of a pack. It says `Left out:` of a picture that has
+  nothing the app draws, with why, and `To look at:` of one that the app redraws if it can: open the pack
+  in My shapes to see that one. It also says when a shape's name, hint or label is longer than the app
+  keeps. When something was left out, the last line says so and the exit code is 1: an exit code of 0
+  means that the app takes everything of the pack that the check can judge. With no terminal to ask at,
+  `pack install` and `pack remove` say that their question needs a person at a terminal.
 - Settings: the tab that lists what is installed is now named Packs. It was named Icon packs, and it lists
   packs of shapes as well as icon sets. Its command in the list of commands is "Packs…", and the Pack row
   of Extend Superglass opens it by that name. Typing "icon pack" or "icon packs" still finds it.

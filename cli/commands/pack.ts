@@ -7,14 +7,14 @@ import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
-import { pageOf, PACKS_FOLDER, readListed, readPack, readStanding, standingIn } from '../../server/packs'
+import { pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
-import { describe } from '../../src/extend/format'
+import { capProblems, describe } from '../../src/extend/format'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
-import { cardLines, idSaid } from '../../src/extend/packs/card'
+import { asideLines, cardLines, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
@@ -129,25 +129,59 @@ function holdsExample(folder: string): boolean {
   }
 }
 
+/** A pack as a check says it: its card, and the names of its pictures that the card counts. */
+interface Checked {
+  card: PackCard
+  icons: string[]
+}
+
 /**
- * The last line: whether the app takes what was looked at. A folder that was read as a folder of packs is never
- * called "this pack" (the app would not take the folder itself), and a folder of which some packs were not looked
- * at gets no yes: `more` is how many.
+ * A pack's card as a check says it: with what a look at each of its pictures found. A picture of which the app
+ * surely makes no shape is said as left out and is not counted. One that the app redraws is counted and said
+ * apart: the look cannot judge it, so it is not left out.
+ */
+function checked(pack: ReadPack): Checked {
+  const card = cardOf(pack)
+  const { icons, shapes, left, redrawn } = picturesNotDrawn(pack)
+  const ownPictures = [...pack.shapes.files.values()].filter(({ picture }) => picture !== null).length - shapes.length
+  return {
+    card: {
+      ...card,
+      icons: card.icons - icons.length,
+      ...(ownPictures > 0 && { ownPictures }),
+      // Of a pack with no shape the samples are its pictures: one that is not drawn is no sample.
+      samples: card.samples.filter(({ id }) => card.shapes > 0 || !icons.includes(id)),
+      left: [...card.left, ...capProblems(left)],
+      ...(redrawn.length > 0 && { redrawn: capProblems(redrawn) }),
+    },
+    icons: pack.row.icons.filter((name) => !icons.includes(name)),
+  }
+}
+
+/** How many lines of these cards say that something was left out. */
+const leftOutIn = (cards: readonly PackCard[]): number => cards.reduce((sum, card) => sum + card.left.length, 0)
+
+/**
+ * The last line: whether the app takes what was looked at, and whether it takes all of it. A folder that was read
+ * as a folder of packs is never called "this pack" (the app would not take the folder itself), and a folder of
+ * which some packs were not looked at gets no yes: `more` is how many.
  */
 function verdict(cards: readonly PackCard[], inside: boolean, more: number): string {
   const refused = cards.filter((card) => card.faults.length > 0)
+  const left = leftOutIn(cards)
+  const whole = (them: string): string => (left === 0 ? '.' : `, but not everything in ${them}: see the ${counted(left, 'line')} that ${left === 1 ? 'begins' : 'begin'} with Left out.`)
   if (cards.length === 1) {
     const faults = refused[0]?.faults.length ?? 0
     const which = inside ? 'the 1 pack in this folder' : 'this pack'
-    return faults === 0 ? `${PRODUCT_NAME.display} takes ${which}.` : `${PRODUCT_NAME.display} does not take ${which}: ${faults} ${faults === 1 ? 'fault' : 'faults'}.`
+    return faults === 0 ? `${PRODUCT_NAME.display} takes ${which}${whole('it')}` : `${PRODUCT_NAME.display} does not take ${which}: ${faults} ${faults === 1 ? 'fault' : 'faults'}.`
   }
   if (refused.length > 0) return `${PRODUCT_NAME.display} does not take ${refused.length} of these ${cards.length} packs.`
   if (more > 0) return `${PRODUCT_NAME.display} takes the ${cards.length} packs it looked at, not the whole folder: ${formatCount(more)} more ${more === 1 ? 'was' : 'were'} not looked at.`
-  return `${PRODUCT_NAME.display} takes these ${cards.length} packs.`
+  return `${PRODUCT_NAME.display} takes these ${cards.length} packs${whole('them')}`
 }
 
-/** What a verb that asks first says where nobody can be asked. */
-const noTerminalSays = (done: string, verb: string): string => `Nothing was ${done}: there is no terminal to ask at.\nRun it again with --yes to ${verb} without the question.`
+/** What a verb that asks first says where nobody can be asked: whose the question is, and no option of the command. */
+const noTerminalSays = (done: string): string => `Nothing was ${done}: there is no terminal to ask at.\nThe question needs a person at a terminal: run the command there.`
 
 /** What stands under a name in a folder. */
 type Standing = 'folder' | 'file' | 'link'
@@ -187,7 +221,7 @@ const INSTALL_SAYS = {
   exactly: (addresses: readonly string[], replace: boolean): string => `To install exactly this: ${PRODUCT_NAME.command} pack install ${addresses.join(' ')}${replace ? ' --replace' : ''} --yes`,
   /** A sentence for a person, and no command: the same addresses, to put into the line that was typed, which then shows its list and asks. */
   inPlace: (addresses: readonly string[]): string => `To install from the commit that was shown, run your line again without --dry-run and with ${addresses.length === 1 ? 'this address' : 'these addresses'} in place of yours: ${addresses.join(' ')}`,
-  noTerminal: noTerminalSays('installed', 'install'),
+  noTerminal: noTerminalSays('installed'),
   allStand: 'Nothing to install: every pack is installed already.',
   installed: (id: string): string => `Installed ${describe(id)}.`,
   /** The pack stands, and the note of where it came from could not be written. */
@@ -474,7 +508,7 @@ async function list(ctx: Context, typed: string | undefined): Promise<Outcome> {
 const REMOVE_SAYS = {
   question: (id: string, from: string): string => `Remove the pack ${describe(id)} from ${pathInMarks(from)}? It is moved to ${PACKS_FOLDER}/.removed, not deleted.\nType y and Enter (anything else: nothing is removed).`,
   nothing: 'Nothing was removed.',
-  noTerminal: noTerminalSays('removed', 'remove'),
+  noTerminal: noTerminalSays('removed'),
   removed: (id: string, where: string): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.\nIf the app is open, go back to its window: it no longer lists the pack.`,
   listThem: `Run "${PRODUCT_NAME.command} pack list" to see its packs.`,
   failed: (id: string, why: string): string => `${describe(id)} was not removed: ${why}`,
@@ -512,22 +546,27 @@ function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   const inside = own.small ? null : packsInside(folder)
   const several = inside !== null && inside.packs.some((pack) => pack.small || (inside.loose === 0 && pack.pictures.size > 0))
   const packs = several ? inside.packs : [own]
-  const cards = packs.map(cardOf)
+  const looked = packs.map(checked)
+  const cards = looked.map(({ card }) => card)
   const said = several ? inside.said : []
   const more = several ? inside.more : 0
   const taken = more === 0 && cards.every((card) => card.faults.length === 0)
+  // The exit code is 0 for what the app takes whole, as far as a look without a browser can judge: a pack of which
+  // something was left out is taken, and is not done.
+  const exit = taken && leftOutIn(cards) === 0 ? EXIT.ok : EXIT.failed
   const json = { folder, taken, ...(several && { notLookedAt: more }), said, packs: cards.map((card) => ({ ...card, taken: card.faults.length === 0 })) }
   // A page is made of one pack that the app takes. What is not taken is answered as without the option: its card says why.
   if (args.values.page === true && taken) {
     if (cards.length > 1) throw new CliError(SAYS.onePage(cards.length))
-    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { icons: packs[0].row.icons, ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
+    // The page counts and names the pictures as the card of the check does.
+    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { icons: looked[0].icons, ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
     // The page ends with a line break, as a file does; the terminal's own ends the last line that is printed.
-    return { json: { ...json, page }, text: page.trimEnd(), warnings: [...cards[0].notes, ...cards[0].left.map((sentence) => `Left out: ${sentence}`), ...said], exit: EXIT.ok }
+    return { json: { ...json, page }, text: page.trimEnd(), warnings: [...cards[0].notes, ...asideLines(cards[0]), ...said], exit }
   }
   return {
     json,
     text: [...cards.flatMap(cardLines), ...said, verdict(cards, several, more)].join('\n'),
-    exit: taken ? EXIT.ok : EXIT.failed,
+    exit,
   }
 }
 
@@ -588,13 +627,15 @@ Everywhere
   --json                 print the same as JSON (install: with --yes or --dry-run; remove: with --yes)
   -h, --help             show this help
 
-Install writes nothing before your yes, and remove moves nothing. With no terminal to ask at, they act only
-with --yes. Install, list and remove work on the folder of --dir, else on the workspace of the app that runs on
-this computer, else on ./diagrams. To bring a removed pack back, install it from where remove says it is.
+Install writes nothing before your yes, and remove moves nothing. Install, list and remove work on the folder
+of --dir, else on the workspace of the app that runs on this computer, else on ./diagrams. To bring a removed
+pack back, install it from where remove says it is.
 The packs that come with ${PRODUCT_NAME.display} are not in the list: "${PRODUCT_NAME.command} catalogue --packs" prints those.
 
-Exit code of check: 0 when every pack is taken, 1 when one has a fault, when packs of the folder were not looked
-at, or when the folder is a link or a file, 3 when the folder is not there.
+Exit code of check: 0 when the app takes everything of every pack that the check can judge, 1 when one has a
+fault or something was left out, when packs of the folder were not looked at, or when the folder is a link or a
+file, 3 when the folder is not there. A line that begins with To look at names a picture that the app redraws:
+the check cannot judge it, and it does not turn the exit code.
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there, GitHub has no such repository, branch or folder, or the repository holds no pack; 4

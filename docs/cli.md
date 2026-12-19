@@ -603,7 +603,14 @@ prints the pack's card: its name and release, what it is about, who the pack say
 license it names, when to use it, how many shapes and pictures it brings, up to six sample shapes, and what was
 left out and why. For a pack with a fault the card is its name, the faults and what was left out. The last line
 is "Superglass takes this pack." (exit code 0) or "Superglass does not take this pack: 2 faults." (exit code
-1), with each fault in a sentence above it. A folder that holds several packs gets a card for each, by name,
+1), with each fault in a sentence above it. The check opens each picture. It says `Left out:` of a picture
+of which the app makes no shape: one that cannot be read, or that has no element that draws. A picture that is
+not written in the artwork format gets a line `To look at:`, because the app redraws such a picture in the
+browser if it can: open the pack in My shapes to see it. That line does not turn the exit code, so exit code
+0 means that the app takes everything of the pack that the check can judge. The check also says when a
+shape's name, hint or label was cut. Where something was left out
+of a pack that Superglass takes, the last line is "Superglass takes this pack, but not everything in it: see
+the 1 line that begins with Left out." and the exit code is 1. A folder that holds several packs gets a card for each, by name,
 and one last line for all of them, such as "Superglass takes these 3 packs." Of a folder that holds more than
 20 packs, the first 20 by name are looked at, one line says how many were not, and the exit code is 1: check
 the others by their own folders. A folder that is not there
@@ -614,7 +621,9 @@ ends with exit code 3. `--json` prints the same as JSON. Nothing is installed an
 `--page` prints the pack's page in place of its card: a README in Markdown, made from the pack's own files, so
 you do not write it by hand. It has the pack's name, what it is about, how to install it, a table of its
 shapes, the names of its icons and, where the folder holds `example.superglass.json`, how to open that drawing.
-A pack with a fault gets no page: its card says the fault.
+A pack with a fault gets no page: its card says the fault. Where something was left out of the pack, the page
+is printed, standard error says what was left out, and the exit code is 1. The page counts and names the
+pictures as the card does.
 
     superglass pack check examples/packs/hello --page > examples/packs/hello/README.md
 

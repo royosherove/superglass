@@ -22,7 +22,8 @@ import { lookAt } from './packInstall/look'
 import { startInstall, writePack } from './packInstall/write'
 import type { CameFrom } from './packInstall/write'
 import { withoutPage } from './packInstall/testing/trees'
-import { makePacksFolder, pageOf, readPack } from './packs'
+import { itByTheClock, quickestOf } from '../src/testing/time'
+import { bytesOf, makePacksFolder, pageOf, picturesNotDrawn, readPack } from './packs'
 
 /**
  * Packs, end to end: a server on a free port against a throwaway workspace, a folder copied into `packs/` as a
@@ -764,6 +765,25 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
 
+  it('says of a name, a hint and a label past their bounds that each was cut, and to how many characters', async () => {
+    await layShapes({
+      'long.json': shape({ name: 'n'.repeat(5_000), hint: 'h'.repeat(400), label: 'l'.repeat(41) }),
+      // A text of exactly its bound, and one that is within it once the blanks at its ends are gone, is kept whole: nothing is said.
+      'whole.json': shape({ name: 'n'.repeat(PACK_LIMITS.name), hint: `${'h'.repeat(120)}   `, label: `  ${'l'.repeat(PACK_LIMITS.name)}  ` }),
+    })
+    expect(await pack('mine')).toMatchObject({
+      shapes: ['long', 'whole'],
+      left: [
+        '"shapes/long.json": "name" has 5,000 characters and was cut to the first 40.',
+        '"shapes/long.json": "hint" has 400 characters and was cut to the first 120.',
+        '"shapes/long.json": "label" has 41 characters and was cut to the first 40.',
+      ],
+      faults: [],
+    })
+    // The shape is taken with what the sentences say is kept.
+    expect(pageOf(readPack(path.join(packs, 'mine'), 'mine')).shapes.find(({ id }) => id === 'long')).toMatchObject({ name: 'n'.repeat(40), hint: 'h'.repeat(120) })
+  })
+
   it.each<[string, string, string, string | RegExp]>([
     ['a number out of range', 'wide.json', shape({ size: { width: -1 } }), '"shapes/wide.json" was left: "size.width" must be a number greater than 0; it is -1.'],
     ['a fill that is no colour', 'red.json', shape({ style: { fill: 'red' } }), '"shapes/red.json" was left: "style.fill" must be a colour like "#8e47ff"; it is "red".'],
@@ -1288,5 +1308,106 @@ describe('the page of a pack: GET /api/packs/<id>/page', () => {
     await fetch(pageAddress('hello'))
     await fetch(pageAddress('no-such'))
     expect(await names()).toEqual(before)
+  })
+})
+
+describe('the look at the pictures of a pack, which a check of a folder takes', () => {
+  const SMALL_FILE = JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Look', brings: { icons: { contract: 1 }, shapes: { contract: 1 } } })
+  const SHAPE = JSON.stringify({ name: 'Gate', hint: 'Lets a request in', group: 'Agents', kind: 'hexagon' })
+  /** A picture with nothing in it that the app draws. */
+  const EMPTY = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>nothing</title></svg>'
+  const NOTHING_DRAWS = 'It has no element that draws: no path, rect, circle, ellipse, line, polyline or polygon.'
+  const redrawn = (file: string): string => `"${file}" is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`
+  const picture = (inside: string, box = '0 0 64 64'): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${inside}</svg>`
+  const RECT = '<rect x="8" y="8" width="48" height="48" fill="#2f6fde"/>'
+  const look = (id: string, bytesAt = bytesOf): ReturnType<typeof picturesNotDrawn> => picturesNotDrawn(readPack(path.join(packs, id), id), bytesAt)
+
+  it('says nothing of pictures that the app draws, and names by their files those that it does not: of "icons" and of shapes', async () => {
+    await lay('look/superglass-pack.json', SMALL_FILE)
+    await lay('look/icons/fine.svg')
+    await lay('look/icons/empty.svg', EMPTY)
+    await lay('look/shapes/gate.json', SHAPE)
+    await lay('look/shapes/gate.svg', EMPTY)
+    await lay('look/shapes/door.json', SHAPE)
+    await lay('look/shapes/door.svg')
+    expect(look('look')).toEqual({
+      icons: ['empty'],
+      shapes: ['gate'],
+      left: [`"icons/empty.svg" is not drawn: ${NOTHING_DRAWS}`, `"shapes/gate.svg" is not drawn: ${NOTHING_DRAWS}`],
+      redrawn: [],
+    })
+    // The reader of the pack is not turned by the look: the list of packs takes the pictures as before.
+    expect(await pack('look')).toMatchObject({ icons: ['empty', 'fine'], shapes: ['door', 'gate'], left: [], faults: [] })
+  })
+
+  it('opens each picture once, within the bound of a pack\'s picture, and no other file', async () => {
+    await lay('counted/superglass-pack.json', SMALL_FILE)
+    for (let at = 0; at < 40; at++) await lay(`counted/icons/p${at}.svg`)
+    await lay('counted/shapes/gate.json', SHAPE)
+    await lay('counted/shapes/gate.svg')
+    const asked: [string, number][] = []
+    look('counted', (file, most) => {
+      asked.push([path.relative(path.join(packs, 'counted'), file), most])
+      return bytesOf(file, most)
+    })
+    // The 41 pictures, each once, and nothing else of the pack.
+    expect(asked).toHaveLength(41)
+    expect(new Set(asked.map(([file]) => file)).size).toBe(41)
+    expect(asked.every(([file, most]) => file.endsWith('.svg') && most === PACK_LIMITS.svgBytes)).toBe(true)
+  })
+
+  it('says of a picture that cannot be opened as it was listed that it cannot be read, and of bytes that begin no element that draws that nothing draws, at once', async () => {
+    await lay('odd/gone.svg')
+    await lay('odd/bytes.svg', Uint8Array.from([0x3c, 0x73, 0x76, 0x67, 0x3e, 0xc3, 0x28]))
+    await lay('odd/nought.svg', Uint8Array.from([0x3c, 0x73, 0x76, 0x67, 0x3e, 0x00]))
+    const read = readPack(path.join(packs, 'odd'), 'odd')
+    await rm(path.join(packs, 'odd', 'gone.svg'))
+    expect(picturesNotDrawn(read).left).toEqual([`"bytes.svg" is not drawn: ${NOTHING_DRAWS}`, '"gone.svg" is not drawn: It cannot be read.', `"nought.svg" is not drawn: ${NOTHING_DRAWS}`])
+  })
+
+  it('never says is not drawn of a picture that the page redraws: each gets a sentence of another kind, and none is left out', async () => {
+    await lay('redrawn/outline.svg', picture('<path d="M8 8L56 56" fill="none" stroke="currentColor"/>'))
+    await lay('redrawn/small.svg', picture('<rect width="4" height="4" fill="#2f6fde"/>', '0 0 4 4'))
+    await lay('redrawn/nought.svg', picture(`<!-- ${String.fromCodePoint(0)} -->${RECT}<title>made up</title>`))
+    await lay('redrawn/linked.svg', picture(`<a href="#top">${RECT}</a>`))
+    expect(look('redrawn')).toEqual({ icons: [], shapes: [], left: [], redrawn: ['linked.svg', 'nought.svg', 'outline.svg', 'small.svg'].map(redrawn) })
+  })
+
+  it('is sure of a picture that the count of its text refuses before any parser is asked: a DOCTYPE that declares an element', async () => {
+    await lay('declares/d.svg', `<!DOCTYPE svg [<!ENTITY r "<rect width='8' height='8'/>">]>${picture(`${RECT}<text>&r;</text>`)}`)
+    expect(look('declares')).toEqual({ icons: ['d'], shapes: [], left: ['"d.svg" is not drawn: The app does not read it: its DOCTYPE declares more than names for plain texts.'], redrawn: [] })
+  })
+
+  it('says the name of a picture whole, so that two long names are told apart', async () => {
+    const [one, other] = ['a', 'b'].map((end) => `${'n'.repeat(70)}${end}.svg`)
+    await lay(`long/${one}`, EMPTY)
+    await lay(`long/${other}`, EMPTY)
+    expect(look('long').left).toEqual([one, other].map((file) => `"${file}" is not drawn: ${NOTHING_DRAWS}`))
+  })
+
+  it('says no tag and no attribute of a picture, also where the picture is a second name of a file outside the pack', async () => {
+    const outside = path.join(dir, 'outside-the-pack.svg')
+    await writeFile(outside, picture('<kept-apart some-word="1"/><rect width="8" height="8" some-word="2"/>'))
+    await lay('second-name/fine.svg')
+    fs.linkSync(outside, path.join(packs, 'second-name', 'other.svg'))
+    const said = JSON.stringify(look('second-name'))
+    expect(said).toContain('other.svg')
+    expect(said).not.toMatch(/kept-apart|some-word/)
+  })
+
+  it('says a picture whose name is no UTF-8 text as that, not as a file that is not .svg', async () => {
+    await lay('raw-name/fine.svg')
+    fs.writeFileSync(Buffer.concat([Buffer.from(path.join(packs, 'raw-name', 'a')), Buffer.from([0xff]), Buffer.from('.svg')]), SVG)
+    expect(readPack(path.join(packs, 'raw-name'), 'raw-name').row).toMatchObject({ icons: ['fine'], left: ['1 picture was left: its name is not UTF-8 text.'] })
+  })
+
+  itByTheClock('looks at a pack of 400 pictures in under two seconds', async () => {
+    const drawing = await readFile(path.join(HELLO, 'shapes', 'router.svg'), 'utf8')
+    for (let at = 0; at < 400; at++) await lay(`many/p${at}.svg`, drawing)
+    const read = readPack(path.join(packs, 'many'), 'many')
+    expect(read.pictures.size).toBe(400)
+    // Where the row was written the quickest of three took 33 ms, and the first look 55 ms.
+    expect(quickestOf(3, () => picturesNotDrawn(read))).toBeLessThan(2_000)
+    expect(picturesNotDrawn(read)).toEqual({ icons: [], shapes: [], left: [], redrawn: [] })
   })
 })

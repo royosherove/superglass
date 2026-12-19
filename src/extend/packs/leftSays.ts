@@ -35,6 +35,16 @@ export const LEFT_SAYS = {
   /** `where` is a shape's file, said in quotation marks. */
   shapeLeft: (where: string, fault: string): string => `${where} was left: ${fault}`,
   shapeNote: (where: string, note: string): string => `${where}: ${note}`,
+  /** Of a text of a shape's file that is longer than a shape keeps: `key` is the property that says it. */
+  textCut: (key: string, had: number, kept: number): string => `"${key}" has ${formatCount(had)} characters and was cut to the first ${formatCount(kept)}.`,
+  /** Of a picture of which the app makes no shape, where a look without a browser is sure of it: `where` is its file, said in quotation marks, `why` a sentence of this table. */
+  notDrawn: (where: string, why: string): string => `${where} is not drawn: ${why}`,
+  /** `tags` are the elements that a shape is made of. */
+  drawsNothing: (tags: readonly string[]): string => `It has no element that draws: no ${tags.slice(0, -1).join(', ')} or ${tags.at(-1)}.`,
+  /** `bound` ends a sentence about the file: which bound of a picture's text it is past. */
+  pastBound: (bound: string): string => `The app does not read it: ${bound}.`,
+  /** Of a picture that the app redraws in a browser, so that only a look in the app shows what comes of it: `where` as above. */
+  redrawn: (where: string): string => `${where} is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`,
   /** Of a pack that brings shapes in a folder whose name a drawing cannot keep them under (`canNameShapes`). */
   nameKeepsNoShape:
     'The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name, and this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.',

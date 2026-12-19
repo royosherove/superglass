@@ -1,3 +1,4 @@
+import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
 import { counted } from './leftSays'
@@ -41,9 +42,13 @@ export interface PackCard {
   /** How many shapes and how many pictures were taken. */
   shapes: number
   icons: number
+  /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
+  ownPictures?: number
   samples: CardSample[]
   /** What was left out, and why: a sentence each. */
   left: string[]
+  /** The pictures that the app redraws, so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
+  redrawn?: string[]
   /** What a person should know before they trust the card: a sentence each. */
   notes: string[]
   /** Why the pack is not taken: a sentence each; none where it is taken. */
@@ -186,6 +191,14 @@ export function idSaid(id: string, under = ''): string {
   return byNumber(`"${under}${describe(id).slice(1)}`)
 }
 
+/**
+ * What a card says beside the pack's own facts, each as a line that begins with what it is: what was left out,
+ * then what is to be looked at in the app. A mark that a terminal draws as nothing stands by its number.
+ */
+export function asideLines({ left, redrawn = [] }: Pick<PackCard, 'left' | 'redrawn'>): string[] {
+  return [...left.map((sentence) => `Left out: ${sentence}`), ...redrawn.map((sentence) => `To look at: ${sentence}`)].map(byNumber)
+}
+
 const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
@@ -196,8 +209,8 @@ const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
 
 function linesOf(card: PackCard): string[] {
   const head = `${idSaid(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
-  const left = card.left.map((sentence) => `  Left out: ${sentence}`)
-  if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...left]
+  const asides = asideLines(card).map((line) => `  ${line}`)
+  if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...asides]
   return [
     head,
     // Of a folder with no small file the reader's row has the app's own words where a pack's would stand: they are said as the app's.
@@ -206,9 +219,9 @@ function linesOf(card: PackCard): string[] {
     ...(card.license ? [`  Says its license is ${inMarks(card.license)}.`] : []),
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
-    `  Brings ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.`,
+    `  Brings ${counted(card.shapes, 'shape')}${card.ownPictures ? `, ${formatCount(card.ownPictures)} with ${card.ownPictures === 1 ? 'its' : 'their'} own picture, and ${counted(card.icons, 'more picture')}` : ` and ${counted(card.icons, 'picture')}`}.`,
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
-    ...left,
+    ...asides,
   ]
 }

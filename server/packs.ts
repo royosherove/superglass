@@ -4,18 +4,22 @@ import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { packageRoot } from '../cli/paths'
-import { breaksALine, capProblems, describe } from '../src/extend/format'
+import { parseArtwork } from '../src/art/parse'
+import type { ArtTag } from '../src/art/parse'
+import { BOUND_BROKEN, brokenBound } from '../src/art/textCount'
+import { breaksALine, capProblems, describe, inMarks } from '../src/extend/format'
 import type { InstalledPack } from '../src/api/copiedPackPage'
 import { CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
-import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
+import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, seenLine, SERVED_KINDS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackSaid, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
+import { jsonOf } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
@@ -198,6 +202,9 @@ export function textOf(file: string, most: number, bytesAt: BytesAt = bytesOf): 
 
 const hidden = (name: string): boolean => name.startsWith('.')
 
+/** The mark that a listing writes where the bytes of a name are no UTF-8 text. */
+const NOT_READ_AS_TEXT = String.fromCodePoint(0xfffd)
+
 /**
  * The pictures a folder brings: its own plain `.svg` files, within the bounds, each under its file's name
  * without ".svg". What is not taken is counted by its reason and said in a sentence a reason, so that no name of
@@ -205,7 +212,7 @@ const hidden = (name: string): boolean => name.startsWith('.')
  */
 function picturesIn(folder: string, { entries, cut, unlisted }: Held): { pictures: Map<string, PictureFile>; left: string[] } {
   const pictures = new Map<string, PictureFile>()
-  const passed = { links: 0, folders: 0, others: 0, long: 0, unseen: 0, twice: 0, heavy: 0, many: 0, full: 0 }
+  const passed = { links: 0, folders: 0, others: 0, long: 0, unseen: 0, unsaid: 0, twice: 0, heavy: 0, many: 0, full: 0 }
   let bytes = 0
   for (const entry of entries) {
     if (hidden(entry.name)) continue
@@ -219,7 +226,9 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
     else if (pictures.size >= PACK_LIMITS.icons) passed.many += 1
     else {
       const info = standingAt(path.join(folder, entry.name))
-      if (!info?.isFile()) passed.others += 1
+      // A name that is no UTF-8 text is listed with the mark that stands for what could not be read, and no file is found under that.
+      if (info === null && entry.name.includes(NOT_READ_AS_TEXT)) passed.unsaid += 1
+      else if (!info?.isFile()) passed.others += 1
       else if (info.size > PACK_LIMITS.svgBytes) passed.heavy += 1
       else if (bytes + info.size > PACK_LIMITS.packBytes) passed.full += 1
       else {
@@ -228,7 +237,7 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
       }
     }
   }
-  const { links, folders, others, long, unseen, twice, heavy, many, full } = passed
+  const { links, folders, others, long, unseen, unsaid, twice, heavy, many, full } = passed
   const left = [
     unlisted && LEFT_SAYS.unlisted,
     cut && LEFT_SAYS.cut,
@@ -237,12 +246,73 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
     others > 0 && `${counted(others, 'file')} that ${others === 1 ? 'is' : 'are'} not .svg ${was(others)} passed over: a pack's pictures are SVG.`,
     long > 0 && `${counted(long, 'picture')} with a name of more than ${PACK_LIMITS.fileName} characters ${was(long)} left.`,
     unseen > 0 && `${counted(unseen, 'picture')} ${was(unseen)} left: a name may not hold a character that is not seen or that breaks a line.`,
+    unsaid > 0 && `${counted(unsaid, 'picture')} ${was(unsaid)} left: ${unsaid === 1 ? 'its name is' : 'their names are'} not UTF-8 text.`,
     twice > 0 && `${counted(twice, 'picture')} ${was(twice)} left: another picture of the pack has the same name.`,
     heavy > 0 && `${counted(heavy, 'picture')} of more than ${formatCount(PACK_LIMITS.svgBytes)} bytes ${was(heavy)} left: that is the most a picture may be.`,
     many > 0 && LEFT_SAYS.manyPictures(many),
     full > 0 && LEFT_SAYS.full(full),
   ]
   return { pictures, left: left.filter((sentence): sentence is string => sentence !== false) }
+}
+
+/**
+ * What a look at the pictures of a pack found. Of those that the app would take and not draw: the names of those
+ * to place by themselves, the ids of the shapes whose own picture it is, and a sentence for each. And a sentence
+ * for each picture that the app redraws in a browser, where no look from here knows what comes of it.
+ */
+export interface NotDrawn {
+  icons: string[]
+  shapes: string[]
+  left: string[]
+  redrawn: string[]
+}
+
+/** The elements that a shape is made of, each by its tag: what the format keeps, and all that the app redraws of any picture. */
+const DRAWS: Readonly<Record<ArtTag, true>> = { path: true, rect: true, circle: true, ellipse: true, line: true, polyline: true, polygon: true }
+const DRAWN_TAGS = Object.keys(DRAWS)
+
+/** Where a text begins an element that draws: its tag whole, after "<" or after the prefix of a namespace, in letters of either case. */
+const BEGINS_WHAT_DRAWS = new RegExp(`[<:](?:${DRAWN_TAGS.join('|')})(?![\\w.:-])`, 'i')
+
+/**
+ * What can be known of a picture without a browser. The app keeps a picture that is in the artwork format as it
+ * is (null), and redraws every other one through the browser's own parser: of such a picture only this is sure
+ * here, and said as why nothing is drawn: it cannot be read, the count that the app holds a text to before any
+ * parser is asked refuses it, or it begins no element that draws. Everything else is 'redrawn'.
+ *
+ * The bytes are read as the text that the app is handed of them, and nothing else is done with them. No word of
+ * the picture itself is in a sentence.
+ */
+function judged(bytes: Buffer | null): { not: string } | 'redrawn' | null {
+  if (bytes === null) return { not: LEFT_SAYS.unread('It') }
+  const text = textIn(bytes)
+  const bound = brokenBound(text)
+  const { artwork, problems } = parseArtwork(text)
+  if (artwork !== null && problems.length === 0) return bound === null ? null : 'redrawn'
+  if (bound !== null) return { not: LEFT_SAYS.pastBound(BOUND_BROKEN[bound]) }
+  return BEGINS_WHAT_DRAWS.test(text) ? 'redrawn' : { not: LEFT_SAYS.drawsNothing(DRAWN_TAGS) }
+}
+
+/**
+ * A look at every picture that was taken of a pack: each is opened once, within the bound of a pack's picture.
+ * The list of packs does not do this: a check of a folder does. A picture is said by its file's name whole.
+ */
+export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadPack, 'small' | 'folder' | 'pictures' | 'shapes'>, bytesAt: BytesAt = bytesOf): NotDrawn {
+  const found: NotDrawn = { icons: [], shapes: [], left: [], redrawn: [] }
+  const look = (kind: 'icons' | 'shapes', name: string, file: string, shown: string): void => {
+    const picture = judged(bytesAt(file, PACK_LIMITS.svgBytes))
+    if (picture === null) return
+    if (picture === 'redrawn') {
+      found.redrawn.push(LEFT_SAYS.redrawn(inMarks(shown)))
+      return
+    }
+    found[kind].push(name)
+    found.left.push(LEFT_SAYS.notDrawn(inMarks(shown), picture.not))
+  }
+  // A folder with no small file keeps its pictures in itself; a pack with one, in its folder of pictures.
+  for (const [name, { file }] of pictures) look('icons', name, path.join(folder, file), small ? `${ICONS}/${file}` : file)
+  for (const [id, { picture }] of shapes.files) if (picture) look('shapes', id, path.join(shapes.folder, picture.file), `${SHAPES}/${picture.file}`)
+  return found
 }
 
 /** Moves when a file of the pack changes: the small file, or a picture or a shape that is taken, comes, goes or is written again. */
@@ -291,6 +361,22 @@ export function shapeOf(id: string, file: string, bytesAt: BytesAt = bytesOf): {
   return shapeIn(id, bytesAt(file, PACK_LIMITS.shapeBytes))
 }
 
+/** The texts of a shape that its reader cuts to a length, each by the property that says it. */
+const CUT_TEXTS = ['name', 'hint', 'label'] as const
+
+/**
+ * What is said of each text that the reader of a shape cut: how long the file's is, and how much of it the
+ * shape keeps. The lengths are held against the shape as it was read, so no bound is written a second time here.
+ */
+function cutsIn(text: string, shape: Readonly<Record<(typeof CUT_TEXTS)[number], string>>): string[] {
+  const file = jsonOf(text) as Readonly<Record<string, unknown>>
+  return CUT_TEXTS.flatMap((key) => {
+    const said = Object.hasOwn(file, key) ? file[key] : undefined
+    const whole = typeof said === 'string' ? seenLine(said).trim() : ''
+    return whole.length > shape[key].length ? [LEFT_SAYS.textCut(key, whole.length, shape[key].length)] : []
+  })
+}
+
 /** The same of the bytes that were read of a shape's file; null where it is no plain file within its bound. */
 export function shapeIn(id: string, bytes: Buffer | null): { text: string; notes: string[] } | { fault: string } {
   if (bytes === null) return { fault: `a shape's file is a plain file of ${formatCount(PACK_LIMITS.shapeBytes)} bytes at the most.` }
@@ -299,7 +385,7 @@ export function shapeIn(id: string, bytes: Buffer | null): { text: string; notes
   // A file may hold a thousand faults: twelve are said, and how many more there were.
   if (!read.ok) return { fault: capProblems(read.faults).join(' ') }
   // A file may hold a thousand properties no shape has: twelve notes are kept of it, and how many more there were.
-  return { text, notes: capProblems(read.left) }
+  return { text, notes: capProblems([...cutsIn(text, read.shape), ...read.left]) }
 }
 
 /**

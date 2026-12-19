@@ -333,7 +333,7 @@ describe('superglass pack install <address>', () => {
       expect([answer, no.code, no.out.split('\n').at(-1)]).toEqual([answer, EXIT.refused, 'Nothing was installed.'])
     }
     const nobody = await install([UML, '--dir', workspace])
-    expect([nobody.code, nobody.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.']])
+    expect([nobody.code, nobody.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'The question needs a person at a terminal: run the command there.']])
     expect([lies(workspace), lies(home), lies(temporary)]).toEqual([[], ...held])
   })
 
@@ -573,7 +573,7 @@ describe('superglass pack install <address>', () => {
 
     const workspace = fresh('ws')
     const nobody = await install(typed(addresses, workspace))
-    expect([nobody.code, shown(nobody.out), nobody.out.split('\n').slice(-2), lies(workspace)]).toEqual([EXIT.refused, [CARD('er')], ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.'], []])
+    expect([nobody.code, shown(nobody.out), nobody.out.split('\n').slice(-2), lies(workspace)]).toEqual([EXIT.refused, [CARD('er')], ['Nothing was installed: there is no terminal to ask at.', 'The question needs a person at a terminal: run the command there.'], []])
     const ran = await install(typed(addresses, workspace), 'y')
     expect(ran.said[2]).toBe(`err Install this pack into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
     expect([ran.code, shown(ran.said[1].slice(4)), packsIn(workspace), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, [CARD('er')], ['er'], `/octo/shapes/zip/${COMMIT}`])
@@ -949,7 +949,7 @@ describe('superglass pack install <owner>/<repository>', () => {
       expect([answer.slice(0, 20), no.code, no.out.split('\n').at(-1)]).toEqual([answer.slice(0, 20), EXIT.refused, 'Nothing was installed.'])
     }
     const nobody = await install([REPOSITORY, '--dir', workspace])
-    expect([nobody.code, nobody.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.']])
+    expect([nobody.code, nobody.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'The question needs a person at a terminal: run the command there.']])
     expect([lies(workspace), lies(home), lies(temporary)]).toEqual([[], ...held])
     // One request a run, each through the one way out with no part of its own, and none after the answer.
     expect(outside.handed.map((handed) => [handed.length, handed[2], handed[3]])).toEqual(Array.from({ length: noes.length + 2 }, () => [4, undefined, 'zip']))
