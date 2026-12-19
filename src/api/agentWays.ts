@@ -758,6 +758,8 @@ const WAYS: AgentWayTable['ways'] = {
   'explain.applySimilar.colour': { op: 'updateShape' },
   // An agent reads the extensions by a tool. Adding one from a file is a file picker.
   'extend.manage': { tool: 'get_extensions', chat: true },
+  // The list ends with what no tool makes and where its steps are: what the window of Help says.
+  'help.extend': { tool: 'get_extensions', chat: true },
   'extend.addFile': { person: 'browser' },
   // The font and the way of the icons are of the style of a shape: "font" and "iconMode". For the whole drawing an agent changes every shape that matches, in every diagram.
   'look.font.mono': { op: 'updateShape' },
@@ -852,7 +854,6 @@ const OWED: AgentWayTable['owed'] = {
   // The action of the data flow plays, pauses and stops it, and sends no burst.
   'flow.burst': 'unplanned',
   // No action opens a window of the app on the page of the person: the shortcuts, the tutorials. A family: one command for each tutorial.
-  'help.extend': 'open',
   'help.shortcuts': 'open',
   'help.tutorials': 'open',
   'help.learnView': 'open',

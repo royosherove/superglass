@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `superglass extend` lists at a terminal what you can add of your own: a pack of shapes and icons, an icon
+  set, a view, a rule. For each it says who makes it, the command that checks it and where the steps are.
+  `superglass extend --page` prints the skill's page with the steps, and `--json` gives the list as data.
+  It needs no server and writes nothing.
+- `get_extensions`, the tool that tells an agent what can be added to the app, now ends its list with two
+  lines about a pack of shapes and icons: no tool makes one, an agent that has a terminal does, or you by
+  hand; and the steps are in `extend.md` of the skill, which the server also answers at
+  `GET /api/skill/extend.md`. The agent in the chat reads the same list.
 - The Superglass skill has a page of examples, `extend-examples.md`: the starter pack, every icon set that
   comes with Superglass, and the example view, rule and icon sets. Each row says what it shows, where its
   files are and how to get it. `extend.md` names the page. To get it into a skill you installed before:

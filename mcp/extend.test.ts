@@ -7,7 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
-import { contractOf, EXTENSION_TOOLS } from '../src/api/extensions'
+import { contractOf, EXTENSION_TOOLS, notMadeByTools } from '../src/api/extensions'
 import { kinds } from '../src/extend/kinds'
 import { ONLY_THE_PERSON, shelfFull } from '../src/extend/shelf'
 import type { Shelf } from '../src/extend/shelf'
@@ -87,6 +87,22 @@ describe('get_extensions', () => {
     expect(text).toContain('A person would say: "add a view that ...". Its contract (number 1) in full: get_extensions with "kind": "view".')
     expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
     expect(text).toContain('Nothing is added and nothing is offered.')
+  })
+
+  it('ends the list with what no tool makes and where its steps are, and the server answers the address that it names', async () => {
+    const [what, where] = (await call('get_extensions')).text.split('\n').slice(-2)
+    const [row] = notMadeByTools()
+    expect(what.startsWith(`${row.name}: `)).toBe(true)
+    const address = /GET (\/api\/skill\/\S+)\.$/.exec(where)?.[1]
+    const page = await fetch(`${running.url}${address}`)
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain(`## ${row.page.heading}`)
+  })
+
+  it('says in its description what no tool makes, by the names of the table', async () => {
+    const { tools } = await client.listTools()
+    const description = tools.find((tool) => tool.name === 'get_extensions')?.description ?? ''
+    for (const row of notMadeByTools()) expect(description).toContain(row.name.toLowerCase())
   })
 
   it('answers a kind\'s contract in full, with its example', async () => {

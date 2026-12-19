@@ -90,6 +90,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
 | `factory`, `scenarios`, `scenario`, `run`, `pattern`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
 | `catalogue [--group <section>] [--search <words>] [--kinds] [--packs] [--pack <folder>]` | the shape kinds and concepts; the packs of shapes, or one |
+| `extend [--page] [--json]` | what can be added to the app (a pack of shapes and icons, and each kind of extension), who makes it and where its steps are; `--page` prints `extend.md` |
 | `serve`, `status`, `mcp`, `skill install`, `skill path` | run the server, check it, run the MCP server, install this skill |
 | `connect-agent [<diagram>] [--prompt] [--kind claude\|kiro\|codex\|agents]` | where the app runs and which diagrams a person has open in it; with `--prompt`, what to run first for one of them (`connect.md`) |
 | `live <diagram> < events` | pass live events on to the tabs that have the diagram open: one JSON value a line on standard input, `{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them; the shapes and the connector they name light up for a moment and nothing is saved |

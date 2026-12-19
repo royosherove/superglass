@@ -64,8 +64,9 @@ describe('the command that says how the app is extended', () => {
     for (const typed of ['ext', 'exte', 'exten']) expect(found(typed)[0], typed).toBe('extend.manage')
   })
 
-  it('has a row that says what an agent can do in its place: nothing yet, as for every command that opens a window', () => {
-    expect(AGENT_WAYS.owed[EXTEND_GUIDE]).toBe('open')
-    expect(AGENT_WAYS.owed['help.shortcuts']).toBe('open')
+  it('has a row that says what an agent does in its place: the tool that lists the extensions, as for the manager', () => {
+    expect(AGENT_WAYS.ways[EXTEND_GUIDE]).toEqual(AGENT_WAYS.ways['extend.manage'])
+    expect(AGENT_WAYS.ways[EXTEND_GUIDE]).toMatchObject({ tool: 'get_extensions' })
+    expect(AGENT_WAYS.owed[EXTEND_GUIDE]).toBeUndefined()
   })
 })

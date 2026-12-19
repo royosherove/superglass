@@ -5,6 +5,8 @@ import type { KindRow } from '../extend/kinds'
 import type { Known, TakenOut } from '../extend/known'
 import { faultsSaid } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
+import { ways } from '../extend/ways'
+import type { WayRow } from '../extend/ways'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
 import { showBare, showLines } from './fields'
@@ -317,7 +319,34 @@ function contractWay(kind: KindInfo, voice: Voice): string {
   return kindOf(kind.id)?.contractText ? `Its contract (number ${kind.contract}) in full: ${THE_CONTRACT[voice](kind.id)}.` : EXTENSION_WORDS.contractNotWritten(kind.id, voice)
 }
 
-/** Everything there is, as text: the kinds, what is built in, what is added, what is offered, what was taken out. */
+/** A row of the table of ways that the tools do not make. */
+type NotByTools = WayRow & { whoMakes: Exclude<WayRow['whoMakes'], 'chat'> }
+
+/** Who makes what no tool makes, as an agent is told that has tools alone. */
+const NO_TOOL_MAKES: Readonly<Record<NotByTools['whoMakes'], string>> = {
+  ownAgentOrHand: 'No tool makes one: an agent that has a terminal does, or the person by hand.',
+}
+
+/** The rows of the table of ways that the tools do not make: today the pack of shapes and icons. */
+export function notMadeByTools(): readonly NotByTools[] {
+  return ways().filter((row): row is NotByTools => row.whoMakes !== 'chat')
+}
+
+/**
+ * The end of the list for an agent: of each such row what it is and who makes it, then where its steps stand.
+ * A page of the skill has two doors today: its file where the skill is installed, and the server's route.
+ */
+function notMadeByToolsSaid(): string[] {
+  return notMadeByTools().flatMap((row) => [
+    `${row.name}: ${row.about} ${NO_TOOL_MAKES[row.whoMakes]}`,
+    `Its steps are under "${row.page.heading}" in ${row.page.file} of the ${NAME.display} skill: read the file where the skill is installed, or ask the app's server: GET /api/skill/${row.page.file}.`,
+  ])
+}
+
+/**
+ * Everything there is, as text: the kinds, what is built in, what is added, what is offered, what was taken out;
+ * and, for an agent, what the tools do not make.
+ */
 function listingText(listing: ExtensionListing, voice: Voice): string {
   const kindLines = listing.kinds.map((kind) => `- ${kind.id}: ${kind.about} A person would say: "${kind.ask}". ${contractWay(kind, voice)}`)
   const builtIn = listing.kinds.map((kind) => `- ${kind.plural}: ${listing.builtIn.filter((member) => member.kind === kind.id).map((member) => `${member.name} (${member.id})`).join(', ')}`)
@@ -325,6 +354,7 @@ function listingText(listing: ExtensionListing, voice: Voice): string {
   const rows = (of: readonly ExtensionRow[]): string[] => of.map((row) => rowSaid(row, listing))
   const added = listing.extensions.filter((row) => row.accepted || row.fault)
   const offered = listing.extensions.filter((row) => !row.accepted && !row.fault)
+  const elsewhere = voice === 'tool' ? notMadeByToolsSaid() : []
   return [
     'What can be added to this app, by kind:',
     ...kindLines,
@@ -335,6 +365,7 @@ function listingText(listing: ExtensionListing, voice: Voice): string {
     ...section('Offered (each waits for the person\'s button on its card, and shows nowhere until then):', rows(offered)),
     ...(listing.extensions.length === 0 ? ['', 'Nothing is added and nothing is offered.'] : []),
     ...section(`Taken out (${THE_WAY_BACK[voice]}):`, listing.takenOut.map((gone) => goneSaid(gone, listing))),
+    ...(elsewhere.length > 0 ? ['', ...elsewhere] : []),
   ].join('\n')
 }
 
