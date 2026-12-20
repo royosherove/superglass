@@ -22,6 +22,8 @@ export type Imported =
       leftOut: LeftOut[]
       /** Superglass laid the drawing out: the file says no places. */
       laidOut: boolean
+      /** How many steps the story has that came with the file. Absent: none came with it. */
+      storySteps?: number
     }
 
 /** How far the reading of a file is: the bytes walked of the bytes of the file, and the shapes and connectors so far. */

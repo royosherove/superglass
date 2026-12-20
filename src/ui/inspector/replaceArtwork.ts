@@ -1,5 +1,6 @@
 import { artworkFor, artworkFromText } from '../../art'
 import { importSvgArtwork } from '../../art/importSvg'
+import { sameColour } from '../../art/run'
 import { saidName } from '../../drop/words'
 import { KINDS } from '../../model/defaults'
 import type { ID, NodeItem, NodePatch } from '../../model/types'
@@ -36,7 +37,7 @@ export function replacedArtwork(node: NodeItem, svg: string): NodePatch | null {
     artSvg: svg,
     size: { width: Math.round(next.width * scale * 100) / 100, depth: Math.round(next.depth * scale * 100) / 100 },
   }
-  if (!previous || node.style.fill.toLowerCase() === previous.bodyFill.toLowerCase()) patch.style = { fill: next.bodyFill }
+  if (!previous || sameColour(node.style.fill, previous.bodyFill)) patch.style = { fill: next.bodyFill }
   return patch
 }
 

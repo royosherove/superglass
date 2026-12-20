@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { convertingBegins } from './firstWords'
 import { leaveOut, leftOutOf } from './leftOut'
 import type { Tally } from './leftOut'
+import { FACTORY_LIMITS } from '../model/validate'
 import { IMPORT_LIMITS } from './limits'
 import type { Importer, Refused } from './result'
 import { formatRow } from './testing/rows'
-import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSaid, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays, tookTooLongSays } from './words'
+import { convertingSays, DRY_RUN_MADE_NOTHING, keptSays, leftOutLine, leftOutSaid, leftOutSays, neverReadKept, neverReadSays, notChangedSays, openedSays, readSays, refusedSays, storyLines, storyStepsOf, tookTooLongSays } from './words'
 
 const MB = 1024 * 1024
 /** Two formats of the test's own: one that is laid out, one that says its places and takes "an". */
@@ -219,6 +220,42 @@ describe('what a reader hands that its type forbids', () => {
     expect(readSays(chart, 'plan.chart', { counts: { parts: 1, shapes: 2.9, connectors: Number.NaN } })).toBe('Read “plan.chart”: 1 graph, 2 shapes, 0 connectors.')
     const huge = refusedSays(chart, file, { kind: 'tooMany', shapes: Number.MAX_VALUE, connectors: Number.POSITIVE_INFINITY, most: 1000 }, 'opened')
     expect(huge).toBe('“plan.chart” holds 9,007,199,254,740,991 shapes and zones together and 9,007,199,254,740,991 connectors, and 1,000 of either is the most that is opened, so nothing was opened.')
+  })
+})
+
+describe('the story that came with a file', () => {
+  const told = (storySteps: number) => ({ ...one, storySteps })
+
+  it('is said after the first sentence: how many steps it has, what walks them and where their words are read', () => {
+    expect(openedSays(chart, 'plan.chart', told(3))).toBe(
+      'Opened “plan.chart” as a new diagram, laid out by Superglass in its own colours. Its 3 steps are a story: press Play to walk them, and open Story to read their words. The Chart file stays as it is.',
+    )
+    expect(openedSays(chart, 'plan.chart', told(1))).toBe(
+      'Opened “plan.chart” as a new diagram, laid out by Superglass in its own colours. Its 1 step is a story: press Play to walk it, and open Story to read its words. The Chart file stays as it is.',
+    )
+  })
+
+  it('stands before the parts that were not opened and before what was left out', () => {
+    expect(openedSays(chart, 'infra.chart', { ...told(14), counts: { ...one.counts, parts: 2 }, leftOut: [{ kind: 'icons', count: 1 }] })).toBe(
+      'Opened graph 1 of 2 of “infra.chart” as a new diagram, laid out by Superglass in its own colours. Its 14 steps are a story: press Play to walk them, and open Story to read their words. The other graph was not opened. Left out: 1 icon, now a plain box. The Chart file stays as it is.',
+    )
+  })
+
+  it('is one line of a command\'s answer, and no line where there is none', () => {
+    expect(storyLines(3)).toEqual(['Its 3 steps are a story.'])
+    expect(storyLines(1)).toEqual(['Its 1 step is a story.'])
+    expect(storyLines(0)).toEqual([])
+  })
+
+  it.each([0, -3, 2.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, '3' as unknown as number])('is none where its count is no whole number above nought (%s): the sentence is that of a file without one', (storySteps) => {
+    expect(storyStepsOf({ storySteps })).toBe(0)
+    expect(openedSays(chart, 'plan.chart', told(storySteps))).toBe(openedSays(chart, 'plan.chart', one))
+  })
+
+  it('has no more steps than one scenario holds, and none where a reader says nothing of it', () => {
+    expect(storyStepsOf({ storySteps: FACTORY_LIMITS.steps + 50 })).toBe(FACTORY_LIMITS.steps)
+    expect(storyStepsOf({})).toBe(0)
+    expect(openedSays(chart, 'plan.chart', told(9000))).toContain(' Its 400 steps are a story: ')
   })
 })
 

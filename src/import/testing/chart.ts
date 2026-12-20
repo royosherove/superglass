@@ -22,7 +22,8 @@ export const CHART_REFUSALS: Readonly<Record<string, Refused>> = {
 /**
  * The reader of a format of the tests' own, "Chart": a text whose first line is `chart`. Each line `box <label>`
  * is a shape; `refuse <word>` refuses the file; `three pages` says that the file holds three; `leaves out` leaves
- * two pictures and a row out.
+ * two pictures and a row out; `story <count>` says that a story of so many steps came with the file, whatever the
+ * count is.
  */
 export const chartImporter: Importer = {
   async read(bytes, fileName) {
@@ -30,6 +31,7 @@ export const chartImporter: Importer = {
     const refusal = lines.find((line) => line.startsWith('refuse '))
     if (refusal !== undefined) return { refused: CHART_REFUSALS[refusal.slice('refuse '.length)] }
     const labels = lines.filter((line) => line.startsWith('box ')).map((line) => line.slice('box '.length))
+    const story = lines.find((line) => line.startsWith('story '))
     const { doc } = createFromOps(
       fileName.replace(/\.[^.]*$/, ''),
       labels.map((label) => ({ op: 'addShape', label })),
@@ -39,6 +41,7 @@ export const chartImporter: Importer = {
       counts: { parts: lines.includes('three pages') ? 3 : 1, shapes: labels.length, connectors: 0 },
       leftOut: lines.includes('leaves out') ? [{ kind: 'pictures', count: 2 }, { kind: 'rows', count: 1 }] : [],
       laidOut: true,
+      ...(story === undefined ? {} : { storySteps: Number(story.slice('story '.length)) }),
     }
   },
   leftOut: { rows: { one: '1 row of a table', several: (n) => `${n} rows of a table` } },

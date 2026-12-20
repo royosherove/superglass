@@ -16,6 +16,7 @@ import type { Point, Ring } from './flatten'
 import { mendXml } from './mendXml'
 import { ART_LIMITS, parseArtwork, serializeArtwork, without } from './parse'
 import type { ArtElement, ArtRole, ArtTag, Artwork } from './parse'
+import { middleOfStops } from './run'
 import { classNames, LETTERS_A_STEP, MOST, readSelectors, selects, standings } from './selectors'
 import { notRead, notReadBecause } from './imageText'
 import { brokenBound, TEXT_BOUNDS, type TextBound } from './textCount'
@@ -1239,20 +1240,7 @@ function gradientColour(gradient: Element, reading: Reading, hops = 0): Paint | 
     last = offset
     return { offset, color: said.color, alpha: said.alpha }
   })
-  const after = read.findIndex((s) => s.offset >= 0.5)
-  if (after <= 0) {
-    const only = after === 0 ? read[0] : read[read.length - 1]
-    return { color: only.color, alpha: only.alpha }
-  }
-  const a = read[after - 1]
-  const b = read[after]
-  const t = b.offset > a.offset ? (0.5 - a.offset) / (b.offset - a.offset) : 0
-  const channel = (i: number) => {
-    const from = Number.parseInt(a.color.slice(i, i + 2), 16)
-    const to = Number.parseInt(b.color.slice(i, i + 2), 16)
-    return from + (to - from) * t
-  }
-  return rgb(channel(1), channel(3), channel(5), a.alpha + (b.alpha - a.alpha) * t)
+  return middleOfStops(read)
 }
 
 /**

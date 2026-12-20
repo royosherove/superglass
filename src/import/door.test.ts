@@ -97,4 +97,19 @@ describe('the answer about a file that a reader of the list read', () => {
     })
     expect('doc' in read && Object.values(read.doc.nodes).map((node) => node.label)).toEqual(['Alpha', 'Beta'])
   })
+
+  it('says the story that came with the file in a line after the first, and its steps under the key story', async () => {
+    const read = await readByRow(chart, async () => ({ importer: chartImporter }), bytesOf(chartOf('box Alpha', 'box Beta', 'story 3', 'leaves out')), 'plan.chart', 'plan.chart')
+    expect(read).toMatchObject({
+      lines: ['Read “plan.chart”: 1 page, 2 shapes, 0 connectors.', 'Its 3 steps are a story.', 'Left out: 2 pictures, now plain boxes.', 'Left out: 1 row of a table.'],
+      json: { story: { steps: 3 } },
+    })
+  })
+
+  it.each([[], ['story 0'], ['story many'], ['story 2.5']])('answers a file with no story in the lines and the keys of a file that says nothing of one (%j)', async (...story) => {
+    const read = await readByRow(chart, async () => ({ importer: chartImporter }), bytesOf(chartOf('box Alpha', ...story)), 'plan.chart', 'plan.chart')
+    expect('json' in read && JSON.stringify([read.lines, read.json])).toBe(
+      '[["Read “plan.chart”: 1 page, 1 shape, 0 connectors."],{"format":"chart","parts":[{"number":1,"shapes":1,"connectors":0}],"partsNotRead":0,"leftOut":[]}]',
+    )
+  })
 })

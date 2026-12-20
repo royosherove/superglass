@@ -13,7 +13,7 @@ import { endsIn } from './endsIn'
 import type { ImportFormat } from './format'
 import { endsNeverRead } from './neverRead'
 import type { NeverRead } from './neverRead'
-import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refusedSays } from './words'
+import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refusedSays, storyLines, storyStepsOf } from './words'
 
 /** Several things as a sentence lists them: "a", "a and b", "a, b and c". */
 const listed = (things: readonly string[], last: 'and' | 'or'): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} ${last} ${things.at(-1)}`)
@@ -116,12 +116,12 @@ export function notMadeSays(road: Exclude<Road, { to: 'reader' }>, file: Said, l
 /** What a door answers about a file of which a reader of the list made a diagram. */
 export interface ReadByARow {
   doc: ArchDocument
-  /** What was read, then each kind that was left out, a sentence a line. */
+  /** What was read, then the story that came with the file, then each kind that was left out, a sentence a line. */
   lines: string[]
   /** That the file was not changed: the last line where a diagram was made. */
   notChanged: string
-  /** The same in keys: the row's word, the part that was read with its counts, how many parts were not read, and each kind that was left out with its line. */
-  json: { format: string; parts: Array<{ number: number; shapes: number; connectors: number }>; partsNotRead: number; leftOut: unknown[] }
+  /** The same in keys: the row's word, the part that was read with its counts, how many parts were not read, each kind that was left out with its line, and how many steps the story has where one came with the file. */
+  json: { format: string; parts: Array<{ number: number; shapes: number; connectors: number }>; partsNotRead: number; leftOut: unknown[]; story?: { steps: number } }
 }
 
 /**
@@ -133,15 +133,17 @@ export async function readByRow(format: ImportFormat, load: NonNullable<ImportFo
   const read = await importer.read(bytes, name)
   if ('refused' in read) return { refused: refusedSays(format, { name: said, bytes: bytes.length }, read.refused, 'made', importer) }
   const { counts, part = 1, leftOut, doc } = read
+  const steps = storyStepsOf(read)
   return {
     doc,
-    lines: [readSays(format, said, read), ...leftOut.map((one) => leftOutLine(one, importer))],
+    lines: [readSays(format, said, read), ...storyLines(steps), ...leftOut.map((one) => leftOutLine(one, importer))],
     notChanged: notChangedSays(format, said),
     json: {
       format: format.word,
       parts: [{ number: part, shapes: counts.shapes, connectors: counts.connectors }],
       partsNotRead: counts.parts - 1,
       leftOut: leftOut.map((one) => ({ ...one, says: leftOutSays(one, importer) })),
+      ...(steps > 0 ? { story: { steps } } : {}),
     },
   }
 }

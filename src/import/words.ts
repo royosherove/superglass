@@ -4,6 +4,7 @@
  * reader where it says a kind or a refusal of the reader's own. No word from inside a file is ever in one.
  */
 import { saidAlone } from '../drop/words'
+import { FACTORY_LIMITS } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { aFileOf, convertingBegins } from './firstWords'
 import type { ImportFormat } from './format'
@@ -54,9 +55,26 @@ function partOf({ counts, part = 1 }: Pick<Opened, 'counts' | 'part'>): { parts:
 }
 
 /** What a reader hands back of a file that it opened, the diagram aside. */
-export type Opened = Pick<Extract<Imported, { doc: unknown }>, 'counts' | 'part' | 'leftOut' | 'laidOut'>
+export type Opened = Pick<Extract<Imported, { doc: unknown }>, 'counts' | 'part' | 'leftOut' | 'laidOut' | 'storySteps'>
 
-/** THE ONE SENTENCE of a file that was opened as a new diagram: which part of how many, who laid it out, what was left out, and that the file stays. */
+/** How many steps the story has that came with a file, as every door counts them: a whole number above nought and no more than one scenario holds. Anything else is no story: nought. */
+export const storyStepsOf = ({ storySteps = 0 }: Pick<Opened, 'storySteps'>): number =>
+  Number.isSafeInteger(storySteps) && storySteps > 0 ? Math.min(storySteps, FACTORY_LIMITS.steps) : 0
+
+/** That so many steps are the story of a diagram, as every door begins to say it. */
+const storyOf = (steps: number): string => (steps === 1 ? 'Its 1 step is a story' : `Its ${count(steps)} steps are a story`)
+
+/** The story in a line of its own of a command's answer: no line where `steps` is nought. */
+export const storyLines = (steps: number): string[] => (steps > 0 ? [`${storyOf(steps)}.`] : [])
+
+/** The story as the sentence of an opened file says it, with its leading space: what walks its steps and where their words are read. Nothing where `steps` is nought. */
+function storySays(steps: number): string {
+  if (steps === 0) return ''
+  const [them, their] = steps === 1 ? ['it', 'its'] : ['them', 'their']
+  return ` ${storyOf(steps)}: press Play to walk ${them}, and open Story to read ${their} words.`
+}
+
+/** THE ONE SENTENCE of a file that was opened as a new diagram: which part of how many, who laid it out, the story that came with it, what was left out, and that the file stays. */
 export function openedSays(format: ImportFormat, fileName: string, read: Opened, importer?: Pick<Importer, 'leftOut'>): string {
   const file = saidAlone(fileName, aFileOf(format))
   const [one, several] = format.part
@@ -67,7 +85,7 @@ export function openedSays(format: ImportFormat, fileName: string, read: Opened,
   const colours = laidOut ? `laid out by ${NAME.display} in its own colours` : `in ${NAME.possessive} own colours`
   const others = parts > 2 ? ` The other ${count(parts - 1)} ${several} were not opened.` : parts === 2 ? ` The other ${one} was not opened.` : ''
   const left = leftOut.length > 0 ? ` Left out: ${leftOut.map((kind) => leftOutSays(kind, importer)).join('; ')}.` : ''
-  return `${opened} as a new diagram, ${colours}.${others}${left} The ${format.name} file stays as it is.`
+  return `${opened} as a new diagram, ${colours}.${storySays(storyStepsOf(read))}${others}${left} The ${format.name} file stays as it is.`
 }
 
 /** The middle of the sentence of a file that is not read, and what to do instead where there is something. */
