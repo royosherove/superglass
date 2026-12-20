@@ -10,6 +10,7 @@ import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { notForHandingOut } from '../src/embed/build/stageText.ts'
 import { FRAME_ATTRIBUTE, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, TOKEN_META, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
 import { BUDGET, CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND, WEIGHTS } from '../src/embed/viewer/stillBound.ts'
 import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
 import type { Race } from './strangerPages.ts'
@@ -411,13 +412,13 @@ test('while the file has not answered the rest of the page shows with the senten
   expect(said).toEqual([])
 })
 
-test('a div of the class that has no attribute gets no frame: it says that it holds no JSON and keeps its sentence', async ({ page }) => {
+test('a div of the class that has no attribute gets no frame: it says that it holds no JSON and keeps its sentence, with the sentence of the state after it', async ({ page }) => {
   const { said } = await opened(page, pageOf(`<div class="${BLOCK_CLASS.written}">No diagram here.</div>${kit.blockOf(diagram).div}`))
   await expect(shown(page)).toHaveCount(1, { timeout: 60_000 })
   const bare = blocks(page).first()
   await expect(bare).toHaveAttribute(STATE_ATTRIBUTE, 'no JSON')
   await expect(bare).toHaveAttribute(VIEWER_ATTRIBUTE, VERSION)
-  await expect(bare).toHaveText('No diagram here.')
+  await expect(bare).toHaveText(`No diagram here.${SENTENCES['no JSON']}`)
   await expect(framesIn(page)).toHaveCount(1)
   expect(said).toEqual([])
 })
@@ -494,7 +495,7 @@ test('a text that is no diagram is never a blank frame without a word: it is ref
     ['no JSON', 'not JSON at all', /^no JSON$/],
     ['no key of a diagram', '{"drawing":{}}', REFUSED],
     ['a number', '{"diagram":5}', REFUSED],
-    ['a later version', '{"diagram":{"format":"superglass","version":999,"name":"From a later version"}}', REFUSED],
+    ['a later version', '{"diagram":{"format":"superglass","version":999,"name":"From a later version"}}', /^newer$/],
     ['a file of another tool', '{"diagram":{"format":"another tool"}}', REFUSED],
     ['lists in lists, very deep', `{"diagram":${deep}}`, REFUSED],
     ['shapes that are lists in lists, very deep', `{"diagram":{"format":"superglass","version":1,"nodes":${deep}}}`, /^(no diagram|shown)$/],

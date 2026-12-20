@@ -3,8 +3,9 @@ import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
 import type { Turns } from './frameTurns.ts'
-import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
-import type { BlockState } from './loaderStates.ts'
+import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
+import type { BlockState, Unshown } from './loaderStates.ts'
+import { SENTENCES } from './viewerSentences.ts'
 
 /**
  * How long a frame that has loaded may stay silent before its block is said to be refused, in milliseconds.
@@ -63,6 +64,18 @@ function blocksOf(page: Document): { block: Element; text: string | null }[] {
 
 const say = (block: Element, state: BlockState): void => block.setAttribute(STATE_ATTRIBUTE, state)
 
+/**
+ * A block that gets no frame says why, and a person reads why: the sentence of the state stands in the block
+ * as text, after whatever its maker wrote there. A frame says the same sentence for the same state.
+ */
+function sayWhy(page: Document, block: Element, state: Unshown): void {
+  say(block, state)
+  const sentence = ofItsKind(page, 'createElement')('p')
+  sentence.setAttribute(SAID_ATTRIBUTE, '')
+  sentence.textContent = SENTENCES[state]
+  block.appendChild(sentence)
+}
+
 /** What stood in the block before its frame (the sentence of whoever made the block) leaves it, and is answered. The frame is not moved: a frame that is moved loads anew. */
 function standAlone(block: Element, frame: Element): Node[] {
   const sentence = [...block.childNodes].filter((node) => node !== frame)
@@ -87,14 +100,15 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * holds it. Its page holds a token that no other document knows. Each time the frame has loaded, whatever
  * stands in it is handed a new port and nothing more, and the port of the load before is closed. The text of the block goes over the port once the first word
  * that comes back is that token; a document that says anything else first has had its one word. The block
- * then says what the frame says, and nothing that the frame says becomes more than one of six words. Any
+ * then says what the frame says, and nothing that the frame says becomes more than one of eight words. Any
  * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted.
  *
  * It answers with the way to take the frame away again: the frame goes where it still stands in its block, its
  * port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
  * waits. A frame that says, after its token, that the browser took its graphics away is not left standing over
- * a dead picture, and a block out of which the page took the frame is not left saying shown over nothing:
- * `frameLost` is called.
+ * a dead picture, a block out of which the page took the frame is not left saying shown over nothing, and a
+ * frame that showed the diagram and then holds a document that does not say its token is not left standing in
+ * the place of the diagram: `frameLost` is called.
  */
 function layFrame(page: Document, block: Element, text: string, stage: StageLaid, giveBack: () => void, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
@@ -112,6 +126,9 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   let endEarlier = (): void => {}
   /** What the frame stood in for since its block said shown. */
   const sentence: Node[] = []
+  let shownOnce = false
+  /** What stands in the frame does not say its token. A frame that never showed keeps its place and its block says refused; one that showed goes. */
+  const notItsOwn = (): void => (shownOnce ? frameLost() : says('refused'))
   const hears = (): void => {
     endEarlier()
     let heard: 'nothing' | 'its token' | 'no more' = 'nothing'
@@ -128,7 +145,9 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
-      if (state === 'shown') sentence.push(...standAlone(block, frame))
+      if (state !== 'shown') return
+      shownOnce = true
+      sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
       if (heard === 'its token') return afterItsToken(event.data)
@@ -138,15 +157,15 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
         says('loading')
         port1.postMessage(text)
       } else {
-        says('refused')
         hearNoMore()
+        notItsOwn()
       }
     }
     says('loading')
     // A sandboxed frame's origin has no name, so the port is handed over under `*`: the port, and never the diagram.
     frame.contentWindow?.postMessage(PORT_WORD, '*', [port2])
     setTimeout(() => {
-      if (heard === 'nothing') says('refused')
+      if (heard === 'nothing') notItsOwn()
     }, SILENCE_BOUND)
   }
   // Every load is heard: a frame loads anew when its block is moved in the page, and whatever then stands in it is handed over to as at first.
@@ -167,18 +186,18 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   }
 }
 
-/** A frame of the loader's mark that came with the text of the page (a page saved while it showed) has no port: it goes. */
-function dropFramesOfThePage(block: Element): void {
-  for (const child of [...block.children]) if (ofItsKind(child, 'hasAttribute')(FRAME_ATTRIBUTE)) block.removeChild(child)
+/** What bears a mark of the loader and came with the text of the page (a page saved while it showed) goes: such a frame has no port, and such a sentence would be said twice. */
+function dropWhatCameWithThePage(block: Element): void {
+  for (const child of [...block.children]) if ([FRAME_ATTRIBUTE, SAID_ATTRIBUTE].some((mark) => ofItsKind(child, 'hasAttribute')(mark))) block.removeChild(child)
 }
 
 function take(page: Document, block: Element, text: string | null, stage: StageLaid): void {
   if (takenBefore(block)) return
-  dropFramesOfThePage(block)
+  dropWhatCameWithThePage(block)
   block.setAttribute(VIEWER_ATTRIBUTE, stage.version)
   // A div without the attribute hands a frame nothing to read: it says what the reader of a block says of no text.
-  if (text === null) return say(block, 'no JSON')
-  if (text.length > BLOCK_BOUND) return say(block, 'too long')
+  if (text === null) return sayWhy(page, block, 'no JSON')
+  if (text.length > BLOCK_BOUND) return sayWhy(page, block, 'too long')
   say(block, 'waiting')
   const turns = turnsIn(page)
   let losses = 0

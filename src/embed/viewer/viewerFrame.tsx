@@ -1,15 +1,19 @@
 import { createRoot } from 'react-dom/client'
 import { setConsoleFunction } from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
-import { parseDocument } from '../../model/validate'
+import { DocumentError, parseDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
 import { GRAPHICS_LOST, STAGE_MOUNTED } from '../loader/loaderStates.ts'
-import type { FrameWord } from '../loader/loaderStates.ts'
+import type { Unshown } from '../loader/loaderStates.ts'
 import { takeTheBlock } from './frameHandover.ts'
+import { graphicsCanBeMade } from './graphicsTold'
+import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
+import { ReaderBar } from './readerBar'
+import { SentenceInPlace } from './sentenceInPlace'
 import { StageBoundary } from './stageBoundary'
 import { overTheBound } from './stillBound'
 import { routesPastTheBound } from './stillRoutes'
@@ -22,8 +26,15 @@ import type { StillStageTells } from './StillStage'
  * the validator and the bound of the still stage (./stillBound.ts), and only then is it put on the still
  * stage, once, read only. The frame says over its port
  * that it is here, that its stage is mounted, then that its first picture is drawn or why there is none. A
- * stage that throws while it draws is said the same way, with one sentence in its place. Where the browser
- * takes the graphics of the stage away the frame says that too, and the page that holds it lays the block anew.
+ * diagram that is not shown has the sentence that says why in its place (../loader/viewerSentences.ts), and
+ * so has a stage that throws while it draws. Where the browser takes the graphics of the stage away the frame
+ * says that too, and the page that holds it lays the block anew.
+ *
+ * A diagram that is shown is a guest in the page that holds it (./guestManners.ts): the page scrolls under a
+ * plain wheel and under one finger, and at the first such wheel the diagram says once how it is zoomed. Its
+ * reader has a bar over it that turns the view between 2D and 3D, fits the drawing and zooms it
+ * (./readerBar.tsx). The bar and the manners are kept for as long as the stage stands: a frame that says a
+ * sentence has no bar, hears no wheel and says no line.
  */
 
 // The line about THREE.Clock is about the code of react-three-fiber, as the start of the app says (main.tsx).
@@ -52,13 +63,23 @@ function atFirstPicture(drawn: () => void): void {
   requestAnimationFrame(look)
 }
 
+/** Why a diagram that the validator refuses is not shown: it was made by a newer version, it holds more than a diagram may, or it is no diagram. */
+function refusedAs(thrown: unknown): Unshown {
+  const kind = thrown instanceof DocumentError ? thrown.kind : undefined
+  return kind === 'newer' ? 'newer' : kind === 'too-large' ? 'too long' : 'no diagram'
+}
+
+/** Why a stage that has thrown is not shown: the browser makes no graphics for it, or the diagram cannot be drawn. Looked at once. */
+let threwBecause: Unshown | undefined
+const stageThrew = (): Unshown => (threwBecause ??= graphicsCanBeMade(document) ? 'no diagram' : 'no graphics')
+
 /**
- * Why a text is not shown, in the reader's word, or nothing where its diagram was put on the stage. The answer
+ * Why a text is not shown, by its word, or nothing where its diagram was put on the stage. The answer
  * comes when the routes of the diagram are worked out, which hands the thread back to the page on the way
  * (./stillRoutes.ts). Nothing that a text holds makes it throw; where the stage throws later, `failed` is called. The stage itself tells
  * when it is mounted and when the browser takes its graphics away.
  */
-async function shows(text: string, { failed, ...tells }: StillStageTells & { failed: () => void }): Promise<FrameWord | undefined> {
+async function shows(text: string, { failed, ...tells }: StillStageTells & { failed: (why: Unshown) => void }): Promise<Unshown | undefined> {
   try {
     const read = readBlock(text)
     if ('refused' in read) return read.refused
@@ -68,20 +89,23 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
     holdStill(doc)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
     if (await routesPastTheBound(useDoc.getState().doc)) return 'too long'
-  } catch {
-    return 'no diagram'
+  } catch (thrown) {
+    return refusedAs(thrown)
   }
   createRoot(boxOfTheFrame()).render(
-    <StageBoundary failed={failed}>
+    <StageBoundary why={stageThrew} failed={failed}>
       <StillStage {...tells} />
+      <ReaderBar />
     </StageBoundary>,
   )
+  oneFingerScrollsThePage(document)
   return undefined
 }
 
 takeTheBlock(window, (text, say) => {
-  void shows(text, { failed: () => say('no diagram'), mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((refusal) => {
-    if (refusal) say(refusal)
-    else atFirstPicture(() => say('first picture'))
+  void shows(text, { failed: say, mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((why) => {
+    if (!why) return atFirstPicture(() => say('first picture'))
+    createRoot(boxOfTheFrame()).render(<SentenceInPlace why={why} />)
+    say(why)
   })
 })

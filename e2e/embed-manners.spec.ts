@@ -1,0 +1,401 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { expect, test } from '@playwright/test'
+import type { Frame, Locator, Page } from '@playwright/test'
+import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
+import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
+import { TOUCH_STANDS } from '../src/embed/viewer/readerBarShows.ts'
+import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
+
+// A diagram as a guest in a page of a person's own: a made-up report with two diagrams, text above, between
+// and under them, opened by its file address with the viewer's file beside it. The build of this file is the
+// build of `npm run build:viewer` with one thing more: the script of its frame ends with a handle that reads
+// where the camera stands, which camera it is and the revision of the drawing, so that a case can see whether a
+// wheel or a control of the bar moved the view, and that nothing changed the drawing.
+
+test.describe.configure({ mode: 'serial' })
+test.use({ viewport: { width: 1000, height: 700 } })
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const FOLDER = join(ROOT, 'test-results', 'embed-manners')
+const SCRIPT_LINE = `<script async src="${VIEWER_FILE}"></script>`
+
+const WITH_A_HANDLE = `import ${JSON.stringify(join(ROOT, 'src/embed/viewer/viewerFrame.tsx'))}
+import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
+import { useDoc } from ${JSON.stringify(join(ROOT, 'src/store/docStore'))}
+Object.assign(window, {
+  __camera: () => bridge.store.getState().camera.type,
+  __revision: () => useDoc.getState().revision,
+  __view: () => {
+    const { camera } = bridge.store.getState()
+    return [camera.zoom, ...camera.position.toArray()].map((part) => Math.round(part * 100))
+  },
+})
+`
+
+/** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
+let blockOf: (diagram: object) => { div: string }
+let wheelLine: () => string
+let sentences: Record<'no JSON' | 'no diagram' | 'too long' | 'newer' | 'no graphics', string>
+let diagram: { name: string; nodes: Record<string, Record<string, unknown>>; edges: Record<string, Record<string, unknown>> }
+
+test.beforeAll(async () => {
+  test.setTimeout(300_000)
+  mkdirSync(FOLDER, { recursive: true })
+  const entry = join(FOLDER, 'frame-with-a-handle.tsx')
+  writeFileSync(entry, WITH_A_HANDLE)
+  const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
+  await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
+  const source = (file: string) => import(pathToFileURL(join(ROOT, 'src/embed', file)).href)
+  ;({ blockOf } = await source('block/blockTestkit.ts'))
+  ;({ wheelLine } = await source('viewer/wheelLine.ts'))
+  ;({ SENTENCES: sentences } = await source('loader/viewerSentences.ts'))
+  diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
+})
+
+const paragraphs = (count: number): string => '<p style="height: 280px; margin: 0 16px">Loaves baked on Tuesday were counted at the oven door.</p>'.repeat(count)
+
+/** The made-up report: what stands in its body between a short text above and a long text under, with the script line last. */
+const reportOf = (...parts: string[]): string =>
+  `<!doctype html><meta charset="utf-8"><title>The bakery in week nine</title><body style="margin: 0"><h1>The bakery in week nine</h1>${parts.join('<p>The second line was added in spring.</p>')}${paragraphs(8)}${SCRIPT_LINE}`
+
+async function opened(page: Page, text: string): Promise<string[]> {
+  const name = `page-${test.info().testId}.html`
+  writeFileSync(join(FOLDER, name), text)
+  const said: string[] = []
+  page.on('console', (line) => void (['error', 'warning'].includes(line.type()) && said.push(line.text())))
+  page.on('pageerror', (error) => void said.push(String(error)))
+  await page.goto(`${pathToFileURL(`${FOLDER}/`).href}${name}`, { waitUntil: 'domcontentloaded' })
+  return said
+}
+
+const blocks = (page: Page): Locator => page.locator(`div.${BLOCK_CLASS.written}`)
+const frameIn = (block: Locator): Locator => block.locator(`iframe[${FRAME_ATTRIBUTE}]`)
+const stageOf = async (block: Locator): Promise<Frame> => (await (await frameIn(block).elementHandle())!.contentFrame())!
+const view = (stage: Frame): Promise<number[]> => stage.evaluate(() => (window as unknown as { __view: () => number[] }).__view())
+const scrolled = (page: Page): Promise<number> => page.evaluate(() => Math.round(window.scrollY))
+const said = (stage: Frame): Locator => stage.locator('[role="status"]')
+/** How many lines a frame says at this moment. Asked once: a line that stood would be gone again within the time an expectation waits. */
+const saidNow = (stage: Frame): Promise<number> => said(stage).count()
+const bar = (stage: Frame): Locator => stage.getByRole('toolbar')
+const control = (stage: Frame, name: 'flat' | 'space' | 'fit' | 'zoomOut' | 'zoomIn'): Locator => stage.locator(`[data-control="${name}"]`)
+const cameraOf = (stage: Frame): Promise<string> => stage.evaluate(() => (window as unknown as { __camera: () => string }).__camera())
+const revisionOf = (stage: Frame): Promise<number> => stage.evaluate(() => (window as unknown as { __revision: () => number }).__revision())
+
+/** How near the camera of a stage is to its drawing in the flat view, at this moment. */
+const nearness = async (stage: Frame): Promise<number> => (await view(stage))[0]
+
+/**
+ * The view of a stage once its camera has come to rest: two readings a moment apart that agree. A camera that
+ * was told to move may not have begun: a case waits for the move itself first, then asks this.
+ */
+async function atRest(stage: Frame): Promise<number[]> {
+  let earlier: number[] = []
+  await expect
+    .poll(async () => {
+      const [before, now] = [earlier, await view(stage)]
+      earlier = now
+      return before.join() === now.join()
+    })
+    .toBe(true)
+  return earlier
+}
+
+/** The report with two diagrams, both shown, the pointer over the middle of the first. */
+async function twoDiagrams(page: Page): Promise<{ first: Frame; second: Frame; at: { x: number; y: number }; said: string[] }> {
+  const errors = await opened(page, reportOf(blockOf(diagram).div, blockOf({ ...diagram, name: 'The second line' }).div))
+  // A frame out of sight draws nothing until it is in sight, and the second is out of sight once the first has its frame.
+  for (const index of [0, 1]) {
+    await blocks(page).nth(index).scrollIntoViewIfNeeded()
+    await expect(blocks(page).nth(index)).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 60_000 })
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const box = (await frameIn(blocks(page).nth(0)).boundingBox())!
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  return { first: await stageOf(blocks(page).nth(0)), second: await stageOf(blocks(page).nth(1)), at, said: errors }
+}
+
+/** A wait in which a camera that was told to zoom would have moved. */
+const A_MOVE = 600
+
+test('the plain wheel over a diagram scrolls the page and leaves the diagram as it stood; the diagram says once how it is zoomed', async ({ page }) => {
+  const { first, second, said: errors } = await twoDiagrams(page)
+  const before = await view(first)
+  await page.mouse.wheel(0, 240)
+  await expect.poll(() => scrolled(page)).toBe(240)
+  await expect(said(first)).toHaveText([wheelLine()])
+  await page.mouse.wheel(0, -240)
+  await expect.poll(() => scrolled(page)).toBe(0)
+  await page.waitForTimeout(A_MOVE)
+  expect(await view(first)).toEqual(before)
+  await expect(said(first)).toHaveCount(1)
+  expect(await saidNow(second)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+for (const [key, held] of [
+  ['Ctrl', 'Control'],
+  ['Cmd', 'Meta'],
+] as const) {
+  test(`${key} with the wheel zooms the diagram and not the page, and the diagram says no line`, async ({ page }) => {
+    const { first, second, said: errors } = await twoDiagrams(page)
+    const before = { first: await view(first), second: await view(second) }
+    await page.keyboard.down(held)
+    await page.mouse.wheel(0, -240)
+    await page.keyboard.up(held)
+    await expect.poll(() => view(first)).not.toEqual(before.first)
+    expect([await scrolled(page), await view(second)]).toEqual([0, before.second])
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1)
+    expect(await saidNow(first)).toBe(0)
+    expect(errors).toEqual([])
+  })
+}
+
+test('a right press on a diagram gives the menu of the browser; after a right drag the camera keeps the menu away', async ({ page }) => {
+  const { first } = await twoDiagrams(page)
+  /** Whether the ask for a menu, after a right press that moved so far, was refused by nobody. */
+  const menuAfter = (moved: number): Promise<boolean> =>
+    first.evaluate((moved) => {
+      const canvas = document.querySelector('canvas')!
+      const at = { clientX: 200, clientY: 200, bubbles: true, cancelable: true, button: 2, pointerId: 9, pointerType: 'mouse' }
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 2 }))
+      canvas.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: 200 + moved }))
+      return canvas.dispatchEvent(new MouseEvent('contextmenu', { ...at, clientX: 200 + moved }))
+    }, moved)
+  expect([await menuAfter(0), await menuAfter(60), await menuAfter(1)]).toEqual([true, false, true])
+})
+
+test.describe('the bar of a reader', () => {
+  test('stands only while the pointer is over its diagram: each of two diagrams has a bar of its own', async ({ page }) => {
+    const { first, second, at } = await twoDiagrams(page)
+    await expect(bar(first)).toHaveCSS('opacity', '1')
+    await expect(bar(second)).toHaveCSS('opacity', '0')
+    await page.mouse.move(at.x, 12)
+    await expect(bar(first)).toHaveCSS('opacity', '0')
+    await expect(bar(first)).toHaveCSS('pointer-events', 'none')
+  })
+
+  test('3D turns the diagram and 2D turns it back, in its own diagram alone, and says which is in use', async ({ page }) => {
+    const { first, second, said: errors } = await twoDiagrams(page)
+    const flat = await cameraOf(first)
+    await control(first, 'space').click()
+    await expect(control(first, 'space')).toHaveAttribute('aria-pressed', 'true')
+    await expect(control(first, 'flat')).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(() => cameraOf(first)).not.toBe(flat)
+    expect([await cameraOf(second), await control(second, 'space').getAttribute('aria-pressed')]).toEqual([flat, 'false'])
+    await control(first, 'flat').click()
+    await expect(control(first, 'flat')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => cameraOf(first)).toBe(flat)
+    expect(errors).toEqual([])
+  })
+
+  test('the zooms bring the diagram nearer and farther and Fit frames it whole again; the page stays where it was and the drawing as it was', async ({ page }) => {
+    const { first, said: errors } = await twoDiagrams(page)
+    const revision = await revisionOf(first)
+    await control(first, 'fit').click()
+    const fitted = await atRest(first)
+    await control(first, 'zoomIn').click()
+    await expect.poll(() => nearness(first)).toBeGreaterThan(fitted[0])
+    await atRest(first)
+    await control(first, 'zoomOut').click()
+    await control(first, 'zoomOut').click()
+    await expect.poll(() => nearness(first)).toBeLessThan(fitted[0])
+    await control(first, 'fit').click()
+    await expect.poll(() => view(first)).toEqual(fitted)
+    expect([await scrolled(page), await revisionOf(first), errors]).toEqual([0, revision, []])
+  })
+
+  test('the keyboard reaches the bar: it stands while a control has the focus, its keys turn, fit and zoom, and it goes when the focus moves on', async ({ page }) => {
+    const { first, second, at } = await twoDiagrams(page)
+    await page.mouse.move(at.x, 12)
+    await expect(bar(first)).toHaveCSS('opacity', '0')
+    await page.keyboard.press('Tab')
+    await expect(control(first, 'flat')).toBeFocused()
+    await expect(bar(first)).toHaveCSS('opacity', '1')
+    const flat = await cameraOf(first)
+    await page.keyboard.press('3')
+    await expect(control(first, 'space')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('2')
+    await expect.poll(() => cameraOf(first)).toBe(flat)
+    await page.keyboard.press('1')
+    const fitted = await atRest(first)
+    await page.keyboard.press('=')
+    await expect.poll(() => nearness(first)).toBeGreaterThan(fitted[0])
+    await atRest(first)
+    await page.keyboard.press('-')
+    await page.keyboard.press('-')
+    await expect.poll(() => nearness(first)).toBeLessThan(fitted[0])
+    for (const name of ['space', 'fit', 'zoomOut', 'zoomIn'] as const) {
+      await page.keyboard.press('Tab')
+      await expect(control(first, name)).toBeFocused()
+    }
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(control(second, 'flat')).toBeFocused()
+    await expect(bar(first)).toHaveCSS('opacity', '0')
+    await expect(bar(second)).toHaveCSS('opacity', '1')
+  })
+})
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true })
+
+  test('one finger drawn up over a diagram scrolls the page: the canvas and all that it stands in hand the browser their up and down', async ({ page }) => {
+    const { first, at } = await twoDiagrams(page)
+    const handed = await first.locator('canvas').evaluate((canvas) => {
+      const said = new Set<string>()
+      for (let within: Element | null = canvas; within; within = within.parentElement) said.add(getComputedStyle(within).touchAction)
+      return [...said]
+    })
+    expect(handed).toEqual(['pan-y'])
+    const hand = await page.context().newCDPSession(page)
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    for (let step = 1; step <= 10; step += 1) await hand.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y - step * 20 }] })
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(150)
+  })
+
+  test('a touch on a diagram brings its bar for a while: a touch on 3D turns the diagram, and the bar goes once the finger has rested', async ({ page }) => {
+    const { first, at } = await twoDiagrams(page)
+    await page.mouse.move(at.x, 12)
+    await expect(bar(first)).toHaveCSS('opacity', '0')
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(bar(first)).toHaveCSS('opacity', '1')
+    await control(first, 'space').tap()
+    await expect(control(first, 'space')).toHaveAttribute('aria-pressed', 'true')
+    await expect(bar(first)).toHaveCSS('opacity', '1')
+    await expect(bar(first)).toHaveCSS('opacity', '0', { timeout: TOUCH_STANDS + 4000 })
+  })
+})
+
+/** A block whose attribute holds this text as it stands, with a sentence inside. The text is plain ASCII without a single quotation mark. */
+const blockHolding = (attribute: string): string => `<div class="${BLOCK_CLASS.written}" ${BLOCK_ATTRIBUTE.written}='${attribute}'>Made by the baker.</div>`
+
+test.describe('a diagram that cannot be shown', () => {
+  test('says why in one sentence in the place of the diagram, and its block says the state: damaged, no diagram, too large, made by a newer version', async ({ page }) => {
+    const tooMany = Object.fromEntries(Array.from({ length: SHAPES_BOUND + 1 }, (_, index) => [`n_${index}`, { ...diagram.nodes.n_oven, id: `n_${index}`, label: `Tray ${index}` }]))
+    const made: [state: keyof typeof sentences, block: string][] = [
+      ['no JSON', blockHolding('{"diagram": {"format"')],
+      ['no diagram', blockHolding('{"diagram":{"format":"a sheet of sums"}}')],
+      ['too long', blockOf({ ...diagram, nodes: tooMany, edges: {} }).div],
+      ['newer', blockOf({ ...diagram, version: 999 }).div],
+    ]
+    const errors = await opened(page, reportOf(...made.map(([, block]) => block)))
+    for (const [index, [state]] of made.entries()) {
+      const block = blocks(page).nth(index)
+      await block.scrollIntoViewIfNeeded()
+      await expect(block, state).toHaveAttribute(STATE_ATTRIBUTE, state, { timeout: 60_000 })
+      const stage = await stageOf(block)
+      await expect(stage.locator('body'), state).toHaveText(sentences[state])
+      expect(await stage.evaluate(() => document.querySelectorAll('canvas').length), state).toBe(0)
+      await frameIn(block).screenshot({ path: test.info().outputPath(`${state.replace(' ', '-')}.png`) })
+    }
+    expect(new Set(Object.values(sentences)).size).toBe(5)
+    expect(errors).toEqual([])
+  })
+
+  /** The report with one diagram, in a browser that makes no 3D graphics: the block, once it has said so. */
+  async function withoutGraphics(page: Page): Promise<Locator> {
+    // Runs in every frame before its own script: this browser hands out no graphics of the kind the stage draws with.
+    await page.addInitScript(() => {
+      const made = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind.startsWith('webgl') ? null : (made as (...all: unknown[]) => unknown).call(this, kind, ...rest)
+      } as typeof made
+    })
+    await opened(page, reportOf(blockOf(diagram).div))
+    const block = blocks(page).first()
+    await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'no graphics', { timeout: 60_000 })
+    return block
+  }
+
+  test('in a browser that makes no 3D graphics the diagram says so in its place', async ({ page }) => {
+    const block = await withoutGraphics(page)
+    await expect((await stageOf(block)).locator('body')).toHaveText(sentences['no graphics'])
+  })
+
+  test('a plain wheel over the sentence scrolls the page, and the frame says nothing about a zoom and has no bar', async ({ page }) => {
+    const block = await withoutGraphics(page)
+    const box = (await frameIn(block).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + 60)
+    await page.mouse.wheel(0, 240)
+    await expect.poll(() => scrolled(page)).toBe(240)
+    // The frame hears the wheel a moment after the page has scrolled.
+    await page.waitForTimeout(A_MOVE)
+    const frame = await stageOf(block)
+    expect([await saidNow(frame), await bar(frame).count()]).toEqual([0, 0])
+    await expect(frame.locator('body')).toHaveText(sentences['no graphics'])
+  })
+
+  test('a block that the page’s own script refuses says the same sentence under the sentence of whoever made it: no attribute, and a text past the bound', async ({ page }) => {
+    const errors = await opened(page, reportOf(`<div class="${BLOCK_CLASS.written}">Made by the baker.</div>`, blockHolding(`{"diagram":"${'a'.repeat(BLOCK_BOUND)}"}`)))
+    for (const [index, state] of (['no JSON', 'too long'] as const).entries()) {
+      const block = blocks(page).nth(index)
+      await expect(block).toHaveAttribute(STATE_ATTRIBUTE, state)
+      await expect(block.locator('p')).toHaveText([sentences[state]])
+      await expect(block).toHaveText(`Made by the baker.${sentences[state]}`)
+      await expect(frameIn(block)).toHaveCount(0)
+    }
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('the look', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the bar over a diagram in 2D and in 3D, and with the line in a narrow page, ${scheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await page.emulateMedia({ colorScheme: scheme })
+      const dark = scheme === 'dark' ? 'background: #16181d; color: #e6e6e6' : ''
+      await opened(page, reportOf(blockOf(diagram).div).replace('<body style="margin: 0"', `<body style="margin: 0; ${dark}"`))
+      const block = blocks(page).first()
+      await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 60_000 })
+      const stage = await stageOf(block)
+      const pointerOver = async (): Promise<void> => {
+        const box = (await frameIn(block).boundingBox())!
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+      }
+      await pointerOver()
+      await expect(bar(stage)).toHaveCSS('opacity', '1')
+      await atRest(stage)
+      const flat = await cameraOf(stage)
+      await page.screenshot({ path: join(FOLDER, `look-bar-2d-${scheme}.png`) })
+      await control(stage, 'space').click()
+      await pointerOver()
+      await expect.poll(() => cameraOf(stage)).not.toBe(flat)
+      await atRest(stage)
+      await page.screenshot({ path: join(FOLDER, `look-bar-3d-${scheme}.png`) })
+      await page.setViewportSize({ width: 320, height: 640 })
+      await pointerOver()
+      await page.mouse.wheel(0, 40)
+      await expect(said(stage)).toHaveCount(1)
+      await atRest(stage)
+      await page.screenshot({ path: join(FOLDER, `look-bar-narrow-${scheme}.png`) })
+    })
+  }
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the line at the first wheel and two of the sentences, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      const dark = scheme === 'dark' ? 'background: #16181d; color: #e6e6e6' : ''
+      const text = reportOf(blockOf(diagram).div, blockOf({ ...diagram, version: 999 }).div, blockHolding('{"diagram": {"format"')).replace('<body style="margin: 0"', `<body style="margin: 0; ${dark}"`)
+      await opened(page, text)
+      await expect(blocks(page).first()).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 60_000 })
+      const box = (await frameIn(blocks(page).first()).boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.wheel(0, 120)
+      await expect(said(await stageOf(blocks(page).first()))).toHaveCount(1)
+      await page.screenshot({ path: join(FOLDER, `look-line-${scheme}.png`) })
+      await blocks(page).nth(2).scrollIntoViewIfNeeded()
+      for (const index of [1, 2]) await expect(blocks(page).nth(index)).toHaveAttribute(STATE_ATTRIBUTE, /^(newer|no JSON)$/, { timeout: 60_000 })
+      // A window tall enough for both sentences.
+      await page.setViewportSize({ width: 1000, height: 1400 })
+      await blocks(page).nth(2).scrollIntoViewIfNeeded()
+      // A frame that came into sight this moment is in the picture a moment later.
+      await page.waitForTimeout(A_MOVE)
+      await page.screenshot({ path: join(FOLDER, `look-sentences-${scheme}.png`) })
+    })
+  }
+})

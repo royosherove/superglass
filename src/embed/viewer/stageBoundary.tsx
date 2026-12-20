@@ -1,20 +1,19 @@
 import { Component } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-
-/** What stands in the frame where the stage could not draw. The sentences of the viewer come with its bar; until then this one says it plainly. */
-export const NOT_SHOWN = 'This diagram cannot be shown.'
-
-const WORD: CSSProperties = { margin: 0, padding: '1rem', font: '16px/1.4 system-ui, sans-serif', color: '#57606a' }
+import type { ReactNode } from 'react'
+import type { Unshown } from '../loader/loaderStates.ts'
+import { SentenceInPlace } from './sentenceInPlace'
 
 interface Round {
-  /** Called once, when the stage has thrown. */
-  failed: () => void
+  /** Why the stage that has thrown is not shown: the same answer however often it is asked. */
+  why: () => Unshown
+  /** Called once, when the stage has thrown, with why it is not shown. */
+  failed: (why: Unshown) => void
   children: ReactNode
 }
 
 /**
- * Stands round the stage. Where the stage throws while it draws, the frame shows one sentence in its place
- * and says so to whoever holds it: a frame is never left blank without a word.
+ * Stands round the stage. Where the stage throws while it draws, the frame shows the sentence that says why
+ * in its place and says the same to whoever holds it: a frame is never left blank without a word.
  */
 export class StageBoundary extends Component<Round, { failed: boolean }> {
   state = { failed: false }
@@ -24,10 +23,10 @@ export class StageBoundary extends Component<Round, { failed: boolean }> {
   }
 
   componentDidCatch(): void {
-    this.props.failed()
+    this.props.failed(this.props.why())
   }
 
   render(): ReactNode {
-    return this.state.failed ? <p style={WORD}>{NOT_SHOWN}</p> : this.props.children
+    return this.state.failed ? <SentenceInPlace why={this.props.why()} /> : this.props.children
   }
 }

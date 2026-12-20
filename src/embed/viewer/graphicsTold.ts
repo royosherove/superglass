@@ -8,3 +8,13 @@ export function tellWhenGraphicsGo(within: HTMLElement, gone: () => void): () =>
   within.addEventListener('webglcontextlost', hears, { capture: true, once: true })
   return () => within.removeEventListener('webglcontextlost', hears, { capture: true })
 }
+
+/**
+ * Whether this browser makes graphics of the kind that the stage draws with. Asked where a stage has thrown,
+ * and never before one is made: what is made here to see it is given back at once.
+ */
+export function graphicsCanBeMade(page: Document): boolean {
+  const made = page.createElement('canvas').getContext('webgl2')
+  made?.getExtension('WEBGL_lose_context')?.loseContext()
+  return made !== null
+}

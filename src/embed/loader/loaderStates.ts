@@ -13,16 +13,23 @@ import { BLOCK_ATTRIBUTE } from '../block/blockForm.ts'
 type Refusal = 'too long' | 'no JSON' | 'no diagram'
 
 /**
+ * Why a diagram is not shown: the text is no block, in the reader's word; or its diagram was made by a newer
+ * version than the viewer reads; or the browser makes no graphics for the stage. Each has one sentence for
+ * the person who reads the page (./viewerSentences.ts).
+ */
+export type Unshown = Refusal | 'newer' | 'no graphics'
+
+/**
  * The state of a block, one word on its element: the block is taken and has no frame yet, because it is far
  * from the part of the page that is seen or other frames are loading; a frame is laid and has not said a
- * picture yet; the diagram is shown; the text is no block, in the reader's word; or the frame could not be
- * laid, or said nothing or something else than its token, which is what a page whose own policy refuses the
- * frame's script looks like.
+ * picture yet; the diagram is shown; the diagram is not shown, by the word that says why; or the frame could
+ * not be laid, or said nothing or something else than its token, which is what a page whose own policy
+ * refuses the frame's script looks like.
  */
-export type BlockState = 'waiting' | 'loading' | 'shown' | 'refused' | Refusal
+export type BlockState = 'waiting' | 'loading' | 'shown' | 'refused' | Unshown
 
 /** What a frame may say over its port after its token: that its script runs, that its first picture is drawn, or why it draws none. */
-export type FrameWord = 'here' | 'first picture' | Refusal
+export type FrameWord = 'here' | 'first picture' | Unshown
 
 /** The state that each word of a frame brings. */
 const BRINGS: Readonly<Record<FrameWord, BlockState>> = {
@@ -31,6 +38,8 @@ const BRINGS: Readonly<Record<FrameWord, BlockState>> = {
   'too long': 'too long',
   'no JSON': 'no JSON',
   'no diagram': 'no diagram',
+  newer: 'newer',
+  'no graphics': 'no graphics',
 }
 
 /** The state that a word of a frame brings; none for anything that is not one of the frame's words. */
@@ -76,3 +85,6 @@ export const VIEWER_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-viewer`
 
 /** The attribute that marks a frame as the loader's own. */
 export const FRAME_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-frame`
+
+/** The attribute that marks a sentence in a block as the loader's own. */
+export const SAID_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-said`

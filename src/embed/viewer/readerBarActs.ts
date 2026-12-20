@@ -1,0 +1,40 @@
+import { chordsFromEvent, formatChord } from '../../commands/registry'
+import { bridge } from '../../scene/bridge'
+import { useUI } from '../../store/uiStore'
+import type { BarControl } from './readerBarWords'
+
+/**
+ * What each control of a reader's bar does, and the keys that do the same while the frame has the keyboard.
+ * Each act moves the camera or turns the view, and none reaches the drawing. The keys are the app's own for
+ * the same acts, held to them by a row: plain keys, which a browser leaves to its page on every keyboard.
+ */
+
+/** How much one step of a zoom brings the drawing nearer: the step of the app's own zoom. */
+export const ZOOM_STEP = 1.25
+
+interface BarAct {
+  /** The keys of the act, as the registry of the app writes a chord; the first is the one that is shown. */
+  keys: readonly string[]
+  /** Whether the act runs again and again while its key is held down. */
+  again?: boolean
+  run: () => void
+}
+
+export const BAR_ACTS: Readonly<Record<BarControl, BarAct>> = {
+  flat: { keys: ['2'], run: () => useUI.getState().setViewMode('2d') },
+  space: { keys: ['3'], run: () => useUI.getState().setViewMode('3d') },
+  fit: { keys: ['1'], run: () => bridge.camera?.fit('all') },
+  zoomOut: { keys: ['-'], again: true, run: () => bridge.camera?.zoomBy(1 / ZOOM_STEP) },
+  zoomIn: { keys: ['=', 'Shift+='], again: true, run: () => bridge.camera?.zoomBy(ZOOM_STEP) },
+}
+
+/** The key of a control as the keyboard at hand shows it. */
+export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[control].keys[0])
+
+/** The control whose key was pressed, or nothing: a key held with Ctrl, Cmd or Alt is the browser's, and a key held down runs only what runs again. */
+export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
+  if (pressed.ctrlKey || pressed.metaKey || pressed.altKey) return undefined
+  const chords = chordsFromEvent(pressed)
+  const controls = Object.keys(BAR_ACTS) as BarControl[]
+  return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
+}

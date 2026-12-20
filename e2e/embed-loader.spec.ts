@@ -12,6 +12,7 @@ import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../src/embed/block/bl
 import { SILENCE_BOUND } from '../src/embed/loader/blockLoader.ts'
 import { LIVE_AT_ONCE } from '../src/embed/loader/frameTurns.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
 import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
 import type { Race } from './strangerPages.ts'
 
@@ -186,10 +187,10 @@ for (const from of ['file', 'host'] as const) {
       expect(asked()).toEqual(may)
     })
 
-    test('a block past the bound gets no frame, says so and keeps its sentence', async ({ page }) => {
+    test('a block past the bound gets no frame, says so on itself and after its sentence', async ({ page }) => {
       await opened(page, () => ({ body: blockHolding('a'.repeat(BLOCK_BOUND + 1)) + SCRIPT_LINE }))
       await expect(blocks(page)).toHaveAttribute(STATE_ATTRIBUTE, 'too long')
-      await expect(blocks(page)).toHaveText('A sentence.')
+      await expect(blocks(page)).toHaveText(`A sentence.${SENTENCES['too long']}`)
       await expect(framesIn(page)).toHaveCount(0)
     })
 
