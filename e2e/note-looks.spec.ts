@@ -13,7 +13,8 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
  * is taken in: a paste and a drop of a fragment of a web page leave no element in the look and ask no host.
  * A pasted picture is drawn in the look by the app, from the picture that it drew again itself. A picture is a
  * place of the look: the caret stands before it and after it by a click and by the keys, words typed there are a
- * line beside it, and Backspace after it or Delete before it takes it away.
+ * line beside it, and Backspace after it or Delete before it takes it away. A list and a heading are made there as
+ * their marks are typed at the start of a line, and by the buttons over the look.
  * By real keys, a real pointer, the real clipboard and a real drag of the browser, at 1280 x 720.
  */
 
@@ -815,3 +816,65 @@ test('with a line with no words yet between two pictures, Backspace before the s
   expect(await drawnFrom(look)).toEqual([second])
   expect(errors).toEqual([])
 })
+
+for (const [where, query] of [
+  ['the classic UI', undefined],
+  ['the simple UI', 'shell=lean&sample=tiny&mode=2d'],
+] as const) {
+  test(`${where}: headings and a list are made in the look of a sticky note as their marks are typed and by the buttons over it, each one step back, and the picture of the note stays`, async ({ page }) => {
+    const { dialog, errors } = await noteOpen(page, query, `${BEGAN}\n\n![](picture 1)`, 1)
+    const look = await looksOf(page, dialog)
+    const pictures = await drawnFrom(look)
+    const open = look.locator('[data-note-looks-open]')
+
+    // Two hashes and a blank under the picture: a heading of the second size stands open at once, and takes the words.
+    await page.keyboard.type('## ')
+    await expect(open).toHaveClass('explain__heading explain__heading--2')
+    await page.keyboard.type('Tonight')
+    await expect(look.locator('p.explain__heading--2')).toHaveText('Tonight')
+
+    // A dash and a blank at the start of the next line: an item stands open. One step back is the dash again, one forward the item.
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('- ')
+    await expect(look.locator('ul > li[data-note-looks-open]')).toHaveCount(1)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(look.locator('ul')).toHaveCount(0)
+    expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'Tonight', '-'])
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect(look.locator('ul > li[data-note-looks-open]')).toHaveCount(1)
+
+    // Enter in an item makes the next; Enter in an item with no words ends the list.
+    await page.keyboard.type('Count the tickets')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Call Dana')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Lock the desk')
+    await expect(look.locator('ul > li')).toHaveText(['Count the tickets', 'Call Dana', 'Lock the desk'])
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('1. Go home')
+    await expect(look.locator('ol > li')).toHaveText(['Go home'])
+
+    // The buttons over the look turn the line of the caret and turn it back; the keyboard stays in the look.
+    await dialog.getByRole('button', { name: 'Heading', exact: true }).click()
+    await expect(look).toBeFocused()
+    await page.keyboard.type(' early')
+    await expect(look.locator('p.explain__heading--1')).toHaveText('Go home early')
+    await dialog.getByRole('button', { name: 'List', exact: true }).click()
+    await expect(look.locator('ul > li')).toHaveText(['Count the tickets', 'Call Dana', 'Lock the desk', 'Go home early'])
+    await dialog.getByRole('button', { name: 'List', exact: true }).click()
+    await expect(look.locator('ul > li')).toHaveCount(3)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(look.locator('ul > li')).toHaveCount(4)
+
+    expect(await drawnFrom(look)).toEqual(pictures)
+    expect(KNOWN).toEqual(expect.arrayContaining((await tagsOf(look)).filter((tag) => tag !== 'IMG')))
+    const kept = `${BEGAN}\n\n![](picture 1)\n\n## Tonight\n\n- Count the tickets\n- Call Dana\n- Lock the desk\n- Go home early`
+    expect(await markdownOf(dialog)).toBe(kept)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(dialog).toBeHidden()
+    expect(await labelOf(page)).toBe(kept)
+    expect(await picturesKept(page)).toBe(1)
+    expect(errors).toEqual([])
+  })
+}

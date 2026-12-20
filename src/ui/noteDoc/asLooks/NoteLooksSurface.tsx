@@ -3,7 +3,8 @@ import type { ClipboardEvent, CompositionEvent, CSSProperties, DragEvent, Keyboa
 import { marksOfBlocks } from '../../../model/explanationMarks'
 import type { PicturesInHand } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
-import type { ExplanationBlock } from '../../../model/types'
+import { headingSize } from '../../../model/noteDoc'
+import type { ExplanationBlock, HeadingDepth } from '../../../model/types'
 import { Explanation } from '../../explain/Explanation'
 import { pastedPictures } from '../../explain/pictures'
 import { TOOLS } from '../../explain/words'
@@ -12,6 +13,8 @@ import { TEXT_CUT } from '../noteDocBound'
 import type { Way } from '../noteDocHandSteps'
 import { deleted, NOTHING_TO_DELETE, pictureLaid, sameBlocks } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Range as Words, Stepped } from './noteDocSteps'
+import { kindPressed, sameWordsIn } from './noteLooksLineKinds'
+import type { PressedKind } from './noteLooksLineKinds'
 import { inAPlate, isPicture, OPEN_LINE, openLineOf, openWordsRead, pointOf, standOf, wordsRead } from './noteLooksPlaces'
 import type { Stand } from './noteLooksPlaces'
 import type { LookSteps, Stood } from './noteLooksTyping'
@@ -58,6 +61,12 @@ export interface NoteLooksSurfaceProps {
 
 /** The two marks that a chord puts on: their buttons are those of the Markdown field, by the same words. */
 const MARKS = TOOLS.filter((tool) => tool.id === 'strong' || tool.id === 'em')
+
+/** The two buttons that make the line of the caret a list item or a heading, and a paragraph again: those of the Markdown field, by the same words. */
+const KINDS: ReadonlyArray<{ kind: PressedKind; label: string }> = [
+  { kind: 'bullet', label: TOOLS.find((tool) => tool.id === 'list')?.label ?? '' },
+  { kind: 'heading', label: TOOLS.find((tool) => tool.id === 'heading')?.label ?? '' },
+]
 
 /** What an input method writes: these changes of a browser cannot be cancelled, and are read back when it ends. */
 const COMPOSES = new Set(['insertCompositionText', 'insertFromComposition', 'deleteCompositionText'])
@@ -112,11 +121,11 @@ function caretIntoView(host: HTMLElement, selection: Selection): void {
   else if (at.top < frame.top) host.scrollTop -= frame.top - at.top + ROOM_AT_THE_CARET
 }
 
-/** The line with no words yet, as the renderer would draw a line of its kind: the caret stands in it. */
-function OpenLine({ kind, number }: { kind: LineKind; number: number }) {
+/** The line with no words yet, as the renderer would draw a line of its kind (a heading in its size): the caret stands in it. */
+function OpenLine({ kind, level, number }: { kind: LineKind; level: HeadingDepth | undefined; number: number }) {
   if (kind === 'text' || kind === 'heading') {
     return (
-      <p className={kind === 'heading' ? 'explain__heading' : undefined} {...OPEN}>
+      <p className={kind === 'heading' ? `explain__heading explain__heading--${headingSize(level)}` : undefined} {...OPEN}>
         <br />
       </p>
     )
@@ -231,6 +240,14 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   const press = (mark: Mark): void => {
     const at = standing()
     if (at) step(pressed(blocks, at, mark), 'from' in at ? at : undefined)
+  }
+
+  /** A press on the button of a list or of a heading: on the line of the caret, or on those that the selection reaches. */
+  const pressKind = (kind: PressedKind): void => {
+    const at = standing() ?? caret
+    const stepped = at && kindPressed(blocks, at, kind)
+    // The words that were selected stay selected: their places are other ones where lines became one list.
+    if (stepped) step(stepped, stepped.ok && 'from' in at ? sameWordsIn(blocks, stepped.blocks, at) : undefined)
   }
 
   /** A text of the clipboard or of a drag, laid as far as a note holds; it is said where something that is seen was left out of it. */
@@ -400,6 +417,11 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
             {tool.label}
           </Button>
         ))}
+        {KINDS.map(({ kind, label: words }) => (
+          <Button key={kind} size="sm" onMouseDown={(event) => event.preventDefault()} onClick={() => pressKind(kind)}>
+            {words}
+          </Button>
+        ))}
         {children}
       </Toolbar>
       <div
@@ -426,7 +448,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
         {shown.before.length > 0 && <Explanation blocks={shown.before} live={false} as={AS_NOTE} />}
         {shown.open !== undefined && (
           <div className="explain">
-            <OpenLine kind={shown.open} number={shown.openNumber} />
+            <OpenLine kind={shown.open} level={shown.openLevel} number={shown.openNumber} />
           </div>
         )}
         {shown.after.length > 0 && <Explanation blocks={shown.after} live={false} as={AS_NOTE} picturesBefore={shown.before.filter((block) => block.block === 'picture').length} />}

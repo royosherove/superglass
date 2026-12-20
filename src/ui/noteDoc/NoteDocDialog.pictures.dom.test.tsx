@@ -5,6 +5,8 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encode, pickFiles, TOO_MANY_PIXELS } from '../../commands/images'
 import { createDocument, createNode } from '../../model/defaults'
+import { EXPLAIN_LIMITS } from '../../model/explanationRead'
+import { PICTURE_GONE } from '../../model/noteDocPictures'
 import { JPEG_ONE_PIXEL, PNG } from '../../model/testing/pictures'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -317,5 +319,26 @@ describe('a step back in the dialog of a sticky note brings its pictures back wi
     expect(shown(look())).toEqual([PNG, THIRD, FOURTH])
     done()
     expect(note().pictures).toEqual([PNG, FOURTH, THIRD])
+  })
+
+  it('in the Markdown field, after more large pictures came and went at one place than the dialog keeps for its steps: a step back to the oldest of them keeps its words and says that picture missing, the pictures that the note came with are drawn at the start, and Done keeps what is drawn', async () => {
+    await opens(false)
+    const without = THREE.replace(`\n\n${line(2, 'yard')}`, '')
+    const texts: string[] = []
+    let newest = ''
+    for (let n = 0; n < 17; n += 1) {
+      newest = large(EXPLAIN_LIMITS.picture, String.fromCharCode(66 + n))
+      vi.mocked(encode).mockResolvedValue(from(newest))
+      type(without.replace('Dana', `Dana at ${n}`), 'deleteContentBackward')
+      await paste(field(), [FILE])
+      texts.push(field().value)
+    }
+    expect(shown(look())).toEqual([PNG, THIRD, newest])
+    type(THREE, 'historyUndo')
+    expect(shown(look())).toEqual(HAND)
+    type(texts[0], 'historyRedo')
+    expect([field().value, shown(look()), look().textContent?.includes(PICTURE_MISSING)]).toEqual([texts[0], [PNG, THIRD], true])
+    done()
+    expect([note().label, note().pictures]).toEqual([texts[0], [PNG, PICTURE_GONE, THIRD]])
   })
 })

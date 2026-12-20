@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In a sticky note's editor, Undo still brings back each step's words after you have swapped large
+  pictures many times in one sitting, but a step far back shows "This picture is missing." where its
+  picture was. The pictures the note opened with and the most recent ones always come back.
+- In a sticky note's editor, under "As it looks", you can make lists and headings as you type. Start a
+  line with a dash and a space for a list, with `1.` and a space for a numbered list, or with `#`, `##`
+  or `###` and a space for a heading in one of three sizes. Enter adds the next item, and Enter on an
+  empty item ends the list. The "List" and "Heading" buttons above the note do the same for the line
+  you are on or the lines you selected; press one again to turn the line back into plain text. Undo
+  takes back each change in one step.
 - A drawing file can put two layers at the same height in the 3D view, each on its own sheet. A layer
   that says `"beside": true` in the file stands beside the layer before it in the list of layers. The
   lowest layer cannot say it. Only a file says this: the app has no command for it. An older Superglass

@@ -46,6 +46,8 @@ export interface Caret extends Place {
    * it stands before the first line, as in a note with no words.
    */
   opens?: LineKind
+  /** The size of that open line where it is a heading under the first size. */
+  level?: HeadingDepth
   /** A space was typed at the end of the line and waits for the word after it. */
   space?: true
   /** The caret stands after marked words and outside their marks: what is typed there wears none. */
@@ -251,8 +253,13 @@ interface Laid {
   line: number
   offset: number
   opens?: LineKind
+  /** The size of the open line where it is a heading under the first size. */
+  level?: HeadingDepth
   space?: true
 }
+
+/** An open line as a caret or a step says it: its kind and, for a heading under the first size, its size. */
+const openAs = (opens: LineKind, level: HeadingDepth | undefined): Pick<Laid, 'opens' | 'level'> => (opens === 'heading' && level !== undefined ? { opens, level } : { opens })
 
 /** The words of every line, a line break between two lines: where a caret stands is one number. */
 const wordsOfLines = (lines: readonly Line[]): string => lines.map((line) => wordsOfRuns(line.runs)).join('\n')
@@ -292,17 +299,18 @@ function standingAt(lines: readonly Line[], at: number): Stood {
 /** The lines without those that have no words; the caret's own such line stands open after the line before it. */
 function withoutEmptyLines(laid: Laid): Laid {
   const lines: Line[] = []
-  let { line, offset, opens } = laid
+  let { line, offset } = laid
+  let open = laid.opens === undefined ? {} : openAs(laid.opens, laid.level)
   laid.lines.forEach((one, at) => {
     const stays = !isEmpty(one)
     if (stays) lines.push(one)
     if (at !== laid.line) return
     line = lines.length - 1
-    if (stays || opens !== undefined) return
-    opens = one.kind
+    if (stays || open.opens !== undefined) return
+    open = openAs(one.kind, one.level)
     offset = line < 0 ? 0 : lengthOf(lines[line])
   })
-  return { ...laid, lines, line, offset, opens }
+  return { ...laid, lines, line, offset, ...open }
 }
 
 /* ------------------------------------------------- a few lines of a longer note */
@@ -433,10 +441,10 @@ function settled(change: Laid, around?: Around): Stepped {
   const moved = carried(before, wordsOfLines(lines), end)
   if (!moved) return refused(NOT_SAID)
   const stood = laid.line < 0 ? { line: -1, offset: 0 } : standingAt(lines, moved.at)
-  if (stood.line < 0) return { ok: true, blocks, caret: { block: -1, item: 0, offset: 0, opens: laid.opens ?? laid.lines[laid.line].kind } }
+  if (stood.line < 0) return { ok: true, blocks, caret: { block: -1, item: 0, offset: 0, ...(laid.opens === undefined ? { opens: laid.lines[laid.line].kind } : openAs(laid.opens, laid.level)) } }
   const words = wordsOfRuns(lines[stood.line].runs)
   const caret: Caret = { ...homesOf(blocks)[stood.line], offset: laid.opens === undefined ? stood.offset : words.length }
-  if (laid.opens !== undefined) caret.opens = laid.opens
+  if (laid.opens !== undefined) Object.assign(caret, openAs(laid.opens, laid.level))
   else if (caret.offset > 0 && caret.offset === words.length && (laid.space || moved.spaceWent)) caret.space = true
   return { ok: true, blocks, caret }
 }
@@ -495,6 +503,12 @@ function typedInto(caret: Laid, words: string, around?: Around, bare = false): S
   return stepped
 }
 
+/** A line as a line of another kind: a heading under the first size says its size, and no other line has one. */
+function lineAs({ runs, picture }: Line, kind: LineKind, level: HeadingDepth | undefined): Line {
+  if (picture) return { kind: 'text', runs, picture }
+  return kind === 'heading' && level !== undefined ? { kind, runs, level } : { kind, runs }
+}
+
 /**
  * Words laid where a caret stands among the lines: into the words of its line; as a line of their own in the line
  * with no words yet, and beside a picture, under it where the caret stands after it and above it where before.
@@ -504,7 +518,7 @@ function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): S
   if (caret.opens === undefined && !beside) return typedInto(caret, words, around, bare)
   const line = caret.opens !== undefined || caret.offset === 1 ? caret.line + 1 : caret.line
   const lines = [...caret.lines]
-  lines.splice(line, 0, { kind: caret.opens ?? 'text', runs: [{ text: words }] })
+  lines.splice(line, 0, lineAs({ kind: 'text', runs: [{ text: words }] }, caret.opens ?? 'text', caret.level))
   return settled({ lines, line, offset: words.length }, around)
 }
 
@@ -567,7 +581,7 @@ export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, te
   }
   if (at.opens !== undefined) {
     const after = openAfter(blocks, at)
-    return after === null ? refused(NO_SUCH_PLACE) : wordsLaid({ lines, line: after, offset: 0, opens: at.opens }, words, around)
+    return after === null ? refused(NO_SUCH_PLACE) : wordsLaid({ lines, line: after, offset: 0, ...openAs(at.opens, at.level) }, words, around)
   }
   const here = stoodAt(blocks, lines, at)
   if (!here) return refused(NO_SUCH_PLACE)
@@ -655,15 +669,25 @@ export function marked(blocks: readonly ExplanationBlock[], range: Range, mark: 
   return settled({ lines, ...to })
 }
 
-/** The line of the caret as a paragraph, a heading, or an item of a list with dots or with numbers. */
-export function asKind(blocks: readonly ExplanationBlock[], at: Caret, kind: LineKind): Stepped {
+/**
+ * The line of the caret, or every line of words that a range reaches, as a paragraph, a heading (of the size
+ * `level`; the first without one), or an item of a list with dots or with numbers. A picture stays a picture.
+ */
+export function asKind(blocks: readonly ExplanationBlock[], at: Caret | Range, kind: LineKind, level?: HeadingDepth): Stepped {
   const lines = linesOf(blocks)
+  if ('from' in at) {
+    const ends = endsOf(blocks, lines, at)
+    if (!ends) return refused(NO_SUCH_PLACE)
+    const [from, to] = ends
+    for (let line = from.line; line <= to.line; line += 1) lines[line] = lineAs(lines[line], kind, level)
+    return settled({ lines, ...to })
+  }
   if (at.opens !== undefined) {
     const after = openAfter(blocks, at)
-    return after === null ? refused(NO_SUCH_PLACE) : settled({ lines, line: after, offset: 0, opens: kind })
+    return after === null ? refused(NO_SUCH_PLACE) : settled({ lines, line: after, offset: 0, ...openAs(kind, level) })
   }
   const here = stoodAt(blocks, lines, at)
   if (!here) return refused(NO_SUCH_PLACE)
-  lines[here.line] = { ...lines[here.line], kind }
+  lines[here.line] = lineAs(lines[here.line], kind, level)
   return settled({ lines, ...here, space: at.space })
 }

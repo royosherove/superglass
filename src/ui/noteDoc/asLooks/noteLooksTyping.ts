@@ -1,11 +1,12 @@
 import { blocksOfMarks, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
-import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
+import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../model/types'
 import { withinBound } from '../noteDocBound'
 import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, sameBlocks, saysNoWords, typed, wordsByLine } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { ended, walked } from './noteDocStepsNear'
 import type { Walk, Walked } from './noteDocStepsNear'
+import { begunAsTyped } from './noteLooksLineKinds'
 import type { Stand } from './noteLooksPlaces'
 
 /**
@@ -274,7 +275,7 @@ export function deletesFrom(blocks: readonly ExplanationBlock[], around: Caret |
  */
 export function inputStep(blocks: readonly ExplanationBlock[], at: Caret | Range, inputType: string, data: string): Stepped | null {
   if (BREAKS.has(inputType)) return parted(blocks, at)
-  if (TYPES.has(inputType)) return data === '' ? null : laid(blocks, at, data)
+  if (TYPES.has(inputType)) return data === '' ? null : (begunAsTyped(blocks, at, data) ?? laid(blocks, at, data))
   const mark = MARKS.get(inputType)
   if (mark !== undefined) return pressed(blocks, at, mark)
   if (!inputType.startsWith('delete')) return null
@@ -411,6 +412,8 @@ export interface Shown {
   before: ExplanationBlock[]
   /** The kind of the line with no words yet; undefined where none stands open. */
   open?: LineKind
+  /** The size of that line where it is a heading under the first size. */
+  openLevel?: HeadingDepth
   /** The number that an open item of a numbered list is drawn with. */
   openNumber: number
   after: ExplanationBlock[]
@@ -436,7 +439,8 @@ export function shownOf(blocks: readonly ExplanationBlock[], caret: Caret | null
   const inNumbers = stands.opens === 'number' && at?.block === 'list' && at.ordered
   const openNumber = inNumbers ? stands.item + 2 : 1
   if (at?.block !== 'list' || stands.item >= at.items.length - 1) {
-    return { before: blocks.slice(0, stands.block + 1), open: stands.opens, openNumber, after: blocks.slice(stands.block + 1) }
+    const sized = stands.opens === 'heading' && stands.level !== undefined ? { openLevel: stands.level } : {}
+    return { before: blocks.slice(0, stands.block + 1), open: stands.opens, ...sized, openNumber, after: blocks.slice(stands.block + 1) }
   }
   const before = [...blocks.slice(0, stands.block), { ...at, items: at.items.slice(0, stands.item + 1) }]
   const after = [{ ...at, items: at.items.slice(stands.item + 1) }, ...blocks.slice(stands.block + 1)]

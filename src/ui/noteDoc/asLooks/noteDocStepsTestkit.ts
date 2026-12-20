@@ -30,8 +30,10 @@ export function heldAfter(stepped: Stepped): asserts stepped is Extract<Stepped,
   expect(marksOfBlocks(blocks).length).toBeLessThanOrEqual(AS_NOTE.bounds.text)
   expect(blocks.length).toBeLessThanOrEqual(AS_NOTE.bounds.blocks)
   for (const block of blocks) if (block.block === 'list') expect(block.items.length).toBeLessThanOrEqual(AS_NOTE.bounds.items)
+  // A size is said of an open heading alone.
+  if (caret.level !== undefined) expect(caret.opens).toBe('heading')
   if (caret.block === -1) {
-    expect(caret).toEqual({ block: -1, item: 0, offset: 0, opens: caret.opens })
+    expect(caret).toEqual({ block: -1, item: 0, offset: 0, opens: caret.opens, level: caret.level })
     expect(caret.opens).toBeDefined()
     return
   }

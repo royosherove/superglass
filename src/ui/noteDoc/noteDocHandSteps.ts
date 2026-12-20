@@ -12,7 +12,8 @@
  * they were. They are let go with the dialog, with what stood ahead once a new text comes, and past
  * `HANDS_KEPT` the oldest first of those that stand between two texts of their own hand: the last text before
  * a picture came in and the first after it stay, so steps back past the texts let go still meet each hand in
- * its turn. A step back or ahead lets go nothing, also where the list holds its text no more.
+ * its turn. A step back or ahead lets go nothing, also where the list holds its text no more. The pictures
+ * of the hands have a bound of their own (./noteDocHandLetters.ts).
  */
 
 /** How the editor came to a text: by typing (or any other new change), or by a step back or ahead. */
@@ -24,10 +25,11 @@ interface Stood {
   hand: readonly string[]
 }
 
-/** The texts in their order, and which of them the editor shows now. */
+/** The texts in their order, which of them the editor shows now, and the hand that the dialog opened with. */
 export interface HandSteps {
   stood: Stood[]
   at: number
+  began: readonly string[]
 }
 
 /**
@@ -37,7 +39,7 @@ export interface HandSteps {
 export const HANDS_KEPT = 1000
 
 /** The list of a dialog that opens with this text and this hand. */
-export const handSteps = (text: string, hand: readonly string[]): HandSteps => ({ stood: [{ text, hand }], at: 0 })
+export const handSteps = (text: string, hand: readonly string[]): HandSteps => ({ stood: [{ text, hand }], at: 0, began: hand })
 
 /** The way that a change of the field says of itself: the two kinds of a browser's history, else a new text. */
 export function wayOfInput(event: Event): Way {

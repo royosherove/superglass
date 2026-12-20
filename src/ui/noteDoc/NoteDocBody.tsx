@@ -24,7 +24,8 @@ import { noSteps } from './asLooks/noteLooksTyping'
 import { CUT, NO_ROOM, NOTE_HAS_AS_MANY, PICTURE_TROUBLES, withinBound } from './noteDocBound'
 import { noteInHand } from './noteDocCommands'
 import { handOf, PICTURE_TYPES, placeForPicture, roomForPicture } from './noteDocHand'
-import { handSteps, handWith, wayOfInput } from './noteDocHandSteps'
+import { handWithin } from './noteDocHandLetters'
+import { handSteps, wayOfInput } from './noteDocHandSteps'
 import type { Way } from './noteDocHandSteps'
 import { keepNote } from './noteDocKeep'
 import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
@@ -60,7 +61,8 @@ import './noteDoc.css'
  * drawing has no room add nothing, and the dialog says which.
  *
  * A STEP BACK OR AHEAD, of the look or of the field, brings each text with the pictures it had: the hands that
- * stood are kept beside the texts (./noteDocHandSteps.ts) until the dialog closes.
+ * stood are kept beside the texts (./noteDocHandSteps.ts) until the dialog closes, their pictures within a
+ * bound of letters (./noteDocHandLetters.ts).
  */
 export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   /** The note that was selected as the dialog opened: what is typed is kept in it. */
@@ -96,7 +98,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   const type = (next: string, way: Way = 'new'): void => {
     const held = withinBound(next)
     text.current = held.text
-    hand.current = handWith(stood.current, held.text, hand.current, way)
+    hand.current = handWithin(stood.current, held.text, hand.current, way)
     setPictures(hand.current)
     setTyped(held)
     setNoRoom(false)

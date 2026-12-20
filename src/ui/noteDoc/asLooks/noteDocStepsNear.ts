@@ -74,7 +74,7 @@ const OPEN_BEFORE = { block: -1, item: 0, offset: 0 }
 const lineAt = (blocks: readonly ExplanationBlock[], caret: Caret): number => homesOf(blocks).findIndex((home) => home.block === caret.block && home.item === caret.item)
 
 /** A caret as it stands in its own line and the lines after it, once the lines before are taken away. */
-const withoutLinesBefore = (caret: Caret): Caret => (caret.opens === undefined ? { ...caret, block: 0, item: 0 } : { ...OPEN_BEFORE, opens: caret.opens })
+const withoutLinesBefore = (caret: Caret): Caret => (caret.opens === undefined ? { ...caret, block: 0, item: 0 } : { ...caret, ...OPEN_BEFORE })
 
 /** How many lines stand before the line of a caret: with an open line, its own line is one of them. */
 const linesBefore = (line: number, caret: Caret): number => (caret.opens === undefined ? line : line + 1)

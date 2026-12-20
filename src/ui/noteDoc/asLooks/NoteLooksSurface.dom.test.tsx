@@ -610,3 +610,77 @@ describe('the places beside a picture in the look of a note', () => {
     expect(markdown()).toBe('One\n\nBoth gone\n\nTwo')
   })
 })
+
+describe('lists and headings made in the look', () => {
+  it('begins a list at the blank after a dash at the start of a line: one step, taken back and done again by the chords', () => {
+    shows('Shopping')
+    select(0, 8)
+    about('insertParagraph')
+    about('insertText', '-')
+    expect(markdown()).toBe('Shopping\n\n-')
+    expect(about('insertText', ' ')).toBe(true)
+    expect(markdown()).toBe('Shopping')
+    expect(surface().querySelector('ul > li[data-note-looks-open]')).not.toBeNull()
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe('Shopping\n\n-')
+    expect(surface().querySelector('ul')).toBeNull()
+    key({ key: 'z', ctrlKey: true, shiftKey: true })
+    expect(surface().querySelector('ul > li[data-note-looks-open]')).not.toBeNull()
+    about('insertText', 'Oats')
+    about('insertParagraph')
+    about('insertText', 'Pears')
+    expect(markdown()).toBe('Shopping\n\n- Oats\n- Pears')
+    about('insertParagraph')
+    about('insertParagraph')
+    about('insertText', 'Done')
+    expect(markdown()).toBe('Shopping\n\n- Oats\n- Pears\n\nDone')
+  })
+
+  it('opens a heading in its size at the blank after its hashes', () => {
+    shows('')
+    act(() => selection().collapse(surface(), 0))
+    about('insertText', '#')
+    about('insertText', '#')
+    about('insertText', ' ')
+    expect(markdown()).toBe('')
+    expect(surface().querySelector('p[data-note-looks-open]')?.className).toBe('explain__heading explain__heading--2')
+    about('insertText', 'Plan')
+    expect(markdown()).toBe('## Plan')
+    expect(surface().querySelector('p')?.className).toBe('explain__heading explain__heading--2')
+  })
+
+  it('has the buttons of a list and of a heading, which turn the line of the caret and turn it back', () => {
+    shows(NOTE)
+    select(3, 4)
+    act(() => button('List').click())
+    expect(markdown()).toBe('Count the tickets\n\n- open ones\n- closed ones\n- Then call **Dana**.')
+    expect(standOf(surface(), selection().anchorNode!, selection().anchorOffset)).toEqual({ line: 3, offset: 4 })
+    act(() => button('List').click())
+    expect(markdown()).toBe(NOTE)
+    act(() => button('Heading').click())
+    expect(markdown()).toBe('Count the tickets\n\n- open ones\n- closed ones\n\n# Then call **Dana**.')
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(NOTE)
+  })
+
+  it('makes a list of the lines that are selected and keeps them selected', () => {
+    shows('Oats\n\nPears\n\nPlums')
+    select(0, 1, 1, 2)
+    act(() => button('List').click())
+    expect(markdown()).toBe('- Oats\n- Pears\n\nPlums')
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection()
+    expect([standOf(surface(), anchorNode!, anchorOffset), standOf(surface(), focusNode!, focusOffset)]).toEqual([
+      { line: 0, offset: 1 },
+      { line: 1, offset: 2 },
+    ])
+  })
+
+  it('keeps the pictures of a note where a line under one becomes an item', () => {
+    shows('![a dot](picture 1)\n\n-', [PNG])
+    select(1, 1)
+    about('insertText', ' ')
+    about('insertText', 'Oats')
+    expect(markdown()).toBe('![a dot](picture 1)\n\n- Oats')
+    expect(surface().querySelector('img')?.getAttribute('src')).toBe(PNG)
+  })
+})
