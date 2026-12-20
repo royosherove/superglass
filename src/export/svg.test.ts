@@ -136,6 +136,11 @@ describe.each(['tiny', 'kitchen'])('renderSvg(%s)', (id) => {
       const g = doc.querySelector(`g[data-id="${connector.id}"]`)
       expect(g, connector.id).not.toBeNull()
       const [line, ...heads] = [...(g?.querySelectorAll('path') ?? [])]
+      // A line that lies wholly under the plate of its label is not written: its heads stand alone.
+      if (connector.label && line.getAttribute('fill') !== 'none') {
+        expect(heads.length + 1, connector.id).toBe([connector.startHead, connector.endHead].filter((h) => h !== 'none').length)
+        continue
+      }
       expect(line.getAttribute('fill')).toBe('none')
       expect(line.getAttribute('stroke')).toBe(connector.color)
       expect(Number(line.getAttribute('stroke-width'))).toBe(connector.width)
@@ -888,5 +893,64 @@ describe('a zone that says a dash', () => {
     const solid = renderSvg(zones(2000)).svg.length
     expect(renderSvg(zones(2000, 'dashed')).svg.length).toBeLessThan(solid * 1.5)
     expect(renderSvg(zones(2000, 'dotted')).svg.length).toBeLessThan(solid * 1.5)
+  })
+})
+
+describe('the line of a connector at its label', () => {
+  function drawing(label = ''): ArchDocument {
+    const doc = createDocument('Two shapes')
+    const layerId = doc.layers[0].id
+    doc.nodes.a = createNode({ id: 'a', layerId, label: 'A' })
+    doc.nodes.b = createNode({ id: 'b', layerId, label: 'B', x: 400 })
+    doc.edges.line = createEdge({ id: 'line', source: 'a', target: 'b', label })
+    return doc
+  }
+  /** The line of the connector: the x of every point of its one path, a list for each move. */
+  function moves(svg: Document): number[][] {
+    const d = svg.querySelector('g[data-id="line"] path')?.getAttribute('d') ?? ''
+    return d.split('M').slice(1).map((move) => [...move.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number).filter((_, i) => i % 2 === 0))
+  }
+  const wide = { measure: (text: string, size: number) => text.length * size * 0.9, fontFamily: () => 'Helvetica', styled: true }
+
+  it.each([
+    ['as the export measures it', undefined],
+    ['with a measure handed in, which lays the plate anew', wide],
+  ])('stops at the plate of the label and goes on after it, %s', (_, measuredText) => {
+    const svg = parse(renderFlatSvg(buildFlatDiagram(drawing('asks the question')), measuredText ? { measuredText } : {}).svg)
+    const rect = svg.querySelector('g[data-label-for="line"] rect')!
+    const left = Number(rect.getAttribute('x'))
+    const right = left + Number(rect.getAttribute('width'))
+    const [before, after] = moves(svg)
+    expect(moves(svg)).toHaveLength(2)
+    expect(before[before.length - 1]).toBeCloseTo(left, 1)
+    expect(after[0]).toBeCloseTo(right, 1)
+    expect([...before, ...after].filter((x) => x > left + 0.01 && x < right - 0.01)).toEqual([])
+  })
+
+  it('cuts by the plate that it draws: a wider plate leaves a wider gap', () => {
+    const gap = (measuredText?: typeof wide) => {
+      const [before, after] = moves(parse(renderFlatSvg(buildFlatDiagram(drawing('asks')), measuredText ? { measuredText } : {}).svg))
+      return after[0] - before[before.length - 1]
+    }
+    expect(gap(wide)).toBeGreaterThan(gap() + 5)
+  })
+
+  it('is one stroke from end to end for a connector that says nothing, with the ends of the one that says a text', () => {
+    const bare = moves(parse(renderFlatSvg(buildFlatDiagram(drawing())).svg))
+    const labelled = moves(parse(renderFlatSvg(buildFlatDiagram(drawing('asks'))).svg))
+    expect(bare).toHaveLength(1)
+    expect(bare[0][0]).toBe(labelled[0][0])
+    expect(bare[0][bare[0].length - 1]).toBe(labelled[1][labelled[1].length - 1])
+  })
+
+  it('keeps its heads, its dashes and its one group where the line is cut', () => {
+    const doc = drawing('asks')
+    Object.assign(doc.edges.line.style, { dash: 'dashed', arrowStart: 'dot', arrowEnd: 'arrow' })
+    const group = parse(renderFlatSvg(buildFlatDiagram(doc)).svg).querySelectorAll('g[data-id="line"]')
+    expect(group).toHaveLength(1)
+    const [line, ...heads] = [...group[0].querySelectorAll('path')]
+    expect(line.getAttribute('d')?.split('M')).toHaveLength(3)
+    expect(line.hasAttribute('stroke-dasharray')).toBe(true)
+    expect(heads.map((head) => head.getAttribute('fill'))).toEqual([line.getAttribute('stroke'), line.getAttribute('stroke')])
   })
 })

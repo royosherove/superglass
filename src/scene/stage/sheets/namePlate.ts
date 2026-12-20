@@ -1,6 +1,8 @@
 import { outlineExit } from '../../../geometry/outline'
+import { CUT, CUT_KEEPS } from '../../../model/accountId'
 import { rectUnion } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
+import { widestOf } from '../../../model/letters'
 import type { Vec2 } from '../../../model/types'
 import { TAB, tabGrowth } from './tabSlide'
 
@@ -26,7 +28,9 @@ import { TAB, tabGrowth } from './tabSlide'
  * `nameRim`) the plate hangs from the rim, not from the box around it: its place is where the line from the middle of the sheet through its place on the box leaves the rim,
  * and it hangs under that place by as much as the rim falls, on the screen, over the stretch of the name and of
  * the button at its end (`rimFall`). So its head touches the rim, or lies a little under it where the button
- * needs the room, and none of it is over the sheet, from every side.
+ * needs the room, and none of it is over the sheet, from every side. A name is drawn no wider there than the
+ * rim goes on falling (`room`, `rimReach`): a longer one ends with the mark of a cut where the rim turns up, so
+ * that its plate stays under the side of its own sheet.
  *
  * The names of layers whose sheets lie on one plane (a stack with no space between its layers) would hang on each
  * other: they stand as a column (`nameColumns`), each plate under the one before, down the line of its letters.
@@ -64,6 +68,12 @@ export interface NamePlate extends RimPlace, ScreenAxes {
    * the edge falls over the part of a name that is beyond that place, so that none of a name is over the sheet.
    */
   drop: number
+  /**
+   * How wide a name may be drawn there, in the units of a plate before it grows: on a rim of its own, as wide as
+   * the rim goes on falling from its place (`rimReach`), and the least of a cut name where that is less; any width
+   * on the box of a sheet. `back`, `beyond`, `drop` and the corners of the plate are those of the name as drawn.
+   */
+  room: number
 }
 
 /** The name of a layer as the columns are laid: the sheet of its layer, how high that layer stands, and how wide the name is before it grows. */
@@ -134,6 +144,16 @@ const GLIDE = 10
  */
 const PAST_PLATE = TAB.height * 1.25
 
+/**
+ * The least room of a name on a rim, in the units of a plate before it grows: that of the fewest letters that a
+ * cut line keeps and of its mark, each as wide as a letter is drawn at the most, with the pads of the plate. So
+ * the letters that a cut keeps always have their room, and a name no wider than this is never cut.
+ */
+const LEAST_ROOM = TAB.pad * 2 + (TAB.fontSize * (CUT_KEEPS + 1) * widestOf(CUT)) / 1000
+
+/** Two heights on the screen, or two places across a sheet, that are nearer than this are one. */
+const SAME = 1e-6
+
 const RADIANS = Math.PI / 180
 const part = (value: number): number => Math.min(Math.max(value, 0), 1)
 
@@ -191,6 +211,28 @@ function rimFall(rim: readonly Vec2[], head: Vec2, axes: ScreenAxes, from: numbe
 }
 
 /**
+ * How far along the camera's right, from a place of it, a rim goes on falling on the screen: as far as its lowest
+ * place as the camera sees it, the far end of a level stretch there. A side of the rim that lies on the edge of
+ * the box that the plate runs along (`edge`, one of `rimOf`) is run along to its far end, as the edge of a square
+ * sheet is: seen from before square to it, it rises on the screen from its first corner. Nothing, or less, where
+ * the rim rises from the place on.
+ */
+function rimReach(rim: readonly Vec2[], head: Vec2, axes: ScreenAxes, edge: ReturnType<typeof rimOf>[number]): number {
+  const along = (corner: Vec2) => (corner.x - head.x) * axes.right.x + (corner.z - head.z) * axes.right.z
+  const under = (corner: Vec2) => -((corner.x - head.x) * axes.up.x + (corner.z - head.z) * axes.up.z)
+  const onEdge = (corner: Vec2) => Math.abs((corner.x - edge.x) * edge.alongZ - (corner.z - edge.z) * edge.alongX) < SAME
+  let lowest = -Infinity
+  let reach = -Infinity
+  rim.forEach((corner, i) => {
+    const next = rim[(i + 1) % rim.length]
+    if (onEdge(corner) && onEdge(next)) reach = Math.max(reach, along(corner), along(next))
+    if (under(corner) > lowest + SAME) lowest = under(corner)
+  })
+  for (const corner of rim) if (under(corner) > lowest - SAME) reach = Math.max(reach, along(corner))
+  return reach
+}
+
+/**
  * The plate of a name on the sheet `rect` for a camera with these screen axes. `wide` is how wide the name is
  * before it grows, `widest` how wide the widest name of its column is (`nameColumns`: its own where it hangs
  * alone). `pixelsAt` says how many screen pixels a world unit covers at a place on the rim: the plate grows until
@@ -217,24 +259,28 @@ export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt:
   const slant = next ? past - QUARTER : past
   // How much of a name is before its place: each name of a column by its own width, so that each ends at the corner.
   const moved = part(slant / LEAVE) * (1 - gone)
-  const back = wide * growth * moved
-  const beyond = Math.max(wide, widest) * growth * (1 - moved)
+  // On a rim the part of a name beyond its place, with the button, ends where the rim stops falling: all of a
+  // name once its end is at its place, and never less than the least of a cut name.
+  const room = rim ? Math.max(LEAST_ROOM, rimReach(rim, place.head, axes, edge) / growth - PAST_PLATE) / (1 - moved) : Infinity
+  const back = Math.min(wide, room) * growth * moved
+  const beyond = Math.min(Math.max(wide, widest), room) * growth * (1 - moved)
   // Looked down on, an edge falls by as much of its run as the sine of how steeply the camera looks down.
   const lookingDown = Math.max(0, axes.right.z * axes.up.x - axes.right.x * axes.up.z)
   const drop = rim ? rimFall(rim, place.head, axes, -back, beyond + PAST_PLATE * growth) : lookingDown * Math.max(0, Math.min(beyond * Math.tan(slant * RADIANS), place.left * Math.sin(slant * RADIANS)))
-  return { ...place, right: axes.right, up: axes.up, growth, back, beyond, drop }
+  return { ...place, right: axes.right, up: axes.up, growth, back, beyond, drop, room }
 }
 
 /**
- * The four corners of a plate that is `width` wide before it grows, on a layer at the height `y`: the two of its
+ * The four corners of the plate of a name that is `width` wide before it grows, as much of it as is drawn
+ * (`NamePlate.room`), on a layer at the height `y`: the two of its
  * lower edge, where the name begins and where it ends, then the two of its head above them. `down` is how far
  * under the first plate of its column the plate hangs (`nameColumns`), down the line of its letters.
  */
 export function plateCorners(plate: NamePlate, y: number, width: number, down = 0): Vec3[] {
-  const { head, right, up, growth, back, drop } = plate
+  const { head, right, up, growth, back, drop, room } = plate
   const corners: Vec3[] = []
   for (const across of [-drop - (down + TAB.height) * growth, -drop - down * growth]) {
-    for (const along of [-back, width * growth - back]) {
+    for (const along of [-back, Math.min(width, room) * growth - back]) {
       corners.push({ x: head.x + right.x * along + up.x * across, y: y + right.y * along + up.y * across, z: head.z + right.z * along + up.z * across })
     }
   }

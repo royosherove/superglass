@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In SVG, PDF and PowerPoint exports, the line of a connector stops at its label and continues after it, as
+  it does in the app.
+- In the 3D view, a long layer name on a round, diamond or hexagon sheet ends with three dots where the
+  edge of its sheet turns away, so the name stays under its own sheet. To read the whole name, point at
+  the layer in the Layers list.
+- Delta table and Iceberg table show a drawing of ours that recalls the logo of Delta Lake and of Apache
+  Iceberg in the Icon tiles set: a triangle, and an iceberg at its water line. The other icon sets keep
+  their own pictures. Your saved drawings are not changed: a drawing saved before opens with the new
+  picture.
 - The small picture of a diagram inside a shape draws a Sankey with its bands.
 - A Sankey in a saved 3D model file (GLB) looks as it does in 3D: every band is a see-through ribbon as
   wide as its amount, in the colours of its two bars, and it reaches both bars at their heights, also

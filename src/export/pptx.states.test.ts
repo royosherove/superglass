@@ -124,7 +124,7 @@ describe('the deck of a drawing with no state', () => {
     const files = await filesOf(plain())
     const letters = createHash('sha256')
     for (const name of Object.keys(files).sort()) letters.update(`${name}\n${files[name]}\n`)
-    expect(`${Object.keys(files).length} ${letters.digest('hex').slice(0, 16)}`).toBe('23 57bd6d8bd54311ea')
+    expect(`${Object.keys(files).length} ${letters.digest('hex').slice(0, 16)}`).toBe('23 0cdb07e5f648a063')
   })
 
   it('has no mark, no key and no more to count than the drawing holds', async () => {

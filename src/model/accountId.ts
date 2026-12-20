@@ -60,7 +60,7 @@ export function accountIdSaid(kept: string): string | undefined {
 export const CUT = '…'
 
 /** The fewest letters that a cut line keeps before its "…". */
-const CUT_KEEPS = 3
+export const CUT_KEEPS = 3
 
 /**
  * How many of its first letters a line keeps in a row: all where the row holds them, `widths` saying how wide

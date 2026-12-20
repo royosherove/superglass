@@ -541,7 +541,10 @@ for no frame itself.
   connector is not lit there and lets the press through (`nameCovers`, `scene/interaction/controller.ts`).
   A tab hangs from the rim of its own sheet, outside it, and faces the camera at every angle: it takes the
   camera's turn in every frame, so it lies flat as print seen from straight above, tilts as the camera comes
-  down, hangs upright when the camera is level and leans on toward the reader from below. It hangs at the
+  down, hangs upright when the camera is level and leans on toward the reader from below. On a sheet with
+  an outline of its own, a name longer than the stretch over which that rim goes on falling on the screen
+  is laid with the letters that the stretch holds and "…", so its plate ends where the rim turns up
+  (`NamePlate.room` of `namePlate.ts`; the letters are counted in `NameTab.tsx`). It hangs at the
   corner nearest the reader on the left: the south-west one seen from the south, the south-east one from the
   east, the north-east one from the north, the north-west one from the west. Seen square to a side its upper
   edge lies along the edge of the sheet from that corner. Seen from further round, where that edge falls to

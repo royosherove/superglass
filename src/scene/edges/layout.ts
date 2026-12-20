@@ -319,6 +319,7 @@ function grown(head: HeadPlacement | null, share: number): HeadPlacement | null 
 export type EdgeGeometryStyle = Pick<EdgeStyle, 'width' | 'dash' | 'arrowStart' | 'arrowEnd'>
 
 /** A stretch of the line, from one station of the path to another. */
+/** A stretch of a line: the two distances along it between which it is drawn. */
 type Piece = readonly [begin: number, finish: number]
 
 /** What lies of `pieces` between two stations of the path. */
@@ -330,6 +331,22 @@ function between(pieces: readonly Piece[], from: number, to: number): Piece[] {
     if (upTo > start) kept.push([start, upTo])
   }
   return kept
+}
+
+/**
+ * The stretches of a line that are drawn around the plate of its label. The line is drawn from `from` to `to`
+ * (distances along it), and the middle of the label stands at `station`, where the line runs along `direction`:
+ * the line stops where the plate begins and goes on where it ends. The stage and the saved files (SVG, PDF,
+ * PowerPoint) both ask here, each with the plate that it draws. The whole line where no label is drawn or the
+ * plate does not reach it; nothing where all of it lies under the plate.
+ */
+export function aroundLabel(from: number, to: number, station: number, direction: Vec3, label: LabelBox | null): Piece[] {
+  const bare: Piece[] = to > from ? [[from, to]] : []
+  if (!label) return bare
+  const reach = gapAlong(direction, label)
+  const gapFrom = Math.max(from, station - reach)
+  const gapTo = Math.min(to, station + reach)
+  return gapTo > gapFrom ? between([[from, gapFrom], [gapTo, to]], from, to) : bare
 }
 
 function lengthOf(pieces: readonly Piece[]): number {
@@ -501,13 +518,6 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
 
   const labelStation = nearestDistance(path, route.labelAt)
   const labelAt = pointAtDistance(path, labelStation)
-  let gapFrom = to
-  let gapTo = to
-  if (options.label) {
-    const reach = gapAlong(tangentAtDistance(path, labelStation), options.label)
-    gapFrom = Math.max(from, labelStation - reach)
-    gapTo = Math.min(to, labelStation + reach)
-  }
 
   const bare: Piece[] = to > from ? [[from, to]] : []
   const whole: WholeLine = {
@@ -516,7 +526,7 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
     lineWidth,
     start,
     end,
-    pieces: between(gapTo > gapFrom ? [[from, gapFrom], [gapTo, to]] : bare, from, to),
+    pieces: aroundLabel(from, to, labelStation, tangentAtDistance(path, labelStation), options.label),
     bare,
     labelStation,
     pen,

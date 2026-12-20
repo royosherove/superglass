@@ -781,7 +781,7 @@ describe('diagrams inside shapes', () => {
       expect(tooltip(named(deck.slides[slide - 1], 'Orders').xml)).toBe('Inside: Service internals')
     }
     expect(jumpOf(deck, 2, 'Shopper')).toBeNull()
-    expect(jumpOf(deck, 2, 'Orders to Billing')).toBeNull()
+    expect(jumpOf(deck, 2, 'Orders to Billing (before the label)')).toBeNull()
     expect(jumpOf(deck, 5, 'Worker')).toBe(6)
     expect(jumpOf(deck, 5, 'Queue')).toBeNull()
     expect(jumpOf(deck, 6, 'Handle')).toBe(5) // back up to the diagram it is nested in
@@ -804,7 +804,8 @@ describe('diagrams inside shapes', () => {
     const slide = deck.slides[1]
     expect(objects(slide).map((o) => o.name)).toEqual([
       'Title',
-      'Orders to Billing',
+      'Orders to Billing (before the label)',
+      'Orders to Billing (after the label)',
       'Orders',
       'Orders (diagram inside)',
       'Orders (diagram inside), sheets',
@@ -1623,5 +1624,40 @@ describe('a zone that says a dash, on a slide', () => {
   it('writes 2,000 dashed zones in fewer letters than one and a half times the same zones solid', async () => {
     const solid = (await diagramOf(zones(2000))).length
     expect((await diagramOf(zones(2000, 'dashed'))).length).toBeLessThan(solid * 1.5)
+  })
+})
+
+describe('the line of a connector at its label, on a slide', () => {
+  /** The diagram slide of two shapes, B `apart` from A, and the connector between them. */
+  const diagram = async (label: string, apart = 400) => {
+    const doc = createDocument('Test')
+    const layerId = doc.layers[0].id
+    const edge = createEdge({ id: 'line', source: 'a', target: 'b', label })
+    return (await deckOf(docWith([createNode({ id: 'a', layerId, label: 'A' }), createNode({ id: 'b', layerId, label: 'B', x: apart })], [edge], doc))).slides[1]
+  }
+  const ofConnector = (slide: string) => objects(slide).filter((o) => o.name.startsWith('A to B'))
+  /** A hundredth of a point: far under what a slide shows. */
+  const SAME = 127
+
+  it('is two lines named after the connector: one ends where the plate of the label begins, the other begins where it ends and carries the head', async () => {
+    const slide = await diagram('asks')
+    expect(ofConnector(slide).map((o) => o.name)).toEqual(['A to B (before the label)', 'A to B (after the label)'])
+    const plate = frame(named(slide, 'Label: asks').xml)
+    const before = named(slide, 'A to B (before the label)').xml
+    const after = named(slide, 'A to B (after the label)').xml
+    expect(Math.abs(frame(before).x + frame(before).cx - plate.x)).toBeLessThan(SAME)
+    expect(Math.abs(frame(after).x - (plate.x + plate.cx))).toBeLessThan(SAME)
+    expect(before).not.toContain('<a:tailEnd')
+    expect(after).toContain('<a:tailEnd type="triangle"/>')
+  })
+
+  it('is the one line named as the connector where the connector says nothing', async () => {
+    expect(ofConnector(await diagram('')).map((o) => o.name)).toEqual(['A to B'])
+  })
+
+  it('keeps the head of a line that lies wholly under the plate, on a line of its own that is as long as the head', async () => {
+    const slide = await diagram('asks the question', 190)
+    expect(ofConnector(slide).map((o) => o.name)).toEqual(['A to B (end)'])
+    expect(named(slide, 'A to B (end)').xml).toContain('<a:tailEnd type="triangle"/>')
   })
 })

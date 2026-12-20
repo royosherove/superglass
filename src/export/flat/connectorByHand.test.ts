@@ -165,6 +165,15 @@ describe('the line of a connector in the flat drawing, under a set that draws li
     expect(lineOf(svg, 'e-own').path).toContain('stroke="#c2410c"')
   })
 
+  it('goes over the line twice either side of the label of the connector, and not under its plate', () => {
+    const doc = drawing([{ id: 'e-line', label: 'orders' }])
+    const label = connectorsOf(doc)[0].label!
+    const reach = label.width / 2 + label.plate!.padX
+    const { strokes } = lineOf(renderSvg(doc).svg, 'e-line')
+    expect(strokes).toHaveLength(4)
+    expect(strokes.flat().filter((p) => Math.abs(p.x - label.x) < reach - FREEHAND.runAmp)).toEqual([])
+  })
+
   it('draws every connector exact under a set that does not say so, and for a writer that asks for exact lines', () => {
     const ruled = lineOf(renderSvg(drawing([{ id: 'e-line' }], CLASSIC_THEME)).svg, 'e-line')
     expect(ruled.strokes).toHaveLength(1)

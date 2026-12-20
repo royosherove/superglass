@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CUT } from '../../../model/accountId'
 import { layerElevation } from '../../../model/layers'
+import { sheetOutline } from '../../../model/sheetPlace'
 import { withStageGaps } from '../../../model/stageGaps'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { labelFont } from '../../fonts'
 import { fontComes } from '../../nodes/fontGate.testkit'
+import { needsSystemFont } from '../../nodes/labelText'
 import { useLowView } from '../../nodes/labelView'
-import { closeStage, openStage, show } from '../../nodes/ringStage.testkit'
+import { closeStage, frame, openStage, show } from '../../nodes/ringStage.testkit'
 import { stageView } from '../viewState'
 import { NameTab } from './NameTab'
 import { DEG, lookFrom, ofPlate, SHEET as RECT, STAGE, tabs } from './NameTab.testkit'
-import { TAB } from './tabSlide'
+import { roughTabWidth, TAB } from './tabSlide'
 
 /**
  * A layer's name tab in the 3D view as the camera goes round a drawing, comes down and goes under the sheets: it
@@ -37,6 +40,8 @@ interface Shown {
   name: string
   /** How far under the first plate of the column of its plane it hangs. */
   down?: number
+  /** The rim of its sheet, where the sheet has an outline of its own. */
+  rim?: NonNullable<ReturnType<typeof sheetOutline>>
 }
 
 /** The tabs of these names on a sheet at this height, with the font of their names read; `tall` is how far under the first plate of their column the last one hangs. */
@@ -46,8 +51,8 @@ async function tabsOn(elevation: number, names: Shown[] = [{ name: 'Agents' }], 
     <>
       <Hears />
       <group position-y={elevation}>
-        {names.map(({ name, down = 0 }) => (
-          <NameTab key={name} layerId={layerId} name={name} column={{ rect: RECT, widest: 0, down, tall }} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />
+        {names.map(({ name, down = 0, rim }) => (
+          <NameTab key={name} layerId={layerId} name={name} column={{ rect: RECT, widest: 0, down, tall, ...(rim ? { rim } : {}) }} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />
         ))}
       </group>
     </>,
@@ -202,6 +207,38 @@ describe("a layer's name tab from every side and height", () => {
         expect(takesPressAt(camera, new THREE.Vector2((where.x * STAGE.width) / 2, (where.y * STAGE.height) / 2)), `${at}: where it stood a quarter turn earlier`).toBe(false)
       }
     }
+  })
+
+  it('lays a long name on a diamond sheet with the letters that its rim has room for and the mark of a cut, and whole again from further round: its plate ends where the laid name ends, a press on it is the name\'s and a press where the whole name would have run is not', async () => {
+    const name = 'Services that answer every request by name'
+    // The stage of these rows lays a text as a mesh that says its words.
+    const said = (): string => tabs()[0].getObjectByName('text')!.userData.text as string
+    const plateEnds = (): number => new THREE.Box3().setFromBufferAttribute((tabs()[0].children[0] as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute).max.x
+    await tabsOn(0, [{ name, rim: sheetOutline('diamond', RECT)! }])
+    expect(said()).toBe(name)
+    // Square from the south the rim falls from the middle of the south-west side to the south tip, a quarter of the width.
+    const camera = lookFrom(0, 35)
+    frame()
+    const cut = said()
+    expect(cut.endsWith(CUT) && name.startsWith(cut.slice(0, -CUT.length))).toBe(true)
+    expect(cut.length).toBeGreaterThan(3 + CUT.length)
+    expect(cut.at(-1 - CUT.length)).not.toBe(' ')
+    expect(needsSystemFont(cut)).toBe(false)
+    const [tab] = tabs()
+    const width = tab.userData.width as number
+    // The plate with its pads is no wider than the fall of the rim: a quarter of the width of the sheet.
+    expect(width).toBeLessThanOrEqual((RECT.maxX - RECT.minX) / 4)
+    expect(plateEnds()).toBeCloseTo(width, 6)
+    expect(takesPressAt(camera, ofPlate(tab, camera, width / 2, TAB.height / 2).screen), 'on the plate as drawn').toBe(true)
+    expect(takesPressAt(camera, ofPlate(tab, camera, roughTabWidth(name) - TAB.height, TAB.height / 2).screen), 'where the whole name would have run').toBe(false)
+    // The same count for the same room: a second frame lays nothing anew.
+    frame()
+    expect(said()).toBe(cut)
+    // From 15 degrees past square a name ends at its place, left of its sheet: all of it.
+    lookFrom(20, 35)
+    frame()
+    expect(said()).toBe(name)
+    expect(tabs()[0].userData.width).toBe(roughTabWidth(name))
   })
 
   it('is the same plate whatever the labels setting of the drawing says', async () => {

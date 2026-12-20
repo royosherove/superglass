@@ -1,7 +1,7 @@
 import type { ArrowHead } from '../../model/types'
 import { barFace, distance, endDirections, headSize, polylineLength, shortenPolyline, simplifyPolyline } from './connectors'
 import type { BarWay } from './connectors'
-import { piecesOf } from './halfShown'
+import { lineAroundLabel, piecesOf } from './halfShown'
 import type { Pt } from './path'
 import { freeformPoints } from './pptxShapes'
 import { addText, DASH_TYPE, FIXED_LINES_SPARE, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
@@ -29,10 +29,15 @@ const HEAD_RUN = 16
  * dash pattern there). Arrowheads are native line ends, but only on plain line shapes: Keynote and Quick Look
  * leave them off freeforms. So an end with a head gets a short line shape of its own, laid over the last
  * straight stretch of the path where the join cannot be seen.
+ *
+ * The line stops at the plate of the label and goes on after it, as on the stage (`lineAroundLabel`): the two
+ * stretches are objects of their own, named after the connector as the stretch before and after the label.
+ * `labelled` is the connector whose label the line gives way to: itself, or for a piece of a connector with one
+ * end on the slide the connector that it is a piece of.
  */
-export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping): void {
+export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping, labelled: FlatConnector = connector): void {
   // With one end on the slide it is drawn as its pieces, each a connector of one strength (./halfShown.ts).
-  if (connector.pieces) return piecesOf(connector).forEach((piece) => addConnector(slide, piece, m))
+  if (connector.pieces) return piecesOf(connector).forEach((piece) => addConnector(slide, piece, m, connector))
   const name = singleLine(connector.name)
   const transparency = percent(1 - connector.opacity)
   const style = (): LineProps => {
@@ -91,49 +96,70 @@ export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping)
     }
   }
 
+  /** A stretch of the line as objects named `objectName`, with the head of each end of the connector that it reaches (`start`, `end`). */
+  const addStretch = (points: Pt[], objectName: string, start: boolean, end: boolean) => {
+    const first = points[0]
+    const last = points[points.length - 1]
+    const length = polylineLength(points)
+    if (points.length === 2 || length < 3) {
+      addLine(first, last, withHeads(style(), start, end), objectName)
+      return
+    }
+
+    // The piece that carries a head stays on the straight run at that end when there is one (after simplifying,
+    // a straight run is a single segment), so it lies exactly on the path; on a curved end it is a short chord.
+    const reach = (run: number) => (run >= 6 ? Math.min(HEAD_RUN, run) : Math.min(HEAD_RUN, length / 3))
+    let startCut = start && native(connector.startHead) ? reach(distance(first, points[1])) : 0
+    let endCut = end && native(connector.endHead) ? reach(distance(points[points.length - 2], last)) : 0
+    if (startCut + endCut > length * 0.8) {
+      startCut = startCut ? length / 3 : 0
+      endCut = endCut ? length / 3 : 0
+    }
+    const body = shortenPolyline(points, startCut, endCut) ?? points
+    if (startCut) addLine(first, body[0], withHeads(style(), true, false), `${name} (start)`)
+
+    const xs = body.map((p) => p.x)
+    const ys = body.map((p) => p.y)
+    const left = Math.min(...xs)
+    const top = Math.min(...ys)
+    const width = Math.max(...xs) - left
+    const height = Math.max(...ys) - top
+    if (body.length === 2 || width * m.scale < 1e-3 || height * m.scale < 1e-3) {
+      // Nothing but one straight run is left (or the path is flat, which a freeform's box cannot be).
+      addLine(body[0], body[body.length - 1], style(), objectName)
+    } else {
+      slide.addShape(FREEFORM, {
+        x: round(m.x(left)),
+        y: round(m.y(top)),
+        w: round(width * m.scale),
+        h: round(height * m.scale),
+        line: style(),
+        objectName,
+        points: body.map((p, i) => ({ x: round((p.x - left) * m.scale), y: round((p.y - top) * m.scale), ...(i === 0 ? { moveTo: true } : {}) })),
+      })
+    }
+    if (endCut) addLine(body[body.length - 1], last, withHeads(style(), false, true), `${name} (end)`)
+  }
+  /**
+   * A head that PowerPoint draws needs a line to stand on. Where the plate of the label lies over that end of
+   * the line, the head keeps a line as long as it is itself.
+   */
+  const addHeadAlone = (points: Pt[], atStart: boolean) => {
+    const room = headSize(atStart ? connector.startHead : connector.endHead, connector.width).length
+    const rest = Math.max(0, polylineLength(points) - room)
+    const run = shortenPolyline(points, atStart ? 0 : rest, atStart ? rest : 0)
+    if (run) addLine(run[0], run[run.length - 1], withHeads(style(), atStart, !atStart), `${name} (${atStart ? 'start' : 'end'})`)
+  }
+
   const points = simplifyPolyline(connector.points, 0.3)
-  const first = points[0]
-  const last = points[points.length - 1]
-  const length = polylineLength(points)
-  if (points.length === 2 || length < 3) {
-    addLine(first, last, withHeads(style(), true, true), name)
-    addBars()
-    return
+  const stretches = lineAroundLabel(points, labelled, (label) => labelPlate(label, m))
+  const cut = stretches.length !== 1 || stretches[0].cutAtStart || stretches[0].cutAtEnd
+  if (native(connector.startHead) && stretches.every((stretch) => stretch.cutAtStart)) addHeadAlone(points, true)
+  for (const stretch of stretches) {
+    const side = stretch.cutAtStart ? 'after the label' : 'before the label'
+    addStretch(stretch.points, cut ? `${name} (${side})` : name, !stretch.cutAtStart, !stretch.cutAtEnd)
   }
-
-  // The piece that carries a head stays on the straight run at that end when there is one (after simplifying,
-  // a straight run is a single segment), so it lies exactly on the path; on a curved end it is a short chord.
-  const reach = (run: number) => (run >= 6 ? Math.min(HEAD_RUN, run) : Math.min(HEAD_RUN, length / 3))
-  let startCut = native(connector.startHead) ? reach(distance(first, points[1])) : 0
-  let endCut = native(connector.endHead) ? reach(distance(points[points.length - 2], last)) : 0
-  if (startCut + endCut > length * 0.8) {
-    startCut = startCut ? length / 3 : 0
-    endCut = endCut ? length / 3 : 0
-  }
-  const body = shortenPolyline(points, startCut, endCut) ?? points
-  if (startCut) addLine(first, body[0], withHeads(style(), true, false), `${name} (start)`)
-
-  const xs = body.map((p) => p.x)
-  const ys = body.map((p) => p.y)
-  const left = Math.min(...xs)
-  const top = Math.min(...ys)
-  const width = Math.max(...xs) - left
-  const height = Math.max(...ys) - top
-  if (body.length === 2 || width * m.scale < 1e-3 || height * m.scale < 1e-3) {
-    // Nothing but one straight run is left (or the path is flat, which a freeform's box cannot be).
-    addLine(body[0], body[body.length - 1], style(), name)
-  } else {
-    slide.addShape(FREEFORM, {
-      x: round(m.x(left)),
-      y: round(m.y(top)),
-      w: round(width * m.scale),
-      h: round(height * m.scale),
-      line: style(),
-      objectName: name,
-      points: body.map((p, i) => ({ x: round((p.x - left) * m.scale), y: round((p.y - top) * m.scale), ...(i === 0 ? { moveTo: true } : {}) })),
-    })
-  }
-  if (endCut) addLine(body[body.length - 1], last, withHeads(style(), false, true), `${name} (end)`)
+  if (native(connector.endHead) && stretches.every((stretch) => stretch.cutAtEnd)) addHeadAlone(points, false)
   addBars()
 }
 
@@ -196,6 +222,16 @@ export function addLoopSign(slide: Slide, connector: FlatConnector, sign: FlatSi
  * A label is a small plate lying on its line: it can grow where it is.
  */
 export const MIN_LABEL_POINTS = 6
+
+/** How large `addConnectorLabel` draws the plate of a label, in the units of the diagram: the line of the connector stops at its edge. */
+function labelPlate(label: FlatLabel, m: Mapping): { width: number; height: number } {
+  const natural = label.fontSize * m.scale * POINTS_PER_INCH
+  const grow = natural > 0 && natural < MIN_LABEL_POINTS ? MIN_LABEL_POINTS / natural : 1
+  return {
+    width: (label.width * FIXED_LINES_SPARE + 2 * (label.plate?.padX ?? 0)) * grow,
+    height: (label.height + 2 * (label.plate?.padY ?? 0)) * grow,
+  }
+}
 
 export function addConnectorLabel(slide: Slide, label: FlatLabel, m: Mapping): void {
   const padX = label.plate?.padX ?? 0

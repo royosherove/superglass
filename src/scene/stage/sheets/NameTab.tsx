@@ -4,6 +4,8 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
+import { CUT, cutAfter, keptInRow } from '../../../model/accountId'
+import { lettersOf, widestOf } from '../../../model/letters'
 import type { Color, ID } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
 import { ticksByClick, toggleTick } from '../../../ui/layers/ticks'
@@ -165,6 +167,11 @@ function whenClicked(down: PointerEvent, then: () => void): void {
  * The names of layers whose sheets lie on one plane stand as a column at one corner, each under the one before
  * (`nameColumns` of namePlate.ts).
  *
+ * A name that is too long for the room of its plate (`NamePlate.room`: a sheet with a rim of its own) is laid with
+ * the letters that the room holds and the mark of a cut, whole letters only. The room is counted out by the width
+ * of the whole name, shared among its letters as wide as each is at the most. The count changes only when the room
+ * does, and a name in hand keeps the letters it has. Everything on the tab goes by the name as it is laid.
+ *
  * Clicking it makes its layer the active one. The tab is the one part of a sheet that takes the pointer; the
  * sheets themselves do not, so the tab of a lower layer can be clicked through the sheets above it. A shape
  * in front of the tab takes the press first, as anything nearer the camera does. A connector whose line runs
@@ -185,6 +192,13 @@ function whenClicked(down: PointerEvent, then: () => void): void {
  */
 function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing, renderOrder, onWidth }: NameTabProps & { label: string; font: string | null }) {
   const { rect } = column
+  const letters = useMemo(() => [...lettersOf(label)], [label])
+  const shares = useMemo(() => letters.map(widestOf), [letters])
+  /** How many of its letters the name is laid with: all, or those that the room of its plate holds beside the mark of a cut. */
+  const [kept, setKept] = useState(letters.length)
+  const laidWhole = kept >= letters.length
+  /** How wide the letters of the whole name are: rough until the whole name has been measured. */
+  const wholeWidth = useRef(roughTabWidth(label) - PAD * 2)
   const [textWidth, setTextWidth] = useState(() => roughTabWidth(label) - PAD * 2)
   const width = Math.ceil(textWidth) + PAD * 2
   const tab = useRef<THREE.Group>(null)
@@ -257,7 +271,17 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // While its layer is dragged by it the name hangs where it hung before the drag, and so goes up and down the page with the pointer (nameInHand.ts).
     const held = nameDragged() === layerId ? hung.current : null
     const hangs = held?.column ?? column
-    const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest, hangs.rim)
+    const { head, along, left, right, up, growth, back, beyond, drop, room } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest, hangs.rim)
+    if (!held) {
+      // One thousandth of a letter's size, as the whole name was measured.
+      const unit = wholeWidth.current / shares.reduce((sum, share) => sum + share, 0)
+      const fits = keptInRow(shares, (room - PAD * 2) / unit, widestOf(CUT))
+      if (fits !== kept) {
+        setKept(fits)
+        // Until the letters are measured as they are laid now, the plate is as wide as they were counted.
+        setTextWidth(fits >= letters.length ? wholeWidth.current : shares.slice(0, fits).reduce((sum, share) => sum + share, widestOf(CUT)) * unit)
+      }
+    }
     tab.current.scale.setScalar(growth)
     // The lower edge of the last plate of the column runs beside the edge of the sheet, down the screen from it:
     // the plates of a column slide along the edge as one, and keep clear of each other so.
@@ -337,11 +361,17 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     [layerId, width],
   )
 
-  /** The name's width, from whichever drew it. */
-  const measured = useCallback((laidOut: Pick<TextMesh, 'textRenderInfo'>) => {
-    const bounds = laidOut.textRenderInfo?.blockBounds
-    if (bounds) setTextWidth((was) => (Math.abs(was - (bounds[2] - bounds[0])) > 0.5 ? bounds[2] - bounds[0] : was))
-  }, [])
+  /** The name's width as it is laid, from whichever drew it. */
+  const measured = useCallback(
+    (laidOut: Pick<TextMesh, 'textRenderInfo'>) => {
+      const bounds = laidOut.textRenderInfo?.blockBounds
+      if (!bounds) return
+      if (laidWhole) wholeWidth.current = bounds[2] - bounds[0]
+      setTextWidth((was) => (Math.abs(was - (bounds[2] - bounds[0])) > 0.5 ? bounds[2] - bounds[0] : was))
+    },
+    [laidWhole],
+  )
+  const laid = cutAfter(letters, kept)
 
   const press = (e: ThreeEvent<PointerEvent>) => {
     const down = e.nativeEvent
@@ -380,7 +410,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
         // shapes' names are: the text renderer would fetch a font for it from a public server, and where it cannot,
         // the tab would show no name again.
         <group ref={paintedName} position={[PAD, HEIGHT / 2, 0.15]}>
-          <SystemText text={label} fontSize={FONT_SIZE} bold italic={false} color={textColor} opacity={1} maxWidth={ONE_LINE} anchorX="left" anchorY="middle" pickable={false} onSync={measured} />
+          <SystemText text={laid} fontSize={FONT_SIZE} bold italic={false} color={textColor} opacity={1} maxWidth={ONE_LINE} anchorX="left" anchorY="middle" pickable={false} onSync={measured} />
         </group>
       ) : (
         <Text
@@ -395,7 +425,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
           renderOrder={renderOrder + 1}
           onSync={measured}
         >
-          {label}
+          {laid}
         </Text>
       )}
       {/* The pin of the cut, at the end of the plate: there while this layer is held or the cut is pinned at it. */}
@@ -419,13 +449,13 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
   )
 }
 
-/** The tab on the stage: all of it comes with its name, so no plate stands without one (WordsWhenRead.tsx). A painted name waits for no font. */
+/** The tab on the stage: all of it comes with its name, so no plate stands without one (WordsWhenRead.tsx). A painted name waits for no font. A new name is a new tab: nothing that was counted for the old one stays. */
 export function NameTab(props: NameTabProps) {
   const label = tabLabel(displayText(props.name))
   const font = needsSystemFont(label) ? null : labelFont(true, false)
   return (
     <WordsWhenRead font={font} asksAtOnce>
-      <Tab {...props} label={label} font={font} />
+      <Tab key={label} {...props} label={label} font={font} />
     </WordsWhenRead>
   )
 }

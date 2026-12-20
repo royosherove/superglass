@@ -32,8 +32,8 @@ export const EDGE_LABEL = {
   padY: 1.5,
   cornerRadius: 3,
   /**
-   * How solid the plate is in a flat export (SVG, PDF, PowerPoint). There the line runs on under its label, and a
-   * tenth of it shows through. The stage draws the plate solid and leaves a gap in the line.
+   * How solid the plate is in a flat export (SVG, PDF, PowerPoint): a tenth of what lies under it shows through.
+   * The line of its own connector stops at the plate there as on the stage, which draws the plate solid.
    */
   flatOpacity: 0.9,
 } as const

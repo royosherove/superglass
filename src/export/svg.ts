@@ -11,7 +11,7 @@ import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
 import { FREEHAND_ROLE, headByHand, connectorLineByHand } from './flat/freehand'
-import { piecesOf } from './flat/halfShown'
+import { lineAroundLabel, piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
 import { keyLabels } from './flat/key'
 import { fmt, polygon, toSvgPath } from './flat/path'
@@ -509,9 +509,15 @@ function keySvg(key: FlatKey, ctx: Context): string[] {
   ]
 }
 
-function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
+/**
+ * A connector: one group that holds one path for its line and one for each of its heads. The line stops at the
+ * plate of the label and goes on after it, as on the stage: the one path has a move for each stretch
+ * (`lineAroundLabel`). `labelled` is the connector whose label the line gives way to: itself, or for a piece
+ * of a connector with one end on the page the connector that it is a piece of.
+ */
+function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConnector = connector): string[] {
   // With one end on the page it is drawn as its pieces, each a connector of one strength (flat/halfShown.ts).
-  if (connector.pieces) return piecesOf(connector).flatMap((piece) => connectorSvg(piece, ctx))
+  if (connector.pieces) return piecesOf(connector).flatMap((piece) => connectorSvg(piece, ctx, connector))
   const { points, width, color } = connector
   const directions = endDirections(points)
   // Under a set that draws lines by hand an arrowhead is two strokes of the pen, and the line runs to its tip (flat/freehand.ts).
@@ -519,8 +525,15 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
   const openEnd = headByHand(connector, 'end')
   const line = shortenPolyline(points, openStart ? 0 : headSize(connector.startHead, width).inset, openEnd ? 0 : headSize(connector.endHead, width).inset)
   const dash = dashPattern(connector.dash, width)
-  // And the stretch is the pen's; a head that the pen does not draw stands where it stood.
-  const byHand = line && connectorLineByHand(connector, line)
+  // The plate of the label is the rect that `connectorLabelSvg` draws: the block as it is laid here and the room of its plate.
+  const stretches = line
+    ? lineAroundLabel(line, labelled, (label) => {
+        const block = layoutLabel(label, ctx)
+        return { width: block.width + 2 * (label.plate?.padX ?? 0), height: block.height + 2 * (label.plate?.padY ?? 0) }
+      })
+    : []
+  // And each stretch is the pen's; a head that the pen does not draw stands where it stood.
+  const byHand = stretches.map(({ points: stretch }) => connectorLineByHand(connector, stretch))
   const out: string[] = []
   out.push(
     `<g${attrs({
@@ -530,16 +543,16 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
       opacity: connector.opacity < 1 ? connector.opacity : null,
     })}>`,
   )
-  if (line) {
+  if (stretches.length > 0) {
     out.push(
       `  <path${attrs({
-        d: toSvgPath(byHand ?? polygon(line, false)),
+        d: toSvgPath(stretches.flatMap(({ points: stretch }, i) => byHand[i] ?? polygon(stretch, false))),
         fill: 'none',
         stroke: color,
         'stroke-width': width,
         'stroke-linejoin': 'round',
         // Round caps turn the near-zero dashes of a dotted line into dots, and end a solid stroke of the pen.
-        'stroke-linecap': connector.dash === 'dotted' || (byHand && connector.dash === 'solid') ? 'round' : null,
+        'stroke-linecap': connector.dash === 'dotted' || (byHand.some(Boolean) && connector.dash === 'solid') ? 'round' : null,
         'stroke-dasharray': dash ? dash.map((n) => fmt(n)).join(' ') : null,
       })}/>`,
     )

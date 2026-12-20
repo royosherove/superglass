@@ -3,8 +3,9 @@ import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
 import { mix } from '../../model/colors'
 import type { Vec3 } from '../../model/types'
+import { layoutEdge } from '../../scene/edges/layout'
 import { dashPattern, headSize, polylineLength } from './connectors'
-import { fadingFrom, piecesOf } from './halfShown'
+import { fadingFrom, lineAroundLabel, piecesOf } from './halfShown'
 import type { FlatConnector, FlatLabel } from './types'
 
 /**
@@ -232,5 +233,85 @@ describe('a connector with one end on the page, in a flat drawing', () => {
       { x: 8, y: 252, z: 0 },
     ])
     expect(fadingFrom(whole({ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }] }), 'source', short)).toBeNull()
+  })
+})
+
+describe('lineAroundLabel', () => {
+  /** A plate 40 wide and 16 tall, whatever the label. */
+  const PLATE = () => ({ width: 40, height: 16 })
+  const labelAt = (x: number, y: number): FlatLabel => ({ ...LABEL, x, y })
+  const LINE = [
+    { x: 0, y: 0 },
+    { x: 200, y: 0 },
+  ]
+  const ends = (stretches: ReturnType<typeof lineAroundLabel>) => stretches.map(({ points }) => [points[0], points[points.length - 1]])
+
+  it('stops the line where the plate of the label begins and goes on where it ends', () => {
+    const stretches = lineAroundLabel(LINE, { points: LINE, label: labelAt(100, 0) }, PLATE)
+    expect(stretches).toEqual([
+      { points: [{ x: 0, y: 0 }, { x: 80, y: 0 }], cutAtStart: false, cutAtEnd: true },
+      { points: [{ x: 120, y: 0 }, { x: 200, y: 0 }], cutAtStart: true, cutAtEnd: false },
+    ])
+  })
+
+  it('begins and ends its stretches where the stage does, for the same route and the same plate', () => {
+    for (const route of [
+      [{ x: 0, y: 12, z: 0 }, { x: 200, y: 12, z: 0 }],
+      [{ x: 0, y: 12, z: 0 }, { x: 100, y: 12, z: 0 }, { x: 100, y: 12, z: 160 }],
+    ]) {
+      const edge = routeAlong(route)
+      const middle = { x: 50, y: 12, z: 0 }
+      const onStage = layoutEdge({ ...edge, labelAt: middle }, { width: 2, dash: 'solid', arrowStart: 'none', arrowEnd: 'none' }, { sheets: [], label: { halfWidth: 20, halfHeight: 8 } })
+      const seen = onStage.segments.map((p) => ({ x: p.x, y: p.z }))
+      const plan = route.map((p) => ({ x: p.x, y: p.z }))
+      const written = lineAroundLabel(plan, { points: plan, label: labelAt(middle.x, middle.z) }, PLATE)
+      expect(ends(written)).toEqual([
+        [seen[0], seen[1]],
+        [seen[2], seen[seen.length - 1]],
+      ])
+      expect(seen[1]).toEqual({ x: 30, y: 0 })
+      expect(seen[2]).toEqual({ x: 70, y: 0 })
+    }
+  })
+
+  it('goes by the way the line runs at the label: a line up the page stops half the height of the plate either side', () => {
+    const up = [
+      { x: 0, y: 200 },
+      { x: 0, y: 0 },
+    ]
+    expect(ends(lineAroundLabel(up, { points: up, label: labelAt(0, 100) }, PLATE))).toEqual([
+      [{ x: 0, y: 200 }, { x: 0, y: 108 }],
+      [{ x: 0, y: 92 }, { x: 0, y: 0 }],
+    ])
+  })
+
+  it('cuts a stretch of the line by the label of the whole line: where the plate reaches it and nowhere else', () => {
+    const whole = { points: LINE, label: labelAt(100, 0) }
+    const before = [{ x: 10, y: 0 }, { x: 60, y: 0 }]
+    const under = [{ x: 60, y: 0 }, { x: 110, y: 0 }]
+    const after = [{ x: 110, y: 0 }, { x: 190, y: 0 }]
+    const written = (line: typeof LINE) => lineAroundLabel(line, whole, PLATE).map(({ points, cutAtStart, cutAtEnd }) => [Math.round(points[0].x), Math.round(points[points.length - 1].x), cutAtStart, cutAtEnd])
+    expect(written(before)).toEqual([[10, 60, false, false]])
+    expect(written(under)).toEqual([[60, 80, false, true]])
+    expect(written(after)).toEqual([[120, 190, true, false]])
+  })
+
+  it('leaves the line whole for a connector with no label and for the short line between two layers, whose label stands beside it', () => {
+    const uncut = [{ points: LINE, cutAtStart: false, cutAtEnd: false }]
+    expect(lineAroundLabel(LINE, { points: LINE, label: null }, PLATE)).toEqual(uncut)
+    expect(lineAroundLabel(LINE, { points: LINE, label: labelAt(200, 0), upright: true }, PLATE)).toEqual(uncut)
+  })
+
+  it('writes nothing of a line that lies wholly under the plate of its label', () => {
+    const short = [{ x: 90, y: 0 }, { x: 110, y: 0 }]
+    expect(lineAroundLabel(short, { points: short, label: labelAt(100, 0) }, PLATE)).toEqual([])
+  })
+
+  it('answers the whole line or none of it for a place that is no number and a line of two equal points, never a fault', () => {
+    const none = Number.NaN
+    expect(lineAroundLabel(LINE, { points: LINE, label: labelAt(none, none) }, PLATE)).toEqual([{ points: LINE, cutAtStart: false, cutAtEnd: false }])
+    const point = [{ x: 5, y: 5 }, { x: 5, y: 5 }]
+    expect(lineAroundLabel(point, { points: point, label: labelAt(5, 5) }, PLATE)).toEqual([])
+    expect(lineAroundLabel(LINE, { points: LINE, label: labelAt(100, 0) }, () => ({ width: none, height: none }))).toHaveLength(1)
   })
 })

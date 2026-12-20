@@ -192,7 +192,7 @@ describe('the shapes of the pack "Data platforms"', () => {
 
 describe('how a shape of the pack "Data platforms" is drawn', () => {
   /** The tiles whose mark is a drawing of our own that recalls the product’s logo, in place of the sign of the table. */
-  const RECALLS_A_LOGO: readonly string[] = ['clickhouse']
+  const RECALLS_A_LOGO: readonly string[] = ['clickhouse', 'delta-table', 'iceberg-table']
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
   const everySet = shapeThemes().map((set) => set.id)
 

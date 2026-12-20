@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { measurePath, pointAtDistance, tangentAtDistance } from '../../geometry/path'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { Vec3 } from '../../model/types'
-import { clearOfSheets, layoutEdge } from './layout'
+import { aroundLabel, clearOfSheets, layoutEdge } from './layout'
 import type { EdgeGeometryStyle } from './layout'
 import { arrowSize, dotRadius } from './look'
 
@@ -469,5 +469,51 @@ describe('a connector of which one end is shown', () => {
     expect(layout.labelShown).toBe(false)
     expect(layout.ramp).toBeNull()
     expect(layout.reach).toEqual([])
+  })
+})
+
+describe('aroundLabel', () => {
+  const PLATE = { halfWidth: 20, halfHeight: 8 }
+  const ACROSS = { x: 1, y: 0, z: 0 }
+
+  it('stops a line that runs across the page half the width of the plate before the middle of its label, and goes on as far after it', () => {
+    expect(aroundLabel(0, 200, 100, ACROSS, PLATE)).toEqual([
+      [0, 80],
+      [120, 200],
+    ])
+  })
+
+  it('stops a line that runs up the page half the height of the plate either side of the middle', () => {
+    expect(aroundLabel(0, 200, 100, { x: 0, y: 0, z: -1 }, PLATE)).toEqual([
+      [0, 92],
+      [108, 200],
+    ])
+  })
+
+  it('goes at a corner by the way the line runs at the middle of the label: the lesser of the two reaches', () => {
+    // Aslant, three across to four down: the plate ends 10 along the line (8 / 0.8) before it would end sideways (20 / 0.6).
+    expect(aroundLabel(0, 200, 100, { x: 0.6, y: 0, z: 0.8 }, PLATE)).toEqual([
+      [0, 90],
+      [110, 200],
+    ])
+  })
+
+  it('answers the whole line where no label is drawn, and where the plate does not reach the line', () => {
+    expect(aroundLabel(0, 200, 100, ACROSS, null)).toEqual([[0, 200]])
+    expect(aroundLabel(0, 200, 300, ACROSS, PLATE)).toEqual([[0, 200]])
+  })
+
+  it('keeps the gap between the two ends of the line: one stretch for a label at an end, none for a line wholly under its plate', () => {
+    expect(aroundLabel(5, 200, 10, ACROSS, PLATE)).toEqual([[30, 200]])
+    expect(aroundLabel(90, 110, 100, ACROSS, PLATE)).toEqual([])
+    expect(aroundLabel(100, 100, 100, ACROSS, null)).toEqual([])
+  })
+
+  it('answers the whole line or none of it for a number that is none, never a fault', () => {
+    const none = Number.NaN
+    expect(aroundLabel(0, 200, none, ACROSS, PLATE)).toEqual([[0, 200]])
+    expect(aroundLabel(0, 200, 100, ACROSS, { halfWidth: none, halfHeight: none })).toEqual([[0, 200]])
+    expect(aroundLabel(0, 200, 100, { x: 0, y: 0, z: 0 }, PLATE)).toEqual([])
+    expect(aroundLabel(0, none, 100, ACROSS, PLATE)).toEqual([])
   })
 })

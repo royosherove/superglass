@@ -12,6 +12,13 @@ import { TAB } from './tabSlide'
 
 const RECT = { minX: -200, minZ: -100, maxX: 400, maxZ: 300 }
 const WIDE = 80
+/** A name of forty letters, by the rough width of a tab. */
+const LONG = 300
+/** A name that every rim has room for. */
+const SHORT = 40
+/** The room of the button at the end of a plate, and the least room of a name on a rim: three letters and the mark of a cut, each as wide as the letters are tall, with the pads of the plate. Both before the plate grows. */
+const BUTTON = TAB.height * 1.25
+const LEAST = TAB.pad * 2 + TAB.fontSize * 4
 const DEG = Math.PI / 180
 const ROUND = [...Array(360).keys()]
 /** The outlines that have a rim of their own. */
@@ -46,8 +53,8 @@ const SHEETS: Sheet[] = [
 type OnScreen = [number, number]
 
 /** The plate on that sheet for a camera `side` degrees round from the south that looks down by `down` degrees. */
-const plateOn = ({ shape, rect, pixels }: Sheet, side: number, down: number): NamePlate =>
-  namePlate(viewBasis(side * DEG, (90 - down) * DEG), rect, WIDE, () => pixels, WIDE, sheetOutline(shape, rect)!)
+const plateOn = ({ shape, rect, pixels }: Sheet, side: number, down: number, wide = WIDE): NamePlate =>
+  namePlate(viewBasis(side * DEG, (90 - down) * DEG), rect, wide, () => pixels, wide, sheetOutline(shape, rect)!)
 
 /** A place of the stage as that plate's camera sees it: across the screen and up it. */
 const seenBy =
@@ -73,13 +80,16 @@ describe.each(SHEETS)('the plate of a name on $says', (sheet) => {
     }
   })
 
-  it('touches the rim with its head, or with the room of the button at its end, and is never over its sheet, as the camera sees both, from every whole degree round at four heights', () => {
+  it.each([
+    ['a name 80 wide', WIDE],
+    ['a name 300 wide, as much of it as is drawn', LONG],
+  ])('%s touches the rim with its head, or with the room of the button at its end, and is never over its sheet, as the camera sees both, from every whole degree round at four heights', (_, wide) => {
     for (const down of [90, 60, 35, 10]) {
       for (const side of ROUND) {
-        const plate = plateOn(sheet, side, down)
+        const plate = plateOn(sheet, side, down, wide)
         const onScreen = seenBy(plate)
         const outline = rim.map(({ x, z }) => onScreen(x, 0, z))
-        const corners = plateCorners(plate, 0, WIDE).map((corner) => onScreen(corner.x, corner.y, corner.z))
+        const corners = plateCorners(plate, 0, wide).map((corner) => onScreen(corner.x, corner.y, corner.z))
         const where = `${down} degrees down from ${side} degrees round`
         for (const [px, py] of corners) {
           const turns = outline.map(([ax, ay], i) => {
@@ -90,10 +100,53 @@ describe.each(SHEETS)('the plate of a name on $says', (sheet) => {
         }
         // The head is the upper edge of the plate, and the room of the button goes on from its end: some corner of
         // the rim, or the place that the plate hangs from, lies on that line.
-        const room = (TAB.height * 1.25 * plate.growth) / WIDE / plate.growth
+        const room = BUTTON / Math.min(wide, plate.room)
         const [headFrom, headTo] = [corners[2], [corners[3][0] + (corners[3][0] - corners[2][0]) * room, corners[3][1] + (corners[3][1] - corners[2][1]) * room] as OnScreen]
         const gap = Math.min(...outline.map((from, i) => Math.min(fromStretch(from, headFrom, headTo), fromStretch(headFrom, from, outline[(i + 1) % outline.length]), fromStretch(headTo, from, outline[(i + 1) % outline.length]))))
         expect(gap, where).toBeLessThan(1e-3)
+      }
+    }
+  })
+
+  it('ends a name 300 wide, with the room of its button, no further across the screen than the place where its rim stops falling, or than the far end of a side on the edge of its box that the name runs along, but for the least, from every whole degree round at four heights', () => {
+    const { rect } = sheet
+    for (const down of [90, 60, 35, 10]) {
+      for (const side of ROUND) {
+        const plate = plateOn(sheet, side, down, LONG)
+        const onScreen = seenBy(plate)
+        const outline = rim.map(({ x, z }) => onScreen(x, 0, z))
+        const lowest = Math.min(...outline.map(([, up]) => up))
+        // The edge of the box that the plate runs along, by the way it runs: south, east, north or west.
+        const onEdge = ({ x, z }: { x: number; z: number }): boolean => Math.abs(plate.along.x !== 0 ? z - (plate.along.x > 0 ? rect.maxZ : rect.minZ) : x - (plate.along.z > 0 ? rect.minX : rect.maxX)) < 1e-6
+        const stops = Math.max(
+          ...outline.filter(([, up]) => up - lowest < 1e-6).map(([across]) => across),
+          ...rim.flatMap((corner, i) => (onEdge(corner) && onEdge(rim[(i + 1) % rim.length]) ? [outline[i][0], outline[(i + 1) % rim.length][0]] : [])),
+        )
+        const [from] = onScreen(plate.head.x, 0, plate.head.z)
+        const ends = Math.max(...plateCorners(plate, 0, LONG).map((corner) => onScreen(corner.x, corner.y, corner.z)[0])) + BUTTON * plate.growth
+        expect(ends - from, `${down} degrees down from ${side} degrees round`).toBeLessThanOrEqual(Math.max(stops - from, (LEAST + BUTTON) * plate.growth) + 1e-6)
+      }
+    }
+  })
+
+  it('draws a name that has room whole and hangs it by its whole width, and says room for three letters and the mark at the least, from every whole degree round at four heights', () => {
+    for (const down of [90, 60, 35, 10]) {
+      for (const side of ROUND) {
+        const plate = plateOn(sheet, side, down, SHORT)
+        const [from, to] = plateCorners(plate, 0, SHORT)
+        const where = `${down} degrees down from ${side} degrees round`
+        expect(plate.room, where).toBeGreaterThanOrEqual(LEAST)
+        expect(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z), where).toBeCloseTo(SHORT * plate.growth, 6)
+        expect(plate.back + plate.beyond, where).toBeCloseTo(SHORT * plate.growth, 6)
+      }
+    }
+  })
+
+  it.runIf(sheet.shape === 'hexagon' || sheet.shape === 'rounded')('gives a name as much room one degree before square to a side as at square, to a tenth, at four heights', () => {
+    for (const down of [90, 60, 35, 10]) {
+      for (const square of [0, 90, 180, 270]) {
+        const [before, at] = [plateOn(sheet, square + 359, down, LONG).room, plateOn(sheet, square, down, LONG).room]
+        expect(Math.abs(before - at), `${down} degrees down, square at ${square} degrees round`).toBeLessThanOrEqual(at / 10)
       }
     }
   })
@@ -122,6 +175,17 @@ describe.each(SHEETS)('the plate of a name on $says', (sheet) => {
 
 describe('the rim that a name hangs from', () => {
   const rim = sheetOutline('circle', RECT)!
+
+  it('cuts a long name on a diamond seen square from the south at the tip nearest the reader, and no name that hangs from the box of its sheet', () => {
+    const axes = viewBasis(0, 55 * DEG)
+    const diamond = namePlate(axes, RECT, LONG, () => DRAWN, LONG, sheetOutline('diamond', RECT)!)
+    // From the middle of the south-west side to the south tip is a quarter of the width; the button keeps its room of it.
+    expect(diamond.room).toBeCloseTo((RECT.maxX - RECT.minX) / 4 - BUTTON, 6)
+    expect(diamond.beyond).toBeCloseTo(diamond.room, 6)
+    const square = namePlate(axes, RECT, LONG * 10, () => DRAWN)
+    expect(square.room).toBe(Infinity)
+    expect(square.beyond).toBe(LONG * 10)
+  })
 
   it('is that of its own sheet for a name alone on its plane, and is not said for a square sheet', () => {
     const [round, square] = nameColumns([

@@ -4,7 +4,8 @@ import { HEAD_IN_FLIGHT, shownStretch, strengthAt } from '../../geometry/shownSt
 import { mix } from '../../model/colors'
 import type { EdgeEnd } from '../../model/halfShown'
 import type { ArrowHead } from '../../model/types'
-import { dashPattern, distance, headSize, polylineLength, shortenPolyline } from './connectors'
+import { aroundLabel } from '../../scene/edges/layout'
+import { dashPattern, distance, headSize, pointAlong, polylineLength, shortenPolyline } from './connectors'
 import type { Pt } from './path'
 import type { FlatConnector, FlatLabel } from './types'
 
@@ -195,5 +196,42 @@ export function piecesOf(connector: FlatConnector): FlatConnector[] {
       startHead: kept.cutAtStart ? 'none' : piece.startHead,
       endHead: kept.cutAtEnd ? 'none' : piece.endHead,
     }
+  })
+}
+
+/** A stretch of a line as it is written around a label, and whether the line went on where it begins or ends. */
+export interface WrittenStretch {
+  points: Pt[]
+  cutAtStart: boolean
+  cutAtEnd: boolean
+}
+
+/**
+ * The stretches of `line` that a writer draws around the label of its connector, in their order. `line` is a
+ * stretch of the connector's own line, and like the pieces above it is read through the connector as it stands:
+ * the gap is laid where the middle of the label is nearest to the connector's line as it is now, and `line`
+ * keeps what lies outside it. How far the gap reaches is the stage's own measure (`aroundLabel`,
+ * src/scene/edges/layout.ts), asked with half the `width` and `height` of the plate as the writer draws it, so
+ * the line ends where that plate begins.
+ *
+ * All of `line` for a connector that says no label, for one whose label stands beside its line (`upright`), for
+ * a label whose place is no number, and where the plate does not reach this stretch. Nothing where all of it
+ * lies under the plate.
+ */
+export function lineAroundLabel(
+  line: Pt[],
+  connector: Pick<FlatConnector, 'points' | 'label' | 'upright'>,
+  plate: (label: FlatLabel) => { width: number; height: number },
+): WrittenStretch[] {
+  const { label, points } = connector
+  const middle = label && !connector.upright ? placeOn(points, label) : null
+  if (!label || !middle || !Number.isFinite(middle.gap)) return [{ points: line, cutAtStart: false, cutAtEnd: false }]
+  const length = polylineLength(line)
+  const way = pointAlong(points, middle.station).direction
+  const { width, height } = plate(label)
+  const begins = line.length > 0 ? stationOf(points, line[0]) : 0
+  return aroundLabel(0, length, middle.station - begins, { x: way.x, y: 0, z: way.y }, { halfWidth: width / 2, halfHeight: height / 2 }).flatMap(([from, to]) => {
+    const kept = shortenPolyline(line, from, length - to)
+    return kept ? [{ points: kept, cutAtStart: from > 0, cutAtEnd: to < length }] : []
   })
 }
