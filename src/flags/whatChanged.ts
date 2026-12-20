@@ -115,8 +115,8 @@ function shapeWhich(old: NodeItem, now: NodeItem, was: Version, is: Version): Wh
   if (!alike(old.size, now.size)) which.push('resized')
   if (!alike(old.style, now.style, true)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
-  // How a note's label reads follows its text where the text was kept anew: told by the text then, and by itself otherwise.
-  const told = ['label', ...(old.label !== now.label ? ['labelAs'] : []), 'layerId', 'position', 'size', 'style', 'factory', 'explainedBy']
+  // How a note's label reads, and the pictures its lines name, follow its text where the text was kept anew: told by the text then, and by themselves otherwise.
+  const told = ['label', ...(old.label !== now.label ? ['labelAs', 'pictures'] : []), 'layerId', 'position', 'size', 'style', 'factory', 'explainedBy']
   if (!alike(without(old, told), without(now, told)) || !alike(explained(old, was.explanations), explained(now, is.explanations))) which.push('other')
   return which
 }

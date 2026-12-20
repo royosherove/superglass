@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { asTheStageShows, isOwnReason, isSvgAddress, notDrawnHere, rasterOf } from '../../art/drawn'
 import type { OwnReason } from '../../art/drawn'
-import { drawnSize } from '../../art/drawnSize'
+import { drawnSize, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
 import { brokenAddress, brokenBySize } from '../../art/imageText'
 import { NAME } from '../../name.mjs'
 import { invalidate } from '../bridge'
@@ -10,7 +10,7 @@ import { notify } from '../overlay/notify'
 
 /**
  * Textures for image shapes, shared between shapes that show the same picture (copies, duplicates) and
- * freed when the last of them goes away. Pictures are data URLs stored in the document. A photo is loaded here;
+ * freed at the end of the turn in which the last of them goes away. Pictures are data URLs stored in the document. A photo is loaded here;
  * an SVG picture is asked of the one place that draws one (src/art/drawn.ts).
  */
 
@@ -24,12 +24,26 @@ export interface LoadedImage {
  * What an image shape has to show: its picture (`ready`), nothing yet (`loading`), or nothing at all, because
  * the shape holds no picture (`missing`: the browser could not keep it, or the file never had one), holds one
  * that cannot be read (`failed`), holds an SVG picture that asks a browser for more than it is handed or a
- * photo of more pixels than a page draws (`over-full`, src/art/imageText.ts: no texture is made of it), or holds
+ * photo of more pixels than its asker draws (`over-full`, src/art/imageText.ts: no texture is made of it), or holds
  * an SVG picture that the one place did not draw for a reason of its own (`too-slow`, `no-room`).
  */
 export type PictureState =
   | { status: 'ready'; image: LoadedImage }
   | { status: 'loading' | 'missing' | 'failed' | 'over-full' | OwnReason; image: null }
+
+/**
+ * Who asks the table for a picture: the most pixels of a photo that it draws (a photo of which the browser read
+ * more is `over-full` for it), and what it is called where the console says that its picture could not be read.
+ */
+export interface PictureAsker {
+  most: number
+  called: string
+}
+
+/** An image shape draws the largest picture that the app itself keeps. */
+export const AN_IMAGE_SHAPE: PictureAsker = { most: MOST_PIXELS_OF_A_SHAPE, called: 'an image shape' }
+/** A sticky note draws smaller pictures: a stage holds dozens of them at once. */
+export const A_STICKY_NOTE: PictureAsker = { most: MOST_PIXELS_OF_A_NOTE, called: 'a sticky note' }
 
 /**
  * How the load of a picture ended: with what the card shows, with a picture that cannot be read, with one that is
@@ -46,7 +60,19 @@ interface Entry {
   letGo: (() => void) | null
 }
 
-const entries = new Map<string, Entry>()
+/**
+ * The textures by who asks for them: askers of one kind share the texture of a picture, and a picture that one
+ * kind draws and another does not is an entry of each.
+ */
+const tables = new Map<PictureAsker, Map<string, Entry>>()
+
+function tableOf(asker: PictureAsker): Map<string, Entry> {
+  const known = tables.get(asker)
+  if (known) return known
+  const made = new Map<string, Entry>()
+  tables.set(asker, made)
+  return made
+}
 
 /**
  * What the card is handed for a picture that has loaded: the picture itself where it is within the size at
@@ -67,9 +93,9 @@ function aspectOf({ width, height }: { width: number; height: number }): number 
   return height > 0 ? width / height : 1
 }
 
-/** A picture that could not be read: the shape stands without it, and the console says so. */
-function unread(settle: (outcome: Outcome) => void): void {
-  console.error(`${NAME.display}: an image shape holds a picture that could not be read.`)
+/** A picture that could not be read: whoever asked stands without it, and the console says whose it is. */
+function unread(asker: PictureAsker, settle: (outcome: Outcome) => void): void {
+  console.error(`${NAME.display}: ${asker.called} holds a picture that could not be read.`)
   settle('failed')
 }
 
@@ -79,14 +105,15 @@ function notDrawnHereSaid(why: OwnReason, settle: (outcome: Outcome) => void): v
   settle(why)
 }
 
-/** The texture of a photo, as the loader of textures makes it. */
-function loadedTexture(src: string, settle: (outcome: Outcome) => void): Texture {
+/** The texture of a photo, as the loader of textures makes it, where the browser reads no more pixels of it than its asker draws. */
+function loadedTexture(src: string, asker: PictureAsker, settle: (outcome: Outcome) => void): Texture {
   return new TextureLoader().load(
     src,
     (texture: Texture) => {
       const picture = texture.image as HTMLImageElement
-      // The browser has read the photo's size and decoded none of it yet: one of too many pixels is let go here, before anything draws it.
-      if (brokenBySize(src, picture)) {
+      // The browser has read the photo's size and decoded none of it yet: one of too many pixels is let go here, before
+      // anything draws it. Its first bytes may have said fewer: what the browser read is what would be drawn.
+      if (brokenBySize(src, picture, asker.most)) {
         texture.image = null
         settle('over-full')
         return
@@ -97,7 +124,7 @@ function loadedTexture(src: string, settle: (outcome: Outcome) => void): Texture
       settle({ texture, aspect: aspectOf(picture) })
     },
     undefined,
-    () => unread(settle),
+    () => unread(asker, settle),
   )
 }
 
@@ -105,12 +132,12 @@ function loadedTexture(src: string, settle: (outcome: Outcome) => void): Texture
  * The texture of an SVG picture: made at once, and handed the canvas on which the one place drew the picture. An
  * ask that was let go settles nothing.
  */
-function drawnTexture(src: string, settle: (outcome: Outcome) => void, signal: AbortSignal): Texture {
+function drawnTexture(src: string, asker: PictureAsker, settle: (outcome: Outcome) => void, signal: AbortSignal): Texture {
   const texture = new Texture()
   void rasterOf(src, asTheStageShows, signal).then((drawn) => {
     if (signal.aborted) return
     if (!drawn.ok) {
-      if (drawn.why === 'unreadable') unread(settle)
+      if (drawn.why === 'unreadable') unread(asker, settle)
       else if (isOwnReason(drawn.why)) notDrawnHereSaid(drawn.why, settle)
       else settle('over-full')
       return
@@ -123,7 +150,8 @@ function drawnTexture(src: string, settle: (outcome: Outcome) => void, signal: A
   return texture
 }
 
-function acquire(src: string, onLoad: (outcome: Outcome) => void): () => void {
+function acquire(src: string, asker: PictureAsker, onLoad: (outcome: Outcome) => void): () => void {
+  const entries = tableOf(asker)
   let entry = entries.get(src)
   if (!entry) {
     const created: Entry = { texture: null as unknown as Texture, outcome: null, users: 0, waiting: new Set(), letGo: null }
@@ -137,9 +165,9 @@ function acquire(src: string, onLoad: (outcome: Outcome) => void): () => void {
     if (isSvgAddress(src)) {
       const ask = new AbortController()
       created.letGo = () => ask.abort()
-      created.texture = drawnTexture(src, settle, ask.signal)
+      created.texture = drawnTexture(src, asker, settle, ask.signal)
     } else {
-      created.texture = loadedTexture(src, settle)
+      created.texture = loadedTexture(src, asker, settle)
     }
     // Pictures are authored in sRGB. Sharp when seen at a slant, which is how the 3D view sees them.
     created.texture.colorSpace = SRGBColorSpace
@@ -154,23 +182,27 @@ function acquire(src: string, onLoad: (outcome: Outcome) => void): () => void {
   return () => {
     held.waiting.delete(onLoad)
     held.users--
-    if (held.users <= 0) {
+    if (held.users > 0) return
+    // Given back at the end of the turn, where nobody asked for it again by then: an asker that is drawn anew in
+    // the same turn keeps the texture, and the browser is not handed the picture a second time.
+    queueMicrotask(() => {
+      if (held.users > 0 || entries.get(src) !== held) return
       held.letGo?.()
       held.texture.dispose()
       entries.delete(src)
-    }
+    })
   }
 }
 
-/** The picture of an image shape and how it stands: ready, still loading, missing or unreadable. */
-export function usePicture(src: string | undefined): PictureState {
+/** The picture that `asker` holds at this address and how it stands: ready, still loading, missing or unreadable. */
+export function usePicture(src: string | undefined, asker: PictureAsker): PictureState {
   const [settled, setSettled] = useState<{ src: string; outcome: Outcome } | null>(null)
   // Asked once an address, however often the shape is drawn again: an address is megabytes long.
   const overFull = useMemo(() => src !== undefined && brokenAddress(src) !== null, [src])
   useEffect(() => {
     if (!src || overFull) return
-    return acquire(src, (outcome) => setSettled({ src, outcome }))
-  }, [src, overFull])
+    return acquire(src, asker, (outcome) => setSettled({ src, outcome }))
+  }, [src, overFull, asker])
   if (!src) return { status: 'missing', image: null }
   if (overFull) return { status: 'over-full', image: null }
   if (!settled || settled.src !== src) return { status: 'loading', image: null }

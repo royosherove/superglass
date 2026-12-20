@@ -385,6 +385,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             in3d={in3d}
             billboard={billboardLabels}
             asDocument={readsAsMarkdown(node)}
+            pictures={node.pictures}
             opacity={dim}
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}

@@ -594,10 +594,11 @@ function brokenPhoto(address: string): ImageBound | null {
 /**
  * The bound that a picture breaks by the size that a browser read out of it: asked once the picture has loaded
  * and before anything draws it, since a browser reads kinds of photo whose bytes are not read here. A picture
- * that is drawn from outlines costs what it is drawn at, so an SVG picture is asked nothing.
+ * that is drawn from outlines costs what it is drawn at, so an SVG picture is asked nothing. `most`: the pixels
+ * that the asker draws, where they are fewer than a page draws.
  */
-export function brokenBySize(address: string, size: { width: number; height: number }): ImageBound | null {
-  return svgBody(address) === null && tooManyPixels(size) ? 'too-many-pixels' : null
+export function brokenBySize(address: string, size: { width: number; height: number }, most?: number): ImageBound | null {
+  return svgBody(address) === null && tooManyPixels(size, most) ? 'too-many-pixels' : null
 }
 
 /**

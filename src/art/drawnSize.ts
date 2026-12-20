@@ -25,7 +25,13 @@ export function drawnSize(width: number, height: number): { width: number; heigh
 /** The most pixels of a photo that is drawn: a browser holds four bytes for each while it draws, however small the file is. */
 export const MOST_PIXELS = 120_000_000
 
-/** True for the size of a photo of more pixels than are drawn, and for one whose pixels cannot be counted. */
-export function tooManyPixels({ width, height }: { width: number; height: number }): boolean {
-  return !(width * height <= MOST_PIXELS)
+/** The most pixels of the picture of an image shape that is drawn: a square of the longest side, which holds the largest picture that the app itself keeps. */
+export const MOST_PIXELS_OF_A_SHAPE = MOST_SIDE * MOST_SIDE
+
+/** The most pixels of a picture of a sticky note that is drawn: 2,048 by 2,048. A stage draws dozens of them at once, a texture each. */
+export const MOST_PIXELS_OF_A_NOTE = 4_194_304
+
+/** True for the size of a photo of more than `most` pixels, and for one whose pixels cannot be counted. */
+export function tooManyPixels({ width, height }: { width: number; height: number }, most = MOST_PIXELS): boolean {
+  return !(width * height <= most)
 }

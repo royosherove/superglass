@@ -10,7 +10,7 @@ import type { Color, Size3 } from '../../model/types'
 import { invalidate } from '../bridge'
 import { labelFont } from '../fonts'
 import { noRaycast } from './constants'
-import { usePicture } from './imageTextures'
+import { AN_IMAGE_SHAPE, usePicture } from './imageTextures'
 import { displayText, needsSystemFont } from './labelText'
 import { paintOpacity, usePresencePaint } from './presence'
 import { SystemText } from './systemText'
@@ -200,7 +200,7 @@ function MissingPicture({ size, fill, opacity, status, says }: { size: Size3; fi
  * A shape whose picture is missing, cannot be read or is not handed to the browser says so on its slab.
  */
 export const NodePicture = memo(function NodePicture({ src, says, size, fill, opacity }: NodePictureProps) {
-  const picture = usePicture(src)
+  const picture = usePicture(src, AN_IMAGE_SHAPE)
   const material = useRef<MeshStandardMaterial>(null)
   // JPEGs cannot be transparent; anything else might be, and is blended over the slab.
   const mayHaveGaps = !src?.startsWith('data:image/jpeg')

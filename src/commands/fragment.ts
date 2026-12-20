@@ -22,7 +22,8 @@ import { HEADS_SAID } from '../model/headsSaid'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
-import { isStickyNote } from '../model/noteDoc'
+import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
+import { readNotePictures } from '../model/noteDocPictures'
 import { connectorIn, shapeIn } from '../model/neighbours'
 import { diagramIn, ownEntry } from '../model/ownEntry'
 import { drawnInHand, readCopiedMarks } from '../model/phases'
@@ -401,6 +402,9 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   if (state !== undefined) node.state = state
   // How a sticky note's label reads travels with the note, read as a file's is: the one value, on a sticky note alone.
   if (raw.labelAs === 'markdown' && isStickyNote(node)) node.labelAs = 'markdown'
+  // And so do the pictures that lines of such a note name, read as a file's list is.
+  const pictures = readsAsMarkdown(node) && Array.isArray(raw.pictures) ? readNotePictures(raw.pictures).pictures : []
+  if (pictures.length > 0) node.pictures = pictures
   // So does the account id of an account zone.
   const accountId = readAccountId(raw.accountId)
   if (accountId !== undefined) node.accountId = accountId

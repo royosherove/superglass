@@ -11,7 +11,9 @@ import { autosaved, autosaveMeta, edit, fillStorage, leavePage, openDocument, re
 /*
  * The browser's copy of a drawing whose EXPLANATIONS hold pictures (the second home of a picture, beside a shape
  * of kind image): what does not fit is left out of the copy, the largest first, each block staying in its place;
- * what was left out is kept where there is room and given back after a reload.
+ * what was left out is kept where there is room and given back after a reload. And, at the foot, of a drawing
+ * whose STICKY NOTES hold pictures (the third home): each picture of a note is left out and given back in its
+ * own place of the note's list.
  */
 
 vi.mock('../samples', async () => (await import('./testing/app')).fakeSamplesModule())
@@ -275,5 +277,70 @@ describe('the places of a drawing where a picture lives', () => {
     expect(doc.explanations.x_1.blocks).toEqual([{ block: 'picture', alt: 'Gone', src: pictureOfSize(100, 'A') }])
     block.clear()
     expect(doc.explanations.x_1.blocks).toEqual([{ block: 'picture', alt: 'Gone' }])
+  })
+})
+
+describe('the browser’s copy of a drawing whose sticky notes hold pictures', () => {
+  /** A sticky note that reads as Markdown on the stage, with these pictures, each named by a line unless `named` says which. */
+  function noteWith(pictures: string[], named: number[] = pictures.map((_, n) => n + 1)): string {
+    const id = edit('Gate')
+    useDoc.getState().apply((d) => {
+      Object.assign(d.nodes[id], { kind: 'note', labelAs: 'markdown', pictures, label: ['# Gate', ...named.map((n) => `![view ${n}](picture ${n})`)].join('\n\n') })
+      delete d.nodes[id].concept
+    })
+    return id
+  }
+  const fourOf = (characters: number): string[] => [0, 1, 2, 3].map((n) => pictureOfSize(characters + n * 100, String.fromCharCode(66 + n)))
+  /** Which pictures a note's list holds, in a few characters each. */
+  const listed = (id: string, doc = openDocument()): string[] => doc.nodes[id].pictures!.map((src) => (src === '' ? 'gone' : `${src.at(-1)} of ${src.length}`))
+  const WHOLE = ['B of 1490000', 'C of 1490100', 'D of 1490200', 'E of 1490300']
+  const WITHOUT_THE_LARGEST = [...WHOLE.slice(0, 3), 'gone']
+
+  it('four pictures of a megabyte and a half on one note: the largest are left out of the copy, each place kept, and after a reload all four are back whole', async () => {
+    standInDatabase()
+    initPersistence()
+    const made = fourOf(1_490_000)
+    const id = noteWith(made)
+    fillStorage((_key, value) => value.length > ROOM)
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    await aMoment()
+
+    // Six megabytes do not fit in five: one is left out, the largest, and its place in the list stays.
+    expect(listed(id, autosaved()!)).toEqual(WITHOUT_THE_LARGEST)
+    expect(autosaveMeta()).toEqual({ dirty: true, withoutPictures: true })
+    expect(listed(id)).toEqual(WHOLE)
+    expect(toasts.all).toEqual([])
+
+    reload()
+    expect(listed(id)).toEqual(WITHOUT_THE_LARGEST)
+    await aMoment()
+    expect(openDocument().nodes[id].pictures).toEqual(made)
+    expect(toasts.all).toEqual([])
+    expect(useDoc.getState().past).toEqual([])
+  })
+
+  it('a note whose picture is gone while a line still names it misses that picture; one that no line names misses none', () => {
+    const doc = createDocument()
+    const note = (id: string, label: string) => ({ ...createNode({ id, kind: 'note', layerId: doc.layers[0].id, label }), labelAs: 'markdown' as const, pictures: [pictureOfSize(100, 'A'), ''] })
+    doc.nodes.n_named = note('n_named', '![one](picture 1)\n\n![two](picture 2)')
+    doc.nodes.n_taken = note('n_taken', '![one](picture 1)')
+    doc.nodes.n_plain = { ...createNode({ id: 'n_plain', kind: 'note', layerId: doc.layers[0].id, label: 'Plain' }), pictures: [pictureOfSize(100, 'A')] }
+    const homes = [...pictureHomes(doc)]
+    expect(homes.map((home) => [home.key, home.empty])).toEqual([
+      ['\nn_named\n1', false],
+      ['\nn_named\n2', true],
+      ['\nn_taken\n1', false],
+    ])
+  })
+
+  it('take what a file may hold in that place, and nothing else, and leave a picture that is taken out in its place', () => {
+    const doc = createDocument()
+    doc.nodes.n_note = { ...createNode({ id: 'n_note', kind: 'note', layerId: doc.layers[0].id, label: '![one](picture 1)\n\n![two](picture 2)' }), labelAs: 'markdown', pictures: ['', pictureOfSize(120, 'B')] }
+    const [first, second] = [...pictureHomes(doc)]
+    for (const refused of ['data:image/svg+xml;base64,PHN2Zy8+', 'https://tracker.example/pixel.png', 7, pictureOfSize(1_500_001, 'A')]) expect(first.accepts(refused)).toBe(false)
+    expect(first.accepts(pictureOfSize(100, 'A'))).toBe(true)
+    first.put(pictureOfSize(100, 'A'))
+    second.clear()
+    expect(doc.nodes.n_note.pictures).toEqual([pictureOfSize(100, 'A'), ''])
   })
 })

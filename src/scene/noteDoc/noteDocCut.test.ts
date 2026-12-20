@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bundledAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, layoutText } from '../nodes/textFit'
-import { cutPage, DOTS, TAG_LINES, tagWords } from './noteDocCut'
+import { cutPage, DOTS, PICTURE_HIGH, pictureRoom, TAG_LINES, tagWords } from './noteDocCut'
 import type { LaidRow } from './noteDocCut'
 import { HEADING_SCALES } from '../../model/noteDoc'
 import { BLOCK_GAP } from './noteDocRows'
-import type { NoteDocRow } from './noteDocRows'
+import type { NoteDocRow, NotePicture } from './noteDocRows'
 
 /** How many letters the layout was asked to walk. */
 const layout = vi.hoisted(() => ({ letters: 0 }))
@@ -269,5 +269,75 @@ describe('the first line on a tag', () => {
   it('is carried whole where the system fonts paint it: nobody knows its lines', () => {
     const painted = `${ARROW} ${many(60)}`
     expect(tag(painted)).toBe(painted)
+  })
+})
+
+/** A picture of so many pixels; only its measure sets its room. */
+const pictureOf = (width: number, height: number): NotePicture => ({ src: 'data:image/png;base64,iVBORw0KGgo', measure: { width, height } })
+const picture = (width: number, height: number): NoteDocRow => ({ text: '(picture)', scale: 1, bold: false, picture: pictureOf(width, height) })
+
+describe('the room of a picture on a page', () => {
+  const MOST = PICTURE_HIGH * STYLE.fontSize
+
+  it('is its own measure where that is within the page, a unit a pixel', () => {
+    expect(pictureRoom(pictureOf(40, 30), STYLE.fontSize, WIDTH)).toEqual({ width: 40, height: 30 })
+  })
+
+  it('is never wider than the page, in the proportion of the picture', () => {
+    expect(pictureRoom(pictureOf(400, 300), STYLE.fontSize, WIDTH)).toEqual({ width: WIDTH, height: 75 })
+    expect(pictureRoom(pictureOf(4_000, 10), STYLE.fontSize, WIDTH)).toEqual({ width: WIDTH, height: 0.25 })
+  })
+
+  it('is never higher than twelve sizes of the text of the note, in the proportion of the picture', () => {
+    expect(pictureRoom(pictureOf(100, 1_000), STYLE.fontSize, WIDTH)).toEqual({ width: MOST / 10, height: MOST })
+  })
+
+  it.each([
+    ['says no measure', null],
+    ['says a measure of nothing', { width: 0, height: 0 }],
+    ['says a measure that is no number', { width: Number.NaN, height: 30 }],
+  ])('is as wide as the page and four to three where the picture %s', (_, measure) => {
+    expect(pictureRoom({ src: '', measure }, STYLE.fontSize, WIDTH)).toEqual({ width: WIDTH, height: 75 })
+  })
+})
+
+describe('a picture in a page', () => {
+  it('has its room whole between the rows, whatever a drawn text said of its place', () => {
+    expect(page([text('one'), picture(40, 30), text('two')], 200, [undefined, 999])).toEqual([
+      { row: text('one'), top: 0, whole: 0 },
+      { row: picture(40, 30), top: LINE + GAP, whole: 1 },
+      { row: text('two'), top: LINE + GAP + 30 + GAP, whole: 2 },
+    ])
+  })
+
+  it('is never laid in part: where it does not fit whole it is left out, the dots stand where it would begin, and nothing after it is laid', () => {
+    expect(page([text('one'), picture(40, 30), text('two')], LINE + GAP + 29)).toEqual([
+      { row: text('one'), top: 0, whole: 0 },
+      { row: text(DOTS), top: LINE + GAP },
+    ])
+  })
+
+  it('ends the row before it with the dots where they have no line of their own', () => {
+    expect(texts(page([text(many(6)), picture(40, 30)], heightOf(text(many(6))) + GAP + LINE / 2))).toEqual([expect.stringMatching(new RegExp(`^word0.*${DOTS}$`))])
+  })
+
+  it('gives its place to the dots where it is the last that fits and nothing fits under it', () => {
+    expect(page([picture(40, 30), text(many(60))], 30 + GAP + LINE / 2)).toEqual([{ row: text(DOTS), top: 0 }])
+  })
+
+  it('lays four where four fit and cuts before the one that does not', () => {
+    const four = [picture(40, 30), picture(40, 30), picture(40, 30), picture(40, 30)]
+    expect(page(four, 4 * 30 + 3 * GAP).map((one) => one.top)).toEqual([0, 30 + GAP, 2 * (30 + GAP), 3 * (30 + GAP)])
+    expect(page(four, 4 * 30 + 3 * GAP - 1)).toEqual([
+      { row: four[0], top: 0, whole: 0 },
+      { row: four[1], top: 30 + GAP, whole: 1 },
+      { row: four[2], top: 2 * (30 + GAP), whole: 2 },
+      { row: text(DOTS), top: 3 * (30 + GAP) },
+    ])
+  })
+
+  it('costs the layout nothing: no letter is walked for a picture', () => {
+    page([picture(40, 30), picture(40, 30)], 200)
+    expect(layout.letters).toBe(0)
   })
 })

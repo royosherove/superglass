@@ -21,7 +21,9 @@ import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { markNotMeantToRun } from '../model/notMeantToRun'
-import { isStickyNote } from '../model/noteDoc'
+import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
+import { picturesNotNamed } from '../model/noteDocBlocks'
+import { picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
@@ -519,6 +521,10 @@ export interface UpdateShapeOp extends Targeted {
   /** One shape, or `shapes`: a list of them, or `"all"` for every shape of the diagram (to restyle them together). */
   shape?: ShapeRef
   shapes?: ShapeRef[] | 'all'
+  /**
+   * On a sticky note with pictures, which a person lays there, it keeps a line of its own for each picture that
+   * reads `![what it shows](picture 1)`: no operation writes `pictures`, and none takes a picture off a note.
+   */
   label?: string
   /**
    * On a sticky note alone (`kind` "note" and no concept): `"markdown"` makes its label a small document, read as
@@ -1886,6 +1892,32 @@ function layLabelAs(c: Context, node: NodeItem, said: LabelAsSaid, isNot: string
   node.labelAs = said
 }
 
+/** Why no operation takes a picture off a sticky note: the end of each sentence that refuses one. */
+const PICTURES_STAY = 'an operation cannot take a picture off a note or lay one on it'
+/**
+ * And "pictures", the list of a sticky note's pictures, is no field of any operation, whatever is written under
+ * it: a person lays a picture on a note, and what an operation may write of a note is its words and its marks.
+ */
+const PICTURES_ARE_A_PERSONS = `A person adds the pictures of a sticky note in the app, and ${PICTURES_STAY}: leave "pictures" out.`
+
+/**
+ * A label that an operation wrote on a sticky note still names every picture that the note has: an operation
+ * that meant a rename must not cost a person their pictures.
+ */
+function keepPicturesNamed(c: Context, node: NodeItem): void {
+  const missed = picturesNotNamed(node.label, node.pictures ?? [])
+  if (missed.length === 0) return
+  const which = missed.length === 1 ? `picture ${missed[0]}` : `pictures ${missed.join(', ')}`
+  c.fail(`"label" names no line for ${which} of the sticky note ${show(node.id)}, and ${PICTURES_STAY}: keep for each a line of its own that reads ![what it shows](picture ${missed[0]}).`)
+}
+
+/** A sticky note that has pictures stays one that reads as Markdown, which alone keeps them, through whatever an operation changed of it. */
+function keepPicturesAtHome(c: Context, node: NodeItem): void {
+  const there = picturesThere(node.pictures)
+  if (there === 0 || readsAsMarkdown(node)) return
+  c.fail(`the sticky note ${show(node.id)} has ${there === 1 ? '1 picture' : `${there} pictures`}, which only a sticky note that reads as Markdown keeps, and ${PICTURES_STAY}: leave "kind", "concept" and "labelAs" as they are.`)
+}
+
 function nameShape(node: NodeItem): string {
   return node.label.trim() ? `${quoted(node.label)} (${node.id})` : `${node.id} (a ${node.kind} with no label)`
 }
@@ -3008,8 +3040,8 @@ const EXPLANATION_IS_A_FIELD = 'On a shape or a connector, the words its card sh
  * which is one where it is taken. Not "text", "caption", "title" or "about": those mean other things.
  */
 const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'description', 'desc', 'comment', 'comments', 'tooltip', 'note', 'notes', 'summary', 'details', 'info', 'annotation', 'remark', 'remarks', 'documentation']
-/** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. */
-const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE }
+/** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. Nor is "pictures". */
+const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_ARE_A_PERSONS }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
 const SCENARIO_ROADS: Roads = {
   ...ROADS,
@@ -3879,6 +3911,8 @@ const updateShape: Handler = (c, f, scope) => {
     change?.(node)
     // After the change: a shape that becomes a sticky note in this operation may take the word with it.
     layLabelAs(c, node, labelAs, `${nameShape(node)} is not: leave "labelAs" out, or name sticky notes alone`)
+    if (change || labelAs !== undefined) keepPicturesAtHome(c, node)
+    if (label !== undefined) keepPicturesNamed(c, node)
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
     if (parts !== undefined || sized) standOnBase(node)
@@ -3966,6 +4000,7 @@ const updateWhere: Handler = (c, f, scope) => {
       for (const node of matched()) {
         if (change) {
           change(node)
+          keepPicturesAtHome(c, node)
           sayColumns(c, node)
         }
         ids.push(node.id)

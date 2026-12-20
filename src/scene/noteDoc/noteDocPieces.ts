@@ -6,6 +6,8 @@ import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, LINE_HEIGHT } from '../nodes/textFit'
 import type { PageStyle } from './noteDocCut'
 import type { NoteDocRow } from './noteDocRows'
+import { nearestFirst, sharesOf, standsAlike } from './noteDocShares'
+import type { PageClaim, Shares } from './noteDocShares'
 
 /*
  * Strong, slanted and code words inside a line of a note's document: the row as pieces, each a text of one
@@ -180,13 +182,9 @@ export function inPieces(counts: readonly number[], most: number): boolean[] {
 }
 
 /** What a page asks of the stage's count of pieces. */
-export interface PieceClaim {
+export interface PieceClaim extends PageClaim {
   /** How many pieces each of its rows has, down the page. */
   counts: readonly number[]
-  /** The note is in the person's hand: it comes before every other. */
-  inHand: boolean
-  /** How far the page is from the reader: a nearer page comes before a farther one. */
-  far: number
 }
 
 const piecesMade = (counts: readonly number[], most: number): number => inPieces(counts, most).reduce((sum, made, at) => (made ? sum + counts[at] : sum), 0)
@@ -195,7 +193,7 @@ const piecesMade = (counts: readonly number[], most: number): number => inPieces
 export function sharedPieces<Page>(claims: Iterable<readonly [Page, PieceClaim]>): Map<Page, number> {
   const shares = new Map<Page, number>()
   let left = PIECES_ON_STAGE
-  for (const [page, claim] of [...claims].sort(([, a], [, b]) => Number(b.inHand) - Number(a.inHand) || a.far - b.far)) {
+  for (const [page, claim] of nearestFirst(claims)) {
     const made = piecesMade(claim.counts, Math.min(PIECES_A_NOTE, left))
     shares.set(page, made)
     left -= made
@@ -203,45 +201,11 @@ export function sharedPieces<Page>(claims: Iterable<readonly [Page, PieceClaim]>
   return shares
 }
 
-const sameClaim = (a: PieceClaim | undefined, b: PieceClaim | null): boolean =>
-  a === undefined || b === null ? a === undefined && b === null : a.inHand === b.inHand && a.far === b.far && a.counts.length === b.counts.length && a.counts.every((count, at) => count === b.counts[at])
+const sameClaim = (a: PieceClaim, b: PieceClaim): boolean => standsAlike(a, b) && a.counts.length === b.counts.length && a.counts.every((count, at) => count === b.counts[at])
 
-/** The stage's count of pieces: the pages say what they ask as they are drawn, and each is told its share. */
-export interface PieceShares<Page> {
-  /**
-   * What `page` asks now, or null where it asks for nothing: said once a frame. True where that differs from what
-   * it asked before. The shares are made anew when a page asks a second time, of what was asked until then: once
-   * a frame, of the frame before.
-   */
-  claim: (page: Page, claim: PieceClaim | null) => boolean
-  /** `page` is gone or has other rows: it asks for nothing until it says what it asks again. */
-  release: (page: Page) => void
-  /** How many texts the pieces of `page` may make. */
-  shareOf: (page: Page) => number
-}
+/** The stage's count of pieces: the share of a page is how many texts its pieces may make. */
+export type PieceShares<Page> = Shares<Page, PieceClaim>
 
 export function pieceShares<Page>(): PieceShares<Page> {
-  const claims = new Map<Page, PieceClaim>()
-  const asked = new Set<Page>()
-  let shares = new Map<Page, number>()
-  let stale = false
-  return {
-    claim(page, claim) {
-      if (asked.has(page)) {
-        asked.clear()
-        if (stale) shares = sharedPieces(claims)
-        stale = false
-      }
-      asked.add(page)
-      if (sameClaim(claims.get(page), claim)) return false
-      if (claim) claims.set(page, claim)
-      else claims.delete(page)
-      stale = true
-      return true
-    },
-    release(page) {
-      stale ||= claims.delete(page)
-    },
-    shareOf: (page) => shares.get(page) ?? 0,
-  }
+  return sharesOf(sharedPieces, sameClaim)
 }

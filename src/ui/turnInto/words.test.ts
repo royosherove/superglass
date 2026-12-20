@@ -16,22 +16,26 @@ describe('the message after "Change shape…"', () => {
 
   it('says in one clause what a shape does not keep of its old kind, with the key of a Mac and of the others', () => {
     const undo = (['mac', 'other'] as const).map((platform) => formatChord('Mod+Z', platform))
-    expect(undo.map((key) => changedToast(['Ledger'], 'Box', key, { how: 'everyPhase' }, { accountIds: ['123456789012'], documents: 0 }))).toEqual([
+    expect(undo.map((key) => changedToast(['Ledger'], 'Box', key, { how: 'everyPhase' }, { accountIds: ['123456789012'], documents: 0, pictures: 0 }))).toEqual([
       'Ledger changed to Box. The account id 123456789012 is not kept: only an account zone has one. ⌘Z turns it back.',
       'Ledger changed to Box. The account id 123456789012 is not kept: only an account zone has one. Ctrl+Z turns it back.',
     ])
-    expect(changedToast(['Ledger'], 'Box', undefined, undefined, { accountIds: [''], documents: 0 })).toBe('Ledger changed to Box. The account id is not kept: only an account zone has one. Undo turns it back.')
-    expect(changedToast(['A', 'B', 'C'], 'Box', 'Ctrl+Z', undefined, { accountIds: ['1', '2'], documents: 0 })).toBe('3 shapes changed to Box. 2 account ids are not kept: only an account zone has one. Ctrl+Z turns them back.')
-    expect(changedToast(['Memo'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 1 })).toBe('Memo changed to Box. Its words are plain text now: only a sticky note is a document. Ctrl+Z turns it back.')
-    expect(changedToast(['A', 'B'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 2 })).toBe('2 shapes changed to Box. 2 notes are plain text now: only a sticky note is a document. Ctrl+Z turns them back.')
-    expect(changedToast(['A', 'B', 'C'], 'Box', 'Ctrl+Z', undefined, { accountIds: ['1'], documents: 2 })).toBe('3 shapes changed to Box. Not kept: 1 account id, and 2 notes as documents. Ctrl+Z turns them back.')
+    expect(changedToast(['Ledger'], 'Box', undefined, undefined, { accountIds: [''], documents: 0, pictures: 0 })).toBe('Ledger changed to Box. The account id is not kept: only an account zone has one. Undo turns it back.')
+    expect(changedToast(['A', 'B', 'C'], 'Box', 'Ctrl+Z', undefined, { accountIds: ['1', '2'], documents: 0, pictures: 0 })).toBe('3 shapes changed to Box. 2 account ids are not kept: only an account zone has one. Ctrl+Z turns them back.')
+    expect(changedToast(['Memo'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 1, pictures: 0 })).toBe('Memo changed to Box. Its words are plain text now: only a sticky note is a document. Ctrl+Z turns it back.')
+    expect(changedToast(['A', 'B'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 2, pictures: 0 })).toBe('2 shapes changed to Box. 2 notes are plain text now: only a sticky note is a document. Ctrl+Z turns them back.')
+    expect(changedToast(['A', 'B', 'C'], 'Box', 'Ctrl+Z', undefined, { accountIds: ['1'], documents: 2, pictures: 0 })).toBe('3 shapes changed to Box. Not kept: 1 account id, and 2 notes as documents. Ctrl+Z turns them back.')
+    expect(changedToast(['Memo'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 1, pictures: 1 })).toBe('Memo changed to Box. Its words are plain text now, and its picture is gone. Ctrl+Z turns it back.')
+    expect(changedToast(['Memo'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 1, pictures: 4 })).toBe('Memo changed to Box. Its words are plain text now, and its 4 pictures are gone. Ctrl+Z turns it back.')
+    expect(changedToast(['A', 'B'], 'Box', 'Ctrl+Z', undefined, { accountIds: [], documents: 2, pictures: 5 })).toBe('2 shapes changed to Box. 2 notes are plain text now, and their 5 pictures are gone. Ctrl+Z turns them back.')
+    expect(changedToast(['A', 'B', 'C'], 'Box', 'Ctrl+Z', undefined, { accountIds: ['1'], documents: 2, pictures: 3 })).toBe('3 shapes changed to Box. Not kept: 1 account id, and 2 notes as documents with 3 pictures. Ctrl+Z turns them back.')
   })
 
   it('says it in 120 letters at the most, whatever the name, the sort and the id', () => {
-    const said = changedToast([LONG], LONG, 'Ctrl+Shift+Z', undefined, { accountIds: ['4'.repeat(40)], documents: 0 })
+    const said = changedToast([LONG], LONG, 'Ctrl+Shift+Z', undefined, { accountIds: ['4'.repeat(40)], documents: 0, pictures: 0 })
     expect(said.length).toBeLessThanOrEqual(120)
     expect(said).toMatch(/ changed to .+\. The account id 4+… is not kept: only an account zone has one\. Ctrl\+Shift\+Z turns it back\.$/)
-    const still = changedToast([LONG], LONG, 'Ctrl+Z', { how: 'everyPhase', still: { phase: FORTY, sort: LONG } }, { accountIds: ['4'.repeat(40)], documents: 0 })
+    const still = changedToast([LONG], LONG, 'Ctrl+Z', { how: 'everyPhase', still: { phase: FORTY, sort: LONG } }, { accountIds: ['4'.repeat(40)], documents: 0, pictures: 0 })
     expect(still).toContain(' is not kept: only an account zone has one. ')
   })
 

@@ -4,7 +4,7 @@ import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, layoutText } from '../nodes/textFit'
 import type { TextBlock } from '../nodes/textFit'
 import { BLOCK_GAP } from './noteDocRows'
-import type { NoteDocRow } from './noteDocRows'
+import type { NoteDocRow, NotePicture } from './noteDocRows'
 
 /*
  * A document that is longer than its note is cut: the rows that fit, then three dots. The note keeps its size,
@@ -14,13 +14,18 @@ import type { NoteDocRow } from './noteDocRows'
  *
  * Where the label font draws a row, the layout knows its lines and the row is cut at a whole line. A row that
  * the system's fonts paint is as high and as wide as those fonts make it, which only the painting knows: it is
- * kept whole or left out whole, with its words as they are.
+ * kept whole or left out whole, with its words as they are. A picture is never drawn in part: it has its room
+ * whole or is left out, and the dots stand where it would have begun.
  */
 
 /** What stands for the words that are left out: the one character of an ellipsis, which the label font draws. */
 export const DOTS = String.fromCodePoint(0x2026)
 /** A tag is a title: it carries this many lines of a first line at the most. */
 export const TAG_LINES = 2
+/** How high a picture is at the most, in sizes of the note's text: what the look of a note gives one. */
+export const PICTURE_HIGH = 12
+/** The proportion of the room of a picture whose first bytes say no measure: four across to three down. */
+const UNMEASURED = 4 / 3
 /** What a sum of heights may be over its room and still fit. */
 const SLACK = 1e-6
 /** How long the first beginning of a text is that the layout is asked of. */
@@ -48,6 +53,20 @@ export interface LaidRow {
 }
 
 const DOTS_ROW: NoteDocRow = { text: DOTS, scale: 1, bold: false }
+
+/**
+ * The room of a picture on a page `width` wide whose text is `fontSize` high: its own measure, a unit a pixel,
+ * never wider than the page and never higher than `PICTURE_HIGH` sizes of the text, in its own proportion. Known
+ * from its first bytes, so a page is laid once, before a picture has loaded; one that says no measure, or none
+ * that a picture can have, has the widest room of four to three and is fitted inside it when it is drawn.
+ */
+export function pictureRoom({ measure }: NotePicture, fontSize: number, width: number): { width: number; height: number } {
+  const most = PICTURE_HIGH * fontSize
+  const measured = measure !== null && measure.width >= 1 && measure.height >= 1
+  const aspect = measured ? measure.width / measure.height : UNMEASURED
+  const across = Math.min(width, most * aspect, measured ? measure.width : Infinity)
+  return { width: across, height: across / aspect }
+}
 
 /**
  * The length of the longest beginning of `text` that `fits`. The beginnings asked double and then halve, so the
@@ -141,9 +160,9 @@ function dotted(text: string, fits: (text: string) => boolean): string {
   return withDots(text.slice(0, end))
 }
 
-/** `row` cut to its lines that fit in `under` with the dots; null where the system's fonts paint it or not one line of it fits. */
+/** `row` cut to its lines that fit in `under` with the dots; null where it is a picture, the system's fonts paint it or not one line of it fits. */
 function cutRow(row: NoteDocRow, style: PageStyle, width: number, under: number): NoteDocRow | null {
-  if (needsSystemFont(row.text, style.font)) return null
+  if (row.picture || needsSystemFont(row.text, style.font)) return null
   const { within, heightOf } = settingOf(row, style, width)
   const fits = (text: string): boolean => heightOf(text) <= under
   return fits(DOTS) ? { ...row, text: within(dotted(row.text, fits)) } : null
@@ -173,7 +192,8 @@ function ended(laid: readonly LaidRow[], next: NoteDocRow, top: number, room: La
 /**
  * The rows of a document as they are laid in `room`, one under the other from its top: every row whole where
  * all fit, else the rows that fit and the dots. A row is as high as its drawn text `said` it is (by its place
- * in `rows`), or as the tables of the label font say until then: they never say fewer lines than are drawn.
+ * in `rows`), or as the tables of the label font say until then: they never say fewer lines than are drawn. A
+ * picture is as high as its room (`pictureRoom`), whatever is said.
  */
 export function cutPage(rows: readonly NoteDocRow[], room: LabelBox, style: PageStyle, said: readonly (number | undefined)[]): LaidRow[] {
   const gap = style.fontSize * BLOCK_GAP
@@ -181,6 +201,13 @@ export function cutPage(rows: readonly NoteDocRow[], room: LabelBox, style: Page
   let top = 0
   for (const [whole, row] of rows.entries()) {
     const under = room.maxHeight - top + SLACK
+    if (row.picture) {
+      const { height } = pictureRoom(row.picture, style.fontSize, room.maxWidth)
+      if (height > under) return ended(laid, row, top, room, style)
+      laid.push({ row, top, whole })
+      top += height + gap
+      continue
+    }
     const { within, heightOf } = settingOf(row, style, room.maxWidth)
     const fits = (text: string): boolean => heightOf(text) <= under
     // A row that is far too long is asked by its beginnings, never walked whole.

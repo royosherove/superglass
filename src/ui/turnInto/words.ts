@@ -60,19 +60,24 @@ function inRoom(names: readonly string[], say: (...short: string[]) => string): 
 
 /**
  * What the changed shapes had that only their old kind has, and so do not keep (model/wentWithKind.ts): each
- * account id as it was shown (empty where it showed nothing), and how many notes were documents.
+ * account id as it was shown (empty where it showed nothing), how many notes were documents, and how many
+ * pictures those notes had.
  */
 export interface WentSaid {
   accountIds: readonly string[]
   documents: number
+  pictures: number
 }
 
 /** The clause that says what went: `sole` is the one shape that changed, `id` the one account id that went as the message has room for it. */
-function wentSays({ accountIds, documents }: WentSaid, sole: boolean, id: string): string {
+function wentSays({ accountIds, documents, pictures }: WentSaid, sole: boolean, id: string): string {
   const ids = accountIds.length
-  if (ids > 0 && documents > 0) return `Not kept: ${counted(ids, 'account id')}, and ${counted(documents, 'note')} as ${documents === 1 ? 'a document' : 'documents'}.`
+  if (ids > 0 && documents > 0) return `Not kept: ${counted(ids, 'account id')}, and ${counted(documents, 'note')} as ${documents === 1 ? 'a document' : 'documents'}${pictures > 0 ? ` with ${counted(pictures, 'picture')}` : ''}.`
   if (ids > 0) return `${ids === 1 ? `The account id${id && ` ${id}`} is` : `${counted(ids, 'account id')} are`} not kept: only an account zone has one.`
-  return `${sole ? 'Its words are' : `${counted(documents, 'note')} ${documents === 1 ? 'is' : 'are'}`} plain text now: only a sticky note is a document.`
+  const plain = `${sole ? 'Its words are' : `${counted(documents, 'note')} ${documents === 1 ? 'is' : 'are'}`} plain text now`
+  // The pictures are named by their count in the room of the reason: the key after this clause brings them back.
+  if (pictures > 0) return `${plain}, and ${sole ? 'its' : 'their'} ${pictures === 1 ? 'picture is' : `${pictures} pictures are`} gone.`
+  return `${plain}: only a sticky note is a document.`
 }
 
 /**

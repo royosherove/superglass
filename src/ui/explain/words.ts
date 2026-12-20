@@ -187,6 +187,10 @@ export const SHOW_LARGER = 'Show larger'
 export const showLarger = (alt: string): string => (alt === '' ? SHOW_LARGER : `${SHOW_LARGER}: ${alt}`)
 /** In the place of a picture that the drawing came without. */
 export const PICTURE_MISSING = 'This picture is missing.'
+/** What stands in the place of a picture that is held and has more pixels than are drawn there. */
+export const PICTURE_TOO_LARGE = 'This picture is too large to draw.'
+/** On a note whose pictures are not drawn while a stage draws as many as it holds at once: said once a note. */
+export const PICTURES_WAIT = 'Zoom in to see the pictures of this note.'
 /** The large viewer over the stage: its heading where a picture does not say what it shows, and its one button. */
 export const PICTURE = 'Picture'
 export const CLOSE = 'Close'

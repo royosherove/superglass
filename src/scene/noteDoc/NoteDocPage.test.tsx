@@ -1,23 +1,30 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import type { ReactNode, Ref } from 'react'
-import { Quaternion, Vector3 } from 'three'
-import type { Mesh, Object3D } from 'three'
+import { Quaternion, Texture, TextureLoader, Vector3 } from 'three'
+import type { Mesh, MeshBasicMaterial, Object3D } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HUGE_PHOTO, photoAddress, pngHead } from '../../art/testing/madePhotos'
+import { HONEST, svgAddress } from '../../art/testing/madePictures'
 import { createNode } from '../../model/defaults'
+import { pictureOf } from '../../model/explanationRead'
 import { noteDocBlocks } from '../../model/noteDocBlocks'
 import { HEADING_SCALES } from '../../model/noteDoc'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURES_WAIT } from '../../ui/explain/words'
+import { stageFrame } from '../factory/frame'
 import { labelFont } from '../fonts'
 import { faceLabelBox } from '../nodes/labelLayout'
 import { followLabelView } from '../nodes/labelView'
 import { closeStage, frame, look, mount, node, openStage, shape, state } from '../nodes/ringStage.testkit'
 import { LINE_HEIGHT } from '../nodes/textFit'
-import { DOTS } from './noteDocCut'
+import { DOTS, pictureRoom } from './noteDocCut'
+import { PLATE_OPACITY } from './NoteDocPicture'
 import { rowInPieces } from './noteDocPieces'
-import { BLOCK_GAP, noteDocRows, PAGE_FLOOR } from './noteDocRows'
+import { PICTURES_ON_STAGE } from './notePictureShares'
+import { BLOCK_GAP, noteDocRows, PAGE_FLOOR, PICTURES_FLOOR } from './noteDocRows'
 
 /** How often the reader of marks was asked. */
 const reader = vi.hoisted(() => ({ asked: 0 }))
@@ -114,6 +121,9 @@ function readFrom(side: 'south' | 'north'): void {
   const round = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), side === 'south' ? 0 : Math.PI)
   followLabelView({ quaternion: round.multiply(lean) })
 }
+
+/** The turn ends: what was let go in it and not asked for again is given back. */
+const turn = (): Promise<void> => act(async () => undefined)
 
 /** The reader comes so near that a line of a note is well over the floor, with every note in the picture; the stage has shared its pieces a frame later. */
 function near(): void {
@@ -438,9 +448,373 @@ describe('a sticky note on the stage', () => {
     expect(nearer.map(pieces).reduce((sum, count) => sum + count, 0)).toBe(240)
   })
 
+  it('gives a note that is larger than the picture its pieces, though neither its middle nor a corner of it is in the picture', () => {
+    const made = note('wide', '**a** b', true, { x: inMiddle().x + 1000, z: inMiddle().z + 1000 })
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, wide: { ...made, size: { ...made.size, width: 4000, depth: 4000 } } } } })))
+    mount(['wide'])
+    look(1)
+    frame()
+    frame()
+    expect(texts('wide').map((one) => one.text)).toEqual(['a', 'b'])
+  })
+
   it('draws nothing for a document with no words', () => {
     note('doc', '   ', true)
     mount(['doc'])
     expect(texts('doc')).toEqual([])
+  })
+})
+
+/** What the loader of textures was handed, and what the browser then says of it. */
+interface Asked {
+  src: string
+  texture: Texture
+  /** The browser has read the picture: it is so many pixels. */
+  read: (width: number, height: number) => void
+  /** The browser cannot read it. */
+  unread: () => void
+}
+
+interface DrawnPicture {
+  /** The picture itself is on the stage; else the plate that keeps its room. */
+  drawn: boolean
+  opacity: number
+  width: number
+  height: number
+  /** Where its middle stands: east and south of the middle of its note. */
+  x: number
+  z: number
+}
+
+describe('the pictures of a sticky note on the stage', () => {
+  const load = vi.spyOn(TextureLoader.prototype, 'load')
+  let asked: Asked[]
+  /** A picture of the note's own that says so many pixels in its first bytes; each measure is another picture. */
+  const png = (width: number, height: number): string => photoAddress(pngHead(width, height))
+  const SMALL = png(40, 30)
+  const WIDE = png(400, 300)
+
+  /** The textures that were made and not given back. */
+  const living = (): number => asked.filter(({ texture }) => vi.mocked(texture.dispose).mock.calls.length === 0).length
+
+  /** A sticky note that is a document and holds these pictures, as a file that was read holds them. */
+  function pictured(id: string, label: string, held: string[], place = inMiddle()): NodeItem {
+    const made = { ...note(id, label, true, place), pictures: held }
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, [id]: made } } })))
+    return made
+  }
+
+  /** The pictures of a note on the stage and the plates that keep the room of one, down the page. */
+  function pictures(id: string): DrawnPicture[] {
+    state().scene.updateMatrixWorld(true)
+    const middle = shape(id).getWorldPosition(new Vector3())
+    const found: DrawnPicture[] = []
+    shape(id).traverse((object: Object3D) => {
+      if (object.name !== 'note-picture') return
+      const at = object.getWorldPosition(new Vector3())
+      const face = (object as Mesh).material as MeshBasicMaterial
+      found.push({ drawn: face.map !== null, opacity: face.opacity, width: object.scale.x, height: object.scale.y, x: at.x - middle.x, z: at.z - middle.z })
+    })
+    return found
+  }
+
+  const far = (made: NodeItem): void => {
+    look(PAGE_FLOOR / 2 / made.style.fontSize)
+    frame()
+    frame()
+  }
+
+  /** How strong every pixel of a loaded picture is, of 255, on the small copy on which the page looks at it. */
+  let strength = 255
+  const pen = { drawImage: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray(4096).fill(strength) }) }
+
+  beforeEach(async () => {
+    asked = []
+    strength = 255
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+    load.mockReset().mockImplementation((src, onLoad, _, onError) => {
+      const texture = new Texture<HTMLImageElement>()
+      vi.spyOn(texture, 'dispose')
+      const read: Asked['read'] = (width, height) => {
+        texture.image = { width, height } as HTMLImageElement
+        act(() => onLoad?.(texture))
+      }
+      asked.push({ src, texture, read, unread: () => act(() => onError?.(new Error('unread'))) })
+      return texture
+    })
+    await openStage()
+    readFrom('south')
+  })
+  afterEach(() => {
+    // Whatever a row did: the loader was handed nothing but a picture that is embedded in the note.
+    for (const { src } of asked) expect(pictureOf(src)).toBe(src)
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockRestore()
+    closeStage()
+  })
+
+  it('load nothing while the page is far, each once when it is near, and give every texture back when it is far again', async () => {
+    const made = pictured('doc', '![one](picture 1)\n\n![two](picture 2)', [SMALL, png(24, 16)])
+    mount(['doc'])
+    far(made)
+    expect(load).not.toHaveBeenCalled()
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false, false])
+    near()
+    expect(asked.map((one) => one.src)).toEqual([SMALL, png(24, 16)])
+    asked[0].read(40, 30)
+    asked[1].read(24, 16)
+    frame()
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([true, true])
+    expect(living()).toBe(2)
+    far(made)
+    await turn()
+    expect(living()).toBe(0)
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false, false])
+    near()
+    expect(asked).toHaveLength(4)
+    expect(living()).toBe(2)
+    // A texture that was given back is never drawn again: the plates stand until the new ones have loaded.
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false, false])
+  })
+
+  it('stay while the reader is so near that neither the middle of the note nor a corner of it is in the picture', () => {
+    const made = pictured('doc', '![one](picture 1)', [SMALL])
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, doc: { ...made, position: { x: inMiddle().x + 1000, z: inMiddle().z + 1000 }, size: { ...made.size, width: 4000, depth: 4000 } } } } })))
+    mount(['doc'])
+    look(1)
+    frame()
+    frame()
+    expect(asked).toHaveLength(1)
+  })
+
+  describe('at the edges where a page loads them', () => {
+    /** Moves the note so far east of the middle of what the reader sees. */
+    const east = (made: NodeItem, by: number): void => {
+      act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, doc: { ...made, position: { x: inMiddle().x + by, z: inMiddle().z } } } } })))
+      frame()
+      frame()
+    }
+    /** A line of the note so many pixels high. */
+    const lineHigh = (made: NodeItem, pixels: number): void => {
+      look(pixels / made.style.fontSize)
+      frame()
+      frame()
+    }
+    /** How far east the edge of what `near` sees is, and how far the room of the note reaches from its middle. */
+    const edges = (made: NodeItem): { edge: number; reach: number } => {
+      const room = faceLabelBox('note', made.size, made.style.fontSize)
+      return { edge: stageFrame.width / 2 / 0.6, reach: Math.hypot(room.maxWidth, room.maxHeight) / 2 }
+    }
+    const underTheFloor = (PICTURES_FLOOR + PAGE_FLOOR) / 2
+
+    it('stay a margin under the floor of a line and a margin past the edge of what is seen: a page that crosses an edge and comes back loads nothing again', async () => {
+      const made = pictured('doc', 'Head\n\n![one](picture 1)', [SMALL])
+      const { edge, reach } = edges(made)
+      mount(['doc'])
+      near()
+      asked[0].read(40, 30)
+      lineHigh(made, underTheFloor)
+      await turn()
+      expect(living()).toBe(1)
+      near()
+      east(made, edge + reach * 1.25)
+      await turn()
+      expect(living()).toBe(1)
+      east(made, 0)
+      expect(asked).toHaveLength(1)
+      east(made, edge + reach * 2)
+      await turn()
+      expect(living()).toBe(0)
+    })
+
+    it('are not loaded by a page that comes no nearer than the margins', () => {
+      const made = pictured('doc', 'Head\n\n![one](picture 1)', [SMALL])
+      const { edge, reach } = edges(made)
+      mount(['doc'])
+      lineHigh(made, underTheFloor)
+      expect(load).not.toHaveBeenCalled()
+      east(made, edge + reach * 1.25)
+      near()
+      expect(load).not.toHaveBeenCalled()
+    })
+  })
+
+  it('give the texture back when the note is gone', async () => {
+    pictured('doc', '![one](picture 1)', [SMALL])
+    mount(['doc'])
+    near()
+    expect(living()).toBe(1)
+    mount([])
+    await turn()
+    expect(living()).toBe(0)
+  })
+
+  describe('where a stage shows more of them than hold a texture at once', () => {
+    /** Two notes more than the count, each a little farther from the middle of what the reader sees. */
+    const ids = Array.from({ length: PICTURES_ON_STAGE + 2 }, (_, at) => `doc ${at}`)
+    const others = ids.slice(1)
+    const farthest = ids.slice(-2)
+    /** The one picture of each note: every one another, and its room wide enough for a sentence. */
+    const pictureOfNote = (id: string): string => png(400 + ids.indexOf(id), 300)
+    const waiting = (among = ids): string[] => among.filter((id) => texts(id).some((one) => one.text === PICTURES_WAIT))
+    const loadedOf = (id: string): boolean => asked.some((one) => one.src === pictureOfNote(id) && vi.mocked(one.texture.dispose).mock.calls.length === 0)
+
+    beforeEach(() => {
+      ids.forEach((id, at) => pictured(id, '![one](picture 1)', [pictureOfNote(id)], { x: inMiddle().x + at / 2, z: inMiddle().z }))
+      mount(ids)
+      near()
+      frame()
+    })
+
+    it('load the nearest forty-eight alone: each page without its picture keeps the plate and says once to zoom in', () => {
+      expect(living()).toBe(PICTURES_ON_STAGE)
+      expect(ids.filter((id) => !loadedOf(id))).toEqual(farthest)
+      expect(waiting()).toEqual(farthest)
+      expect(farthest.map((id) => pictures(id).map((one) => one.drawn))).toEqual([[false], [false]])
+    })
+
+    it('load the picture of the note in hand before those of nearer notes', async () => {
+      act(() => useUI.getState().select({ nodeIds: [farthest[1]], edgeIds: [] }))
+      near()
+      frame()
+      await turn()
+      expect(living()).toBe(PICTURES_ON_STAGE)
+      expect(loadedOf(farthest[1])).toBe(true)
+      expect(waiting()).toEqual([ids[PICTURES_ON_STAGE - 1], farthest[0]])
+    })
+
+    it('load the picture of a farther note when a nearer note is gone', async () => {
+      mount(others)
+      near()
+      frame()
+      await turn()
+      expect(living()).toBe(PICTURES_ON_STAGE)
+      expect(waiting(others)).toEqual([farthest[1]])
+    })
+  })
+
+  it('say nothing of zooming in on a page that is far: its plates stand alone', () => {
+    const made = pictured('doc', '![one](picture 1)', [SMALL])
+    mount(['doc'])
+    far(made)
+    expect(texts('doc').map((one) => one.text)).not.toContain(PICTURES_WAIT)
+    near()
+    expect(texts('doc').map((one) => one.text)).not.toContain(PICTURES_WAIT)
+  })
+
+  it('share one texture where two notes show the same picture', () => {
+    pictured('a', '![one](picture 1)', [SMALL])
+    pictured('b', '![one](picture 1)', [SMALL])
+    mount(['a', 'b'])
+    near()
+    expect(asked).toHaveLength(1)
+  })
+
+  it('stand whole in a room of their own from the top left of the page, never wider than the room of the note, with the next row under it', () => {
+    const made = pictured('doc', '![wide](picture 1)\n\nAfter', [WIDE])
+    mount(['doc'])
+    near()
+    const size = made.style.fontSize
+    const room = faceLabelBox('note', made.size, size)
+    const { width, height } = pictureRoom({ src: WIDE, measure: { width: 400, height: 300 } }, size, room.maxWidth)
+    expect(width).toBeLessThanOrEqual(room.maxWidth)
+    // The plate keeps the room while the picture loads: nothing moves when it has.
+    for (const loaded of [false, true]) {
+      if (loaded) asked[0].read(400, 300)
+      frame()
+      const [one] = pictures('doc')
+      expect(one.drawn).toBe(loaded)
+      expect(one.opacity).toBeCloseTo(loaded ? 1 : PLATE_OPACITY)
+      expect(one.width).toBeCloseTo(width)
+      expect(one.height).toBeCloseTo(height)
+      expect(one.x).toBeCloseTo(-room.maxWidth / 2 + width / 2)
+      expect(one.z).toBeCloseTo(-room.maxHeight / 2 + height / 2)
+      expect(texts('doc').find((one) => one.text === 'After')?.z).toBeCloseTo(-room.maxHeight / 2 + height + size * BLOCK_GAP)
+    }
+  })
+
+  it('are fitted inside their room where the browser reads another proportion than the first bytes said: never stretched, never cut', () => {
+    pictured('doc', '![one](picture 1)', [SMALL])
+    mount(['doc'])
+    near()
+    asked[0].read(30, 40)
+    frame()
+    const [one] = pictures('doc')
+    expect(one.height).toBeCloseTo(30)
+    expect(one.width).toBeCloseTo(22.5)
+  })
+
+  it.each([
+    ['is over the bound of an image', HUGE_PHOTO, PICTURE_TOO_LARGE],
+    ['says more pixels than a note draws', png(2049, 2048), PICTURE_TOO_LARGE],
+    ['is gone', '', PICTURE_MISSING],
+  ])('make no texture of one that %s: the loader is handed nothing and its place says why', (_, held, why) => {
+    pictured('doc', '![a chart](picture 1)', [held])
+    mount(['doc'])
+    near()
+    expect(load).not.toHaveBeenCalled()
+    expect(pictures('doc')).toEqual([])
+    expect(texts('doc').map((one) => one.text).join(' ').replace(/\s+/g, ' ')).toContain(why)
+  })
+
+  it('say that one is too large to draw where the browser read more pixels than a note draws, whatever its first bytes said: the plate stays', () => {
+    pictured('doc', '![wide](picture 1)', [WIDE])
+    mount(['doc'])
+    near()
+    asked[0].read(3000, 3000)
+    frame()
+    expect(asked[0].texture.image).toBeNull()
+    expect(texts('doc').map((one) => one.text)).toContain(PICTURE_TOO_LARGE)
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
+  })
+
+  // No file that was read holds such an entry; a note in memory that does is handed to no loader either.
+  it.each([
+    ['an address of a server', 'https://pictures.example/chart.png'],
+    ['an SVG picture', svgAddress(HONEST)],
+  ])('hand the loader nothing of %s among the pictures of a note', (_, held) => {
+    pictured('doc', 'Plan\n\n![a chart](picture 1)', [held])
+    mount(['doc'])
+    near()
+    expect(texts('doc').map((one) => one.text)).toContain('Plan')
+    expect(load).not.toHaveBeenCalled()
+    expect(pictures('doc')).toEqual([])
+  })
+
+  it('say in the room of one that the browser cannot read that it is missing, and keep the plate', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    pictured('doc', '![wide](picture 1)', [WIDE])
+    mount(['doc'])
+    near()
+    expect(texts('doc').map((one) => one.text)).not.toContain(PICTURE_MISSING)
+    asked[0].unread()
+    frame()
+    expect(texts('doc').map((one) => one.text)).toContain(PICTURE_MISSING)
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
+    expect(said.mock.calls).toEqual([[expect.stringContaining('a sticky note holds a picture that could not be read')]])
+    said.mockRestore()
+  })
+
+  it.each([
+    ['in which nothing can be seen', 400, 300, 0],
+    ['that is a hairline', 1, 3000, 255],
+  ])('say that one %s is missing, once it has loaded: its room does not stand empty', (_, width, height, seen) => {
+    strength = seen
+    pictured('doc', '![wide](picture 1)', [WIDE])
+    mount(['doc'])
+    near()
+    asked[0].read(width, height)
+    frame()
+    expect(texts('doc').map((one) => one.text)).toContain(PICTURE_MISSING)
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
+  })
+
+  it('are never drawn in part: of four that do not all fit the page ends with the dots before the first that does not, and that one is not loaded', () => {
+    const four = [png(400, 300), png(400, 301), png(400, 302), png(400, 303)]
+    pictured('doc', four.map((_, at) => `![chart ${at + 1}](picture ${at + 1})`).join('\n\n'), four)
+    mount(['doc'])
+    near()
+    expect(asked.map((one) => one.src)).toEqual(four.slice(0, pictures('doc').length))
+    expect(pictures('doc').length).toBeLessThan(4)
+    expect(texts('doc').map((one) => one.text)).toEqual([DOTS])
   })
 })

@@ -155,6 +155,13 @@ export interface NodeItem {
    * model/noteDoc.ts answers for it). Absent: plain words.
    */
   labelAs?: 'markdown'
+  /**
+   * The pictures of a sticky note that reads as Markdown: a line of its label names one by its number
+   * ("picture 2" is the second). Each is embedded, or "" for a picture that is gone, whose place stays so that
+   * every other number stays its own. Four at the most (model/noteDocPictures.ts answers for the list).
+   * Absent: none.
+   */
+  pictures?: string[]
   /** Centre of the footprint on the layer plane. */
   position: Vec2
   /** Extra elevation of the node's base above its layer plane (usually 0). */

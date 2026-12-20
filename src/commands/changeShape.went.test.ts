@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { accountZoneConcepts } from '../model/accountId'
 import { createNode } from '../model/defaults'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
+import { JPEG, PNG } from '../model/testing/pictures'
 import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { changedToast } from '../ui/turnInto/words'
@@ -30,7 +31,7 @@ describe('a shape that is changed into another kind by hand', () => {
     const before = useDoc.getState().past.length
     changeShapes({ kind: 'box' }, 'Box', door)
     expect([node('ledger').kind, 'accountId' in node('ledger')]).toEqual(['box', false])
-    expect(toasts()).toEqual([changedToast(['Ledger'], 'Box', shortcutLabel('edit.undo'), { how: 'everyPhase' }, { accountIds: [ID], documents: 0 })])
+    expect(toasts()).toEqual([changedToast(['Ledger'], 'Box', shortcutLabel('edit.undo'), { how: 'everyPhase' }, { accountIds: [ID], documents: 0, pictures: 0 })])
     expect(toasts()[0]).toContain(`The account id ${ID} is not kept: only an account zone has one.`)
     expect(useDoc.getState().past.length).toBe(before + 1)
     useDoc.getState().undo()
@@ -41,9 +42,22 @@ describe('a shape that is changed into another kind by hand', () => {
     select(['ledger', 'memo'])
     changeShapes({ kind: 'box' }, 'Box', 'list')
     expect(['accountId' in node('ledger'), 'labelAs' in node('memo')]).toEqual([false, false])
-    expect(toasts()).toEqual([changedToast(['Ledger', 'Memo'], 'Box', shortcutLabel('edit.undo'), { how: 'everyPhase' }, { accountIds: [ID], documents: 1 })])
+    expect(toasts()).toEqual([changedToast(['Ledger', 'Memo'], 'Box', shortcutLabel('edit.undo'), { how: 'everyPhase' }, { accountIds: [ID], documents: 1, pictures: 0 })])
     useDoc.getState().undo()
     expect([node('ledger').accountId, node('memo').labelAs]).toEqual([ID, 'markdown'])
+  })
+
+  it.each(['list', 'command'] as const)('loses the pictures of a sticky note with its word at once, the message of the %s counts those that were there, and one Undo brings them back', (door) => {
+    useDoc.getState().updateNode('memo', { pictures: [PNG, '', JPEG] })
+    select(['memo'])
+    const before = useDoc.getState().past.length
+    changeShapes({ kind: 'box' }, 'Box', door)
+    expect([node('memo').kind, 'labelAs' in node('memo'), 'pictures' in node('memo')]).toEqual(['box', false, false])
+    expect(toasts()).toEqual([changedToast(['Memo'], 'Box', shortcutLabel('edit.undo'), { how: 'everyPhase' }, { accountIds: [], documents: 1, pictures: 2 })])
+    expect(toasts()[0]).toContain('Its words are plain text now, and its 2 pictures are gone.')
+    expect(useDoc.getState().past.length).toBe(before + 1)
+    useDoc.getState().undo()
+    expect(node('memo')).toMatchObject({ kind: 'note', labelAs: 'markdown', pictures: [PNG, '', JPEG] })
   })
 
   it('keeps its id where it becomes the other account zone, and a command run by itself then says nothing', () => {

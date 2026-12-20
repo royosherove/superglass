@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Vector3 } from 'three'
+import { Frustum, Matrix4, Sphere, Vector3 } from 'three'
 import type { Camera, Group, Object3D, PerspectiveCamera } from 'three'
 import { noteDocBlocks } from '../../model/noteDocBlocks'
 import type { RefObject } from 'react'
@@ -13,18 +13,21 @@ import { isTurned, labelHeading, textFacing } from '../nodes/labelView'
 import { LabelText } from '../nodes/NodeLabel'
 import type { LaidOutText } from '../nodes/NodeLabel'
 import { fontVariant, lineHeightOf } from '../nodes/textFit'
-import { cutPage } from './noteDocCut'
+import { cutPage, pictureRoom } from './noteDocCut'
+import { NoteDocPicture } from './NoteDocPicture'
 import { inPieces, pieceShares, rowInPieces } from './noteDocPieces'
-import type { NotePiece, PieceShares } from './noteDocPieces'
-import { noteDocRows, pageIsThin } from './noteDocRows'
+import type { NotePiece } from './noteDocPieces'
+import { noteDocRows, pageIsThin, PICTURES_FLOOR, SIGHT_MARGIN } from './noteDocRows'
 import type { NoteDocRow } from './noteDocRows'
+import { pictureShares } from './notePictureShares'
 
 /**
- * The rows of a sticky note whose words are a small document. The one reader of marks is asked here, once for a
- * text and never for a frame: the rows are held for as long as the note's words and its font are the same.
+ * The rows of a sticky note whose words are a small document, with the note's `pictures` in hand: a line that
+ * names one of them is that picture. The one reader of marks is asked here, once for a text and never for a
+ * frame: the rows are held for as long as the note's words, its font and its pictures are the same.
  */
-export function useNoteDocRows(label: string, font?: ShapeFont): NoteDocRow[] {
-  return useMemo(() => noteDocRows(noteDocBlocks(label), font), [label, font])
+export function useNoteDocRows(label: string, font?: ShapeFont, pictures?: readonly string[]): NoteDocRow[] {
+  return useMemo(() => noteDocRows(noteDocBlocks(label, pictures), font), [label, font, pictures])
 }
 
 /**
@@ -183,32 +186,37 @@ const seenPoint = new Vector3()
 const eye = new Vector3()
 const NONE_SAID: readonly (number | undefined)[] = []
 const NO_PIECES: readonly number[] = []
-/** The middle of a page and its four corners, in halves of its room. */
-const SIGHTS = [
-  [0, 0],
-  [-1, -1],
-  [1, -1],
-  [-1, 1],
-  [1, 1],
-] as const
+const view = new Frustum()
+const seenBy = new Matrix4()
+const ball = new Sphere()
 
-/** The one count of each stage of the texts that pieces make: every page with pieces asks that of the stage it is drawn on. */
-const stageShares = new WeakMap<object, PieceShares<object>>()
-
-function sharesOn(stage: object): PieceShares<object> {
-  const known = stageShares.get(stage)
-  if (known) return known
-  const made = pieceShares<object>()
-  stageShares.set(stage, made)
-  return made
+/** One count for each stage: every page asks that of the stage it is drawn on. */
+function countOfStages<Count extends object>(make: () => Count): (stage: object) => Count {
+  const counts = new WeakMap<object, Count>()
+  return (stage) => {
+    const known = counts.get(stage)
+    if (known) return known
+    const made = make()
+    counts.set(stage, made)
+    return made
+  }
 }
 
-/** True where the middle of the page or a corner of its room is inside the picture. */
-function inSight(page: Object3D, room: LabelBox, camera: Camera): boolean {
-  return SIGHTS.some(([across, up]) => {
-    const seen = page.localToWorld(seenPoint.set((across * room.maxWidth) / 2, (up * room.maxHeight) / 2, 0)).project(camera)
-    return Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 && Math.abs(seen.z) <= 1
-  })
+/** The count of the texts that pieces make. */
+const piecesOn = countOfStages(() => pieceShares<object>())
+/** The count of the pictures that hold a texture. */
+const picturesOn = countOfStages(() => pictureShares<object>())
+
+/**
+ * True where any of the page may be inside the picture: the ball about its room reaches into what the camera
+ * sees. A page that is larger than the picture is in sight though neither its middle nor a corner of it is.
+ * `reach`: how many times as far as its room the ball reaches.
+ */
+function inSight(page: Object3D, room: LabelBox, camera: Camera, reach = 1): boolean {
+  view.setFromProjectionMatrix(seenBy.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  page.localToWorld(ball.center.set(0, 0, 0))
+  ball.radius = page.localToWorld(seenPoint.set(room.maxWidth / 2, room.maxHeight / 2, 0)).distanceTo(ball.center) * reach
+  return view.intersectsSphere(ball)
 }
 
 /** How far the page is from the reader: from the eye of a camera that has one, else from the middle of the picture. */
@@ -267,6 +275,12 @@ export interface NoteDocPageProps {
  * Strong, slanted and code words inside a line are pieces of their row, a text each (`rowInPieces`), on the
  * pages that the stage's count gives a share: the note in hand, then the pages nearest the reader. A page that
  * is thin or out of sight asks for none, and a row without its share is one text with the same line breaks.
+ *
+ * A picture of the note stands in a room of its own between the rows (`pictureRoom`). It is loaded only while
+ * the page is in sight and not thin and the stage's count of pictures gives it a share (`pictureShares`: the
+ * note in hand, then the pages nearest the reader), and given back when it is not (`NoteDocPicture`): a margin
+ * past each of the two edges, so a page that crosses one and comes back loads nothing a second time. The first
+ * picture that a near page may not load says once what brings the pictures of the note.
  */
 export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }: NoteDocPageProps) {
   const turner = useRef<Group>(null)
@@ -274,8 +288,13 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
   const later = useRef<Group>(null)
   const thin = useRef(false)
   const stage = useThree((state) => state.scene)
-  const shares = useMemo(() => sharesOn(stage), [stage])
+  const shares = useMemo(() => piecesOn(stage), [stage])
   const [share, setShare] = useState(0)
+  const pictureCount = useMemo(() => picturesOn(stage), [stage])
+  // How many of its pictures the page may load, from its top, as the stage's count told it; null while the page is
+  // out of sight or thin, and until the count has answered: said only by a page that has a picture.
+  const [loads, setLoads] = useState<number | null>(null)
+  const askedForPictures = useRef(false)
 
   // What the drawn rows said of their heights, for these rows set this way: other rows, another width or another
   // cut of the font begin from the tables again.
@@ -302,8 +321,14 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
   // Only a row that is laid whole, with the words it was set with, has its pieces.
   const pieced = useMemo(() => laid.map((one) => (one.whole !== undefined && one.row === pageRows[one.whole] ? pageRows[one.whole].pieces : undefined)), [laid, pageRows])
   const counts = useMemo(() => (pieced.some((pieces) => pieces !== undefined) ? pieced.map((pieces) => pieces?.length ?? 0) : NO_PIECES), [pieced])
+  // Which of the page's pictures each row is, from the top: -1 for a row of words.
+  const pictureAt = useMemo(() => laid.map((one, place) => (one.row.picture === undefined ? -1 : laid.slice(0, place).filter((above) => above.row.picture !== undefined).length)), [laid])
+  const pictures = useMemo(() => pictureAt.filter((at) => at >= 0).length, [pictureAt])
   // A page that is gone, or whose rows have other pieces or none, asks for nothing until it is drawn again.
   useEffect(() => () => shares.release(turner), [shares, counts])
+  // A page that lays other pictures keeps its share until the count has answered what it asks then: no picture is
+  // given back in between.
+  useEffect(() => () => pictureCount.release(turner), [pictureCount])
   useFrame(({ camera, invalidate }) => {
     const group = turner.current
     if (!group) return
@@ -312,23 +337,45 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
     if (group.rotation.z !== angle) group.rotation.z = angle
     const rest = later.current
     if (!rest) return
-    thin.current = pageIsThin(style.fontSize * pixelsAcrossLine(group, camera), thin.current)
+    const lineHigh = style.fontSize * pixelsAcrossLine(group, camera)
+    thin.current = pageIsThin(lineHigh, thin.current)
     if (rest.visible === thin.current) rest.visible = !thin.current
-    if (counts === NO_PIECES) return
+    if (counts === NO_PIECES && pictures === 0) return
+    const nearNow = !thin.current && inSight(group, room, camera)
     const inHand = nodeId !== undefined && useUI.getState().selection.nodeIds.includes(nodeId)
-    const asks = !thin.current && inSight(group, room, camera) ? { counts, inHand, far: farOf(group, camera) } : null
+    const where = { inHand, far: farOf(group, camera) }
+    if (pictures > 0) {
+      // A page that holds pictures keeps them a margin under the floor of a line and past the edge of what is seen:
+      // one that crosses an edge and comes back hands nothing to the browser twice.
+      const stays = nearNow || (askedForPictures.current && lineHigh >= PICTURES_FLOOR && inSight(group, room, camera, SIGHT_MARGIN))
+      // The count answers a page in the frame after it first asked: until then the page loads nothing.
+      const answered = stays && askedForPictures.current
+      askedForPictures.current = stays
+      if (pictureCount.claim(turner, stays ? { ...where, count: pictures } : null)) invalidate()
+      const loadsNow = answered ? pictureCount.shareOf(turner) : stays ? loads : null
+      if (loadsNow !== loads) setLoads(loadsNow)
+    }
+    if (counts === NO_PIECES) return
     // The shares are made anew in the frame after a page asked otherwise: that frame is asked for.
-    if (shares.claim(turner, asks)) invalidate()
+    if (shares.claim(turner, nearNow ? { ...where, counts } : null)) invalidate()
     const now = shares.shareOf(turner)
     if (now !== share) setShare(now)
   })
   const made = inPieces(counts, share)
   const blocks = laid.map((one, place) => {
     const pieces = pieced[place]
+    const { picture } = one.row
+    const nth = pictureAt[place]
     const block = { row: one.row, whole: one.whole, style, color, opacity, maxWidth, onHeight }
     return (
       <group key={place} position={[-maxWidth / 2, maxHeight / 2 - one.top, 0]}>
-        {pieces ? <NoteDocWords key={numberOf(one.row)} {...block} pieces={pieces} asPieces={made[place] === true} /> : <NoteDocBlock {...block} />}
+        {picture ? (
+          <NoteDocPicture picture={picture} {...pictureRoom(picture, fontSize, maxWidth)} loads={loads !== null && nth < loads} waits={nth === loads} style={style} color={color} opacity={opacity} />
+        ) : pieces ? (
+          <NoteDocWords key={numberOf(one.row)} {...block} pieces={pieces} asPieces={made[place] === true} />
+        ) : (
+          <NoteDocBlock {...block} />
+        )}
       </group>
     )
   })

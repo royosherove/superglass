@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { accountZoneConcepts } from './accountId'
 import { createDocument, createNode } from './defaults'
+import { JPEG, PNG } from './testing/pictures'
 import type { ArchDocument, NodeItem } from './types'
 import { dropWhatItsKindHad, kindsSettled, wentBetween } from './wentWithKind'
 
@@ -54,5 +55,21 @@ describe('what only one kind of shape has', () => {
     delete now.nodes[c.id].labelAs
     expect(wentBetween(was, now, [a.id, b.id, c.id, d.id, 'nobody'])).toEqual([{ accountId: ID }, { labelAs: 'markdown' }])
     expect(wentBetween(was, was, [a.id, c.id])).toEqual([])
+  })
+
+  it('takes the pictures of a sticky note with the word where a person changes its shape, and leaves them on a note that still reads as Markdown', () => {
+    const [turned, kept] = [{ ...documentNote(), kind: 'box' as const, pictures: [PNG, '', JPEG] }, { ...documentNote(), pictures: [PNG] }]
+    const doc = drawingOf(turned, kept)
+    kindsSettled([turned.id, kept.id])(doc)
+    expect(['labelAs' in doc.nodes[turned.id], 'pictures' in doc.nodes[turned.id], doc.nodes[kept.id].pictures]).toEqual([false, false, [PNG]])
+  })
+
+  it('is told with the pictures that went by their count: those that were there, and none where every picture was gone already', () => {
+    const [a, b] = [{ ...documentNote(), pictures: [PNG, '', JPEG] }, { ...documentNote(), pictures: ['', ''] }]
+    const was = drawingOf(a, b)
+    const now = structuredClone(was)
+    for (const id of [a.id, b.id]) now.nodes[id].kind = 'box'
+    kindsSettled([a.id, b.id])(now)
+    expect(wentBetween(was, now, [a.id, b.id])).toEqual([{ labelAs: 'markdown', pictures: 2 }, { labelAs: 'markdown' }])
   })
 })

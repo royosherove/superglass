@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from '../model/defaults'
 import { homeLoopsOf, putHomeLoop } from '../model/homeLoop'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
+import { JPEG, PNG } from '../model/testing/pictures'
 import type { ArchDocument, HomeLoop } from '../model/types'
 import { itByTheClock, quickestOf } from '../testing/time'
 import { after, asRead, idOf, ticketLine, withRecords, withSteps } from './testing'
@@ -42,6 +43,18 @@ describe('what others changed, item by item', () => {
     expect(whatChanged(withNote('# Rota', 'markdown'), withNote('Rota')).map(line)).toEqual(['shape changed Rota renamed'])
     expect(whatChanged(withNote('- milk'), withNote('- milk', 'markdown')).map(line)).toEqual(['shape changed - milk other'])
     expect(whatChanged(withNote('- milk', 'markdown'), withNote('- milk', 'markdown'))).toEqual([])
+  })
+
+  it('tells a note that gained a picture with the line that names it as renamed, and a note whose picture alone is another as changed', () => {
+    const withNote = (label: string, pictures?: string[]): ArchDocument => {
+      const drawing = structuredClone(base)
+      drawing.nodes.memo = { ...createNode({ id: 'memo', layerId: drawing.layers[0].id, kind: 'note', label }), labelAs: 'markdown', ...(pictures && { pictures }) }
+      return drawing
+    }
+    const named = '# Gate\n\n![the gate](picture 1)'
+    expect(whatChanged(withNote('# Gate'), withNote(named, [PNG])).map(line)).toEqual([`shape changed ${named} renamed`])
+    expect(whatChanged(withNote(named, [PNG]), withNote(named, [JPEG])).map(line)).toEqual([`shape changed ${named} other`])
+    expect(whatChanged(withNote(named, [PNG]), withNote(named, [PNG]))).toEqual([])
   })
 
   it('tells a shape sent to another layer as a change of the shape, and the new layer as added', () => {

@@ -87,7 +87,7 @@ export function changeShapes(choice: KindChoice, to: string, door: ShapeDoor): v
   if (door === 'list' || counts.how !== 'everyPhase' || went !== undefined) toast(changedToast(changed.map(shapeName), to, shortcutLabel('edit.undo'), counts, went), 'success')
 }
 
-/** What the changed shapes lost with their old kind (`wentBetween`), as the message counts it: each account id as it was shown, and the notes that were documents. Undefined where none lost anything. */
+/** What the changed shapes lost with their old kind (`wentBetween`), as the message counts it: each account id as it was shown, the notes that were documents and the pictures of those notes. Undefined where none lost anything. */
 function wentSaidOf(was: ArchDocument, now: ArchDocument, changed: readonly NodeItem[]): WentSaid | undefined {
   const went = wentBetween(
     was,
@@ -98,5 +98,6 @@ function wentSaidOf(was: ArchDocument, now: ArchDocument, changed: readonly Node
   return {
     accountIds: went.flatMap(({ accountId }) => (accountId === undefined ? [] : [accountIdSaid(accountId) ?? ''])),
     documents: went.filter(({ labelAs }) => labelAs !== undefined).length,
+    pictures: went.reduce((sum, { pictures = 0 }) => sum + pictures, 0),
   }
 }

@@ -84,6 +84,8 @@ export interface NodeLabelProps {
    * as a page of headings, lists and paragraphs from the top left of the note (`../noteDoc`).
    */
   asDocument?: boolean
+  /** The pictures that such a note holds: a line of its text that names one by its number is that picture. */
+  pictures?: readonly string[]
 }
 
 /** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
@@ -582,7 +584,7 @@ function StandingText(props: NodeLabelProps) {
  */
 function DocumentLabel(props: NodeLabelProps & { upright: boolean }) {
   const { kind, label, size, style, color, opacity, upright } = props
-  const rows = useNoteDocRows(label, style.font)
+  const rows = useNoteDocRows(label, style.font, props.pictures)
   if (rows.length === 0) return null
   if (upright) return <FloatingLabel {...props} label={tagWords(firstLineOf(rows), style, tagWidth(props))} />
   return (

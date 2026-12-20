@@ -83,11 +83,12 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> 
  * same word, and a shape that stands alone on its layer has no shape to share one with. And none changes into
  * another shape from a later phase on (`later`): each comes in with the second phase and is gone from the third,
  * so no phase lies between for a change to be from. validate.later.test.ts holds that field. And none says how its
- * label reads (`labelAs`): a sticky note alone does, and every shape of the fixture says a concept.
+ * label reads (`labelAs`) or has pictures that its lines name (`pictures`): a sticky note alone does, and every
+ * shape of the fixture says a concept. validate.notePictures.test.ts holds that list.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs' | 'pictures'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never; pictures?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs' | 'pictures'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never; pictures?: never })
 
 /**
  * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
@@ -953,6 +954,8 @@ export function problems(doc: ArchDocument): string[] {
   const check = (ok: boolean, what: string) => {
     if (!ok) found.push(what)
   }
+  /** The characters of every picture that shares the drawing's one allowance: those of its sticky notes, then those of its explanations. */
+  let pictureCharacters = 0
   const num = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
   /** A count: how many work at once, wait, gather, come back or arrive, a day of the week, a seed. */
@@ -1408,7 +1411,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['labelAs', 'groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
+            ['labelAs', 'pictures', 'groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1418,6 +1421,12 @@ export function problems(doc: ArchDocument): string[] {
         check(Object.hasOwn(KINDS, node.kind), `${w} kind`)
         check(label(node.label), `${w} label`)
         if ('labelAs' in node) check(node.labelAs === 'markdown' && node.kind === 'note' && !('concept' in node), `${w} labelAs`)
+        // The pictures of a note that reads as Markdown: one to four, each embedded or gone.
+        if ('pictures' in node) {
+          const pictures: unknown[] = Array.isArray(node.pictures) ? node.pictures : []
+          check(node.labelAs === 'markdown' && pictures.length > 0 && pictures.length <= EXPLAIN_LIMITS.pictures && pictures.every((picture) => picture === '' || pictureOf(picture) !== null), `${w} pictures`)
+          for (const picture of pictures) if (typeof picture === 'string') pictureCharacters += picture.length
+        }
         if (plain(node.position, `${w} position`, ['x', 'z'])) {
           check(num(node.position.x, -1e6, 1e6) && num(node.position.z, -1e6, 1e6), `${w} position values`)
         }
@@ -1759,7 +1768,6 @@ export function problems(doc: ArchDocument): string[] {
   // Each explanation: blocks of the four known kinds, and shown by a shape or a connector of some diagram.
   if ('explanations' in doc && plain(doc.explanations, 'explanations', [], Object.keys(doc.explanations ?? {}))) {
     check(Object.keys(doc.explanations).length <= LIMITS.explanations, 'explanation count')
-    let pictureCharacters = 0
     for (const [key, explanation] of Object.entries(doc.explanations)) {
       const w = `explanation ${key}`
       if (!plain(explanation, w, ['id', 'blocks'])) continue
@@ -1776,8 +1784,8 @@ export function problems(doc: ArchDocument): string[] {
         if (typeof picture.src === 'string') pictureCharacters += picture.src.length
       }
     }
-    check(pictureCharacters <= LIMITS.explanationPictures, 'characters of the pictures of all explanations')
   }
+  check(pictureCharacters <= LIMITS.explanationPictures, 'characters of the pictures of all explanations and sticky notes')
   check(totals.shapes <= 20_000, 'shapes in the whole document')
   check(totals.connectors <= 40_000, 'connectors in the whole document')
   check(totals.sankeys <= 2000, 'Sankeys in the whole document')

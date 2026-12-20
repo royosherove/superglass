@@ -1,13 +1,19 @@
+import { MOST_PIXELS_OF_A_NOTE, tooManyPixels } from '../../art/drawnSize'
+import { brokenAddress } from '../../art/imageText'
 import { neighbours, wordsOf, wordsOfRuns } from '../../model/explanation'
-import { linkOf, linkWords } from '../../model/explanationRead'
+import { linkOf, linkWords, pictureOf } from '../../model/explanationRead'
 import { headingScale } from '../../model/noteDoc'
+import { measureOf } from '../../model/pictureMeasure'
+import type { Measure } from '../../model/pictureMeasure'
 import type { ExplanationBlock, ExplanationRun, ShapeFont } from '../../model/types'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE } from '../../ui/explain/words'
 import { NAME_EDGE } from '../names/nameRules'
 import { displayText } from '../nodes/labelText'
 
 /*
- * A sticky note that is a small document, as rows to draw: one row a block, each one text. Pure: no canvas and
- * no scene. Nothing here reads marks: the blocks come from the one reader, and a row holds words alone.
+ * A sticky note that is a small document, as rows to draw: one row a block, each one text or one picture. Pure:
+ * no canvas and no scene. Nothing here reads marks: the blocks come from the one reader, and a row holds words,
+ * or a picture that the note itself holds.
  */
 
 /** The air between two blocks, as a multiple of the note's text size. */
@@ -17,12 +23,28 @@ export const BLOCK_GAP = 0.5
  * seen that small is thin, and draws its first block alone.
  */
 export const PAGE_FLOOR = 4
+/**
+ * A page that holds pictures gives them back only a margin past each edge at which it loads them, so that a page
+ * which crosses an edge and comes back hands nothing to the browser a second time. Under this height on screen,
+ * in pixels, of a line of the note's own text it gives them back: a quarter under the floor at which it is thin.
+ */
+export const PICTURES_FLOOR = PAGE_FLOOR * 0.75
+/** A page that holds pictures counts as in sight while its room, reaching this many times as far, may be seen. */
+export const SIGHT_MARGIN = 1.5
 /** What stands before an item of a list that is not numbered. */
 const DOT = '•'
 
-/** One block of a note's document as it is drawn: one text. */
+/** A picture of a note as the stage may draw it. */
+export interface NotePicture {
+  /** The embedded picture: one that the rule of a note's picture passes and whose first bytes say no more pixels than a note draws. */
+  src: string
+  /** Its measure in its own pixels, where its first bytes say one: the page gives it its room before it is loaded. */
+  measure: Measure | null
+}
+
+/** One block of a note's document as it is drawn: one text, or one picture. */
 export interface NoteDocRow {
-  /** The words, without marks; the items of a list one a line. */
+  /** The words, without marks; the items of a list one a line. Of a picture: what it is as words. */
   text: string
   /** The size of the text as a multiple of the note's own text size. */
   scale: number
@@ -30,6 +52,8 @@ export interface NoteDocRow {
   bold: boolean
   /** The words by their runs, where one of them is strong, slanted or code: together they say `text`. */
   runs?: readonly ExplanationRun[]
+  /** The row is this picture, drawn whole in a room of its own. */
+  picture?: NotePicture
 }
 
 /** The words of a line by their runs. A link is never pressed on the stage: it is its words, and after them where it leads (`linkWords`). */
@@ -55,6 +79,29 @@ function rowOfRuns(runs: readonly ExplanationRun[], scale: number, bold: boolean
   return runs.some(isMarked) ? { ...row, runs } : row
 }
 
+/**
+ * The picture of a block as the stage may be handed it, or why it is not handed it. Only a picture that is
+ * embedded in the note (`pictureOf`: one of four kinds told by its first bytes, never an address of a server and
+ * never an SVG picture), that breaks no bound of an image (`brokenAddress`) and whose first bytes say no more
+ * pixels than a note draws; any other is missing, or too large to draw. Asked here, where the rows are made:
+ * nothing is ever fetched for a note, and the browser is not handed a picture that is not drawn.
+ */
+function drawnPicture(src: string | undefined): NotePicture | string {
+  const embedded = pictureOf(src)
+  if (embedded === null) return PICTURE_MISSING
+  const broken = brokenAddress(embedded)
+  const measure = measureOf(embedded)
+  if (broken === 'too-many-pixels' || (measure !== null && tooManyPixels(measure, MOST_PIXELS_OF_A_NOTE))) return PICTURE_TOO_LARGE
+  return broken === null ? { src: embedded, measure } : PICTURE_MISSING
+}
+
+/** The row of a picture: the picture, or, where the stage is not handed it, its place: what it showed and why it is not there. */
+function pictureRow(block: Extract<ExplanationBlock, { block: 'picture' }>): NoteDocRow {
+  const picture = drawnPicture(block.src)
+  if (typeof picture !== 'string') return { text: wordsOf([block]), scale: 1, bold: false, picture }
+  return rowOfRuns(block.alt === '' ? [{ text: picture }] : [{ text: block.alt, strong: true }, { text: ` ${picture}` }], 1, false)
+}
+
 function rowOf(block: ExplanationBlock): NoteDocRow {
   switch (block.block) {
     case 'heading':
@@ -62,8 +109,7 @@ function rowOf(block: ExplanationBlock): NoteDocRow {
     case 'list':
       return rowOfRuns(listed(block.items, block.ordered), 1, false)
     case 'picture':
-      // A picture is words here: nothing of a note is fetched or drawn from an address.
-      return { text: wordsOf([block]), scale: 1, bold: false }
+      return pictureRow(block)
     case 'text':
       return rowOfRuns(said(block.runs), 1, false)
   }
@@ -74,14 +120,15 @@ export function noteDocRows(blocks: readonly ExplanationBlock[], font?: ShapeFon
   return blocks.map(rowOf).flatMap((row) => {
     const text = displayText(row.text, font)
     if (text === '') return []
+    if (text === row.text) return [row]
     // Words that are drawn otherwise than they were read no longer stand run by run: such a row is one text.
-    return [text === row.text ? row : { text, scale: row.scale, bold: row.bold }]
+    return [{ text, scale: row.scale, bold: row.bold, ...(row.picture && { picture: row.picture }) }]
   })
 }
 
-/** What a tag carries of the document where names stand up: its first line. */
+/** What a tag carries of the document where names stand up: its first line of words, or what its first picture is where it has no words. */
 export function firstLineOf(rows: readonly NoteDocRow[]): string {
-  return rows[0]?.text.split('\n')[0] ?? ''
+  return (rows.find((row) => row.picture === undefined) ?? rows[0])?.text.split('\n')[0] ?? ''
 }
 
 /**

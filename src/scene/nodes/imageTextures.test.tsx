@@ -10,9 +10,12 @@ import { brokenAddress } from '../../art/imageText'
 import { standInImages } from '../../art/testing/browserImages'
 import { HUGE_PHOTO, LARGE_PHOTO } from '../../art/testing/madePhotos'
 import { HONEST, OVER_FULL, PNG_ADDRESS, svgAddress } from '../../art/testing/madePictures'
+import { MAX_IMAGE_SIDE } from '../../commands/images'
+import { FILE_LIMITS } from '../../files/limits'
+import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
-import { usePicture } from './imageTextures'
-import type { PictureState } from './imageTextures'
+import { A_STICKY_NOTE, AN_IMAGE_SHAPE, usePicture } from './imageTextures'
+import type { PictureAsker, PictureState } from './imageTextures'
 
 /**
  * What the stage makes of an image shape's address: a texture, but for an SVG picture that asks a browser for
@@ -35,7 +38,7 @@ let root: Root
 const load = vi.spyOn(TextureLoader.prototype, 'load')
 
 function Shape({ src, drawn }: { src: string; drawn: number }) {
-  return <output data-drawn={drawn}>{usePicture(src).status}</output>
+  return <output data-drawn={drawn}>{usePicture(src, AN_IMAGE_SHAPE).status}</output>
 }
 
 const draw = (src: string, drawn = 1): void => act(() => root.render(<Shape src={src} drawn={drawn} />))
@@ -78,12 +81,99 @@ describe('an image shape whose photo says more pixels than a page draws in its f
   })
 })
 
+describe('a picture that is asked for under a bound of pixels of the asker', () => {
+  function Asker({ name, asker }: { name: string; asker: PictureAsker }) {
+    return <output data-asker={name}>{usePicture(PNG_ADDRESS, asker).status}</output>
+  }
+  const statusOf = (name: string) => document.querySelector(`output[data-asker="${name}"]`)?.textContent
+  /** The loader answers at once with a picture of this size: what a browser read of it, whatever its first bytes said. */
+  function reads(width: number, height: number): Texture[] {
+    const made: Texture[] = []
+    load.mockImplementation((_, onLoad) => {
+      const texture = new Texture(Object.assign(document.createElement('img'), { width, height }))
+      made.push(texture)
+      onLoad?.(texture)
+      return texture
+    })
+    return made
+  }
+
+  it('is let go where the browser read more pixels than the asker draws, though its first bytes said fewer: nothing is handed to the card', () => {
+    const made = reads(3000, 3000)
+    act(() => root.render(<Asker name="note" asker={A_STICKY_NOTE} />))
+    expect(statusOf('note')).toBe('over-full')
+    expect(made.map((texture) => texture.image)).toEqual([null])
+  })
+
+  it('is drawn where the browser read as many pixels as the asker draws', () => {
+    reads(2048, 2048)
+    act(() => root.render(<Asker name="note" asker={A_STICKY_NOTE} />))
+    expect(statusOf('note')).toBe('ready')
+  })
+
+  it('is drawn for an image shape beside an asker that stands without it', () => {
+    reads(3000, 3000)
+    act(() =>
+      root.render(
+        <>
+          <Asker name="note" asker={A_STICKY_NOTE} />
+          <Asker name="shape" asker={AN_IMAGE_SHAPE} />
+        </>,
+      ),
+    )
+    expect(statusOf('note')).toBe('over-full')
+    expect(statusOf('shape')).toBe('ready')
+  })
+
+  it.each([
+    ['an image shape', AN_IMAGE_SHAPE],
+    ['a sticky note', A_STICKY_NOTE],
+  ])('says in the console that %s holds a picture that could not be read', (called, asker) => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    load.mockImplementation((_, __, ___, onError) => {
+      onError?.(new Error('unread'))
+      return new Texture()
+    })
+    act(() => root.render(<Asker name="one" asker={asker} />))
+    expect(statusOf('one')).toBe('failed')
+    expect(said.mock.calls).toEqual([[`${NAME.display}: ${called} holds a picture that could not be read.`]])
+    said.mockRestore()
+  })
+
+  it('is handed to the loader once where its one asker lets it go and asks again in the same turn', async () => {
+    const made = reads(40, 30)
+    act(() => root.render(<Asker key="first" name="one" asker={A_STICKY_NOTE} />))
+    act(() => root.render(<Asker key="again" name="one" asker={A_STICKY_NOTE} />))
+    await act(async () => undefined)
+    expect(made).toHaveLength(1)
+    expect(statusOf('one')).toBe('ready')
+    // Let go for good, it is given back at the end of the turn and loaded anew when it is asked for again.
+    act(() => root.render(null))
+    await act(async () => undefined)
+    act(() => root.render(<Asker name="one" asker={A_STICKY_NOTE} />))
+    expect(made).toHaveLength(2)
+  })
+
+  it('is one texture for every asker under one bound', () => {
+    const made = reads(40, 30)
+    act(() =>
+      root.render(
+        <>
+          <Asker name="one" asker={A_STICKY_NOTE} />
+          <Asker name="other" asker={A_STICKY_NOTE} />
+        </>,
+      ),
+    )
+    expect(made).toHaveLength(1)
+  })
+})
+
 describe('what the card is handed for the picture of an image shape', () => {
   const OUTLINES = svgAddress(HONEST)
   let seen: PictureState = { status: 'loading', image: null }
   let texture: Texture<HTMLImageElement> | null = null
   function Seen({ src }: { src: string }) {
-    seen = usePicture(src)
+    seen = usePicture(src, AN_IMAGE_SHAPE)
     return null
   }
   /** Draws a shape whose picture loads at once and says this size; answers the picture as the loader made it. */
@@ -131,12 +221,21 @@ describe('what the card is handed for the picture of an image shape', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('is a canvas within the longest side on which the picture is drawn once, where a photo says 10,000 by 10,000', () => {
-    const picture = loaded(LARGE_PHOTO, 10_000, 10_000)
+  it('is a canvas within the longest side on which the picture is drawn once, where a photo says 8,000 by 2,000', () => {
+    const picture = loaded(PNG_ADDRESS, 8_000, 2_000)
     const handed = seen.image?.texture.image as HTMLCanvasElement
     expect(handed).toBeInstanceOf(HTMLCanvasElement)
-    expect({ width: handed.width, height: handed.height }).toEqual({ width: 4096, height: 4096 })
-    expect(pen.drawImage.mock.calls).toEqual([[picture, 0, 0, 4096, 4096]])
+    expect({ width: handed.width, height: handed.height }).toEqual({ width: 4096, height: 1024 })
+    expect(pen.drawImage.mock.calls).toEqual([[picture, 0, 0, 4096, 1024]])
+  })
+
+  it.each([
+    ['kept inside the drawing', MAX_IMAGE_SIDE],
+    ['kept by the server', FILE_LIMITS.pictureSide],
+  ])('is the largest picture that the door of pictures keeps, where it is %s', (_, side) => {
+    const picture = loaded(PNG_ADDRESS, side, side)
+    expect(seen.status).toBe('ready')
+    expect(seen.image?.texture.image).toBe(picture)
   })
 
   it('keeps the proportion of the picture for the shape, whatever the card is handed', async () => {
@@ -153,8 +252,8 @@ describe('what the card is handed for the picture of an image shape', () => {
   it.each([
     ['a photo whose bytes say a smaller size', PNG_ADDRESS],
     ['a photo of a kind whose bytes are not read here', 'data:image/avif;base64,AAAAHGZ0eXBhdmlm'],
-  ])('is nothing where the browser read more pixels than a page draws out of %s: the shape stands without its picture and nothing draws it', (_, address) => {
-    loaded(address, 12_000, 10_001)
+  ])('is nothing where the browser read more pixels than an image shape draws out of %s: the shape stands without its picture and nothing draws it', (_, address) => {
+    loaded(address, 4097, 4096)
     expect(seen).toEqual({ status: 'over-full', image: null })
     expect(texture?.image).toBeNull()
     expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled()
@@ -193,11 +292,12 @@ describe('an image shape whose picture is an honest SVG picture', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('lets the ask go where the shape leaves before the answer', () => {
+  it('lets the ask go at the end of the turn in which the shape leaves before the answer', async () => {
     draw(address)
     const [, , signal] = vi.mocked(rasterOf).mock.calls[0]
     expect(signal?.aborted).toBe(false)
     act(() => root.render(null))
+    await act(async () => undefined)
     expect(signal?.aborted).toBe(true)
   })
 

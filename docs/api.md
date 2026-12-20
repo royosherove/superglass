@@ -1016,6 +1016,8 @@ off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `co
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
+A sticky note can hold pictures that a person added in the app. Each has a line of its own in the label, `![what it shows](picture 1)`. An operation cannot add or remove a picture: `pictures` is refused, a new `label` must keep the line of every picture, and such a note cannot be made plain or turned into another shape.
+
 Changing what a shape **is** leaves it consistent, the way "Change shape" in the app does:
 
 - `concept` turns the shape into that concept as the document's shape theme draws it. Whatever was still as the

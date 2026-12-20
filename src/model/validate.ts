@@ -82,6 +82,8 @@ import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isStickyNote, readsAsMarkdown } from './noteDoc'
+import { readNotePictures } from './noteDocPictures'
+import type { PictureRoom } from './noteDocPictures'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, isAccountId } from './accountId'
 import { isCopiedShapeId } from '../packs/id'
@@ -141,7 +143,10 @@ export const LIMITS = {
   loopBends: 6,
   /** Explanations in the whole document: a tenth of the shapes it may hold. Of too many, the first are kept. */
   explanations: 2_000,
-  /** Characters of the pictures of all explanations together, as embedded. A picture past it is left out: never a refusal. */
+  /**
+   * Characters of the pictures of all explanations together, as embedded, and of the pictures of sticky notes
+   * with them (./noteDocPictures.ts). A picture past it is left out: never a refusal.
+   */
   explanationPictures: 20_000_000,
   /** Layers of any one diagram. */
   layers: 200,
@@ -1518,6 +1523,24 @@ function buildMark(r: Reader): WorkMark | undefined {
   return built
 }
 
+/**
+ * The pictures that lines of a sticky note name (./noteDocPictures.ts): the list of a note that reads as
+ * Markdown alone, read by the one rule of the list from the room that the drawing has left. Undefined where
+ * the shape keeps none.
+ */
+function readPicturesOfNote(r: Reader, node: NodeItem, room: PictureRoom): string[] | undefined {
+  const written = r.peek('pictures')
+  if (written === undefined) return undefined
+  if (!readsAsMarkdown(node)) r.warn('"pictures" is the list of a sticky note that reads as Markdown, which this shape is not; ignored.')
+  else if (!Array.isArray(written)) r.warn(`"pictures" was ${typeof written === 'string' ? 'a text' : describe(written)}, not a list; ignored.`)
+  else {
+    const read = readNotePictures(written, room)
+    for (const note of read.notes) r.warn(`"pictures": ${note}`)
+    if (read.pictures.length > 0) return read.pictures
+  }
+  return undefined
+}
+
 function buildNode(
   report: Report,
   raw: Raw,
@@ -1616,6 +1639,8 @@ function buildNode(
     if (isStickyNote(node)) node.labelAs = labelAs
     else r.warn('"labelAs" is the word of a sticky note, which this shape is not; ignored.')
   }
+  const pictures = readPicturesOfNote(r, node, explanations.room)
+  if (pictures !== undefined) node.pictures = pictures
   const sim = buildNodeSim(r)
   if (sim) node.sim = sim
   const run = r.optionalChild('factory', 'the run properties of a shape')
@@ -3656,6 +3681,8 @@ interface FoundExplanations {
   read: Record<ID, Explanation>
   /** The explanation an item names (`explainedBy`), or undefined. A name that finds nothing is dropped, as `explodesTo` is. */
   namedBy: (r: Reader) => ID | undefined
+  /** What is left of the drawing's allowance for pictures once its explanations took theirs: the room of the pictures of its sticky notes. */
+  room: PictureRoom
 }
 
 /**
@@ -3682,6 +3709,7 @@ function findExplanations(report: Report, value: unknown): FoundExplanations {
   if (past > 0) report.add(`Left out ${past === 1 ? '1 picture' : `${count(past)} pictures`} of explanations: the pictures of all explanations of a drawing together may take ${count(LIMITS.explanationPictures)} characters.`)
   return {
     read,
+    room: { characters: LIMITS.explanationPictures, fits: (picture) => pictures.within([{ block: 'picture', src: picture, alt: '' }]).length === 1 },
     namedBy: (r) => {
       const name = r.peek('explainedBy')
       if (name === undefined) return undefined
@@ -4811,7 +4839,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
@@ -4956,6 +4984,8 @@ function orderedNode(node: NodeItem): NodeItem {
   if (typeof out !== 'object' || out === null) return out
   // Only a sticky note says how its label reads: a note that became another shape, as a change of shape can leave one, writes no word.
   if (!readsAsMarkdown(out)) delete out.labelAs
+  // And only a note that says so has pictures that its lines name: any other shape writes no list, and nobody writes a list of nothing.
+  if (!readsAsMarkdown(out) || out.pictures?.length === 0) delete out.pictures
   out.position = ordered(out.position, VEC2_KEYS)
   out.size = ordered(out.size, SIZE_KEYS)
   out.style = orderedKeeping(out.style, NODE_STYLE_KEYS)
