@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - You can choose the icon set of a pack. A pack in your `packs/` folder that brings an icon set now has a row
   wherever you choose an icon set: the Library, the Design tab, the View menu and the list of commands. The
