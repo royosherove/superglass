@@ -343,7 +343,9 @@ folder is yours alone.
   in their places is never taken as your copy. What comes back is passed on only if it is a
   diagram the validator takes, written again by the server, and 10 MB at the most both as it comes and as
   it is written. Where the host sends on to
-  another `https` address, the page is told that address and nothing is asked of it. Of anything else that
+  another `https` address, the page is told that address and nothing is asked of it. The question shows the
+  host of that address on a line of its own, and takes the press only while the end of that host is in view. You can link the shape
+  to that address with one press, and a download from it is asked about first, as for every address. Of anything else that
   is no diagram, the page learns the host's status or the kind of fault alone. Nothing in a diagram is run.
   What the validator understood of a download is kept in the folder `.linked` of the workspace, under a
   name the address cannot be read from, and is answered again from there with no network. A kept copy goes

@@ -7,6 +7,9 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
  * FOR ITS FIRST MOMENT A QUESTION TAKES NO PRESS. A press that opened it may be the first of two, and the
  * second would fall where the question's buttons now stand: it must neither say yes nor close the question
  * unread. A key that says no is taken at once.
+ *
+ * A KEY THAT WAS DOWN BEFORE THE QUESTION STOOD ANSWERS NOTHING. It was aimed at what stood there before, so
+ * while it is held its repeats reach no button and no listener. The key is heard once it is pressed anew.
  */
 
 /** How long a question takes no press, in milliseconds. */
@@ -49,7 +52,15 @@ export function useLeaving(leave: () => void): Leaving {
     // question's alone: the app's own Escape, which lets go of the selection, never hears of it, so the shape
     // stays selected and the key that asked asks again. Nor does any listener of this kind that came after the
     // question; one that was laid before it hears the key first.
+    const pressedHere = new Set<string>()
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (!e.repeat) pressedHere.add(e.key)
+      else if (!pressedHere.has(e.key)) {
+        // Held since before the question stood: the browser makes no press of a key whose keydown was taken.
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
       if (e.key !== 'Escape') return
       e.preventDefault()
       e.stopImmediatePropagation()

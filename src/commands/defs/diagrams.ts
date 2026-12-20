@@ -37,7 +37,7 @@ import { collapseDiagram } from './tools'
 // the app: it cannot name the tabs itself (scene/linkFollower.ts says why). A link that is an address of the
 // web opens the copy the workspace keeps of it, or is asked about first: who sees to that is said in the same way.
 linksAreFollowedBy(openLinkOf)
-addressesAreAskedBy(goKept)
+addressesAreAskedBy((address, shape) => void goKept(address, false, shape))
 
 function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`

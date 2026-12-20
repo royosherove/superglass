@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { loadedWith } from '../testing/imports'
-import { followLinkOf, linksAreFollowedBy } from './linkFollower'
+import { addressesAreAskedBy, askAboutAddress, followLinkOf, linksAreFollowedBy } from './linkFollower'
 
 describe('who follows the link of a Diagram shape', () => {
   const node = { linkedDiagram: 'payments.superglass.json' }
@@ -21,6 +21,20 @@ describe('who follows the link of a Diagram shape', () => {
     await followLinkOf(node)
 
     expect([first.mock.calls, last.mock.calls]).toEqual([[], [[node]]])
+  })
+})
+
+describe('who asks a person about a link that is an address of the web', () => {
+  it('is whoever was said last, and is handed the address and the shape that was pressed', () => {
+    const address = { address: 'https://diagrams.example/d.json', host: 'diagrams.example' }
+    const first = vi.fn()
+    const last = vi.fn()
+    addressesAreAskedBy(first)
+    addressesAreAskedBy(last)
+
+    askAboutAddress(address, 'sheet')
+
+    expect([first.mock.calls, last.mock.calls]).toEqual([[], [[address, 'sheet']]])
   })
 })
 

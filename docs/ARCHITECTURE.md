@@ -1533,7 +1533,11 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   yes the page asks `POST /api/linked` (`src/remote/linked.ts`, `server/linked.ts`), which answers only the
   app's own page (`pressRefusal` of `server/ownPage.ts`), and downloads through the server's one way out
   to an address that a request names (`server/outside.ts`: https, a host with a name that leads to a public
-  address, no redirect followed, 10 MB at the most). The answer is the diagram as the validator read it, and
+  address, no redirect followed, 10 MB at the most). Where the host names another address instead, the
+  question shows it, and one press links the pressed shape to it: `setLink` (`src/ui/linked/setLink.ts`) is
+  the one writer of a shape's link, called by the options of the shape and by that press. The press is taken
+  only while the end of the named host is in view (`src/ui/linked/hostEnd.ts`), and where no question follows
+  it the app says that the link changed (`goKept` of `src/ui/linked/kept.ts`). The answer is the diagram as the validator read it, and
   the server keeps a copy of it in the workspace's folder `.linked` (`server/linkedCopies.ts`), which going
   inside again opens with no question. That copy is checked for changes, updated and stepped back by three
   commands (`diagram.checkLinked`, `diagram.updateLinked`, `diagram.previousLinked`), which alone open three

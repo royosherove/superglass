@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When the web address of a linked diagram sends on to another address (the address behind the Raw button
+  of GitHub does), the question now shows the host of that address on a line of its own, with its end in
+  view, and offers "Link this shape to that address". One press changes the link of the shape, Superglass
+  says that it changed and asks before it downloads from the new address, and Undo brings the old link back.
 - Packs: the pictures that a pack brings are called pictures in My shapes, in the Packs tab of Settings,
   in the dialog that installs packs and on the card of a new pack: "3 pictures, 2 shapes" where they said
   "3 icons, 2 shapes". The word icon is kept for icon sets. Typing "icons" in the list of commands still

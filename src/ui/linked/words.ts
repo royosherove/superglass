@@ -26,23 +26,41 @@ export const COPY_COMMANDS = {
   list: `${KEPT_COPIES}…`,
 } as const
 
+/** The name of the button that says no to a download. */
+const NOT_NOW = 'Not now'
+
 export const QUESTION = {
   title: 'Download a linked diagram?',
+  titleJustLinked: 'Download from the address you just linked?',
   host: 'This shape links to a diagram on the web, at this host:',
+  hostJustLinked: 'This shape now links to a diagram on the web, at this host:',
+  linkStays: `“${NOT_NOW}” downloads nothing and keeps the new link. Undo brings the old link back.`,
   hostNamedByHost: 'The host of the linked address names this one instead, at this host:',
   address: 'The whole address:',
   lookAlike: "This host's name has letters that can look like others. It is shown as the computer reads it.",
   does: `${NAME.possessive} server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.`,
   later: `After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “${COPY_COMMANDS.itself}” in the list of commands or in the shape's menu.`,
-  no: 'Not now',
+  no: NOT_NOW,
   yes: 'Download',
   downloading: 'Downloading…',
   stop: 'Stop',
   close: 'Close',
-  sentOnTo: 'The host names this address:',
+  sentOnTo: 'The host names another address, at this host:',
   askInstead: 'Ask about that address instead',
+  linkInstead: 'Link this shape to that address',
   keptUnopened: 'The copy is kept in this workspace. Go inside the shape again to open it.',
 } as const
+
+/**
+ * What the app says where a press linked a shape to the address a host named and no question follows to say so.
+ * The app's own words stand first and the host last: a line that is cut short loses the host, never those words.
+ */
+export function linkChangedSays(host: string): string {
+  return `The shape’s link was changed, and Undo brings the old link back. It now links to ${host}.`
+}
+
+/** The same where a kept copy of that address opens in a tab of its own: it stands before the copy's line, which names the host. */
+export const LINK_CHANGED_TO_COPY = 'The shape’s link was changed to this address, and Undo in its tab brings the old link back.'
 
 /** Whether a host is shown with letters written out (`xn--…`): its name has letters that are not plain ASCII. */
 export function hasLookAlikeLetters(host: string): boolean {
