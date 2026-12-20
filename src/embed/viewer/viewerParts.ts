@@ -1,0 +1,58 @@
+/** Whether the still stage carries a part of the app's stage. */
+type Carried = 'in the viewer' | 'not in the viewer'
+
+const IN: Carried = 'in the viewer'
+const OUT: Carried = 'not in the viewer'
+
+/**
+ * Every part that the app's stage mounts (scene/SceneCanvas.tsx), each said once: carried by the still stage
+ * (./StillStage.tsx mounts it) or not. A part that the app's stage gains stands in no line here until somebody
+ * says which it is, and a row fails with its name (./viewerParts.test.ts).
+ *
+ * In the viewer: what a drawing is made of. Not in the viewer: what edits (the interaction layer and what is
+ * drawn over the canvas for it), what plays or runs, what marks a place for a person at work, what leads into
+ * a diagram inside a shape, and what speaks of saving and reloading.
+ */
+export const STAGE_PARTS: Record<string, Carried> = {
+  Canvas: IN,
+  HooksKeepTheirPlace: IN,
+  BridgeSync: IN,
+  Stage: IN,
+  StageFrameReader: IN,
+  RoomPass: IN,
+  LayerSheets: IN,
+  Lanes: IN,
+  EdgesView: IN,
+  SankeyView: IN,
+  HomeLoopsView: IN,
+  CornerMarks: IN,
+  NodesView: IN,
+  StartEndFlags: IN,
+  DecisionMarks: IN,
+
+  // Editing by the pointer, and what it draws over the canvas.
+  InteractionLayer: OUT,
+  InteractionOverlay: OUT,
+  SceneOverlay: OUT,
+  // The data flow of the Basic interface, a run and its legend, its breakpoints.
+  PacketsView: OUT,
+  RunView: OUT,
+  PicturePlate: OUT,
+  BreakMarks: OUT,
+  // Marks for a person at work on the drawing.
+  HereMarker: OUT,
+  PeekMark: OUT,
+  ReachMark: OUT,
+  HoverFlow: OUT,
+  ChangeFlags: OUT,
+  BoundSign: OUT,
+  AwsLiveMarks: OUT,
+  Miniature: OUT,
+  // The way into a diagram inside a shape: its marks, the scale and the curtain of the move.
+  InsideLayer: OUT,
+  StageContent: OUT,
+  DiagramVeil: OUT,
+  // The watch over the graphics and its notice, which says to save and to reload.
+  GraphicsWatch: OUT,
+  GraphicsNotice: OUT,
+}

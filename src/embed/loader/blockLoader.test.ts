@@ -1,0 +1,576 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadedWith, sourcesOf } from '../../testing/imports'
+import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../block/blockForm'
+import { blockOf, bodyOf, diagramWith, HOSTILE, marks } from '../block/blockTestkit'
+import { loadBlocks, SILENCE_BOUND } from './blockLoader'
+import { LOADING_AT_ONCE, TURN_BOUND } from './frameTurns'
+import { FRAME_TITLE, framePage } from './framePage'
+import type { StageLaid } from './framePage'
+import { FRAME_ATTRIBUTE, PORT_WORD, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
+
+const STAGE: StageLaid = { script: 'void 0', hash: `sha256-${'A'.repeat(43)}=`, version: '0.0.0-row' }
+const DIAGRAM = { format: 'made-up', name: 'Orders' }
+
+/** One end of a made-up pair of ports: what was sent into it, and the listener that the loader laid on it. */
+interface Port {
+  sent: unknown[]
+  closed: boolean
+  onmessage: ((event: { data: unknown }) => void) | null
+  postMessage: (word: unknown) => void
+  close: () => void
+}
+const port = (): Port => {
+  const sent: unknown[] = []
+  const made: Port = { sent, closed: false, onmessage: null, postMessage: (word) => void sent.push(word), close: () => void (made.closed = true) }
+  return made
+}
+
+interface Pair {
+  port1: Port
+  port2: Port
+}
+
+/** The pairs of ports that the loader made, newest last. */
+let pairs: Pair[] = []
+
+/** The pairs whose second port each frame was handed, newest last: one for every load that the loader heard. */
+const handedTo = new WeakMap<Element, Pair[]>()
+
+beforeEach(() => {
+  pairs = []
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'MessageChannel',
+    class {
+      port1 = port()
+      port2 = port()
+      constructor() {
+        pairs.push(this)
+      }
+    },
+  )
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** What each page handed to the windows of its frames, newest last. */
+const handedIn = new WeakMap<Document, unknown[][]>()
+
+/** The window of a page of these rows, with the kinds of its things. */
+const viewOf = (page: Document) => page.defaultView as Window & typeof globalThis
+
+/**
+ * A page of a person with these elements between two paragraphs, read by a real parser; nothing of it runs.
+ * A frame in it has a window that keeps what it is handed. The window is laid on the kind of a frame, where
+ * the loader reads it, so that a page of these rows can name its own things as it likes.
+ */
+function pageOf(...elements: string[]): HTMLElement {
+  const body = bodyOf(`<p>Before.</p>${elements.join('')}<p>After.</p>`)
+  const page = body.ownerDocument
+  const handed: unknown[][] = []
+  handedIn.set(page, handed)
+  Object.defineProperty(viewOf(page).HTMLIFrameElement.prototype, 'contentWindow', {
+    configurable: true,
+    get(this: Element) {
+      const keeps = (...given: unknown[]): void => {
+        handed.push(given)
+        handedTo.set(this, [...(handedTo.get(this) ?? []), pairs[pairs.length - 1]])
+      }
+      return { postMessage: keeps }
+    },
+  })
+  return body
+}
+const div = (attribute = JSON.stringify({ diagram: DIAGRAM }), word = 0) => `<div class="${BLOCK_CLASS.read[word]}" ${BLOCK_ATTRIBUTE.read[word]}='${attribute}'>A sentence.</div>`
+const framesOf = (within: Element) => [...within.querySelectorAll('iframe')]
+const stateOf = (block: Element) => block.getAttribute(STATE_ATTRIBUTE)
+
+/** The token that the page of a frame holds, read from the text that the frame was handed. */
+const tokenOf = (frame: Element): string => new RegExp(`<meta name="${TOKEN_META}" content="([^"]*)">`).exec(frame.getAttribute('srcdoc') ?? '')?.[1] ?? ''
+
+/**
+ * The frame of a block has loaded, or loads anew: what the page handed to it, and the page's end of the newest
+ * port. The parser of these rows may have said the first load by itself: that one is not said a second time.
+ */
+function loaded(block: Element, anew = false) {
+  const [frame] = framesOf(block)
+  if (anew || !handedTo.has(frame)) frame.dispatchEvent(new (block.ownerDocument.defaultView as Window & typeof globalThis).Event('load'))
+  const [pair] = (handedTo.get(frame) ?? []).slice(-1)
+  return { frame, handed: handedIn.get(block.ownerDocument), pair, token: tokenOf(frame), says: (word: unknown) => pair.port1.onmessage?.({ data: word }) }
+}
+
+/** The frame of a block has loaded and has said the token of its own page as its first word. */
+function proven(block: Element) {
+  const frame = loaded(block)
+  frame.says(tokenSaid(frame.token))
+  return frame
+}
+
+describe('the loader in a page of a person', () => {
+  it('lays one frame in each block: scripts and nothing more, the page of the stage as its text, the state and the version of the viewer on the block', () => {
+    const body = pageOf(div(), '<p>Between.</p>', div(), div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const blocks = [...body.querySelectorAll('div')]
+    expect(blocks.map((block) => framesOf(block).length)).toEqual([1, 1, 1])
+    for (const block of blocks) {
+      const [frame] = framesOf(block)
+      expect([frame.getAttribute('sandbox'), frame.getAttribute('srcdoc'), frame.hasAttribute(FRAME_ATTRIBUTE), frame.hasAttribute('src')]).toEqual(['allow-scripts', framePage(STAGE, tokenOf(frame)), true, false])
+      expect([frame.title, frame.getAttribute('srcdoc')?.includes(`<title>${FRAME_TITLE}</title>`)]).toEqual([FRAME_TITLE, true])
+      expect([stateOf(block), block.getAttribute(VIEWER_ATTRIBUTE), block.textContent]).toEqual(['loading', STAGE.version, 'A sentence.'])
+    }
+    expect(framesOf(body).length).toBe(3)
+  })
+
+  it('takes a block under every word that a block was ever written with', () => {
+    expect(BLOCK_CLASS.read.length).toBeGreaterThan(1)
+    const body = pageOf(...BLOCK_CLASS.read.map((_word, index) => div(undefined, index)))
+    loadBlocks(body.ownerDocument, STAGE)
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(BLOCK_CLASS.read.map(() => 'loading'))
+  })
+
+  it('leaves alone what is no block: another element of the class, a div of the class without the attribute, a div with the attribute alone', () => {
+    const [name, attribute] = [BLOCK_CLASS.written, BLOCK_ATTRIBUTE.written]
+    const body = pageOf(`<span class="${name}" ${attribute}="{}">a</span>`, `<div class="${name}">b</div>`, `<div ${attribute}="{}">c</div>`)
+    const before = body.innerHTML
+    loadBlocks(body.ownerDocument, STAGE)
+    expect(body.innerHTML).toBe(before)
+  })
+
+  it('does not find a block inside a shadow root: its sentence stays and it says no state', () => {
+    const body = pageOf('<section></section>', div())
+    const [host] = [...body.querySelectorAll('section')]
+    const shadow = host.attachShadow({ mode: 'open' })
+    shadow.innerHTML = div()
+    loadBlocks(body.ownerDocument, STAGE)
+    const [inside] = [...shadow.querySelectorAll('div')]
+    expect([stateOf(inside), framesOf(inside).length, inside.textContent, [...body.querySelectorAll('div')].map(stateOf)]).toEqual([null, 0, 'A sentence.', ['loading']])
+  })
+
+  it('run twice it lays one frame a block, and a later run takes the blocks that came since', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [first] = framesOf(body)
+    loadBlocks(body.ownerDocument, STAGE)
+    expect(framesOf(body)).toEqual([first])
+    body.insertAdjacentHTML('beforeend', div())
+    loadBlocks(body.ownerDocument, STAGE)
+    expect([...body.querySelectorAll('div')].map((block) => framesOf(block).length)).toEqual([1, 1])
+    expect(framesOf(body)[0]).toBe(first)
+  })
+
+  it('lays its own frame anew where a frame of its mark came with the text of the page', () => {
+    const body = pageOf(div().replace('A sentence.', `<iframe ${FRAME_ATTRIBUTE} sandbox="allow-scripts" srcdoc="kept from an earlier visit"></iframe>`))
+    loadBlocks(body.ownerDocument, STAGE)
+    expect(framesOf(body).map((frame) => frame.getAttribute('srcdoc'))).toEqual(framesOf(body).map((frame) => framePage(STAGE, tokenOf(frame))))
+    expect(framesOf(body).map(tokenOf)).toEqual([expect.stringMatching(TOKEN_FORM)])
+  })
+
+  it('lays no frame for an attribute that is a character longer than a block may be, says so on the block and leaves its sentence', () => {
+    const body = pageOf(div('a'.repeat(BLOCK_BOUND + 1)), div('a'.repeat(BLOCK_BOUND)))
+    loadBlocks(body.ownerDocument, STAGE)
+    const [long, whole] = [...body.querySelectorAll('div')]
+    expect([framesOf(long).length, stateOf(long), long.textContent, long.getAttribute(VIEWER_ATTRIBUTE)]).toEqual([0, 'too long', 'A sentence.', STAGE.version])
+    expect([framesOf(whole).length, stateOf(whole)]).toEqual([1, 'loading'])
+  })
+
+  it.each(HOSTILE)('a diagram with %s adds one frame to the page, the same to the letter as the frame of any other diagram but for its token, and nothing else', (_what, text) => {
+    const body = pageOf(blockOf(diagramWith(text)).div)
+    const [block] = [...body.querySelectorAll('div')]
+    const held = block.getAttribute(BLOCK_ATTRIBUTE.written)
+    loadBlocks(body.ownerDocument, STAGE)
+    expect(Array.from(body.querySelectorAll('*'), (element) => element.tagName)).toEqual(['P', 'DIV', 'IFRAME', 'P'])
+    expect(block.getAttribute(BLOCK_ATTRIBUTE.written)).toBe(held)
+    const tame = pageOf(div())
+    loadBlocks(tame.ownerDocument, STAGE)
+    const withoutToken = (frame: Element) => frame.outerHTML.replace(tokenOf(frame), '')
+    expect(framesOf(block).map(withoutToken)).toEqual(framesOf(tame).map(withoutToken))
+    expect(framesOf(block)[0].getAttribute('srcdoc')).toBe(framePage(STAGE, tokenOf(framesOf(block)[0])))
+  })
+})
+
+describe('what a block and its frame say to each other', () => {
+  it('makes the token of a frame of 128 bits of the browser’s chance, as 32 small hexadecimal letters', () => {
+    const chance = vi.spyOn(crypto, 'getRandomValues').mockImplementation((bytes) => {
+      if (bytes instanceof Uint8Array) for (const index of bytes.keys()) bytes[index] = index * 17
+      return bytes
+    })
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    chance.mockRestore()
+    expect(framesOf(body).map(tokenOf)).toEqual(['00112233445566778899aabbccddeeff'])
+  })
+
+  it('gives each frame a token of its own', () => {
+    const body = pageOf(div(), div(), div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const tokens = framesOf(body).map(tokenOf)
+    expect([tokens.every((token) => TOKEN_FORM.test(token)), new Set(tokens).size]).toEqual([true, 3])
+  })
+
+  it('at its load the frame is handed one port under a word and nothing more: no text goes over the port', () => {
+    const body = pageOf(blockOf(diagramWith(HOSTILE[1][1])).div)
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { handed, pair } = loaded(block)
+    expect(handed).toEqual([[PORT_WORD, '*', [pair.port2]]])
+    expect(pair.port1.sent).toEqual([])
+  })
+
+  it('the text of the attribute goes over the port, as it stands, once the frame has said the token of its page as its first word', () => {
+    const body = pageOf(blockOf(diagramWith(HOSTILE[1][1])).div)
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { pair, says, token } = loaded(block)
+    says(tokenSaid(token))
+    expect(pair.port1.sent).toEqual([block.getAttribute(BLOCK_ATTRIBUTE.written)])
+    expect(stateOf(block)).toBe('loading')
+  })
+
+  /** What a document that is not the page of the frame can say first: every word of a frame, the words of the handover, and tokens that are not this frame's. */
+  const NOT_ITS_TOKEN: readonly (readonly [what: string, first: (token: string) => unknown])[] = [
+    ['a word of a frame', () => 'here'],
+    ['the first picture', () => 'first picture'],
+    ['the word of the port', () => PORT_WORD],
+    ['the word of the token without a token', () => tokenSaid('')],
+    ['the token of another frame', () => tokenSaid('0'.repeat(32))],
+    ['its token without the word', (token) => token],
+    ['its token in capitals', (token) => tokenSaid(token.toUpperCase())],
+    ['its token with a letter more', (token) => `${tokenSaid(token)}0`],
+    ['an empty text', () => ''],
+    ['a thing that is no text', (token) => ({ token })],
+  ]
+  it.each(NOT_ITS_TOKEN)('a document whose first word is %s gets the port and never the text, and the block says refused', (_what, first) => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { handed, pair, says, token } = loaded(block)
+    says(first(token))
+    // The first word was the only chance: the token and a picture that come after it are not heard.
+    says(tokenSaid(token))
+    says('first picture')
+    expect([handed?.length, pair.port1.sent, pair.port1.closed, stateOf(block), block.textContent]).toEqual([1, [], true, 'refused', 'A sentence.'])
+  })
+
+  it('the sentence stays until the frame says its first picture, and then the frame stands alone in the block', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { frame, says } = proven(block)
+    says('here')
+    expect([stateOf(block), block.textContent]).toEqual(['loading', 'A sentence.'])
+    says('first picture')
+    expect([stateOf(block), block.textContent, [...block.childNodes]]).toEqual(['shown', '', [frame]])
+  })
+
+  it.each(['too long', 'no JSON', 'no diagram'] as const)('a frame that says "%s" leaves the sentence, and the block says the same word', (word) => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    proven(block).says(word)
+    expect([stateOf(block), block.textContent, framesOf(block).length]).toEqual([word, 'A sentence.', 1])
+  })
+
+  it('a frame that has loaded and stays silent gets no text and is said to be refused, and its token that comes later puts the state right', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { pair, says, token } = loaded(block)
+    vi.advanceTimersByTime(SILENCE_BOUND - 1)
+    expect(stateOf(block)).toBe('loading')
+    vi.advanceTimersByTime(1)
+    expect([stateOf(block), block.textContent, pair.port1.sent]).toEqual(['refused', 'A sentence.', []])
+    says(tokenSaid(token))
+    expect([stateOf(block), pair.port1.sent.length]).toEqual(['loading', 1])
+    says('first picture')
+    expect(stateOf(block)).toBe('shown')
+  })
+
+  it('a frame that loads anew, as the frame of a block that was moved does, is handed a new port, gets the text after its token and shows again', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const first = proven(block)
+    first.says('first picture')
+    const anew = loaded(block, true)
+    expect([stateOf(block), anew.handed?.length, anew.pair === first.pair, first.pair.port1.closed, anew.pair.port1.sent]).toEqual(['loading', 2, false, true, []])
+    anew.says(tokenSaid(anew.token))
+    expect(anew.pair.port1.sent).toEqual([block.getAttribute(BLOCK_ATTRIBUTE.written)])
+    anew.says('first picture')
+    expect([stateOf(block), [...block.childNodes]]).toEqual(['shown', [anew.frame]])
+  })
+
+  it('a frame that loads anew and stays silent is said to be refused, not shown', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    proven(block).says('first picture')
+    loaded(block, true)
+    vi.advanceTimersByTime(SILENCE_BOUND)
+    expect(stateOf(block)).toBe('refused')
+  })
+
+  it('what an earlier load of a frame left is heard no more: not a word over its port, not its silence', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const first = loaded(block)
+    vi.advanceTimersByTime(SILENCE_BOUND - 1)
+    const anew = loaded(block, true)
+    anew.says(tokenSaid(anew.token))
+    first.says(tokenSaid(first.token))
+    first.says('first picture')
+    vi.advanceTimersByTime(1)
+    expect([stateOf(block), first.pair.port1.sent, anew.pair.port1.sent.length]).toEqual(['loading', [], 1])
+  })
+
+  it('a frame that said its token and no word yet is not said to be refused', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    proven(block)
+    vi.advanceTimersByTime(SILENCE_BOUND * 2)
+    expect(stateOf(block)).toBe('loading')
+  })
+
+  it('a frame that spoke in time is not said to be refused', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    proven(block).says('here')
+    vi.advanceTimersByTime(SILENCE_BOUND * 2)
+    expect(stateOf(block)).toBe('loading')
+  })
+
+  it('a frame that says its words ten thousand times over leaves the block in the state of its last word, and was sent the text once', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { pair, says, token } = proven(block)
+    for (let round = 0; round < 10_000; round += 1) for (const word of ['here', 'no JSON', tokenSaid(token), 'too long']) says(word)
+    says('no diagram')
+    expect([stateOf(block), block.textContent, framesOf(block).length, pair.port1.sent.length]).toEqual(['no diagram', 'A sentence.', 1, 1])
+  })
+
+  it('takes six words from a frame and no other: not a text of a stranger, not a thing that is no text', () => {
+    const words = ['here', 'first picture', 'too long', 'no JSON', 'no diagram']
+    expect(words.map(stateSaid)).toEqual(['loading', 'shown', 'too long', 'no JSON', 'no diagram'])
+    const others = ['', 'refused', 'loading', 'waiting', 'shown', 'toString', 'constructor', '__proto__', 'Here', ...HOSTILE.map(([, text]) => text), marks(0x3c, 0x62, 0x3e), 1, null, undefined, {}, ['here'], { word: 'here' }]
+    expect(others.map(stateSaid)).toEqual(others.map(() => undefined))
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const { says } = proven(block)
+    for (const other of others) says(other)
+    expect([stateOf(block), block.textContent]).toEqual(['loading', 'A sentence.'])
+  })
+})
+
+/** A stand-in for the browser's watcher of nearness: what it watches, what it was made with, and a way to say that blocks came near or went far. */
+interface Watcher {
+  watched: Set<Element>
+  options: IntersectionObserverInit | undefined
+  says: (near: boolean, ...blocks: Element[]) => void
+}
+let watchers: Watcher[] = []
+
+/** From here on a page has a watcher of nearness, and no block is near until a row says so. */
+function watchNearness(): void {
+  watchers = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class implements Watcher {
+      watched = new Set<Element>()
+      options: IntersectionObserverInit | undefined
+      says: Watcher['says']
+      constructor(hears: (entries: { target: Element; isIntersecting: boolean }[]) => void, options?: IntersectionObserverInit) {
+        this.options = options
+        this.says = (near, ...blocks) => hears(blocks.filter((block) => this.watched.has(block)).map((target) => ({ target, isIntersecting: near })))
+        watchers.push(this)
+      }
+      observe(block: Element): void {
+        this.watched.add(block)
+      }
+      unobserve(block: Element): void {
+        this.watched.delete(block)
+      }
+    },
+  )
+}
+
+/** A page of this many blocks, taken by the loader: its blocks, and what each says and holds. */
+function taken(count: number) {
+  const body = pageOf(...Array.from({ length: count }, () => div()))
+  loadBlocks(body.ownerDocument, STAGE)
+  const blocks = [...body.querySelectorAll('div')]
+  return { blocks, states: () => blocks.map(stateOf), frames: () => blocks.map((block) => framesOf(block).length) }
+}
+const times = <Value>(count: number, value: Value): Value[] => Array.from({ length: count }, () => value)
+
+describe('which blocks get their frames, and when', () => {
+  it('a block far from the seen part of the page waits: it says so, has no frame and keeps its sentence, and gets its frame when it comes near', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(2)
+    expect([states(), frames(), blocks.map((block) => block.textContent)]).toEqual([times(2, 'waiting'), [0, 0], times(2, 'A sentence.')])
+    watchers[0].says(true, blocks[1])
+    expect([states(), frames(), [...watchers[0].watched]]).toEqual([['waiting', 'loading'], [0, 1], [blocks[0]]])
+  })
+
+  it('watches one screen around the seen part of the page, with one watcher for all its blocks', () => {
+    watchNearness()
+    taken(3)
+    expect(watchers.map((watcher) => [watcher.options, watcher.watched.size])).toEqual([[{ rootMargin: '100% 0px' }, 3]])
+  })
+
+  it('of 500 blocks, the three that are near get frames', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(500)
+    watchers[0].says(true, ...blocks.slice(0, 3))
+    expect([frames().filter((count) => count > 0).length, states().filter((state) => state === 'waiting').length]).toEqual([3, 497])
+  })
+
+  it('at most four frames load at a time: the next is laid when a block has said its state', () => {
+    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 3)
+    const [first, second, third] = blocks
+    expect([LOADING_AT_ONCE, states(), frames()]).toEqual([4, [...times(4, 'loading'), ...times(3, 'waiting')], [1, 1, 1, 1, 0, 0, 0]])
+    const drawing = proven(first)
+    drawing.says('here')
+    expect(frames()).toEqual([1, 1, 1, 1, 0, 0, 0])
+    drawing.says('first picture')
+    expect(frames()).toEqual([1, 1, 1, 1, 1, 0, 0])
+    proven(second).says('no JSON')
+    expect(frames()).toEqual([1, 1, 1, 1, 1, 1, 0])
+    loaded(third)
+    vi.advanceTimersByTime(SILENCE_BOUND)
+    expect([stateOf(third), frames()]).toEqual(['refused', [1, 1, 1, 1, 1, 1, 1]])
+  })
+
+  it('a turn is given back once: a block that says its state twice frees one place', () => {
+    const { blocks, frames } = taken(LOADING_AT_ONCE + 2)
+    const { says } = proven(blocks[0])
+    says('first picture')
+    says('first picture')
+    expect(frames()).toEqual([1, 1, 1, 1, 1, 0])
+  })
+
+  it('a frame that goes on loading holds its turn for ten seconds and no longer', () => {
+    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
+    for (const block of blocks.slice(0, LOADING_AT_ONCE)) proven(block).says('here')
+    vi.advanceTimersByTime(TURN_BOUND - 1)
+    expect([TURN_BOUND, frames()]).toEqual([10_000, [1, 1, 1, 1, 0]])
+    vi.advanceTimersByTime(1)
+    expect([states(), frames()]).toEqual([times(5, 'loading'), [1, 1, 1, 1, 1]])
+  })
+
+  it('a block that came near and went far before its turn gets its frame when it comes near again', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
+    const last = blocks[LOADING_AT_ONCE]
+    watchers[0].says(true, ...blocks)
+    watchers[0].says(false, last)
+    proven(blocks[0]).says('first picture')
+    expect([states()[LOADING_AT_ONCE], frames()[LOADING_AT_ONCE]]).toEqual(['waiting', 0])
+    watchers[0].says(true, last)
+    expect([states()[LOADING_AT_ONCE], frames()[LOADING_AT_ONCE]]).toEqual(['loading', 1])
+  })
+
+  it('a block whose frame cannot be laid gives its turn to the next', () => {
+    const body = pageOf(...times(LOADING_AT_ONCE + 1, div()))
+    const kind = viewOf(body.ownerDocument).HTMLIFrameElement.prototype
+    const lays = Object.getOwnPropertyDescriptor(kind, 'srcdoc')
+    let refusals = 1
+    Object.defineProperty(kind, 'srcdoc', {
+      configurable: true,
+      set(this: HTMLIFrameElement, text: string) {
+        if (refusals-- > 0) throw new TypeError('This page takes markup of its own making alone.')
+        lays?.set?.call(this, text)
+      },
+    })
+    loadBlocks(body.ownerDocument, STAGE)
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['refused', ...times(LOADING_AT_ONCE, 'loading')])
+  })
+})
+
+describe('a page that stands in the way of the loader', () => {
+  it('a block whose frame the page does not let be laid says refused and keeps its sentence, and the blocks after it are taken', () => {
+    const body = pageOf(div(), div(), div())
+    const kind = viewOf(body.ownerDocument).HTMLIFrameElement.prototype
+    const lays = Object.getOwnPropertyDescriptor(kind, 'srcdoc')
+    let refusals = 1
+    Object.defineProperty(kind, 'srcdoc', {
+      configurable: true,
+      set(this: HTMLIFrameElement, text: string) {
+        if (refusals-- > 0) throw new TypeError('This page takes markup of its own making alone.')
+        lays?.set?.call(this, text)
+      },
+    })
+    loadBlocks(body.ownerDocument, STAGE)
+    expect([...body.querySelectorAll('div')].map((block) => [stateOf(block), framesOf(block).length, block.textContent])).toEqual([
+      ['refused', 0, 'A sentence.'],
+      ['loading', 1, 'A sentence.'],
+      ['loading', 1, 'A sentence.'],
+    ])
+  })
+
+  it.each(['querySelectorAll', 'createElement'] as const)('a page with a form named %s, as the loader asks of the document, has its blocks taken', (name) => {
+    const body = pageOf(`<form name="${name}"></form>`, div(), div())
+    const page = body.ownerDocument
+    expect(page[name]).toBeInstanceOf(viewOf(page).HTMLFormElement)
+    loadBlocks(page, STAGE)
+    expect([...body.querySelectorAll('div')].map((block) => [stateOf(block), framesOf(block).length])).toEqual([
+      ['loading', 1],
+      ['loading', 1],
+    ])
+  })
+
+  it('a page that is still being read, with forms named readyState and addEventListener, has the block that comes later taken when it has been read', () => {
+    const body = pageOf('<form name="readyState"></form><form name="addEventListener"></form>', div())
+    const page = body.ownerDocument
+    const view = viewOf(page)
+    Object.defineProperty(view.Document.prototype, 'readyState', { configurable: true, get: () => 'loading' })
+    expect([page.readyState, page.addEventListener].map((held) => held instanceof view.HTMLFormElement)).toEqual([true, true])
+    loadBlocks(page, STAGE)
+    body.insertAdjacentHTML('beforeend', div())
+    view.EventTarget.prototype.dispatchEvent.call(page, new view.Event('DOMContentLoaded'))
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['loading', 'loading'])
+  })
+
+  it('a block that holds a form with fields named remove and hasAttribute is shown, and the form leaves with the sentence', () => {
+    const body = pageOf(div().replace('A sentence.', 'A sentence.<form><input name="remove"><input name="hasAttribute"></form>'))
+    const [block] = [...body.querySelectorAll('div')]
+    const [form] = [...block.querySelectorAll('form')]
+    // A browser answers for such a form with its field, in the place of the method: the parser of these rows does not, so the rows lay the fields there.
+    for (const field of form.querySelectorAll('input')) Object.defineProperty(form, field.name, { value: field })
+    loadBlocks(body.ownerDocument, STAGE)
+    const { frame, says } = proven(block)
+    says('first picture')
+    expect([stateOf(block), [...block.childNodes]]).toEqual(['shown', [frame]])
+  })
+})
+
+describe('what the loader loads and what it never does', () => {
+  it('loads its own folder, the form of the block and the declaration of the name: no reader, no validator, no package', () => {
+    const { files, packages, others } = loadedWith('src/embed/loader/blockLoader.ts')
+    expect({ files, packages: [...packages.keys()], others: [...others.keys()] }).toEqual({
+      files: ['src/embed/block/blockForm.ts', 'src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts'],
+      packages: [],
+      others: ['src/name.mjs'],
+    })
+  })
+
+  it('no file of the folder imports anything but the folder of the block and its own', () => {
+    for (const file of sourcesOf('src/embed/loader')) {
+      const { files, packages, others } = loadedWith(file)
+      const outside = [...files.filter((loaded) => !/^src\/embed\/(?:block|loader)\//.test(loaded)), ...packages.keys(), ...[...others.keys()].filter((other) => other !== 'src/name.mjs')]
+      expect([file, outside]).toEqual([file, []])
+    }
+  })
+
+  it('reads no JSON and writes no markup of its own making in the page of a person', () => {
+    for (const file of ['src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts']) {
+      expect([file, readFileSync(file, 'utf8').match(/JSON\s*\.|innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write|\beval\b|\bFunction\s*\(|createContextualFragment|DOMParser|\bBlob\b|\bWorker\b/g)]).toEqual([file, null])
+    }
+  })
+})

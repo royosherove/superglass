@@ -830,10 +830,34 @@ function keepingRoom(make: StateCreator<DocState, [], [], Omit<DocState, RoomMet
   }
 }
 
+/** Whether the drawing is held read only (`holdReadOnly`). Never in the app. */
+let readOnly = false
+
+/**
+ * Holds the drawing read only, or lets it go. While it is held no change enters the store, whoever brings it: a
+ * step, a bracket, a step back, another document, room under a layer, `useDoc.setState`. The document, its
+ * history, its revision and its mark of unsaved changes stay as they stand. A page that only shows a drawing
+ * puts the drawing on the stage and then holds it.
+ */
+export function holdReadOnly(held: boolean): void {
+  readOnly = held
+}
+
+/** The door of the store: the one `set` that every change passes hands nothing on while the drawing is held read only. */
+function behindTheDoor(make: StateCreator<DocState>): StateCreator<DocState> {
+  return (set, get, api) => {
+    const enter = set as (change: Change, replace?: boolean) => void
+    const door = (change: Change, replace?: boolean): void => {
+      if (!readOnly) enter(change, replace)
+    }
+    return make(door as typeof set, get, api)
+  }
+}
+
 /** A table that stood in the store is never changed, so a change lists only the tables that it made anew. */
 const sizeOfTable = countedOnce()
 
-export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
+export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) => ({
   doc: createDocument(),
   past: [],
   future: [],
@@ -1662,7 +1686,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     settleSaved(note.dirty)
     return true
   },
-})))
+}))))
 
 /**
  * Puts the "unsaved changes" mark back to what it was before something that has just been taken back.
