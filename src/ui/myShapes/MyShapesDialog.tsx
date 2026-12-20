@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { artworkFromText } from '../../art'
 import { drawnApart, tellNobody } from '../../art/drawn'
+import { MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
+import { brokenBeforeHanded } from '../../art/imageText'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { shortcutLabel } from '../../commands/registry'
 import { askPacks } from '../../extend/packs/client'
@@ -61,8 +63,12 @@ function DrawnPicture({ address }: { address: string }) {
 
 function Picture({ shape }: { shape: OwnShape }) {
   const { body } = shape
-  // A stored file's small picture, where its card has one: a picture's own, a file's page.
-  if ('file' in body) return body.file.preview ? <img src={body.file.preview} alt="" /> : null
+  // A stored file's small picture, where its card has one: a picture's own, a file's page. Its first bytes are asked
+  // for the pixels that a shape draws before the tile is handed it: one that breaks the bound leaves the tile empty.
+  if ('file' in body) {
+    const { preview } = body.file
+    return preview && brokenBeforeHanded(preview, MOST_PIXELS_OF_A_SHAPE) === null ? <img src={preview} alt="" /> : null
+  }
   if ('imageSrc' in body) return <DrawnPicture address={body.imageSrc} />
   if ('parts' in body) return <FigurePicture parts={body.parts} fill={shape.fill ?? PLAIN} size={PICTURE} />
   const artwork = artworkFromText(body.artSvg)

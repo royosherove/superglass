@@ -514,3 +514,28 @@ test('a PNG saved of thirty-five image shapes that each hold the largest picture
   await expect.poll(async () => (await stage()).waiting.length).toBe(19)
   expect(errors).toEqual([])
 })
+
+test('a PNG saved of a view in which every picture is drawn says nothing of the pictures that wait outside it; the whole diagram saved from there says their count', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await openDrawing(page, await drawingOfShapes(page, Array.from({ length: 35 }, (_, at) => greyField(4096, at + 1)), 'Thirty-five pictures'), 'Thirty-five pictures')
+  const stage = () => shapesOnStage(page, 4096, PICTURE_WAITS)
+  // The count is read once it stands still.
+  await expect.poll(async () => (await stage()).drawn.length, { timeout: 60_000 }).toBe(16)
+  // Nearer, about the middle of the drawing: the shapes in the view are among the sixteen that draw their picture.
+  await page.evaluate(() => window.__app.bridge.camera.zoomBy(5, { animate: false }))
+  await viewAtRest(page)
+  await expect.poll(async () => (await stage()).waiting.length).toBe(19)
+  const { drawn, waiting } = await stage()
+  // The middle of each waiting shape is well outside the picture, whose sides are at 1; shapes that draw their picture are in it.
+  expect(Math.min(...waiting)).toBeGreaterThan(1.7)
+  expect(drawn.filter((far) => far < 1).length).toBeGreaterThan(1)
+  const notices = () => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: { message: string }[] }).toasts.map((toast) => toast.message))
+  const saidOfFiles = async (): Promise<string[]> => (await notices()).filter((message) => message.includes('not drawn in this file'))
+  const save = (framing: 'view' | 'whole') =>
+    page.evaluate(async (framing) => (await window.__app.exportApi.exportDiagram('png', { width: 1280, height: 720, scale: 1, framing })).blob.size, framing)
+  expect(await save('view')).toBeGreaterThan(1_000)
+  expect(await saidOfFiles()).toEqual([])
+  expect(await save('whole')).toBeGreaterThan(1_000)
+  expect(await saidOfFiles()).toEqual(['19 pictures are not drawn in this file: export the diagram as SVG or PDF to get every picture.'])
+  expect(errors).toEqual([])
+})

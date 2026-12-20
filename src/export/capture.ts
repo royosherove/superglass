@@ -739,6 +739,17 @@ function projectedBox(points: readonly THREE.Vector3[], camera: THREE.Camera): F
 }
 
 /**
+ * True where the shape stands in the camera's picture, whole or in part: the box of its corners there reaches
+ * into the frame. A shape level with the camera or behind it has no such box and may be seen in part: it counts.
+ */
+export function shapeInPicture(doc: ArchDocument, shape: ID, camera: THREE.Camera): boolean {
+  const node = doc.nodes[shape]
+  if (!node) return false
+  const box = projectedBox(shapeBoxes(doc, [node]).flatMap(boxCorners), camera)
+  return !box || (box.maxX >= -1 && box.minX <= 1 && box.maxY >= -1 && box.minY <= 1)
+}
+
+/**
  * Takes out of a drawing the name of every layer that the frame of the camera would cut, and answers the names it
  * took out. A name that is read in part reads wrong, and a picture cannot be panned to the rest of it. A fitted
  * still of everything counts the names (`stillFit`), so none is cut there. With "show only" on the still is of
@@ -1165,7 +1176,8 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       const draw = () => now.advance(time)
       if (only) drawnAlone(only, scene, draw)
       else draw()
-      bareFrames.tell(picturesLeftBare(scene, only))
+      // The pictures that this frame leaves bare: of the chosen shapes, of the whole diagram where the frame is fitted to it, else of the shapes in the view.
+      bareFrames.tell(picturesLeftBare(scene, only ? (shape) => only.includes(shape) : fitted ? undefined : (shape) => shapeInPicture(useDoc.getState().doc, shape, now.camera)))
       // A picture with a background has no see-through pixel in it. The stage's does: connectors are smoothed by
       // coverage, which leaves the right colour and a wrong alpha along their edges, and a PNG laid on a white
       // page would show them pale and broken. The colours are final as drawn; only the alpha is set straight.

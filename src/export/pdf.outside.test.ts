@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import { ADDRESS_FORMS, addressIn, shownForm } from '../art/testing/addressForms'
-import { avifHead, base64Of, blankEveryFour, iconHead, jpegHead, photoAddress, photoOfBytes } from '../art/testing/madePhotos'
+import { avifHead, avifOf, base64Of, blankEveryFour, iconHead, jpegHead, photoAddress, photoOfBytes } from '../art/testing/madePhotos'
 import { NOT_WRITTEN_FORMS } from '../art/testing/notWrittenForms'
 import { FILE_LIMITS } from '../files/limits'
 import { createDocument, createLayer, createNode } from '../model/defaults'
@@ -406,12 +406,21 @@ describe('a picture that a PDF cannot hold as it is stored', () => {
     ['a small photo with letters behind its base64 and a line break in it', 'writes no image', `${broken(OTHER_PHOTO)}#x`],
     ['a small photo with letters behind its base64', 'writes it as it came', `${OTHER_PHOTO}#x`],
     ['an icon file with a line break in its body', 'writes no image', broken(photoAddress(iconHead(), 'image/x-icon'))],
-    ['an AVIF with a line break in its body', 'writes no image', broken(photoAddress(avifHead(), 'image/avif'))],
     ['an address of another place with an ampersand', 'writes no image', `${OUTSIDE}?a=1&b=2`],
     ['an address of another place', 'writes it as it came', OUTSIDE],
   ])('is made without %s (the flat drawing %s) and with the photo beside it, and its maker is told once that the picture is not taken', async (_, flat, address) => {
     expect(shownPicture(address, null)).toBe(flat === 'writes no image' ? null : address)
     expect(await besideThePhoto(address)).toEqual({ images: 1, told: ['not-taken'] })
+    expect(asked).toEqual([])
+  })
+
+  it('is made without an AVIF whose first bytes say no size, with a line break in its body or without, and its export says once that its size cannot be read', async () => {
+    const unsized = photoAddress(avifHead(), 'image/avif')
+    for (const address of [unsized, broken(unsized)]) {
+      // The flat drawing asks for the picture without a hearer, so whoever makes the export hears of it.
+      const { made, leftOut } = await hearingWhatIsLeftOut(() => buildPdf(drawingWith(PHOTO, address)))
+      expect([await imagesIn(made), leftOut]).toEqual([1, 'A picture of the drawing is left out of this file: its size cannot be read. Save it again in a picture program.'])
+    }
     expect(asked).toEqual([])
   })
 
@@ -449,7 +458,7 @@ describe('a picture that a PDF cannot hold as it is stored', () => {
 
   it.each([
     ['a real icon file', photoAddress(iconFile(), 'image/x-icon')],
-    ['an AVIF, by its head', photoAddress(avifHead(), 'image/avif')],
+    ['an AVIF, by its head', photoAddress(avifOf(640, 480), 'image/avif')],
     ['a TIFF, by its head', photoAddress(Uint8Array.from([0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 0]), 'image/tiff')],
     ['a JPEG that begins with a colour profile, by its head', photoAddress(jpegHead(64, 64, [0xff, 0xe2, 0, 4, 0, 0]), 'image/jpeg')],
   ])('is made without %s as the app writes one, a kind that the PDF’s library does not hold: both patterns read the address, and its maker is told once that the picture is not taken', async (_, address) => {

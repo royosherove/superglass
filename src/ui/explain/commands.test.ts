@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SMALL_JPEG } from '../../art/testing/madePhotos'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandHint, commandUnavailable } from '../../commands/meta'
@@ -8,7 +9,7 @@ import { OPTIONS_TITLE } from '../shapeOptions/words'
 import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { EDIT_LABEL } from '../../commands/renameWords'
 import { explanationOf, shownBy } from '../../model/explanation'
-import { JPEG, PNG } from '../../model/testing/pictures'
+import { PNG } from '../../model/testing/pictures'
 import type { Explanation, ExplanationBlock } from '../../model/types'
 import { buildContextMenu } from '../../scene/overlay/contextMenu'
 import { everyWord, rowNamed } from '../../scene/overlay/menuTestkit'
@@ -138,7 +139,7 @@ describe('"Show the explanation’s picture large"', () => {
   /** Words, a picture, a picture that is not there, and a second picture. */
   const SHOTS: Explanation = {
     id: 'x_2',
-    blocks: [...text('The gate, then the review.'), { block: 'picture', src: PNG, alt: 'The gate' }, { block: 'picture', alt: 'Not there' }, { block: 'picture', src: JPEG, alt: 'The review' }],
+    blocks: [...text('The gate, then the review.'), { block: 'picture', src: PNG, alt: 'The gate' }, { block: 'picture', alt: 'Not there' }, { block: 'picture', src: SMALL_JPEG, alt: 'The review' }],
   }
   const shown = () => useShownLarge.getState().shown
   beforeEach(() => closeLarge())
@@ -156,7 +157,7 @@ describe('"Show the explanation’s picture large"', () => {
     useDoc.getState().explain(['a'], ['ab'], SHOTS)
     select(['a'])
     runCommand(EXPLAIN_SHOW_PICTURE)
-    expect(shown()).toEqual({ pictures: [{ src: PNG, alt: 'The gate' }, { src: JPEG, alt: 'The review' }], at: 0 })
+    expect(shown()).toEqual({ pictures: [{ src: PNG, alt: 'The gate' }, { src: SMALL_JPEG, alt: 'The review' }], at: 0 })
     closeLarge()
     select([], ['ab'])
     runCommand(EXPLAIN_SHOW_PICTURE)

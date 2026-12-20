@@ -85,7 +85,7 @@ describe('an address that is longer than a picture can need', () => {
       '2 pictures of the drawing are not drawn. The first: it is larger than 8 MB. Replace each photo with a smaller copy. Replace each other picture with a PNG of it.',
     )
     expect(notDrawnSays(['too-many-pixels', 'photo-too-long'], 'of the drawing')).toBe(
-      '2 pictures of the drawing are not drawn. The first: it has more than 120 million pixels. Replace each with a smaller copy.',
+      '2 pictures of the drawing are not drawn. The first: it may unpack to more than 120 million pixels. Replace each with a smaller copy.',
     )
   })
 

@@ -5,12 +5,14 @@
  * bytes say. So whoever draws a picture that a drawing holds asks that size first (./imageText.ts), of the bytes
  * as a browser reads them out of the address. An address is megabytes long and the size stands in its head: the
  * bytes are made in one walk forward, as far as they are asked for, and handed to the one reader of a picture's
- * head (src/files/pictureSize.ts).
+ * head (src/files/pictureSize.ts). What they say is of the bytes alone, so it is read once and kept by the
+ * address (`headOf`): every asker below answers out of the kept reading, whatever bound it then asks of it.
  */
 
 import { typeOfBytes } from '../files/kinds'
-import { sizeRead } from '../files/pictureSize'
-import type { ByteReader, PictureSize } from '../files/pictureSize'
+import { saidRead } from '../files/pictureSize'
+import type { ByteReader, PictureSaid, PictureSize } from '../files/pictureSize'
+import { keptByAddress } from './keptByAddress'
 import { hex } from './paintCount'
 
 /** As much of a photo's beginning as is read in search of its size: a JPEG's stands after what the camera wrote. */
@@ -140,6 +142,56 @@ function firstBytes(address: string, from: number, base64: boolean): { read: Byt
   return { read, looked: letters.looked }
 }
 
+/** What the first bytes of the picture in a `data:` address say, read once. */
+interface Head {
+  /** The size with the largest frame; null where the bytes tell none, and where the bound of letters cut them. */
+  said: PictureSaid | null
+  /** How many letters of the address were looked at for it. */
+  looked: number
+  /** The first eight bytes, which tell what kind of file it is. */
+  begins: Uint8Array
+}
+
+/**
+ * How many addresses keep what their first bytes say, and how many letters of addresses together
+ * (./keptByAddress.ts). The addresses: a drawing of two hundred picture shapes, or two hundred and fifty
+ * selected shapes that each name an explanation of four pictures, is asked without one address being read
+ * twice; what is kept beside an address is a few numbers. The letters: as many as the largest text of a drawing
+ * that is pasted, so the pictures of one drawing are kept together. Past either bound the address that was
+ * asked longest ago goes first, and is read again when it is asked.
+ */
+export const KEPT_HEADS = { addresses: 1_024, letters: 64_000_000 } as const
+
+/**
+ * What an address counts among the kept readings: its letters. The count of the page's memory (./counted.ts)
+ * reads an address to its first letter past Latin-1, a plain one whole, and a reading looks at a head alone: its
+ * keeping looks at no letter. The page's memory holds two bytes a letter at the most.
+ */
+const lettersOf = (address: string): number => address.length
+
+/** The readings that are kept for each address, by how its body was read: from where, and whether as base64. */
+const readingsOf = keptByAddress((): Map<string, Head> => new Map(), KEPT_HEADS.letters, KEPT_HEADS.addresses, lettersOf)
+
+/**
+ * What the first bytes of the picture in a `data:` address say: read at the first asking, and found again by
+ * the address at every later one. A head that the bound of letters cut says nothing: a browser reads on past
+ * the bound, and a GIF whose bytes end before a frame would answer its screen for a frame that stands behind
+ * blanks without end. `from`: where the body of the address begins; `base64`: whether it is written so.
+ */
+function headOf(address: string, from: number, base64: boolean): Head {
+  const readings = readingsOf(address)
+  const how = `${from}${base64 ? ' as base64' : ''}`
+  const known = readings.get(how)
+  if (known !== undefined) return known
+  const bytes = firstBytes(address, from, base64)
+  const said = saidRead(bytes.read)
+  const looked = bytes.looked()
+  // A copy: the bytes that were made for the reading are let go with it.
+  const head: Head = { said: looked < HEAD_LETTERS ? said : null, looked, begins: bytes.read(0, 8).slice() }
+  readings.set(how, head)
+  return head
+}
+
 /**
  * The size that the photo of a `data:` address says in its first bytes, as a browser tells a photo: a PNG's, a
  * JPEG's, a GIF's, a WebP's, a BMP's and that of a file of boxes, whatever type the address names. Null where the bytes tell none, and
@@ -147,19 +199,17 @@ function firstBytes(address: string, from: number, base64: boolean): { read: Byt
  * `from`: where the body of the address begins; `base64`: whether it is written so.
  */
 export function sizeOfPhoto(address: string, from: number, base64: boolean): PictureSize | null {
-  return photoRead(address, from, base64).size
+  return photoRead(address, from, base64).said?.size ?? null
 }
 
 /**
- * The same size, with how many letters of the address were looked at for it: whoever asks many addresses counts
- * them. A head that the bound of letters cut says no size: a browser reads on past the bound, and a GIF whose
- * bytes end before a frame would answer its screen for a frame that stands behind blanks without end.
+ * What those first bytes say, the size with the largest frame that a bound is asked of, and how many letters of
+ * the address were looked at for it when it was read: whoever asks many addresses counts them, alike at the
+ * first asking and at a later one.
  */
-export function photoRead(address: string, from: number, base64: boolean): { size: PictureSize | null; looked: number } {
-  const bytes = firstBytes(address, from, base64)
-  const size = sizeRead(bytes.read)
-  const looked = bytes.looked()
-  return { size: looked < HEAD_LETTERS ? size : null, looked }
+export function photoRead(address: string, from: number, base64: boolean): { said: PictureSaid | null; looked: number } {
+  const { said, looked } = headOf(address, from, base64)
+  return { said, looked }
 }
 
 /**
@@ -167,7 +217,7 @@ export function photoRead(address: string, from: number, base64: boolean): { siz
  * type its address names. `from`: where the body of the address begins; `base64`: whether it is written so.
  */
 export function beginsAsJpeg(address: string, from: number, base64: boolean): boolean {
-  return typeOfBytes(firstBytes(address, from, base64).read(0, 3)) === 'image/jpeg'
+  return isJpeg(headOf(address, from, base64).begins)
 }
 
 /** The four bytes that a font's file begins with: WOFF, WOFF2, OpenType, TrueType in its two ways, and a collection. */
@@ -179,12 +229,26 @@ const FIRST_BOX = 'ftyp'
 /** True where those four letters stand in a file's first bytes from `at`. */
 const lettersAt = (head: Uint8Array, at: number, letters: string): boolean => head.length >= at + 4 && [...letters].every((letter, n) => head[at + n] === letter.charCodeAt(0))
 
+/** True where a file's first bytes are a JPEG's. */
+const isJpeg = (head: Uint8Array): boolean => typeOfBytes(head.subarray(0, 3)) === 'image/jpeg'
+
+/** True where a file's first bytes are those of a file of boxes. */
+const isBoxes = (head: Uint8Array): boolean => lettersAt(head, 4, FIRST_BOX)
+
+/**
+ * True where a file's first bytes are a JPEG's or those of a file of boxes: the kinds that a browser may answer
+ * smaller than it decodes them, so that their size is asked of their bytes before a browser is handed them.
+ */
+export function sizeIsAskedOfBytes(head: Uint8Array): boolean {
+  return isJpeg(head) || isBoxes(head)
+}
+
 /**
  * True where the first bytes of a `data:` address are those of a file of boxes, as an AVIF is, whatever type the
  * address names. `from`: where the body of the address begins; `base64`: whether it is written so.
  */
 export function beginsAsBoxes(address: string, from: number, base64: boolean): boolean {
-  return lettersAt(firstBytes(address, from, base64).read(0, 8), 4, FIRST_BOX)
+  return isBoxes(headOf(address, from, base64).begins)
 }
 
 /**
@@ -193,6 +257,6 @@ export function beginsAsBoxes(address: string, from: number, base64: boolean): b
  * no font. `from`: where the body of the address begins; `base64`: whether it is written so.
  */
 export function beginsAsFont(address: string, from: number, base64: boolean): boolean {
-  const head = firstBytes(address, from, base64).read(0, 8)
-  return FONT_MARKS.some((mark) => lettersAt(head, 0, mark)) && !lettersAt(head, 4, FIRST_BOX)
+  const head = headOf(address, from, base64).begins
+  return FONT_MARKS.some((mark) => lettersAt(head, 0, mark)) && !isBoxes(head)
 }

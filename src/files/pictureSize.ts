@@ -1,16 +1,28 @@
 /**
  * A picture's size in pixels, read from its own first bytes: where the command line and the server run there is
  * no decoder, and a PNG, a JPEG, a GIF, a WebP and a BMP each say their size in their head, a file of boxes (an
- * AVIF) in a box of its properties.
+ * AVIF) in a box of its properties and in the head of the picture that is coded in it.
  *
  * ONE reader for everybody who asks before a picture is drawn: the server and the page for the bound of a
  * message's picture, the command line for a shape's footprint, and the exporters, which hand in a reader of
  * their own over a data address (src/export/flat/pictureSize.ts) so that a large picture is never made whole.
  */
 
+import { bitsOf, codedSizes } from './av1Size'
+
 export interface PictureSize {
   width: number
   height: number
+}
+
+/**
+ * What the first bytes of a picture say: its size, and the largest frame that a decoder may lay of them. The two
+ * differ for a file of boxes behind whose header a frame may say a size of its own (./av1Size.ts). A proportion
+ * and a footprint are of the size; a bound of pixels is asked of the frame.
+ */
+export interface PictureSaid {
+  size: PictureSize
+  frame: PictureSize
 }
 
 /** Reads up to `length` bytes of a picture from `offset`; fewer where the picture ends there. */
@@ -30,7 +42,7 @@ function pngSize(head: Uint8Array): PictureSize | null {
   return head.length >= 24 && says(head, 12, 'IHDR') ? sized(be32(head, 16), be32(head, 20)) : null
 }
 
-/** How many segments of a JPEG, blocks of a GIF and boxes of one row of a file of boxes are stepped over in search of a size. */
+/** How many segments of a JPEG, blocks of a GIF and boxes of one row of a file of boxes are stepped over in search of a size: a file of more says none. */
 const MOST_STEPS = 4000
 
 /**
@@ -115,50 +127,171 @@ interface Box {
 
 /**
  * The boxes that stand in a row from `from` to `to`. Each says its length before the four letters of its kind: a
- * length of 1 is written in eight bytes behind the kind, a length of 0 reaches to the end of the row. The row
- * ends at a box that says a length shorter than its own head, and after as many boxes as are stepped over.
+ * length of 1 is written in eight bytes behind the kind, a length of 0 reaches to the end of the row. The file's
+ * own row says no end (`to` is infinite) and ends where the bytes do.
+ *
+ * Null for a row that is not walked to the end that it says: it holds more boxes than are stepped over, a box
+ * says a length shorter than its own head or longer than the row, or the bytes that are read end within it. What
+ * stands behind such a cut was not seen, so what stands before it answers for nothing.
  */
-function boxesIn(read: ByteReader, from: number, to: number): Box[] {
+function boxesIn(read: ByteReader, from: number, to: number): Box[] | null {
   const boxes: Box[] = []
   let offset = from
-  for (let step = 0; step < MOST_STEPS && offset < to; step++) {
+  for (let step = 0; offset < to; step++) {
     const head = read(offset, 16)
-    if (head.length < 8) break
+    if (head.length < 8) return to === Infinity ? boxes : null
     const short = be32(head, 0)
     const body = short === 1 ? 16 : 8
     const length = short === 1 ? (head.length < 16 ? 0 : be32(head, 8) * 2 ** 32 + be32(head, 12)) : short === 0 ? to - offset : short
-    if (length < body) break
-    boxes.push({ head, from: offset + body, to: Math.min(to, offset + length) })
+    if (step === MOST_STEPS || length < body || offset + length > to) return null
+    boxes.push({ head, from: offset + body, to: offset + length })
     offset += length
   }
-  return boxes
+  // The head of the last box was read; where the row's last byte was not, the bytes end within what that box holds.
+  return to === Infinity || read(to - 1, 1).length === 1 ? boxes : null
 }
 
-/** The first box of that kind in a row of boxes; null where the row holds none. */
-function boxOf(read: ByteReader, from: number, to: number, kind: string): Box | null {
-  return boxesIn(read, from, to).find((box) => says(box.head, 4, kind)) ?? null
+/** The one box of that kind among the boxes of a row; null where the row holds none, and where it holds several: readers differ in which they take. */
+function oneOf(boxes: Box[] | null, kind: string): Box | null {
+  const found = boxes?.filter((box) => says(box.head, 4, kind)) ?? []
+  return found.length === 1 ? found[0] : null
+}
+
+/** Where an item of a file of boxes stands: its number, and its one stretch of bytes; `inFile` where the stretch is counted from the beginning of this file. */
+interface Place {
+  item: number
+  inFile: boolean
+  from: number
+  to: number
+}
+
+/** The most items of one file that are followed: a still picture holds a handful (its colours, how see-through it is, a small copy, what a camera noted). */
+const MOST_ITEMS = 64
+
+/** The counts of bytes in which the box of places may write an offset or a length. */
+const PLACE_BYTES = [0, 4, 8]
+
+/**
+ * Where the items of a file of boxes stand, as its box of places (`iloc`) says. Null where the box is none of
+ * its three versions or ends early, where it places more items than are followed, and where an item stands in
+ * several stretches or in one without a length, which reaches to wherever the file ends.
+ */
+function placesOf(read: ByteReader, box: Box | null): Place[] | null {
+  if (!box) return null
+  const bits = bitsOf(read(box.from, box.to - box.from))
+  const version = bits(8)
+  bits(24)
+  const [offsetBytes, lengthBytes, baseBytes, indexBytes] = [bits(4), bits(4), bits(4), bits(4)]
+  const wide = version === 2 ? 32 : 16
+  const count = bits(wide)
+  if (!(version <= 2 && count <= MOST_ITEMS) || ![offsetBytes, lengthBytes, baseBytes, indexBytes].every((bytes) => PLACE_BYTES.includes(bytes))) return null
+  const places: Place[] = []
+  for (let n = 0; n < count; n++) {
+    const item = bits(wide)
+    // From the second version on: what the offsets are counted from; nought is the beginning of the file.
+    const method = version === 0 ? 0 : bits(16) & 0x0f
+    const file = bits(16)
+    const base = bits(8 * baseBytes)
+    const stretches = bits(16)
+    if (version > 0) bits(8 * indexBytes)
+    const from = base + bits(8 * offsetBytes)
+    const length = bits(8 * lengthBytes)
+    if (!(stretches === 1 && length > 0)) return null
+    places.push({ item, inFile: method === 0 && file === 0, from, to: from + length })
+  }
+  return places
 }
 
 /**
- * A file of boxes (an AVIF, a HEIC) says the size of its coded picture in a box among its properties: the
- * largest where several say one, as a picture that is laid of tiles says the tiles' too. A browser may show a
- * part of the picture alone and answer that part's size: it decodes the coded picture whole.
+ * The kind of each item of a file of boxes by its number, as the entries of its box of items (`iinf`) say in
+ * their second or third version. Null where an entry is of another version or ends early, where the row of
+ * entries is not walked to its end, and where two entries name one item.
  */
-function boxesSize(read: ByteReader): PictureSize | null {
-  const meta = boxOf(read, 0, Infinity, 'meta')
-  // What a meta box holds stands behind the four bytes of its version.
-  const properties = meta && boxOf(read, meta.from + 4, meta.to, 'iprp')
-  const held = properties && boxOf(read, properties.from, properties.to, 'ipco')
-  if (!held) return null
-  let largest: PictureSize | null = null
-  for (const box of boxesIn(read, held.from, held.to)) {
-    if (!says(box.head, 4, 'ispe')) continue
-    // Behind the four bytes of its version: the width, then the height.
-    const said = read(box.from, 12)
-    const size = said.length < 12 ? null : sized(be32(said, 4), be32(said, 8))
-    if (size && (!largest || size.width * size.height > largest.width * largest.height)) largest = size
+function kindsOf(read: ByteReader, box: Box | null): Map<number, string> | null {
+  if (!box) return null
+  // Behind the four bytes of the version stands the count of entries: in two bytes in the first version, in four from then on.
+  const entries = boxesIn(read, box.from + (read(box.from, 1)[0] === 0 ? 6 : 8), box.to)
+  if (!entries) return null
+  const kinds = new Map<number, string>()
+  for (const entry of entries) {
+    const said = read(entry.from, 14)
+    // An item's number is written in four bytes in the third version, in two before; behind it and two bytes of protection stand the four letters of the kind.
+    const wide = said[0] === 3 ? 4 : 2
+    const item = wide === 4 ? be32(said, 4) : be16(said, 4)
+    if (!says(entry.head, 4, 'infe') || !(said[0] === 2 || said[0] === 3) || said.length < 10 + wide || kinds.has(item)) return null
+    kinds.set(item, String.fromCharCode(...said.subarray(6 + wide, 10 + wide)))
   }
-  return largest
+  return kinds
+}
+
+/** The kind of item that holds a picture coded in AV1. */
+const CODED = 'av01'
+
+/** The kinds of item that hold no pixels: what a camera noted, and a description. */
+const NO_PIXELS = ['Exif', 'mime']
+
+/**
+ * What every picture says that is coded in the items of a file of boxes, whichever of them a browser decodes:
+ * a file cannot hide a large picture behind a small first one. `held`: the boxes of its meta box. Null where an
+ * item cannot be followed: it is of a kind that is not known (a picture laid of tiles is decoded tile by tile),
+ * it is named by no entry, its bytes do not stand in this file, or its units do not lead to a sequence header and
+ * to its end (./av1Size.ts); and where the file holds no coded picture at all.
+ */
+function codedIn(read: ByteReader, held: Box[] | null): PictureSaid[] | null {
+  const places = placesOf(read, oneOf(held, 'iloc'))
+  const kinds = kindsOf(read, oneOf(held, 'iinf'))
+  if (!places || !kinds) return null
+  const sizes: PictureSaid[] = []
+  for (const place of places) {
+    const kind = kinds.get(place.item)
+    if (kind !== undefined && NO_PIXELS.includes(kind)) continue
+    const coded = kind === CODED && place.inFile ? codedSizes(read, place.from, place.to) : null
+    if (!coded || coded.length === 0) return null
+    sizes.push(...coded)
+  }
+  return sizes.length > 0 ? sizes : null
+}
+
+/** The sizes that the boxes of a row of properties say (`ispe`): behind the four bytes of its version each holds the width, then the height. */
+function sizesSaid(read: ByteReader, properties: Box[]): PictureSize[] {
+  const sizes: PictureSize[] = []
+  for (const box of properties) {
+    const said = says(box.head, 4, 'ispe') ? read(box.from, 12) : null
+    const size = said && said.length === 12 ? sized(be32(said, 4), be32(said, 8)) : null
+    if (size) sizes.push(size)
+  }
+  return sizes
+}
+
+/** The brand that a still AVIF names first. */
+const STILL_BRAND = 'avif'
+
+/** The size of the most pixels among these. */
+const largest = (sizes: PictureSize[]): PictureSize => sizes.reduce((most, size) => (size.width * size.height > most.width * most.height ? size : most))
+
+/**
+ * The most pixels that a browser decodes of a file of boxes (an AVIF): the largest of what the boxes of its
+ * properties say and of the pictures that are coded in its items, as their headers say them and as a frame
+ * behind a header may. A box may say less than is coded, and a browser decodes what is coded: whole, though it
+ * shows a part or a smaller copy.
+ *
+ * Null wherever the file cannot be followed to that answer: a row of its boxes or one of its items is not, it
+ * holds two boxes where a file holds one, or it may be read as a sequence, of which every picture says its own
+ * size: it names another brand first, or holds a box of tracks.
+ */
+function boxesSaid(read: ByteReader): PictureSaid | null {
+  const file = boxesIn(read, 0, Infinity)
+  if (!file || !says(read(0, 12), 8, STILL_BRAND) || file.some((box) => says(box.head, 4, 'moov'))) return null
+  const meta = oneOf(file, 'meta')
+  // What a meta box holds stands behind the four bytes of its version; one without a length reaches to wherever the file ends.
+  const held = meta && meta.to < Infinity ? boxesIn(read, meta.from + 4, meta.to) : null
+  const properties = oneOf(held, 'iprp')
+  const list = properties && oneOf(boxesIn(read, properties.from, properties.to), 'ipco')
+  const said = list && boxesIn(read, list.from, list.to)
+  const coded = codedIn(read, held)
+  if (!said || !coded) return null
+  const boxed = sizesSaid(read, said)
+  return { size: largest([...boxed, ...coded.map((picture) => picture.size)]), frame: largest([...boxed, ...coded.map((picture) => picture.frame)]) }
 }
 
 /** The length of a BMP's oldest header, in which the width and the height are 16 bits each. */
@@ -173,25 +306,39 @@ function bmpSize(head: Uint8Array): PictureSize | null {
   return le32(head, 14) === BMP_OLD_HEADER ? sized(le16(head, 18), le16(head, 20)) : sized(le32(head, 18), Math.abs(le32(head, 22)))
 }
 
+/** A picture whose frame is of the size that its head says: every kind but a file of boxes. */
+const ofOneSize = (size: PictureSize | null): PictureSaid | null => size && { size, frame: size }
+
 /**
- * The size the picture behind a reader says of itself: a PNG's, a JPEG's (as stored: a turn that a camera's note
- * asks for is not applied), a GIF's, a WebP's and a BMP's, and the coded picture's of a file of boxes. Null for
- * anything else, for a head that is cut short and for one that names no size.
+ * What the picture behind a reader says of itself: the size of a PNG, of a JPEG (as stored: a turn that a
+ * camera's note asks for is not applied), of a GIF, of a WebP and of a BMP, and the most that a browser decodes
+ * of a file of boxes, with the largest frame that it may lay. Null for anything else, for a head that is cut
+ * short, for one that names no size and for a file of boxes that cannot be followed to its coded picture.
  */
-export function sizeRead(read: ByteReader): PictureSize | null {
+export function saidRead(read: ByteReader): PictureSaid | null {
   const head = read(0, 32)
-  if (head[0] === 0x89 && says(head, 1, 'PNG')) return pngSize(head)
-  if (head.length >= 4 && head[0] === 0xff && head[1] === 0xd8) return jpegSize(read)
-  if (says(head, 0, 'GIF8')) return gifSize(read)
-  if (says(head, 0, 'RIFF') && says(head, 8, 'WEBP')) return webpSize(head)
-  if (says(head, 0, 'BM')) return bmpSize(head)
-  if (says(head, 4, 'ftyp')) return boxesSize(read)
+  if (head[0] === 0x89 && says(head, 1, 'PNG')) return ofOneSize(pngSize(head))
+  if (head.length >= 4 && head[0] === 0xff && head[1] === 0xd8) return ofOneSize(jpegSize(read))
+  if (says(head, 0, 'GIF8')) return ofOneSize(gifSize(read))
+  if (says(head, 0, 'RIFF') && says(head, 8, 'WEBP')) return ofOneSize(webpSize(head))
+  if (says(head, 0, 'BM')) return ofOneSize(bmpSize(head))
+  if (says(head, 4, 'ftyp')) return boxesSaid(read)
   return null
 }
 
-/** The size bytes in hand say of themselves, as `sizeRead` reads it. */
+/** The size that the picture behind a reader says of itself, as `saidRead` reads it: for a proportion, never for a bound. */
+export function sizeRead(read: ByteReader): PictureSize | null {
+  return saidRead(read)?.size ?? null
+}
+
+/** What bytes in hand say of themselves, as `saidRead` reads it. */
+export function pictureSaid(bytes: Uint8Array): PictureSaid | null {
+  return saidRead((offset, length) => bytes.subarray(offset, offset + length))
+}
+
+/** The size that bytes in hand say of themselves: for a proportion, never for a bound. */
 export function pictureSize(bytes: Uint8Array): PictureSize | null {
-  return sizeRead((offset, length) => bytes.subarray(offset, offset + length))
+  return pictureSaid(bytes)?.size ?? null
 }
 
 const MAX_FOOTPRINT = 320

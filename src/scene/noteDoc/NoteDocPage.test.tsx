@@ -675,8 +675,8 @@ describe('the pictures of a sticky note on the stage', () => {
 
     it('count the pictures that wait as bare on their stage, each with its note', () => {
       expect(picturesLeftBare(state().scene)).toBe(2)
-      expect(picturesLeftBare(state().scene, [farthest[0]])).toBe(1)
-      expect(picturesLeftBare(state().scene, [ids[0]])).toBe(0)
+      expect(picturesLeftBare(state().scene, (shape) => shape === farthest[0])).toBe(1)
+      expect(picturesLeftBare(state().scene, (shape) => shape === ids[0])).toBe(0)
       mount(ids.slice(0, PICTURES_ON_STAGE))
       expect(picturesLeftBare(state().scene)).toBe(0)
     })

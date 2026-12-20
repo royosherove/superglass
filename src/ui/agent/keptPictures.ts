@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla'
 import type { StoreApi } from 'zustand/vanilla'
 import { isPictureKind } from '../../api/chatPictures.mjs'
+import { brokenByBytes } from '../../art/imageText'
+import { HEAD_BYTES } from '../../art/photoSize'
 import { MOST_PIXELS } from '../../commands/images'
 import type { PixelSize } from '../../commands/images'
 import { typeOfBytes } from '../../files/kinds'
@@ -16,7 +18,9 @@ import type { Chat } from './chat'
  * page's own. A picture's `src` is never an address of a server.
  *
  * What the server kept is whatever a program sent it, and its own look reads only what a picture's head says. So a
- * picture is shown only after the browser, having loaded it off the page, has said its size, and the pictures of
+ * picture's first bytes are asked before the browser is handed it (`brokenByBytes`: one that says more px than this
+ * page draws, and a JPEG that says no size, gets no address), a picture is shown only after the browser, having
+ * loaded it off the page, has said its size, and the pictures of
  * one message together are held to the one bound of px this page draws (the door's own: src/commands/images.ts):
  * a row of squares of 48 px never costs the tab more than one picture at that bound does.
  */
@@ -68,13 +72,13 @@ export function createKeptPictures(api: AgentPictures, addresses: Pick<typeof UR
    * A picture's bytes under an address of the page's, told by their first bytes as the server tells them, with the
    * larger px of two words: what the browser says of it once it has loaded it off the page, and what its own head
    * says, by which the server took it (a picture that states a density is said smaller by the browser than it is
-   * read); null for one that is gone; `NOT_SHOWN` for one that is none of the four kinds or that the browser does
-   * not load.
+   * read); null for one that is gone; `NOT_SHOWN` for one that is none of the four kinds, for one whose first bytes
+   * break a bound, which gets no address, and for one that the browser does not load.
    */
   const lookedAt = async (bytes: Uint8Array | null): Promise<Looked> => {
     if (bytes === null) return null
     const type = typeOfBytes(bytes)
-    if (!isPictureKind(type)) return NOT_SHOWN
+    if (!isPictureKind(type) || brokenByBytes(bytes.subarray(0, HEAD_BYTES)) !== null) return NOT_SHOWN
     const address = addresses.createObjectURL(new Blob([new Uint8Array(bytes)], { type }))
     const size = await sizeOf(address)
     if (size !== null) return { address, px: Math.max(pxOf(size), pxOf(pictureSize(bytes))) }

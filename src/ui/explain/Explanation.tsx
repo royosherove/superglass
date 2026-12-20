@@ -7,6 +7,7 @@ import { headingSize } from '../../model/noteDoc'
 import { measureOf } from '../../model/pictureMeasure'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../model/types'
 import { Tooltip } from '../kit'
+import { notHandedSays } from './pictureAsked'
 import { largeOf, showLarge } from './shownLarge'
 import { PICTURE_MISSING, SHOW_LARGER, showLarger } from './words'
 import './explain.css'
@@ -16,7 +17,8 @@ import './explain.css'
  * become React elements and every word a text node; no markup is ever made from data. What it can put on the
  * page is twelve elements, each with a fixed list of attributes (the table of Explanation.test.tsx). What comes
  * from the data into an attribute is a link's `href`, which has passed `linkOf` at this very moment, a
- * picture's `src`, which has passed `pictureOf` as the blocks were read, what the picture shows (`alt`), and the
+ * picture's `src`, which has passed `pictureOf` as the blocks were read and whose first bytes are asked before the
+ * element gets it (./pictureAsked.ts), what the picture shows (`alt`), and the
  * picture's own measure: two whole numbers read off its first bytes (`roomOf`).
  *
  * The blocks are read again as they are drawn (`readExplanation`): they may come from a store that something
@@ -96,14 +98,17 @@ function roomOf(src: string): CSSProperties | undefined {
  * A picture: as wide as the words at the most and twelve times their size high (./explain.css). Where it can be
  * pressed it is a button that shows it large over the stage (./Viewer.tsx): a room cannot read a screenshot at
  * a card's size. The `img` carries `src`, `alt`, `decoding` and its own measure (`roomOf`), and nothing else. A
- * picture that is not there (its drawing came without it) is a plate that says so, with what the picture showed.
+ * picture that is not there (its drawing came without it) is a plate that says so, with what the picture showed;
+ * so is a picture that no element is handed, and its plate says why (`notHandedSays`).
  */
 function Picture({ src, alt, live, showLarge }: { src: string | undefined; alt: string; live: boolean; showLarge: (src: string) => void }) {
-  if (src === undefined) {
+  // Asked once an address, however often the card is laid again.
+  const notDrawn = useMemo(() => (src === undefined ? PICTURE_MISSING : notHandedSays(src)), [src])
+  if (src === undefined || notDrawn !== null) {
     return (
       <p className="explain__missing" dir="auto">
         {alt !== '' && <strong>{alt}</strong>}
-        <span>{PICTURE_MISSING}</span>
+        <span>{notDrawn}</span>
       </p>
     )
   }

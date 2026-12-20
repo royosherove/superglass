@@ -18,13 +18,13 @@ describe('the pictures that a stage leaves bare', () => {
     expect(count.count()).toBe(2)
   })
 
-  it('are those of the chosen shapes alone where a picture is of chosen shapes', () => {
+  it('are those of the shapes that a frame holds alone, where it does not hold the whole stage', () => {
     const count = leftBare()
     count.say({}, 'photo', 1)
     count.say({}, 'note', 3)
     count.say({}, undefined, 5)
-    expect(count.count(['note'])).toBe(3)
-    expect(count.count(['photo', 'note'])).toBe(4)
-    expect(count.count([])).toBe(0)
+    expect(count.count((shape) => shape === 'note')).toBe(3)
+    expect(count.count((shape) => shape !== 'elsewhere')).toBe(4)
+    expect(count.count(() => false)).toBe(0)
   })
 })

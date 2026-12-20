@@ -13,7 +13,7 @@
 
 import { bytesOfPayload } from '../files/base64'
 import { FILE_LIMITS } from '../files/limits'
-import type { PictureSize } from '../files/pictureSize'
+import type { PictureSaid, PictureSize } from '../files/pictureSize'
 import { sizeWords } from '../files/words'
 import { allNodes } from '../model/diagrams'
 import type { ArchDocument } from '../model/types'
@@ -22,7 +22,8 @@ import { MOST_PIXELS, tooManyPixels } from './drawnSize'
 import { keptByAddress } from './keptByAddress'
 import { hex, PAINT_BOUNDS, PAINT_BROKEN, paintOf, pictureEnds, showsEveryMark, SVG_TYPE, takesLooks } from './paintCount'
 import type { Otherwise, PaintBound, PaintWork } from './paintCount'
-import { beginsAsBoxes, beginsAsFont, beginsAsJpeg, photoRead, sizeOfPhoto } from './photoSize'
+import { pictureSaid } from '../files/pictureSize'
+import { beginsAsBoxes, beginsAsFont, beginsAsJpeg, photoRead, sizeIsAskedOfBytes, sizeOfPhoto } from './photoSize'
 import { BOUND_BROKEN, brokenBound } from './textCount'
 import type { TextBound } from './textCount'
 
@@ -66,8 +67,12 @@ const LARGER = `it is larger than ${sizeWords(MOST_BYTES)}`
 /** So many pixels in millions, cut to a tenth: a picture that has more than `pixels` has more than this. */
 const millions = (pixels: number): string => String(Math.floor(pixels / 100_000) / 10)
 
-/** More pixels than are drawn of a photo, as the end of a sentence about the picture. */
-const morePixelsThan = (most: number): string => `it has more than ${millions(most)} million pixels`
+/**
+ * More pixels than are drawn of a photo, as the end of a sentence about the picture. The bound is asked of the
+ * largest frame that the photo's first bytes allow, which a browser may lay out for it, and a photo may itself
+ * have fewer pixels than that: so the sentence says what the photo may unpack to, which is true of both.
+ */
+const morePixelsThan = (most: number): string => `it may unpack to more than ${millions(most)} million pixels`
 
 /** Each bound as the end of a sentence about the picture. */
 const WHY: Record<ImageBound, string> = {
@@ -522,9 +527,9 @@ function askedOfBytes<Answer>(address: string, ask: (address: string, from: numb
 }
 
 /**
- * What a photo inside an SVG picture weighs: its pixels, by the size that its first bytes say. The picture is
- * refused for its photos where one has more pixels than a page draws, and where they weigh more together than a
- * picture may paint. Bytes that say no size hide what the picture costs where a browser paints a picture of the
+ * What a photo inside an SVG picture weighs: its pixels, by the largest frame that its first bytes say. The
+ * picture is refused for its photos where one has more pixels than a page draws, and where they weigh more
+ * together than a picture may paint. Bytes that say no size hide what the picture costs where a browser paints a picture of the
  * address or nothing, and in a style sheet unless they begin as a font begins; where the address may be a label
  * they weigh nothing. The letters that are looked at for the size take steps of the verdict's count: a size may
  * stand a megabyte into a photo, and a picture may hold many.
@@ -532,10 +537,10 @@ function askedOfBytes<Answer>(address: string, ask: (address: string, from: numb
 function paintedByPhoto(address: string, otherwise: Otherwise, work: Verdict): number | ImageBound {
   const read = askedOfBytes(address, photoRead)
   if (read !== null && !takesLooks(work, read.looked)) return 'paints-too-much'
-  const size = read?.size ?? null
-  if (size === null) return otherwise === 'anything' || (otherwise === 'font' && askedOfBytes(address, beginsAsFont) === true) ? 0 : 'hidden'
-  if (tooManyPixels(size)) return 'photos-inside'
-  const paints = Math.floor((size.width * size.height) / PIXELS_A_PAINT)
+  const frame = read?.said?.frame ?? null
+  if (frame === null) return otherwise === 'anything' || (otherwise === 'font' && askedOfBytes(address, beginsAsFont) === true) ? 0 : 'hidden'
+  if (tooManyPixels(frame)) return 'photos-inside'
+  const paints = Math.floor((frame.width * frame.height) / PIXELS_A_PAINT)
   work.photos += paints
   return work.photos > PAINT_BOUNDS.paints ? 'photos-inside' : paints
 }
@@ -596,37 +601,44 @@ function keepVerdict(address: string, verdict: ImageBound | null): void {
  * base64 behind a broken word is asked as the browser that keeps the break reads it: as it is written out. An
  * address whose type begins as an SVG picture's does and is not that type is no photo: a browser draws no
  * picture of it, and a program that reads a type more widely would read a text out of it that nothing counted,
- * so it is hidden. Asked anew each time: it reads some tens of letters, which is less than it takes to find a
- * megabyte's address among the kept verdicts.
+ * so it is hidden. What the first bytes say is kept by the address (./photoSize.ts): the bound is asked of the
+ * kept reading at each asking.
  */
 function brokenPhoto(address: string): ImageBound | null {
   const body = dataBody(address)
   if (body === null) return null
   if (spelled(body.head, SVG_TYPE_BEGINS) >= 0) return 'hidden'
-  const size = saidIn(address, body)
-  return size && tooManyPixels(size) ? 'too-many-pixels' : null
+  const said = saidIn(address, body)
+  return said && tooManyPixels(said.frame) ? 'too-many-pixels' : null
 }
 
-/** The size that the first bytes of the body of a photo's address say, as a browser reads the body. */
-function saidIn(address: string, body: { head: string; from: number }): PictureSize | null {
+/** What the first bytes of the body of a photo's address say, as a browser reads the body. */
+function saidIn(address: string, body: { head: string; from: number }): PictureSaid | null {
   const { base64, broken } = writtenAs(body.head)
-  return sizeOfPhoto(address, body.from, base64) ?? (broken ? sizeOfPhoto(address, body.from, false) : null)
+  return photoRead(address, body.from, base64).said ?? (broken ? photoRead(address, body.from, false).said : null)
 }
 
 /**
- * The size that the photo of a `data:` address says in its first bytes; null where they say none, for an address
- * that is no such one and for one whose type begins as an SVG picture's does.
+ * What the photo of a `data:` address says in its first bytes: its size, and the largest frame, which a bound is
+ * asked of. Null where they say none, for an address that is no such one and for one whose type begins as an
+ * SVG picture's does.
  */
-export function sizeSaid(address: string): PictureSize | null {
+function photoSaid(address: string): PictureSaid | null {
   const body = dataBody(address)
   return body === null || spelled(body.head, SVG_TYPE_BEGINS) >= 0 ? null : saidIn(address, body)
+}
+
+/** The size that the photo of a `data:` address says in its first bytes, for its proportion; null where `photoSaid` is. */
+export function sizeSaid(address: string): PictureSize | null {
+  return photoSaid(address)?.size ?? null
 }
 
 /**
  * True for a JPEG and for a file of boxes (an AVIF) whose first bytes say no size. A JPEG: more segments stand
  * before its frame than are walked, its head is longer than is read, bytes that are no marker stand between two
- * segments, or its bytes end before a frame. A file of boxes: no box of its properties says one within the bytes
- * that are read. Nothing but a browser's own answer then bounds the pixels that the browser decodes of it, and
+ * segments, or its bytes end before a frame. A file of boxes: the picture that is coded in it is not followed
+ * within the bytes that are read (src/files/pictureSize.ts), as that of a sequence and of a picture laid of
+ * tiles. Nothing but a browser's own answer then bounds the pixels that the browser decodes of it, and
  * that answer may be smaller than the picture that is decoded (a JPEG's density, the part of a file of boxes
  * that is shown): whoever draws on the stage hands no browser such a photo. A photo as a camera or a drawing
  * tool writes it says its size well within the bytes that are read.
@@ -637,6 +649,19 @@ export function photoSaysNoSize(address: string): boolean {
   const { base64, broken } = writtenAs(body.head)
   const begins = (asBase64: boolean): boolean => beginsAsJpeg(address, body.from, asBase64) || beginsAsBoxes(address, body.from, asBase64)
   return begins(base64) || (broken && begins(false))
+}
+
+/**
+ * The bound that the file of a photo breaks by its first bytes, for a door that hands a person's file to a
+ * browser: more pixels than a page draws, by the largest frame that the bytes say, since a browser decodes them
+ * all whatever size it answers; and no size, where the bytes are a JPEG's or those of a file of boxes and say none.
+ * Null for any other file: what the browser answers of it is asked then. `most`: the pixels that the asker
+ * draws, where they are fewer than a page draws.
+ */
+export function brokenByBytes(head: Uint8Array, most?: number): ImageBound | null {
+  const said = pictureSaid(head)
+  if (said) return tooManyPixels(said.frame, most) ? 'too-many-pixels' : null
+  return sizeIsAskedOfBytes(head) ? 'no-size' : null
 }
 
 /**
@@ -651,15 +676,15 @@ function readAsSaid(said: PictureSize, read: PictureSize): boolean {
 
 /**
  * The bound that a photo breaks once a browser has read its size, for whoever draws it on the stage: `most`
- * pixels, asked of what the first bytes say as well as of what the browser read, since a browser answers a
- * photo's size by its density and decodes every pixel. A photo of which the browser read another picture than
+ * pixels, asked of the largest frame that the first bytes say as well as of what the browser read, since a
+ * browser answers a photo's size by its density and decodes every pixel. A photo of which the browser read another picture than
  * its first bytes say is let go as too large: nothing says how many pixels it decodes. Where the first bytes
  * say no size the browser's answer is all there is: a photo of a kind whose bytes are not read here, since a
  * JPEG and a file of boxes that say none are not handed over (`photoSaysNoSize`).
  */
 export function brokenByRead(address: string, read: PictureSize, most: number): ImageBound | null {
-  const said = sizeSaid(address)
-  if (said !== null && (!readAsSaid(said, read) || tooManyPixels(said, most))) return 'too-many-pixels'
+  const said = photoSaid(address)
+  if (said !== null && (!readAsSaid(said.size, read) || tooManyPixels(said.frame, most))) return 'too-many-pixels'
   return brokenBySize(address, read, most)
 }
 
@@ -670,8 +695,17 @@ export function brokenByRead(address: string, read: PictureSize, most: number): 
 export function brokenFor(address: string, most: number): ImageBound | null {
   const broken = brokenAddress(address)
   if (broken !== null) return broken
-  const said = sizeSaid(address)
-  return said !== null && tooManyPixels(said, most) ? 'too-many-pixels' : null
+  const said = photoSaid(address)
+  return said !== null && tooManyPixels(said.frame, most) ? 'too-many-pixels' : null
+}
+
+/**
+ * The bound that a picture breaks before an element of the page is handed its address, for an asker that draws
+ * `most` pixels: what `brokenFor` answers, and no size for a JPEG or a file of boxes whose first bytes say none,
+ * since nothing that is read here then bounds what a browser decodes of it (`photoSaysNoSize`).
+ */
+export function brokenBeforeHanded(address: string, most = MOST_PIXELS): ImageBound | null {
+  return brokenFor(address, most) ?? (photoSaysNoSize(address) ? 'no-size' : null)
 }
 
 /**
@@ -708,6 +742,15 @@ export function drawnAddress(address: string | undefined): string | undefined {
 }
 
 /**
+ * What stands on the slab of a picture shape whose picture no browser is handed: `notDrawn` where the picture
+ * breaks a bound, `notShown` where nothing bounds it or it cannot be read.
+ */
+export const ON_A_SLAB = { notDrawn: 'Picture not drawn', notShown: 'Picture cannot be shown' } as const
+
+/** What the slab of a picture shape says of a picture that breaks this bound. */
+export const saidOnASlab = (bound: ImageBound): string => (bound === 'no-size' ? ON_A_SLAB.notShown : ON_A_SLAB.notDrawn)
+
+/**
  * The bounds that the pictures of a drawing's shapes break, a picture a bound, in whichever of its diagrams.
  * `most`: the pixels of a photo that are drawn where the drawing is shown: a shape of the stage draws fewer than a
  * page, and the stage hands no browser a photo whose first bytes say no size, which a page draws.
@@ -726,14 +769,18 @@ export function boundsBrokenIn(doc: ArchDocument, most = MOST_PIXELS): ImageBoun
 /**
  * What to do about the pictures of these bounds, said once. Pictures with one way out are said in that way. A
  * PNG comes in for every picture but a photo, so pictures without a photo among them are said as one; with a
- * photo among others, the photos and the others are said apart.
+ * photo among others, the photos and the others are said apart, and so are the pictures that say no size: a
+ * smaller copy of one says none either.
  */
 function wayOut(bounds: readonly ImageBound[]): string {
   const ways = new Set(bounds.map((bound) => WAY_OUT[kindOf(bound)].held))
   const which = bounds.length === 1 ? 'it' : 'each'
   if (ways.size === 1) return WAY_OUT[kindOf(bounds[0])].held(which)
   if (!ways.has(smallerCopy)) return WAY_OUT.svg.held(which)
-  return `${smallerCopy('each photo')} ${WAY_OUT.svg.held('each other picture')}`
+  const unsized = ways.delete(savedAgain) ? [savedAgain('each picture of unknown size')] : []
+  // What is left beside the photos' own way is every way for which a PNG comes in.
+  const others = ways.size > 1 ? [WAY_OUT.svg.held('each other picture')] : []
+  return [smallerCopy('each photo'), ...unsized, ...others].join(' ')
 }
 
 /**
@@ -749,6 +796,9 @@ export function oneNotDrawn(where: string, why: string, way = WAY_OUT.svg.held('
 function ofEach(why: string): string {
   return why.replace(/\bit(s?)\b/, (_, owned: string) => (owned === '' ? 'each' : "each picture's"))
 }
+
+/** How a sentence ends that says of pictures that they were left out for saying no size: of one picture, and of several. */
+export const UNSIZED_LEFT_OUT = { one: `${WHY['no-size']}. ${savedAgain('it')}`, several: `${ofEach(WHY['no-size'])}. ${savedAgain('each')}` }
 
 /**
  * What is said once of pictures that break a bound, a picture a bound: on the stage and in an export a plain

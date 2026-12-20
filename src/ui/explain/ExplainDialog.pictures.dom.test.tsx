@@ -3,11 +3,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SMALL_JPEG } from '../../art/testing/madePhotos'
 import { encode, pickImageFiles, TOO_MANY_PIXELS } from '../../commands/images'
 import { createDocument, createNode } from '../../model/defaults'
 import { PICTURES_AT_MOST } from '../../model/explanationRead'
 import type { ArchDocument, ExplanationBlock } from '../../model/types'
-import { JPEG, PNG } from '../../model/testing/pictures'
+import { PNG } from '../../model/testing/pictures'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { ExplainDialog } from './ExplainDialog'
@@ -111,11 +112,11 @@ describe('a picture in the dialog of an explanation', () => {
   it('a second picture is "picture 2", and each line shows its own', async () => {
     act(() => button('Add a picture').click())
     await arrived()
-    vi.mocked(encode).mockResolvedValue({ dataUrl: JPEG, natural: { width: 1, height: 1 } })
+    vi.mocked(encode).mockResolvedValue({ dataUrl: SMALL_JPEG, natural: { width: 1, height: 1 } })
     act(() => button('Add a picture').click())
     await arrived()
     expect(field().value).toBe('![what it shows](picture 1)\n![what it shows](picture 2)')
-    expect([...look().querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([PNG, JPEG])
+    expect([...look().querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([PNG, SMALL_JPEG])
   })
 
   it('a paste that carries a picture adds the picture; a paste of words is the field’s own', async () => {

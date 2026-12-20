@@ -2,8 +2,9 @@ import { isOwnReason, isSvgAddress, notAddedHere, rasterOf, sizeOf } from '../ar
 import type { NotDrawn } from '../art/drawn'
 import { tooManyPixels } from '../art/drawnSize'
 import { written } from '../art/written'
-import { brokenAddress, imageRefused, isSvgType, notRead, refusedBound } from '../art/imageText'
+import { brokenAddress, brokenByBytes, imageRefused, isSvgType, notRead, refusedBound } from '../art/imageText'
 import type { ImageBound } from '../art/imageText'
+import { HEAD_BYTES } from '../art/photoSize'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { saidName, shapeNameOf } from '../drop/words'
@@ -100,8 +101,13 @@ function loadImage(url: string): Promise<HTMLImageElement> {
  * address is of a copy of the bytes that says no type. A browser reads a photo under no type, by its first bytes,
  * and draws no SVG text under none; under a type that names SVG beside another word it would draw the file as an
  * SVG picture, which the count and the room never saw.
+ *
+ * The file is asked first what its first bytes say (`brokenByBytes`): a photo that breaks a bound by them is
+ * refused with that bound and no address is made of it.
  */
 async function atAnAddress<Read>(file: Blob, read: (address: string) => Promise<Read>): Promise<Read> {
+  const bound = brokenByBytes(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()))
+  if (bound) throw imageRefused(bound)
   const address = URL.createObjectURL(new Blob([file]))
   try {
     return await read(address)

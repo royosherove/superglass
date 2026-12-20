@@ -37,7 +37,7 @@ describe('an opened drawing with a photo of more pixels than a shape of the stag
 
   it('says so once, with the bound of a shape and what to do about it', () => {
     openFromText(serializeDocument(drawingWith(LARGE_PHOTO)))
-    expect(said()).toEqual(['info: Opened "Pictures". 1 picture in it is not drawn: it has more than 16.7 million pixels. Replace it with a smaller copy.'])
+    expect(said()).toEqual(['info: Opened "Pictures". 1 picture in it is not drawn: it may unpack to more than 16.7 million pixels. Replace it with a smaller copy.'])
   })
 
   it('names a JPEG whose first bytes say no size with why the stage does not draw it and what to do', () => {
@@ -47,7 +47,7 @@ describe('an opened drawing with a photo of more pixels than a shape of the stag
 
   it('counts every photo that the stage does not draw, whatever a page would draw of it', () => {
     openFromText(serializeDocument(drawingWith(HUGE_PHOTO, LARGE_PHOTO)))
-    expect(said()).toEqual(['info: Opened "Pictures". 2 pictures in it are not drawn: each has more than 16.7 million pixels. Replace each with a smaller copy.'])
+    expect(said()).toEqual(['info: Opened "Pictures". 2 pictures in it are not drawn: each may unpack to more than 16.7 million pixels. Replace each with a smaller copy.'])
   })
 
   it('keeps the photo in its file to the byte, through two reads and two writes', () => {

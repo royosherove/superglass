@@ -25,6 +25,14 @@ describe('what is reckoned of an address, kept by the address', () => {
     expect(reckon.mock.calls.map(([address]) => address)).toEqual(['aaaa', 'bbbb', 'cccc', 'bbbb'])
   })
 
+  it('holds a bound of addresses where a table names one, and counts an address as the table says', () => {
+    const reckon = vi.fn((address: string) => address[0])
+    const firstOf = keptByAddress(reckon, 10, 2, () => 1)
+    for (const address of ['aaaaaaaaaaaaaaaaaaaa', 'bbbb', 'cccc', 'bbbb', 'aaaaaaaaaaaaaaaaaaaa']) firstOf(address)
+    // Each address counts one, so the ten characters hold them all: the bound of two addresses puts out the first.
+    expect(reckon.mock.calls.map(([address]) => address[0])).toEqual(['a', 'b', 'c', 'a'])
+  })
+
   it('counts an address that holds a letter past Latin-1 as twice its length: under a bound of ten, of two such addresses of four letters the first goes, and is reckoned again', () => {
     const reckon = vi.fn((address: string) => address[0])
     const firstOf = keptByAddress(reckon, 10)

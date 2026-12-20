@@ -2,7 +2,7 @@ import { artDataUrl } from '../../art'
 import { drawnApart, isSvgAddress, ownOnceDrawn, packedApart, SHARP_BOX, SHARP_SIDE } from '../../art/drawn'
 import type { Hears, Packed } from '../../art/drawn'
 import { MOST_SIDE } from '../../art/drawnSize'
-import { brokenAddress, bytesOfSvgAddress } from '../../art/imageText'
+import { brokenBeforeHanded, bytesOfSvgAddress } from '../../art/imageText'
 import type { Artwork } from '../../art'
 import type { ArchDocument, Color, NodeItem } from '../../model/types'
 import { decodedPicture } from '../decodedPicture'
@@ -50,7 +50,7 @@ const ART_PICTURE_PIXELS = 512
  */
 async function redrawn(href: string, vectorPixels: number): Promise<string | null> {
   if (!isImageDataUrl(href) && dataUrlType(href) !== 'image/svg+xml') return null
-  if (brokenAddress(href)) return null
+  if (brokenBeforeHanded(href)) return null
   if (DECK_IMAGE_TYPES.has(dataUrlType(href) ?? '')) return href
   if (typeof document === 'undefined' || typeof Image === 'undefined') return null
   try {

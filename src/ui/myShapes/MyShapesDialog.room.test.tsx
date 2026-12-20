@@ -8,9 +8,11 @@ import { ASK_MS } from '../../art/room/client'
 import { standInImages } from '../../art/testing/browserImages'
 import { drawingWith } from '../../art/testing/drawingWith'
 import { anExportUnderWay } from '../../art/testing/exportUnderWay'
+import { photoAddress, pngHead } from '../../art/testing/madePhotos'
 import { HONEST, svgAddress } from '../../art/testing/madePictures'
 import { givenUpByARoom, ROOM_PNG, standInRoomCanvases, standInRooms } from '../../art/testing/standInRoom'
 import type { StoodInRooms } from '../../art/testing/standInRoom'
+import { createNode } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { MyShapesDialog } from './MyShapesDialog'
@@ -54,6 +56,33 @@ function opened(address: string): void {
 const tile = () => document.querySelector('.my-shapes__picture')!
 const shown = () => tile().querySelector('img')?.getAttribute('src')
 const saysItDraws = () => tile().querySelector('[role="status"]')?.getAttribute('aria-label')
+
+describe('the tile of a shape that names a stored file, in My shapes', () => {
+  /** Opens the window on a drawing of one shape that names a stored file whose card holds this small picture. */
+  function openedOnCard(preview: string): void {
+    const doc = drawingWith()
+    const shape = createNode({ id: 'stored', layerId: doc.layers[0].id, kind: 'image', label: 'Bell icon' })
+    doc.nodes[shape.id] = { ...shape, file: 'f1' }
+    doc.files = { f1: { name: 'bell-icon.png', type: 'image/png', bytes: 120, hash: 'ab'.repeat(32), preview } }
+    useDoc.setState({ doc })
+    useUI.setState({ dialog: 'myShapes' })
+    act(() => root.render(<MyShapesDialog />))
+  }
+
+  it('shows the small picture of the file’s card', () => {
+    const small = photoAddress(pngHead(144, 144))
+    openedOnCard(small)
+    expect(shown()).toBe(small)
+  })
+
+  it.each([
+    ['whose first bytes say more pixels than a shape draws', photoAddress(pngHead(5_000, 5_000))],
+    ['that is a JPEG whose first bytes say no size, named as a PNG', photoAddress(Uint8Array.from([0xff, 0xd8, 0xff, 0xfe, 0, 2, 0x41, 0x42]))],
+  ])('stays empty for a small picture %s: no element is handed it', (_what, preview) => {
+    openedOnCard(preview)
+    expect(tile().querySelector('img')).toBeNull()
+  })
+})
 
 describe('the tile of a shape that holds an SVG picture, in My shapes', () => {
   it('stands empty and says that the picture is being drawn until the room answers, then shows the room’s pixels', async () => {

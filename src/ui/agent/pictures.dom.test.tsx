@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { jpegHead } from '../../art/testing/madePhotos'
 import { encode } from '../../commands/images'
 import { agentApi } from '../../remote/agent'
 import { useUI } from '../../store/uiStore'
@@ -461,7 +462,7 @@ describe('the pictures of a message in the conversation', () => {
   it('are stops for Tab only where their message is the conversation\'s one stop', async () => {
     const first = sent()
     const chat = beginTurn({ ...first, turns: first.turns.map((turn) => ({ ...turn, status: 'done' as const })) }, 'And this', 600, 'Claude Code', null, null, [{ type: 'image/jpeg', bytes: 10, data: JPEG }])
-    vi.spyOn(agentApi, 'pictures').mockResolvedValue([{ n: 1, bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) }, { n: 2, bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) }])
+    vi.spyOn(agentApi, 'pictures').mockResolvedValue([{ n: 1, bytes: jpegHead(64, 64) }, { n: 2, bytes: jpegHead(64, 64) }])
     showConversation(chat)
     await arrived()
     // The answer of the last turn is the one stop: no picture of either message is one.

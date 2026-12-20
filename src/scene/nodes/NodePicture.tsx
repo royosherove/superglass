@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { Group, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { NOT_DRAWN_BECAUSE } from '../../art/drawn'
+import { ON_A_SLAB } from '../../art/imageText'
 import { topFaceInset } from '../../geometry/shapes3d'
 import { glyphTexture } from '../../glyphs/texture'
 import { inkFor } from '../../model/colors'
@@ -30,11 +31,11 @@ const MARGIN = 0.6
 const LIFT = 0.15
 /** How strong the mark of a missing picture is: a quiet note on the slab, not a picture of its own. */
 const MISSING_OPACITY = 0.55
-const NOT_DRAWN = 'Picture not drawn'
+const NOT_DRAWN = ON_A_SLAB.notDrawn
 /** What the mark says. A picture that the one place did not draw for a reason of its own says the reason. */
 const MISSING_TEXT = {
   missing: 'Picture missing',
-  failed: 'Picture cannot be shown',
+  failed: ON_A_SLAB.notShown,
   'over-full': NOT_DRAWN,
   'too-slow': `${NOT_DRAWN}: ${NOT_DRAWN_BECAUSE['too-slow']}`,
   'no-room': `${NOT_DRAWN}: ${NOT_DRAWN_BECAUSE['no-room']}`,

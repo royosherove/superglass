@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { headersSaying } from '../api/wire.mjs'
-import { tooManyPixels } from '../art/drawnSize'
+import { MOST_PIXELS_OF_A_SHAPE, tooManyPixels } from '../art/drawnSize'
+import { brokenByBytes, notDrawnSays, saidOnASlab } from '../art/imageText'
+import type { ImageBound } from '../art/imageText'
 import { HEAD_BYTES } from '../art/photoSize'
 import { bytesOfPayload, dataUrl, payloadOf } from '../files/base64'
 import { readCard } from '../files/card'
@@ -9,7 +11,7 @@ import { landCarried } from '../files/carry'
 import { isPicture } from '../files/kinds'
 import { FILE_LIMITS } from '../files/limits'
 import { forExport } from '../files/pack'
-import { pictureSize } from '../files/pictureSize'
+import { pictureSaid } from '../files/pictureSize'
 import { pictureShown } from '../files/shown'
 import type { PictureShown } from '../files/shown'
 import { hasNoRoom, roomOf } from '../files/refs'
@@ -31,7 +33,9 @@ import { clientId } from './sync'
  *   NONE IS, its bytes go inside the entry, within the bounds of a drawing that keeps its files itself. Either
  *   way `storeFile` answers the entry for the document's table, or one sentence.
  * - THE PAGE NEVER PUTS A STORED FILE'S ADDRESS INTO AN ELEMENT. It fetches the bytes and shows a picture made
- *   of them through a `blob:` address, where nothing runs.
+ *   of them through a `blob:` address, where nothing runs. A browser decodes whatever such an address holds, so
+ *   the bytes are asked first what they say (`brokenByBytes`): of a picture that breaks a bound for a picture
+ *   shape no address is made.
  */
 
 const ADDRESS = '/api/files'
@@ -53,8 +57,8 @@ const TOO_MANY = 429
  * small, so one that says more pixels, and one whose bytes say no size at all, is not handed to it.
  */
 async function saysDrawnSize(blob: Blob): Promise<boolean> {
-  const size = pictureSize(new Uint8Array(await blob.slice(0, HEAD_BYTES).arrayBuffer()))
-  return size !== null && !tooManyPixels(size)
+  const said = pictureSaid(new Uint8Array(await blob.slice(0, HEAD_BYTES).arrayBuffer()))
+  return said !== null && !tooManyPixels(said.frame)
 }
 
 /**
@@ -202,10 +206,20 @@ export async function withPicturesInHand(doc: ArchDocument, format: string): Pro
   return copy
 }
 
-/** What the store answered for a picture, by its hash: a `blob:` address of its bytes, or that it is not here. */
-const shown = new Map<string, string | null>()
+/** What a picture shape says in the place of a stored picture that no address is made of. */
+interface NotHanded {
+  says: string
+}
+
+/**
+ * What the store answered for a picture, by its hash: a `blob:` address of its bytes, what its shape says where
+ * the bytes break a bound for a picture shape, or null: it is not here.
+ */
+const shown = new Map<string, string | NotHanded | null>()
 const asked = new Set<string>()
 const watchers = new Set<() => void>()
+/** The bounds that stored pictures broke and the page has not said yet. */
+const unsaid: ImageBound[] = []
 
 function watch(onChange: () => void): () => void {
   watchers.add(onChange)
@@ -219,19 +233,43 @@ function forget(hash: string): void {
   for (const tell of watchers) tell()
 }
 
+/**
+ * What the stage is given for the bytes of a stored picture. They are asked first what they say, for the pixels
+ * that a picture shape draws: bytes that break a bound get no address, and their shape says on its slab what a
+ * picture that the drawing keeps inside itself says there.
+ */
+function answered(bytes: Uint8Array, type: string): string | NotHanded {
+  const bound = brokenByBytes(bytes.subarray(0, HEAD_BYTES), MOST_PIXELS_OF_A_SHAPE)
+  if (bound === null) return URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }))
+  unsaid.push(bound)
+  return { says: saidOnASlab(bound) }
+}
+
+/**
+ * Says what a person can do about the stored pictures that got no address, in the sentence of a picture that
+ * the drawing keeps inside itself: once, when the store has answered every picture that was asked of it, so
+ * that the pictures of one drawing are said together.
+ */
+function sayNotDrawn(): void {
+  if (unsaid.length === 0 || shown.size < asked.size) return
+  useUI.getState().toast(notDrawnSays(unsaid.splice(0), 'of the drawing', MOST_PIXELS_OF_A_SHAPE), 'info')
+}
+
 /** Asks the store for a picture once; every shape that shows it is told when it has come, or has not. */
 function ask(picture: DocFile): void {
   if (asked.has(picture.hash)) return
   asked.add(picture.hash)
   void fromServer(picture.hash).then((bytes) => {
-    shown.set(picture.hash, bytes === null ? null : URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: picture.type })))
+    shown.set(picture.hash, bytes === null ? null : answered(bytes, picture.type))
+    sayNotDrawn()
     for (const tell of watchers) tell()
   })
 }
 
 /**
  * What a picture shape shows and says (`pictureShown`): its own picture (`imageSrc`), else the bytes of the
- * file it names, asked of the store once where they are not inside the entry.
+ * file it names, asked of the store once where they are not inside the entry. A stored picture that got no
+ * address is a bare slab that says why.
  */
 function usePictureOf(node: NodeItem): PictureShown {
   const file = useDoc((s) => entryOf(s.doc, node.file))
@@ -241,6 +279,7 @@ function usePictureOf(node: NodeItem): PictureShown {
   useEffect(() => {
     if (inStore && connected) ask(inStore)
   }, [inStore, connected])
+  if (typeof loaded === 'object' && loaded !== null) return { src: undefined, says: loaded.says }
   return pictureShown({ own: node.imageSrc, file, loaded, connected })
 }
 

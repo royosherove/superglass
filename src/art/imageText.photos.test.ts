@@ -9,7 +9,7 @@ import { drawingWith } from './testing/drawingWith'
 import { HEAD_LETTERS } from './photoSize'
 import { unitsLookedAt } from './testing/lookedAt'
 import { HONEST, svgAddress, TOO_MANY } from './testing/madePictures'
-import { avifHead, base64Of, gifFrameAfter, gifHead, HUGE_PHOTO, iconHead, jpegComment, jpegHead, LARGE_PHOTO, PHOTO_HEADS, photoAddress, pngHead } from './testing/madePhotos'
+import { avifHead, avifOf, base64Of, gifFrameAfter, gifHead, HUGE_PHOTO, iconHead, jpegComment, jpegHead, LARGE_PHOTO, PHOTO_HEADS, photoAddress, pngHead } from './testing/madePhotos'
 import { brokenBound } from './textCount'
 
 /**
@@ -84,9 +84,9 @@ describe('the bound that the photo of an address breaks', () => {
 
 describe('pictures of two kinds that are not drawn', () => {
   it.each([
-    ['a photo and an SVG picture', ['too-many-pixels', 'too-many'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it has more than 120 million pixels'],
+    ['a photo and an SVG picture', ['too-many-pixels', 'too-many'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it may unpack to more than 120 million pixels'],
     ['an SVG picture and a photo, whichever comes first', ['paints-too-much', 'too-many-pixels'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it asks a browser for more drawing than 50,000 copies of a shape'],
-    ['a photo and a picture whose encoding is not read', ['too-many-pixels', 'encoding'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it has more than 120 million pixels'],
+    ['a photo and a picture whose encoding is not read', ['too-many-pixels', 'encoding'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it may unpack to more than 120 million pixels'],
     ['an SVG picture and one whose encoding is not read: a PNG comes in for both', ['hidden', 'encoding'], 'Replace each with a PNG of it.', 'it is written in a way that hides what it draws'],
     ['the three kinds together', ['encoding', 'too-many-pixels', 'too-deep'], 'Replace each photo with a smaller copy. Replace each other picture with a PNG of it.', 'it names an encoding that is not read here'],
   ] as const)('are said by their number and the first one’s reason, with what is true of each: %s', (_, bounds, toDo, first) => {
@@ -123,6 +123,12 @@ describe('a photo inside an SVG picture', () => {
     ['under a word without a slash', sized(18_000, 18_000, 'photo')],
   ])('refuses the picture for its photos where the first bytes of one say more pixels than a page draws, whatever its address names: %s', (_, address) => {
     expect(broken(`<image href="${address}"/>`)).toBe('photos-inside')
+  })
+
+  it('refuses the picture for a photo by the largest frame that its first bytes say: a file of boxes of 64 a side behind whose header a frame may say 16,384 a side', () => {
+    const inBits = (spareBits: number): string => photoAddress(avifOf(64, 64, undefined, [], { coded: { width: 64, height: 64, full: true, spareBits } }), 'image/avif')
+    expect(broken(`<image href="${inBits(8)}"/>`)).toBe('photos-inside')
+    expect(broken(`<image href="${inBits(0)}"/>`)).toBeNull()
   })
 
   it.each([
@@ -476,14 +482,14 @@ describe('a photo of more pixels than a page draws', () => {
   })
 
   it('is said with the figure of the bound that it breaks', () => {
-    expect(notDrawnSays(['too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('1 picture in it is not drawn: it has more than 16.7 million pixels. Replace it with a smaller copy.')
-    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('2 pictures in it are not drawn: each has more than 16.7 million pixels. Replace each with a smaller copy.')
+    expect(notDrawnSays(['too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('1 picture in it is not drawn: it may unpack to more than 16.7 million pixels. Replace it with a smaller copy.')
+    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('2 pictures in it are not drawn: each may unpack to more than 16.7 million pixels. Replace each with a smaller copy.')
     expect(notDrawnSays(['too-many', 'too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toContain('2 pictures in it are not drawn. The first: ')
   })
 
   it('is said with what to do about it: where a drawing holds it, and where it was to be added', () => {
-    expect(notDrawnSays(['too-many-pixels'], 'in it')).toBe('1 picture in it is not drawn: it has more than 120 million pixels. Replace it with a smaller copy.')
-    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels'], 'of the drawing')).toBe('2 pictures of the drawing are not drawn: each has more than 120 million pixels. Replace each with a smaller copy.')
+    expect(notDrawnSays(['too-many-pixels'], 'in it')).toBe('1 picture in it is not drawn: it may unpack to more than 120 million pixels. Replace it with a smaller copy.')
+    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels'], 'of the drawing')).toBe('2 pictures of the drawing are not drawn: each may unpack to more than 120 million pixels. Replace each with a smaller copy.')
     expect(notRead('“panorama.png”', 'too-many-pixels')).toBe(
       'That picture is too large to add here (over 120 million pixels), so it was not added. Crop it, or save it smaller, and add it again.',
     )

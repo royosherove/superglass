@@ -8,11 +8,13 @@ import { AS_NOTE, readExplanation } from '../../model/explanationRead'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import type { ExplanationBlock } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { JPEG, PNG } from '../../model/testing/pictures'
+import { HUGE_PHOTO, photoAddress } from '../../art/testing/madePhotos'
+import { PNG } from '../../model/testing/pictures'
 import { random } from '../../persistence/testing/documents'
 import type { Random } from '../../persistence/testing/documents'
 import { Explanation } from './Explanation'
-import { useShownLarge } from './shownLarge'
+import { largeOf, useShownLarge } from './shownLarge'
+import { PICTURE_TOO_LARGE, PICTURE_UNSIZED } from './words'
 
 /** EVERYTHING the one renderer may ever put on the page: an element, and the attributes it may carry. */
 const MAY: Record<string, readonly string[]> = {
@@ -176,14 +178,29 @@ describe('the one renderer of an explanation', () => {
     const laid = (src: string) => page(readExplanation([{ block: 'picture', src, alt: '' }]).blocks, true).querySelector('img')
     expect(laid(PNG)?.style.getPropertyValue('--explain-picture-w')).toBe('1')
     expect(laid(PNG)?.style.getPropertyValue('--explain-picture-h')).toBe('1')
-    // The tests' smallest JPEG ends before its frame: it takes its room as it is drawn.
-    expect(laid(JPEG)?.hasAttribute('style')).toBe(false)
+    // A PNG that ends before its head says a size: it takes its room as it is drawn.
+    expect(laid('data:image/png;base64,iVBORw0KGgo=')?.hasAttribute('style')).toBe(false)
   })
 
   it('a picture that is not there is a plate with what it showed, and no picture', () => {
     const body = page([{ block: 'picture', alt: 'The gate' }], true)
     expect(body.innerHTML).toBe('<div class="explain"><p class="explain__missing" dir="auto"><strong>The gate</strong><span>This picture is missing.</span></p></div>')
     expect(page([{ block: 'picture', alt: '' }], false).textContent).toBe('This picture is missing.')
+  })
+
+  it.each([
+    ['whose first bytes say more pixels than a page draws', HUGE_PHOTO, PICTURE_TOO_LARGE],
+    ['that is a JPEG whose first bytes say no size', photoAddress(Uint8Array.from([0xff, 0xd8, 0xff, 0xfe, 0, 2, 0x41, 0x42]), 'image/jpeg'), PICTURE_UNSIZED],
+  ])('a picture %s is a plate with what it showed and why it is not drawn: no element is handed it and nothing shows it large', (_what, src, says) => {
+    const blocks = readExplanation([{ block: 'picture', src, alt: 'The gate' }, { block: 'picture', src: PNG, alt: 'The yard' }]).blocks
+    // The reader keeps it, as a picture of one of the four kinds: the page asks its first bytes.
+    expect(blocks).toMatchObject([{ src }, { src: PNG }])
+    for (const live of [true, false]) {
+      const body = page(blocks, live)
+      expect(body.querySelector('.explain__missing')?.outerHTML).toBe(`<p class="explain__missing" dir="auto"><strong>The gate</strong><span>${says}</span></p>`)
+      expect([...body.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([PNG])
+    }
+    expect(largeOf(blocks)).toEqual([{ src: PNG, alt: 'The yard' }])
   })
 
   it('a press on a picture shows it large in the one viewer, and the page of the explanation stays as it was', () => {

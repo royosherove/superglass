@@ -15,7 +15,7 @@ describe('several pictures of a drawing that break the same bound', () => {
     ['not-a-picture', 'each holds a file that is not a picture. Replace each with a PNG of it.'],
     ['too-long', 'each is larger than 8 MB. Replace each with a PNG of it.'],
     ['photo-too-long', 'each is larger than 8 MB. Replace each with a smaller copy.'],
-    ['too-many-pixels', 'each has more than 120 million pixels. Replace each with a smaller copy.'],
+    ['too-many-pixels', 'each may unpack to more than 120 million pixels. Replace each with a smaller copy.'],
     ['photos-inside', 'the photos inside each have more pixels than a page draws. Replace each with a PNG of it.'],
   ])('are said with that bound’s own reason, of each (%s)', (bound, said) => {
     expect(notDrawnSays([bound, bound, bound], 'in it')).toBe(`3 pictures in it are not drawn: ${said}`)

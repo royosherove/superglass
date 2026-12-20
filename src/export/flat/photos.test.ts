@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAWN, standInImages } from '../../art/testing/browserImages'
 import { drawingWith } from '../../art/testing/drawingWith'
-import { HUGE_PHOTO, LARGE_PHOTO, photoAddress, webpHead } from '../../art/testing/madePhotos'
+import { HUGE_PHOTO, iconHead, LARGE_PHOTO, photoAddress, webpHead } from '../../art/testing/madePhotos'
 import { renderSvg } from '../svg'
 import { buildFlatDiagram } from './build'
 import { deckPicture } from './pictures'
@@ -30,8 +30,10 @@ describe('the picture an export redraws of a photo', () => {
   it('is none where the browser read more pixels than a page draws out of a photo whose bytes say no size: nothing decodes or draws it', async () => {
     handed = standInImages({ width: 12_000, height: 10_001 })
     const decoded = vi.spyOn(Image.prototype, 'decode')
-    expect(await deckPicture('data:image/avif;base64,AAAAHGZ0eXBhdmlm')).toBeNull()
-    expect(handed).toEqual(['data:image/avif;base64,AAAAHGZ0eXBhdmlm'])
+    // An icon: a kind whose bytes are not read for a size, so the browser's answer is all there is.
+    const icon = photoAddress(iconHead(), 'image/x-icon')
+    expect(await deckPicture(icon)).toBeNull()
+    expect(handed).toEqual([icon])
     expect(decoded).not.toHaveBeenCalled()
     expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled()
   })

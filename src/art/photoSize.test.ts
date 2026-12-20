@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HEAD_BYTES, HEAD_LETTERS, photoRead, sizeOfPhoto } from './photoSize'
 import { unitsLookedAt } from './testing/lookedAt'
-import { base64Of, gifFrameAfter, jpegComment, jpegHead, PHOTO_HEADS, photoAddress, pngHead } from './testing/madePhotos'
+import { avifOf, base64Of, gifFrameAfter, jpegComment, jpegHead, PHOTO_HEADS, photoAddress, pngHead } from './testing/madePhotos'
 
 const HUGE = { width: 12_000, height: 12_000 }
 
@@ -48,6 +48,12 @@ describe('the size that a photo says in the first bytes of its address', () => {
     const longSegments = (bytes: number): number[] => Array.from({ length: Math.ceil(bytes / 65_537) }, () => jpegComment(65_533)).flat()
     expect(said(jpegHead(12_000, 12_000, longSegments(HEAD_BYTES - 2 * 65_537)))).toEqual(HUGE)
     expect(said(jpegHead(12_000, 12_000, longSegments(HEAD_BYTES)))).toBeNull()
+  })
+
+  it('is none of a file of boxes whose row of properties reaches beyond the head that is made: a small size stands before a megabyte of spare box', () => {
+    const SHOWN = { width: 64, height: 64 }
+    expect(said(avifOf(16_384, 16_384, SHOWN, [[1, 1]], { spare: HEAD_BYTES }))).toBeNull()
+    expect(said(avifOf(16_384, 16_384, SHOWN, [[1, 1]], { spare: 100_000 }))).toEqual({ width: 16_384, height: 16_384 })
   })
 })
 
@@ -103,7 +109,7 @@ describe('a head that the bound of letters cuts', () => {
     ['blanks that are written with a "%"', '%20'],
   ])('says no size: a GIF whose frame stands behind %s to the bound is not taken for its screen, which a head that ends early says', (_, blank) => {
     expect(sizeOfPhoto(behind(HEAD_LETTERS, blank), 0, true)).toBeNull()
-    expect(photoRead(behind(HEAD_LETTERS, blank), 0, true)).toEqual({ size: null, looked: HEAD_LETTERS })
+    expect(photoRead(behind(HEAD_LETTERS, blank), 0, true)).toEqual({ said: null, looked: HEAD_LETTERS })
   })
 
   it('leaves a GIF to its frame where the blanks end within the bound, and a GIF whose address ends before a frame to its screen', () => {

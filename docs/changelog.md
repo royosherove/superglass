@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+- An animated AVIF, or one that is stored in tiles, is not drawn on the canvas: its shape says "Picture
+  cannot be shown". Dropping or pasting such a file tells you to save it again in a picture program.
+  Save it as a still PNG, JPEG or WebP to use it.
 - A picture that the canvas cannot draw because its size cannot be read from the file says what to do:
-  save it again in a picture program. Opening a diagram that holds one tells you so.
+  save it again in a picture program. Opening a diagram that holds one tells you so. An explanation or
+  a note with such a picture says the same in the place of the picture, in the side panel and on the
+  card over a shape. A picture of more than 120 million pixels says there "This picture is too large
+  to draw." An SVG, PDF, PowerPoint or 3D file that you export leaves a picture of unknown size out
+  and tells you how many pictures it left out.
 - A drawing with very many large pictures stays quick. The stage draws the pictures nearest to you and
   the picture of the shape you selected. A picture shape farther away says "Zoom in to see this
   picture." and draws its picture when you zoom in on it or select it. A PNG, JPEG, WebP or video

@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAWN, standInImages } from '../art/testing/browserImages'
 import { jpegHead, pngHead } from '../art/testing/madePhotos'
@@ -9,6 +12,8 @@ import { storeFile } from './files'
 import { useRemote } from './status'
 
 /** The small picture that the page makes of a stored photo: the photo's size is asked of its first bytes, and no browser decodes a photo that does not say one a page draws. */
+
+const FRAME_SAYS_MORE = new Uint8Array(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../files/testing/avifs/frame-says-more.avif')))
 
 const decoded = vi.fn(async () => ({ width: 300, height: 150, close: () => undefined }))
 
@@ -37,6 +42,7 @@ describe('the small picture of a stored photo', () => {
   it.each([
     ['a PNG', pngHead(12_000, 12_000), 'image/png'],
     ['a JPEG under the name of a PNG', jpegHead(12_000, 12_000), 'image/png'],
+    ['an AVIF under the name of a PNG, of 8,193 a side by a header behind which a frame may say 16,384 a side,', FRAME_SAYS_MORE, 'image/png'],
   ])('is not made of %s whose first bytes say more pixels than a page draws: the browser decodes nothing', async (_, bytes, type) => {
     expect(await smallPictureOf(bytes, type)).toBeUndefined()
     expect(decoded).not.toHaveBeenCalled()

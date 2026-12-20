@@ -61,6 +61,19 @@ describe('the pictures the page holds of a message', () => {
     expect(revoked).toEqual(['blob:made'])
   })
 
+  it.each([
+    ['a JPEG whose first bytes say no size', Uint8Array.from([0xff, 0xd8, 0xff, 0xfe, 0, 2, 0x41, 0x42])],
+    ['a picture whose first bytes say more px than this page draws', pngThatSays(16_383, 16_383)],
+  ])('%s gets no address and the browser is asked nothing of it: it is here and is not shown, and the picture after it is', async (_what, bytes) => {
+    const made: string[] = []
+    const sizeOf = vi.fn(async () => ({ width: 1, height: 1 }))
+    const kept = createKeptPictures({ pictures: async () => [{ n: 1, bytes }, { n: 2, bytes: PNG }] }, { createObjectURL: () => `blob:${made.push('')}`, revokeObjectURL: () => undefined }, sizeOf)
+    kept.show('c1', '1')
+    await arrived()
+    expect(kept.store.getState().shown[messageKey('c1', '1')]).toEqual([NOT_SHOWN, 'blob:1'])
+    expect(sizeOf).toHaveBeenCalledTimes(1)
+  })
+
   it('the pictures of one message together are held to the one bound: by their places, one that would take the row over it is not shown', async () => {
     const made: string[] = []
     const revoked: string[] = []

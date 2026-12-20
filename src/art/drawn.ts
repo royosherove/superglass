@@ -44,7 +44,7 @@
 
 import { countedOf } from './counted'
 import { drawnSize } from './drawnSize'
-import { brokenAddress, brokenFile, drawnAddress, isSvgAddress, isSvgType, notHeldByAPdfSays, notReadBecause, oneNotDrawn, tooLargeForAPdfSays } from './imageText'
+import { brokenAddress, brokenFile, drawnAddress, isSvgAddress, isSvgType, notHeldByAPdfSays, notReadBecause, oneNotDrawn, photoSaysNoSize, tooLargeForAPdfSays, UNSIZED_LEFT_OUT } from './imageText'
 import type { ImageBound } from './imageText'
 import { SVG_TYPE } from './paintCount'
 import { hiddenFrame, roomOf } from './room/client'
@@ -149,10 +149,11 @@ function ofAPicture(sentence: string): string {
 
 /**
  * Why a drawer beside the stage was not handed a picture that the count takes: a reason of the place's own, a
- * picture of which a room handed no drawing, the sum of what one table holds of written pictures, or an address
- * for which a flat drawing writes no image: the writer of its text would change it (src/export/svg.ts).
+ * picture of which a room handed no drawing, the sum of what one table holds of written pictures, an address
+ * for which a flat drawing writes no image: the writer of its text would change it (src/export/svg.ts), or a
+ * photo whose first bytes say no size, of which nothing bounds what a browser decodes (./imageText.ts).
  */
-type NotHanded = OwnReason | 'unreadable' | 'past-the-bound' | 'not-written'
+type NotHanded = OwnReason | 'unreadable' | 'past-the-bound' | 'not-written' | 'no-size'
 
 /** Why a PDF lacks a picture that its drawer was handed: the picture is too large for a PDF, or a PDF cannot hold it as it is stored. The PDF's maker tells both. */
 export type NotInAPdf = 'too-large' | 'not-taken'
@@ -224,6 +225,7 @@ const LEFT_OUT_SAYS: Record<LeftOutOf, { lacks: string; because: Record<NotHande
       'no-room': notByAFrame('no-room', ' Export again.'),
       'past-the-bound': ofThemAll("the drawing's pictures are too large together for it. Use fewer SVG pictures, or smaller ones."),
       'not-written': NOT_WRITTEN,
+      'no-size': UNSIZED_LEFT_OUT,
     },
   },
   preview: {
@@ -233,6 +235,7 @@ const LEFT_OUT_SAYS: Record<LeftOutOf, { lacks: string; because: Record<NotHande
       'no-room': notByAFrame('no-room', ''),
       'past-the-bound': ofThemAll("the drawing's pictures are too large together to show here."),
       'not-written': NOT_WRITTEN,
+      'no-size': UNSIZED_LEFT_OUT,
     },
   },
 }
@@ -614,14 +617,21 @@ export function drawApart(lay: LaysRoom = hiddenFrame, hold?: Holds): void {
 
 /**
  * The address of a picture as a drawer of this page may hand it to a browser itself: nothing where it is none,
- * where its picture breaks a bound of the count (./imageText.ts), or where a room of this page gave the picture
- * up, under this address or another: `tell` is then told, the hearer that the ask names, else whoever makes an
- * export now. A picture that no room was asked for is not asked here. The rooms' word is asked of an SVG address
- * alone: a room is handed no photo, and a photo's whole address is not read for it.
+ * where its picture breaks a bound of the count (./imageText.ts), where it is a photo whose first bytes say no
+ * size, as the stage hands no browser such a photo, or where a room of this page gave the picture up, under this
+ * address or another. Of a photo that says no size and of a picture that a room gave up `tell` is told, the
+ * hearer that the ask names, else whoever makes an export now. A picture that no room was asked for is not asked
+ * here. The rooms' word is asked of an SVG address alone: a room is handed no photo, and a photo's whole address
+ * is not read for it.
  */
 export function drawnHere(address: string | undefined, tell: Hears = tellLeftOut): string | undefined {
   const counted = drawnAddress(address)
-  if (counted === undefined || !isSvgAddress(counted)) return counted
+  if (counted === undefined) return undefined
+  if (photoSaysNoSize(counted)) {
+    tell('no-size', counted)
+    return undefined
+  }
+  if (!isSvgAddress(counted)) return counted
   const why = gaveUp(counted)
   if (why === undefined) return counted
   tellNotDrawn(why, counted, tell)

@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from './drawnSize'
-import { boundsBrokenIn, brokenAddress, brokenByRead, brokenFor, notDrawnSays, photoSaysNoSize, sizeSaid } from './imageText'
+import { MOST_PIXELS, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from './drawnSize'
+import { boundsBrokenIn, brokenAddress, brokenBeforeHanded, brokenByBytes, brokenByRead, brokenFor, notDrawnSays, photoSaysNoSize, sizeSaid } from './imageText'
 import { avifHead, avifOf, HUGE_PHOTO, jpegComment, jpegHead, photoAddress, pngHead } from './testing/madePhotos'
 import { drawingWith } from './testing/drawingWith'
 import { HONEST, svgAddress } from './testing/madePictures'
@@ -65,6 +66,61 @@ describe('a file of boxes whose coded picture is larger than the part that a bro
   })
 })
 
+describe('a file of boxes whose box of properties says a smaller picture than is coded in it', () => {
+  const less = photoAddress(avifOf(64, 64, undefined, [], { coded: { width: 16_384, height: 16_384 } }), 'image/avif')
+
+  it('breaks the bound of a shape and of a note by the picture that is coded, before a browser is handed it', () => {
+    expect([brokenFor(less, MOST_PIXELS_OF_A_SHAPE), brokenFor(less, MOST_PIXELS_OF_A_NOTE)]).toEqual(['too-many-pixels', 'too-many-pixels'])
+  })
+
+  it('is not handed over where the picture that is coded cannot be followed: a sequence', () => {
+    const sequence = photoAddress(avifOf(64, 64, undefined, [], { brand: 'avis', track: true }), 'image/avif')
+    expect(photoSaysNoSize(sequence)).toBe(true)
+    expect(boundsBrokenIn(drawingWith(sequence), MOST_PIXELS_OF_A_SHAPE)).toEqual(['no-size'])
+  })
+})
+
+describe('a file of boxes behind whose long header a frame may say a size of its own', () => {
+  const real = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(`../files/testing/avifs/${name}`, import.meta.url)))
+  const TOO_MANY = 'too-many-pixels'
+
+  it('is held to two to its counts of bits a side at every bound, and says the size of its header: 8,193 a side in 14 bits', () => {
+    const more = real('frame-says-more.avif')
+    const address = photoAddress(more, 'image/avif')
+    expect(sizeSaid(address)).toEqual({ width: 8_193, height: 8_193 })
+    expect([brokenByBytes(more), brokenBeforeHanded(address), brokenFor(address, MOST_PIXELS_OF_A_SHAPE), brokenFor(address, MOST_PIXELS_OF_A_NOTE)]).toEqual([TOO_MANY, TOO_MANY, TOO_MANY, TOO_MANY])
+    expect(brokenByRead(address, { width: 8_193, height: 8_193 }, MOST_PIXELS)).toBe(TOO_MANY)
+    expect(boundsBrokenIn(drawingWith(address), MOST_PIXELS_OF_A_SHAPE)).toEqual([TOO_MANY])
+  })
+
+  it('is refused the same where its header says the whole of it: 16,384 a side', () => {
+    const whole = avifOf(16_384, 16_384, undefined, [], { coded: { width: 16_384, height: 16_384, full: true } })
+    const address = photoAddress(whole, 'image/avif')
+    expect([brokenByBytes(whole), brokenBeforeHanded(address), brokenFor(address, MOST_PIXELS_OF_A_SHAPE)]).toEqual([TOO_MANY, TOO_MANY, TOO_MANY])
+  })
+
+  it.each(['ffmpeg-aom.avif', 'ffmpeg-rav1e.avif'])('is drawn as a program writes it in the fewest bits, at its own proportion: %s, 96 by 64', (name) => {
+    const SIZE = { width: 96, height: 64 }
+    const address = photoAddress(real(name), 'image/avif')
+    expect(sizeSaid(address)).toEqual(SIZE)
+    expect([brokenByBytes(real(name)), brokenBeforeHanded(address), brokenByRead(address, SIZE, MOST_PIXELS_OF_A_NOTE)]).toEqual([null, null, null])
+    expect(brokenByRead(address, { width: 128, height: 64 }, MOST_PIXELS_OF_A_NOTE)).toBe(TOO_MANY)
+  })
+
+  it('is held to its bits where they are more than its size needs, and says its size', () => {
+    // 64 a side needs 6 bits; `spareBits` more are written.
+    const inBits = (spareBits: number): string => photoAddress(avifOf(64, 64, undefined, [], { coded: { width: 64, height: 64, full: true, spareBits } }), 'image/avif')
+    const SIZE = { width: 64, height: 64 }
+    expect([4, 6, 10].map((spare) => sizeSaid(inBits(spare)))).toEqual([SIZE, SIZE, SIZE])
+    expect([4, 6, 10].map((spare) => photoSaysNoSize(inBits(spare)))).toEqual([false, false, false])
+    // In 10 bits a frame says 1,024 a side at the most: drawn on a note. In 12 bits 4,096 a side: a shape's bound, past a note's.
+    expect([brokenFor(inBits(4), MOST_PIXELS_OF_A_NOTE), brokenByRead(inBits(4), SIZE, MOST_PIXELS_OF_A_NOTE)]).toEqual([null, null])
+    expect([brokenFor(inBits(6), MOST_PIXELS_OF_A_SHAPE), brokenFor(inBits(6), MOST_PIXELS_OF_A_NOTE)]).toEqual([null, TOO_MANY])
+    // In 16 bits, as a writer that always writes the most: past what a page draws.
+    expect([brokenBeforeHanded(inBits(10)), brokenByRead(inBits(10), SIZE, MOST_PIXELS)]).toEqual([TOO_MANY, TOO_MANY])
+  })
+})
+
 describe('a photo that is not drawn on the stage because its first bytes say no size', () => {
   const noSize = jpeg(64, 64, [...jpegComment(), 0x41, 0x42])
 
@@ -79,8 +135,38 @@ describe('a photo that is not drawn on the stage because its first bytes say no 
     expect(notDrawnSays(bounds, 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe("2 pictures in it are not drawn: each picture's size cannot be read. Save each again in a picture program.")
   })
 
+  it('is told its own way out beside a photo of too many pixels, and a PNG comes in for any other picture', () => {
+    const large = 'it may unpack to more than 16.7 million pixels'
+    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels', 'no-size'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe(
+      `3 pictures in it are not drawn. The first: ${large}. Replace each photo with a smaller copy. Save each picture of unknown size again in a picture program.`,
+    )
+    expect(notDrawnSays(['no-size', 'too-many-pixels', 'too-many'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe(
+      '3 pictures in it are not drawn. The first: its size cannot be read. Replace each photo with a smaller copy. Save each picture of unknown size again in a picture program. Replace each other picture with a PNG of it.',
+    )
+  })
+
   it('is not named where the drawing is drawn by a page: a page draws it', () => {
     expect(boundsBrokenIn(drawingWith(noSize))).toEqual([])
+  })
+})
+
+describe('the bound that the file of a photo breaks by its first bytes', () => {
+  it('is that of a page’s pixels by the size that the bytes say, and no size for a JPEG and a file of boxes that say none', () => {
+    expect(brokenByBytes(pngHead(12_000, 10_001))).toBe('too-many-pixels')
+    expect(brokenByBytes(avifOf(64, 64, undefined, [], { coded: { width: 16_384, height: 16_384 } }))).toBe('too-many-pixels')
+    expect(brokenByBytes(jpegHead(64, 64, [...jpegComment(), 0x41, 0x42]))).toBe('no-size')
+    expect(brokenByBytes(avifHead())).toBe('no-size')
+  })
+
+  it('is none for a photo that says a size that a page draws, and for bytes of a kind whose size is not read here', () => {
+    expect([pngHead(12_000, 10_000), jpegHead(640, 480), avifOf(640, 480), Uint8Array.from([0x49, 0x49, 0x2a, 0]), new Uint8Array(0)].map((head) => brokenByBytes(head))).toEqual([null, null, null, null, null])
+  })
+
+  it('is asked with the pixels that the asker draws, where they are fewer than a page draws', () => {
+    expect(brokenByBytes(jpegHead(5_000, 5_000))).toBeNull()
+    expect(brokenByBytes(jpegHead(5_000, 5_000), MOST_PIXELS_OF_A_SHAPE)).toBe('too-many-pixels')
+    expect(brokenByBytes(pngHead(4_096, 4_096), MOST_PIXELS_OF_A_SHAPE)).toBeNull()
+    expect(brokenByBytes(avifHead(), MOST_PIXELS_OF_A_SHAPE)).toBe('no-size')
   })
 })
 
@@ -102,6 +188,22 @@ describe('a JPEG whose first bytes say no size', () => {
 
   it('is told alike of a file of boxes that says no size, and not of one that says its size', () => {
     expect([AVIF, photoAddress(avifHead(), 'image/png'), photoAddress(avifOf(640, 480), 'image/avif')].map(photoSaysNoSize)).toEqual([true, true, false])
+  })
+})
+
+describe('the bound that a picture breaks before an element of the page is handed its address', () => {
+  it('is that of the pixels its first bytes say: a page’s, or those of an asker that draws fewer', () => {
+    const between = photoAddress(pngHead(5_000, 5_000))
+    expect([brokenBeforeHanded(between), brokenBeforeHanded(between, MOST_PIXELS_OF_A_SHAPE), brokenBeforeHanded(HUGE_PHOTO)]).toEqual([null, 'too-many-pixels', 'too-many-pixels'])
+  })
+
+  it('is no size for a JPEG and for a file of boxes whose first bytes say none, whatever type the address names', () => {
+    const asked = [photoAddress(jpegHead(64, 64, [...jpegComment(), 0x41, 0x42])), AVIF].map((address) => brokenBeforeHanded(address))
+    expect(asked).toEqual(['no-size', 'no-size'])
+  })
+
+  it('is none for a photo that says a size that a page draws, and for an address that holds no picture', () => {
+    expect([jpeg(4000, 3000), photoAddress(pngHead(8, 8)), 'blob:http://127.0.0.1/5f0c'].map((address) => brokenBeforeHanded(address))).toEqual([null, null, null])
   })
 })
 

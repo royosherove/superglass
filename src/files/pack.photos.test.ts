@@ -9,7 +9,7 @@ const read = async () => null
 describe('forExport: a photo that is not drawn', () => {
   it('says the photo with what to do about it', async () => {
     expect((await forExport(drawingWith(HUGE_PHOTO, LARGE_PHOTO), 'svg', read)).notDrawn).toBe(
-      '1 picture of the drawing is not drawn: it has more than 120 million pixels. Replace it with a smaller copy.',
+      '1 picture of the drawing is not drawn: it may unpack to more than 120 million pixels. Replace it with a smaller copy.',
     )
   })
 
