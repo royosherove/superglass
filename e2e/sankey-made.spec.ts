@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { nodeCount, openApp, viewAtRest } from './helpers.ts'
+import { BUDGET, paste, tableOf } from './sankeyKit.ts'
 
 /**
  * A table of from, to and amount becomes a Sankey when it is pasted by the key of the page: the text is put on
@@ -16,26 +17,7 @@ import { nodeCount, openApp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
-const BUDGET: ReadonlyArray<readonly [string, string, number]> = [
-  ['Salary', 'Budget', 80],
-  ['Other', 'Budget', 20],
-  ['Budget', 'Rent', 30],
-  ['Budget', 'Food', 10],
-  ['Budget', 'Travel', 15],
-  ['Budget', 'Savings', 25],
-  ['Budget', 'Fun', 15],
-  ['Budget', 'Spending', 5],
-]
-const tableOf = (rows: ReadonlyArray<readonly [string, string, number]>): string => rows.map((row) => row.join(TAB)).join('\n')
 const BARS = [...new Set(BUDGET.flatMap(([from, to]) => [from, to]))].sort()
-
-/** A text put on the clipboard and pasted by its key. */
-async function paste(page: Page, text: string): Promise<void> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((said) => navigator.clipboard.writeText(said), text)
-  await page.keyboard.press('ControlOrMeta+v')
-}
 
 /** What stands of a Sankey: the meshes of its bands with their count, the names of the selected shapes, the selected connectors, how many of them are mounted as lines, and what is said of a Sankey. */
 const standing = (page: Page) =>

@@ -10,6 +10,7 @@ import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../sr
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
+import { cutTo, nameTyped } from '../src/model/line'
 import type { ArchDocument, RunSummary } from '../src/model/types'
 import { DocumentError, keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed, ParsedDocument } from '../src/model/validate'
@@ -536,7 +537,8 @@ export class Workspace {
 
   /** The document a create or replace request describes, with what the validator and the ops had to say. */
   private static build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
-    const name = typeof input.name === 'string' && input.name.trim() ? input.name.replace(/\s+/g, ' ').trim().slice(0, 200) : undefined
+    // The name as a file keeps one, so that the file holds what every reader of it keeps and no reading repairs it.
+    const name = typeof input.name === 'string' ? cutTo(nameTyped(input.name.replace(/\s+/g, ' ')), LIMITS.name) || undefined : undefined
     try {
       if (input.document === undefined) {
         // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).

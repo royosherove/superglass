@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
-import { WHO_ADDS, ways } from '../../src/extend/ways'
+import { byItselfHead, WHO_ADDS, ways } from '../../src/extend/ways'
+import type { WayRow } from '../../src/extend/ways'
 import { NAME } from '../../src/name.mjs'
 import { importsOf } from '../../src/testing/imports'
 import { EXIT } from '../errors'
@@ -57,7 +58,7 @@ describe('extend with no option', () => {
     const ran = await line('extend')
     expect([ran.code, ran.err]).toEqual([EXIT.ok, ''])
     const rows = ways()
-    expect(rows.length).toBeGreaterThan(3)
+    expect(ran.out.split('\n').filter((said) => /^[A-Z][a-z ]*$/.test(said))).toEqual(['Pack', 'View', 'Rule'])
     for (const row of rows) {
       const from = ran.out.indexOf(`\n${row.name}\n`.slice(row === rows[0] ? 1 : 0))
       expect(from, row.name).toBeGreaterThanOrEqual(0)
@@ -78,9 +79,24 @@ describe('extend with no option', () => {
     for (const row of ways()) expect(after, row.name).not.toContain(row.about)
   })
 
-  it('says of the chat only what the table says: the row of the pack names no chat', async () => {
+  it('prints under the row of the pack, two spaces in, the icon set by itself: what it is, who makes it, its check and where its steps are', async () => {
     const { out } = await line('extend')
-    const pack = out.slice(0, out.indexOf(`\n${ways()[1].name}\n`))
+    const [icons, ...more] = ways()[0].madeAlone!
+    expect([icons.id, more.length, byItselfHead(icons)]).toEqual(['icons', 0, 'An icon set by itself'])
+    const from = out.indexOf(`\n  ${byItselfHead(icons)}\n`)
+    expect(from).toBeGreaterThan(0)
+    expect(from).toBeLessThan(out.indexOf(`\n${ways()[1].name}\n`))
+    const [, about, who, check, steps] = out.slice(from + 1).split('\n')
+    expect(about).toBe(`    ${icons.about}`)
+    expect(who).toMatch(/^ {4}Who makes it: +the agent of the chat in the app, or an agent of your own$/)
+    expect(check.replace(/ +/g, ' ')).toBe(` The check: ${NAME.command} extension try <file>`)
+    expect(steps.replace(/ +/g, ' ')).toBe(' The steps: extensions.md, "The path, every time"')
+  })
+
+  it('says of the chat only what the table says: the five lines of the pack itself name no chat', async () => {
+    const { out } = await line('extend')
+    const pack = out.slice(0, out.indexOf(`\n  ${byItselfHead(ways()[0].madeAlone![0])}\n`))
+    expect(pack.split('\n')).toHaveLength(5)
     expect(pack).not.toMatch(/chat/i)
   })
 })
@@ -91,9 +107,11 @@ describe('extend --json', () => {
     expect([ran.code, ran.err]).toEqual([EXIT.ok, ''])
     const { rows, whoAdds, page } = ran.json()
     expect([whoAdds, page]).toEqual([WHO_ADDS, PAGE])
-    const expected = await Promise.all(ways().map(async ({ examples, ...row }) => ({ ...row, examples: await examples() })))
-    expect(rows).toEqual(expected)
+    const asData = async ({ examples, madeAlone, ...row }: WayRow): Promise<object> => ({ ...row, examples: await examples(), ...(madeAlone === undefined ? {} : { madeAlone: await Promise.all(madeAlone.map(asData)) }) })
+    expect(rows).toEqual(await Promise.all(ways().map(asData)))
     expect(rows.every((row: { examples: unknown[] }) => row.examples.length > 0 && row.examples.every((name) => typeof name === 'string'))).toBe(true)
+    // Three rows; the row of the pack alone has the rows that stand on it, each with its examples by name.
+    expect(rows.map((row: { id: string; madeAlone?: { id: string; examples: string[] }[] }) => [row.id, row.madeAlone?.map((part) => [part.id, part.examples.length > 0])])).toEqual([['pack', [['icons', true]]], ['view', undefined], ['rule', undefined]])
   })
 })
 

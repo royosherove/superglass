@@ -60,6 +60,12 @@ export const pass = (text: string): string => serializeDocument(opened(parseDocu
 /** What the record of `sk1` says by hand, as one line. */
 export const recordOf = (doc: ArchDocument): string => JSON.stringify(doc.sankeys?.sk1?.hand ?? null)
 
+/** Whether the record of a file stands in the text of every pass. A text that is byte for byte the text before it holds the record of that text and is not read again. */
+export function recordKept(file: string, texts: readonly string[]): boolean {
+  const record = recordOf(parseDocument(file).doc)
+  return texts.every((text, nth) => (nth > 0 && text === texts[nth - 1]) || recordOf(parseDocument(text).doc) === record)
+}
+
 /**
  * A fan in which every fed bar but the first says by hand the laid place of the bar before it. A bar lies over
  * the one before it only once that one gave way: held against each other round by round, one bar gives way a round.

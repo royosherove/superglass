@@ -5,7 +5,7 @@ import type { KindRow } from '../extend/kinds'
 import type { Known, TakenOut } from '../extend/known'
 import { faultsSaid } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
-import { ways } from '../extend/ways'
+import { byItselfHead, ways } from '../extend/ways'
 import type { WayRow } from '../extend/ways'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
@@ -332,13 +332,19 @@ export function notMadeByTools(): readonly NotByTools[] {
   return ways().filter((row): row is NotByTools => row.whoMakes !== 'chat')
 }
 
+/** What the tools do make of such a row: each thing that it brings and that is a kind of the list above. */
+function madeAloneSaid(row: WayRow): string {
+  return (row.madeAlone ?? []).map((part) => ` ${byItselfHead(part)} is the kind ${part.id} above: these tools make it.`).join('')
+}
+
 /**
- * The end of the list for an agent: of each such row what it is and who makes it, then where its steps stand.
- * A page of the skill has two doors today: its file where the skill is installed, and the server's route.
+ * The end of the list for an agent: of each such row what it is, who makes it and what of it the tools make
+ * after all, then where its steps stand. A page of the skill has two doors today: its file where the skill is
+ * installed, and the server's route.
  */
 function notMadeByToolsSaid(): string[] {
   return notMadeByTools().flatMap((row) => [
-    `${row.name}: ${row.about} ${NO_TOOL_MAKES[row.whoMakes]}`,
+    `${row.name}: ${row.about} ${NO_TOOL_MAKES[row.whoMakes]}${madeAloneSaid(row)}`,
     `Its steps are under "${row.page.heading}" in ${row.page.file} of the ${NAME.display} skill: read the file where the skill is installed, or ask the app's server: GET /api/skill/${row.page.file}.`,
   ])
 }

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, settled, viewAtRest } from './helpers.ts'
+import { HELPERS } from './sankeyLayKit.ts'
 
 /**
  * A Sankey that steps down. The case lays the budget (eight amounts, nine bars in three columns) into the store
@@ -14,8 +15,6 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
-
-const HELPERS = ['/src/geometry/testing/sankeys.ts', '/src/model/testing/sankeys.ts', '/src/model/sankey.ts']
 
 /** How far a bar stands by hand from where the layout lays it. */
 type ByHand = Record<string, { x: number; z: number }>

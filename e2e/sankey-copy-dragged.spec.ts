@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { paste, tableOf } from './sankeyKit.ts'
 
 /**
  * Bars dragged with Alt, with the bands between them, are a second Sankey that stands where the drag let it go:
@@ -10,7 +11,6 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
 const BUDGET = [
   ['Salary', 'Budget', 80],
   ['Other', 'Budget', 20],
@@ -18,13 +18,6 @@ const BUDGET = [
   ['Budget', 'Food', 10],
   ['Budget', 'Travel', 15],
 ]
-const tableOf = (rows: ReadonlyArray<ReadonlyArray<string | number>>): string => rows.map((row) => row.join(TAB)).join('\n')
-
-async function paste(page: Page, text: string): Promise<void> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((plain) => navigator.clipboard.writeText(plain), text)
-  await page.keyboard.press('ControlOrMeta+v')
-}
 
 type At = { x: number; z: number }
 /** What these cases read of the drawing of the page. */

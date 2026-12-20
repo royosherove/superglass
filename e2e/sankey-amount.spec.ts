@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NO_AMOUNT } from '../src/commands/defs/sankeyWords.ts'
 import { openApp, settled, viewAtRest } from './helpers.ts'
+import { BUDGET, paste, tableOf } from './sankeyKit.ts'
 
 /**
  * The amount of a band of a Sankey typed in place. The case pastes the budget as a table by the key of the page
@@ -15,27 +16,13 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
-const BUDGET = [
-  ['Salary', 'Budget', '$80'],
-  ['Other', 'Budget', '$20'],
-  ['Budget', 'Rent', '$30'],
-  ['Budget', 'Food', '$10'],
-  ['Budget', 'Travel', '$15'],
-  ['Budget', 'Savings', '$25'],
-  ['Budget', 'Fun', '$15'],
-  ['Budget', 'Spending', '$5'],
-]
-
 /**
  * Pastes the budget by the key of the page, lets each column stand `fall` lower than the one before it, and
  * fits the view to the drawing.
  * @returns the id of the band from Salary to Budget
  */
 async function layBudget(page: Page, fall: number): Promise<string> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((table) => navigator.clipboard.writeText(table), BUDGET.map((row) => row.join(TAB)).join('\n'))
-  await page.keyboard.press('ControlOrMeta+v')
+  await paste(page, tableOf(BUDGET, '$'))
   const band = () =>
     page.evaluate(() => {
       const { nodes, edges } = window.__app.useDoc.getState().doc

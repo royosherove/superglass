@@ -44,6 +44,7 @@ export const iconsKind: KindRow = {
   about: `A new look for the shapes that ${NAME.display} already has. It adds no shape.`,
   ask: 'make me a set of icons like ...',
   keeps: 3,
+  inPack: true,
   builtIn: () => BUILT_IN_SETS,
   examples: () => import('./examples').then((module) => module.iconExamples()),
   contractText: () => import('./contract').then((module) => module.iconsContractText()),

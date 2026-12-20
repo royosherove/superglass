@@ -4,7 +4,7 @@ import { parseDocument, serializeDocument } from '../model/validate'
 import { countingItems } from '../testing/countingItems'
 import { BY_HAND, hundredth, sankeyLaid } from './sankeyLaid'
 import { withSankeysSettled } from './sankeySettle'
-import { columnOf, fedOf, pass, recordOf, saidByHand, seeded, throughFile } from './testing/sankeysByHand'
+import { columnOf, fedOf, pass, recordKept, recordOf, saidByHand, seeded, throughFile } from './testing/sankeysByHand'
 
 /**
  * A column in which many bars say a place by hand across the flow alone, some followed and some not, is the
@@ -63,7 +63,7 @@ describe('a column of 12 to 41 bars with 8 to 40 places by hand across the flow 
       if (texts[1] !== texts[0]) wrong['the second pass writes other bytes'].push(seed)
       if (texts[2] !== texts[1]) wrong['the third pass writes other bytes'].push(seed)
       if (texts[3] !== texts[2]) wrong['the fourth pass writes other bytes'].push(seed)
-      if (texts.some((text) => recordOf(parseDocument(text).doc) !== recordOf(parseDocument(file).doc))) wrong['the record changed'].push(seed)
+      if (!recordKept(file, texts)) wrong['the record changed'].push(seed)
       const { followed, not } = followedOf(texts[0])
       if (followed > 0 && not > 0 && followed + not > 10) someAndSome++
     }

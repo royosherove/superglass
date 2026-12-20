@@ -596,11 +596,11 @@ describe('a shape theme the shelf keeps, as an operation names it', () => {
 describe('what the list says last to an agent that has tools alone', () => {
   const linesOfTheList = async (voice: Voice): Promise<string[]> => (await getExtensions(portOn(new MemoryShelf()), {}, voice)).text.split('\n')
 
-  it('ends, after an empty line, with two lines made from the row of the pack: that no tool makes one and who does, then where its steps are', async () => {
+  it('ends, after an empty line, with two lines made from the row of the pack: that no tool makes one and who does, and that the tools make an icon set by itself, then where its steps are', async () => {
     const lines = await linesOfTheList('tool')
     expect(lines.slice(-3)).toEqual([
       '',
-      `${PACK_WAY.name}: ${PACK_WAY.about} No tool makes one: an agent that has a terminal does, or the person by hand.`,
+      `${PACK_WAY.name}: ${PACK_WAY.about} No tool makes one: an agent that has a terminal does, or the person by hand. An icon set by itself is the kind icons above: these tools make it.`,
       `Its steps are under "${PACK_WAY.page.heading}" in ${PACK_WAY.page.file} of the Superglass skill: read the file where the skill is installed, or ask the app's server: GET /api/skill/${PACK_WAY.page.file}.`,
     ])
   })

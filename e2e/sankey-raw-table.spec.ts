@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { APPLY, RAW_TABLE, SHOWN_AS, START_AGAIN } from '../src/ui/sankeySheet/sankeyRawWords.ts'
 import { openApp, settled } from './helpers.ts'
+import { paste, tableOf } from './sankeyKit.ts'
 
 /**
  * The whole Sankey as one table of text, in the options of a bar, by real keys and a real clipboard. Held:
@@ -13,7 +14,6 @@ import { openApp, settled } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
 const BUDGET = [
   ['Salary', 'Budget', '$80'],
   ['Other', 'Budget', '$20'],
@@ -47,9 +47,7 @@ const WHOLE = 'Whole Sankey'
 
 /** Lays the budget by a paste on the drawing and opens the options of its bar Budget on the raw table of the whole Sankey. */
 async function openRawTable(page: Page) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((table) => navigator.clipboard.writeText(table), BUDGET.map((row) => row.join(TAB)).join('\n'))
-  await page.keyboard.press('ControlOrMeta+v')
+  await paste(page, tableOf(BUDGET))
   await expect.poll(async () => (await held(page)).drawn).toBe(1)
   await page.evaluate((options) => {
     const { useDoc, useUI, runCommand } = window.__app

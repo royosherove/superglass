@@ -1,4 +1,4 @@
-# Extend Superglass: packs, views, icon sets and rules of your own
+# Extend Superglass: packs, views and rules of your own
 
 Read this when the person wants something of their own in the app, not in one diagram. What is added is
 data: Superglass runs no code from it.
@@ -10,9 +10,8 @@ For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"pa
 <!-- ways:start -->
 | What | What it is | The person says | Who makes it | The check | The steps |
 | --- | --- | --- | --- | --- | --- |
-| Pack | New shapes, and pictures to place, in a folder that you install. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack" |
+| Pack | New shapes, pictures to place and an icon set, in a folder that you install. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack" |
 | View | A tab of your own that shows the numbers of a run your way. | "make me a view that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
-| Icon set | A new look for the shapes that Superglass already has. It adds no shape. | "make me a set of icons like ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 | Rule | A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”. | "flag every ... that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 <!-- ways:end -->
 
@@ -22,7 +21,8 @@ Examples of each: `extend-examples.md`.
 
 ## Who does what
 
-- **An agent with a terminal**, the person's own, can make all four.
+- **An agent with a terminal**, the person's own, can make all three. It also makes an icon set by itself
+  ("make me a set of icons like ..."), with no pack: the steps are those of a view.
 - **The agent of the chat inside Superglass** has tools only: no terminal, and it writes no file. If you are
   that agent, you make a view, an icon set and a rule, and offer them. You cannot make a pack: say so, and
   that their own agent or they themselves can, with this page.

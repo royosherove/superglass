@@ -21,6 +21,20 @@
   border-top: 1px solid var(--line);
 }
 
+/* The line of what a row brings and the chat also makes alone: its words and its own two buttons, under the row's. */
+.xg__also {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-4);
+  align-items: center;
+  margin-top: var(--sp-2);
+}
+
+.xg__also > .xg__who {
+  margin: 0;
+}
+
 /* The button to where it is added, and under it the quiet one that copies a prompt. */
 .xg__doors {
   display: flex;
@@ -99,6 +113,11 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* A second list of an open row stands clear of the first. */
+.xg__examples + .xg__examples-head {
+  margin-top: var(--sp-2);
 }
 
 .xg__examples {

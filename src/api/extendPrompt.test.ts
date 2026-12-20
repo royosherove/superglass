@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerBuiltInKinds } from '../extend/builtInKinds'
 import { registerNoteKind } from '../extend/testKind'
-import { PACK_WAY, ways } from '../extend/ways'
+import { everyWay, PACK_WAY, ways } from '../extend/ways'
 import type { WayRow } from '../extend/ways'
 import { NAME } from '../name.mjs'
 import { readConnectFacts } from './connect'
@@ -101,8 +101,18 @@ describe('what a prompt never holds', () => {
 
   it('no order to add or install in what a person says: the ending has no word of theirs to take back', () => {
     registerBuiltInKinds()
-    expect(ways().length).toBeGreaterThanOrEqual(4)
-    expect(ways().filter((row) => /\b(add|install)/i.test(row.ask)).map((row) => row.id)).toEqual([])
+    expect(everyWay().length).toBeGreaterThanOrEqual(4)
+    expect(everyWay().filter((row) => /\b(add|install)/i.test(row.ask)).map((row) => row.id)).toEqual([])
+  })
+
+  it('makes for the icon set, which stands on the row of the pack, the three lines of a row of its own: what is asked, the page of the kinds, and the stop at the offer', () => {
+    registerBuiltInKinds()
+    const icons = ways()[0].madeAlone!.find((row) => row.id === 'icons')!
+    expect(lines(extendPrompt(icons, null))).toEqual([
+      `In ${NAME.display}, a diagram app on this computer: make me a set of icons like ...`,
+      `Read first: extensions.md of the ${NAME.display} skill, the part “The path, every time”.`,
+      'Stop when you have offered the icon set. Do not add it to the app: I press the button on its card myself. Tell me what you made and what it leaves out.',
+    ])
   })
 
   it('no word that adds or installs without the person, and no order to do either', () => {

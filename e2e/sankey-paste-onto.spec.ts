@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
+import { BUDGET, paste, tableOf } from './sankeyKit.ts'
 
 /**
  * A table pasted by the key of the page while a Sankey is picked is laid onto that Sankey: its amounts change,
@@ -15,18 +16,7 @@ import { openApp } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 type Row = readonly [string, string, number | string]
-const TAB = String.fromCodePoint(0x09)
 const LESS = String.fromCodePoint(0x3c)
-const BUDGET: readonly Row[] = [
-  ['Salary', 'Budget', 80],
-  ['Other', 'Budget', 20],
-  ['Budget', 'Rent', 30],
-  ['Budget', 'Food', 10],
-  ['Budget', 'Travel', 15],
-  ['Budget', 'Savings', 25],
-  ['Budget', 'Fun', 15],
-  ['Budget', 'Spending', 5],
-]
 /** Three amounts of the budget changed and one pair that it does not hold. */
 const CHANGES: readonly Row[] = [
   ['Salary', 'Budget', 90],
@@ -35,23 +25,9 @@ const CHANGES: readonly Row[] = [
   ['Budget', 'Pets', 5],
 ]
 const CHANGED: readonly Row[] = [...CHANGES.slice(0, 3), ...BUDGET.slice(3), CHANGES[3]]
-const tableOf = (rows: readonly Row[]): string => rows.map((row) => row.join(TAB)).join('\n')
 const tag = (name: string, words: string, said = ''): string => `${LESS}${name}${said}>${words}${LESS}/${name}>`
 const tableInTags = (rows: readonly Row[]): string => tag('table', rows.map((row) => tag('tr', row.map((cell) => tag('td', String(cell))).join(''))).join(''))
 const bandsSaid = (sankey: string, rows: readonly Row[]): string[] => rows.map(([from, to, value]) => `${sankey} ${from} > ${to} ${value}`)
-
-/** A text put on the clipboard of the browser, with the tagged flavour beside it where one is given, and pasted by its key. */
-async function paste(page: Page, text: string, tagged: string | null = null): Promise<void> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate(
-    ([plain, html]) =>
-      html === null
-        ? navigator.clipboard.writeText(plain)
-        : navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([plain], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]),
-    [text, tagged] as const,
-  )
-  await page.keyboard.press('ControlOrMeta+v')
-}
 
 /** The bands of the drawing, each as its Sankey, its two bars and its amount; the meshes that draw bands; and whether an element of a pasted page stands in this page. */
 const standing = (page: Page) =>

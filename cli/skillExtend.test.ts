@@ -9,7 +9,7 @@ import { readArtwork } from '../src/art/parse'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { kinds } from '../src/extend/kinds'
 import { EXAMPLES_PAGE } from '../src/extend/exampleTable'
-import { PACK_WAY, ways } from '../src/extend/ways'
+import { everyWay, oneOf, ways } from '../src/extend/ways'
 import type { WayRow } from '../src/extend/ways'
 import { CONCEPT_GROUPS, KINDS } from '../src/model/defaults'
 import { NAME } from '../src/name.mjs'
@@ -58,10 +58,10 @@ const tableOfWays = (rows: readonly WayRow[]): string =>
     ...rows.map((row) => `| ${[row.name, row.about, `"${row.ask}"`, WHO_MAKES[row.whoMakes], `\`${row.check}\``, steps(row)].map(cell).join(' | ')} |`),
   ].join('\n')
 
-/** One line for every kind of the registry: what to read first, and where its steps are. */
-const linesOfKinds = (rows: readonly WayRow[]): string =>
-  rows
-    .filter((row) => row.id !== PACK_WAY.id)
+/** One line for every kind of the registry, in its order, whether the kind has a row of its own or stands on the pack's: what to read first, and where its steps are. */
+const linesOfKinds = (): string =>
+  kinds()
+    .map((kind) => everyWay().find((row) => row.id === kind.id)!)
     .map((row) => `- **${row.name}**: read \`${NAME.command} extension contract ${row.id}\` first, then follow \`${row.page.file}\`.`)
     .join('\n')
 
@@ -90,13 +90,19 @@ describe('the page of the skill that says how the app is extended', () => {
   beforeAll(() => registerBuiltInKinds())
 
   it('holds the table of what can be added and a line for each kind as the one table of the ways gives them, and the line that names the page of the examples', async () => {
-    const made = withMade(withMade(withMade(page(), 'ways', tableOfWays(ways())), 'examples', LINE_OF_EXAMPLES), 'kinds', linesOfKinds(ways()))
+    const made = withMade(withMade(withMade(page(), 'ways', tableOfWays(ways())), 'examples', LINE_OF_EXAMPLES), 'kinds', linesOfKinds())
     expect(made, `${FILE} holds its made lines between one pair of marks "ways", one pair "examples" and one pair "kinds": put them back.`).toBeDefined()
     await expect(made, old).toMatchFileSnapshot(PAGE)
   })
 
+  it('says of what a pack brings and is also made by itself, the icon set, that an agent makes one alone, with what the person says for it', () => {
+    const alone = ways().flatMap((row) => row.madeAlone ?? [])
+    expect(alone.map((part) => part.id)).toEqual(['icons'])
+    for (const part of alone) expect(sentences(), part.id).toContain(`It also makes ${oneOf(part)} by itself ("${part.ask}")`)
+  })
+
   it('has the heading that each row of the ways names, in the page that the row names', async () => {
-    for (const row of ways()) expect(await readFile(path.join(skillDir(), row.page.file), 'utf8'), row.id).toContain(`\n## ${row.page.heading}\n`)
+    for (const row of everyWay()) expect(await readFile(path.join(skillDir(), row.page.file), 'utf8'), row.id).toContain(`\n## ${row.page.heading}\n`)
   })
 
   it('shows files of the starter pack between its fences, each to the byte, and names every other file of the starter', async () => {

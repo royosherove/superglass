@@ -31,6 +31,8 @@ export interface KindRow {
   ask: string
   /** How many earlier states of one member are kept to be put back. */
   keeps: number
+  /** True where a pack can bring one: the table of the ways then says it on the row of the pack, with no row of its own. */
+  inPack?: true
   /** The members the app ships, in the order the app shows them. */
   builtIn(): readonly { id: string; name: string }[]
   /** The files the kind's seat ships, offered by name in File, Extensions. */

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './helpers.ts'
+import { BUDGET, paste, tableOf } from './sankeyKit.ts'
 
 /**
  * A bar of a Sankey that a hand moves. The case pastes the budget as a table by the key of the page (nine bars
@@ -19,18 +20,6 @@ import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
-const BUDGET = [
-  ['Salary', 'Budget', '$80'],
-  ['Other', 'Budget', '$20'],
-  ['Budget', 'Rent', '$30'],
-  ['Budget', 'Food', '$10'],
-  ['Budget', 'Travel', '$15'],
-  ['Budget', 'Savings', '$25'],
-  ['Budget', 'Fun', '$15'],
-  ['Budget', 'Spending', '$5'],
-]
-
 interface Place {
   x: number
   z: number
@@ -44,9 +33,7 @@ interface Pasted {
 
 /** Pastes the budget by the key of the page with nothing selected, lets each column stand `fall` lower than the one before it, and fits the view to the drawing. */
 async function layBudget(page: Page, fall: number): Promise<Pasted> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((table) => navigator.clipboard.writeText(table), BUDGET.map((row) => row.join(TAB)).join('\n'))
-  await page.keyboard.press('ControlOrMeta+v')
+  await paste(page, tableOf(BUDGET, '$'))
   const read = () =>
     page.evaluate(() => {
       const { nodes, edges } = window.__app.useDoc.getState().doc

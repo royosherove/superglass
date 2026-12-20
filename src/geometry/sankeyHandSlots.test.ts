@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ID, SankeyHand } from '../model/types'
-import { parseDocument, serializeDocument } from '../model/validate'
+import { serializeDocument } from '../model/validate'
 import { BY_HAND, hundredth } from './sankeyLaid'
-import { columnOf, fedOf, pass, recordOf, saidByHand, seeded } from './testing/sankeysByHand'
+import { columnOf, fedOf, pass, recordKept, saidByHand, seeded } from './testing/sankeysByHand'
 
 /**
  * A column of which some bars say by hand the slot of another bar of the column is the same drawing however
@@ -16,7 +16,7 @@ function unsteady(file: string): string[] {
   const texts = [pass(file)]
   for (let more = 0; more < 3; more++) texts.push(pass(texts[more]))
   const wrong = [2, 3, 4].flatMap((nth) => (texts[nth - 1] === texts[nth - 2] ? [] : [`pass ${nth} writes other bytes`]))
-  if (texts.some((text) => recordOf(parseDocument(text).doc) !== recordOf(parseDocument(file).doc))) wrong.push('the record changed')
+  if (!recordKept(file, texts)) wrong.push('the record changed')
   return wrong
 }
 

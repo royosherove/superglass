@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
-import { WHO_ADDS, ways } from '../../src/extend/ways'
+import { byItselfHead, WHO_ADDS, ways } from '../../src/extend/ways'
 import type { WayRow } from '../../src/extend/ways'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { flag } from '../args'
@@ -27,14 +27,26 @@ const WHO_MAKES: Record<WayRow['whoMakes'], string> = {
   ownAgentOrHand: 'an agent of your own that has a terminal, or you by hand',
 }
 
-/** A row on five lines: its name, then what it is, who makes it, the command that checks it and where its steps stand. */
-function rowSaid(row: WayRow): string {
+/** What a row says under its name, on four lines: what it is, who makes it, the command that checks it and where its steps stand. */
+function factsSaid(row: WayRow): string[] {
   const facts: ReadonlyArray<readonly [string, string]> = [
     ['Who makes it:', WHO_MAKES[row.whoMakes]],
     ['The check:', row.check],
     ['The steps:', `${row.page.file}, "${row.page.heading}"`],
   ]
-  return [row.name, `  ${row.about}`, ...facts.map(([head, fact]) => `  ${head.padEnd(14)}${fact}`)].join('\n')
+  return [`  ${row.about}`, ...facts.map(([head, fact]) => `  ${head.padEnd(14)}${fact}`)]
+}
+
+/** A row: its name and its four lines, then, two spaces in, the same of each thing that it brings and that is also made by itself. */
+function rowSaid(row: WayRow): string {
+  const alone = (row.madeAlone ?? []).flatMap((part) => [byItselfHead(part), ...factsSaid(part)].map((said) => `  ${said}`))
+  return [row.name, ...factsSaid(row), ...alone].join('\n')
+}
+
+/** A row as data: its examples by name, and so every row that stands on it. */
+async function rowAsData({ examples, madeAlone, ...row }: WayRow): Promise<object> {
+  const alone = madeAlone === undefined ? {} : { madeAlone: await Promise.all(madeAlone.map(rowAsData)) }
+  return { ...row, examples: await examples(), ...alone }
 }
 
 /** Where the pages that the rows name are read. */
@@ -44,7 +56,7 @@ and "${PRODUCT_NAME.command} skill path" prints the folder they are in.`
 async function rowsSaid(): Promise<Outcome> {
   registerBuiltInKinds()
   const rows = ways()
-  const asData = await Promise.all(rows.map(async ({ examples, ...row }) => ({ ...row, examples: await examples() })))
+  const asData = await Promise.all(rows.map(rowAsData))
   return { json: { rows: asData, whoAdds: WHO_ADDS, page: PAGE }, text: [...rows.map(rowSaid), `${WHO_ADDS}\n${PAGES_ARE}`].join('\n\n') }
 }
 
@@ -64,11 +76,13 @@ export const waysToExtendCommand: Command = {
   usage: `${PRODUCT_NAME.command} ${NAME} [--page] [--json]`,
   help: `What can be added to ${PRODUCT_NAME.display}: a pack, and every kind of extension that this build
 reads. For each it prints what it is, who makes it, the command that checks it and the page of the agent skill
-that has its steps. It reads no workspace, asks no server and writes nothing.
+that has its steps. An icon set comes in a pack, so it has no row of its own: how one is made by itself is
+printed under the pack. It reads no workspace, asks no server and writes nothing.
 
 Options
   --page                 print the page of the skill that says how to make each (${PAGE}), as it ships
-  --json                 print { rows, whoAdds, page } as JSON: a row has the examples that ship, by name;
+  --json                 print { rows, whoAdds, page } as JSON: a row has the examples that ship, by name,
+                         and the row of the pack has madeAlone, the row of the icon set by itself;
                          with --page: { file, text }
   -h, --help             show this help
 

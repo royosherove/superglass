@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, settled, viewAtRest } from './helpers.ts'
+import { openApp, settled } from './helpers.ts'
+import { HELPERS, layBudget } from './sankeyLayKit.ts'
 
 /**
  * A band of a Sankey under a click. The case lays the budget (eight amounts, nine bars in three columns) into
@@ -14,24 +15,8 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const HELPERS = ['/src/geometry/testing/sankeys.ts', '/src/model/testing/sankeys.ts', '/src/model/sankey.ts']
 /** Where the page finds the bands as they are drawn. */
 const BANDS = '/src/scene/sankey/bandAt.ts'
-
-/** Lays the budget, each column `fall` lower than the one before it, and fits the view to it. */
-async function layBudget(page: Page, fall: number): Promise<void> {
-  await page.evaluate(
-    async ({ paths, fall }) => {
-      const [{ settledInto }, { budget, sankeyRecord }, { withSankey }] = await Promise.all(paths.map((path) => import(path)))
-      const { useDoc, bridge } = window.__app
-      useDoc.getState().setDocument(settledInto(withSankey(budget(), { ...sankeyRecord(), fall })))
-      bridge.camera?.fit('all', { animate: false })
-    },
-    { paths: HELPERS, fall },
-  )
-  await viewAtRest(page)
-  await settled(page)
-}
 
 /** Where a place of the drawing is on the page. */
 const onPageOf = (page: Page, place: { x: number; y: number; z: number }) =>

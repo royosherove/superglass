@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, settled, viewAtRest } from './helpers.ts'
+import { HELPERS } from './sankeyLayKit.ts'
 
 /**
  * A Sankey in a run, as a person plays it. No command makes a Sankey yet, so the case lays one into the store of
@@ -14,8 +15,6 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
-
-const HELPERS = ['/src/geometry/testing/sankeys.ts', '/src/model/testing/sankeys.ts', '/src/model/sankey.ts']
 
 /** What goes out of the budget, by the bar it ends at. */
 const ENDS: Record<string, number> = { Rent: 30, Food: 10, Travel: 15, Savings: 25, Fun: 15, Spending: 5 }

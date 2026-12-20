@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, settled, viewAtRest } from './helpers.ts'
+import { openApp } from './helpers.ts'
+import { HELPERS, layBudget } from './sankeyLayKit.ts'
 
 /**
  * A bar of a Sankey is made taller where a shape is: in the 3D view by the handle beside the picked bar (an
@@ -14,7 +15,6 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const HELPERS = ['/src/geometry/testing/sankeys.ts', '/src/model/testing/sankeys.ts', '/src/model/sankey.ts']
 const FILE = '/src/model/validate.ts'
 const BAR = 'Rent'
 /** A height typed into the card: on no step of the grid, so that only the field can have set it. */
@@ -29,18 +29,6 @@ interface Bar {
   position: { x: number; z: number }
   size: { width: number; depth: number; height: number }
   rotation: number
-}
-
-/** Lays the budget flat and fits the view to it. */
-async function layBudget(page: Page): Promise<void> {
-  await page.evaluate(async (paths) => {
-    const [{ settledInto }, { budget, sankeyRecord }, { withSankey }] = await Promise.all(paths.map((path) => import(path)))
-    const { useDoc, bridge } = window.__app
-    useDoc.getState().setDocument(settledInto(withSankey(budget(), sankeyRecord())))
-    bridge.camera?.fit('all', { animate: false })
-  }, HELPERS)
-  await viewAtRest(page)
-  await settled(page)
 }
 
 /** The handles are drawn by the scene, so the app lists where each one is on the page (src/scene/handles/registry.ts). */

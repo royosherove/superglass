@@ -11,7 +11,7 @@ import { Button, Dialog } from '../kit'
 import { Icon } from '../kit/Icon'
 import { useCopy } from '../kit/useCopy'
 import { EXTEND_GUIDE_TITLE } from './guideCommand'
-import { CLOSE, COPY_PROMPT, copyFor, doorFor, EXAMPLES, examplesOf, guideSays, pageSays, whoMakesSays } from './guideWords'
+import { byItselfSays, CLOSE, COPY_PROMPT, copyFor, doorFor, EXAMPLES, examplesOf, examplesOfSays, guideSays, pageSays, whoMakesSays } from './guideWords'
 import type { RowExample } from './guideWords'
 import './extendGuide.css'
 
@@ -47,14 +47,9 @@ function CopyPrompt({ row }: { row: WayRow }) {
   )
 }
 
-/**
- * What an open row adds under its words: its examples by name, each with what it shows and where it is found, and
- * the one line of what it cannot be. Words alone: it has no button and starts nothing. The examples are read when
- * the row is opened.
- */
-function RowMore({ row, id }: { row: WayRow; id: string }) {
+/** The examples of one way under a heading, each with what it shows and where it is found: read when they are first drawn. */
+function Examples({ way, head }: { way: string; head: string }) {
   const [found, setFound] = useState<readonly RowExample[]>([])
-  const way = row.id
   useEffect(() => {
     let shown = true
     // An example that cannot be read is left out: the row still says what it cannot be.
@@ -66,37 +61,65 @@ function RowMore({ row, id }: { row: WayRow; id: string }) {
       shown = false
     }
   }, [way])
+  if (found.length === 0) return null
+  return (
+    <>
+      <h4 className="xg__examples-head">{head}</h4>
+      <ul className="xg__examples" data-extend-examples={way}>
+        {found.map((example) => (
+          <li key={example.name} className="xg__example" data-extend-example>
+            <span className="xg__example-name">{example.name}</span>
+            {example.shows !== undefined && <span>{example.shows}</span>}
+            {example.found !== undefined && <span className="xg__found">{example.found}</span>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/**
+ * What an open row adds under its words: its examples by name, then those of what it brings and is also made
+ * alone, and the one line of what it cannot be. Words alone: it has no button and starts nothing. The examples
+ * are read when the row is opened.
+ */
+function RowMore({ row, id }: { row: WayRow; id: string }) {
   const page = pageSays(row)
   return (
     <div id={id} className="xg__more" data-extend-more>
-      {found.length > 0 && (
-        <>
-          <h4 className="xg__examples-head">{EXAMPLES}</h4>
-          <ul className="xg__examples">
-            {found.map((example) => (
-              <li key={example.name} className="xg__example" data-extend-example>
-                <span className="xg__example-name">{example.name}</span>
-                {example.shows !== undefined && <span>{example.shows}</span>}
-                {example.found !== undefined && <span className="xg__found">{example.found}</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <Examples way={row.id} head={EXAMPLES} />
+      {row.madeAlone?.map((part) => (
+        <Examples key={part.id} way={part.id} head={examplesOfSays(part)} />
+      ))}
       {page !== null && <p data-extend-page>{page}</p>}
       <p>{row.cannot}</p>
     </div>
   )
 }
 
+/** The two buttons of a row or of a line on it: one to where the last step is done, and the quiet one that copies a prompt. */
+function Doors({ row }: { row: WayRow }) {
+  const door = getCommand(row.door)?.title
+  return (
+    <div className="xg__doors">
+      {door !== undefined && (
+        <Button onClick={() => goTo(row.door)} aria-label={doorFor(door, row.name)} data-extend-door={row.door}>
+          {door}
+        </Button>
+      )}
+      <CopyPrompt row={row} />
+    </div>
+  )
+}
+
 /**
  * One row: what it is, who makes it, one button to where it is added and one that copies a prompt. Its name is
- * the button that opens it to its examples; it is closed whenever the dialog opens.
+ * the button that opens it to its examples; it is closed whenever the dialog opens. What it brings and the chat
+ * also makes alone has one line under these, with two buttons of its own.
  */
 function Row({ row }: { row: WayRow }) {
   const [open, setOpen] = useState(false)
   const more = useId()
-  const door = getCommand(row.door)?.title
   return (
     <li className="xg__row" data-extend-way={row.id}>
       <div className="xg__text">
@@ -111,14 +134,13 @@ function Row({ row }: { row: WayRow }) {
         <p className="xg__about">{row.about}</p>
         <p className="xg__who">{whoMakesSays(row)}</p>
       </div>
-      <div className="xg__doors">
-        {door !== undefined && (
-          <Button onClick={() => goTo(row.door)} aria-label={doorFor(door, row.name)} data-extend-door={row.door}>
-            {door}
-          </Button>
-        )}
-        <CopyPrompt row={row} />
-      </div>
+      <Doors row={row} />
+      {row.madeAlone?.map((part) => (
+        <div key={part.id} className="xg__also" data-extend-also={part.id}>
+          <p className="xg__who">{byItselfSays(part)}</p>
+          <Doors row={part} />
+        </div>
+      ))}
       {open && <RowMore row={row} id={more} />}
     </li>
   )

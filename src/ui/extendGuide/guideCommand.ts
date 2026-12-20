@@ -31,7 +31,7 @@ export function extendGuideCommands(): CommandDef[] {
       // still does: the command stands behind them until "extend" is typed whole (../../commands/palette/stepsAside.ts).
       keywords: 'plugin plug-in add-on',
       run: open,
-      meta: { hint: 'What you can add of your own: packs, views, icon sets and rules' },
+      meta: { hint: 'What you can add of your own: packs, views and rules' },
     },
   ]
 }

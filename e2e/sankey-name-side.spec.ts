@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './helpers.ts'
+import { paste, tableOf } from './sankeyKit.ts'
 
 /**
  * The readable names of the bars of a Sankey when a hand moves one bar out of its column. The case pastes a
@@ -13,7 +14,6 @@ import { gridStep, nodePosition, onPage, openApp, settled, viewAtRest } from './
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const TAB = String.fromCodePoint(0x09)
 const BAKERY = [
   ['Grain', 'Mill', '72'],
   ['Sugar', 'Mill', '28'],
@@ -30,9 +30,7 @@ const AWAY = { x: 150, y: 180 }
 
 /** Pastes the table by the key of the page with nothing selected, fits the view, and answers the ids of its bars by their names. */
 async function layBakery(page: Page): Promise<Record<string, string>> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((table) => navigator.clipboard.writeText(table), BAKERY.map((row) => row.join(TAB)).join('\n'))
-  await page.keyboard.press('ControlOrMeta+v')
+  await paste(page, tableOf(BAKERY))
   const read = () =>
     page.evaluate(() => {
       const { nodes, edges } = window.__app.useDoc.getState().doc

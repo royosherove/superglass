@@ -5,9 +5,10 @@ import { openApp } from './helpers.ts'
 /**
  * Help, its last row: the dialog that says what a person can add of their own.
  *
- * Opened from Help and from the list of commands, in the full and in the simple interface. Four rows, each with
- * one button that opens where its last step is done and a quiet one that copies three lines for an agent; the name of a row opens it to its examples and to what
- * it cannot be; Escape closes and the focus comes back; nothing of the dialog is in the page before it is asked for.
+ * Opened from Help and from the list of commands, in the full and in the simple interface. Three rows, each with
+ * one button that opens where its last step is done and a quiet one that copies three lines for an agent; the row of
+ * the pack has one line more, for an icon set by itself, with two such buttons of its own; the name of a row opens it
+ * to its examples and to what it cannot be; Escape closes and the focus comes back; nothing of the dialog is in the page before it is asked for.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -18,6 +19,8 @@ const SIMPLE = 'shell=lean&app=basic&sample=tiny&mode=2d'
 
 const GUIDE = '[data-extend-guide]'
 const ROWS = `${GUIDE} [data-extend-way]`
+/** The line of the icon set on the row of the pack. */
+const ICONS_LINE = `${GUIDE} [data-extend-way="pack"] [data-extend-also="icons"]`
 const MENU_ROW = '.k-menu__item'
 const TOP = '[data-testid="lean-top"]'
 const dialog = (page: Page) => page.getByRole('dialog')
@@ -48,10 +51,10 @@ async function typeInList(page: Page, typed: string): Promise<void> {
   await field(page).fill(typed)
 }
 
-/** The dialog stands with its four rows. */
+/** The dialog stands with its three rows. */
 async function guideStands(page: Page): Promise<void> {
   await expect(dialog(page)).toBeVisible()
-  await expect(page.locator(ROWS)).toHaveCount(4)
+  await expect(page.locator(ROWS)).toHaveCount(3)
   expect(await openDialog(page)).toBe('extendGuide')
 }
 
@@ -78,19 +81,21 @@ test('nothing of the dialog is in the page before it is asked for; Help ends wit
   expect(errors).toEqual([])
 })
 
-test('the four rows are the pack and the three kinds, each with its name, which opens it, and its two buttons; Tab reaches every button and stays in the dialog', async ({ page }) => {
+test('the three rows are the pack and the kinds that no pack brings, each with its name, which opens it, and its two buttons; the row of the pack has the line of the icon set with two more; Tab reaches every button and stays in the dialog', async ({ page }) => {
   const errors = await openApp(page, FULL)
   await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
   await guideStands(page)
   expect(await page.locator(ROWS).evaluateAll((rows) => rows.map((row) => [row.getAttribute('data-extend-way'), row.querySelectorAll('button').length]))).toEqual([
-    ['pack', 3],
+    ['pack', 5],
     ['view', 3],
-    ['icons', 3],
     ['rule', 3],
   ])
-  // The row of the pack names no chat: the agent of the chat writes no file.
-  await expect(page.locator(`${ROWS}[data-extend-way="pack"]`)).not.toContainText(/chat/i)
-  for (const kind of ['view', 'icons', 'rule']) await expect(page.locator(`${ROWS}[data-extend-way="${kind}"] .xg__who`)).toContainText('Ask in the chat: ')
+  // Of the pack itself no word names the chat: the agent of the chat writes no file. The line under it says what the chat makes.
+  await expect(page.locator(`${ROWS}[data-extend-way="pack"] .xg__text`)).toContainText('New shapes, pictures to place and an icon set, in a folder that you install.')
+  await expect(page.locator(`${ROWS}[data-extend-way="pack"] .xg__text`)).not.toContainText(/chat/i)
+  await expect(page.locator(`${ICONS_LINE} p`)).toHaveText('An icon set by itself: ask in the chat “make me a set of icons like ...”')
+  await expect(page.locator(`${ICONS_LINE} button`)).toHaveCount(2)
+  for (const kind of ['view', 'rule']) await expect(page.locator(`${ROWS}[data-extend-way="${kind}"] .xg__who`)).toContainText('Ask in the chat: ')
 
   const reached = new Set<string>()
   for (let press = 0; press < 16; press++) {
@@ -99,18 +104,18 @@ test('the four rows are the pack and the three kinds, each with its name, which 
     expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null), 'the focus stays in the dialog').toBe(true)
   }
   const doors = await page.locator(`${ROWS} button`).evaluateAll((buttons) => buttons.map((button) => `button ${button.getAttribute('aria-label') ?? button.textContent?.trim()}`))
-  expect(doors).toHaveLength(12)
+  expect(doors).toHaveLength(11)
   for (const door of [...doors, 'button Close']) expect([...reached], door).toContain(door)
   expect(errors).toEqual([])
 })
 
-test('each row’s button closes the dialog and opens where its last step is done: Settings at its packs for the pack, File, Extensions for a kind', async ({ page }) => {
+test('each row’s button closes the dialog and opens where its last step is done: Settings at its packs for the pack, File, Extensions for a kind and for the line of the icon set', async ({ page }) => {
   const errors = await openApp(page, FULL)
   const extensions = await titleOf(page, 'extend.manage')
   for (const way of ['pack', 'view', 'icons', 'rule']) {
     await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
     await guideStands(page)
-    await page.locator(`${ROWS}[data-extend-way="${way}"] [data-extend-door]`).click()
+    await page.locator(way === 'icons' ? `${ICONS_LINE} [data-extend-door]` : `${ROWS}[data-extend-way="${way}"] > .xg__doors [data-extend-door]`).click()
     await expect(page.locator(GUIDE)).toHaveCount(0)
     if (way === 'pack') {
       await expect(page.getByRole('tab', { name: 'Packs', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -130,8 +135,10 @@ test('each row’s quiet button copies three lines for an agent: what is asked, 
   const errors = await openApp(page, FULL)
   await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
   await guideStands(page)
+  // Four that copy: the pack's, then the one on the line of the icon set, then one for each kind with a row.
   const copies = page.locator(`${ROWS} [data-extend-copy]`)
   await expect(copies).toHaveCount(4)
+  await expect(page.locator(`${ICONS_LINE} [data-extend-copy]`)).toHaveCount(1)
   const copied: string[][] = []
   for (const at of [0, 1, 2, 3]) {
     const copy = copies.nth(at)
@@ -153,7 +160,9 @@ test('each row’s quiet button copies three lines for an agent: what is asked, 
   expect(copied.map((lines) => /Do not install it/.test(lines[2]))).toEqual([true, false, false, false])
   expect(copied.map((lines) => /Do not add it/.test(lines[2]))).toEqual([false, true, true, true])
   expect(new Set(copied.map((lines) => lines[0])).size).toBe(4)
-  // Nothing opened and nothing closed: the four rows stand.
+  expect(copied[1][0]).toContain('make me a set of icons like ...')
+  expect(copied[1][2]).toMatch(/^Stop when you have offered the icon set\./)
+  // Nothing opened and nothing closed: the three rows stand.
   await guideStands(page)
   expect(errors).toEqual([])
 })
@@ -164,36 +173,41 @@ test('the name of a row opens it to its examples and to what it cannot be, and c
   await guideStands(page)
   const names = page.locator(`${ROWS} [data-extend-opens]`)
   const parts = page.locator(`${GUIDE} [data-extend-more]`)
-  const examplesOf = (way: string) => page.locator(`${ROWS}[data-extend-way="${way}"] [data-extend-example]`)
+  const examplesOf = (way: string) => page.locator(`${GUIDE} [data-extend-examples="${way}"] [data-extend-example]`)
   const expanded = () => names.evaluateAll((all) => all.map((name) => name.getAttribute('aria-expanded')))
   // As the page lays it out: the dialog opens with a short move that a measure on the screen would catch midway.
   const height = () => dialog(page).evaluate((box) => (box as HTMLElement).offsetHeight)
-  expect(await expanded()).toEqual(['false', 'false', 'false', 'false'])
+  expect(await expanded()).toEqual(['false', 'false', 'false'])
   await expect(parts).toHaveCount(0)
   const closed = await height()
 
-  // By the keyboard: Enter on the name opens the row and the focus stays on the name.
-  const icons = page.locator(`${ROWS}[data-extend-way="icons"] [data-extend-opens]`)
-  await icons.focus()
+  // By the keyboard: Enter on the name opens the row and the focus stays on the name. The pack opens to its own
+  // example and, under a heading that names them, to those of an icon set.
+  const pack = page.locator(`${ROWS}[data-extend-way="pack"] [data-extend-opens]`)
+  await pack.focus()
   await page.keyboard.press('Enter')
-  await expect(icons).toHaveAttribute('aria-expanded', 'true')
-  await expect(icons).toBeFocused()
+  await expect(pack).toHaveAttribute('aria-expanded', 'true')
+  await expect(pack).toBeFocused()
   await expect(examplesOf('icons').first()).toBeVisible()
+  await expect(parts.locator('h4')).toHaveText(['Examples', 'Examples of an icon set'])
   expect(await examplesOf('icons').count()).toBeGreaterThan(3)
   // A set that ships is found by its folder, an example that the app offers by where it is offered.
   await expect(examplesOf('icons').filter({ hasText: /builtin\/[a-z0-9-]+\/iconSet/ }).first()).toBeVisible()
   await expect(examplesOf('icons').filter({ hasText: 'Try an example' }).first()).toBeAttached()
   await expect(parts.locator('p').last()).toContainText('runs no code')
 
-  // By the pointer: the pack opens beside it, to the pack to copy and the page that shows its files.
-  await page.locator(`${ROWS}[data-extend-way="pack"] [data-extend-opens]`).click()
-  expect(await expanded()).toEqual(['true', 'false', 'true', 'false'])
+  // Its own: the pack to copy and the page that shows its files.
   await expect(examplesOf('pack')).toHaveCount(1)
   await expect(examplesOf('pack')).toContainText('examples/packs/hello')
   await expect(page.locator(`${GUIDE} [data-extend-page]`)).toContainText('extend.md')
 
+  // By the pointer: a kind opens beside it.
+  await page.locator(`${ROWS}[data-extend-way="rule"] [data-extend-opens]`).click()
+  expect(await expanded()).toEqual(['true', 'false', 'true'])
+  await expect(examplesOf('rule').first()).toBeVisible()
+
   // Open, a row adds words alone, and the dialog scrolls inside: it never leaves the window.
-  await expect(page.locator(`${ROWS} button`)).toHaveCount(12)
+  await expect(page.locator(`${ROWS} button`)).toHaveCount(11)
   await expect(dialog(page).locator('a, input, pre, code')).toHaveCount(0)
   const box = (await dialog(page).boundingBox())!
   expect(box.y).toBeGreaterThanOrEqual(0)
@@ -201,9 +215,9 @@ test('the name of a row opens it to its examples and to what it cannot be, and c
   expect(await page.locator('.k-dialog__body').evaluate((body) => body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY === 'auto')).toBe(true)
 
   // Space on the name closes its row.
-  await icons.focus()
+  await pack.focus()
   await page.keyboard.press('Space')
-  await expect(icons).toHaveAttribute('aria-expanded', 'false')
+  await expect(pack).toHaveAttribute('aria-expanded', 'false')
   await expect(examplesOf('icons')).toHaveCount(0)
 
   // Escape closes the dialog, and it opens again with every row closed, as tall as it was.
@@ -211,7 +225,7 @@ test('the name of a row opens it to its examples and to what it cannot be, and c
   await expect(page.locator(GUIDE)).toHaveCount(0)
   await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
   await guideStands(page)
-  expect(await expanded()).toEqual(['false', 'false', 'false', 'false'])
+  expect(await expanded()).toEqual(['false', 'false', 'false'])
   await expect(parts).toHaveCount(0)
   expect(await height()).toBe(closed)
   expect(errors).toEqual([])

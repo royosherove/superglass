@@ -9,7 +9,7 @@ import { EXAMPLES_PAGE, EXTRA_SHAPES_TYPED, examples, moreExamples } from './exa
 import type { ExampleLine, ExampleRow } from './exampleTable'
 import { kinds } from './kinds'
 import { readPackAddresses } from './packs/source'
-import { EXTRA_SHAPES, PACK_WAY, ways } from './ways'
+import { EXTRA_SHAPES, everyWay, PACK_WAY } from './ways'
 
 /**
  * The examples of what can be added, listed from the folders, and the page of the skill that shows them. The
@@ -34,7 +34,7 @@ const how = (line: ExampleLine): string => (line.typed === undefined ? line.get 
 
 /** The page: a line for every example, then the lines of what is not listed one by one. */
 function pageOf(rows: readonly ExampleRow[], more: readonly ExampleLine[]): string {
-  const wayNamed = new Map(ways().map((way) => [way.id, way.name]))
+  const wayNamed = new Map(everyWay().map((way) => [way.id, way.name]))
   return [
     '# Examples of what can be added',
     '',
@@ -104,7 +104,7 @@ describe('the examples of what can be added', () => {
   it('gives every row a way of the table of the ways, a name, a sentence, and files that are there', async () => {
     const rows = await examples()
     for (const row of rows) {
-      expect(ways().map((way) => way.id), row.name).toContain(row.way)
+      expect(everyWay().map((way) => way.id), row.name).toContain(row.way)
       for (const text of [row.name, row.shows, how(row)]) expect(text, row.files).toMatch(/^\S[^\n]*$/)
       expect(existsSync(resolve(ROOT, row.files)), row.files).toBe(true)
     }

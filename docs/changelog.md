@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A new diagram in the workspace keeps its name without characters that cannot be seen, and a name that is
+  too long is cut at a whole character.
+- Help, Extend Superglass now has three rows: Pack, View and Rule. A pack brings new shapes, pictures to
+  place and an icon set, so the icon set no longer has a row of its own. The Pack row keeps one line for an
+  icon set by itself: what to ask in the chat, with its own "Copy the prompt" button and its own button to
+  File, Extensions. `superglass extend` prints the same three rows, with the icon set by itself under the
+  pack. Its `--json` has three rows too: the row of the icon set is now inside the row of the pack, as
+  `madeAlone`.
 - If you type with an input method (Japanese, Chinese, Korean) in Safari, Enter (Return on a Mac) that accepts
   a candidate only accepts it, and Esc that takes one back only takes it back: in the name of a shape or of a
   diagram, in the list of commands, in the keyboard shortcuts and wherever a key runs a command. The next
@@ -14,6 +22,9 @@
   end of the host's name is out of view, does not fit, or a message lies over it. The line that says a
   link changed names the shape. If Superglass's server does not answer within ten seconds, the question
   closes and the line says so.
+
+## 0.8.0
+
 - `superglass pack install` and "Install packs from GitHub" now write each picture of a pack as Superglass
   writes pictures out: its shapes and their colours. A picture that is not in the artwork format is written
   as it is when it is a drawing and nothing more. Any other picture is left out, and the card names it and
@@ -25,9 +36,6 @@
   rounded, circle, diamond or hexagon). A size that would leave a shape of the layer outside its sheet is
   refused, and the answer says a size that holds them and is taken when it is sent. The outline of a
   diagram and the list of changes say the shape and the size of a sheet.
-
-## 0.8.0
-
 - You can choose the icon set of a pack. A pack in your `packs/` folder that brings an icon set now has a row
   wherever you choose an icon set: the Library, the Design tab, the View menu and the list of commands. The
   row shows the pack's name and its folder, such as "Harbour (pack harbour)". A drawing changes only when you

@@ -1,6 +1,5 @@
 import type { ExampleRow } from '../../extend/exampleTable'
-import { kinds } from '../../extend/kinds'
-import { ways } from '../../extend/ways'
+import { byItselfHead, everyWay, kindsWithRow, oneOf } from '../../extend/ways'
 import type { WayRow } from '../../extend/ways'
 import { NAME } from '../../name.mjs'
 import { COPY_PROMPT } from '../connect/words'
@@ -12,9 +11,9 @@ function listedInWords(things: readonly string[]): string {
   return things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}`
 }
 
-/** The two lines under the title: what can be added, read from the registry of kinds, and that none of it is code. */
+/** The two lines under the title: what has a row, read from the registry of kinds, and that none of it is code. */
 export function guideSays(): string {
-  const things = ['packs', ...kinds().map((kind) => kind.plural.toLowerCase())]
+  const things = ['packs', ...kindsWithRow().map((kind) => kind.plural.toLowerCase())]
   return `Add your own ${listedInWords(things)}. Each is data: ${NAME.display} runs no code from it.`
 }
 
@@ -23,7 +22,12 @@ export function whoMakesSays(row: Pick<WayRow, 'whoMakes' | 'ask'>): string {
   return row.whoMakes === 'chat' ? `Ask in the chat: “${row.ask}”` : 'Ask an agent of your own that has a terminal, or make it by hand.'
 }
 
-/** What a row's button is called for someone who hears it: three rows open the same manager. */
+/** The one line of a row for what it brings and the chat also makes alone: what to ask there. Its two buttons stand beside it. */
+export function byItselfSays(row: Pick<WayRow, 'name' | 'ask'>): string {
+  return `${byItselfHead(row)}: ask in the chat “${row.ask}”`
+}
+
+/** What a row's button is called for someone who hears it: several open the same manager. */
 export const doorFor = (door: string, name: string): string => `${door}: ${name}`
 
 /** The quiet button of a row, by the name that the app's other button of a prompt bears, and for someone who hears it. */
@@ -34,6 +38,9 @@ export const CLOSE = 'Close'
 
 /** The small heading over the examples of an open row. */
 export const EXAMPLES = 'Examples'
+
+/** The heading over the examples of what the row brings and is also made alone: it names which. */
+export const examplesOfSays = (row: Pick<WayRow, 'name'>): string => `${EXAMPLES} of ${oneOf(row)}`
 
 /** One example under an open row: its name, and what it shows and where it is found where the table of examples knows them. */
 export interface RowExample {
@@ -56,7 +63,7 @@ export async function examplesOf(way: string): Promise<readonly RowExample[]> {
   const { examples } = await import('../../extend/exampleTable')
   const listed = (await examples()).filter((example) => example.way === way)
   if (listed.length > 0) return listed.map((example) => ({ name: example.name, shows: example.shows, found: foundAt(example) }))
-  const named = await ways().find((row) => row.id === way)?.examples()
+  const named = await everyWay().find((row) => row.id === way)?.examples()
   return (named ?? []).map((name) => ({ name }))
 }
 

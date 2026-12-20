@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { BUDGET_IN_BOX_LINES, BUDGET_ROWS } from '../src/model/testing/budgetTables.ts'
 import { nodeCount, openApp } from './helpers.ts'
+import { paste } from './sankeyKit.ts'
 
 /**
  * A table that was copied out of an answer, drawn with box lines and a rule between every two rows, becomes a
@@ -10,13 +11,6 @@ import { nodeCount, openApp } from './helpers.ts'
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
-
-/** A text put on the clipboard and pasted by its key. */
-async function paste(page: Page, text: string): Promise<void> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate((said) => navigator.clipboard.writeText(said), text)
-  await page.keyboard.press('ControlOrMeta+v')
-}
 
 /** The selected bars by their names, and the selected bands as from, to and amount. */
 const made = (page: Page) =>
