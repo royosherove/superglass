@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A PlantUML C4 file opens with the C4 shapes of Superglass: persons, systems, containers, components,
+  boundaries and deployment nodes, with the relations between them. See [PlantUML](import.md#plantuml).
+- An agent that has only the Superglass tools can read how to extend Superglass: the MCP server now lists
+  three pages of the agent skill as resources, such as `superglass://skill/extend.md`.
 - A Sankey in a saved SVG, PDF or PowerPoint file looks as it does on the canvas: every band is a filled
   shape as wide as its amount, and the name and the amount stand beside each bar. In an SVG and a PDF a
   band blends the colours of its two bars. On slides a band has one colour, halfway between the two, and

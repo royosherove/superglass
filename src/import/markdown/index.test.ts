@@ -18,6 +18,7 @@ const SEQUENCE = 'sequenceDiagram\n  Alice->>Bob: Hello\n'
 
 const read = (text: string): Promise<Imported> => importer.read(bytesOf(text), NAME)
 const labels = (made: Imported): string[] => ('doc' in made ? Object.values(made.doc.nodes).map((one) => one.label) : [])
+const concepts = (made: Imported): unknown[] => ('doc' in made ? Object.values(made.doc.nodes).map((one) => one.concept) : [])
 const opened = (made: Imported): string => ('doc' in made ? openedSays(markdown, NAME, made, importer) : '')
 const refused = (made: Imported, bytes = 100): string => ('refused' in made ? refusedSays(markdown, { name: NAME, bytes }, made.refused, 'opened', importer) : '')
 
@@ -91,6 +92,12 @@ describe('the reader of Markdown files', () => {
   it('opens a PlantUML class in a fenced block with its fields and methods as lines of its box', async () => {
     const made = await read(page(fenced('plantuml', '@startuml\nclass Parcel {\n+weight: int\nsend()\n}\nclass Depot\nParcel --> Depot\n@enduml')))
     expect(labels(made)).toEqual(['Parcel\n+weight: int\nsend()', 'Depot'])
+  })
+
+  it('opens a PlantUML C4 file in a fenced block with the shapes of the C4 model', async () => {
+    const made = await read(page(fenced('plantuml', '@startuml\n!include <C4/C4_Container>\nPerson(rider, "Rider")\nSystem_Boundary(share, "Bike share") {\nContainerDb(rides, "Rides", "MySQL")\n}\nRel(rider, rides, "asks")\n@enduml')))
+    expect(labels(made)).toEqual(['Rider\n[Person]', 'Rides\n[Container: MySQL]', 'Bike share\n[Software system]'])
+    expect(concepts(made)).toEqual(['c4-person', 'c4-database', 'c4-boundary'])
   })
 
   it('opens the next block where one holds more shapes than its reader opens', async () => {

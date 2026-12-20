@@ -36,7 +36,7 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     for (const kind of ['component', 'deployment', 'use case', 'class', 'object', 'entity relationship']) expect(section).toContain(kind)
     expect(section).toContain('State and activity diagrams are not opened yet.')
     expect([REFUSALS.state.why, REFUSALS.activity.why].every((why) => why.endsWith('does not open yet'))).toBe(true)
-    expect(section).toContain('Sequence diagrams are not opened, and neither is a file that draws with included macros')
+    expect(section).toContain('Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
     expect(REFUSALS.sequence.why.endsWith('does not open')).toBe(true)
     expect(REFUSALS.macros.why).toContain('included files or macros')
     expect(figuresIn(section)).toEqual([])

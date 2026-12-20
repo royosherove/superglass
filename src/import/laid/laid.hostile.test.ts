@@ -73,6 +73,17 @@ describe('a drawing that no diagram is made of', () => {
     expect(made.count).toBe(0)
   })
 
+  it('is refused as damaged where a shape names a word that is no concept or the concept of a zone, and where a zone names a concept that is no zone', () => {
+    const words = ['no-such-shape', '', 'constructor', 'toString', '__proto__', 7, null, { id: 'c4-person' }] as string[]
+    for (const concept of [...words, 'c4-boundary', 'c4-deployment-node']) {
+      expect(laidOut('plan.puml', { ...loose(1), shapes: [{ kind: 'box', label: 'No shape', concept }] })).toEqual({ refused: { kind: 'damaged' } })
+    }
+    for (const concept of [...words, 'c4-person', 'c4-container']) {
+      expect(laidOut('plan.puml', { ...loose(1), zones: [{ label: 'No zone', concept }] })).toEqual({ refused: { kind: 'damaged' } })
+    }
+    expect(made.count).toBe(0)
+  })
+
   it('is refused as damaged where a connector ends on nothing of the lists', () => {
     for (const end of [{ shape: 2 }, { shape: -1 }, { shape: 0.5 }, { zone: 0 }, { zone: Number.NaN }]) {
       expect(laidOut('plan.mmd', { ...loose(2), connectors: [{ from: { shape: 0 }, to: end }] })).toEqual({ refused: { kind: 'damaged' } })

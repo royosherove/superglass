@@ -690,7 +690,7 @@ describe('reading, exporting and opening', () => {
 
   it('exposes diagrams and the catalogue as resources', async () => {
     const { resources } = await client.listResources()
-    expect(resources.map((resource) => resource.uri)).toEqual(['superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
+    expect(resources.map((resource) => resource.uri)).toEqual(['superglass://skill/extend.md', 'superglass://skill/extensions.md', 'superglass://skill/extend-examples.md', 'superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
     expect(resources.find((resource) => resource.uri === 'superglass://diagram/agent-flow')).toMatchObject({ name: 'agent-flow', title: 'Agent flow', mimeType: 'text/plain' })
     const read = await client.readResource({ uri: 'superglass://diagram/agent-flow' })
     expect((read.contents[0] as { text: string }).text).toMatch(/^Diagram "Agent flow"/)

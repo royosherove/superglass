@@ -40,6 +40,16 @@ describe('the size of a shape of a drawing that is laid out here', () => {
     for (const kind of beside) expect(laidSize(kind, lines(6, 40))).toEqual(usual(kind))
   })
 
+  it('is never smaller than a least size that it is handed, and grows past it for its label', () => {
+    const least = { width: 200, depth: 120 }
+    expect(laidSize('roundedBox', 'Web', least)).toEqual(least)
+    expect(laidSize('roundedBox', lines(2, 13), least)).toEqual(least)
+    expect(laidSize('roundedBox', lines(9, 30), least)).toEqual(laidSize('roundedBox', lines(9, 30)))
+    expect(laidSize('roundedBox', lines(9, 30)).depth).toBeGreaterThan(least.depth)
+    expect(laidSize('person', lines(6, 40), { width: 80, depth: 90 })).toEqual({ width: 80, depth: 90 })
+    expect(laidSize('box', '', { width: 300 })).toEqual({ width: 300, depth: usual('box').depth })
+  })
+
   it('is never smaller than the usual size of any kind', () => {
     for (const kind of Object.keys(KINDS) as ShapeKind[]) {
       const { width, depth } = laidSize(kind, lines(4, 30))

@@ -73,8 +73,8 @@ function blocksOf(lines: readonly string[]): Block[] {
 /**
  * Walks a PlantUML file once, from its first byte: the first `@startuml` block is read line by line, every
  * other block is counted. A file with no line that begins a block is one block. The lines of a body in braces
- * are lines of the label of its shape. Nothing that the file says is run, no other file is opened and no address
- * is asked. It says how far it is after every few hundred lines.
+ * are lines of the label of its shape. A macro of the C4 model is read by its name alone. Nothing that the file
+ * says is run, no other file is opened and no address is asked. It says how far it is after every few hundred lines.
  */
 export function* walk(bytes: Uint8Array): Generator<WalkedSoFar, Walked> {
   if (bytes.length > PLANTUML_LIMITS.fileBytes) return { refused: { kind: 'tooLarge' } }

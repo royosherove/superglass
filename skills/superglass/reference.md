@@ -202,8 +202,9 @@ machine, and its text is sent to no server; what comes back holds the names the 
 your model's provider with it, so import a file when the person asked for it. What was said in the run (prompts, answers, a tool's arguments)
 is never read. The samples in `src/factory/traces/fixtures/` are made up.
 
-Resources: `superglass://diagram/<id>` (the outline) and `superglass://catalogue`. Prompts: `draw_architecture`,
-`review_diagram`.
+Resources: `superglass://diagram/<id>` (the outline), `superglass://catalogue`, and three pages of this skill:
+`superglass://skill/extend.md`, `superglass://skill/extensions.md` and `superglass://skill/extend-examples.md`.
+Prompts: `draw_architecture`, `review_diagram`.
 
 ---
 

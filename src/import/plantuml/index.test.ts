@@ -3,6 +3,7 @@ import { footprintBounds } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { NAME } from '../../name.mjs'
 import type { ImportProgress, Imported } from '../result'
+import { openedSays } from '../words'
 import { plantuml } from './format'
 import { head } from './head'
 import { importer } from './index'
@@ -101,6 +102,25 @@ describe('the reader of a PlantUML file', () => {
     expect(depot.size.depth).toBeGreaterThan(bare.size.depth)
     expect(depot.size.width).toBeGreaterThan(bare.size.width)
     expect(read.leftOut).toEqual([])
+  })
+
+  it('opens a C4 file with the shapes of the C4 pack, its containers inside their boundary, and says what it left out', async () => {
+    const read = await opened(
+      diagramOf('!include <C4/C4_Container>', 'Person(rider, "Rider")', 'System_Boundary(share, "Bike share") {', 'Container(app, "Rider app", "Flutter")', 'ContainerDb(rides, "Rides", "MySQL")', '}', 'Rel(rider, app, "opens", "HTTPS")', 'AddProperty("team", "Depot")'),
+      'bikes.puml',
+    )
+    const nodes = Object.values(read.doc.nodes)
+    expect(nodes.map((node) => [node.label, node.concept, node.kind])).toEqual([
+      ['Rider\n[Person]', 'c4-person', 'person'],
+      ['Rider app\n[Container: Flutter]', 'c4-container', 'roundedBox'],
+      ['Rides\n[Container: MySQL]', 'c4-database', 'cylinder'],
+      ['Bike share\n[Software system]', 'c4-boundary', 'zone'],
+    ])
+    expect([holds(nodes[3], nodes[1]), holds(nodes[3], nodes[2]), holds(nodes[3], nodes[0])]).toEqual([true, true, false])
+    expect(Object.values(read.doc.edges).map((edge) => edge.label)).toEqual(['opens\n[HTTPS]'])
+    expect(openedSays(plantuml, 'bikes.puml', read, importer)).toBe(
+      `Opened “bikes.puml” as a new diagram, laid out by ${NAME.display} in its own colours. Left out: 1 other thing that was not read; 1 line of the preprocessor, not run. The PlantUML file stays as it is.`,
+    )
   })
 
   it('hands on every refusal as it is, and has a sentence for each of its own', async () => {

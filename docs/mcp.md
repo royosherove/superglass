@@ -518,6 +518,12 @@ such a view by its name and its id.
 | --- | --- |
 | `superglass://diagram/<id>` | the outline of a diagram (`text/plain`); every diagram of the workspace is listed |
 | `superglass://catalogue` | every shape kind and concept, with what each one is, the one line that names AWS's services, and the named colours |
+| `superglass://skill/extend.md` | how Superglass is extended: what a person can add of their own, who makes each thing, and the steps of a pack (`text/markdown`, as the next two) |
+| `superglass://skill/extensions.md` | the steps of an extension, from its contract to the offer that the person accepts |
+| `superglass://skill/extend-examples.md` | the examples that come with Superglass, each with where its files are |
+
+The three pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this
+way.
 
 | Prompt | Arguments | |
 | --- | --- | --- |

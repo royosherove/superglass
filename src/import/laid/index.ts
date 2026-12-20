@@ -1,6 +1,7 @@
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../api/layout'
 import type { LayoutOptions } from '../../api/layout'
-import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { conceptById, createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { footprintBounds } from '../../model/geometry'
@@ -45,10 +46,23 @@ export function drawingOfFile(fileName: string): { doc: ArchDocument; layer: Lay
 
 const placeIn = (value: unknown, below: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < below
 
+/** The concept that a shape or a zone of a drawing names: none where it names none, null where what it names is no concept of the app. */
+function conceptNamed({ concept }: { concept?: string }): ConceptSpec | null | undefined {
+  if (concept === undefined) return undefined
+  return (typeof concept === 'string' ? conceptById(concept) : undefined) ?? null
+}
+
+/** True where a shape or a zone names a concept that it cannot be: a word that is no concept, a zone for a shape, a shape for a zone. */
+function namesNoSuchConcept(drawn: Drawn): boolean {
+  const zoneOrNone = (item: { concept?: string }): boolean => (conceptNamed(item)?.kind ?? 'zone') === 'zone'
+  return drawn.shapes.some((shape) => conceptNamed(shape) !== undefined && zoneOrNone(shape)) || drawn.zones.some((zone) => conceptNamed(zone) === null || !zoneOrNone(zone))
+}
+
 /**
  * Why a drawing is not laid out, asked before anything is made of it: more shapes and zones together, or more
  * connectors, than are laid out; a zone that names itself, a later zone or none of the list, a shape that names
  * no zone of the list or is a zone by its kind, and an end of a connector that names nothing (never followed);
+ * a shape or a zone that names a concept that it cannot be;
  * zones deeper in one another than a diagram keeps (a reader merges the deeper ones before it asks).
  */
 function refusal(drawn: Drawn): Refused | null {
@@ -64,6 +78,7 @@ function refusal(drawn: Drawn): Refused | null {
   const named = (end: End): boolean => ('shape' in end ? placeIn(end.shape, drawn.shapes.length) : placeIn(end.zone, drawn.zones.length))
   if (drawn.shapes.some((shape) => shape.kind === 'zone' || (shape.zone !== undefined && !placeIn(shape.zone, drawn.zones.length)))) return { kind: 'damaged' }
   if (drawn.connectors.some(({ from, to }) => !named(from) || !named(to))) return { kind: 'damaged' }
+  if (namesNoSuchConcept(drawn)) return { kind: 'damaged' }
   if (deep.some((zones) => zones > IMPORT_LIMITS.zonesDeep)) return { kind: 'tooDeep' }
   return null
 }
@@ -103,7 +118,8 @@ function longerSide(doc: ArchDocument): number {
 /**
  * The diagram of a drawing whose file says no places (Mermaid, DOT, PlantUML, D2): named as the file without its
  * ending, on one layer, in the app's own colours, marked as a picture that is not meant to run, with ids of its
- * own in the order given (`n1`, `z1`, `e1`). Every shape gets its size here (`laidSize`), is seated in its zone
+ * own in the order given (`n1`, `z1`, `e1`). A shape or a zone that names a concept is that shape of its pack, in
+ * its plain outline whatever the icon set. Every shape gets its size here (`laidSize`), is seated in its zone
  * (`seated`), and the whole drawing is laid out once by the layout of the app, along `direction`. Where that flow
  * does not fit a file (one zone longer than a side may be) or is longer than `LAID_LIMITS.longestFlow`, the
  * drawing is laid out in equal cells too, from the same first places: of two that fit a file the shorter by its
@@ -129,16 +145,17 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
     room -= kept.length
     return kept
   }
-  const shapes = drawn.shapes.map(({ kind, label }) => ({ kind, label: labelOf(label) }))
-  const sizes = shapes.map(({ kind, label }) => laidSize(kind, label))
+  const concepts = drawn.shapes.map(conceptNamed)
+  const shapes = drawn.shapes.map(({ kind, label }, nth) => ({ kind: concepts[nth]?.kind ?? kind, label: labelOf(label) }))
+  const sizes = shapes.map(({ kind, label }, nth) => laidSize(kind, label, concepts[nth]?.size))
   const seats = seated(drawn, sizes, doc.settings.gridSize)
   shapes.forEach(({ kind, label }, nth) => {
     const id = `n${nth + 1}`
-    doc.nodes[id] = createNode({ id, layerId: layer.id, kind, label, ...seats.shapes[nth], size: sizes[nth] })
+    doc.nodes[id] = createNode({ id, layerId: layer.id, kind, label, ...seats.shapes[nth], size: sizes[nth], concept: concepts[nth]?.id })
   })
-  drawn.zones.forEach(({ label }, nth) => {
+  drawn.zones.forEach(({ label, concept }, nth) => {
     const id = `z${nth + 1}`
-    doc.nodes[id] = createNode({ id, layerId: layer.id, kind: 'zone', label: labelOf(label), ...seats.zones[nth].at, size: seats.zones[nth].size })
+    doc.nodes[id] = createNode({ id, layerId: layer.id, kind: 'zone', label: labelOf(label), ...seats.zones[nth].at, size: seats.zones[nth].size, concept })
   })
   const idOf = (end: End): string => ('shape' in end ? `n${end.shape + 1}` : `z${end.zone + 1}`)
   drawn.connectors.forEach(({ from, to, label = '', style = {} }, nth) => {

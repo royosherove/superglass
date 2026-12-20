@@ -8,10 +8,14 @@ export type End = { shape: number } | { zone: number }
  * A reader makes it of its file, and `laidOut` makes the diagram of it.
  */
 export interface Drawn {
-  /** `zone`: the zone that the shape stands in, by its place in `zones`. A zone is never a shape of this list: it stands in `zones`. */
-  shapes: ReadonlyArray<{ kind: ShapeKind; label: string; zone?: number }>
-  /** `zone`: the zone around this one, always an EARLIER one of the list. */
-  zones: ReadonlyArray<{ label: string; zone?: number }>
+  /**
+   * `zone`: the zone that the shape stands in, by its place in `zones`. A zone is never a shape of this list: it stands in `zones`.
+   * `concept`: the shape of a pack that this one is, by its id: it wears the outline, the colour and the least size
+   * of that shape, and `kind` says nothing. A reader names a concept of its own table, never a word of its file.
+   */
+  shapes: ReadonlyArray<{ kind: ShapeKind; label: string; zone?: number; concept?: string }>
+  /** `zone`: the zone around this one, always an EARLIER one of the list. `concept`: the zone of a pack that this one is, by its id. */
+  zones: ReadonlyArray<{ label: string; zone?: number; concept?: string }>
   connectors: ReadonlyArray<{ from: End; to: End; label?: string; style?: Partial<Pick<EdgeStyle, 'arrowStart' | 'arrowEnd' | 'dash' | 'width'>> }>
   direction: 'right' | 'down'
 }

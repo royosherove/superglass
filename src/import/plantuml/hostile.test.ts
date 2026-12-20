@@ -173,3 +173,95 @@ describe('a PlantUML file with a body of very many or very long lines', () => {
     for (const code of [0x1b, 7]) expect(asMember).not.toContain(sign(code))
   })
 })
+
+const sign = String.fromCodePoint
+const [COMMA, QUOTE, DOLLAR, EQUALS, OPENS, CLOSES] = [44, 34, 36, 61, 40, 41].map((code) => sign(code))
+
+/** What a line that calls a macro of the table may go on as, where a careless walk would read it again and again: each made of its code points. */
+const SLOW_IN_A_CALL: readonly string[] = [COMMA, QUOTE, QUOTE + COMMA, DOLLAR, EQUALS, DOLLAR + 'a' + EQUALS, DOLLAR + 'a' + EQUALS + QUOTE, OPENS, CLOSES, 'x', 'x ', ' ']
+const CALLED = ['Person', 'Container', 'System_Boundary', 'Node', 'Rel', 'RelIndex', 'LAYOUT_TOP_DOWN', 'Lay_D']
+
+const callsOfLines = (length: number): Uint8Array =>
+  diagramOf('Person(a, "A")', 'Person(b, "B")', ...CALLED.flatMap((name) => SLOW_IN_A_CALL.map((piece) => lineOf(length, name + OPENS, piece))))
+
+/** So many lines, each made by its number, joined here: a call does not take 49,000 lines one by one. */
+const linesOf = (count: number, line: (at: number) => string): Uint8Array => fileOf(['@startuml', ...Array.from({ length: count }, (_, at) => line(at)), '@enduml'].join('\n'))
+const persons = (count: number): Uint8Array => linesOf(count, (at) => `Person(p${at}, "P${at}")`)
+const relations = (count: number): Uint8Array => linesOf(count, (at) => `Rel(a, b, "r${at}")`)
+
+describe('a PlantUML file of the macros of the C4 model that is made to be slow or large', () => {
+  it('walks each long line of a call once: lines eight times as long ask less than twelve times as much of their texts', () => {
+    const short = askedOfTexts(() => walked(callsOfLines(PLANTUML_LIMITS.lineCharacters / 8)))
+    const long = askedOfTexts(() => walked(callsOfLines(PLANTUML_LIMITS.lineCharacters)))
+    expect(short).toBeGreaterThan(CALLED.length * SLOW_IN_A_CALL.length)
+    expect(long / short).toBeLessThan(12)
+  })
+
+  it('draws nothing of such a line: the two persons stand, and each line that is no look is counted as not read', () => {
+    const file = callsOfLines(PLANTUML_LIMITS.lineCharacters)
+    expect(drawnOf(file).shapes.map((shape) => shape.label)).toEqual(['A\n[Person]', 'B\n[Person]'])
+    expect(drawnOf(file).zones).toEqual([])
+    expect(drawnOf(file).connectors).toEqual([])
+    expect(leftOutOfFile(file)).toEqual({ notRead: (CALLED.length - 2) * SLOW_IN_A_CALL.length })
+  })
+
+  itByTheClock('reads lines of 16,384 commas, quotes, dollar signs, equals signs and parentheses after the name of a macro within a tenth of a second', () => {
+    const file = callsOfLines(PLANTUML_LIMITS.lineCharacters)
+    expect(quickestOf(5, () => walked(file))).toBeLessThan(100)
+  })
+
+  it('does not read a line of a macro of more than 16,384 characters, and counts it', () => {
+    const long = `Person(late, "${'x'.repeat(PLANTUML_LIMITS.lineCharacters)}")`
+    const file = diagramOf('Person(a, "A")', long, `Rel(a, late, "${'x'.repeat(PLANTUML_LIMITS.lineCharacters)}")`)
+    expect(drawnOf(file).shapes.map((shape) => shape.label)).toEqual(['A\n[Person]'])
+    expect(leftOutOfFile(file)).toEqual({ notRead: 2 })
+  })
+
+  it('refuses 49,000 persons, and 49,000 relations between two names, with the count of each, and opens 1,000 of either', () => {
+    const most = IMPORT_LIMITS.laidOfEach
+    expect(refusalOf(persons(49_000))).toEqual({ kind: 'tooMany', shapes: 49_000, connectors: 0, most })
+    expect(refusalOf(relations(49_000))).toEqual({ kind: 'tooMany', shapes: 2, connectors: 49_000, most })
+    expect(refusalOf(linesOf(most + 1, (at) => (at % 2 === 0 ? `Person(p${at}, "P")` : `Boundary(b${at}, "B")`)))).toEqual({ kind: 'tooMany', shapes: most + 1, connectors: 0, most })
+    expect(drawnOf(persons(most)).shapes).toHaveLength(most)
+    expect(drawnOf(relations(most)).connectors).toHaveLength(most)
+    expect(drawnOf(relations(most)).shapes).toHaveLength(2)
+  })
+
+  it('reads each person and each relation once: eight times as many ask less than twelve times as much of their texts', () => {
+    for (const lines of [persons, relations]) {
+      const few = askedOfTexts(() => walked(lines(49_000 / 8)))
+      const many = askedOfTexts(() => walked(lines(49_000)))
+      expect(few).toBeGreaterThan(49_000 / 8)
+      expect(many / few).toBeLessThan(12)
+    }
+  })
+
+  itByTheClock('refuses 49,000 persons, and 49,000 relations, within a fifth of a second each', () => {
+    for (const file of [persons(49_000), relations(49_000)]) expect(quickestOf(5, () => walked(file))).toBeLessThan(200)
+  })
+
+  it('is refused whole past 2 MB and past 50,000 lines, before a macro is told', () => {
+    expect(refusalOf(new Uint8Array(PLANTUML_LIMITS.fileBytes + 1).fill(80))).toEqual({ kind: 'tooLarge' })
+    expect(refusalOf(linesOf(PLANTUML_LIMITS.lines, () => 'Person(p, "P")'))).toEqual({ kind: 'own', key: 'lines' })
+  })
+
+  it('names no shape by an alias of more than 200 characters: a relation to it is not read', () => {
+    const alias = 'a'.repeat(PLANTUML_LIMITS.name + 1)
+    const file = diagramOf(`Person(${alias}, "Long")`, `Person(${alias}, "Again")`, 'Person(b, "B")', `Rel(b, ${alias}, "asks")`, `Rel(b, ${alias.slice(1)}, "asks")`)
+    expect(drawnOf(file).shapes.map((shape) => shape.label)).toEqual(['Long\n[Person]', 'Again\n[Person]', 'B\n[Person]', alias.slice(1)])
+    expect(drawnOf(file).connectors).toHaveLength(1)
+    expect(leftOutOfFile(file)).toEqual({ notRead: 1 })
+  })
+
+  it('keeps 10,000 characters of the name, the kind and the description of a box together, and a million of all the labels of a file', () => {
+    const words = 'x'.repeat(8_000)
+    const one = drawnOf(diagramOf(`Container(a, "${words}", "Go", "${words}")`))
+    expect(one.shapes[0].label).toHaveLength(IMPORT_LIMITS.labelCharacters)
+    const half = words.slice(0, 5_000)
+    const many = linesOf(150, (at) => `Container(c${at}, "${half}", "Go", "${half}")`)
+    const labels = drawnOf(many).shapes.map((shape) => shape.label.length)
+    expect(labels).toHaveLength(150)
+    expect(labels.reduce((sum, length) => sum + length, 0)).toBe(IMPORT_LIMITS.labelCharactersInAll)
+    expect(leftOutOfFile(many)).toEqual({ notRead: 50 })
+  })
+})

@@ -37,6 +37,9 @@ describe('the preprocessor of a PlantUML file', () => {
     })
     for (const door of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'Worker']) vi.stubGlobal(door, asked)
     expect(drawnOf(diagramOf(...REACHES, 'component a', 'a --> [b] : %load_json("http://127.0.0.1:9/data.json")')).shapes).toHaveLength(2)
+    const c4 = diagramOf('!include <C4/C4_Container>', '!includeurl http://127.0.0.1:9/C4_Context.puml', '!include /opt/c4/C4_Component.puml', 'Person(buyer, "Buyer")', 'System_Boundary(shop, "Shop") {', 'Container(web, "Web")', '}', 'Rel(buyer, web, "uses")')
+    expect([drawnOf(c4).shapes.length, drawnOf(c4).zones.length, drawnOf(c4).connectors.length]).toEqual([2, 1, 1])
+    expect(leftOutOfFile(c4)).toEqual({ preprocessor: 3 })
     expect(asked).not.toHaveBeenCalled()
   })
 
@@ -73,13 +76,13 @@ describe('the preprocessor of a PlantUML file', () => {
   })
 
   it('refuses a file that draws only with the macros of an include, and says so', () => {
-    expect(refusalOf(diagramOf('!include <C4/C4_Container>', 'Person(buyer, "Buyer")', 'System_Boundary(shop, "Shop") {', 'Container(web, "Web")', '}', 'Rel(buyer, web, "uses")'))).toEqual({ kind: 'own', key: 'macros' })
+    expect(refusalOf(diagramOf('!include <kit/shapes>', 'Kit_Person(buyer, "Buyer")', 'Kit_Zone(shop, "Shop") {', 'Kit_Box(web, "Web")', '}', 'Kit_Line(buyer, web, "uses")'))).toEqual({ kind: 'own', key: 'macros' })
     expect(refusalOf(diagramOf('!include /opt/parts/all.puml'))).toEqual({ kind: 'own', key: 'macros' })
     expect(refusalOf(diagramOf('Kit_Box(a, "A")'))).toEqual({ kind: 'own', key: 'macros' })
   })
 
   it('opens what a file draws itself beside an include and a macro, and counts the macro as not read', () => {
-    const file = diagramOf('!include /opt/parts/all.puml', 'Person(buyer, "Buyer")', 'component Web')
+    const file = diagramOf('!include /opt/parts/all.puml', 'Kit_Person(buyer, "Buyer")', 'component Web')
     expect(drawnOf(file).shapes).toEqual([{ kind: 'box', label: 'Web' }])
     expect(leftOutOfFile(file)).toEqual({ preprocessor: 1, notRead: 1 })
   })

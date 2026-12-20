@@ -72,7 +72,9 @@ file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file op
 `@startuml`, and an agent's tool takes only `.puml` and `.plantuml` files.
 
 State and activity diagrams are not opened yet.
-Sequence diagrams are not opened, and neither is a file that draws with included macros, such as a C4 file.
+Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and
+`Rel`, opens with the C4 shapes of Superglass: the included library is not read, and a file that draws only
+with other macros is not opened.
 A diagram that is only plain arrows between bare names is taken for a sequence diagram: declare one shape
 (`component Shop`) and it opens.
 

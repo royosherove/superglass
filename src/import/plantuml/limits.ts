@@ -14,4 +14,6 @@ export const PLANTUML_LIMITS = {
   memberLines: 20,
   /** Characters of one field or method that a box keeps: the first ones. */
   memberCharacters: 200,
+  /** Arguments of a line that calls a macro: a line with more draws nothing and is counted as not read. */
+  macroArguments: 16,
 } as const

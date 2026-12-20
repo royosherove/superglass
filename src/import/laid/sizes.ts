@@ -34,10 +34,11 @@ const steps = (value: number): number => Math.ceil(value / LAID_SIZES.step) * LA
 /**
  * The size of a shape of a drawing that is laid out here: the usual size of its kind, wider for the longest line
  * of its label and deeper for its lines where the kind wears the label on its face. A kind that draws its label
- * beside it keeps its usual size.
+ * beside it keeps its usual size. `least`: a size that the shape is never smaller than, over the usual one of its
+ * kind: the one that its concept says.
  */
-export function laidSize(kind: ShapeKind, label: string): Size2 {
-  const { width, depth } = KINDS[kind].size
+export function laidSize(kind: ShapeKind, label: string, least?: Partial<Size2>): Size2 {
+  const { width, depth } = { ...KINDS[kind].size, ...least }
   if (KINDS[kind].labelPlacement !== 'face' || label === '') return { width, depth }
   let longest = 0
   let lines = 0

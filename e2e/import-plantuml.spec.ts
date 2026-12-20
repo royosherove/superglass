@@ -17,7 +17,7 @@ const file = (...lines: string[]): string => ['@startuml', ...lines, '@enduml'].
 /** A shop: a buyer, a group of three shapes, a class with a body, and three links. */
 const ORDERS = file('left to right direction', 'actor Buyer', 'package Shop {', '  [Checkout] --> (Pay)', '  database Orders', '}', 'class Receipt {', '  +total', '}', 'Buyer --> Checkout', 'Checkout --> Orders : saves')
 const SEQUENCE = file('participant Buyer', 'Buyer -> Shop : order', 'Shop --> Buyer : receipt')
-const MACROS = file('!include /opt/kit/Container.puml', 'Person(buyer, "Buyer")', 'Container(shop, "Shop")', 'Rel(buyer, shop, "orders")')
+const MACROS = file('!include /opt/kit/Container.puml', 'Kit_Person(buyer, "Buyer")', 'Kit_Box(shop, "Shop")', 'Kit_Line(buyer, shop, "orders")')
 
 const OPENED = 'Opened “orders.puml” as a new diagram, laid out by Superglass in its own colours. The PlantUML file stays as it is.'
 const WHY = {
@@ -50,6 +50,64 @@ const LEDGER = file('class Above', 'class Ledger {', ...ENTRIES, '}', 'class Bel
 const LEDGER_OPENED = 'Opened “ledger.puml” as a new diagram, laid out by Superglass in its own colours. Left out: the fields and methods of 1 class, cut short. The PlantUML file stays as it is.'
 /** As many signs as the box keeps of such a word, the three dots among them. */
 const WORD_KEPT = 48
+
+/** A bike share drawn with the macros of the C4 model: two persons, a boundary of three containers, a system outside, four relations, and one macro that is not read. */
+const C4 = file(
+  '!include <C4/C4_Container>',
+  'Person(rider, "Rider")',
+  'Person_Ext(mechanic, "Mechanic")',
+  'System_Boundary(share, "Bike share") {',
+  '  Container(app, "Rider app", "Flutter")',
+  '  ContainerDb(rides, "Rides", "MySQL")',
+  '  ContainerQueue(events, "Dock events", "RabbitMQ")',
+  '}',
+  'System_Ext(bank, "Payment provider")',
+  'Rel(rider, app, "opens", "HTTPS")',
+  'Rel_Back(rides, app, "is read by")',
+  'BiRel(app, events, "talks with")',
+  'Rel(mechanic, share, "repairs for")',
+  'AddProperty("team", "Depot")',
+)
+const C4_OPENED =
+  'Opened “bikes.puml” as a new diagram, laid out by Superglass in its own colours. Left out: 1 other thing that was not read; 1 line of the preprocessor, not run. The PlantUML file stays as it is.'
+const C4_INSIDE = ['Dock events\n[Container: RabbitMQ]', 'Rider app\n[Container: Flutter]', 'Rides\n[Container: MySQL]']
+const C4_ON_STAGE = {
+  name: 'bikes',
+  shapes: [
+    ['Bike share\n[Software system]', 'c4-boundary'],
+    ['Dock events\n[Container: RabbitMQ]', 'c4-queue'],
+    ['Mechanic\n[External person]', 'c4-person'],
+    ['Payment provider\n[Software system]', 'c4-external-system'],
+    ['Rider\n[Person]', 'c4-person'],
+    ['Rider app\n[Container: Flutter]', 'c4-container'],
+    ['Rides\n[Container: MySQL]', 'c4-database'],
+  ],
+  inside: C4_INSIDE,
+  lines: [
+    ['is read by', 'arrow', 'none'],
+    ['opens\n[HTTPS]', 'none', 'arrow'],
+    ['repairs for', 'none', 'arrow'],
+    ['talks with', 'arrow', 'arrow'],
+  ],
+}
+
+/** What the stage holds of a C4 drawing: each label with its concept, the labels of the shapes whose middle lies inside the outline of the zone, and each connector with its heads. */
+const c4OnStage = (page: Page) =>
+  page.evaluate(() => {
+    type Stood = { label: string; concept?: string; kind: string; position: { x: number; z: number }; size: { width: number; depth: number } }
+    const { doc } = window.__app.useDoc.getState()
+    const nodes = Object.values(doc.nodes as Record<string, Stood>)
+    const zone = nodes.find((node) => node.kind === 'zone')
+    const inside = (node: Stood): boolean =>
+      zone !== undefined && node !== zone && Math.abs(node.position.x - zone.position.x) < zone.size.width / 2 && Math.abs(node.position.z - zone.position.z) < zone.size.depth / 2
+    const edges = Object.values(doc.edges as Record<string, { label: string; style: { arrowStart: string; arrowEnd: string } }>)
+    return {
+      name: doc.name as string,
+      shapes: nodes.map((node) => [node.label, node.concept ?? '']).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+      inside: nodes.filter(inside).map((node) => node.label).sort(),
+      lines: edges.map((edge) => [edge.label, edge.style.arrowStart, edge.style.arrowEnd]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    }
+  })
 
 const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt\n+total', 'Shop'], connectors: 3, unsaved: true }
 
@@ -117,6 +175,22 @@ for (const [ui, shell] of [
 
     // The tab is new, and the first drawing is as it was.
     expect(await tabs(page)).toEqual([first.name, 'warehouse*'])
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(first)
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a PlantUML C4 file that is let go on the drawing opens with the C4 shapes, its containers inside their boundary`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+
+    await letGo(page, [{ name: 'bikes.puml', text: C4 }])
+    await expect(said(page, shell, 'bikes.puml')).toContainText(C4_OPENED, { timeout: 60_000 })
+    await expect.poll(() => c4OnStage(page), { timeout: 60_000 }).toEqual(C4_ON_STAGE)
+    expect(await tabs(page)).toEqual([first.name, 'bikes*'])
+
+    // The first drawing is as it was.
     await page.locator(TAB).first().click()
     await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(first)
     expect(errors).toEqual([])

@@ -80,6 +80,7 @@ import { fileNameAsOf, folded } from './fileOfPhase'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
+import { registerSkillPages } from './skillPages'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 
@@ -1845,6 +1846,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   )
 
   registerExtensionTools(server, backend)
+  registerSkillPages(server, SCHEME)
 
   server.registerResource(
     'diagram',

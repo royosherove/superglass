@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutDiagram } from '../../api/layout'
-import { KINDS } from '../../model/defaults'
+import { shapeThemes } from '../../art/registry'
+import { conceptById, createNode, KINDS } from '../../model/defaults'
 import { footprintBounds, pointInFootprint } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
@@ -190,5 +191,52 @@ describe('a drawing whose file says no places, laid out', () => {
   it('opens a drawing with nothing in it as an empty diagram', () => {
     const { doc } = opened({ shapes: [], zones: [], connectors: [], direction: 'right' })
     expect([Object.keys(doc.nodes), Object.keys(doc.edges)]).toEqual([[], []])
+  })
+})
+
+describe('a shape of a drawing that names its concept', () => {
+  const NAMED: Drawn = {
+    shapes: [{ kind: 'box', label: 'Rider', concept: 'c4-person' }, { kind: 'box', label: 'Rentals', concept: 'c4-container', zone: 0 }, box('Plain', 1)],
+    zones: [{ label: 'Bike share', concept: 'c4-deployment-node' }, { label: 'Depot' }],
+    connectors: [joins(0, 1)],
+    direction: 'down',
+  }
+
+  it('is the shape that the Library adds: the outline, the colour and the id of its concept, the same in every icon set', () => {
+    const { doc } = opened(NAMED)
+    for (const [id, concept] of [['n1', 'c4-person'], ['n2', 'c4-container'], ['z1', 'c4-deployment-node']]) {
+      for (const theme of shapeThemes()) {
+        const added = createNode({ layerId: 'l1', concept, theme: theme.id })
+        expect([doc.nodes[id].kind, doc.nodes[id].style, doc.nodes[id].concept, doc.nodes[id].art]).toEqual([added.kind, added.style, concept, added.art])
+      }
+    }
+    expect(doc.nodes.n1.label).toBe('Rider')
+    expect(doc.nodes.z1.kind).toBe('zone')
+    expect(pointInFootprint(doc.nodes.z1, doc.nodes.n2.position)).toBe(true)
+    const read = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect([read.repairs, read.warnings, read.kept]).toEqual([0, [], []])
+  })
+
+  it('leaves a shape and a zone that name none as they were', () => {
+    const { doc } = opened(NAMED)
+    const { doc: plain } = opened({ ...NAMED, shapes: [box('Rider'), box('Rentals', 0), box('Plain', 1)], zones: [{ label: 'Bike share' }, { label: 'Depot' }] })
+    expect([doc.nodes.n3.concept, doc.nodes.z2.concept]).toEqual([undefined, undefined])
+    expect([doc.nodes.n3.kind, doc.nodes.n3.style, doc.nodes.n3.size]).toEqual([plain.nodes.n3.kind, plain.nodes.n3.style, plain.nodes.n3.size])
+    expect(doc.nodes.z2.style).toEqual(plain.nodes.z2.style)
+    expect(Object.values(plain.nodes).some((node) => node.concept !== undefined)).toBe(false)
+  })
+
+  it('is never smaller than its concept says, and grows for its label as every laid shape does', () => {
+    const words = Array.from({ length: 7 }, () => 'x'.repeat(30)).join('\n')
+    for (const id of ['c4-container', 'c4-database', 'c4-queue', 'c4-component', 'c4-person']) {
+      const concept = conceptById(id) as NonNullable<ReturnType<typeof conceptById>>
+      const least = { ...KINDS[concept.kind].size, ...concept.size }
+      const size = (label: string) => opened({ shapes: [{ kind: 'box', label, concept: id }], zones: [], connectors: [], direction: 'down' }).doc.nodes.n1.size
+      expect([size('Web').width, size('Web').depth]).toEqual([least.width, least.depth])
+      expect(size(words).width).toBeGreaterThanOrEqual(least.width)
+      expect(size(words).depth).toBeGreaterThanOrEqual(least.depth)
+    }
+    const container = opened({ shapes: [{ kind: 'box', label: words, concept: 'c4-container' }], zones: [], connectors: [], direction: 'down' }).doc.nodes.n1.size
+    expect([container.width, container.depth]).toEqual([320, 160])
   })
 })
