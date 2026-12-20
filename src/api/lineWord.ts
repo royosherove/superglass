@@ -10,6 +10,22 @@
 export const LONGEST_WORD = 4096
 
 /**
+ * The longest line that is laid for a terminal, in bytes of UTF-8. A terminal hands a shell on no more of a
+ * pasted line than it takes in one read, and a shell that reads its line itself has a bound of its own: the
+ * least of those of sh, dash, bash, zsh and busybox sh is 1,022 bytes.
+ */
+export const LONGEST_LINE = 1000
+
+const asBytes = new TextEncoder()
+
+/**
+ * Whether a line is one that a terminal takes whole: no longer than `LONGEST_LINE`, counted in bytes, which a
+ * letter beyond ASCII has several of. `typed` is counted with it: the bytes that the line grows by where a
+ * person types a word into a place of it.
+ */
+export const lineFits = (line: string, typed = 0): boolean => asBytes.encode(line).length + typed <= LONGEST_LINE
+
+/**
  * The marks that no person sees, as the inside of a character class: a control, a break of a line or of a
  * paragraph, a mark of direction or of no width, half of a pair, a mark of private use, a number that stands
  * for no mark yet; and the fillers, the selectors of a letter's variant and the mark that a copied page
@@ -32,6 +48,29 @@ const JOINED = String.raw`(?:(?=[\p{L}\p{M}])[${WRITES_A_JOINER.map((script) => 
  * digit, a hash or a star and the cap (U+20E3).
  */
 const UNSEEN = new RegExp(String.raw`(?<!${JOINED})[\u200c\u200d]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f|(?![\u200c\u200d\ufe0f])[${NEVER_SEEN}]`, 'u')
+
+/** A mark that is not seen in some word, asked of the mark alone: a joiner counts wherever it stands. */
+const UNSEEN_SOMEWHERE = new RegExp(String.raw`[${NEVER_SEEN}\u200c\u200d]`, 'u')
+
+/** The marks that a shell of Unix or a terminal of Windows reads between double quotes: a person types one more mark before each. */
+const READ_BETWEEN_DOUBLE_QUOTES = /["$`\\!%^&|<>]/
+
+/** The most bytes that a shell has one mark written with: a mark of four bytes, each as a backslash, an x and two digits. */
+const LONGEST_ESCAPE = 16
+
+/** The quotes around a typed word: the two, and the dollar sign before a word that holds an escape. */
+const QUOTES_TYPED = 3
+
+/**
+ * The most bytes that a person types for a word that a line has a place for (`quoted`, `pathInLine`): the word
+ * between quotes, with one more mark before each that is read there, and each mark that may not be seen as its
+ * longest escape. A line that fits with so many fits however the person spells the word.
+ */
+export function typedAtMost(word: string): number {
+  let bytes = QUOTES_TYPED
+  for (const mark of word) bytes += UNSEEN_SOMEWHERE.test(mark) ? LONGEST_ESCAPE : asBytes.encode(mark).length + (READ_BETWEEN_DOUBLE_QUOTES.test(mark) ? 1 : 0)
+  return bytes
+}
 
 /** Whether a text is clean: no longer than `LONGEST_WORD`, with no mark of `UNSEEN`. The empty text is clean. */
 export const isClean = (text: string): boolean => text.length <= LONGEST_WORD && !UNSEEN.test(text)

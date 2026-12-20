@@ -1,12 +1,13 @@
-import { addressWord, commandLine, whoSpoke } from '../../api/connect'
-import type { ConnectFacts } from '../../api/connect'
+import { addressWord, commandWith, LINE_PLACE, placesLaid, placesSaid, scriptWord, whoSpoke } from '../../api/connect'
+import type { ConnectFacts, LinePlace } from '../../api/connect'
 import { idAsWord } from '../../api/connectPrompt'
+import { isClean, lineFits, onWindows, quoted, typedAtMost } from '../../api/lineWord'
 import { LIVE_STOPPED } from '../../api/liveMessage'
 import { resolveEdgeFlow } from '../../model/defaults'
 import { visibleEdges } from '../../model/layers'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { HANDLE } from '../handle'
-import type { FlowEvent, LiveFeedStatus } from '../liveFeed'
+import type { LiveFeedStatus } from '../liveFeed'
 
 /**
  * What the screen says of live events, and the examples of their panel. Pure, so they can be tested without a
@@ -108,12 +109,21 @@ export function socketNote(feed: LiveFeedStatus): { tone: FeedTone; text: string
   return null
 }
 
+/** The two shapes that an event names. */
+interface Ends {
+  from: string
+  to: string
+}
+
 export interface FeedExample {
-  event: FlowEvent
+  /** The event: its two shapes by their names. */
+  event: Ends
   /** True when the event names two shapes of this diagram, so sending it shows something. */
   real: boolean
   /** The event as a JSON message for the socket. */
   json: string
+  /** The same two by their ids, which an event may name them by: 80 marks at the most each. The names where the event names no shape of this diagram. */
+  byId: Ends
   /** The same event as a line of script. */
   script: string
 }
@@ -124,6 +134,9 @@ function nameOf(node: NodeItem): string {
   return label || node.id
 }
 
+/** An event of two shapes as JSON, each of the two written by `written`. */
+const eventJson = ({ from, to }: Ends, written: (text: string) => string = JSON.stringify): string => `{ "from": ${written(from)}, "to": ${written(to)} }`
+
 /**
  * An example event that works on this very diagram: it names the two ends of the first connector that
  * carries data (preferring one whose shapes both have labels). With no such connector it falls back to A and B.
@@ -132,26 +145,101 @@ export function feedExample(doc: ArchDocument): FeedExample {
   const edges = visibleEdges(doc).filter((edge) => resolveEdgeFlow(edge).enabled)
   const labelled = edges.find((e) => doc.nodes[e.source.nodeId].label.trim() && doc.nodes[e.target.nodeId].label.trim())
   const edge = labelled ?? edges[0]
-  const from = edge ? nameOf(doc.nodes[edge.source.nodeId]) : 'A'
-  const to = edge ? nameOf(doc.nodes[edge.target.nodeId]) : 'B'
+  const named = edge ? { from: nameOf(doc.nodes[edge.source.nodeId]), to: nameOf(doc.nodes[edge.target.nodeId]) } : { from: 'A', to: 'B' }
   return {
-    event: { from, to },
+    event: named,
     real: edge !== undefined,
-    json: `{ "from": ${JSON.stringify(from)}, "to": ${JSON.stringify(to)} }`,
-    script: `window.${HANDLE}.flow.emit({ from: ${JSON.stringify(from)}, to: ${JSON.stringify(to)} })`,
+    json: eventJson(named),
+    byId: edge ? { from: edge.source.nodeId, to: edge.target.nodeId } : named,
+    script: `window.${HANDLE}.flow.emit({ from: ${JSON.stringify(named.from)}, to: ${JSON.stringify(named.to)} })`,
   }
 }
 
-/** Text between single quotes for a shell, whatever it holds. */
-function shellQuoted(text: string): string {
-  return `'${text.replaceAll("'", `'\\''`)}'`
+/**
+ * A text as a text of JSON in plain ASCII: both quotes, the backslash and every mark beyond the printable
+ * marks of ASCII are written as their escape of JSON, half of a pair too. A reader of JSON gives back the text
+ * to the letter, and the line that carries it holds no quote of the text, no mark of direction and no mark
+ * that nobody sees.
+ */
+const inAscii = (text: string): string => `"${text.replace(/[^ -~]|["'\\]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)}"`
+
+/** The file that the command reads its event from where its line carries none, by its name alone: it is read in the folder that the command is run in. */
+export const EVENT_FILE = 'live-event.json'
+
+/** Said under a line that reads its event from `EVENT_FILE`. */
+export const EVENT_FILE_SAYS = `This command reads its event from a file. Save the message below as ${EVENT_FILE}, then run the command in the folder where the file is.`
+
+/** The name of the button that saves the message as `EVENT_FILE`. */
+export const SAVE_EVENT = 'Save the message as a file'
+
+/**
+ * Said in the room of the line where even the line that reads `EVENT_FILE` is longer than `LONGEST_LINE`: the
+ * command by the path of its script from the folder of the installation, which Node takes there.
+ */
+export const NO_LINE_SAYS = `The path of this installation is too long for one line of a terminal: save the message below as ${EVENT_FILE} in the folder of this installation, open a terminal in that folder and run ${commandWith('cli/bin.js')} live with --events there, as the command line page says (docs/cli.md).`
+
+export interface FeedCommand {
+  /** The line to copy: never longer than a terminal takes (`lineFits`). None where no line fits: `NO_LINE_SAYS` stands in its room. */
+  line?: string
+  /** The places that the line was laid with, where a word of the server cannot be said. */
+  places: LinePlace[]
+  /** What belongs in those places and why each stands, as sentences; undefined for a line with no place. */
+  said?: string
+  /** The event is read from the file `EVENT_FILE`, which a person saves first. */
+  fromFile: boolean
+}
+
+/** The words of the server and the id of the diagram, each as the line has it. */
+interface Words {
+  script: string
+  address: string
+  id: string
+}
+
+/** The command for the diagram, to the server. */
+const reaches = ({ script, address, id }: Words): string => `${commandWith(script)} live ${id} --server ${address}`
+
+/**
+ * The bytes that a line grows by where a person types the true word into each place that it was laid with,
+ * written the longest way (`typedAtMost`). Never fewer than none: the line is copied as it was laid.
+ */
+function typedBeyond(places: readonly LinePlace[], { address, command }: Pick<ConnectFacts, 'address' | 'command'>): number {
+  const truly: Partial<Record<LinePlace, string>> = { script: command.script, address }
+  return places.reduce((bytes, place) => bytes + Math.max(0, typedAtMost(truly[place] ?? '') - LINE_PLACE[place].word.length), 0)
 }
 
 /**
- * The example as a command for a terminal: the event piped into this installation's own command, for the
- * diagram this tab has open, to the server behind this page. The address stands in the line as one word for
- * a shell, by the rule of every other line that a person copies.
+ * The example as a command for a terminal: this installation's own command, for the diagram this tab has open,
+ * to the server behind this page. Each word of the server stands in the line as one word for the shell of the
+ * system that the installation stands on, by the rule of every other line that a person copies.
+ *
+ * No line asks a person to type a text of the drawing, and none is longer than a terminal takes (`lineFits`):
+ * one that is laid with a place for a word of the server is measured with that word typed into the place.
+ * On Unix the line carries its event as JSON in plain ASCII, in single quotes by that rule, handed on by
+ * `printf`, which reads no backslash of the word as the `echo` of some shells does: the event with the names
+ * of its two shapes, or with their ids (80 plain marks at the most each) where the names make the line too
+ * long. Where that line is too long as well, and on Windows, whose terminals take no double quote as it is
+ * written, the line holds no word of the drawing: the command reads the event from `EVENT_FILE`. Where that
+ * line is too long too, none is laid: no word gives way to a place that a person would type the long word into.
  */
-export function feedCommand(example: FeedExample, facts: Pick<ConnectFacts, 'address' | 'command'>, id: string): string {
-  return `echo ${shellQuoted(example.json)} | ${commandLine(facts.command.script)} live ${idAsWord(id, facts.command.script)} --server ${addressWord(facts)}`
+export function feedCommand(example: FeedExample, facts: Pick<ConnectFacts, 'address' | 'command'>, id: string): FeedCommand {
+  const { script } = facts.command
+  const words: Words = { script: scriptWord(script), address: addressWord(facts), id: idAsWord(id, script) }
+  const places = placesLaid(words)
+  const fits = (line: string): boolean => lineFits(line, typedBeyond(places, facts))
+  const laid = (line: string, fromFile: boolean): FeedCommand => {
+    const said = placesSaid(places, facts)
+    return { line, places, ...(said === undefined ? {} : { said }), fromFile }
+  }
+  if (!onWindows(script)) {
+    // An event that is a clean word is laid by the rule as it stands: the place of the rule is never met.
+    const carried = [example.event, example.byId]
+      .map((ends) => eventJson(ends, inAscii))
+      .filter(isClean)
+      .map((event) => `printf '%s\\n' ${quoted(event, false, "''")} | ${reaches(words)}`)
+      .find(fits)
+    if (carried !== undefined) return laid(carried, false)
+  }
+  const readsFile = `${reaches(words)} --events ${EVENT_FILE}`
+  return fits(readsFile) ? laid(readsFile, true) : { places: [], fromFile: true }
 }

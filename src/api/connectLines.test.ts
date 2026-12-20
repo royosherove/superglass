@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TECH } from '../name.mjs'
-import { commandLine, connectSteps, entryForms, LINE_PLACE, mcpEntry, MOST_ENTRY_WORDS, placesSaid, readConnectFacts } from './connect'
+import { commandLine, connectSteps, entryForms, LINE_PLACE, mcpEntry, MOST_ENTRY_WORDS, placesLaid, placesSaid, readConnectFacts, scriptWord } from './connect'
 import { connectPrompt } from './connectPrompt'
 import { ADDRESS, connectFacts, SCRIPT } from './testing/connectFacts'
 
@@ -112,7 +112,7 @@ describe('a line that names a place says what belongs there', () => {
 
   it('under each step whose line holds the place of the path, in one sentence before the step\'s own', () => {
     const typed = `Type ${LINE_PLACE.script.is} in the place of ${LINE_PLACE.script.word}`
-    expect(placesSaid(`node ${LINE_PLACE.script.word} status`)).toBe(`${typed}: it holds a mark that a terminal does not take as written.`)
+    expect(placesSaid(['script'])).toBe(`${typed}: it holds a mark that a terminal does not take as written.`)
     for (const step of connectSteps(windows, 'claude').filter((one) => one.id !== 'api')) {
       expect(step.line, step.id).toContain(LINE_PLACE.script.word)
       expect(step.note?.startsWith(`${typed}: it holds a percent sign, which the command prompt reads as the start of a variable.`), step.id).toBe(true)
@@ -125,13 +125,24 @@ describe('a line that names a place says what belongs there', () => {
     expect(under(`R${AMPERSAND}D`)).toBe(`${typed}: it holds an ampersand, which a terminal of Windows can read as the end of a command.`)
     expect(under(`100${PERCENT} done`)).toBe(`${typed}: it holds a percent sign, which the command prompt reads as the start of a variable.`)
     expect(under(`a${DOLLAR}b`)).toBe(`${typed}: it holds a dollar sign, which PowerShell reads as the start of a variable.`)
-    expect(placesSaid(`node ${LINE_PLACE.script.word} status`, connectFacts({ command: { script: 'cli/bin.js', built: true } }))).toBe(`${typed}: it holds a mark that a terminal does not take as written.`)
+    expect(placesSaid(['script'], connectFacts({ command: { script: 'cli/bin.js', built: true } }))).toBe(`${typed}: it holds a mark that a terminal does not take as written.`)
   })
 
-  it('and nothing under a line that names none', () => {
-    expect(placesSaid(`node "${SCRIPT}" status`)).toBeUndefined()
-    const command = connectSteps(connectFacts(), 'claude').find((step) => step.id === 'command')
-    expect(command?.note).toBeUndefined()
+  it('for the places that it is handed, in their order, and nothing where it is handed none: it reads no line', () => {
+    expect(placesSaid([])).toBeUndefined()
+    expect(placesSaid([], connectFacts())).toBeUndefined()
+    expect(placesSaid(['script', 'address'])).toBe(
+      `Type ${LINE_PLACE.script.is} in the place of ${LINE_PLACE.script.word}: it holds a mark that a terminal does not take as written. Type ${LINE_PLACE.address.is} in the place of ${LINE_PLACE.address.word}: it holds a mark that a terminal does not take as written.`,
+    )
+    expect(Object.keys(LINE_PLACE)).toEqual(['script', 'address', 'entry'])
+  })
+
+  it('as the places that a line was laid with: a word that is the word of its own place, and no other', () => {
+    expect(placesLaid({ script: LINE_PLACE.script.word, address: 'http://127.0.0.1:4317' })).toEqual(['script'])
+    expect(placesLaid({ script: `"${SCRIPT}"`, address: LINE_PLACE.address.word })).toEqual(['address'])
+    expect(placesLaid({ script: LINE_PLACE.address.word, address: `'${LINE_PLACE.address.word}'` })).toEqual([])
+    expect(scriptWord('cli/bin.js')).toBe(LINE_PLACE.script.word)
+    expect(commandLine(SCRIPT)).toBe(`node ${scriptWord(SCRIPT)}`)
   })
 })
 

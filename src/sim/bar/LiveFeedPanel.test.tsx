@@ -20,8 +20,11 @@ vi.mock('../../ui/connect/store', async () => {
 })
 const saveToWorkspace = vi.hoisted(() => vi.fn(() => Promise.resolve('line')))
 vi.mock('../../ui/agent/workspace', () => ({ saveToWorkspace }))
+// A file is never handed to the browser here: what would be saved is only watched.
+const download = vi.hoisted(() => vi.fn())
+vi.mock('../../persistence/files', () => ({ download }))
 
-import { NO_SERVER } from '../../api/connect'
+import { LINE_PLACE, NO_SERVER } from '../../api/connect'
 import type { ConnectFacts } from '../../api/connect'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
@@ -30,6 +33,7 @@ import { useConnect } from '../../ui/connect/store'
 import { HANDLE } from '../handle'
 import { DEFAULT_FEED_URL, receiveFeedMessage, resetLiveFeed, useLiveFeed } from '../liveFeed'
 import { docOf } from '../testkit'
+import { EVENT_FILE, EVENT_FILE_SAYS, NO_LINE_SAYS, SAVE_EVENT } from './feedText'
 import { LiveFeedPanel } from './LiveFeedPanel'
 
 const FACTS: ConnectFacts = {
@@ -69,6 +73,7 @@ beforeEach(() => {
   connectSocket.mockClear()
   look.mockClear()
   saveToWorkspace.mockClear()
+  download.mockClear()
   resetLiveFeed()
   useUI.setState({ appMode: 'basic' })
   useConnect.setState({ facts: null, known: true })
@@ -190,7 +195,7 @@ describe('the first way in, through this app', () => {
       useRemote.setState({ documentId: 'ticket-line' })
     })
     expect(words()).toContain('Through this app: an agent or a script on this computer sends events to http://127.0.0.1:4317. Nothing to connect.')
-    expect(words()).toContain(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`)
+    expect(words()).toContain(`printf '%s\\n' '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`)
     expect(button('Copy this command')).toBeDefined()
     expect(button('Copy what to tell your agent')).toBeDefined()
   })
@@ -202,9 +207,76 @@ describe('the first way in, through this app', () => {
       useConnect.setState({ facts: { ...FACTS, command: { script: '/home/someone/superglass/cli/bin.js', built: true } } })
       useRemote.setState({ documentId: 'ticket-line' })
     })
-    expect(words()).toContain(`echo '{ "from": "Planner", "to": "Orders" }' | node "~/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`)
+    expect(words()).toContain(`printf '%s\\n' '{ "from": "Planner", "to": "Orders" }' | node "~/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`)
     expect(words()).not.toContain('/home/someone')
     await act(async () => button('Copy this command')!.click())
-    expect(copied).toEqual([`echo '{ "from": "Planner", "to": "Orders" }' | node "/home/someone/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`])
+    expect(copied).toEqual([`printf '%s\\n' '{ "from": "Planner", "to": "Orders" }' | node "/home/someone/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`])
+  })
+
+  it('under a command that names a place: what to type there, and nothing under a command that names none', () => {
+    act(() => {
+      useConnect.setState({ facts: FACTS })
+      useRemote.setState({ documentId: 'ticket-line' })
+    })
+    expect(words()).not.toContain('in the place of')
+    act(() => useConnect.setState({ facts: { ...FACTS, command: { script: 'cli/bin.js', built: true } } }))
+    expect(words()).toContain(`| node ${LINE_PLACE.script.word} live ticket-line`)
+    expect(words()).toContain(`Type ${LINE_PLACE.script.is} in the place of ${LINE_PLACE.script.word}: it holds a mark that a terminal does not take as written.`)
+  })
+
+  it('says no place under a command whose event holds a name that is spelled as one', () => {
+    act(() => {
+      useDoc.getState().setDocument(docOf([{ id: 'a', label: LINE_PLACE.address.word }, { id: 'b', x: 240, label: 'Orders' }], [{ id: 'ab', source: 'a', target: 'b' }]))
+      useConnect.setState({ facts: FACTS })
+      useRemote.setState({ documentId: 'ticket-line' })
+    })
+    expect(words()).toContain(`"from": "${LINE_PLACE.address.word}"`)
+    expect(words()).not.toContain('in the place of')
+  })
+
+  it('on Unix: the command carries its event, and nothing asks for a file', () => {
+    act(() => {
+      useConnect.setState({ facts: FACTS })
+      useRemote.setState({ documentId: 'ticket-line' })
+    })
+    expect(words()).not.toContain(EVENT_FILE)
+    expect(button(SAVE_EVENT)).toBeUndefined()
+  })
+
+  it('on Windows: the command reads its event from a file and holds no word of the drawing; a button saves the message under the name of that file', () => {
+    const script = ['C:', 'tools', 'superglass', 'cli', 'bin.js'].join(String.fromCodePoint(0x5c))
+    act(() => {
+      useConnect.setState({ facts: { ...FACTS, command: { script, built: true } } })
+      useRemote.setState({ documentId: 'ticket-line' })
+    })
+    const command = `node ${JSON.stringify(script)} live ticket-line --server http://127.0.0.1:4317 --events ${EVENT_FILE}`
+    expect(words()).toContain(command)
+    expect(words()).not.toContain('printf')
+    expect(words()).not.toContain('in the place of')
+    expect(words()).toContain(EVENT_FILE_SAYS)
+    // The sentence says where the message is: it stands under the command in the panel.
+    expect(words().indexOf('{ "from": "Planner", "to": "Orders" }')).toBeGreaterThan(words().indexOf(EVENT_FILE_SAYS))
+    expect(download).not.toHaveBeenCalled()
+    act(() => button(SAVE_EVENT)!.click())
+    expect(download.mock.calls).toEqual([[EVENT_FILE, '{ "from": "Planner", "to": "Orders" }\n']])
+  })
+
+  it('with a folder of the installation that no line of a terminal holds: no command to copy and no place, one sentence, and the button that saves the message', () => {
+    act(() => {
+      useConnect.setState({ facts: { ...FACTS, command: { script: `/opt/${'d'.repeat(950)}/cli/bin.js`, built: true } } })
+      useRemote.setState({ documentId: 'ticket-line' })
+    })
+    expect(button('Copy this command')).toBeUndefined()
+    expect(words()).not.toContain('--server')
+    expect(words()).not.toContain('in the place of')
+    expect(words()).not.toContain(EVENT_FILE_SAYS)
+    expect(words()).toContain(NO_LINE_SAYS)
+    expect(NO_LINE_SAYS).toBe(
+      'The path of this installation is too long for one line of a terminal: save the message below as live-event.json in the folder of this installation, open a terminal in that folder and run node cli/bin.js live with --events there, as the command line page says (docs/cli.md).',
+    )
+    expect(words().indexOf('{ "from": "Planner", "to": "Orders" }')).toBeGreaterThan(words().indexOf(NO_LINE_SAYS))
+    act(() => button(SAVE_EVENT)!.click())
+    expect(download.mock.calls).toEqual([[EVENT_FILE, '{ "from": "Planner", "to": "Orders" }\n']])
+    expect(button('Copy what to tell your agent')).toBeDefined()
   })
 })

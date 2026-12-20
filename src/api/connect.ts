@@ -190,7 +190,8 @@ export function readConnectFacts(value: unknown): ConnectFacts | null {
 
 /**
  * What stands in a line where a word of it cannot be said (`quoted` of lineWord.ts says when), and what belongs
- * there: the path of the command, the address of the server, a word of the MCP entry.
+ * there: the path of the command, the address of the server, a word of the MCP entry. Each is a word of the
+ * server: no text of a drawing has a place, so no line asks a person to type one into a terminal.
  */
 export const LINE_PLACE = {
   script: { word: 'THE-CLI-BIN-JS-OF-THIS-INSTALLATION', is: 'the whole path of the file cli/bin.js of this installation' },
@@ -198,25 +199,47 @@ export const LINE_PLACE = {
   entry: { word: 'THIS-WORD-OF-THE-ENTRY', is: 'the word that the settings file of the entry has there' },
 } as const
 
+export type LinePlace = keyof typeof LINE_PLACE
+
+const LINE_PLACES = Object.keys(LINE_PLACE) as LinePlace[]
+
 /**
- * Said with a line that names a place: what to type there and why, one sentence for each place; nothing where
- * the line names none. `of` is the server whose words the line was made of: where the path of its command or,
- * on Windows, its address holds a mark that is read there (`readInPath`, `readInWord`), the sentence of that
- * place says which mark and who reads it.
+ * The places that a line was laid with, out of its words as they were written: a word is a place where it is
+ * the word of its own place, which `quoted` writes bare for nothing else. Whatever else the line carries is not
+ * asked, so a text in it that is spelled as a place names none.
  */
-export function placesSaid(line: string, of?: Pick<ConnectFacts, 'address' | 'command'>): string | undefined {
-  const named = Object.values(LINE_PLACE).filter((place) => line.includes(place.word))
-  if (named.length === 0) return undefined
-  const read: Record<string, string | undefined> = {
-    [LINE_PLACE.script.word]: of && readInPath(of.command.script),
-    [LINE_PLACE.address.word]: of && onWindows(of.command.script) ? readInWord(of.address) : undefined,
-  }
-  return named.map((place) => `Type ${place.is} in the place of ${place.word}: it holds ${read[place.word] ?? 'a mark that a terminal does not take as written'}.`).join(' ')
+export function placesLaid(words: Partial<Record<LinePlace, string>>): LinePlace[] {
+  return LINE_PLACES.filter((place) => words[place] === LINE_PLACE[place].word)
 }
+
+/**
+ * Said with a line that was laid with a place: what to type there and why, one sentence for each place;
+ * nothing where it was laid with none. `of` is the server whose words the line was made of: where the path of
+ * its command or, on Windows, its address holds a mark that is read there (`readInPath`, `readInWord`), the
+ * sentence of that place says which mark and who reads it. `because` says, as a clause of its own, why a place
+ * stands that stands for no mark.
+ */
+export function placesSaid(named: readonly LinePlace[], of?: Pick<ConnectFacts, 'address' | 'command'>, because: Partial<Record<LinePlace, string>> = {}): string | undefined {
+  if (named.length === 0) return undefined
+  const read: Partial<Record<LinePlace, string>> = {
+    script: of && readInPath(of.command.script),
+    address: of && onWindows(of.command.script) ? readInWord(of.address) : undefined,
+  }
+  const why = (place: LinePlace): string => because[place] ?? `it holds ${read[place] ?? 'a mark that a terminal does not take as written'}`
+  return named.map((place) => `Type ${LINE_PLACE[place].is} in the place of ${LINE_PLACE[place].word}: ${why(place)}.`).join(' ')
+}
+
+/** The path of the command of this installation as one word of a line. */
+export function scriptWord(script: string): string {
+  return pathInLine(script, LINE_PLACE.script.word)
+}
+
+/** The command of this installation, with the path of its file as the word that a line has for it. */
+export const commandWith = (word: string): string => `node ${word}`
 
 /** The command of this installation as a shell takes it from any folder: `node "/…/cli/bin.js"`. */
 export function commandLine(script: string): string {
-  return `node ${pathInLine(script, LINE_PLACE.script.word)}`
+  return commandWith(scriptWord(script))
 }
 
 /** The address of the server as one word of a line, for the shell of the system that the installation stands on. */
@@ -440,9 +463,12 @@ function toolsLine(entry: McpEntry, kind: AgentKind): { line: string; tried: boo
  */
 export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : `Put this entry in ${hasMcpFile(kind) ? `~/${MCP_FILES[kind].file.join('/')}` : "your agent's MCP settings"}. `)
 
-/** A step with what belongs in a place that its line names, said before the step's own sentence. */
+/**
+ * A step with what belongs in a place that its line names, said before the step's own sentence. The line of a
+ * step is made of words of the server alone, so the word of a place in it is a place.
+ */
 function withPlacesSaid(step: ConnectStep, facts: ConnectFacts): ConnectStep {
-  const said = placesSaid(step.line, facts)
+  const said = placesSaid(LINE_PLACES.filter((place) => step.line.includes(LINE_PLACE[place].word)), facts)
   return said === undefined ? step : { ...step, note: step.note === undefined ? said : `${said} ${step.note}` }
 }
 

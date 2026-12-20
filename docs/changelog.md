@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The command that Live events gives you to copy works as you copy it, whatever the shapes are called, and
+  is short enough for a terminal to take in one line: 1,000 bytes at the most. On macOS and Linux it
+  carries its event: a quote, an accented letter or an emoji in a name is written as a \u escape, and
+  where the names would make the line too long it names the shapes by their ids. On Windows, and where
+  the folder of the installation makes the line too long, the command reads its event from a file: press
+  Save the message as a file, then run the command in the folder where live-event.json was saved. Where
+  the folder is so long that no line fits, the panel gives no command and says how to run it from the
+  folder of the installation.
+  `superglass live <diagram> --events <file>` reads events from a file: one that a Windows editor saved
+  with a byte-order mark is read whole, and a named pipe is given up after 30 seconds in which nothing
+  was written to it: a slow writer is read to its end.
 - Mermaid entity relationship and class diagrams open as a new diagram: a `.mmd` or `.mermaid` file that
   begins with `erDiagram`, `classDiagram` or `classDiagram-v2`. Each entity or class is one box with its rows
   as lines under its name, written as they are in the file (a type such as `List<String>` keeps its angle

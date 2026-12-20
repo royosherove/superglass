@@ -1,6 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { EXIT } from './errors'
 import type { Io } from './io'
@@ -56,7 +60,7 @@ beforeEach(() => {
   answers = []
 })
 
-async function live(stdin: string, args: string[] = ['line']): Promise<{ code: number; out: string; err: string[]; json: () => any }> {
+async function live(stdin: string, args: string[] = ['line'], cwd = '/', pipeWithin?: number): Promise<{ code: number; out: string; err: string[]; json: () => any }> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -65,8 +69,9 @@ async function live(stdin: string, args: string[] = ['line']): Promise<{ code: n
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => stdin,
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
-    cwd: '/',
+    cwd,
     home: '/',
+    ...(pipeWithin === undefined ? {} : { pipeWithin }),
   }
   const code = await run(['live', ...args, '--server', address], io)
   return { code, out: out.join('\n'), err, json: () => JSON.parse(out.join('\n')) }
@@ -160,7 +165,80 @@ describe('superglass live', () => {
     const ran = await live('\n\n')
     expect(ran.code).toBe(EXIT.usage)
     expect(ran.err.join('\n')).toContain('No event came on standard input.')
+    // The line that it teaches hands the event on by printf, which reads no backslash of it as the echo of some shells does.
+    expect(ran.err.join('\n')).toContain(`printf '%s\\n' '{"from":"Planner","to":"Orders"}' | `)
     expect(posts).toEqual([])
+  })
+
+  describe('with --events', () => {
+    let folder = ''
+    beforeAll(async () => {
+      folder = await mkdtemp(path.join(tmpdir(), 'live-events-'))
+      await writeFile(path.join(folder, 'live-event.json'), '{ "from": "Caf\u00e9", "to": "Orders" }\n{"node":"A"}\n')
+      await writeFile(path.join(folder, 'empty.json'), '\n')
+    })
+    afterAll(() => rm(folder, { recursive: true, force: true }))
+
+    it('reads the events from the file that it names, by its whole path or from the folder that the command stands in, and nothing from standard input', async () => {
+      for (const ran of [await live('{"node":"never read"}\n', ['line', '--events', path.join(folder, 'live-event.json')]), await live('', ['line', '--events', 'live-event.json'], folder)]) {
+        expect(ran).toMatchObject({ code: EXIT.ok, out: 'Passed 2 events on to 1 tab.', err: [] })
+      }
+      expect(posts.map((post) => post.events)).toEqual([[{ from: 'Caf\u00e9', to: 'Orders' }, { node: 'A' }], [{ from: 'Caf\u00e9', to: 'Orders' }, { node: 'A' }]])
+    })
+
+    it('says that a file holds no event, by the name of the file, and sends nothing', async () => {
+      const ran = await live('{"node":"never read"}\n', ['line', '--events', 'empty.json'], folder)
+      expect(ran.code).toBe(EXIT.usage)
+      expect(ran.err.join('\n')).toContain('holds no event. Write one JSON event a line')
+      expect(ran.err.join('\n')).toContain('empty.json')
+      expect(ran.err.join('\n')).not.toContain('standard input')
+      expect(posts).toEqual([])
+    })
+
+    it('ends with a fault for a file that is not there, and sends nothing', async () => {
+      const ran = await live('{"node":"never read"}\n', ['line', '--events', 'no-such.json'], folder)
+      expect(ran.code).not.toBe(EXIT.ok)
+      expect(ran.err.join('\n')).toContain('no-such.json')
+      expect(posts).toEqual([])
+    })
+
+    it('passes over a byte-order mark that the file begins with: its first line is an event as every other', async () => {
+      await writeFile(path.join(folder, 'marked.json'), `${String.fromCodePoint(0xfeff)}{"node":"A"}\r\n{"node":"B"}\r\n`)
+      const ran = await live('', ['line', '--events', 'marked.json'], folder)
+      expect(ran).toMatchObject({ code: EXIT.ok, out: 'Passed 2 events on to 1 tab.', err: [] })
+      expect(posts.map((post) => post.events)).toEqual([[{ node: 'A' }, { node: 'B' }]])
+    })
+
+    it('is refused with a sentence where no file is named after it, and reads no folder', async () => {
+      const ran = await live('{"node":"never read"}\n', ['line', '--events='], folder)
+      expect(ran.code).toBe(EXIT.usage)
+      expect(ran.err.join('\n')).toContain('--events needs the path of a file')
+      expect(ran.err.join('\n')).not.toContain('is a folder')
+      expect(posts).toEqual([])
+    })
+
+    it('is refused where it is given twice: no file is left out without a word', async () => {
+      const ran = await live('', ['line', '--events', 'empty.json', '--events', 'live-event.json'], folder)
+      expect(ran.code).toBe(EXIT.usage)
+      expect(ran.err.join('\n')).toContain('--events was given 2 times: name one file, and run the command again for the next.')
+      expect(posts).toEqual([])
+    })
+
+    it.skipIf(process.platform === 'win32')('gives up a pipe with a name that nobody writes to, in one sentence', async () => {
+      execFileSync('mkfifo', [path.join(folder, 'nobody')])
+      const ran = await live('', ['line', '--events', 'nobody'], folder, 50)
+      expect(ran.code).toBe(EXIT.notFound)
+      expect(ran.err.join('\n')).toContain('is a pipe that nobody wrote to for 0.05 seconds, not a file.')
+      expect(posts).toEqual([])
+    })
+
+    it('is said in the help, with an example', async () => {
+      const help = (await live('', ['--help'])).out
+      expect(help).toContain('--events <file>')
+      expect(help).toContain('live checkout --events events.jsonl')
+      expect(help).toContain(`printf '%s\\n' '{"from":"Planner","to":"Orders"}' | superglass live checkout`)
+      expect(help).not.toContain('echo ')
+    })
   })
 
   it('says in its help that the events go when the input has ended, and what a stream does meanwhile', async () => {

@@ -46,10 +46,24 @@ export interface Taken {
   tooLarge?: (bytes: number | null) => string
   /** How long a pipe with a name is read for, in thousandths of a second, where the reader bounds that. One that is not written to its end by then is refused. */
   pipeWithin?: number
+  /** How long a pipe with a name may bring no byte, in thousandths of a second, where the reader bounds its silence: one that is still written to is read to its end. It is read before `pipeWithin`. */
+  pipeSilence?: number
 }
 
-/** How long a command that stores a file reads a pipe for: 30 seconds. */
+/** How long a command that stores a file reads a pipe for, and how long a command that reads a list waits for the next byte of one: 30 seconds. */
 export const PIPE_WITHIN = 30_000
+
+/** The bound of a pipe in time, in thousandths of a second: of the whole reading, or, with `silence`, of the wait for each next byte. */
+export interface PipeBound {
+  most: number
+  silence: boolean
+}
+
+/** The bound in time that a reader names for a pipe: of its silence where it names one, of the whole reading otherwise. */
+function pipeBound({ pipeSilence, pipeWithin }: Taken): PipeBound | undefined {
+  if (pipeSilence !== undefined) return { most: pipeSilence, silence: true }
+  return pipeWithin === undefined ? undefined : { most: pipeWithin, silence: false }
+}
 
 /** A diagram's file: of as many bytes as the workspace reads of one, and no more. */
 const DIAGRAM_FILE: Taken = { most: DIAGRAM_FILE_BYTES, what: 'a diagram file', tooLargeFor: `to be ${NAME.withArticle} diagram` }
@@ -145,33 +159,103 @@ const madeWithItsWriter = (pipe: FileHandle): Promise<boolean> =>
     () => false,
   )
 
+/** A writer of a pipe with a name, as a second opening of the pipe awaits it. */
+interface AwaitedWriter {
+  /** Whether a writer has opened the pipe since the wait began, also one that closed it at once with no byte. */
+  came: () => boolean
+  /** Ends the wait, where no writer came by opening the pipe to write and closing it, with no byte, and closes the opening. */
+  ended: () => Promise<void>
+}
+
 /**
- * What comes through a pipe with a name within `most` thousandths of a second, for a reader that names a time.
- * The pipe is opened and asked without waiting in the system, every few thousandths of a second: a read that
- * waits there for a writer cannot be given up, and the command would not end while it waits. The pipe has
- * ended once a writer was met and no more comes; one that was made with its writer has met it. One that nobody
- * finished writing to in time is refused in the sentence that a device gets.
+ * Waits for a writer of a pipe with a name by an opening that the system answers once a writer has opened the
+ * pipe: it tells a pipe whose writer wrote nothing and has gone from one that no writer has come to, which
+ * read alike. The wait is in the system and is never awaited here: `ended` ends it. The opening is held until
+ * then and never read: what a writer wrote and left stays in the pipe for the reader that opens it after.
  */
-async function* throughPipe(file: string, what: string, most: number): AsyncGenerator<Buffer> {
-  const until = Date.now() + most
-  const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK)
+function awaitedWriter(file: string): AwaitedWriter {
+  let came = false
+  const waited = open(file, constants.O_RDONLY).then(
+    (opened) => {
+      came = true
+      return opened
+    },
+    () => undefined,
+  )
+  const ownWriter = (): Promise<void> =>
+    open(file, constants.O_WRONLY | constants.O_NONBLOCK).then(
+      (writer) => writer.close(),
+      () => undefined,
+    )
+  return {
+    came: () => came,
+    ended: async () => {
+      if (!came) await ownWriter()
+      await (await waited)?.close()
+    },
+  }
+}
+
+/** The time that a pipe is read by. A test hands one that it steps itself. */
+export interface PipeClock {
+  now: () => number
+  wait: (thousandths: number) => Promise<unknown>
+}
+
+const CLOCK: PipeClock = { now: Date.now, wait: later }
+
+/**
+ * What a pipe brings within its bound, asked every few thousandths of a second. `ask` hands what came: no bytes
+ * where nothing came and no writer holds the pipe, null where a writer holds it and nothing has come. The pipe
+ * has ended once a writer was met and no more comes: an asking met it, or `met` says so, which is asked at each
+ * asking that brought nothing. A bound of
+ * the whole reading counts from the first asking; a bound of silence counts anew from each byte that came, so
+ * a writer that keeps writing is read to its end.
+ *
+ * @throws what `givenUp` makes, once the bound has passed
+ */
+export async function* whatComes(ask: () => Promise<Buffer | null>, met: () => boolean, bound: PipeBound, givenUp: () => CliError, clock: PipeClock = CLOCK): AsyncGenerator<Buffer> {
+  for (let asked = false, until = clock.now() + bound.most; ; ) {
+    if (clock.now() >= until) throw givenUp()
+    const came = await ask()
+    if (came !== null && came.length > 0) {
+      yield came
+      if (bound.silence) until = clock.now() + bound.most
+    } else if (came !== null && (asked || met())) return
+    else await clock.wait(PIPE_ASKED_EVERY)
+    asked ||= came === null || came.length > 0
+  }
+}
+
+/**
+ * What comes through a pipe with a name within the bound that its reader names. The pipe is opened and asked
+ * without waiting in the system: a read that waits there for a writer cannot be given up, and the command
+ * would not end while it waits. A pipe that was made with its writer has met it, and so has one whose writer
+ * came while it was awaited (`awaitedWriter`: the wait begins before the pipe is opened to read, which lets a
+ * waiting writer in). One that is given up is refused in the sentence that a device gets.
+ */
+async function* throughPipe(file: string, what: string, bound: PipeBound): AsyncGenerator<Buffer> {
+  const writer = awaitedWriter(file)
+  const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK).catch(async (failure: unknown) => {
+    await writer.ended()
+    throw failure
+  })
   try {
-    for (let met = await madeWithItsWriter(pipe); ; ) {
-      if (Date.now() >= until) throw new CliError(`${pathSaid(file)} is a pipe that nobody finished writing to within ${most / 1000} seconds, not ${what}.`, EXIT.notFound)
-      // While a writer holds the pipe and nothing has come, the system says "try again"; with no writer it hands no bytes.
-      const came = await pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
+    // While a writer holds the pipe and nothing has come, the system says "try again"; with no writer it hands no bytes.
+    const ask = (): Promise<Buffer | null> =>
+      pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
         ({ bytesRead, buffer }) => cameOf(buffer, bytesRead),
         (error: NodeJS.ErrnoException) => {
           if (error.code !== 'EAGAIN') throw error
           return null
         },
       )
-      if (came !== null && came.length > 0) yield came
-      else if (came !== null && met) return
-      else await later(PIPE_ASKED_EVERY)
-      met ||= came === null || came.length > 0
-    }
+    const nobody = bound.silence ? 'wrote to for' : 'finished writing to within'
+    const withItsWriter = await madeWithItsWriter(pipe)
+    yield* whatComes(ask, () => withItsWriter || writer.came(), bound, () => new CliError(`${pathSaid(file)} is a pipe that nobody ${nobody} ${bound.most / 1000} seconds, not ${what}.`, EXIT.notFound))
   } finally {
+    // The pipe is still open to read here: the system lets a writer of our own in without waiting.
+    await writer.ended()
     await pipe.close()
   }
 }
@@ -182,8 +266,8 @@ async function* throughPipe(file: string, what: string, most: number): AsyncGene
  * look does not bound the read: a pipe has no size to look at, a file may grow after the look, and of some
  * files the system says no size. So whatever is read comes through the one reader that counts its bytes
  * (`upTo`: as text or as bytes), and no further than the bound. A pipe with a name is read as it is written;
- * where the reader names a time (`Taken.pipeWithin`), for no longer than that. A plain file is opened without
- * waiting and asked again what it is (`openPlain`).
+ * where the reader names a time, within that bound (`pipeBound`). A plain file is opened without waiting and
+ * asked again what it is (`openPlain`).
  */
 async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIterable<Buffer>, most: number) => Promise<Read>): Promise<Read> {
   try {
@@ -193,7 +277,8 @@ async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIter
       if (!found.isFile()) throw notAFile(file, found, taken)
       if (found.size > taken.most) throw tooLarge(pathSaid(file), taken, found.size)
     }
-    const asWritten = (): AsyncIterable<Buffer> => (found.isFIFO() && taken.pipeWithin !== undefined ? throughPipe(file, taken.what, taken.pipeWithin) : createReadStream(file))
+    const bound = pipeBound(taken)
+    const asWritten = (): AsyncIterable<Buffer> => (found.isFIFO() && bound !== undefined ? throughPipe(file, taken.what, bound) : createReadStream(file))
     const plain = found.isFile() ? await openedPlain(file, taken) : undefined
     try {
       // A plain file is read through the file that was opened and asked, never through its name a second time.
@@ -321,13 +406,14 @@ export async function writeOutput(file: string, bytes: Uint8Array, { replace }: 
 
 /**
  * Text given as a file or, with `-`, on standard input (`--from-ops`, `superglass apply`, `view --actions`).
- * `label` is for messages.
- * @throws CliError (exit 3) when neither a plain file nor a pipe is there, (exit 4) when the text is larger than the server takes as one request
+ * `label` is for messages. A pipe with a name is given up where no byte of it came for `PIPE_WITHIN`: one that
+ * is still written to is read to its end. Standard input is not bounded by time.
+ * @throws CliError (exit 3) when neither a plain file nor a pipe is there or the pipe was silent for that long, (exit 4) when the text is larger than the server takes as one request
  */
 export async function readSource(io: Io, source: string): Promise<{ text: string; label: string }> {
   if (source === '-') return { text: await within(io.readStdin(SOURCE.most), 'Standard input', SOURCE), label: 'Standard input' }
   const file = path.resolve(io.cwd, source === '~' || source.startsWith('~/') ? path.join(io.home, source.slice(1)) : source)
-  return { text: await textOf(file, SOURCE), label: pathSaid(file) }
+  return { text: await textOf(file, { ...SOURCE, pipeSilence: io.pipeWithin ?? PIPE_WITHIN }), label: pathSaid(file) }
 }
 
 /** True when two paths are the same folder, whatever links lead there (`/tmp` and `/private/tmp` on macOS). */

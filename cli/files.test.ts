@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,9 +9,9 @@ import { shapesNamed, shapesUnderTheBound } from '../src/api/testing/large'
 import { createDocument } from '../src/model/defaults'
 import { FILE_LIMITS } from '../src/files/limits'
 import { LIMITS, serializeDocument } from '../src/model/validate'
-import { EXIT } from './errors'
-import { bytesOf, cameOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
-import type { Taken } from './files'
+import { CliError, EXIT } from './errors'
+import { bytesOf, cameOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, whatComes, writeDiagramFile } from './files'
+import type { PipeBound, Taken } from './files'
 import type { Io } from './io'
 import { textUpTo } from './io'
 import { run } from './run'
@@ -228,6 +228,99 @@ describe.skipIf(process.platform === 'win32')('a pipe whose reader names a time'
   it('is the time that the page of the command line says for the commands that store a file', async () => {
     const page = await readFile(path.join(import.meta.dirname, '../docs/cli.md'), 'utf8')
     expect(page).toContain(`read a pipe for ${PIPE_WITHIN / 1000} seconds at the most`)
+  })
+})
+
+describe('a pipe whose reader bounds its silence', () => {
+  const SILENCE: PipeBound = { most: PIPE_WITHIN, silence: true }
+  const GIVEN_UP = new CliError('given up', EXIT.notFound)
+
+  /** A clock that the row steps: a wait moves it on and takes no time. */
+  const stepped = () => {
+    let at = 0
+    return {
+      now: () => at,
+      wait: async (thousandths: number) => {
+        at += thousandths
+      },
+    }
+  }
+
+  /** What a pipe hands at each asking while a writer holds it: a letter at each second of `writes`, its end at the second `ends`, or never. */
+  const writer = (clock: { now: () => number }, writes: readonly number[], ends?: number) => {
+    let sent = 0
+    return async (): Promise<Buffer | null> => {
+      const seconds = clock.now() / 1000
+      if (sent < writes.length && seconds >= writes[sent]) {
+        sent += 1
+        return Buffer.from([96 + sent])
+      }
+      return ends !== undefined && seconds >= ends ? Buffer.alloc(0) : null
+    }
+  }
+
+  /** What came of a reading, and what it failed with. */
+  async function read(chunks: AsyncIterable<Buffer>): Promise<{ text: string; failure: unknown }> {
+    const came: Buffer[] = []
+    try {
+      for await (const chunk of chunks) came.push(chunk)
+      return { text: Buffer.concat(came).toString('utf8'), failure: undefined }
+    } catch (failure) {
+      return { text: Buffer.concat(came).toString('utf8'), failure }
+    }
+  }
+
+  const EVERY_TEN_SECONDS = [10, 20, 30, 40, 50, 60, 70]
+
+  it('reads to its end a writer that writes a byte every ten seconds for seventy seconds', async () => {
+    const clock = stepped()
+    expect(await read(whatComes(writer(clock, EVERY_TEN_SECONDS, 70), () => false, SILENCE, () => GIVEN_UP, clock))).toEqual({ text: 'abcdefg', failure: undefined })
+    expect(clock.now()).toBeGreaterThanOrEqual(70_000)
+  })
+
+  it('gives up a writer whose next byte is thirty-one seconds away, thirty seconds after its last byte', async () => {
+    const clock = stepped()
+    expect(await read(whatComes(writer(clock, [20, 51], 51), () => false, SILENCE, () => GIVEN_UP, clock))).toEqual({ text: 'a', failure: GIVEN_UP })
+    expect(clock.now()).toBe(50_000)
+  })
+
+  it('gives up after thirty seconds a pipe that nobody writes to: the wait for the first byte is bound too', async () => {
+    const clock = stepped()
+    expect(await read(whatComes(async () => Buffer.alloc(0), () => false, SILENCE, () => GIVEN_UP, clock))).toEqual({ text: '', failure: GIVEN_UP })
+    expect(clock.now()).toBe(PIPE_WITHIN)
+  })
+
+  it('is not the bound of a reader that names a time for the whole reading: that one gives the same writer up at thirty seconds', async () => {
+    const clock = stepped()
+    expect(await read(whatComes(writer(clock, EVERY_TEN_SECONDS, 70), () => false, { most: PIPE_WITHIN, silence: false }, () => GIVEN_UP, clock))).toEqual({ text: 'ab', failure: GIVEN_UP })
+    expect(clock.now()).toBe(PIPE_WITHIN)
+  })
+
+  it.skipIf(process.platform === 'win32')('is the bound of a list that a command reads from a file, said in one sentence where nobody writes', async () => {
+    const through = pipe('silent')
+    expect(await refusalOf(readSource({ ...io(), pipeWithin: 50 }, through))).toMatchObject({ exit: EXIT.notFound, message: `${through} is a pipe that nobody wrote to for 0.05 seconds, not a file.` })
+  })
+
+  it.skipIf(process.platform === 'win32')('reads an empty list at once from a writer that opened the pipe and closed it with no byte', async () => {
+    const through = pipe('closed-with-no-byte')
+    const writer = spawn('sh', ['-c', ': > "$1"', 'sh', through], { stdio: 'ignore', timeout: 20_000 })
+    const left = new Promise((resolve) => writer.once('exit', resolve))
+    expect(await readSource({ ...io(), pipeWithin: 5_000 }, through)).toMatchObject({ text: '' })
+    expect(await left).toBe(0)
+  })
+
+  it.skipIf(process.platform === 'win32')('ends its wait for a writer with each pipe that it gives up: more pipes than the process has readers of files', async () => {
+    for (let silent = 0; silent < 8; silent++) {
+      expect(await refusalOf(readSource({ ...io(), pipeWithin: 20 }, pipe(`silent-${silent}`)))).toMatchObject({ exit: EXIT.notFound })
+    }
+    const through = pipe('written-after')
+    const [read, writer] = await Promise.all([readSource({ ...io(), pipeWithin: 5_000 }, through), open(through, 'w').then(async (opened) => (await opened.writeFile('[]'), opened.close()))])
+    expect([read.text, writer]).toEqual(['[]', undefined])
+  })
+
+  it('is the time that the page of the command line says for the commands that read a list', async () => {
+    const page = await readFile(path.join(import.meta.dirname, '../docs/cli.md'), 'utf8')
+    expect(page).toContain(`give up a pipe that nobody wrote to for ${PIPE_WITHIN / 1000} seconds`)
   })
 })
 

@@ -96,7 +96,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `extension <list\|show\|contract\|try\|add\|on\|off\|remove\|undo> [<id>\|<kind>\|<file>]` | what is added to the app itself, a view, an icon set or a rule (`extensions.md`): `list` the kinds and what is there; `show <id>` one as it is kept; `contract <kind>` how one is written, with an example; `try <file>` checks it and keeps nothing; `add <file>` offers it to the person; `on`, `off`, `remove` and `undo` (put back) take an id |
 | `serve`, `status`, `mcp`, `skill install`, `skill path` | run the server, check it, run the MCP server, install this skill |
 | `connect-agent [<diagram>] [--prompt] [--kind claude\|kiro\|codex\|agents]` | where the app runs and which diagrams a person has open in it; with `--prompt`, what to run first for one of them (`connect.md`) |
-| `live <diagram> < events` | pass live events on to the tabs that have the diagram open: one JSON value a line on standard input, `{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them; the shapes and the connector they name light up for a moment and nothing is saved |
+| `live <diagram> < events` | pass live events on to the tabs that have the diagram open: one JSON value a line on standard input (or of a file: `--events <file>`), `{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them; the shapes and the connector they name light up for a moment and nothing is saved |
 
 `add-layer`, `add-shape`, `connect`, `layout` take `--in <sub-diagram>` to work inside a shape's own diagram.
 A value that starts with a dash needs `=`: `--label=-x`. Negative coordinates work as they are: `--at -40,-280`.

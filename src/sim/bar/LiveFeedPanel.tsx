@@ -8,9 +8,10 @@ import { saveToWorkspace } from '../../ui/agent/workspace'
 import { connect, useConnect } from '../../ui/connect/store'
 import { Button, Divider, Field, isImeKey, Row, Switch, TextField } from '../../ui/kit'
 import { CopyLine } from '../../ui/kit/CopyLine'
+import { download } from '../../persistence/files'
 import { useCopy } from '../../ui/kit/useCopy'
 import { connectLiveFeed, DEFAULT_FEED_URL, disconnectLiveFeed, emitFlowEvent, stopLiveEvents } from '../liveFeed'
-import { feedCommand, feedExample, feedSummary, socketNote } from './feedText'
+import { EVENT_FILE, EVENT_FILE_SAYS, feedCommand, feedExample, feedSummary, NO_LINE_SAYS, SAVE_EVENT, socketNote } from './feedText'
 import type { FeedExample } from './feedText'
 import { useFeedNow } from './useFeedNow'
 import './liveFeed.css'
@@ -157,8 +158,21 @@ function ThroughApp({ example }: { example: FeedExample }) {
       <p className="livefeed__text">
         <strong>Through this app:</strong> an agent or a script on this computer sends events to {facts.address}. Nothing to connect.
       </p>
-      <CopyLine text={command} shown={shownPath(command, facts.home)} label="Copy this command" />
+      {command.line === undefined ? (
+        <p className="livefeed__text">{NO_LINE_SAYS}</p>
+      ) : (
+        <>
+          <CopyLine text={command.line} shown={shownPath(command.line, facts.home)} label="Copy this command" />
+          {command.said !== undefined && <p className="livefeed__text">{command.said}</p>}
+          {command.fromFile && <p className="livefeed__text">{EVENT_FILE_SAYS}</p>}
+        </>
+      )}
       <Row justify="end">
+        {command.fromFile && (
+          <Button className="livefeed__action" size="sm" onClick={() => download(EVENT_FILE, `${example.json}\n`)}>
+            {SAVE_EVENT}
+          </Button>
+        )}
         <CopyWords text={liveWords(facts, { id, name })} label="Copy what to tell your agent" />
       </Row>
     </>

@@ -6,7 +6,9 @@ import { ServerError } from '../client'
 import type { ArchClient } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
 import type { Command, Context } from '../command'
+import type { Parsed } from '../args'
 import { CliError, EXIT, UsageError } from '../errors'
+import { readSource } from '../files'
 import { commandName } from '../host/installed'
 import { forgivingId, resolveWhere } from '../where'
 import { openItWith } from './view'
@@ -22,7 +24,10 @@ import { openItWith } from './view'
 /** The least time between one message's answer and the next message, so that a file stays under the server's bound. */
 const GAP_MS = 1000 / LIVE_POSTS_A_SECOND
 
-/** The events of standard input, gathered into messages: each holds as many as one message may. */
+/** The mark that some editors of Windows begin a file with: it is no part of the first line. */
+const BYTE_ORDER_MARK = '\ufeff'
+
+/** The events of standard input or of a file, gathered into messages: each holds as many as one message may. */
 function messagesOf(input: string, said: (text: string) => void): { messages: unknown[][]; broken: number } {
   const messages: unknown[][] = []
   let events: unknown[] = []
@@ -33,7 +38,8 @@ function messagesOf(input: string, said: (text: string) => void): { messages: un
     events = []
     length = 0
   }
-  input.split(/\r?\n/).forEach((line, index) => {
+  const lines = input.startsWith(BYTE_ORDER_MARK) ? input.slice(BYTE_ORDER_MARK.length) : input
+  lines.split(/\r?\n/).forEach((line, index) => {
     if (line.trim() === '') return
     const read = parseFeedMessage(line)
     if (read === null) {
@@ -57,6 +63,23 @@ function messagesOf(input: string, said: (text: string) => void): { messages: un
   })
   close()
   return { messages, broken }
+}
+
+/** An event handed on by `printf`, which reads no backslash of it as the `echo` of some shells does: what the help and a refusal teach. */
+const PIPED_EVENT = `printf '%s\\n' '{"from":"Planner","to":"Orders"}'`
+
+/**
+ * The file that `--events` names; undefined where the option was not given.
+ * @throws UsageError where it is given more than once, or with no path after it
+ */
+function eventsFile(args: Parsed): string | undefined {
+  const given = args.values.events
+  if (given === undefined) return undefined
+  const files = Array.isArray(given) ? given : [given]
+  if (files.length > 1) throw new UsageError(`--events was given ${files.length} times: name one file, and run the command again for the next.`, 'live')
+  const [file] = files
+  if (typeof file !== 'string' || file === '') throw new UsageError('--events needs the path of a file after it: a file with one JSON event a line.', 'live')
+  return file
 }
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -97,7 +120,7 @@ async function sendAll(client: ArchClient, id: ReturnType<typeof forgivingId>, m
   return sent
 }
 
-async function run(ctx: Context, diagram: string): ReturnType<Command['run']> {
+async function run(ctx: Context, diagram: string, file: string | undefined): ReturnType<Command['run']> {
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind !== 'server') {
     throw new CliError(
@@ -112,9 +135,11 @@ async function run(ctx: Context, diagram: string): ReturnType<Command['run']> {
     // With --json the result holds them; otherwise each is said as it happens.
     if (!ctx.json) ctx.io.err(text)
   }
-  const { messages, broken } = messagesOf(await ctx.io.readStdin(), said)
+  const source = file === undefined ? undefined : await readSource(ctx.io, file)
+  const { messages, broken } = messagesOf(source?.text ?? (await ctx.io.readStdin()), said)
   if (messages.length === 0) {
-    throw new UsageError(`No event came on standard input. Pipe one JSON event a line, such as: echo '{"from":"Planner","to":"Orders"}' | ${commandName()} live <diagram>`, 'live')
+    if (source !== undefined) throw new UsageError(`${source.label} holds no event. Write one JSON event a line, such as: {"from":"Planner","to":"Orders"}`, 'live')
+    throw new UsageError(`No event came on standard input. Pipe one JSON event a line, such as: ${PIPED_EVENT} | ${commandName()} live <diagram>`, 'live')
   }
   const id = forgivingId(diagram)
   const sent = await sendAll(client, id, messages, said)
@@ -157,6 +182,9 @@ Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
+  --events <file>        read the events from this file, not from standard input: one JSON value a
+                         line. For a terminal that takes no "<", and for one that does not hand
+                         the quotes of an event on as they are written.
 ${GLOBAL_HELP}
                          (with --json: { id, events, tabs, dropped, warnings })
 
@@ -164,9 +192,10 @@ Exit status: 0 when a tab got events, 5 when none did: nobody has the diagram op
 the server refused every message.
 
 Examples
-  echo '{"from":"Planner","to":"Orders"}' | ${NAME.command} live checkout
-  ${NAME.command} live checkout < events.jsonl`,
-  options: {},
+  ${PIPED_EVENT} | ${NAME.command} live checkout
+  ${NAME.command} live checkout < events.jsonl
+  ${NAME.command} live checkout --events events.jsonl`,
+  options: { events: { type: 'string', multiple: true } },
   positionals: [1, 1],
-  run: (ctx, args) => run(ctx, args.positionals[0]),
+  run: (ctx, args) => run(ctx, args.positionals[0], eventsFile(args)),
 }

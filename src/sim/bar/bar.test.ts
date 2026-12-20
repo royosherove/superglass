@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { LINE_PLACE } from '../../api/connect'
+import { quoted } from '../../api/lineWord'
 import type { LiveFeedStatus } from '../liveFeed'
 import { docOf } from '../testkit'
-import { feedCommand, feedExample, feedSummary, LIVE_ARRIVING_MS, liveMark, liveNow, socketNote } from './feedText'
+import { EVENT_FILE, feedCommand, feedExample, feedSummary, LIVE_ARRIVING_MS, liveMark, liveNow, socketNote } from './feedText'
 import { flowReadout, formatRate, formatSpeed } from './readout'
 
 const stats = (patch: Partial<Parameters<typeof flowReadout>[1]> = {}) => ({
@@ -202,26 +204,71 @@ describe('socketNote: what a WebSocket of a person\'s own says of itself', () =>
 
 describe('feedCommand', () => {
   const facts = { address: 'http://127.0.0.1:4317', command: { script: '/opt/superglass/cli/bin.js', built: true } }
+  const mark = (point: number): string => String.fromCodePoint(point)
+  const QUOTE = mark(0x22)
+  const SINGLE = mark(0x27)
+  const BACKSLASH = mark(0x5c)
+  const AMPERSAND = mark(0x26)
+  /** How the line hands its event on: by printf, which reads no backslash of the word that it prints. */
+  const PRINTS = `printf '%s${BACKSLASH}n' `
+  const AFTER = ' | node "/opt/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317'
+  /** A mark of a name as the line writes it: its escape of JSON, whose backslash stands outside the single quotes by the rule of a copied line. */
+  const escaped = (point: number): string => `'${BACKSLASH}${BACKSLASH}'u${point.toString(16).padStart(4, '0')}`
+  const onWindows = { ...facts, command: { script: ['C:', 'tools', 'superglass', 'cli', 'bin.js'].join(BACKSLASH), built: true } }
+  const eventOf = (label: string, id = 'a') => feedExample(docOf([{ id, label }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: id, target: 'b' }]))
 
   it('pipes the example into this installation\'s own command, for the open diagram and the server behind the page', () => {
-    const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
-    expect(feedCommand(example, facts, 'ticket-line')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server http://127.0.0.1:4317`)
+    expect(feedCommand(eventOf('Planner'), facts, 'ticket-line')).toEqual({ line: `${PRINTS}'{ "from": "Planner", "to": "Orders" }'${AFTER}`, places: [], fromFile: false })
   })
 
-  it('keeps a name with a quote in it one argument of the shell, and an id that is no plain word too', () => {
-    const example = feedExample(docOf([{ id: 'a', label: "Bob's desk" }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
-    expect(feedCommand(example, facts, 'my file')).toBe(`echo '{ "from": "Bob'\\''s desk", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live 'my file' --server http://127.0.0.1:4317`)
+  it('keeps an id that is no plain word one argument of the shell', () => {
+    expect(feedCommand(eventOf('Planner'), facts, 'my file').line).toBe(`${PRINTS}'{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live 'my file' --server http://127.0.0.1:4317`)
   })
 
   it('shows the place of the id where the id begins with a hyphen', () => {
-    const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
-    expect(feedCommand(example, facts, '-rf')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live THE-ID-OF-THE-DIAGRAM --server http://127.0.0.1:4317`)
+    expect(feedCommand(eventOf('Planner'), facts, '-rf').line).toBe(`${PRINTS}'{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live THE-ID-OF-THE-DIAGRAM --server http://127.0.0.1:4317`)
   })
 
   it('lays the address of the server into the line as one word for a shell, whatever marks it holds', () => {
-    const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
     const marked = { ...facts, address: 'http://127.0.0.1:4317; touch RAN' }
-    expect(feedCommand(example, marked, 'ticket-line')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server 'http://127.0.0.1:4317; touch RAN'`)
+    expect(feedCommand(eventOf('Planner'), marked, 'ticket-line').line).toBe(`${PRINTS}'{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server 'http://127.0.0.1:4317; touch RAN'`)
+  })
+
+  it('writes both quotes, the backslash and every mark beyond plain ASCII of a name as an escape of JSON', () => {
+    const label = `Bob${SINGLE}s ${QUOTE}Caf${mark(0xe9)}${QUOTE} ${BACKSLASH}x`
+    const event = `'{ "from": "Bob${escaped(0x27)}s ${escaped(0x22)}Caf${escaped(0xe9)}${escaped(0x22)} ${escaped(0x5c)}x", "to": "Orders" }'`
+    expect(feedCommand(eventOf(label), facts, 'ticket-line')).toEqual({ line: `${PRINTS}${event}${AFTER}`, places: [], fromFile: false })
+  })
+
+  it('lays the event for a name with marks that nobody sees too: the line holds plain ASCII alone, on one line', () => {
+    const unseen = `Orders${mark(0x202e)}x${mark(0x200b)}${mark(0x1f600)}${mark(0xd800)}${mark(0x0a)}${mark(0x1b)}y`
+    const { line, places } = feedCommand(eventOf(unseen), facts, 'ticket-line')
+    expect(line).toBe(`${PRINTS}'{ "from": "Orders${escaped(0x202e)}x${escaped(0x200b)}${escaped(0xd83d)}${escaped(0xde00)}${escaped(0xd800)} ${escaped(0x1b)}y", "to": "Orders" }'${AFTER}`)
+    expect(line).toMatch(/^[ -~]+$/)
+    expect(places).toEqual([])
+  })
+
+  it('names the two shapes by their ids where their names are too long for a line: an id is 80 marks at the most', () => {
+    expect(feedCommand(eventOf('L'.repeat(5000)), facts, 'ticket-line').line).toBe(`${PRINTS}'{ "from": "a", "to": "b" }'${AFTER}`)
+    const longest = `i${'-'.repeat(79)}`
+    expect(feedCommand(eventOf(mark(0x5d0).repeat(10_000), longest), facts, 'ticket-line').line).toBe(`${PRINTS}'{ "from": "${longest}", "to": "b" }'${AFTER}`)
+    // Where the bound falls is held by feedLineLength.test.ts: the whole line, in bytes.
+    expect(feedCommand(eventOf('L'.repeat(800)), facts, 'ticket-line').line).toContain('LLLL')
+    expect(feedCommand(eventOf('L'.repeat(1000)), facts, 'ticket-line').line).toBe(`${PRINTS}'{ "from": "a", "to": "b" }'${AFTER}`)
+  })
+
+  it('names no place for a name that is spelled as one: the places are those that the line was laid with', () => {
+    for (const place of Object.values(LINE_PLACE)) expect(feedCommand(eventOf(place.word), facts, 'ticket-line').places, place.word).toEqual([])
+    expect(feedCommand(eventOf(LINE_PLACE.address.word), { ...onWindows, address: 'http://[::1]:4317' }, 'ticket-line').places).toEqual(['address'])
+    expect(feedCommand(eventOf(LINE_PLACE.address.word), { ...facts, command: { script: 'cli/bin.js', built: true } }, 'ticket-line').places).toEqual(['script'])
+  })
+
+  it('reads the event from a file on Windows: the line holds no word of the drawing, and the name of the file is a bare word by the rule', () => {
+    const laid = { line: `node ${JSON.stringify(onWindows.command.script)} live ticket-line --server http://127.0.0.1:4317 --events ${EVENT_FILE}`, places: [], fromFile: true }
+    expect(feedCommand(eventOf('Planner'), onWindows, 'ticket-line')).toEqual(laid)
+    expect(feedCommand(eventOf(`Orders${QUOTE} ${AMPERSAND} calc ${AMPERSAND} ${QUOTE}x`), onWindows, 'ticket-line')).toEqual(laid)
+    expect(quoted(EVENT_FILE, true, 'NO-FILE')).toBe(EVENT_FILE)
+    expect(EVENT_FILE).toBe('live-event.json')
   })
 })
 
