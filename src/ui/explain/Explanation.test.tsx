@@ -9,12 +9,12 @@ import { blocksOfMarks } from '../../model/explanationMarks'
 import type { ExplanationBlock } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { HUGE_PHOTO, photoAddress } from '../../art/testing/madePhotos'
-import { PNG } from '../../model/testing/pictures'
+import { JPEG_ONE_PIXEL, PNG } from '../../model/testing/pictures'
 import { random } from '../../persistence/testing/documents'
 import type { Random } from '../../persistence/testing/documents'
 import { Explanation } from './Explanation'
 import { largeOf, useShownLarge } from './shownLarge'
-import { PICTURE_TOO_LARGE, PICTURE_UNSIZED } from './words'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED } from './words'
 
 /** EVERYTHING the one renderer may ever put on the page: an element, and the attributes it may carry. */
 const MAY: Record<string, readonly string[]> = {
@@ -284,5 +284,25 @@ describe('whatever it is handed', () => {
       const typed = Array.from({ length: r.int(6) }, () => String(r.pick(SCALARS))).join(r.pick(['', ' ', '\n', '\n\n', '**', '`', '](']))
       page(blocksOfMarks(typed).blocks, true)
     }
+  })
+})
+
+describe('what a picture says to whoever cannot see it', () => {
+  const picture = (alt: string, src = PNG): ExplanationBlock => ({ block: 'picture', alt, src })
+  const says = (markup: string): string[] => [...markup.matchAll(/ alt="([^"]*)"/g)].map((found) => found[1])
+  const BLOCKS: ExplanationBlock[] = [{ block: 'text', runs: [{ text: 'One' }] }, picture(''), picture('The gate'), picture('', JPEG_ONE_PIXEL)]
+
+  it('is what it shows where its line has words for it, and that it is a picture with its number from the top where it has none', () => {
+    expect(says(renderToStaticMarkup(<Explanation blocks={BLOCKS} live={false} />))).toEqual(['Picture 1', 'The gate', 'Picture 3'])
+    expect(says(renderToStaticMarkup(<Explanation blocks={BLOCKS} live />))).toEqual(['Picture 1', 'The gate', 'Picture 3'])
+  })
+
+  it('counts on from the pictures before it where the blocks are a part of a note', () => {
+    expect(says(renderToStaticMarkup(<Explanation blocks={BLOCKS} live={false} as={AS_NOTE} picturesBefore={2} />))).toEqual(['Picture 3', 'The gate', 'Picture 5'])
+  })
+
+  it('in the place of a picture that is gone is what it showed and that it is missing, as words of the page', () => {
+    const markup = renderToStaticMarkup(<Explanation blocks={[{ block: 'picture', alt: 'The gate' }, { block: 'picture', alt: '' }]} live={false} />)
+    expect(markup).toBe(`<div class="explain"><p class="explain__missing" dir="auto"><strong>The gate</strong><span>${PICTURE_MISSING}</span></p><p class="explain__missing" dir="auto"><span>${PICTURE_MISSING}</span></p></div>`)
   })
 })

@@ -3,6 +3,10 @@ import { act, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { blocksOfMarks } from '../../../model/explanationMarks'
+import type { PicturesInHand } from '../../../model/explanationMarks'
+import { AS_NOTE } from '../../../model/explanationRead'
+import { JPEG_ONE_PIXEL, PNG } from '../../../model/testing/pictures'
 import { TEXT_CUT } from '../noteDocBound'
 import { EMPTY_ALREADY, NOTHING_SELECTED } from './noteDocSteps'
 import { blocksOfNote, HEBREW, sign } from './noteDocStepsTexts'
@@ -24,13 +28,13 @@ const FRAGMENT = `${LT}img src="https://pictures.example/a.png" onerror="alert(1
 let host: HTMLElement
 let root: Root
 /** What holds the note as the dialog does: the Markdown, written out beside the look so that a row reads it. */
-function Note({ began }: { began: string }) {
+function Note({ began, pictures }: { began: string; pictures?: PicturesInHand }) {
   const [text, setText] = useState(began)
-  const blocks = useMemo(() => blocksOfNote(text), [text])
+  const blocks = useMemo(() => (pictures ? blocksOfMarks(text, pictures, AS_NOTE).blocks : blocksOfNote(text)), [text, pictures])
   const steps = useRef(noSteps())
   return (
     <>
-      <NoteLooksSurface text={text} blocks={blocks} onType={setText} label="The note as it looks" steps={steps} />
+      <NoteLooksSurface text={text} blocks={blocks} pictures={pictures} onType={setText} label="The note as it looks" steps={steps} />
       <output>{text}</output>
     </>
   )
@@ -40,7 +44,7 @@ function Note({ began }: { began: string }) {
 const markdown = () => document.querySelector('output')!.textContent
 const surface = () => document.querySelector<HTMLElement>('[data-testid="note-looks"]')!
 const said = () => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent ?? '')
-const shows = (began: string) => act(() => root.render(<Note began={began} />))
+const shows = (began: string, pictures?: PicturesInHand) => act(() => root.render(<Note began={began} pictures={pictures} />))
 const selection = () => window.getSelection()!
 
 /** The caret of the page at a place of a line, or a range from there to a second place. */
@@ -404,5 +408,205 @@ describe('where the caret of the page stands among the lines', () => {
     stray.append('hidden')
     surface().querySelector('li')!.append(stray)
     expect(wordsRead(surface())[1]).toBe('open ones')
+  })
+})
+
+describe('the places beside a picture in the look of a note', () => {
+  const shown = (place: number) => `![shown](picture ${place})`
+  const TWO = `One\n\n${shown(1)}\n\n${shown(2)}`
+  const drawn = () => [...surface().querySelectorAll('img')].map((img) => img.getAttribute('src'))
+
+  it('are the points before and after it in what holds it: the page says them as places of its line, and the caret is put there', () => {
+    shows(TWO, [PNG, JPEG_ONE_PIXEL])
+    const [first] = surface().querySelectorAll('img')
+    const holds = first.parentElement!
+    const at = [...holds.childNodes].indexOf(first)
+    expect(wordsRead(surface())).toEqual(['One', null, null])
+    expect(standOf(surface(), holds, at)).toEqual({ line: 1, offset: 0 })
+    // Between two pictures the one point is after the first.
+    expect(standOf(surface(), holds, at + 1)).toEqual({ line: 1, offset: 1 })
+    expect(standOf(surface(), holds, at + 2)).toEqual({ line: 2, offset: 1 })
+    expect(standOf(surface(), surface(), surface().childNodes.length)).toEqual({ line: 2, offset: 1 })
+    expect(pointOf(surface(), { line: 1, offset: 0 })).toEqual([holds, at])
+    expect(pointOf(surface(), { line: 2, offset: 1 })).toEqual([holds, at + 2])
+    expect(first.isContentEditable).toBe(surface().isContentEditable)
+    expect(first.hasAttribute('contenteditable')).toBe(false)
+  })
+
+  it('are beside a picture that says its number in the note where its line has no words for what it shows, also under a line with no words yet', () => {
+    shows(`![](picture 1)\n\nOne\n\n![](picture 2)\n\n${shown(3)}`, [PNG, JPEG_ONE_PIXEL, PNG])
+    const says = () => [...surface().querySelectorAll('img')].map((img) => img.getAttribute('alt'))
+    expect(says()).toEqual(['Picture 1', 'Picture 2', 'shown'])
+    select(1, 3)
+    about('insertParagraph')
+    expect(surface().querySelectorAll('.explain')).toHaveLength(3)
+    expect(says()).toEqual(['Picture 1', 'Picture 2', 'shown'])
+  })
+
+  it('take typing: a letter after the last picture opens a line of words under it, one before the first a line above it', () => {
+    shows(`${shown(1)}\n\nOne\n\n${shown(2)}`, [PNG, JPEG_ONE_PIXEL])
+    select(2, 1)
+    expect(about('insertText', 'x')).toBe(true)
+    expect(markdown()).toBe(`${shown(1)}\n\nOne\n\n${shown(2)}\n\nx`)
+    select(0, 0)
+    about('insertText', 'y')
+    expect(markdown()).toBe(`y\n\n${shown(1)}\n\nOne\n\n${shown(2)}\n\nx`)
+    expect(said()).toEqual([])
+  })
+
+  it.each([
+    ['after the last picture: a line under it', 1, (words: string) => `One\n\n${shown(1)}\n\n${words}`],
+    ['before the picture: a line above it', 0, (words: string) => `One\n\n${words}\n\n${shown(1)}`],
+  ])('take what an input method composed %s, as typed words are, and one step back takes them away', async (_where, offset, reads) => {
+    shows(`One\n\n${shown(1)}`, [PNG])
+    select(1, offset)
+    act(() => void surface().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })))
+    // The input method writes its letters into the page itself, beside the picture, where no line of words stands.
+    surface().querySelector('img')!.after(HEBREW)
+    await composed(HEBREW)
+    expect(markdown()).toBe(reads(HEBREW))
+    expect(wordsRead(surface())).toContain(HEBREW)
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(`One\n\n${shown(1)}`)
+  })
+
+  it('keep the words of two input methods that end in one turn beside a picture: each is typed there as a step of its own, the second where the first left the caret', async () => {
+    const NOTE = `One\n\n${shown(1)}`
+    const [FIRST, SECOND] = [HEBREW, 'next']
+    const sends = (type: 'compositionstart' | 'compositionend', data = '') => act(() => void surface().dispatchEvent(new CompositionEvent(type, { bubbles: true, data })))
+    shows(NOTE, [PNG])
+    select(1, 1)
+    sends('compositionstart')
+    sends('compositionend', FIRST)
+    sends('compositionstart')
+    await composed(SECOND)
+    expect(markdown()).toBe(`${NOTE}\n\n${FIRST}${SECOND}`)
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(`${NOTE}\n\n${FIRST}`)
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(NOTE)
+  })
+
+  it('keep the words of an input method that ends after one that ended with none, beside a picture', async () => {
+    const NOTE = `One\n\n${shown(1)}`
+    shows(NOTE, [PNG])
+    select(1, 1)
+    act(() => void surface().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })))
+    act(() => void surface().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' })))
+    await composed(HEBREW)
+    expect(markdown()).toBe(`${NOTE}\n\n${HEBREW}`)
+  })
+
+  it.each([
+    ['from the words above it to those under it', 0, 2],
+    ['from the words under it back to those above it', 2, 0],
+  ])('lay the words that an input method ends with over a selection that holds a picture, %s, as a typed letter is laid there: one step back brings the words and the picture back', async (_which, line, toLine) => {
+    const NOTE = `One\n\n${shown(1)}\n\nTwo`
+    shows(NOTE, [PNG])
+    select(line, 1, toLine, 1)
+    about('insertText', HEBREW)
+    const typed = markdown()
+    expect([typed.includes(HEBREW), typed.includes('picture')]).toEqual([true, false])
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(NOTE)
+
+    select(line, 1, toLine, 1)
+    act(() => void surface().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })))
+    await composed(HEBREW)
+    expect(markdown()).toBe(typed)
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(NOTE)
+  })
+
+  it.each([
+    ['Backspace before the second', 2, 0, 'deleteContentBackward'],
+    ['the chord that takes a word back, before the second', 2, 0, 'deleteWordBackward'],
+    ['Delete after the first', 1, 1, 'deleteContentForward'],
+  ])('with a line with no words yet between two pictures, %s closes that line and takes no picture', (_key, line, side, inputType) => {
+    const BOTH = `One\n\n${shown(1)}\n\n${shown(2)}`
+    const open = () => surface().querySelector('[data-note-looks-open]')
+    shows(`One\n\n${shown(1)}\n\nc\n\n${shown(2)}`, [PNG, JPEG_ONE_PIXEL])
+    select(2, 1)
+    about('deleteContentBackward')
+    expect([markdown(), open() !== null]).toEqual([BOTH, true])
+    select(line, side)
+    about(inputType)
+    expect([markdown(), open()]).toEqual([BOTH, null])
+  })
+
+  it.each([
+    ['Backspace at the start of its words', 0, 'deleteContentBackward'],
+    ['Delete after its first letters', 3, 'deleteContentForward'],
+    ['the chord that takes a word back, after its first letters', 3, 'deleteWordBackward'],
+  ])('with the caret among the words of the plate of a picture that is gone, %s takes that plate and no picture beside it', (_key, offset, inputType) => {
+    shows(`${shown(1)}\n\n![was a chart](picture 2)\n\n${shown(3)}`, [PNG, undefined, JPEG_ONE_PIXEL])
+    const words = surface().querySelector('.explain__missing strong')!.firstChild!
+    act(() => selection().collapse(words, offset))
+    about(inputType)
+    expect(markdown()).toBe(`${shown(1)}\n\n${shown(3)}`)
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(`${shown(1)}\n\n![was a chart](picture 2)\n\n${shown(3)}`)
+  })
+
+  it('take the picture away by Backspace right after it and by Delete right before it, each as one step that is taken back whole', () => {
+    shows(TWO, [PNG, JPEG_ONE_PIXEL])
+    select(2, 1)
+    about('deleteContentBackward')
+    expect(markdown()).toBe(`One\n\n${shown(1)}`)
+    expect(drawn()).toEqual([PNG])
+    key({ key: 'z', ctrlKey: true })
+    expect(markdown()).toBe(TWO)
+    expect(drawn()).toEqual([PNG, JPEG_ONE_PIXEL])
+    select(1, 0)
+    about('deleteContentForward')
+    expect(markdown()).toBe(`One\n\n${shown(2)}`)
+    expect(drawn()).toEqual([JPEG_ONE_PIXEL])
+    key({ key: 'z', metaKey: true })
+    expect(markdown()).toBe(TWO)
+    expect(said()).toEqual([])
+  })
+
+  it('are where Backspace in the line under a picture puts the caret first: the picture goes only by the second press', () => {
+    shows(`${shown(1)}\n\nOne`, [PNG])
+    select(1, 0)
+    about('deleteContentBackward')
+    expect(drawn()).toEqual([PNG])
+    expect(standOf(surface(), selection().focusNode!, selection().focusOffset)).toEqual({ line: 0, offset: 1 })
+    about('deleteContentBackward')
+    expect(markdown()).toBe('One')
+    expect(drawn()).toEqual([])
+  })
+
+  it('are where Home and End put the caret from the other side of the picture, and on a Mac the arrows with the command key', () => {
+    shows(`One\n\n${shown(1)}`, [PNG])
+    const stands = () => standOf(surface(), selection().focusNode!, selection().focusOffset)
+    select(1, 1)
+    key({ key: 'Home' })
+    expect(stands()).toEqual({ line: 1, offset: 0 })
+    key({ key: 'End' })
+    expect(stands()).toEqual({ line: 1, offset: 1 })
+    key({ key: 'ArrowLeft', metaKey: true })
+    expect(stands()).toEqual({ line: 1, offset: 0 })
+    key({ key: 'ArrowRight', metaKey: true })
+    expect(stands()).toEqual({ line: 1, offset: 1 })
+    // With Shift the selection is the browser's to stretch, and in words the line is the page's own.
+    const stretched = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home', shiftKey: true })
+    act(() => void surface().dispatchEvent(stretched))
+    select(0, 2)
+    const inWords = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home' })
+    act(() => void surface().dispatchEvent(inWords))
+    expect([stretched.defaultPrevented, inWords.defaultPrevented]).toEqual([false, false])
+  })
+
+  it('are the ends of a selection: the pictures between them go with the words in one step', () => {
+    shows(`One\n\n${shown(1)}\n\n${shown(2)}\n\nTwo`, [PNG, JPEG_ONE_PIXEL])
+    select(0, 1, 3, 2)
+    about('deleteContentBackward')
+    expect(markdown()).toBe('Oo')
+    key({ key: 'z', ctrlKey: true })
+    expect(drawn()).toEqual([PNG, JPEG_ONE_PIXEL])
+    select(1, 0, 2, 1)
+    about('insertText', 'Both gone')
+    expect(markdown()).toBe('One\n\nBoth gone\n\nTwo')
   })
 })

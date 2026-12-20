@@ -176,12 +176,14 @@ export { ADD_PICTURE }
 export const PICTURE_SHOWS = 'what it shows'
 /** Under the field once the dialog has a picture in hand. */
 export const PICTURE_HELP = 'A picture is a line of its own. Type what it shows between the square brackets; move the line to move the picture.'
-/** Under the field, where a file that was chosen or pasted did not come in. */
-export const PICTURE_TROUBLE = {
-  unreadable: 'That file could not be read as a picture, so nothing was added. A PNG or a JPEG always works.',
-  'too large': 'That picture is too large for an explanation, so nothing was added. Save it as a JPEG, or make it smaller.',
-  'too heavy': 'That picture is too large for an explanation (over 120 million pixels), so nothing was added. Crop it, or save it smaller.',
-} as const
+/** Under the field, where a file that was chosen or pasted did not come in: `into` is what it was meant for, "an explanation". */
+export const pictureTroubles = (into: string) =>
+  ({
+    unreadable: 'That file could not be read as a picture, so nothing was added. A PNG or a JPEG always works.',
+    'too large': `That picture is too large for ${into}, so nothing was added. Save it as a JPEG, or make it smaller.`,
+    'too heavy': `That picture is too large for ${into} (over 120 million pixels), so nothing was added. Crop it, or save it smaller.`,
+  }) as const
+export const PICTURE_TROUBLE = pictureTroubles('an explanation')
 /** A picture that can be pressed: what the press does, and what the picture shows. */
 export const SHOW_LARGER = 'Show larger'
 export const showLarger = (alt: string): string => (alt === '' ? SHOW_LARGER : `${SHOW_LARGER}: ${alt}`)
@@ -200,6 +202,8 @@ export const picturesNotInFile = (count: number): string =>
   `${count === 1 ? '1 picture is' : `${count} pictures are`} not drawn in this file: export the diagram as SVG or PDF to get every picture.`
 /** The large viewer over the stage: its heading where a picture does not say what it shows, and its one button. */
 export const PICTURE = 'Picture'
+/** What a picture says to whoever cannot see it where its line has no words for what it shows: that it is a picture, and which one from the top. */
+export const pictureNumbered = (number: number): string => `${PICTURE} ${number}`
 export const CLOSE = 'Close'
 /** Beside "Close" where the explanation has more pictures than one, and after the heading: which one is shown. */
 export const PREVIOUS_PICTURE = 'Previous picture'

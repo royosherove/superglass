@@ -431,15 +431,17 @@ function marksOfRuns(runs: readonly ExplanationRun[]): string {
 
 /**
  * An explanation as the marks a person would type for it: what `blocksOfMarks` reads back, with the pictures of
- * these blocks in hand (`picturesOfBlocks`).
+ * these blocks in hand (`picturesOfBlocks`). With `hand`, a hand that holds every picture of these blocks and
+ * numbers them by their place, each picture is written by the first place that holds it: what `blocksOfMarks`
+ * reads back with that hand.
  */
-export function marksOfBlocks(blocks: readonly ExplanationBlock[]): string {
+export function marksOfBlocks(blocks: readonly ExplanationBlock[], hand?: PicturesInHand): string {
   let pictures = 0
   return blocks
     .map((block) => {
       if (block.block === 'heading') return `${hashesOf(block.level)} ${marksOfRuns(block.runs)}`
       if (block.block === 'text') return marksOfRuns(block.runs)
-      if (block.block === 'picture') return pictureMark(block.alt, ++pictures)
+      if (block.block === 'picture') return pictureMark(block.alt, hand ? hand.indexOf(block.src) + 1 : ++pictures)
       return block.items.map((runs, n) => `${block.ordered ? `${n + 1}.` : '-'} ${marksOfRuns(runs)}`).join('\n')
     })
     .join('\n\n')

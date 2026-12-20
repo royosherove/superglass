@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { LISTS_12, PARAGRAPHS_150, THREE_WORDS, listsByTurns } from '../src/ui/noteDoc/asLooks/noteLooksLongTexts.ts'
+import { HANDS_KEPT } from '../src/ui/noteDoc/noteDocHandSteps.ts'
 import { FIELD, LOOKS_FIELD, MODE, MODES, TEXT_WAS_LONGER, TITLE } from '../src/ui/noteDoc/noteDocWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -10,6 +11,9 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
  * is the field with the look beside it, "As it looks" the look alone, typed into. Words, Enter, Backspace and
  * the chords of Strong and Emphasis go into the look, and one Markdown stands under both. Nothing but plain text
  * is taken in: a paste and a drop of a fragment of a web page leave no element in the look and ask no host.
+ * A pasted picture is drawn in the look by the app, from the picture that it drew again itself. A picture is a
+ * place of the look: the caret stands before it and after it by a click and by the keys, words typed there are a
+ * line beside it, and Backspace after it or Delete before it takes it away.
  * By real keys, a real pointer, the real clipboard and a real drag of the browser, at 1280 x 720.
  */
 
@@ -35,8 +39,12 @@ const KNOWN = ['BR', 'CODE', 'DIV', 'EM', 'LI', 'OL', 'P', 'SPAN', 'STRONG', 'UL
 
 const labelOf = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.nodes.note as { label: string }).label)
 
-/** A new drawing with one sticky note, its dialog open by a double click; every request to another host is counted and refused. */
-async function noteOpen(page: Page, query?: string, began = BEGAN): Promise<{ dialog: Locator; errors: string[]; asked: string[] }> {
+/**
+ * A new drawing with one sticky note, its dialog open by a double click; every request to another host is counted
+ * and refused. `pictures`: so many pictures of the page's own drawing, each of one colour, are the note's, and
+ * the note is read as Markdown.
+ */
+async function noteOpen(page: Page, query?: string, began = BEGAN, pictures = 0): Promise<{ dialog: Locator; errors: string[]; asked: string[] }> {
   const asked: string[] = []
   await page.route(
     (url) => url.hostname !== '127.0.0.1',
@@ -46,14 +54,33 @@ async function noteOpen(page: Page, query?: string, began = BEGAN): Promise<{ di
     },
   )
   const errors = await openApp(page, query)
-  await page.evaluate((label) => {
-    const store = () => window.__app.useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
-    store().newDocument('A note to type into')
-    const layerId = store().doc.layers[0].id
-    store().addNode({ id: 'note', layerId, kind: 'note', label, x: 0, z: 0 })
-    store().addNode({ id: 'beside', layerId, kind: 'box', label: 'Night desk', x: 320, z: 0 })
-    window.__app.runCommand('view.fit')
-  }, began)
+  await page.evaluate(
+    ([label, count]) => {
+      const store = () =>
+        window.__app.useDoc.getState() as unknown as {
+          doc: { layers: { id: string }[] }
+          newDocument(name: string): void
+          addNode(node: unknown): string
+          apply(change: (draft: { nodes: Record<string, object> }) => void): void
+        }
+      store().newDocument('A note to type into')
+      const layerId = store().doc.layers[0].id
+      const drawn = ['#2f9e44', '#1971c2', '#e8590c'].slice(0, count).map((colour) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 240
+        canvas.height = 120
+        const pen = canvas.getContext('2d')!
+        pen.fillStyle = colour
+        pen.fillRect(0, 0, 240, 120)
+        return canvas.toDataURL('image/png')
+      })
+      store().addNode({ id: 'note', layerId, kind: 'note', label, x: 0, z: 0 })
+      if (drawn.length > 0) store().apply((draft) => void Object.assign(draft.nodes.note, { labelAs: 'markdown', pictures: drawn }))
+      store().addNode({ id: 'beside', layerId, kind: 'box', label: 'Night desk', x: 320, z: 0 })
+      window.__app.runCommand('view.fit')
+    },
+    [began, pictures] as const,
+  )
   await viewAtRest(page)
   const at = await shapeOnPage(page, 'note')
   await page.mouse.dblclick(at.x, at.y)
@@ -201,6 +228,17 @@ test('a pasted mark of a picture stays in the look as its letters, and the note 
   const tick = sign(0x60)
   expect(await markdownOf(dialog)).toBe(`${BEGAN}\n\nSee ${tick}${MARK}${tick} here\n\n${tick}${MARK}${tick}\n\nand on typed`)
   await expect(dialog.getByRole('textbox', { name: LOOKS_FIELD })).toBeVisible()
+
+  // After a text that ends in a mark the caret stands outside its code: the words typed next are words.
+  await look.click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Enter')
+  await page.evaluate((text) => navigator.clipboard.writeText(text), MARK)
+  await page.keyboard.press('ControlOrMeta+V')
+  await page.keyboard.type(' is how it is written')
+  await expect(look.locator('code')).toHaveText([MARK, MARK, MARK])
+  await expect(look.locator('p').last()).toHaveText(`${MARK} is how it is written`)
+  expect((await markdownOf(dialog)).endsWith(`\n\n${tick}${MARK}${tick} is how it is written`)).toBe(true)
   expect(asked).toEqual([])
   expect(errors).toEqual([])
 })
@@ -446,5 +484,334 @@ test('the switch stands whole at the head of the dialog at the largest text in a
   await page.keyboard.press('ArrowRight')
   await expect(way(dialog, MARKDOWN)).toBeChecked()
   await expect(look).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+/** Lays a picture of the test's own drawing, a few coloured shapes, on the clipboard, and nothing else. */
+const pictureCopied = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 480
+    canvas.height = 300
+    const pen = canvas.getContext('2d')!
+    pen.fillStyle = '#f1f3f5'
+    pen.fillRect(0, 0, 480, 300)
+    pen.fillStyle = '#2f9e44'
+    pen.fillRect(60, 70, 150, 150)
+    pen.fillStyle = '#e03131'
+    pen.beginPath()
+    pen.arc(340, 150, 85, 0, Math.PI * 2)
+    pen.fill()
+    const png = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), 'image/png'))
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+  })
+
+test('a picture pasted into the look of a sticky note is drawn there by the app, with a line under it to type on; a fragment of a web page with a picture by its address then lays its words alone, and no host is asked', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors, asked } = await noteOpen(page)
+  const look = await looksOf(page, dialog)
+
+  await pictureCopied(page)
+  await page.keyboard.press('ControlOrMeta+v')
+  const pictures = look.locator('img')
+  await expect(pictures).toHaveCount(1)
+  // What is drawn is embedded and of the app's own writing: nothing of it is an address.
+  expect(await pictures.first().getAttribute('src')).toMatch(/^data:image\/(png|jpeg);base64,/)
+  await expect.poll(() => pictures.first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(480)
+  await page.keyboard.type('Seen at six')
+
+  await page.evaluate(
+    ([html, plain]) => navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]),
+    [FRAGMENT, FRAGMENT_PLAIN],
+  )
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(look).toContainText(`Seen at six${FRAGMENT_PLAIN}`)
+  await expect(pictures).toHaveCount(1)
+  expect((await tagsOf(look)).filter((tag) => !KNOWN.includes(tag))).toEqual(['IMG'])
+  expect(await markdownOf(dialog)).toBe(`${BEGAN}\n\n![](picture 1)\n\nSeen at six${FRAGMENT_PLAIN}`)
+  expect(asked).toEqual([])
+
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await page.evaluate(() => ((window.__app.useDoc.getState().doc.nodes.note as { pictures?: string[] }).pictures ?? []).length)).toBe(1)
+  expect(errors).toEqual([])
+})
+
+/** A picture among the lines of the look, as `linesSeen` says one. */
+const PICTURE = '(a picture)'
+/** The lines of the look as a person sees them, from the first: the words of each, and each picture. */
+const linesSeen = (look: Locator) =>
+  look.evaluate((el, picture) => [...el.querySelectorAll('.explain > p, .explain li, .explain > img')].map((one) => (one.tagName === 'IMG' ? picture : (one.textContent ?? ''))).filter((words) => words !== ''), PICTURE)
+/** What each picture of the look is drawn from, in their order: two pictures are told apart by it. */
+const drawnFrom = (look: Locator) => look.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')))
+const picturesKept = (page: Page) => page.evaluate(() => ((window.__app.useDoc.getState().doc.nodes.note as { pictures?: string[] }).pictures ?? []).length)
+
+test('under a picture that stands last the key to the end and a click put the caret after it: a letter typed there is a line under it, and Backspace takes the picture only once the caret stands at it, as one step', async ({ page }) => {
+  const NOTE = `${BEGAN}\n\n![](picture 1)`
+  const { dialog, errors } = await noteOpen(page, undefined, NOTE, 1)
+  const look = await looksOf(page, dialog)
+  await page.keyboard.type('x')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'x'])
+
+  // The letter goes; then the caret goes to stand at the picture; only the third press takes the picture.
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE])
+  await page.keyboard.press('Backspace')
+  expect(await linesSeen(look)).toEqual([BEGAN])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE])
+
+  // A click under the picture, where nothing is drawn.
+  const box = (await look.locator('img').boundingBox())!
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.mouse.click(box.x + 30, box.y + box.height + 8)
+  await page.keyboard.type('y')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'y'])
+  expect(await markdownOf(dialog)).toBe(`${NOTE}\n\ny`)
+
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await picturesKept(page)).toBe(1)
+  expect(errors).toEqual([])
+})
+
+test('before a picture that stands first the key to the start puts the caret, and End after it: a letter typed there is a line beside it, an arrow from the line above stands before the picture again, Delete takes the picture and Enter opens a line above it', async ({ page }) => {
+  const NOTE = `![](picture 1)\n\n${BEGAN}`
+  const { dialog, errors } = await noteOpen(page, undefined, NOTE, 1)
+  const look = await looksOf(page, dialog)
+  // End on the line of the picture stands after it.
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('End')
+  await page.keyboard.type('e')
+  expect(await linesSeen(look)).toEqual([PICTURE, 'e', BEGAN])
+  await page.keyboard.press('ControlOrMeta+z')
+
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.type('A')
+  expect(await linesSeen(look)).toEqual(['A', PICTURE, BEGAN])
+
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Delete')
+  expect(await linesSeen(look)).toEqual(['A', BEGAN])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await linesSeen(look)).toEqual(['A', PICTURE, BEGAN])
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('B')
+  expect(await linesSeen(look)).toEqual(['A', 'B', PICTURE, BEGAN])
+  expect(await markdownOf(dialog)).toBe(`A\n\nB\n\n${NOTE}`)
+  expect(errors).toEqual([])
+})
+
+test('between two pictures on end Home and one press of an arrow put the caret: a letter typed there is a line between them, Backspace takes the first and Delete the second, and a selection over both takes them with the words, each as one step', async ({ page }) => {
+  const NOTE = `${BEGAN}\n\n![](picture 1)\n\n![](picture 2)`
+  const { dialog, errors } = await noteOpen(page, undefined, NOTE, 2)
+  const look = await looksOf(page, dialog)
+  const [first, second] = await drawnFrom(look)
+  expect(first).not.toBe(second)
+
+  // Home on the line of the last picture stands before it: between the two.
+  await page.keyboard.press('Home')
+  await page.keyboard.type('h')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'h', PICTURE])
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('ControlOrMeta+End')
+
+  // From after the last picture one press crosses it.
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('m')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'm', PICTURE])
+  await page.keyboard.press('ControlOrMeta+z')
+
+  await page.keyboard.press('Backspace')
+  expect(await drawnFrom(look)).toEqual([second])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await drawnFrom(look)).toEqual([first, second])
+  await page.keyboard.press('Delete')
+  expect(await drawnFrom(look)).toEqual([first])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await drawnFrom(look)).toEqual([first, second])
+
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  expect(await linesSeen(look)).toEqual([])
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await drawnFrom(look)).toEqual([first, second])
+  expect(await markdownOf(dialog)).toBe(NOTE)
+
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await picturesKept(page)).toBe(2)
+  expect(errors).toEqual([])
+})
+
+/** The pictures that the note keeps, each whole. */
+const picturesOfNote = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.nodes.note as { pictures?: string[] }).pictures ?? [])
+const THREE_PICTURES = `${BEGAN}\n\n![](picture 1)\n\n![](picture 2)\n\n![](picture 3)`
+
+test('a step back in the look brings each line back with its own picture: after two letters, Backspace behind the second of three pictures and a paste of another, the steps back show the three of the start, the steps ahead the pasted one, and Done keeps what the lines name', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors } = await noteOpen(page, undefined, THREE_PICTURES, 3)
+  const look = await looksOf(page, dialog)
+  const began = await drawnFrom(look)
+  expect(new Set(began).size).toBe(3)
+
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.type('ab')
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Backspace')
+  expect(await drawnFrom(look)).toEqual([began[0], began[2]])
+  await pictureCopied(page)
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(look.locator('img')).toHaveCount(3)
+  const pasted = await drawnFrom(look)
+  const fourth = pasted.find((src) => !began.includes(src))
+
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ControlOrMeta+z')
+  expect(await drawnFrom(look)).toEqual(began)
+  expect(await markdownOf(dialog)).toBe(THREE_PICTURES)
+
+  await look.focus()
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ControlOrMeta+y')
+  expect(await drawnFrom(look)).toEqual(pasted)
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await picturesOfNote(page)).toEqual([began[0], fourth, began[2]])
+  expect(errors).toEqual([])
+})
+
+test('a step back in the Markdown field brings each line back with its own picture: after two letters, the line of the second of three pictures taken out and a paste of another, the undo of the browser shows the three of the start, its redo the pasted one, and Done keeps what the lines name', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors } = await noteOpen(page, undefined, THREE_PICTURES, 3)
+  const field = dialog.getByRole('textbox', { name: FIELD })
+  const seen = dialog.getByTestId('note-doc-look')
+  const began = await drawnFrom(seen)
+  /** A chord of the field, pressed until the field holds a text; a dozen presses at the most. */
+  const until = async (chord: string, text: string): Promise<void> => {
+    for (let press = 0; press < 12 && (await field.inputValue()) !== text; press += 1) await page.keyboard.press(chord)
+    await expect(field).toHaveValue(text)
+  }
+
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.type('ab')
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('Backspace')
+  await expect(seen.locator('img')).toHaveCount(2)
+  expect(await drawnFrom(seen)).toEqual([began[0], began[2]])
+  await pictureCopied(page)
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(seen.locator('img')).toHaveCount(3)
+  const [pasted, after] = [await drawnFrom(seen), await field.inputValue()]
+  const fourth = pasted.find((src) => !began.includes(src))
+
+  await until('ControlOrMeta+z', THREE_PICTURES)
+  expect(await drawnFrom(seen)).toEqual(began)
+  await until('ControlOrMeta+Shift+z', after)
+  expect(await drawnFrom(seen)).toEqual(pasted)
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await picturesOfNote(page)).toEqual([began[0], fourth, began[2]])
+  expect(errors).toEqual([])
+})
+
+test('after more keys in the Markdown field than the dialog keeps texts, the redo of the browser still draws a pasted picture: 600 letters, the line of the second picture taken out and another pasted, 500 letters, every step back that the browser has, every step ahead, and Done keeps the pasted one', async ({ page, context }) => {
+  test.setTimeout(170_000)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const NOTE = `${BEGAN}\n\n![](picture 1)\n\n![](picture 2)`
+  const [BEFORE, AFTER] = [600, 500]
+  const { dialog, errors, asked } = await noteOpen(page, undefined, NOTE, 2)
+  const field = dialog.getByRole('textbox', { name: FIELD })
+  const seen = dialog.getByTestId('note-doc-look')
+  const began = await drawnFrom(seen)
+  /** A chord of the field, held: pressed fifty times on end until the field holds `text` or stands still. */
+  const held = async (chord: string, text?: string): Promise<string> => {
+    let [stood, now] = ['', await field.inputValue()]
+    for (let round = 0; round < 30 && now !== text && now !== stood; round += 1) {
+      for (let press = 0; press < 50; press += 1) await page.keyboard.press(chord)
+      ;[stood, now] = [now, await field.inputValue()]
+    }
+    return now
+  }
+
+  await page.keyboard.press('ControlOrMeta+Home')
+  await page.keyboard.press('End')
+  await page.keyboard.type('j'.repeat(BEFORE))
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('Backspace')
+  await expect(seen.locator('img')).toHaveCount(1)
+  await pictureCopied(page)
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(seen.locator('img')).toHaveCount(2)
+  const pasted = await drawnFrom(seen)
+  expect(pasted[1]).not.toBe(began[1])
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('k'.repeat(AFTER))
+  const end = await field.inputValue()
+
+  // Every key was a step of the browser: the last letters, Enter twice, the paste, the line taken, then the first letters.
+  const bottom = await held('ControlOrMeta+z')
+  const stepsBack = AFTER + 4 + BEFORE - (bottom.split('j').length - 1)
+  expect(stepsBack).toBeGreaterThanOrEqual(HANDS_KEPT)
+  expect(await drawnFrom(seen)).toEqual(began)
+  expect(await held('ControlOrMeta+y', end)).toBe(end)
+  expect(await drawnFrom(seen)).toEqual(pasted)
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog).toBeHidden()
+  expect(await picturesOfNote(page)).toEqual(pasted)
+  expect([errors, asked]).toEqual([[], []])
+})
+
+test('an input method beside a picture: the words that it ends with are a line under the picture, one step back takes them away, and a letter that a dead key composes is a line there too', async ({ page }) => {
+  const NOTE = `${BEGAN}\n\n![](picture 1)`
+  const [COMPOSED, ACUTE, E_ACUTE] = [sign(0x65e5, 0x672c), sign(0xb4), sign(0xe9)]
+  const { dialog, errors } = await noteOpen(page, undefined, NOTE, 1)
+  const look = await looksOf(page, dialog)
+  const method = await page.context().newCDPSession(page)
+  /** What an input method sends: its letters as they are composed, one more at a time, then the words it ends with. */
+  const composes = async (letters: string, ends: string): Promise<void> => {
+    for (let length = 1; length <= letters.length; length += 1) await method.send('Input.imeSetComposition', { text: letters.slice(0, length), selectionStart: length, selectionEnd: length })
+    await method.send('Input.insertText', { text: ends })
+  }
+
+  await composes(sign(0x306b, 0x307b, 0x3093), COMPOSED)
+  await expect.poll(() => linesSeen(look)).toEqual([BEGAN, PICTURE, COMPOSED])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => linesSeen(look)).toEqual([BEGAN, PICTURE])
+
+  await page.keyboard.press('ControlOrMeta+End')
+  await composes(ACUTE, E_ACUTE)
+  await expect.poll(() => linesSeen(look)).toEqual([BEGAN, PICTURE, E_ACUTE])
+  expect(await markdownOf(dialog)).toBe(`${NOTE}\n\n${E_ACUTE}`)
+  expect(errors).toEqual([])
+})
+
+test('with a line with no words yet between two pictures, Backspace before the second closes that line: both pictures stand, and the next press takes the first', async ({ page }) => {
+  const NOTE = `${BEGAN}\n\n![](picture 1)\n\nc\n\n![](picture 2)`
+  const { dialog, errors } = await noteOpen(page, undefined, NOTE, 2)
+  const look = await looksOf(page, dialog)
+  const [first, second] = await drawnFrom(look)
+
+  // To the end of the one letter between the pictures, and the letter away: its line stands open.
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Backspace')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, PICTURE])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Backspace')
+  expect(await drawnFrom(look)).toEqual([first, second])
+  await page.keyboard.type('m')
+  expect(await linesSeen(look)).toEqual([BEGAN, PICTURE, 'm', PICTURE])
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Backspace')
+  expect(await drawnFrom(look)).toEqual([second])
   expect(errors).toEqual([])
 })

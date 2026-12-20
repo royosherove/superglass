@@ -2,7 +2,7 @@ import { wordsOfRuns } from '../../../model/explanation'
 import { blocksOfMarks, joined, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
-import { blocksOf, EMPTY_ALREADY, homesOf, isEmpty, linesOf, NOTHING_ABOVE, sideOf, sideWith } from './noteDocSteps'
+import { blocksOf, EMPTY_ALREADY, homesOf, isEmpty, linesOf, NOTHING_ABOVE, sameBlocks, sideOf, sideWith } from './noteDocSteps'
 import type { Around, Caret, Line, Side, Stepped } from './noteDocSteps'
 
 /**
@@ -206,6 +206,6 @@ export function ended({ whole, near }: Walk): Stepped | null {
   letGo(near)
   const lines = [...near.before, ...linesOf(near.blocks), ...near.after]
   const { blocks } = blocksOfMarks(marksOfBlocks(blocksOf(lines)), [], AS_NOTE)
-  if (JSON.stringify(linesOf(blocks)) !== JSON.stringify(lines)) return null
+  if (!sameBlocks(linesOf(blocks), lines)) return null
   return { ok: true, blocks, caret: caretIn(blocks, lines, near) }
 }

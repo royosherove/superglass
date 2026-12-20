@@ -11,7 +11,6 @@ import {
   NOTHING_ABOVE,
   NOTHING_SELECTED,
   NOTHING_TO_DELETE,
-  PICTURE_IN_THE_WAY,
   RUNS_FULL,
   asKind,
   deleted,
@@ -169,12 +168,11 @@ describe('Backspace and Delete in a note as it looks', () => {
     expect(whyNot(deleted([], { ...at(-1, 0), opens: 'text' }, 'back'))).toBe(NOTHING_TO_DELETE)
   })
 
-  it('never take a picture out', () => {
+  it('take no picture out from the line beside it, and none where words are typed there', () => {
     const withPicture: ExplanationBlock[] = [{ block: 'text', runs: [{ text: 'a' }] }, { block: 'picture', alt: 'a chart' }, { block: 'text', runs: [{ text: 'b' }] }]
-    expect(whyNot(deleted(withPicture, at(2, 0), 'back'))).toBe(PICTURE_IN_THE_WAY)
-    expect(whyNot(deleted(withPicture, at(0, 1), 'forward'))).toBe(PICTURE_IN_THE_WAY)
-    expect(whyNot(deleted(withPicture, over(at(0, 0), at(2, 1)), 'back'))).toBe(PICTURE_IN_THE_WAY)
-    expect(whyNot(typed(withPicture, at(1, 0), 'x'))).toBe(NO_SUCH_PLACE)
+    expect(after(deleted(withPicture, at(2, 0), 'back')).blocks).toEqual(withPicture)
+    expect(after(deleted(withPicture, at(0, 1), 'forward')).blocks).toEqual(withPicture)
+    expect(whyNot(typed(withPicture, at(1, 2), 'x'))).toBe(NO_SUCH_PLACE)
     expect(after(typed(withPicture, at(2, 1), 'c')).blocks[1]).toEqual({ block: 'picture', alt: 'a chart' })
   })
 })

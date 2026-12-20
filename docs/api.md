@@ -1016,7 +1016,14 @@ off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `co
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
-A sticky note can hold pictures that a person added in the app. Each has a line of its own in the label, `![what it shows](picture 1)`. An operation cannot add or remove a picture: `pictures` is refused, a new `label` must keep the line of every picture, and such a note cannot be made plain or turned into another shape.
+A sticky note can hold up to four pictures. A person adds them in the note's editor, by a paste or with
+"Add a picture"; the app draws each picture again and keeps it in the drawing. Each has a line of its own in
+the label: an exclamation mark, what the picture shows in square brackets, then `(picture 1)` for the first.
+An operation cannot add or remove a picture: `pictures` is refused, a new `label` must keep the line of every
+picture and add no line for a picture that is gone, and such a note cannot be made plain or turned into
+another shape, by `updateShape` or by `updateWhere`. [`copyShapes`](#copyshapes) copies the pictures with the
+note while the drawing has room for them (20,000,000 characters of pictures in all): a picture that finds no
+room is gone in the copy, and the answer says so.
 
 Changing what a shape **is** leaves it consistent, the way "Change shape" in the app does:
 

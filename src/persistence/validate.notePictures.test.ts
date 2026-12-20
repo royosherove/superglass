@@ -61,6 +61,7 @@ describe('the pictures of a sticky note in a file', () => {
   it.each([
     ['a picture alone', PNG, 'was a text, not a list'],
     ['a number', 4, 'was 4, not a list'],
+    ['null', null, 'was empty, not a list'],
     ['true', true, 'was true, not a list'],
     ['an object with the names of a list', { 0: PNG, length: 1 }, 'was an object, not a list'],
     ['an object with names that every object has', JSON.parse('{"__proto__": ["x"], "constructor": "x", "toString": "x", "hasOwnProperty": "x"}'), 'was an object, not a list'],
@@ -71,11 +72,9 @@ describe('the pictures of a sticky note in a file', () => {
     expect(serializeDocument(read.doc)).toBe(WITHOUT)
   })
 
-  it('are absent with null or a list of nothing under the key, with nothing said', () => {
-    for (const value of [null, []]) {
-      const read = parseDocument(fileWith('memo', value))
-      expect(['pictures' in read.doc.nodes.memo, read.warnings, serializeDocument(read.doc) === WITHOUT]).toEqual([false, [], true])
-    }
+  it('are absent with a list of nothing under the key, with nothing said', () => {
+    const read = parseDocument(fileWith('memo', []))
+    expect(['pictures' in read.doc.nodes.memo, read.warnings, serializeDocument(read.doc) === WITHOUT]).toEqual([false, [], true])
   })
 
   it.each([

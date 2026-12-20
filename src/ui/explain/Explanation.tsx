@@ -9,7 +9,7 @@ import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../model
 import { Tooltip } from '../kit'
 import { notHandedSays } from './pictureAsked'
 import { largeOf, showLarge } from './shownLarge'
-import { PICTURE_MISSING, SHOW_LARGER, showLarger } from './words'
+import { PICTURE_MISSING, pictureNumbered, SHOW_LARGER, showLarger } from './words'
 import './explain.css'
 
 /**
@@ -18,8 +18,9 @@ import './explain.css'
  * page is twelve elements, each with a fixed list of attributes (the table of Explanation.test.tsx). What comes
  * from the data into an attribute is a link's `href`, which has passed `linkOf` at this very moment, a
  * picture's `src`, which has passed `pictureOf` as the blocks were read and whose first bytes are asked before the
- * element gets it (./pictureAsked.ts), what the picture shows (`alt`), and the
- * picture's own measure: two whole numbers read off its first bytes (`roomOf`).
+ * element gets it (./pictureAsked.ts), what the picture shows (`alt`; where its line has no words for it, that
+ * it is a picture and its number), and the picture's own measure: two whole numbers read off its first bytes
+ * (`roomOf`).
  *
  * The blocks are read again as they are drawn (`readExplanation`): they may come from a store that something
  * else wrote, and whatever they are, this never throws. The answer is held for as long as the blocks are the
@@ -34,16 +35,25 @@ export interface ExplanationProps {
   live: boolean
   /** What is drawn where it is no explanation (a note): the bounds by which the blocks are read again. */
   as?: ReadAs
+  /** How many pictures stand before these blocks where they are a part of what is drawn: the pictures count on from them. */
+  picturesBefore?: number
 }
 
-export function Explanation({ blocks, live, as }: ExplanationProps) {
+export function Explanation({ blocks, live, as, picturesBefore = 0 }: ExplanationProps) {
   const read = useMemo(() => readExplanation(blocks, as).blocks, [blocks, as])
+  // The number of each picture from the top: what a picture with no words for what it shows says in their place.
+  const numbers = useMemo(() => {
+    const counted: number[] = []
+    let seen = picturesBefore
+    for (const block of read) counted.push(block.block === 'picture' ? (seen += 1) : 0)
+    return counted
+  }, [read, picturesBefore])
   // A press on one picture hands the viewer all of them, so that the arrows go on to the next.
   const pictures = useMemo(() => largeOf(read), [read])
   return (
     <div className="explain">
       {read.map((block, i) => (
-        <Block key={i} block={block} live={live} sized={as?.levels === true} showLarge={(src) => showLarge(pictures, pictures.findIndex((one) => one.src === src))} />
+        <Block key={i} block={block} number={numbers[i]} live={live} sized={as?.levels === true} showLarge={(src) => showLarge(pictures, pictures.findIndex((one) => one.src === src))} />
       ))}
     </div>
   )
@@ -51,6 +61,8 @@ export function Explanation({ blocks, live, as }: ExplanationProps) {
 
 interface BlockProps {
   block: ExplanationBlock
+  /** Of a picture: its number among the pictures, from the top. */
+  number: number
   live: boolean
   /** True where a heading is set in a size by its level (a note); false where every heading is one heading. */
   sized: boolean
@@ -61,8 +73,8 @@ interface BlockProps {
 /** The classes of a heading: the one of every heading and, where headings are sized, the one of its size. */
 const headingClass = (level: HeadingDepth | undefined, sized: boolean): string => (sized ? `explain__heading explain__heading--${headingSize(level)}` : 'explain__heading')
 
-function Block({ block, live, sized, showLarge }: BlockProps) {
-  if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} live={live} showLarge={showLarge} />
+function Block({ block, number, live, sized, showLarge }: BlockProps) {
+  if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} number={number} live={live} showLarge={showLarge} />
   if (block.block === 'list') {
     const List = block.ordered ? 'ol' : 'ul'
     return (
@@ -97,11 +109,12 @@ function roomOf(src: string): CSSProperties | undefined {
 /**
  * A picture: as wide as the words at the most and twelve times their size high (./explain.css). Where it can be
  * pressed it is a button that shows it large over the stage (./Viewer.tsx): a room cannot read a screenshot at
- * a card's size. The `img` carries `src`, `alt`, `decoding` and its own measure (`roomOf`), and nothing else. A
+ * a card's size. The `img` carries `src`, `alt`, `decoding` and its own measure (`roomOf`), and nothing else: a
+ * screen reader says its `alt` and that it is a picture, so a picture with no words says its number there. A
  * picture that is not there (its drawing came without it) is a plate that says so, with what the picture showed;
  * so is a picture that no element is handed, and its plate says why (`notHandedSays`).
  */
-function Picture({ src, alt, live, showLarge }: { src: string | undefined; alt: string; live: boolean; showLarge: (src: string) => void }) {
+function Picture({ src, alt, number, live, showLarge }: { src: string | undefined; alt: string; number: number; live: boolean; showLarge: (src: string) => void }) {
   // Asked once an address, however often the card is laid again.
   const notDrawn = useMemo(() => (src === undefined ? PICTURE_MISSING : notHandedSays(src)), [src])
   if (src === undefined || notDrawn !== null) {
@@ -112,7 +125,7 @@ function Picture({ src, alt, live, showLarge }: { src: string | undefined; alt: 
       </p>
     )
   }
-  const picture = <img src={src} alt={alt} decoding="async" style={roomOf(src)} />
+  const picture = <img src={src} alt={alt === '' ? pictureNumbered(number) : alt} decoding="async" style={roomOf(src)} />
   if (!live) return picture
   return (
     <Tooltip content={SHOW_LARGER} shortcut="Space">

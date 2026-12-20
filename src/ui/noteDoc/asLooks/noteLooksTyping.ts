@@ -1,8 +1,8 @@
-import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
+import { blocksOfMarks, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
 import { withinBound } from '../noteDocBound'
-import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, saysNoWords, typed, wordsByLine } from './noteDocSteps'
+import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, sameBlocks, saysNoWords, typed, wordsByLine } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { ended, walked } from './noteDocStepsNear'
 import type { Walk, Walked } from './noteDocStepsNear'
@@ -110,11 +110,12 @@ export function laid(blocks: readonly ExplanationBlock[], at: Caret | Range, tex
 const BLANKS = /\s+/gu
 
 /**
- * The mark of a picture in a line, or the end of one. A note that is typed as it looks has no picture in hand, and
- * the reader has a sentence for a line that holds such a mark outside code: with a sentence of the reader a note
- * is no longer typed as it looks.
+ * The mark of a picture in a line, or the end of one. A picture comes into a note by the app's own door and
+ * never by pasted words: a mark that a text brings names no picture of this note, and the reader has a sentence
+ * for a line that holds such a mark outside code. With a sentence of the reader a note is no longer typed as it looks.
+ * Any run of blanks may stand before the number: the reader takes a run of blanks for one.
  */
-const PICTURE_MARK = /(?:!?\[[^\]\n]*)?\]\(picture \d+\)/gi
+const PICTURE_MARK = /(?:!?\[[^\]\n]*)?\]\(picture\s+\d+\)/gi
 
 /**
  * A text with the marks of pictures as their letters: between backticks, the one spelling in which the Markdown
@@ -130,19 +131,20 @@ const picturesAsLetters = (text: string): string =>
 /**
  * A text from the clipboard or from a drag, laid as far as a note holds: `cut` where what was left out of it,
  * its blanks aside, says words as the note itself reads words. The mark of a picture is laid as its letters, and
- * a text after which the reader would still have a sentence for the note is not laid: the look stays.
+ * a text after which the reader would still have a sentence for the note is not laid: the look stays. Where the
+ * text ends in such a mark, the caret is left outside its code: what is typed next is words, not more code.
  */
 export function pasted(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): { stepped: Stepped; cut: boolean } {
   const fits = withinBound(text)
   const cut = fits.cut && !saysNoWords(text.slice(fits.text.length).replace(BLANKS, ''))
-  const stepped = laid(blocks, at, picturesAsLetters(fits.text))
+  const letters = picturesAsLetters(fits.text)
+  const laidAll = laid(blocks, at, letters)
+  const endsInItsCode = letters.endsWith('`') && !fits.text.endsWith('`')
+  const stepped: Stepped = laidAll.ok && endsInItsCode && laidAll.caret.opens === undefined ? { ...laidAll, caret: { ...laidAll.caret, bare: true } } : laidAll
   // A text that changed no block left the note as it was read before.
-  const readsWhole = !stepped.ok || sameBlocks(stepped.blocks, blocks) || blocksOfMarks(marksOfBlocks(stepped.blocks), [], AS_NOTE).notes.length === 0
+  const readsWhole = !stepped.ok || sameBlocks(stepped.blocks, blocks) || blocksOfMarks(marksOfBlocks(stepped.blocks), picturesOfBlocks(stepped.blocks), AS_NOTE).notes.length === 0
   return { stepped: readsWhole ? stepped : refused(NOT_SAID), cut }
 }
-
-/** True where a step left the blocks that it was handed: it moved the caret or opened a line, and changed no word. */
-export const sameBlocks = (a: readonly ExplanationBlock[], b: readonly ExplanationBlock[]): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /** Enter at a caret, or in place of a range: the reason is said where it is pressed at a caret and begins no line. */
 export const parted = (blocks: readonly ExplanationBlock[], at: Caret | Range): Stepped => ('from' in at ? laid(blocks, at, '\n') : newParagraph(blocks, at))
@@ -245,6 +247,27 @@ function lineBeside(blocks: readonly ExplanationBlock[], at: Caret, toward: 'bac
   return end === at.offset ? null : { from: place, to: { ...place, offset: end } }
 }
 
+/** The way that a deleting change of a browser goes. */
+const wayOf = (inputType: string): 'back' | 'forward' => (inputType.endsWith('Forward') ? 'forward' : 'back')
+
+/**
+ * The caret that a deleting change is done from where the caret of the page stands at a picture, so that the
+ * key takes only what the caret stands at. Among the words of a plate (`inPlate`) it is the side of that plate
+ * that the key comes from: the plate goes, and no picture beside it. On the side of a picture where the line
+ * with no words yet is drawn (`around` is the caret that opens it), it is that line: the key closes the line
+ * and takes no picture. Any other caret, and any other change, is done where it stands.
+ */
+export function deletesFrom(blocks: readonly ExplanationBlock[], around: Caret | null, at: Caret, inputType: string, inPlate: boolean): Caret {
+  if (!inputType.startsWith('delete') || !besideAPicture(blocks, at)) return at
+  const back = wayOf(inputType) === 'back'
+  if (inPlate) return { ...at, offset: back ? 1 : 0 }
+  if (around?.opens === undefined) return at
+  const opened = blocks[around.block]
+  const underTheLine = at.block === around.block + 1 && (opened?.block !== 'list' || around.item >= opened.items.length - 1)
+  const towardTheLine = back ? at.offset === 0 && underTheLine : at.offset === 1 && at.block === around.block
+  return towardTheLine ? around : at
+}
+
 /**
  * What a change that a browser is about to make to the page means as a step: `inputType` and `data` are those of
  * its `beforeinput`. Null where it means none: the page stays as it is, since the change itself is cancelled.
@@ -256,7 +279,7 @@ export function inputStep(blocks: readonly ExplanationBlock[], at: Caret | Range
   if (mark !== undefined) return pressed(blocks, at, mark)
   if (!inputType.startsWith('delete')) return null
   if ('from' in at) return deleted(blocks, at, 'back')
-  const toward = inputType.endsWith('Forward') ? 'forward' : 'back'
+  const toward = wayOf(inputType)
   if (AT_THE_CARET.has(inputType)) return deleted(blocks, at, toward)
   const beside = WORDS_AWAY.has(inputType) ? wordBeside : LINES_AWAY.has(inputType) ? lineBeside : null
   if (!beside) return null
@@ -265,11 +288,11 @@ export function inputStep(blocks: readonly ExplanationBlock[], at: Caret | Range
   return away ? deleted(blocks, away, 'back') : deleted(blocks, at, toward)
 }
 
-/** The place of a point of the page: never past the words of its line, where a space that waits is drawn. */
+/** The place of a point of the page: never past the words of its line, where a space that waits is drawn; beside a picture, before it or after it. */
 function placeOf(blocks: readonly ExplanationBlock[], stand: Stand): Place | null {
   const home = homesOf(blocks)[stand.line]
   const words = wordsByLine(blocks)[stand.line]
-  return home === undefined || words === null || words === undefined ? null : { ...home, offset: Math.min(stand.offset, words.length) }
+  return home === undefined || words === undefined ? null : { ...home, offset: Math.min(stand.offset, words === null ? 1 : words.length) }
 }
 
 /** The caret that a note is drawn around: the one a step left, or the open paragraph of a note with no words. */
@@ -277,8 +300,9 @@ const drawnAround = (blocks: readonly ExplanationBlock[], caret: Caret | null): 
 
 /**
  * What the selection of the page is to the steps: `anchor` and `focus` are its two ends as the page says them
- * (./noteLooksPlaces.ts), `caret` the one that the last step left. In the line with no words yet, and after a
- * space that waits, it is that caret, which alone knows of them. Null where the selection is not in the note.
+ * (./noteLooksPlaces.ts), `caret` the one that the last step left. In the line with no words yet, after a space
+ * that waits and outside the marks before it, it is that caret, which alone knows of them. Null where the
+ * selection is not in the note.
  */
 export function selected(blocks: readonly ExplanationBlock[], caret: Caret | null, anchor: Stand | 'open' | null, focus: Stand | 'open' | null): Caret | Range | null {
   const around = drawnAround(blocks, caret)
@@ -289,7 +313,34 @@ export function selected(blocks: readonly ExplanationBlock[], caret: Caret | nul
   const at = caretOrRange(from, to)
   if ('from' in at) return at
   const afterSpace = around?.space === true && around.opens === undefined && samePlace(around, at) && anchor.offset > at.offset
-  return afterSpace ? around : at
+  // And at the place of a caret that a paste left outside the marks before it, it is that caret.
+  const outside = around?.bare === true && around.opens === undefined && samePlace(around, at)
+  return afterSpace || outside ? around : at
+}
+
+/** A key as the page says it was pressed. */
+type Pressed = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
+
+/**
+ * The end of its line that a key goes to: 0 its start, 1 its end; null for any other key. Home and End, and on a
+ * Mac the arrows with the command key.
+ */
+export function lineEndOf(pressed: Pressed): 0 | 1 | null {
+  if (pressed.ctrlKey || pressed.altKey || pressed.shiftKey) return null
+  const [start, end] = pressed.metaKey ? ['ArrowLeft', 'ArrowRight'] : ['Home', 'End']
+  return pressed.key === start ? 0 : pressed.key === end ? 1 : null
+}
+
+/** True of a caret that stands before or after a picture, where the page has no line of words. */
+export const besideAPicture = (blocks: readonly ExplanationBlock[], at: Caret | Range | null): at is Caret =>
+  at !== null && !('from' in at) && at.opens === undefined && blocks[at.block]?.block === 'picture'
+
+/**
+ * Where a key to an end of the line puts a caret that stands beside a picture: before the picture or after it.
+ * Null where the caret stands in words, whose lines the page knows itself.
+ */
+export function pictureEnd(blocks: readonly ExplanationBlock[], at: Caret | Range | null, end: 0 | 1): Caret | null {
+  return besideAPicture(blocks, at) ? { block: at.block, item: 0, offset: end } : null
 }
 
 /** Where a place of the note stands on the page; null where the note has no such line. */

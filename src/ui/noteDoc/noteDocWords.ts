@@ -34,6 +34,11 @@ export const LOOKS_FIELD = 'The note as it looks'
 /** Over a look that cannot be typed into: a key there would write the note anew without what the look does not show. */
 export const NOT_AS_IT_LOOKS = 'Some of this note does not show as it is written, so it is typed as Markdown.'
 
+/** Where a file is none of the kinds of picture that a note keeps: the door is not handed it. */
+export const NOT_OF_FOUR_KINDS = 'A sticky note takes a PNG, a JPEG, a GIF or a WebP picture, so nothing was added.'
+/** Where the pictures of the whole drawing leave no room for one more of this size. */
+export const DRAWING_IS_FULL = 'The pictures of this drawing leave no room for that one, so nothing was added. Take a picture out of a note or an explanation first.'
+
 const SAID_SHOWN = 3
 /**
  * Under the field where the look does not show a part of the text as it is written: the reader's own sentences

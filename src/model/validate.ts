@@ -1530,7 +1530,8 @@ function buildMark(r: Reader): WorkMark | undefined {
  */
 function readPicturesOfNote(r: Reader, node: NodeItem, room: PictureRoom): string[] | undefined {
   const written = r.peek('pictures')
-  if (written === undefined) return undefined
+  // A null under the key is said as every other value that is no list.
+  if (written === undefined && !r.empty('pictures')) return undefined
   if (!readsAsMarkdown(node)) r.warn('"pictures" is the list of a sticky note that reads as Markdown, which this shape is not; ignored.')
   else if (!Array.isArray(written)) r.warn(`"pictures" was ${typeof written === 'string' ? 'a text' : describe(written)}, not a list; ignored.`)
   else {

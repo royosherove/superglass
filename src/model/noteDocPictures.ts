@@ -34,6 +34,10 @@ export const notAPictureOfNote = (n: number): string =>
 export const noRoomForPicture = (n: number, characters: number): string =>
   `picture ${n} is past the ${count(characters)} characters that the pictures of a drawing may take together: kept as a picture that is gone.`
 
+/** Said where copies of sticky notes were laid without some of their pictures, for which the drawing has no room left. */
+export const picturesLeftOutOfCopies = (n: number, characters: number): string =>
+  `${n === 1 ? '1 picture' : `${count(n)} pictures`} of the copied notes ${n === 1 ? 'was' : 'were'} left out: a drawing holds ${count(characters)} characters of pictures at the most.`
+
 /** A list of pictures as a note keeps it, and one sentence for each thing that was left out or kept another way. */
 export interface ReadNotePictures {
   pictures: string[]

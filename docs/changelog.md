@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A sticky note can hold pictures. Double-click the note, then paste a picture or press "Add a picture"
+  in its editor: the picture shows there, under "Markdown" and under "As it looks". A note holds up to
+  four pictures, each a PNG, JPEG, GIF or WebP. Superglass draws a picture again before it keeps it, at
+  most 1,600 pixels wide or high, so a large photo is made smaller. When a picture cannot be added
+  (another kind of file, a picture that is still too large, a fifth picture, or a drawing that is full
+  of pictures), the editor says which. Change shape on such a note takes its pictures away and says how
+  many; Undo brings them back. A copy of such a note keeps its pictures while the drawing has room.
 - An animated AVIF, or one that is stored in tiles, is not drawn on the canvas: its shape says "Picture
   cannot be shown". Dropping or pasting such a file tells you to save it again in a picture program.
   Save it as a still PNG, JPEG or WebP to use it.

@@ -11,7 +11,7 @@ import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { LINK_HELP, LOOK_EMPTY, TOOLS } from '../explain/words'
+import { ADD_PICTURE, LINK_HELP, LOOK_EMPTY, TOOLS } from '../explain/words'
 import { ariaKeyShortcut } from '../kit'
 import { FACE, HEBREW } from './asLooks/noteDocStepsTexts'
 import { CUT, NO_ROOM } from './noteDocBound'
@@ -303,9 +303,9 @@ describe('the six buttons over the field of a sticky note', () => {
     field().setSelectionRange(at, at + chosen.length)
   }
 
-  it('are the six of an explanation, in its order, each with its chord, and no other button', async () => {
+  it('are the six of an explanation, in its order, each with its chord, and after them the one button that adds a picture', async () => {
     await open()
-    expect(tools()).toHaveLength(TOOLS.length)
+    expect(tools().map((tool) => tool.textContent).slice(TOOLS.length)).toEqual([ADD_PICTURE])
     TOOLS.forEach((tool, i) => {
       expect(tools()[i].textContent).toMatch(new RegExp(`^${tool.label}`))
       expect(tools()[i].getAttribute('aria-keyshortcuts')).toBe(tool.chord ? ariaKeyShortcut(tool.chord) : null)

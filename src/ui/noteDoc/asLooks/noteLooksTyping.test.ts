@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
-import { deleted, NOT_SAID, NOTHING_SELECTED } from './noteDocSteps'
+import { deleted, NOT_SAID, NOTHING_SELECTED, typed } from './noteDocSteps'
 import type { Caret, Range, Stepped } from './noteDocSteps'
 import { endOf, heldAfter } from './noteDocStepsTestkit'
 import { blocksOfNote, FACE, HEBREW, sign } from './noteDocStepsTexts'
@@ -80,6 +80,33 @@ describe('plain text laid into a note that is typed as it looks', () => {
       expect(blocksOfMarks(markdown, [], AS_NOTE).notes, text).toEqual([])
     }
     expect(pasted(blocks, at(0, 0, 17), ` ${MARK}`).stepped).toMatchObject({ ok: true, blocks: [{ runs: [{ text: 'Count the tickets ' }, { text: MARK, code: true }] }, {}, {}] })
+  })
+
+  it('lays a mark as its letters whatever run of blanks stands before its number: a tab, two blanks, a blank and a tab, a form feed', () => {
+    for (const blanks of ['\t', '  ', ' \t', '\f']) {
+      const { stepped } = pasted([], IN_NO_WORDS, `Seen ![shown](picture${blanks}1) there`)
+      heldAfter(stepped)
+      expect(blocksOfMarks(written(stepped), [], AS_NOTE).notes, JSON.stringify(blanks)).toEqual([])
+      expect(stepped.blocks, JSON.stringify(blanks)).toMatchObject([{ block: 'text', runs: [{ text: 'Seen ' }, { code: true }, { text: ' there' }] }])
+    }
+  })
+
+  it('leaves the caret outside the code of a mark that ends a pasted text: what is typed or pasted next is no code, and a second mark is code of its own', () => {
+    const MARK = '![shown](picture 1)'
+    const first = pasted([], IN_NO_WORDS, MARK).stepped
+    heldAfter(first)
+    expect(first.caret).toEqual({ block: 0, item: 0, offset: MARK.length, bare: true })
+    expect(written(typed(first.blocks, first.caret, 'x'))).toBe(`\`${MARK}\`x`)
+    expect(written(pasted(first.blocks, first.caret, 'See ![more](picture 2) here').stepped)).toBe(`\`${MARK}\`See \`![more](picture 2)\` here`)
+    // A space typed there waits for its word, and the word after it is no code either.
+    const spaced = typed(first.blocks, first.caret, ' ')
+    heldAfter(spaced)
+    expect(written(typed(spaced.blocks, spaced.caret, 'then'))).toBe(`\`${MARK}\` then`)
+    // The selection of the page at that very place is that caret; a text that ends in words leaves a caret like any other.
+    const there = { line: 0, offset: MARK.length }
+    expect(selected(first.blocks, first.caret, there, there)).toEqual(first.caret)
+    expect(pasted([], IN_NO_WORDS, `${MARK} there`).stepped).toMatchObject({ ok: true, caret: { block: 0, item: 0, offset: MARK.length + 6 } })
+    expect('bare' in (pasted([], IN_NO_WORDS, `${MARK} there`).stepped as { caret: object }).caret).toBe(false)
   })
 
   it('lays nothing of a pasted text that would leave a sentence of the reader in the note, and says that Markdown cannot say it', () => {

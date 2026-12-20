@@ -22,8 +22,8 @@ import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
-import { picturesNotNamed } from '../model/noteDocBlocks'
-import { picturesThere } from '../model/noteDocPictures'
+import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
+import { picturesLeftOutOfCopies, picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
@@ -1902,9 +1902,13 @@ const PICTURES_ARE_A_PERSONS = `A person adds the pictures of a sticky note in t
 
 /**
  * A label that an operation wrote on a sticky note still names every picture that the note has: an operation
- * that meant a rename must not cost a person their pictures.
+ * that meant a rename must not cost a person their pictures. And it names no picture that is gone where the
+ * label `before` named none: a place that is gone and named is a picture that is missed, which the browser's
+ * own store of pictures looks for and may fill.
  */
-function keepPicturesNamed(c: Context, node: NodeItem): void {
+function keepPicturesNamed(c: Context, node: NodeItem, before: string): void {
+  const [gone] = goneNewlyNamed(node.label, before, node.pictures ?? [])
+  if (gone !== undefined) c.fail(`"label" has a line for picture ${gone} of the sticky note ${show(node.id)}, which is gone, and ${PICTURES_STAY}: leave that line out.`)
   const missed = picturesNotNamed(node.label, node.pictures ?? [])
   if (missed.length === 0) return
   const which = missed.length === 1 ? `picture ${missed[0]}` : `pictures ${missed.join(', ')}`
@@ -3904,6 +3908,7 @@ const updateShape: Handler = (c, f, scope) => {
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
   for (const node of nodes) {
+    const labelBefore = node.label
     if (label !== undefined) node.label = label
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
     if (artSvg !== undefined) repaint(c, node, artSvg)
@@ -3912,7 +3917,7 @@ const updateShape: Handler = (c, f, scope) => {
     // After the change: a shape that becomes a sticky note in this operation may take the word with it.
     layLabelAs(c, node, labelAs, `${nameShape(node)} is not: leave "labelAs" out, or name sticky notes alone`)
     if (change || labelAs !== undefined) keepPicturesAtHome(c, node)
-    if (label !== undefined) keepPicturesNamed(c, node)
+    if (label !== undefined) keepPicturesNamed(c, node, labelBefore)
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
     if (parts !== undefined || sized) standOnBase(node)
@@ -6545,6 +6550,7 @@ const copyShapes: Handler = (c, f, scope) => {
     const found = made.sankeyIds.length > 0 ? someFoundRoom(made.sankeyIds.length, made.sankeysLeft ?? 0) : 'the copied bands are plain connectors'
     lines.push(`${made.full === 'diagram' ? `${target.where[0].toUpperCase()}${target.where.slice(1)}` : 'The document'} holds ${counted(made.full === 'diagram' ? SANKEY_LIMITS.sankeys : SANKEY_LIMITS.sankeysOfDocument)} Sankeys, which is the most: ${found}.`)
   }
+  if (made.picturesPast) lines.push(`${picturesLeftOutOfCopies(made.picturesPast, LIMITS.explanationPictures)} Each is a picture that is gone in its copy.`)
   if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
   const opening = shapes.filter((node) => node.explodesTo).length
   if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)

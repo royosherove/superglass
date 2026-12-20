@@ -50,6 +50,13 @@ export function picturesNotNamed(label: string, pictures: readonly string[]): nu
   return pictures.flatMap((picture, i) => (picture !== PICTURE_GONE && !named.has(i + 1) ? [i + 1] : []))
 }
 
+/** The numbers of the pictures of a note that are gone and that a line of this label names where no line of the label `before` did. */
+export function goneNewlyNamed(label: string, before: string, pictures: readonly string[]): number[] {
+  if (!pictures.includes(PICTURE_GONE)) return []
+  const [now, was] = [picturesNamed(label, pictures.length), picturesNamed(before, pictures.length)]
+  return pictures.flatMap((picture, i) => (picture === PICTURE_GONE && now.has(i + 1) && !was.has(i + 1) ? [i + 1] : []))
+}
+
 /** The blocks last read with each list of pictures in hand, and their text: a note's list is one list for as long as its pictures stay. */
 const readWith = new WeakMap<readonly string[], { typed: string; blocks: readonly ExplanationBlock[] }>()
 

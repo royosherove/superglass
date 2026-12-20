@@ -157,3 +157,42 @@ describe('a rule that would make a note with pictures something else', () => {
     expect(applyOps(start(), [{ op: 'updateWhere', shapes: { kind: 'box' }, set: { kind: 'cylinder' } }]).doc.nodes.box.kind).toBe('cylinder')
   })
 })
+
+describe('copies of a note with pictures made by an operation', () => {
+  const HEAD = 'data:image/png;base64,iVBORw0KGgo'
+  const large = `${HEAD}${'A'.repeat(1_500_000 - HEAD.length)}`
+
+  it('keep the pictures that the allowance of the drawing has room for, and the answer says then how many were left out', () => {
+    const doc = start()
+    doc.nodes.note.label = [1, 2, 3, 4].map((n) => `![seen](picture ${n})`).join('\n')
+    doc.nodes.note.pictures = [large, large, large, large]
+    const copy = { op: 'copyShapes', shapes: ['note'] }
+    const { doc: after, results } = applyOps(doc, [copy, copy, copy, copy])
+    const said = results.map((result) => ('say' in result && typeof result.say === 'string' ? result.say : ''))
+    expect(said.slice(0, 2).some((say) => say.includes('left out'))).toBe(false)
+    expect(said[2]).toContain('3 pictures of the copied notes were left out: a drawing holds 20,000,000 characters of pictures at the most.')
+    expect(said[3]).toContain('4 pictures of the copied notes were left out: a drawing holds 20,000,000 characters of pictures at the most.')
+    const kept = Object.values(after.nodes).flatMap((node) => node.pictures ?? []).filter((picture) => picture !== '')
+    expect(kept).toHaveLength(13)
+  })
+})
+
+describe('a label that an operation writes with a line for a picture that is gone', () => {
+  const LANE = '![the lane](picture 2)'
+
+  it('is refused where the label did not name that picture before, in one sentence, and nothing changes', () => {
+    const doc = start()
+    expect(refusal(doc, [{ op: 'updateShape', shape: 'note', label: `${NAMED}\n\n${LANE}` }])).toBe(
+      `ops[0] (updateShape): "label" has a line for picture 2 of the sticky note "note", which is gone, and ${STAY}: leave that line out.`,
+    )
+    expect(doc.nodes.note.label).toBe(NAMED)
+  })
+
+  it('is taken where the label named that picture before, and a line for a picture that the note never had stays words', () => {
+    const doc = start()
+    doc.nodes.note.label = `${NAMED}\n\n${LANE}`
+    const label = `# Gate at six\n\n![the gate](picture 1)\n\n![the yard](picture 3)\n\n${LANE}\n\n![none](picture 4)`
+    const after = applyOps(doc, [{ op: 'updateShape', shape: 'note', label }]).doc
+    expect([after.nodes.note.label, after.nodes.note.pictures]).toEqual([label, [PNG, '', JPEG]])
+  })
+})

@@ -1,7 +1,9 @@
+import { pictureRoomLeft, takeRoom } from './drawingPictureRoom'
 import { keepExplanations } from './explanation'
 import { rectCenter, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { groupCopies } from './group'
+import { readsAsMarkdown } from './noteDoc'
 import { shapeIdsInAll, sankeysInAll } from './held'
 import { copyMarks, copyShape } from './phases'
 import { asPlainConnector, createSankey, framesNamed, freeSankeyId, readSankeys, SANKEY_LIMITS, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey } from './sankey'
@@ -44,6 +46,8 @@ export interface CopiesLaid {
   sankeysLeft?: number
   /** How many copied bands came as plain connectors because their Sankey holds as many bands as a Sankey keeps. */
   bandsPast?: number
+  /** How many pictures of copied sticky notes are gone in their copies because the pictures of the drawing left them no room. */
+  picturesPast?: number
 }
 
 /** That only some copied Sankeys found room, in the words that end the sentence of what is full, for a person and for an agent alike. */
@@ -177,10 +181,15 @@ function bandsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragme
  * of its connectors between them: a connector whose two ends are not both in the fragment is left out. The
  * explanations that arrive with the fragment are kept in the same step. Copies that come together out of one
  * group are a group of their own, and no copy is in the group of its original (`groupCopies`). Copied bars
- * with the bands between them are a Sankey of their own, or Sankeys (`bandsOfCopies`).
+ * with the bands between them are a Sankey of their own, or Sankeys (`bandsOfCopies`). The pictures of copied
+ * sticky notes share the one allowance of the drawing with those that stand (./drawingPictureRoom.ts): one that
+ * finds no room is gone in its copy, and the answer counts them.
  */
 export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragment, place: CopyPlace): CopiesLaid {
   const nodeIds: ID[] = []
+  // Asked once, and only of a fragment that brings pictures: the room is counted over every diagram.
+  const room = fragment.nodes.some((node) => node.pictures) ? { characters: pictureRoomLeft(doc) } : undefined
+  let picturesPast = 0
   // With the items that show them: an explanation that nothing shows does not outlive a step.
   if (fragment.explanations) keepExplanations(doc, Object.values(fragment.explanations))
   const map = new Map<ID, ID>()
@@ -193,6 +202,7 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
       if (copy.later) copy.later = placesMoved(copy.later, place.offset, WORLD)
     }
     copyShape(doc, copy, place.inHand)
+    if (room && copy.pictures && readsAsMarkdown(copy)) picturesPast += takeRoom(copy.pictures, room)
     copy.id = place.id('n')
     if (place.layerId) copy.layerId = place.layerId
     else if (!into.layers.some((l) => l.id === copy.layerId)) copy.layerId = place.fallbackLayerId
@@ -219,5 +229,5 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
   const { edges, sankeys, ...plain } = bandsOfCopies(doc, into, fragment, copies, connectors, map, place)
   for (const edge of edges) into.edges[edge.id] = edge
   if (sankeys.length > 0) Object.assign(into, sankeys.reduce(withSankey, sankeysCarried(into)))
-  return { nodeIds, edgeIds: edges.map((edge) => edge.id), sankeyIds: sankeys.map((sankey) => sankey.id), ...plain }
+  return { nodeIds, edgeIds: edges.map((edge) => edge.id), sankeyIds: sankeys.map((sankey) => sankey.id), ...plain, ...(picturesPast > 0 && { picturesPast }) }
 }

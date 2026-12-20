@@ -10,12 +10,14 @@ import { shapeIdsInAll } from '../model/held'
 import { newId } from '../model/ids'
 import { isNodeEditable, layerElevation } from '../model/layers'
 import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
+import { picturesLeftOutOfCopies } from '../model/noteDocPictures'
 import { lockedBarsOf, readSankeys, SANKEY_LIMITS, sankeysOf } from '../model/sankey'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
 import type { SankeyParts } from '../model/sankeyMade'
 import { readSankeyTable, readSankeyTableOfTags, SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
 import type { RowLeftOut, SankeyTableKept, SankeyTableRead, SankeyTableRow, SankeyTableRows } from '../model/sankeyTable'
 import type { ArchDocument, ID, Sankey, Vec2 } from '../model/types'
+import { LIMITS } from '../model/validate'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
 import { bridge, stagePoint } from '../scene/bridge'
@@ -172,6 +174,11 @@ function sayPlainBands(laid: CopiesLaid, unread = false): void {
   else if (unread) toast(COPIED_SANKEY_UNREAD)
 }
 
+/** Says where copies of sticky notes were laid without pictures for which the drawing has no room left: then, and not when the drawing is next opened. */
+function sayPicturesPast(laid: CopiesLaid): void {
+  if (laid.picturesPast) toast(picturesLeftOutOfCopies(laid.picturesPast, LIMITS.explanationPictures))
+}
+
 function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
 }
@@ -242,6 +249,7 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
     const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {} }, { offset, fallbackLayerId: layer.id })
     if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
+    sayPicturesPast(created)
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
   })
@@ -767,6 +775,7 @@ export function duplicateSelection(): boolean {
   })
   const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId }))
   sayPlainBands(created)
+  sayPicturesPast(created)
   selectCreated(
     created,
     nodes.map((node) => node.id),

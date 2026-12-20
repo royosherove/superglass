@@ -10,7 +10,8 @@ import { writtenAndRead } from './noteDocStepsTexts'
 function wordsAt(blocks: readonly ExplanationBlock[], caret: Caret): string | undefined {
   const block = blocks[caret.block]
   if (block === undefined) return undefined
-  if (block.block === 'picture') return caret.item === 0 && caret.opens !== undefined ? '' : undefined
+  // Beside a picture: before it or after it, as one sign would be; its line with no words yet stands after it.
+  if (block.block === 'picture') return caret.item !== 0 ? undefined : caret.opens !== undefined ? '' : ' '
   const runs = block.block === 'list' ? block.items[caret.item] : caret.item === 0 ? block.runs : undefined
   return runs && wordsOfRuns(runs)
 }
@@ -19,8 +20,8 @@ const pairAt = (words: string, offset: number): boolean => /[\ud800-\udbff]/.tes
 
 /**
  * What every step that was done is held to: the way back to Markdown and forward gives the same blocks, within
- * the bounds of a note, and the caret stands at a place of those blocks, never between the two units of one
- * character.
+ * the bounds of a note, and the caret stands at a place of those blocks (in the words of a line, or before or after
+ * a picture), never between the two units of one character.
  */
 export function heldAfter(stepped: Stepped): asserts stepped is Extract<Stepped, { ok: true }> {
   if (!stepped.ok) throw new Error(`refused: ${stepped.why}`)
