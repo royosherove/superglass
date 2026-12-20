@@ -283,7 +283,8 @@ describe('parseDocument survives a wrong value in any place', () => {
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
         '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver|bundles)' +
         // How solid a layer's sheet is, or that it is outline only, and its outline: a layer that does not say has the see-through, square sheet.
-        '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly|sheetShape)' +
+        // And that a layer stands beside the layer before it: one that does not say has a storey of its own.
+        '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly|sheetShape|beside)' +
         // The mark of the start view: a saved view without it is simply not the one its diagram opens with.
         '|(diagrams\\.\\w+\\.)?views\\.\\d+\\.start' +
         // An explanation: a name of it may go while other items show it (each of the fixture's two is shown by

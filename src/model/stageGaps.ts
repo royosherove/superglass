@@ -1,3 +1,4 @@
+import { storeyRuns } from './storey'
 import type { ArchDocument, ID, Layer } from './types'
 
 /*
@@ -18,7 +19,7 @@ export const STAGE_GAPS: unique symbol = Symbol('stageGaps')
 
 /** What the room is read of: the layers of a document, or of the diagram inside a shape. */
 interface Layered {
-  layers: readonly Pick<Layer, 'id'>[]
+  layers: readonly Pick<Layer, 'id' | 'beside'>[]
 }
 
 const NO_GAPS: StageGaps = Object.freeze(Object.create(null))
@@ -39,7 +40,8 @@ const counts = new WeakMap<object, { layers: Layered['layers']; gaps: StageGaps 
 
 /**
  * The one reckoning of what counts under which layer: an own entry of a plain record, by the id of a layer of
- * the stack that is not its lowest, as `counted` has it, and only where that is more than 0. The answer has no
+ * the stack that is not of its lowest storey (./storey: the lowest layer and the layers that stand beside it),
+ * as `counted` has it, and only where that is more than 0. The answer has no
  * prototype, so an id such as "constructor" finds nothing that was not laid, and it cannot be written in place.
  */
 function counting(layers: Layered['layers'], laid: unknown): StageGaps {
@@ -47,7 +49,7 @@ function counting(layers: Layered['layers'], laid: unknown): StageGaps {
   const kept = counts.get(laid)
   if (kept?.layers === layers) return kept.gaps
   let found: Record<ID, number> | null = null
-  for (let at = 1; at < layers.length; at++) {
+  for (let at = storeyRuns(layers)[0]?.length ?? 0; at < layers.length; at++) {
     const id = layers[at].id
     const gap = counted(Object.getOwnPropertyDescriptor(laid, id)?.value)
     if (gap > 0) (found ??= Object.create(null) as Record<ID, number>)[id] = gap
@@ -59,7 +61,8 @@ function counting(layers: Layered['layers'], laid: unknown): StageGaps {
 
 /**
  * The room that counts under each layer of a stack, by the layer's id; a layer with none has no entry. Whatever
- * stands under the key, every entry is a number over 0 and up to `GAP_MAX`, and the lowest layer has none.
+ * stands under the key, every entry is a number over 0 and up to `GAP_MAX`, and no layer of the lowest storey
+ * has one.
  */
 export function stageGapsOf(stack: Layered): StageGaps {
   return counting(stack.layers, (stack as { [STAGE_GAPS]?: unknown })[STAGE_GAPS])

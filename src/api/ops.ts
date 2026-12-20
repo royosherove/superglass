@@ -3215,10 +3215,12 @@ const updateLayer: Handler = (c, f, scope) => {
     moveLayerAt(layers, layers.indexOf(layer), index)
   }
   if (ground) scope.content.groundLayerId = layer.id
-  if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(layer, sheetShape)
-  if (sheet || sheetOff) sheetSized(c, scope.content, layer, sheet ?? null)
+  // A layer that is moved may be laid into the list anew: its sheet is written to the layer that the list holds.
+  const inList = layers.find((one) => one.id === layer.id) ?? layer
+  if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(inList, sheetShape)
+  if (sheet || sheetOff) sheetSized(c, scope.content, inList, sheet ?? null)
   const result: OpResult = { op: 'updateLayer', id: layer.id }
-  return by ? { ...result, ...layerMovedBy(c, scope.content, layer, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
+  return by ? { ...result, ...layerMovedBy(c, scope.content, inList, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
 }
 
 /** The longest step of "moveBy" along one axis: from one end of the world to the other. */

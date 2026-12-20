@@ -122,11 +122,14 @@ type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' 
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
- * so a layer has the one or the other: that is all a file can hold. Each keeps a box of its sheet.
+ * so a layer has the one or the other: that is all a file can hold. Each keeps a box of its sheet. That it
+ * stands beside the layer before it is said by one that is not the lowest of its list, which cannot say it.
  */
-type CompleteLayer =
-  | (CompleteFields<Omit<Layer, 'outlineOnly'>> & { outlineOnly?: never })
-  | (CompleteFields<Omit<Layer, 'solid'>> & { solid?: never })
+type CompleteLayer = (
+  | (CompleteFields<Omit<Layer, 'outlineOnly' | 'beside'>> & { outlineOnly?: never })
+  | (CompleteFields<Omit<Layer, 'solid' | 'beside'>> & { solid?: never })
+) &
+  Pick<Layer, 'beside'>
 
 /**
  * Artwork text exactly as the app keeps it (`serializeArtwork`), using everything the artwork format has: a base
@@ -343,7 +346,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
   name: 'Everything',
   layers: [
     { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25, sheetDepth: 2400, sheetWidth: 3200, sheetX: 40, sheetZ: -60, sheetShape: 'rounded' },
-    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000, sheetShape: 'circle' },
+    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000, sheetShape: 'circle', beside: true },
   ],
   groundLayerId: 'l_top',
   nodes: {
@@ -1376,13 +1379,15 @@ export function problems(doc: ArchDocument): string[] {
     const layerIds = new Set<string>()
     check(Array.isArray(d.layers) && d.layers.length >= 1 && d.layers.length <= 200, `${of}layer count`)
     for (const layer of Array.isArray(d.layers) ? d.layers : []) {
-      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ', 'sheetShape'], true)) continue
+      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ', 'sheetShape', 'beside'], true)) continue
       // The box it keeps of its sheet: four numbers or none, the middle as far as a place goes, each side as a shape's.
       const box = ['sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'].filter((key) => key in layer)
       check(box.length === 0 || box.length === 4, `${of}layer ${layer.id} sheet box of ${box.length}`)
       for (const key of box) check(key === 'sheetX' || key === 'sheetZ' ? num(layer[key], -1_000_000, 1_000_000) : num(layer[key], 1, 100_000), `${of}layer ${layer.id} ${key}`)
       // The outline of its sheet: one short plain word. A square sheet keeps no word.
       if ('sheetShape' in layer) check(typeof layer.sheetShape === 'string' && THEME_ID.test(layer.sheetShape) && !(layer.sheetShape in Object.prototype) && layer.sheetShape !== 'square', `${of}layer ${layer.id} sheetShape`)
+      // That it stands beside the layer before it: kept only when true, and never on the lowest layer.
+      if ('beside' in layer) check(layer.beside === true && layer !== d.layers[0], `${of}layer ${layer.id} beside`)
       // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
       if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
       // Outline only: kept only when true, and never beside a number.

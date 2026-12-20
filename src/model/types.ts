@@ -376,6 +376,12 @@ export interface Layer {
    * as it is written and its sheet is drawn square. Read and written through src/model/layerSheet.ts.
    */
   sheetShape?: string
+  /**
+   * The layer stands beside the layer before it in the list, at the same height of the stack, each on a sheet
+   * of its own. Never stored false, and never on the lowest layer of a list. Read and written through
+   * src/model/storey.ts.
+   */
+  beside?: true
 }
 
 export type LabelMode = 'flat' | 'billboard'

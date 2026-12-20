@@ -1,3 +1,4 @@
+import { leading, standsBeside } from './storey'
 import type { Layer } from './types'
 
 /**
@@ -6,10 +7,11 @@ import type { Layer } from './types'
  * shape wrapped into a diagram of its own or brought out of one. A test that reads the sources holds that no
  * other file writes such a list.
  *
- * One place, so that a rule of the whole list has one place to stand. The rule that it will hold: layers that
- * share one height of the stack are a run of the list, and a run stays together through every write. A layer
- * added above one of a run lands above the run, a run whose first layer goes is led by the next, a layer that
- * is moved takes its place whole. No layer shares a height yet, and each of these does what its name says.
+ * One place, so that a rule of the whole list has one place to stand. The rule that it holds: the layers of one
+ * storey (./storey) are a run of the list, and a run stays together through every write. A layer that is added
+ * or moved has a storey of its own and never lands inside a run, a run whose first layer goes is led by the
+ * next, and the lowest layer of a list stands beside nothing. In a list where no layer shares a storey each of
+ * these does what its name says.
  *
  * Pure. Each changes the list, or the diagram, that it is handed.
  */
@@ -19,28 +21,65 @@ interface Listed {
   layers: Layer[]
 }
 
-/** Adds a layer as the `at`-th of the list, counted from the lowest; at the length of the list it is the top. */
+/** The first place from `at` on, going `by`, at which a layer does not stand beside the one before it: no place inside a run. */
+function pastRun(layers: readonly Layer[], at: number, by: 1 | -1): number {
+  let place = at
+  while (standsBeside(layers, place)) place += by
+  return place
+}
+
+/** Makes the `at`-th layer of a list the first of its storey, where the list has such a layer. */
+function leadFrom(layers: Layer[], at: number): void {
+  const layer = layers[at]
+  if (layer && leading(layer) !== layer) layers[at] = leading(layer)
+}
+
+/**
+ * Adds a layer as the `at`-th of the list, counted from the lowest; at the length of the list it is the top.
+ * It has a storey of its own: where that place is inside a run it lands above the run, and it stands beside
+ * nothing, whatever the layer that was handed says (a copy of a layer is added so).
+ */
 export function addLayerAt(layers: Layer[], at: number, layer: Layer): void {
-  layers.splice(at, 0, layer)
+  layers.splice(pastRun(layers, at, 1), 0, leading(layer))
 }
 
-/** Takes the `at`-th layer out of the list. */
+/** Takes the `at`-th layer out of the list. Where it was the first of a run, the next is the first. */
 export function takeLayerAt(layers: Layer[], at: number): void {
+  const led = !standsBeside(layers, at)
   layers.splice(at, 1)
+  if (led) leadFrom(layers, at)
 }
 
-/** Moves the `from`-th layer: it is the `to`-th of the list afterwards. */
+/**
+ * Moves the `from`-th layer: it is the `to`-th of the list afterwards, with a storey of its own. Where that
+ * place is inside a run it lands past the run, on the side that it was moved towards.
+ */
 export function moveLayerAt(layers: Layer[], from: number, to: number): void {
-  const [layer] = layers.splice(from, 1)
-  layers.splice(to, 0, layer)
+  if (from === to) return
+  const layer = layers[from]
+  takeLayerAt(layers, from)
+  layers.splice(pastRun(layers, to, to < from ? -1 : 1), 0, leading(layer))
 }
 
-/** Keeps the layers of a diagram that `stays` says and lets the others go. The diagram holds a new list. */
+/**
+ * Keeps the layers of a diagram that `stays` says and lets the others go. The diagram holds a new list. The
+ * first that stays of a run is the first of what is left of it.
+ */
 export function keepLayers(diagram: Listed, stays: (layer: Layer) => boolean): void {
-  diagram.layers = diagram.layers.filter(stays)
+  const before = diagram.layers
+  let led = false
+  const kept: Layer[] = []
+  before.forEach((layer, at) => {
+    if (!standsBeside(before, at)) led = false
+    if (!stays(layer)) return
+    kept.push(led ? layer : leading(layer))
+    led = true
+  })
+  diagram.layers = kept
 }
 
-/** Lays a whole list in the place of the diagram's own. */
+/** Lays a whole list in the place of the diagram's own. Its lowest layer stands beside nothing. */
 export function layLayers(diagram: Listed, layers: Layer[]): void {
+  leadFrom(layers, 0)
   diagram.layers = layers
 }

@@ -68,6 +68,7 @@ import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet, keepSheetBox, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept } from './layerSheet'
 import type { SheetBox } from './layerSheet'
+import { keepBeside } from './storey'
 import { CLEANED_SAYS, cleanText, cutTo } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
@@ -1446,6 +1447,10 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   keepSheet(layer, { solid: r.optional('solid', number(0, 1)), outlineOnly: r.optional('outlineOnly', boolean) || undefined })
   keepSheetBox(layer, readSheetBox(r))
   keepSheetShape(layer, r.optional('sheetShape', sheetShape))
+  // That it stands beside the layer before it, on one storey: kept only when true, and never on the lowest layer.
+  const beside = r.optional('beside', boolean)
+  if (beside && index === 0) r.warn('"beside" is for a layer that has a layer under it; ignored.')
+  keepBeside(layer, beside && index > 0)
   r.finish(layer)
   return layer
 }
@@ -4836,8 +4841,9 @@ const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerI
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
-// the outline of the sheet: last, where a build that knows the box and not the outline writes it back.
-const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape'])
+// the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
+// stands beside the layer before it: last, where a build that knows the outline and not this writes it back.
+const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])

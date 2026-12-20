@@ -1,6 +1,7 @@
 import { nodeStandingHeight } from './nodeStanding'
 import { stageGapsOf } from './stageGaps'
 import type { StageGaps } from './stageGaps'
+import { standsBeside, storeyRuns } from './storey'
 import type { ID, Layer, NodeItem } from './types'
 
 /**
@@ -19,6 +20,10 @@ import type { ID, Layer, NodeItem } from './types'
  * height. Every shape that names a layer counts, whether its layer is shown or not: one layer has one height
  * whatever the view shows. A stack may also carry room UNDER a layer (./stageGaps): that layer and every layer
  * above it stand higher by it, and it is no part of the gap above a layer, which the shapes and the Spread make.
+ *
+ * Layers may share a height (./storey: a layer that stands beside the one before it). Then all of this is said
+ * of the storey: its layers stand at one height, its need is the need of the tallest of them, and the room under
+ * it is the most room under any of them.
  */
 
 /** The clear space kept between the top of a layer's tallest shape and the layer above. */
@@ -35,7 +40,7 @@ export const ROOM_FULL_FROM = USUAL_REACH + ROOM_AIR
 
 /** What the rule reads of a drawing: a document, or the diagram inside a shape. */
 export interface LayerStack {
-  layers: readonly Pick<Layer, 'id'>[]
+  layers: readonly Pick<Layer, 'id' | 'beside'>[]
   groundLayerId: ID
   nodes: Readonly<Record<ID, NodeItem>>
 }
@@ -54,6 +59,8 @@ interface ShapeRead {
 /** The heights of one stack at one Spread, with what they were summed for. */
 interface Table {
   ids: readonly ID[]
+  /** Of each layer, whether it stood beside the layer before it. */
+  beside: readonly boolean[]
   groundLayerId: ID
   spread: number
   /** The room under layers that counted. */
@@ -158,37 +165,54 @@ function gapFor(need: number, spread: number): number {
 /** Whether a table was summed for this stack: the room under its layers is held by its numbers, not by the record. */
 function sameStack(table: Table, stack: LayerStack, spread: number, gaps: StageGaps): boolean {
   if (table.spread !== spread || table.groundLayerId !== stack.groundLayerId || table.ids.length !== stack.layers.length) return false
-  return stack.layers.every((layer, index) => layer.id === table.ids[index] && gaps[layer.id] === table.gaps[layer.id])
+  return stack.layers.every((layer, index) => layer.id === table.ids[index] && standsBeside(stack.layers, index) === table.beside[index] && gaps[layer.id] === table.gaps[layer.id])
+}
+
+/** The ids of the layers of each storey of a stack, the lowest storey first. */
+function storeysOf(stack: Pick<LayerStack, 'layers'>): ID[][] {
+  return storeyRuns(stack.layers).map((run) => run.map((layer) => layer.id))
+}
+
+/** Which storey of those holds a layer, counted from the lowest; under 0 where none does. */
+function storeyHolding(storeys: readonly ID[][], layerId: ID): number {
+  return storeys.findIndex((ids) => ids.includes(layerId))
+}
+
+/** The greatest of what `of` says of each layer of a storey. */
+function most(ids: readonly ID[], of: (id: ID) => number): number {
+  return ids.reduce((greatest, id) => Math.max(greatest, of(id)), -Infinity)
 }
 
 /**
- * How many layers above the ground layer a layer stands, by the stack's order (below 0: under it). 0 for a
+ * How many storeys above the ground layer a layer stands, by the stack's order (below 0: under it). 0 for a
  * layer that is not there, and a stack whose ground layer is not there counts from its lowest layer. The one
  * place that says it: `layerStorey` of ./layers answers from here.
  */
 export function storeyOf(stack: Pick<LayerStack, 'layers' | 'groundLayerId'>, layerId: ID): number {
-  const place = (id: ID) => stack.layers.findIndex((layer) => layer.id === id)
-  const index = place(layerId)
-  return index < 0 ? 0 : index - Math.max(0, place(stack.groundLayerId))
+  const storeys = storeysOf(stack)
+  const storey = storeyHolding(storeys, layerId)
+  return storey < 0 ? 0 : storey - Math.max(0, storeyHolding(storeys, stack.groundLayerId))
 }
 
 /**
- * Each layer stands where the Spread alone puts it (its storey times the Spread), higher by what the layers
- * beneath it need beyond the Spread, and by the room under it and under the layers beneath it. Where none needs
+ * Each storey stands where the Spread alone puts it (its number times the Spread), higher by what the storeys
+ * beneath it need beyond the Spread, and by the room under it and under the storeys beneath it. Where none needs
  * more and there is no such room the answer is that product itself, to the bit.
  */
 function summed(needs: Walk['needs'], stack: LayerStack, spread: number, gaps: StageGaps): Table {
-  const ids = stack.layers.map((layer) => layer.id)
+  const storeys = storeysOf(stack)
+  const ground = Math.max(0, storeyHolding(storeys, stack.groundLayerId))
   const heights = new Map<ID, number>()
   let risen = 0
-  ids.forEach((id) => {
-    const under = gaps[id]
-    if (under !== undefined) risen += under * share(spread)
-    const usual = storeyOf(stack, id) * spread
-    heights.set(id, risen > 0 ? usual + risen : usual)
-    risen += gapFor(needs.get(id) ?? 0, spread) - spread
+  storeys.forEach((ids, storey) => {
+    const under = most(ids, (id) => gaps[id] ?? 0)
+    if (under > 0) risen += under * share(spread)
+    const usual = (storey - ground) * spread
+    for (const id of ids) heights.set(id, risen > 0 ? usual + risen : usual)
+    risen += gapFor(most(ids, (id) => needs.get(id) ?? 0), spread) - spread
   })
-  return { ids, groundLayerId: stack.groundLayerId, spread, gaps, heights }
+  const beside = stack.layers.map((_, at) => standsBeside(stack.layers, at))
+  return { ids: stack.layers.map((layer) => layer.id), beside, groundLayerId: stack.groundLayerId, spread, gaps, heights }
 }
 
 /**
@@ -202,7 +226,10 @@ export function layerHeights(stack: LayerStack, spread: number): ReadonlyMap<ID,
   return kept.table.heights
 }
 
-/** How far over a layer the next one stands, or would stand if one were made there. */
+/** How far over the storey of a layer the next one stands, or would stand if one were made there. */
 export function gapAbove(doc: LayerStack & { settings: { layerSpacing: number } }, layerId: ID): number {
-  return gapFor(walkOf(doc.nodes).needs.get(layerId) ?? 0, doc.settings.layerSpacing)
+  const needs = walkOf(doc.nodes).needs
+  const storeys = storeysOf(doc)
+  const mates = storeys[storeyHolding(storeys, layerId)] ?? [layerId]
+  return gapFor(most(mates, (id) => needs.get(id) ?? 0), doc.settings.layerSpacing)
 }

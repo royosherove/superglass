@@ -12,8 +12,9 @@ export function layerIndex(doc: ArchDocument, id: ID): number {
 }
 
 /**
- * How many layers above the ground layer a layer stands, by the stack's order (below 0: under it). 0 for a
- * layer that is not there. Never a height: a tall shape makes the layers above it stand further apart.
+ * How many storeys above the ground layer a layer stands, by the stack's order (below 0: under it): layers
+ * that stand beside one another are on one storey (./storey). 0 for a layer that is not there. Never a height:
+ * a tall shape makes the layers above it stand further apart.
  */
 export function layerStorey(doc: ArchDocument, id: ID): number {
   return storeyOf(doc, id)
@@ -22,8 +23,8 @@ export function layerStorey(doc: ArchDocument, id: ID): number {
 /**
  * World Y of a layer's plane. The lowest layer stands where the Spread alone puts it (the ground layer at 0),
  * and every other layer at least `settings.layerSpacing` over the one beneath: more where a tall shape beneath
- * needs the space, so the ground layer leaves 0 while a layer under it does (the one rule is ./layerRoom). 0 for
- * a layer that is not there.
+ * needs the space, so the ground layer leaves 0 while a layer under it does (the one rule is ./layerRoom). A
+ * layer that stands beside another has its height. 0 for a layer that is not there.
  */
 export function layerElevation(doc: ArchDocument, id: ID): number {
   return layerHeights(doc, doc.settings.layerSpacing).get(id) ?? 0

@@ -1,0 +1,43 @@
+import type { Layer } from './types'
+
+/**
+ * The storeys of a stack of layers. A storey is one height of the stack: a layer, and the layers after it in the
+ * list that say that they stand beside it (`Layer.beside`). So the layers of one storey are a run of the list,
+ * the list stays the one order of the stack, and a list in which no layer says so has one layer a storey.
+ *
+ * This file alone reads and writes the mark. How high a storey stands is ./layerRoom; that a run stays together
+ * through every write of the list is ./layerList.
+ *
+ * Pure.
+ */
+
+/** A layer, as far as its storey goes. */
+type Marked = Pick<Layer, 'beside'>
+
+/** Whether the `at`-th layer of a list stands on the storey of the layer before it. The lowest layer never does: no layer is under it. */
+export function standsBeside(layers: readonly Marked[], at: number): boolean {
+  return at > 0 && layers[at]?.beside === true
+}
+
+/** The layers of each storey of a list, the lowest storey first, each in the order of the list. */
+export function storeyRuns<L extends Marked>(layers: readonly L[]): L[][] {
+  const runs: L[][] = []
+  layers.forEach((layer, at) => {
+    if (standsBeside(layers, at)) runs[runs.length - 1].push(layer)
+    else runs.push([layer])
+  })
+  return runs
+}
+
+/** Makes a layer say that it stands beside the layer before it, or say nothing: the one writer of the mark. */
+export function keepBeside(layer: Layer, beside: boolean | undefined): void {
+  if (beside) layer.beside = true
+  else delete layer.beside
+}
+
+/** The layer as the first of a storey: the very layer where it bears no mark, else a copy of it without the mark. */
+export function leading(layer: Layer): Layer {
+  if (!('beside' in layer)) return layer
+  const { beside: _beside, ...first } = layer
+  return first
+}

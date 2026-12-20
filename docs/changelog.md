@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A drawing file can put two layers at the same height in the 3D view, each on its own sheet. A layer
+  that says `"beside": true` in the file stands beside the layer before it in the list of layers. The
+  lowest layer cannot say it. Only a file says this: the app has no command for it. An older Superglass
+  opens such a file with the layers one above the other, and keeps the key when it saves.
 - In Settings, Agent's style guide: when the style guide was changed after you typed yours, the choice
   between Keep mine and Keep what is there now stays until you make it. The two buttons appear once the
   app's server has answered, and are greyed while your choice is being saved.
