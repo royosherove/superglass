@@ -1,6 +1,6 @@
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../api/layout'
 import type { LayoutOptions } from '../../api/layout'
-import { conceptById, createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { conceptById, createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
@@ -9,15 +9,21 @@ import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
-import type { Drawn, End } from './drawn'
+import type { Drawn, End, Sign } from './drawn'
 import { LAID_LIMITS } from './limits'
 import { seated } from './seat'
 import { laidSize } from './sizes'
 
-export type { Drawn, End }
+export type { Drawn, End, Sign }
 
 /** What of the look of a line a drawing may say: nothing else of a style is carried. */
 const LINE_LOOKS = ['arrowStart', 'arrowEnd', 'dash', 'width'] as const satisfies ReadonlyArray<keyof EdgeStyle>
+
+/** The outline of each small sign, in the units of the model: a dot has none, and round a ringed dot it is wide enough to read as a ring. */
+const SIGN_OUTLINES: Readonly<Record<Sign, number>> = { dot: 0, ringedDot: 7 }
+
+/** The outline of a sign, asked by a key of the table's own: a sign that is neither of the two is the plain dot. */
+const outlineOf = (sign: Sign): number => (Object.hasOwn(SIGN_OUTLINES, sign) ? SIGN_OUTLINES[sign] : SIGN_OUTLINES.dot)
 
 /** The name of a diagram of a file: the file's own name without its folders and its ending, on one line, cleaned as a name of the model is, as long as a name may be. Nothing: the app's name for a new diagram. */
 function nameOf(fileName: string): string | undefined {
@@ -147,11 +153,12 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
   }
   const concepts = drawn.shapes.map(conceptNamed)
   const shapes = drawn.shapes.map(({ kind, label }, nth) => ({ kind: concepts[nth]?.kind ?? kind, label: labelOf(label) }))
-  const sizes = shapes.map(({ kind, label }, nth) => laidSize(kind, label, concepts[nth]?.size))
+  const sizes = shapes.map(({ kind, label }, nth) => (drawn.shapes[nth].sign ? KINDS[kind].minSize : laidSize(kind, label, concepts[nth]?.size)))
   const seats = seated(drawn, sizes, doc.settings.gridSize)
   shapes.forEach(({ kind, label }, nth) => {
     const id = `n${nth + 1}`
-    doc.nodes[id] = createNode({ id, layerId: layer.id, kind, label, ...seats.shapes[nth], size: sizes[nth], concept: concepts[nth]?.id })
+    const { sign } = drawn.shapes[nth]
+    doc.nodes[id] = createNode({ id, layerId: layer.id, kind, label, ...seats.shapes[nth], size: sizes[nth], concept: concepts[nth]?.id, ...(sign && { style: { strokeWidth: outlineOf(sign) } }) })
   })
   drawn.zones.forEach(({ label, concept }, nth) => {
     const id = `z${nth + 1}`

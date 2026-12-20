@@ -42,13 +42,20 @@ of equal cells.
 
 Styles, classes, `click` links, icons and pictures are left out. The message after opening says how many.
 
+A Mermaid state diagram opens too: a file that begins with `stateDiagram` or `stateDiagram-v2`. It needs at
+least one transition, one state with a description (`Idle : waits for work`) or one state written with
+`state`: a file of single words under that first line is not opened, and the message says what it needs.
+Each state becomes a rounded box, a state that holds other states a zone, a choice a diamond, the start a
+small dot, the end a small dot with a ring, and each transition a connector with its words. Notes are left
+out, and the message after opening says how many.
+
 A Mermaid Sankey opens too: a file that begins with `sankey` or `sankey-beta`. Each name becomes a bar and
 each row a band with its amount. A row that cannot be read is left out, and the message after opening says
 how many.
 
-Other kinds of Mermaid diagram do not open. State, class, entity relationship, C4, architecture and block
-diagrams and mind maps do not open yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not
-open. If you drop such a file on the drawing, it is kept as a file.
+Other kinds of Mermaid diagram do not open. Class, entity relationship, C4, architecture and block diagrams
+and mind maps do not open yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not open. If
+you drop such a file on the drawing, it is kept as a file.
 
 ### DOT
 

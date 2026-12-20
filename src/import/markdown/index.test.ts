@@ -69,6 +69,13 @@ describe('the reader of Markdown files', () => {
     expect(labels(second)).toEqual(['Intake', 'Review'])
   })
 
+  it('opens a first block that is a Mermaid state diagram, and says its note in the words of that reader', async () => {
+    const made = await read(page(fenced('mermaid', 'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : work comes\n  note right of Idle : rests\n'), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 2 }, part: 1, leftOut: [{ kind: 'mermaid.notes', count: 1 }], laidOut: true })
+    expect(labels(made)).toEqual(['', 'Idle', 'Busy'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: 1 note. The Markdown file stays as it is.')
+  })
+
   it('says what the reader of the block left out in the words of that reader', async () => {
     const made = await read(page(fenced('mermaid', flowchart([link(node('A', 'Intake'), node('B', 'Review'), '--->')]))))
     expect('doc' in made && made.leftOut).toEqual([{ kind: 'mermaid.layoutHints', count: 1 }])

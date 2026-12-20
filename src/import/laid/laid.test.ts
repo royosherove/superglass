@@ -7,7 +7,7 @@ import type { Rect2 } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { EXTENT, parseDocument } from '../../model/validate'
 import { laidOut } from './index'
-import type { Drawn } from './index'
+import type { Drawn, Sign } from './index'
 import { LAID_LIMITS } from './limits'
 import { box, chain, fan, joins } from './testing/drawn'
 
@@ -88,6 +88,26 @@ describe('a drawing whose file says no places, laid out', () => {
     expect(leftOut).toEqual([])
     expect(footprintBounds(doc.nodes.z1).minX).toBeGreaterThanOrEqual(footprintBounds(doc.nodes.n1).maxX)
     expect(pointInFootprint(doc.nodes.z1, doc.nodes.n2.position)).toBe(true)
+  })
+
+  it('lays a shape that is a sign at the least size of its kind, in its zone and with its connectors, and every other shape as before', () => {
+    const signed: Drawn = { ...TO_A_ZONE, shapes: [{ kind: 'ellipse', label: '', sign: 'dot' }, { kind: 'ellipse', label: '', zone: 0, sign: 'ringedDot' }] }
+    const { doc } = opened(signed)
+    for (const sign of [doc.nodes.n1, doc.nodes.n2]) expect([sign.size.width, sign.size.depth, sign.label]).toEqual([KINDS.ellipse.minSize.width, KINDS.ellipse.minSize.depth, ''])
+    expect(pointInFootprint(doc.nodes.z1, doc.nodes.n2.position)).toBe(true)
+    expect(Object.values(doc.edges).map((edge) => [edge.source.nodeId, edge.target.nodeId])).toEqual([['n1', 'z1'], ['z1', 'n2']]) // prettier-ignore
+    const plain = opened({ ...signed, shapes: signed.shapes.map(({ sign: _sign, ...shape }) => shape) }).doc
+    // A dot has no outline and a ringed dot a wider one than a shape of its kind: both in the colours of the kind.
+    const [dot, ringed, usual] = [doc.nodes.n1, doc.nodes.n2, plain.nodes.n1].map((shape) => shape.style)
+    expect(dot.strokeWidth).toBe(0)
+    expect(ringed.strokeWidth).toBeGreaterThan(usual.strokeWidth)
+    expect([dot, ringed].map((style) => ({ ...style, strokeWidth: usual.strokeWidth }))).toEqual([usual, usual])
+    for (const shape of [plain.nodes.n1, plain.nodes.n2]) expect([shape.size.width, shape.size.depth]).toEqual([KINDS.ellipse.size.width, KINDS.ellipse.size.depth])
+  })
+
+  it.each([true, 'ring', 'constructor', 'toString', 7, {}])('draws a sign that is neither a dot nor a ringed dot (%j) as the plain dot', (neither) => {
+    const { doc } = opened({ ...TO_A_ZONE, shapes: [{ kind: 'ellipse', label: '', sign: 'dot' }, { kind: 'ellipse', label: '', zone: 0, sign: neither as Sign }] })
+    expect(doc.nodes.n2.style).toEqual(doc.nodes.n1.style)
   })
 
   it('sets the three shapes of a loop apart', () => {

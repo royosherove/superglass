@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A Mermaid state diagram opens as a new diagram: a `.mmd` or `.mermaid` file that begins with
+  `stateDiagram` or `stateDiagram-v2` and holds a transition, a state with a description or a state written
+  with `state`. Each state is a rounded box, a state that holds other states is a zone, the start is a dot,
+  the end is a dot with a ring, and each transition is a connector with its words. Choose it in File, Open
+  diagram, drop it on the drawing, or hand it to `superglass new --from` or to an agent. Such a block in a
+  Markdown file opens by Open diagram or a drop.
 - The name of a diamond or hexagon layer sheet hangs at its edge, as on a round or rounded sheet.
 - In the example "Where a bike share runs" under "C4", the cloud region, the service cluster, the database
   server and the payments server each open a diagram of what is inside them.

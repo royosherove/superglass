@@ -290,6 +290,13 @@ describe('what a flowchart asks for and a diagram does not carry', () => {
     expect(left).toEqual({})
   })
 
+  it('ends a description in braces at its own closing brace: the statements after it are drawn, those on its line too', () => {
+    const { drawn, left } = read(flowchart(['accDescr { Ghost --> Lost }', 'A --> B', 'accDescr {', 'Ghost', '} B --> C', '}', 'C --> D']))
+    expect(labels(drawn)).toEqual(['A', 'B', 'C', 'D'])
+    expect(ends(drawn)).toEqual(['A > B', 'B > C', 'C > D'])
+    expect(left).toEqual({ notRead: 1 })
+  })
+
   it('skips a statement that it cannot read, counts it, and reads the next', () => {
     const { drawn, left } = read(flowchart(['A --> B', 'A -> B', 'C[never closed', ') --> A', 'end', 'B --> D']))
     expect(ends(drawn)).toEqual(['A > B', 'B > D'])
@@ -312,7 +319,6 @@ describe('a text that is not opened', () => {
     ['a graph of another tool with its brace on the next line', 'graph\n{\n A -- B\n}\n', { kind: 'notThis' }],
     ['a flowchart with no node', 'flowchart TD\n%% nothing\nstyle A fill:#f00\n', { kind: 'nothingDrawn' }],
     ['a sequence diagram', 'sequenceDiagram\nA->>B: hello\n', { kind: 'own', key: 'sequence' }],
-    ['a state diagram', '%% first\nstateDiagram-v2\n[*] --> A\n', { kind: 'own', key: 'state' }],
     ['a pie chart', 'pie title Pets\n"Dogs" : 3\n', { kind: 'own', key: 'pie' }],
   ])('%s is refused', (_what, text, refused) => {
     expect(refusal(text)).toEqual(refused)

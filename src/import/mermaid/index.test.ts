@@ -4,12 +4,14 @@ import type { ArchDocument, NodeItem } from '../../model/types'
 import { parseDocument } from '../../model/validate'
 import { NAME } from '../../name.mjs'
 import { IMPORT_LIMITS } from '../limits'
-import type { Imported, ImportProgress } from '../result'
+import type { Imported, ImportProgress, Refused } from '../result'
+import { keptSays, refusedSays } from '../words'
+import { mermaid } from './format'
 import { importer } from './index'
 import { OTHER_KINDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 import { sample } from './testing/sample'
-import { address, bytesOf, flowchart, many, subgraph, tag } from './testing/text'
+import { address, bytesOf, flowchart, many, stateDiagram, subgraph, tag } from './testing/text'
 
 type Opened = Extract<Imported, { doc: ArchDocument }>
 
@@ -141,14 +143,13 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 2)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 3)
   })
 
   it('says each refusal of its own word for word', () => {
     const said = Object.fromEntries(Object.entries(importer.refusals ?? {}).map(([key, { why, advice }]) => [key, advice === undefined ? why : `${why}: ${advice}`]))
     const name = NAME.display
     expect(said).toEqual({
-      state: `is a Mermaid state diagram, which ${name} does not open yet`,
       entity: `is a Mermaid entity relationship diagram, which ${name} does not open yet`,
       class: `is a Mermaid class diagram, which ${name} does not open yet`,
       c4: `is a Mermaid C4 diagram, which ${name} does not open yet`,
@@ -161,7 +162,17 @@ describe('a file that the Mermaid reader does not open', () => {
       pie: `is a Mermaid pie chart, which ${name} does not open`,
       sankeyCharacters: 'is too long for a Sankey (100,000 characters at the most)',
       sankeyRows: 'is too long for a Sankey (2,000 rows at the most)',
+      stateNoStatement: 'is a Mermaid state diagram that holds no transition between two states and no state with a description',
     })
+  })
+
+  it('says of a state diagram of single words what such a file needs, where it is opened and where a drop keeps it', async () => {
+    const bytes = bytesOf(stateDiagram(['Dear', 'reader']))
+    const refused = (await refusal(bytes)) as Refused
+    expect(refused).toEqual({ kind: 'own', key: 'stateNoStatement' })
+    const needs = importer.refusals?.stateNoStatement?.why
+    expect(refusedSays(mermaid, { name: 'pier.mmd', bytes: bytes.length }, refused, 'opened', importer)).toBe(`“pier.mmd” ${needs}, so nothing was opened.`)
+    expect(keptSays(mermaid, bytes.length, refused, importer)).toBe(`It ${needs}, so it was kept as a file.`)
   })
 
   it('says each kind of its own that it leaves out word for word, for one and for several', () => {
@@ -169,6 +180,8 @@ describe('a file that the Mermaid reader does not open', () => {
     expect(said).toEqual({
       merged: ['1 subgraph, merged into the one around it', '3 subgraphs, merged into the one around them'],
       layoutHints: ['1 hint for the layout', '3 hints for the layout'],
+      notes: ['1 note', '3 notes'],
+      statesMerged: ['1 state that holds states, merged into the one around it', '3 states that hold states, merged into the one around them'],
       inside: ['1 diagram inside the diagram, now a plain box', '3 diagrams inside the diagram, now plain boxes'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
     })

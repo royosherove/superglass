@@ -1,10 +1,15 @@
-import { KIND_OF_WORD, SANKEY_WORDS } from './kinds'
+import { KIND_OF_WORD, SANKEY_WORDS, STATE_WORDS } from './kinds'
 import { endsLine, isBlank, lineEndFrom, pastBlanks, pastSpace } from './signs'
 
-/** What the first statement of a Mermaid text says that it is: a flowchart, with where its statements begin, a Sankey, or another kind by its key. */
-export type Header = { kind: 'flowchart'; direction: Direction | ''; body: number } | { kind: 'sankey' } | { kind: 'other'; key: string; sure: boolean }
+/** What the first statement of a Mermaid text says that it is: a flowchart or a state diagram, with where its statements begin, a Sankey, or another kind by its key. */
+export type Header =
+  | { kind: 'flowchart'; direction: Direction | ''; body: number }
+  | { kind: 'state'; body: number }
+  | { kind: 'sankey' }
+  | { kind: 'other'; key: string; sure: boolean }
 
-const DIRECTIONS = ['TB', 'TD', 'BT', 'RL', 'LR'] as const
+/** The ways that a diagram may be asked to run. */
+export const DIRECTIONS = ['TB', 'TD', 'BT', 'RL', 'LR'] as const
 export type Direction = (typeof DIRECTIONS)[number]
 
 const FLOWCHARTS: ReadonlySet<string> = new Set(['flowchart', 'flowchart-elk', 'graph'])
@@ -59,6 +64,7 @@ export function headerOf(text: string, whole: boolean): Header | null {
   if (at >= text.length && !whole) return null
   const other = KIND_OF_WORD.get(word)
   if (other) return endsWord(text[at]) ? { kind: 'other', key: other.key, sure: other.sure } : null
+  if (STATE_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'state', body: at } : null
   if (SANKEY_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'sankey' } : null
   if (!FLOWCHARTS.has(word)) return null
   at = pastBlanks(text, at)
@@ -73,5 +79,5 @@ export function headerOf(text: string, whole: boolean): Header | null {
 /** Whether the first bytes of a file, as text, are a Mermaid file for sure. A Sankey never is: plain text may begin with its word. */
 export function tellsMermaid(text: string, whole: boolean): boolean {
   const header = headerOf(text, whole)
-  return header !== null && (header.kind === 'flowchart' || (header.kind === 'other' && header.sure))
+  return header !== null && (header.kind === 'flowchart' || header.kind === 'state' || (header.kind === 'other' && header.sure))
 }

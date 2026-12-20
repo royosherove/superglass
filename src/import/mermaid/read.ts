@@ -1,5 +1,6 @@
 import { headerOf } from './header'
 import { MERMAID_LIMITS } from './limits'
+import { walkStates } from './states'
 import { walk } from './walk'
 import type { Walked } from './walk'
 
@@ -16,5 +17,6 @@ export function drawnOf(bytes: Uint8Array): Walked | { sankey: string } {
     return { refused: { kind: 'notText' } }
   }
   const header = headerOf(text, true)
-  return header?.kind === 'sankey' ? { sankey: text } : walk(text, header)
+  if (header?.kind === 'sankey') return { sankey: text }
+  return header?.kind === 'state' ? walkStates(text, header.body) : walk(text, header)
 }

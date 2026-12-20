@@ -25,3 +25,15 @@ export const many = <T>(count: number, make: (number: number) => T): T[] => Arra
 
 /** The bytes of a text file. */
 export const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
+
+/** The sign of the start and of the end of a state diagram. */
+export const SIGN = '[*]'
+
+/** A state diagram of these statements, a line each, under a header. */
+export const stateDiagram = (statements: readonly string[], header = 'stateDiagram-v2'): string => `${[header, ...statements].join('\n')}\n`
+
+/** A transition from one state to another, with words or none. */
+export const transition = (from: string, to: string, words?: string): string => `${from} --> ${to}${words === undefined ? '' : ` : ${words}`}`
+
+/** The lines of a state that holds states: under its id, or under words in quotes before the id. */
+export const holding = (id: string, statements: readonly string[], words?: string): string[] => [`state ${words === undefined ? id : `"${words}" as ${id}`} {`, ...statements, '}']

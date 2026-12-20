@@ -9,17 +9,17 @@ import { linkAt } from './links'
 import type { Link } from './links'
 import { idLength, nodesAt } from './nodes'
 import type { Mention } from './nodes'
-import { blanks, endsLine, isBlank, lineEndFrom, pastBlanks, pastSpace, quoted, stopFrom, wordsUpTo } from './signs'
+import { blanks, isBlank, lineEndFrom, pastBlanks, pastSpace, quoted, stopFrom, wordsUpTo } from './signs'
 import type { Place } from './signs'
 import { labelOfWords } from './words'
 
-/** What a Mermaid flowchart draws, with the count of each kind of thing that a diagram does not carry; or why it is not opened. */
+/** What a Mermaid flowchart or state diagram draws, with the count of each kind of thing that a diagram does not carry; or why it is not opened. */
 export type Walked = { drawn: Drawn; tally: Tally } | { refused: Refused }
 
 type Shape = { -readonly [Key in keyof Drawn['shapes'][number]]: Drawn['shapes'][number][Key] }
 
 /** How the drawing runs for each direction of the header, and whether the layout cannot run that way and runs the other way round. */
-const RUNS: Readonly<Record<Direction | '', { direction: Drawn['direction']; turned?: true }>> = {
+export const RUNS: Readonly<Record<Direction | '', { direction: Drawn['direction']; turned?: true }>> = {
   '': { direction: 'down' },
   TB: { direction: 'down' },
   TD: { direction: 'down' },
@@ -37,13 +37,13 @@ const NOT_DRAWN: ReadonlyMap<string, string | null> = new Map([
   ['click', 'links'],
   ['direction', 'layoutHints'],
 ])
-/** The statements that describe the chart in words: read past to the end of their line, or of their braces. */
+/** The statements that describe the chart in words: read past to the end of their line, or to the brace that closes theirs. */
 const DESCRIBES: ReadonlySet<string> = new Set(['accTitle', 'accDescr'])
 
 const isLetter = (sign: string | undefined): boolean => sign !== undefined && ((sign >= 'a' && sign <= 'z') || (sign >= 'A' && sign <= 'Z'))
 
 /** The word of letters at the place where a blank or the end of the statement follows it (for a describing word a colon or a brace too); else ''. */
-function firstWord(place: Place): string {
+export function firstWord(place: Place): string {
   let at = place.at
   while (at < place.stop && isLetter(place.text[at])) at++
   const word = place.text.slice(place.at, at)
@@ -62,13 +62,62 @@ function afterBraces(text: string, from: number): number {
   return at
 }
 
+/** The place after a description in braces, whose opening brace stands here: after the first closing brace, where the grammar ends it, or the end of the text. */
+function afterDescription(text: string, brace: number): number {
+  const close = text.indexOf('}', brace)
+  return close < 0 ? text.length : close + 1
+}
+
+/** Reads past a statement that begins with a word of its own and draws nothing, and counts it; false where the word begins no such statement. */
+export function pastUndrawn(place: Place, word: string, tally: Tally): boolean {
+  const { text } = place
+  if (DESCRIBES.has(word)) {
+    const brace = pastBlanks(text, place.at)
+    place.at = place.stop = text[brace] === '{' ? afterDescription(text, brace) : lineEndFrom(text, place.at)
+    return true
+  }
+  const kind = NOT_DRAWN.get(word)
+  if (kind === undefined) return false
+  if (kind !== null) leaveOut(tally, kind)
+  place.at = place.stop
+  return true
+}
+
 /**
- * Reads the text of a Mermaid file into what it draws: one walk from the left, a statement at a time, that never
+ * Walks a text a statement at a time from the place: blanks, line ends, comments and a directive are stepped over
+ * unread, and a statement that `read` does not read is counted. `ended`: where the statement that begins at a
+ * place ends; a sign at which one ends at once parts statements. A statement may end before the end that was
+ * sought (a description in braces ends inside its line): that end holds for every place up to it, so it is
+ * sought once for all the statements of the stretch.
+ */
+export function eachStatement(place: Place, tally: Tally, ended: (text: string, from: number) => number, read: () => boolean): void {
+  const { text } = place
+  let sought = -1
+  while (place.at < text.length) {
+    if (isBlank(text[place.at])) place.at++
+    else if (text.startsWith('%%{', place.at)) {
+      const close = text.indexOf('}%%', place.at)
+      place.at = close < 0 ? text.length : close + 3
+    } else if (text.startsWith('%%', place.at)) place.at = lineEndFrom(text, place.at)
+    else {
+      if (place.at > sought) sought = ended(text, place.at)
+      place.stop = sought
+      if (place.stop === place.at) place.at++
+      else {
+        if (!read()) leaveOut(tally, 'notRead')
+        place.at = place.stop
+      }
+    }
+  }
+}
+
+/**
+ * Reads the text of a Mermaid flowchart into what it draws: one walk from the left, a statement at a time, that never
  * starts again. A statement that is not read is counted and nothing of it is kept. Nothing that the text asks to
  * fetch, to follow or to run is kept or done.
  */
 export function walk(text: string, header = headerOf(text, true)): Walked {
-  if (!header || header.kind === 'sankey') return { refused: { kind: 'notThis' } }
+  if (!header || header.kind === 'sankey' || header.kind === 'state') return { refused: { kind: 'notThis' } }
   if (header.kind === 'other') return { refused: { kind: 'own', key: header.key } }
 
   const most = IMPORT_LIMITS.laidOfEach
@@ -198,34 +247,12 @@ export function walk(text: string, header = headerOf(text, true)): Walked {
     if (word === 'subgraph') return subgraph()
     if (word === 'end') return end()
     if (word === 'mermaid' && inside()) return true
-    if (DESCRIBES.has(word)) {
-      const brace = pastBlanks(text, place.at)
-      place.at = place.stop = text[brace] === '{' ? afterBraces(text, brace) : lineEndFrom(text, place.at)
-      return true
-    }
-    const kind = NOT_DRAWN.get(word)
-    if (kind !== undefined) {
-      if (kind !== null) leaveOut(tally, kind)
-      place.at = place.stop
-      return true
-    }
+    if (pastUndrawn(place, word, tally)) return true
     place.at = from
     return drawing()
   }
 
-  while (place.at < text.length) {
-    const sign = text[place.at]
-    if (isBlank(sign) || endsLine(sign) || sign === ';') place.at++
-    else if (text.startsWith('%%{', place.at)) {
-      const close = text.indexOf('}%%', place.at)
-      place.at = close < 0 ? text.length : close + 3
-    } else if (text.startsWith('%%', place.at)) place.at = lineEndFrom(text, place.at)
-    else {
-      place.stop = stopFrom(text, place.at)
-      if (!statement()) leaveOut(tally, 'notRead')
-      place.at = place.stop
-    }
-  }
+  eachStatement(place, tally, stopFrom, statement)
 
   const run = RUNS[header.direction]
   if (run.turned) leaveOut(tally, 'layoutHints')

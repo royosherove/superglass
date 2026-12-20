@@ -3,7 +3,7 @@ import { SANKEY_TABLE_LIMITS } from '../../model/sankeyTable'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { mermaid } from './format'
-import { SANKEY_WORDS } from './kinds'
+import { SANKEY_WORDS, STATE_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 
 const counted = (figure: number): string => figure.toLocaleString('en-US')
@@ -29,8 +29,15 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('A Mermaid flowchart opens: a file that begins with `flowchart` or `graph`.')
     expect(section).toContain('so Superglass lays the diagram out, in its own colours.')
     expect(section).toContain('Styles, classes, `click` links, icons and pictures are left out.')
-    expect(section).toContain('Other kinds of Mermaid diagram do not open.')
+    expect(section).toContain('Other kinds of Mermaid diagram do not open. Class, entity relationship, C4,')
     expect(figuresIn(section.replaceAll('C4', ''))).toEqual([])
+  })
+
+  it('docs/import.md says in its section that a state diagram opens, by each of its header words, what it needs to open, what each thing becomes, and that notes are left out', () => {
+    expect(section).toContain(`A Mermaid state diagram opens too: a file that begins with ${STATE_WORDS.map((word) => `\`${word}\``).join(' or ')}.`)
+    expect(section).toContain('It needs at least one transition, one state with a description (`Idle : waits for work`) or one state written with `state`: a file of single words under that first line is not opened, and the message says what it needs.')
+    expect(section).toContain('Each state becomes a rounded box, a state that holds other states a zone, a choice a diamond, the start a small dot, the end a small dot with a ring, and each transition a connector with its words.')
+    expect(section).toContain('Notes are left out, and the message after opening says how many.')
   })
 
   it('docs/import.md says in its section that a Sankey opens, by each of its header words, and that a row that cannot be read is left out', () => {
@@ -43,7 +50,7 @@ describe('what the pages say of a Mermaid file', () => {
     expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
     expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
     const [characters, rows] = [counted(SANKEY_TABLE_LIMITS.characters), counted(SANKEY_TABLE_LIMITS.rows)]
-    expect(said).toContain(`Only a flowchart and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
+    expect(said).toContain(`Only a flowchart, a state diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
     expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach, characters, rows])
   })
 })

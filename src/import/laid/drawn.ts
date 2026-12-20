@@ -1,5 +1,8 @@
 import type { EdgeStyle, ShapeKind } from '../../model/types'
 
+/** How a small sign is drawn: a plain dot, or a dot with a ring round it. */
+export type Sign = 'dot' | 'ringedDot'
+
 /** An end of a connector: a shape or a zone, by its place in the list. */
 export type End = { shape: number } | { zone: number }
 
@@ -12,8 +15,10 @@ export interface Drawn {
    * `zone`: the zone that the shape stands in, by its place in `zones`. A zone is never a shape of this list: it stands in `zones`.
    * `concept`: the shape of a pack that this one is, by its id: it wears the outline, the colour and the least size
    * of that shape, and `kind` says nothing. A reader names a concept of its own table, never a word of its file.
+   * `sign`: the shape is a small sign and no thing of the drawing: it stands at the least size of its kind, a dot
+   * without an outline or a dot with a ring round it.
    */
-  shapes: ReadonlyArray<{ kind: ShapeKind; label: string; zone?: number; concept?: string }>
+  shapes: ReadonlyArray<{ kind: ShapeKind; label: string; zone?: number; concept?: string; sign?: Sign }>
   /** `zone`: the zone around this one, always an EARLIER one of the list. `concept`: the zone of a pack that this one is, by its id. */
   zones: ReadonlyArray<{ label: string; zone?: number; concept?: string }>
   connectors: ReadonlyArray<{ from: End; to: End; label?: string; style?: Partial<Pick<EdgeStyle, 'arrowStart' | 'arrowEnd' | 'dash' | 'width'>> }>
