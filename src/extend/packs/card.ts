@@ -42,6 +42,8 @@ export interface PackCard {
   /** How many shapes and how many pictures were taken. */
   shapes: number
   icons: number
+  /** What its icon set holds, in a sentence; not there where it brings none that was taken. */
+  iconSet?: string
   /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
   ownPictures?: number
   samples: CardSample[]
@@ -133,7 +135,7 @@ export function notWrittenAs(id: string): string | null {
  * A name as its letters and digits alone, in their plain form and in lower case: a mark that nobody sees, a sign
  * between two letters and a letter of a wide or a mathematical form do not make it another name.
  */
-function lettersAlone(name: string): string {
+export function lettersAlone(name: string): string {
   return name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
@@ -151,7 +153,7 @@ function samplesOf(named: readonly string[], shapes: readonly CardShape[], icons
 }
 
 /** The card of a pack that was read: its row of the list, what its small file says beyond the row, and its shapes that were taken. */
-export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
+export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'iconSet' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
   const { samples, unknown } = samplesOf(words.samples ?? [], shapes, row.icons)
   const { author, license, use, together } = words
   return {
@@ -165,6 +167,7 @@ export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' 
     ...(together && { together }),
     shapes: shapes.length,
     icons: row.icons.length,
+    ...(row.iconSet && { iconSet: row.iconSet }),
     samples,
     left: unknown > 0 && row.faults.length === 0 ? [...row.left, CARD_SAYS.noSuchSample(unknown)] : [...row.left],
     notes: looksAlike(row.name) || looksAlike(author ?? '') ? [CARD_SAYS.lookAlike] : [],
@@ -207,6 +210,14 @@ const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark)
  */
 const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
 
+/** "Brings 2 shapes and 3 pictures.", and with an icon set "Brings 2 shapes, 3 pictures and an icon set.". */
+function bringsLine(card: PackCard): string {
+  const pictures = card.ownPictures ? [`${formatCount(card.ownPictures)} with ${card.ownPictures === 1 ? 'its' : 'their'} own picture`, counted(card.icons, 'more picture')] : [counted(card.icons, 'picture')]
+  const shapes = counted(card.shapes, 'shape')
+  if (card.iconSet) return `Brings ${[shapes, ...pictures].join(', ')} and an icon set.`
+  return `Brings ${shapes}${card.ownPictures ? `, ${pictures.join(', and ')}` : ` and ${pictures[0]}`}.`
+}
+
 function linesOf(card: PackCard): string[] {
   const head = `${idSaid(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
   const asides = asideLines(card).map((line) => `  ${line}`)
@@ -219,7 +230,8 @@ function linesOf(card: PackCard): string[] {
     ...(card.license ? [`  Says its license is ${inMarks(card.license)}.`] : []),
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
-    `  Brings ${counted(card.shapes, 'shape')}${card.ownPictures ? `, ${formatCount(card.ownPictures)} with ${card.ownPictures === 1 ? 'its' : 'their'} own picture, and ${counted(card.icons, 'more picture')}` : ` and ${counted(card.icons, 'picture')}`}.`,
+    `  ${bringsLine(card)}`,
+    ...(card.iconSet ? [`  Icon set: ${card.iconSet}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
     ...asides,

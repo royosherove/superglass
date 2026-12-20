@@ -1,6 +1,7 @@
 import { formatCount } from '../../factory/words'
+import { NAME } from '../../name.mjs'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
-import { ICONS, SHAPES } from './packPath'
+import { ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
 
 /**
  * What is said of the files a reader of a pack leaves, where two readers leave the same thing: the server,
@@ -21,8 +22,12 @@ export const foldersPassedSaid = (count: number): string => `${formatCount(count
 
 const MB = 1024 * 1024
 
+/** What a folder's name is not, where a drawing cannot keep a thing of the pack under it (`canNameShapes`). */
+const NOT_A_NAME_TO_KEEP = 'this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.'
+const A_LINK_POINTS_AWAY = 'a pack brings its own files, and a link points at another place.'
+
 export const LEFT_SAYS = {
-  links: (many: number): string => `${counted(many, 'link')} ${was(many)} passed over: a pack brings its own files, and a link points at another place.`,
+  links: (many: number): string => `${counted(many, 'link')} ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
   manyPictures: (many: number): string => `${counted(many, 'picture')} more ${was(many)} left: ${formatCount(PACK_LIMITS.icons)} is the most a pack brings.`,
   full: (many: number): string => `${counted(many, 'picture')} ${was(many)} left: the pictures of a pack may be ${PACK_LIMITS.packBytes / MB} MB in all.`,
   manyShapes: (many: number): string => `${counted(many, 'shape')} more ${was(many)} left: ${PACK_LIMITS.shapes} is the most a pack brings.`,
@@ -46,7 +51,36 @@ export const LEFT_SAYS = {
   /** Of a picture that the app redraws in a browser, so that only a look in the app shows what comes of it: `where` as above. */
   redrawn: (where: string): string => `${where} is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`,
   /** Of a pack that brings shapes in a folder whose name a drawing cannot keep them under (`canNameShapes`). */
-  nameKeepsNoShape:
-    'The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name, and this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.',
+  nameKeepsNoShape: `The shapes of this pack were left: a drawing keeps a shape under its pack's folder's name, and ${NOT_A_NAME_TO_KEEP}`,
   loose: (many: number, file: string = PACK_FILE): string => `${counted(many, '.svg file')} beside ${file} ${was(many)} passed over: a pack with the small file keeps its pictures in its folder "${ICONS}".`,
+} as const
+
+/**
+ * Why the icon set of a pack was left, each as the end of the one sentence that says so (`SET_LEFT.said`). A set
+ * is whole or left: one reason leaves all of it, and the pack's shapes and pictures are taken all the same.
+ */
+export const SET_LEFT = {
+  said: (why: string): string => `The icon set of this pack was left: ${why}`,
+  /** What lies in the folder of a set, for the sentence of a pack that says it brings one and has no such folder. */
+  holds: `an icon set is the files <concept id>.svg and ${SET_GRAMMAR} in that folder`,
+  name: `an icon set goes by its pack's folder's name, and ${NOT_A_NAME_TO_KEEP}`,
+  nameTaken: `this pack is named as an icon set that comes with ${NAME.display} is. Give the pack another name.`,
+  links: (many: number): string => `"${ICON_SET}" holds ${counted(many, 'link')}: ${A_LINK_POINTS_AWAY}`,
+  others: (many: number): string => `"${ICON_SET}" holds ${counted(many, 'name')} that ${many === 1 ? 'is' : 'are'} no file of a set: a set is the plain files <concept id>.svg and ${SET_GRAMMAR}, and nothing else.`,
+  /** `most` is how many files a set has at the most: a picture a concept, and the grammar. */
+  many: (files: number, most: number): string => `"${ICON_SET}" holds ${formatCount(files)} files: a set has a picture for each of the ${formatCount(most - 1)} concepts that it can draw, and a grammar, at the most.`,
+  heavy: (many: number): string => `${counted(many, 'picture')} of it ${many === 1 ? 'is' : 'are'} more than ${formatCount(SET_BYTES_MOST.picture)} bytes: that is the most a picture may be.`,
+  grammarHeavy: (bytes: number): string => `"${ICON_SET}/${SET_GRAMMAR}" is ${formatCount(bytes)} bytes; ${formatCount(SET_BYTES_MOST.grammar)} is the most it may be.`,
+  /** `characters` is how many a set may have in all: the check of an icon set holds that bound. */
+  full: (bytes: number, characters: number): string => `its files are ${formatCount(bytes)} bytes in all: no set of ${formatCount(characters)} characters, the most a set may be, is that large.`,
+  unread: (many: number): string => `${counted(many, 'file')} of it cannot be read.`,
+  /**
+   * Of a set that does not pass the check of an icon set: `faults` is how many sentences the check said, `said`
+   * how many of them follow, a line each (`SET_LEFT.fault`). A picture of a pack's other folders is redrawn where
+   * it is not in the artwork format; one of a set is not.
+   */
+  checked: (faults: number, said: number): string =>
+    `a set is taken whole or not at all, and no picture of it is redrawn: each must be written in the artwork format. The check of an icon set found ${counted(faults, 'fault')}${faults > said ? `; the first ${formatCount(said)} follow` : ''}.`,
+  /** One sentence of the check of an icon set, as a line of its own under the sentence that the set was left. */
+  fault: (sentence: string): string => `Icon set: ${sentence}`,
 } as const

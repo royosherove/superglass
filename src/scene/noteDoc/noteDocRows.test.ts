@@ -10,9 +10,21 @@ describe('the rows of a note that is a document', () => {
   it('are a row a block: a heading larger and bold, a paragraph and a list at the size of the note, none with its marks', () => {
     expect(rowsOf('# Plan\n\nShip the **first** cut *today*.\n\n- one\n- two')).toEqual([
       { text: 'Plan', scale: HEADING_SCALES[0], bold: true },
-      { text: 'Ship the first cut today.', scale: 1, bold: false },
+      {
+        text: 'Ship the first cut today.',
+        scale: 1,
+        bold: false,
+        runs: [{ text: 'Ship the ' }, { text: 'first', strong: true }, { text: ' cut ' }, { text: 'today', em: true }, { text: '.' }],
+      },
       { text: '• one\n• two', scale: 1, bold: false },
     ])
+  })
+
+  it('carry the runs of a row only where one of them is strong, slanted or code, and never where the words are drawn otherwise than read', () => {
+    expect(rowsOf('See [the plan](https://example.com/plan) today.')[0].runs).toBeUndefined()
+    expect(rowsOf('1. run `npm test`\n2. ship')[0].runs?.map((run) => run.text)).toEqual(['1. ', 'run ', 'npm test', '\n2. ', 'ship'])
+    const hidden = String.fromCodePoint(0x200b)
+    expect(rowsOf(`${hidden}A **strong** word`)[0]).toEqual({ text: 'A strong word', scale: 1, bold: false })
   })
 
   it('set a heading in one of three sizes by its hashes, each bold, and a deeper one as the third', () => {

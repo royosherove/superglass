@@ -46,6 +46,11 @@ export interface PackPath {
 /** A kind's own word: its folder in a pack with the small file, and its place in an address of the server. */
 export const ICONS = 'icons'
 export const SHAPES = 'shapes'
+/** The folder of a pack's icon set: a picture `<concept id>.svg` for each concept that the set draws, and its grammar. No install writes it, so it is no path of `readPackPath`. */
+export const ICON_SET = 'iconSet'
+export const SET_GRAMMAR = 'grammar.json'
+/** The bytes a file of an icon set has at the most: a picture as any picture of a pack, the grammar as a shape's file. */
+export const SET_BYTES_MOST = { picture: PACK_LIMITS.svgBytes, grammar: PACK_LIMITS.shapeBytes } as const
 const SVG = '.svg'
 const JSON_FILE = '.json'
 const DOT = 0x2e

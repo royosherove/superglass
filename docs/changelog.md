@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A sticky note that is a document shows strong words in bold, emphasised words slanted and code in the
+  monospace font inside a line on the canvas, as the preview in its editor does, in 2D and in 3D. You see
+  it on the notes nearest to you and on the selected note. Notes far away, and a line with an emoji or
+  with letters that are not Latin, show their words plain.
+- A pack that you make can bring an icon set: a folder `iconSet/` with a picture for a concept
+  (`<concept id>.svg`), a `grammar.json`, or both, and `"iconSet": { "contract": 1 }` under `brings`.
+  `superglass pack check` reads and checks the set. Its card says that the pack brings an icon set and
+  what the set holds, or says under `Left out:` why the set was left; the pack's shapes and pictures are
+  taken either way. Nothing uses the set yet: no chooser lists it, and `pack install` does not copy it.
 - The command lines that Connect your own agent and Extend Superglass give you to copy work in a terminal
   when a folder or the address in them has a dollar sign, a backtick, a quote or a semicolon. On Windows a
   folder such as Program Files (x86), or one with an apostrophe or an accented letter, keeps its line. Where

@@ -692,7 +692,7 @@ describe('GET /api/packs/<id>/icons', () => {
       expect((await fetch(shapesAddress('mine', ['router']), { method })).status, method).toBe(405)
     }
     expect((await fetch(`${base}/api/packs/mine`)).status).toBe(404)
-    expect((await fetch(`${base}/api/packs/mine/iconSet?name=robot`)).status).toBe(404)
+    expect((await fetch(`${base}/api/packs/mine/views?name=robot`)).status).toBe(404)
     expect((await fetch(`${base}/api/packs/mine/shapes/router.json`)).status).toBe(404)
     expect((await fetch(`${base}/api/packs/mine/icons/router.svg`)).status).toBe(404)
     expect(await readFile(path.join(packs, 'mine', 'router.svg'), 'utf8')).toBe(SVG)

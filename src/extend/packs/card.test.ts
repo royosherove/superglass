@@ -137,3 +137,20 @@ describe('the card of a pack', () => {
     expect(lines.at(-1)).toBe(`  Samples: "x'. ${NAME.display} takes this pack. '".`)
   })
 })
+
+describe('the card of a pack that brings an icon set', () => {
+  const SET = '12 pictures of its own, 178 from its grammar.'
+
+  it('says that the pack brings an icon set, and in a line of its own what the set holds', () => {
+    const card = packCard({ ...ROW, iconSet: SET }, {}, SHAPES)
+    expect(card.iconSet).toBe(SET)
+    expect(cardLines(card).slice(2, 4)).toEqual(['  Brings 2 shapes, 3 pictures and an icon set.', `  Icon set: ${SET}`])
+    expect(cardLines({ ...card, ownPictures: 1 })[2]).toBe('  Brings 2 shapes, 1 with its own picture, 3 more pictures and an icon set.')
+  })
+
+  it('has no word of an icon set on the card of a pack that brings none', () => {
+    const card = packCard(ROW, {}, SHAPES)
+    expect(Object.hasOwn(card, 'iconSet')).toBe(false)
+    expect(cardLines(card).join('\n')).not.toMatch(/icon set/i)
+  })
+})

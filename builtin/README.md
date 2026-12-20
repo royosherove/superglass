@@ -8,7 +8,9 @@ fetched while the app runs. A pack's small file, `superglass-pack.json`, has the
 person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `examples/packs/hello/` is one to
 copy). What a pack brings differs: a pack in a workspace brings pictures to place (`icons/`) and shapes
 (`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
-own shapes, each kept in a drawing as `x-<folder>.<file>`); an icon set is not read from a workspace.
+own shapes, each kept in a drawing as `x-<folder>.<file>`). A pack in a workspace can also bring an icon set
+(`iconSet/`): `superglass pack check` reads it, with `iconSet/grammar.json` where it has one, and no drawing uses
+it yet. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
 
 A pack here brings one of two kinds:
 
