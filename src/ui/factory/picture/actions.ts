@@ -1,14 +1,14 @@
 import { toast, untoast } from '../../../commands/context'
 import { adviseFactory, everyFinding, findingsAtRest } from '../../../factory/advice'
 import type { FactoryGraph } from '../../../factory/engine/types'
-import { playStartsNoRun } from '../../../factory/picture'
+import { partWhileMarked, playStartsNoRun } from '../../../factory/picture'
 import { useRun } from '../../../factory/runStore'
-import type { ArchDocument, Scenario } from '../../../model/types'
+import type { ArchDocument, FactoryRun, Scenario } from '../../../model/types'
 import { notMeantToRun } from '../../../model/notMeantToRun'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { factoryViewParts, useFactoryViewParts } from '../slots'
-import { A_PICTURE_PLAYS_IN_STORY, NOW_A_FACTORY, NOW_NOT_LISTED, PLAY_STARTS_NO_RUN } from './words'
+import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from './words'
 
 /** True while the open document is marked as not meant to run as a factory; whoever draws with it is drawn again when the mark turns. */
 export function useNotMeantToRun(): boolean {
@@ -122,9 +122,12 @@ export function findingsNotListed(doc: ArchDocument, graph: FactoryGraph): numbe
   return findingsRest(doc) ? findingsAtRest(doc, graph) : 0
 }
 
-/** Marks the drawing as not meant to run as a factory, or takes the mark off: one Undo step, said in a toast. */
-export function setRunsAsFactory(runs: boolean): void {
-  if (notMeantToRun(useDoc.getState().doc) === !runs) return
-  useDoc.getState().updateFactory({ picture: !runs })
-  toast(runs ? NOW_A_FACTORY : NOW_NOT_LISTED)
+/**
+ * What a panel says of the load it reads where nothing in the drawing says how work runs: the one sentence that
+ * heads such a load at every door (../../../factory/picture.ts), which names what its figures rest on. Null on
+ * every other drawing, and for a run that is no load worked out here (the lead, a recorded run, no run).
+ */
+export function loadRestsOn(doc: ArchDocument, run: Pick<FactoryRun, 'part' | 'source'> | null): string | null {
+  if (run === null || run.part !== 'load' || run.source === 'recorded') return null
+  return partWhileMarked(doc, 'load')?.says ?? null
 }

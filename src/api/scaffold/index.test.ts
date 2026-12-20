@@ -4,6 +4,7 @@ import { STANDS_FOR_FACT } from '../../aws/binding'
 import { addDecision } from '../../model/decisions'
 import { WITH_A_MARK, marksReadWhereQuoted } from '../../model/decisions.testkit'
 import { createDocument, createNode } from '../../model/defaults'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import { subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
@@ -448,17 +449,25 @@ describe('a drawing with phases', () => {
   })
 })
 
-describe('a drawing marked as not meant to run', () => {
-  const doc = example()
-  markNotMeantToRun(doc.factory as NonNullable<ArchDocument['factory']>, true)
+describe('a drawing in which nothing says how work runs', () => {
+  const doc = createDocument('Two boxes')
+  const [orders, billing] = ['Orders', 'Billing'].map((label, at) => createNode({ layerId: doc.groundLayerId, label, x: at * 400 }))
+  doc.nodes = { [orders.id]: orders, [billing.id]: billing }
   const scaffold = scaffoldOf(doc)
 
   it('is made all the same, says so in its second paragraph and by every door, and writes no figure of a run', () => {
-    const sentence = 'This drawing is marked as not meant to run: it is a picture of the factory, and no figure of a run is written here.'
+    const sentence = 'Nothing in this drawing says how work runs, so no figure of a run is written here. It says so once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape.'
+    expect(scaffold.notMeantToRun).toBe(true)
     expect(textOf(scaffold, 'README.md').split('\n\n')[2]).toBe(sentence)
     expect(scaffoldSays(scaffold)[1]).toBe(sentence)
-    expect(scaffold.files.length).toBe(46)
     for (const file of scaffold.files.filter((one) => !one.path.startsWith('docs/'))) expect(file.text, file.path).not.toContain('Set for a simulated run')
+  })
+
+  it('is not what a key of an older file makes of a drawing of agents: its starter writes the figures of a run', () => {
+    const withKey = example()
+    markNotMeantToRun(withKey.factory as NonNullable<ArchDocument['factory']>, true)
+    expect(scaffoldOf(withKey).notMeantToRun).toBe(false)
+    expect(textOf(scaffoldOf(withKey), 'README.md')).toBe(textOf(scaffoldOf(example()), 'README.md'))
   })
 })
 
@@ -552,7 +561,8 @@ describe('a drawing with nothing to make a starter from', () => {
     doc.nodes = { [step.id]: { ...step, explodesTo: 'g1' }, [zone.id]: { ...zone, explodesTo: 'g2' } }
     doc.diagrams = { g1: inner('g1'), g2: inner('g2'), g3: inner('g3') } as unknown as ArchDocument['diagrams']
     doc.edges = {}
-    const scaffold = scaffoldOf(doc)
+    // A pipeline and a zone say nothing of work by themselves: with a kind of work the starter tells what it left out.
+    const scaffold = scaffoldOf(madeToSayWork(doc))
     expect(scaffold.leftOut).toBe(2)
     expect(scaffoldSays(scaffold)[1]).toBe('2 diagrams that no working shape opens are not in it.')
     expect(scaffold.files.map((file) => file.path)).toContain('inside/inside-g1.md')

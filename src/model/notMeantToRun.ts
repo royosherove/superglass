@@ -1,17 +1,20 @@
+import { saysWork } from './saysWork'
 import type { ArchDocument, FactoryDoc } from './types'
 
 /**
- * THE MARK of a drawing that is not meant to run as a factory (an architecture drawing): `factory.picture`,
- * absent in every other document and written only when true. This file has its one reader and its one writer;
- * what rests while it stands is src/factory/picture.ts.
+ * WHETHER A DRAWING IS QUIET about running it: its findings about a run are not listed unasked, its shapes print
+ * no usual numbers and no load is worked out unasked (src/factory/picture.ts has what rests). The answer is worked
+ * out from what the drawing holds (./saysWork.ts), for a drawing that was imported, opened as an example or drawn
+ * by hand alike. The key `factory.picture` of an older file is still read and written as it stands, and decides
+ * nothing.
  */
 
-/** True while the drawing is marked as not meant to run as a factory. */
-export function notMeantToRun(doc: Pick<ArchDocument, 'factory'>): boolean {
-  return doc.factory?.picture === true
+/** True while nothing in the drawing says how work runs. `neverWrittenInPlace`: as `saysWorkBy` takes it. */
+export function notMeantToRun(doc: ArchDocument, neverWrittenInPlace = false): boolean {
+  return !saysWork(doc, neverWrittenInPlace)
 }
 
-/** Sets the mark or takes it off, in place: nothing is written for a drawing that is meant to run. */
+/** Sets the key of an older file or takes it off, in place: nothing is written where it is off. */
 export function markNotMeantToRun(factory: FactoryDoc, marked: boolean): void {
   if (marked) factory.picture = true
   else delete factory.picture

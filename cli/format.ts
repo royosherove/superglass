@@ -193,7 +193,7 @@ export function resultLine(result: OpResult): string {
     case 'removeWorkKind':
       return `removed the kind of work ${result.id}${result.ids?.length ? ` (${ids(result.ids)} no longer name it)` : ''}`
     case 'setFactory':
-      // The mark of a drawing that is not meant to run says itself (src/api/ops.ts); the hours alone are said here.
+      // "picture", which an older script sends, says itself (src/api/ops.ts); the hours alone are said here.
       return said(result) ?? 'set the office hours'
     // A decision's operation says which decision it recorded, changed or removed in its own sentence, by its tag.
     case 'setDecision':
@@ -248,19 +248,35 @@ export function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** Words as comma-separated lines no wider than `width`, each indented by `indent` spaces: for lists in help text. */
-export function wrapped(words: readonly string[], indent: number, width: number): string {
+/** Pieces joined by spaces into lines that, with `indent` spaces before them, are no wider than `width`. */
+function inLines(pieces: readonly string[], indent: number, width: number): string[] {
   const lines: string[] = []
   let line = ''
-  words.forEach((word, index) => {
-    const piece = index === words.length - 1 ? word : `${word},`
+  for (const piece of pieces) {
     if (line !== '' && indent + line.length + 1 + piece.length > width) {
       lines.push(line)
       line = piece
     } else {
       line = line === '' ? piece : `${line} ${piece}`
     }
-  })
+  }
   if (line !== '') lines.push(line)
-  return lines.map((text) => `${' '.repeat(indent)}${text}`).join('\n')
+  return lines
+}
+
+/** Words as comma-separated lines no wider than `width`, each indented by `indent` spaces: for lists in help text. */
+export function wrapped(words: readonly string[], indent: number, width: number): string {
+  const pieces = words.map((word, index) => (index === words.length - 1 ? word : `${word},`))
+  return inLines(pieces, indent, width)
+    .map((text) => `${' '.repeat(indent)}${text}`)
+    .join('\n')
+}
+
+/**
+ * A sentence that the app says elsewhere, broken at its spaces into lines no wider than `width`: for help text
+ * that quotes it. What stands in braces with no brace inside (an operation to copy) stays on one line, and a
+ * brace that nothing closes is a word like any other. A control letter stands as a space: none reaches a terminal.
+ */
+export function sentenceInLines(said: string, width: number): string {
+  return inLines(said.replace(/\p{Cc}/gu, ' ').match(/\{[^{}]*\}\S*|\S+/g) ?? [], 0, width).join('\n')
 }

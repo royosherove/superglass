@@ -954,6 +954,8 @@ const THE_SHAPES_COLOURS: FirstRows[] = [
   ...inStates(['B0', 'B1', 'BASIC'], 'colours a', ['view.background.custom', 'shape.coloursAsDrawn', 'shape.colours'], UNDER_WHAT_LED_FOR_COLOURS, { greyed: ['shape.coloursAsDrawn', 'shape.colours'] }),
   ...(['dra', 'draw'] as const).flatMap((typed): FirstRows[] => [
     ...inStates(['B0', 'BASIC'], typed, ['help.tutorial.drawing', 'shape.coloursAsDrawn'], UNDER_WHAT_LED_FOR_COLOURS, { greyed: ['shape.coloursAsDrawn'] }),
+    // One shape selected: under the two, the icon set “Hand-drawn”, whose title says “drawn” and which came after them.
+    { typed, state: 'B1', first: ['help.tutorial.drawing', 'shape.coloursAsDrawn', 'theme.hand-drawn'], greyed: ['shape.coloursAsDrawn'], rule: UNDER_WHAT_LED_FOR_COLOURS },
     { typed, state: 'SIM', first: ['simulate.here.reset', 'shape.coloursAsDrawn'], greyed: ['simulate.here.reset', 'shape.coloursAsDrawn'], rule: UNDER_WHAT_LED_FOR_COLOURS },
   ]),
   ...inStates(['B0', 'BASIC'], 'as d', ['file.downloadAsFound', 'shape.coloursAsDrawn'], UNDER_WHAT_LED_FOR_COLOURS, { greyed: ['file.downloadAsFound', 'shape.coloursAsDrawn'] }),
@@ -1502,32 +1504,6 @@ const A_BREAKPOINT: FirstRows[] = [
   { typed: 'clear', state: 'B0', first: ['debug.breakpoints.clearAll', 'flags.clear', 'file.recent.clear'], greyed: ['debug.breakpoints.clearAll', 'flags.clear', 'file.recent.clear'], rule: 'steps aside for the row under it, up to “clear”' },
 ]
 
-/**
- * The mark “not meant to run as a factory”: one command,
- * “This drawing runs as a factory”, ticked while it does. ITS PHRASES FIND IT IN THE FIRST THREE ROWS AND TAKE NO ROW
- * THAT LED: “not a factory”, “not meant to run” and “findings rest” lead with it (its own words: what led for them
- * was found by a word or by letters of other titles). No word of a kind of drawing finds it: “architecture”,
- * “diagram only” and “picture” are the rows they were before it came.
- * AND THE EVERYDAY WORDS OF ITS TITLE keep what they led with, the command right under: “this” (the view that is
- * saved), “drawing” (the lesson on drawing), “findings” in a view that is not Build (a shape of AWS). In Basic it
- * is listed greyed, under the same rows.
- */
-const THE_MARKS_OWN_WORDS = 'the words a person says for a drawing that is not meant to run lead with its command'
-const UNDER_WHAT_LED_FOR_THE_MARK = 'steps aside for the row under it: what led before the command of the mark came leads, in Basic too'
-const THE_PICTURES_MARK: FirstRows[] = [
-  // WHERE THE COMMANDS OF A SHAPE'S COLOURS LIE TOO (they came first): “dra” and “draw” are the lesson on drawing, as they were, and under it the two that came,
-  // in the order they came: “Colours as drawn”, then this command, then the icon set “Hand-drawn”, whose title says “drawn”. (One shape selected: the rows of nothing selected are the colours' own.)
-  ...(['dra', 'draw'] as const).flatMap((typed) => inStates(['B1'], typed, ['help.tutorial.drawing', 'shape.coloursAsDrawn', 'factory.runsAsFactory', 'theme.hand-drawn'], UNDER_WHAT_LED_FOR_THE_MARK, { greyed: ['shape.coloursAsDrawn'] })),
-  { typed: 'not a factory', state: 'B0', first: ['factory.runsAsFactory', 'build.status.none'], greyed: ['build.status.none'], rule: THE_MARKS_OWN_WORDS },
-  { typed: 'not a factory', state: 'SIM', first: ['factory.runsAsFactory', 'scenario.fromHere'], greyed: ['scenario.fromHere'], rule: THE_MARKS_OWN_WORDS },
-  ...(['not meant to run', 'findings rest'] as const).flatMap((typed) => inStates(['B0', 'SIM'], typed, ['factory.runsAsFactory'], THE_MARKS_OWN_WORDS, { whole: true })),
-  ...(['B0', 'SIM'] as const).flatMap((state): FirstRows[] => [
-    { typed: 'drawing', state, first: ['help.tutorial.drawing', 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },
-    { typed: 'this', state, first: ['view.saveView', 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },
-  ]),
-  ...(['drawing', 'this'] as const).map((typed): FirstRows => ({ typed, state: 'BASIC', first: [typed === 'this' ? 'view.saveView' : 'help.tutorial.drawing', 'factory.runsAsFactory'], greyed: ['factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK })),
-  { typed: 'findings', state: 'SIM', first: [c('aws-detective'), 'factory.runsAsFactory'], rule: UNDER_WHAT_LED_FOR_THE_MARK },
-]
 
 /**
  * A file of any kind from a person's computer (`insert.file`, of both interfaces). IT
@@ -2933,7 +2909,6 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_PHASES_WINDOWS_MOVE,
   ...THE_CHIPS_CORNER,
   ...THE_PHASE_A_SHAPE_COMES_IN_WITH,
-  ...THE_PICTURES_MARK,
   ...THE_PLACES_VISITED,
   ...THE_POINTS_REMOVAL,
   ...THE_ROADMAP,

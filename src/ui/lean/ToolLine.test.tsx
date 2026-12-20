@@ -26,7 +26,6 @@ import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { Boundary } from '../Boundary'
 import { BREAKPOINT } from '../breakpoints/ids'
-import { setRunsAsFactory } from '../factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../factory/picture/words'
 import { useShell } from '../factory/shell'
 import { asWhereNoFolderCame, folderHasCome, openShapes, toolLineFailed, toolLineStands, useToolLineStands } from '../chrome/leanStands'
@@ -427,7 +426,7 @@ describe('“Play” on the tool line of the simple UI', () => {
     live.push(grey())
     act(() => takeRunOff())
     live.push(grey())
-    act(() => setRunsAsFactory(true))
+    act(() => useDoc.getState().updateFactory({ picture: false }))
     live.push(grey())
     expect(live).toEqual([false, false, false, false])
     press(play()!)

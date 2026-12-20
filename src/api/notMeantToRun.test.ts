@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { adviseFactory, findingsAtRest } from '../factory/advice'
 import { readFactory } from '../factory/engine'
-import { MARKED_LINE } from '../factory/picture'
+import { QUIET_LINE } from '../factory/picture'
 import { createDocument } from '../model/defaults'
 import { notMeantToRun } from '../model/notMeantToRun'
+import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { AskedError, readFactoryAsked } from './asked'
@@ -14,10 +15,10 @@ import { applyOps } from './ops'
 import { describeDocument } from './outline'
 
 /**
- * ONE setting marks a drawing as not meant to run as a factory
- * (the findings about running it rest, a story's findings stay, a load is refused), and the factory's answer is
- * asked in parts ("only", "scenario"). The drawing is an
- * architecture drawing: ten shapes, nothing starts work.
+ * A drawing in which nothing says how work runs (src/model/saysWork.ts): the findings about running it are not
+ * listed, a run that is asked is answered, and the key of an older file or script decides nothing. And the
+ * factory's answer asked in parts ("only", "scenario"). The drawing is an architecture drawing: ten shapes,
+ * nothing starts work.
  */
 const ARCHITECTURE = [
   {op: 'addShape', kind: 'roundedBox', label: 'Web app', position: {x: 0, z: 0}},
@@ -46,6 +47,9 @@ const ARCHITECTURE = [
 ]
 
 const drawn = (ops: readonly unknown[] = []): ArchDocument => applyOps(createDocument('Architecture'), [...ARCHITECTURE, ...ops]).doc
+/** The same drawing once it says how work runs: with one kind of work of its own. */
+const working = (ops: readonly unknown[] = []): ArchDocument => madeToSayWork(drawn(ops))
+/** The key of an older script, which is taken and decides nothing. */
 const MARK = { op: 'setFactory', picture: true }
 /** A story of the drawing whose second step cannot happen: the work is at Orders then, not at Payments. */
 const STORY = { op: 'setScenario', scenario: 'An order', starts: ['Web app'], steps: [{ hop: 'Web app -> API gateway' }, { hop: 'Payments -> API gateway' }] }
@@ -54,54 +58,62 @@ const LEAD_SAID = 'Nothing in this drawing says how work runs, so this is the sc
 const LOAD_SAID = 'Nothing in this drawing says how work runs: this load rests on the usual numbers of each kind of shape, which nobody set.'
 const codes = (doc: ArchDocument): string[] => factoryReport(doc).problems.map((problem) => problem.code)
 
-describe('a drawing marked as not meant to run as a factory', () => {
-  it('ONE operation marks it: the findings about running it rest, the answer opens with the mark and how many rest, and "Nothing to fix." stands', () => {
-    const before = drawn()
+describe('a drawing in which nothing says how work runs', () => {
+  it('lists no finding about running it: the answer opens with how many are not listed and what changes that, and "Nothing to fix." stands', () => {
+    const before = working()
     expect(codes(before).length).toBeGreaterThanOrEqual(4)
-    const doc = drawn([MARK])
+    const doc = drawn()
     expect(notMeantToRun(doc)).toBe(true)
     expect(codes(doc)).toEqual([])
     expect(findingsAtRest(doc, readFactory(doc))).toBe(codes(before).length)
     const text = describeFactory(doc)
     expect(text.split('\n')[0]).toBe(
-      `This drawing is marked as not meant to run as a factory: nothing is worked out about running it (${codes(before).length} findings rest); what a story cannot do is still said, and check_diagram still checks how it is drawn. To run it as a factory: { "op": "setFactory", "picture": false }.`,
+      `Nothing in this drawing says how work runs: ${codes(before).length} findings about running it are not listed, and no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn. It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape. One operation that does it: { "op": "addShape", "concept": "agent" }.`,
     )
     expect(text).toContain('\nNothing to fix.\n')
     expect(text).not.toContain('To fix (')
   })
 
-  it('the field\'s name is in no sentence but the operation that takes the mark off', () => {
-    const doc = drawn([MARK])
-    for (const text of [describeFactory(doc), describeDocument(doc), MARKED_LINE]) expect(text.replaceAll('"picture": false', '')).not.toMatch(/picture/i)
+  it('the key of an older file is named in no sentence, and no sentence says that the drawing is marked', () => {
+    for (const doc of [drawn(), drawn([MARK])]) {
+      for (const text of [describeFactory(doc), describeDocument(doc), QUIET_LINE]) expect(text).not.toMatch(/picture|marked as/i)
+    }
   })
 
-  it('what a story cannot do is still said, and nothing else is', () => {
-    const doc = drawn([STORY, MARK])
+  it('a story of its own says how work runs: what it cannot do is said among every finding of the drawing', () => {
+    const doc = drawn([STORY])
+    expect(notMeantToRun(doc)).toBe(false)
     const problems = factoryReport(doc).problems
-    expect(problems.map((problem) => problem.code)).toEqual(['stepCannotHappen'])
-    expect(problems[0].say).toContain('Step 2')
+    expect(problems.map((problem) => problem.code)).toContain('stepCannotHappen')
+    expect(problems.find((problem) => problem.code === 'stepCannotHappen')?.say).toContain('Step 2')
+    expect(problems.length).toBeGreaterThan(1)
     expect(describeScenario(doc, doc.factory!.scenarios[0])).toContain('Cannot happen on the drawing as it is:')
   })
 
-  it('a new shape with no way in raises nothing while the mark stands, and taking the mark off brings every finding back', () => {
-    const marked = drawn([MARK, { op: 'addShape', kind: 'roundedBox', label: 'Audit log', position: { x: 1500, z: 0 } }])
-    expect(codes(marked)).toEqual([])
-    const back = applyOps(marked, [{ op: 'setFactory', picture: false }]).doc
-    expect(notMeantToRun(back)).toBe(false)
-    expect(back.factory).not.toHaveProperty('picture')
-    expect(codes(back).length).toBeGreaterThanOrEqual(codes(drawn()).length)
-    expect(describeFactory(back)).not.toContain('marked as not meant to run')
+  it('a new shape with no way in raises nothing, the key of an older script changes nothing, and a kind of work brings every finding', () => {
+    const quiet = drawn([{ op: 'addShape', kind: 'roundedBox', label: 'Audit log', position: { x: 1500, z: 0 } }])
+    expect(codes(quiet)).toEqual([])
+    for (const picture of [true, false]) {
+      const sent = applyOps(quiet, [{ op: 'setFactory', picture }]).doc
+      expect(notMeantToRun(sent)).toBe(true)
+      expect(codes(sent)).toEqual([])
+    }
+    const says = madeToSayWork(quiet)
+    expect(notMeantToRun(says)).toBe(false)
+    expect(codes(says).length).toBeGreaterThanOrEqual(codes(working()).length)
+    expect(describeFactory(says)).not.toContain('Nothing in this drawing says how work runs')
   })
 
-  it('an end of a connector that names a shape inside that is not there is still said; one that only takes no part rests', () => {
+  it('an end of a connector that names a shape inside that is not there is still said; one that only takes no part is not listed', () => {
     const inside = [
       { op: 'createSubDiagram', shape: 'Orders', name: 'Inside Orders' },
       { op: 'addShape', diagram: 'Inside Orders', kind: 'roundedBox', label: 'Handler', position: { x: 0, z: 0 } },
       { op: 'addShape', diagram: 'Inside Orders', kind: 'roundedBox', label: 'A remark', position: { x: 300, z: 0 }, factory: { role: 'none' } },
       { op: 'updateConnector', connector: { from: 'API gateway', to: 'Orders' }, toInside: 'A remark' },
     ]
-    const noPart = drawn([...inside, MARK])
-    expect(adviseFactory(drawn(inside), readFactory(drawn(inside))).map((finding) => finding.code)).toContain('insideNamesNothing')
+    const noPart = drawn(inside)
+    expect(notMeantToRun(noPart)).toBe(true)
+    expect(adviseFactory(working(inside), readFactory(working(inside))).map((finding) => finding.code)).toContain('insideNamesNothing')
     expect(codes(noPart)).not.toContain('insideNamesNothing')
     // A file whose connector still names a shape inside that is gone: broken in the drawing, not in running it.
     const gone = structuredClone(noPart)
@@ -110,19 +122,19 @@ describe('a drawing marked as not meant to run as a factory', () => {
     expect(codes(gone)).toContain('insideNamesNothing')
   })
 
-  it('a load asked by name is worked out, the run of the drawing without the mark, headed by one sentence that it rests on the usual numbers', () => {
-    const load = runScenario(drawn([MARK]), { part: 'load' })
+  it('a load asked by name is worked out, the run of the same drawing once it says work, headed by one sentence that it rests on the usual numbers', () => {
+    const load = runScenario(drawn(), { part: 'load' })
     expect(load.part).toBe('load')
     expect(load.text.split('\n')[0]).toBe(LOAD_SAID)
-    expect({ ...load, basis: '', text: load.text.slice(LOAD_SAID.length + 1) }).toEqual({ ...runScenario(drawn(), { part: 'load' }), basis: '' })
+    expect({ ...load, basis: '', text: load.text.slice(LOAD_SAID.length + 1) }).toEqual({ ...runScenario(working(), { part: 'load' }), basis: '' })
   })
 
   it('with no part asked the first piece of work is run: one sentence says so where the scenario has a load, and nothing is said where it has none', () => {
-    const day = runScenario(drawn([MARK]))
-    expect(runScenario(drawn()).part).toBe('load')
+    const day = runScenario(drawn())
+    expect(runScenario(working()).part).toBe('load')
     expect(day.part).toBe('lead')
     expect(day.text.split('\n')[0]).toBe(LEAD_SAID)
-    expect({ ...day, basis: '', text: day.text.slice(LEAD_SAID.length + 1) }).toEqual({ ...runScenario(drawn(), { part: 'lead' }), basis: '' })
+    expect({ ...day, basis: '', text: day.text.slice(LEAD_SAID.length + 1) }).toEqual({ ...runScenario(working(), { part: 'lead' }), basis: '' })
     const story = runScenario(drawn([STORY, MARK]), { scenario: 'An order' })
     expect({ ...story, basis: '' }).toEqual({ ...runScenario(drawn([STORY]), { scenario: 'An order' }), basis: '' })
   })
@@ -185,26 +197,32 @@ describe('a drawing marked as not meant to run as a factory', () => {
     expect(runScenario(drawn([STORY]), { scenario: 'An order' })).not.toHaveProperty('picture')
   })
 
-  it('a file saved with the mark opens with it, the outline says it, and a drawing without it says nothing of it', () => {
+  it('a file saved with the key of an older file opens and is written with it, and the outline says the same with it and without', () => {
     const doc = drawn([MARK])
     const saved = serializeDocument(doc)
     expect(saved).toContain('"picture": true')
     expect(notMeantToRun(parseDocument(saved).doc)).toBe(true)
-    expect(describeDocument(doc)).toContain(MARKED_LINE)
+    expect(describeDocument(doc)).toContain(QUIET_LINE)
     expect(serializeDocument(drawn())).not.toContain('"picture"')
-    expect(describeDocument(drawn())).not.toContain('marked as not meant to run')
+    expect(describeDocument(drawn())).toContain(QUIET_LINE)
+    expect(describeDocument(working())).not.toContain('Nothing in this drawing says how work runs')
+    // A drawing with no shape is told by its emptiness alone.
+    expect(describeDocument(createDocument('Nothing yet'))).not.toContain('Nothing in this drawing says how work runs')
   })
 
-  it('"setFactory" needs "office" or the mark, and says what was done', () => {
-    expect(() => applyOps(drawn(), [{ op: 'setFactory' }])).toThrow('"office" or "picture" is required')
-    expect(applyOps(drawn(), [MARK]).results[0].say).toBe('marked the drawing as not meant to run as a factory: the findings about running it rest and no load is worked out')
-    expect(applyOps(drawn(), [{ op: 'setFactory', office: { to: 18 }, picture: false }]).results[0].say).toBe('set the office hours, and took the mark off: the drawing runs as a factory again')
+  it('"setFactory" needs "office", takes the key of an older script and says that it changes nothing; a change says what the drawing came to say', () => {
+    const TAKEN = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
+    expect(() => applyOps(drawn(), [{ op: 'setFactory' }])).toThrow('"office" is required')
+    expect(applyOps(drawn(), [MARK]).results[0].say).toBe(TAKEN)
+    expect(applyOps(drawn(), [{ op: 'setFactory', office: { to: 18 }, picture: false }]).results[0].say).toBe(`set the office hours, and ${TAKEN}`)
     const plain = drawn()
-    const marked = applyOps(plain, [MARK]).doc
-    expect(describeChanges(plain, marked).join('\n')).toContain('the drawing is now marked as not meant to run as a factory')
-    expect(describeChanges(marked, applyOps(marked, [{ op: 'setFactory', picture: false }]).doc).join('\n')).toContain('the drawing is no longer marked as not meant to run as a factory')
+    const sent = applyOps(plain, [MARK]).doc
+    expect(describeChanges(plain, sent).join('\n')).not.toMatch(/says how work runs|marked/)
+    expect(describeChanges(plain, madeToSayWork(plain)).join('\n')).toContain('the drawing now says how work runs: the findings about running it are listed')
+    expect(describeChanges(madeToSayWork(plain), plain).join('\n')).toContain('nothing in the drawing says how work runs any more: the findings about running it are no longer listed')
   })
 })
+
 
 describe('the factory\'s answer in parts ("only", "scenario")', () => {
   const OTHER = { op: 'setScenario', scenario: 'A payment', starts: ['Mobile app'], steps: [{ hop: 'Mobile app -> API gateway' }, { hop: 'Orders -> API gateway' }] }
@@ -259,7 +277,7 @@ describe('the factory\'s answer in parts ("only", "scenario")', () => {
       { op: 'addShape', kind: 'roundedBox', label: 'B', position: { x: 300, z: 0 } },
       { op: 'connect', from: 'A', to: 'B' },
     ]).doc
-    expect(factoryReport(clean, { only: 'findings' }).text.split('\n')[0]).toBe('Nothing to fix.')
+    expect(factoryReport(madeToSayWork(clean), { only: 'findings' }).text.split('\n')[0]).toBe('Nothing to fix.')
   })
 
   it('a word that is none is refused with the read, the word and what is accepted; a scenario that is none, with the names', () => {

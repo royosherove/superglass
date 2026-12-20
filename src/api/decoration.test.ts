@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveEdgeFactory, resolveNodeFactory } from '../model/factory'
+import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
 import { factoryReport, runScenario } from './factory'
@@ -107,7 +108,8 @@ describe('a picture that is told', () => {
 describe('the arrow of a picture that is told', () => {
   const WORK = { op: 'updateShape', shape: 'title', factory: { role: 'work' } }
   const arrowIs = (doc: ArchDocument) => resolveEdgeFactory(doc, doc.edges.arrow).role
-  const findings = (doc: ArchDocument) => factoryReport(doc).problems.map(found)
+  // A role alone says nothing of work: with a kind of work of its own the report lists what it finds.
+  const findings = (doc: ArchDocument) => factoryReport(madeToSayWork(doc)).problems.map(found)
 
   it('drawn after the picture was told, it is a hand-off at once and the work goes on from the picture', () => {
     const doc = drawn([...NO_START, SIGN, WORK, ARROW])
@@ -122,7 +124,7 @@ describe('the arrow of a picture that is told', () => {
     expect(findings(stays)).toEqual(['noSource title', 'unreached gw'])
 
     const handed = drawn([...toldLater, { op: 'updateConnector', connector: 'arrow', factory: { role: 'hand-off' } }])
-    expect(inARun(handed)).toEqual(inARun(drawn([...NO_START, SIGN, WORK, ARROW])))
+    expect(inARun(madeToSayWork(handed))).toEqual(inARun(madeToSayWork(drawn([...NO_START, SIGN, WORK, ARROW]))))
   })
 
   it('at a picture that takes no part it is stored as a relation is drawn, and with the head the call sends', () => {
@@ -192,7 +194,9 @@ describe('no stored drawing changes its run in silence: the examples', () => {
     expect(report.connectors.map((connector) => connector.is)).toEqual(Array.from({ length: 7 }, () => 'relation'))
     // The diagram inside "Big robot" (the battery, the head, the arm) is in no run: no work gets into a shape that takes no part.
     expect(report.shapes.map((shape) => shape.id)).toEqual(['n_plain'])
-    expect(report.problems.map(found)).toEqual(['noSource n_plain'])
+    // Nothing in it says how work runs: the report lists that only once the drawing has a kind of work of its own.
+    expect(report.problems).toEqual([])
+    expect(factoryReport(madeToSayWork(loadSample('art-test')!)).problems.map(found)).toEqual(['noSource n_plain'])
   })
 
   it('art-test: a role on each of the six brings its stored connectors back as the hand-offs they were', () => {

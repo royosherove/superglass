@@ -16,6 +16,7 @@ import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { conceptById, conceptLook, CONCEPTS, createDocument, createEdge, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { resolveEdgeFactory, resolveNodeFactory } from './factory'
+import { madeToSayWork } from './testing/madeToSayWork'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
@@ -277,7 +278,8 @@ describe('a small blueprint as a factory', () => {
   })
 
   it('ends work at End alone', () => {
-    const said = describeFactory(drawn)
+    // A blueprint stores no number and no kind of work: with a kind of its own its text tells it as a factory.
+    const said = describeFactory(madeToSayWork(drawn))
     expect(said).toContain('This drawing runs as 11 shapes that take part, 5 hand-offs, 1 call, 5 uses and 1 relation.')
     expect(said).toContain('Work starts at Automation and ends at End.')
   })

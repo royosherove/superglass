@@ -68,9 +68,9 @@ const thereAt = (phase: { id: string }): NodeItem[] => thereIn(drawing, phase.id
 const zoneOf = (phase: { name: string }): NodeItem => ZONES.find((zone) => zone.label === phase.name)!
 
 describe('abstract factories with phases', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows, has no scenario and says how work runs by the shapes it is drawn with', () => {
     expect(drawing.name).toBe('Abstract factories with phases')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(notMeantToRun(drawing)).toBe(false)
     expect(drawing.factory?.scenarios).toEqual([])
   })
 

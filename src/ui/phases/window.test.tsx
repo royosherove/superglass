@@ -9,7 +9,6 @@ import { doc, resetApp, sampleDocument, select, ui } from '../../commands/defs/t
 import { commandUnavailable } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { useRun } from '../../factory/runStore'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useUI } from '../../store/uiStore'
@@ -20,6 +19,7 @@ import { PhaseBar } from './PhaseBar'
 import { askRemoval, rename, showFirstCard, usePhaseBar } from './store'
 import { placeWindow, putWindowAway, showWindow, usePhasesWindow } from './windowKept'
 import * as words from './words'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -97,13 +97,11 @@ describe('the phases’ window: what it is', () => {
     expect(fact?.getAttribute('title')).toBe(whole)
   })
 
-  it('says no fact in its head for a drawing marked as a picture, whatever is told: the phase’s name and its place alone', () => {
-    const stop = registerPhaseFact(() => ({ say: 'No number: this drawing is marked as a picture.' }))
+  it('says no fact in its head for a drawing in which nothing says how work runs, whatever is told: the phase’s name and its place alone', () => {
+    const stop = registerPhaseFact(() => ({ say: 'No number: nothing in this drawing says how work runs.' }))
     act(() => root.unmount())
     host.remove()
-    const marked = phasesFixture()
-    markNotMeantToRun(marked.factory!, true)
-    mount(marked)
+    mount(madeToSayNothing(phasesFixture()))
     act(() => radios()[1].click())
     const named = find('phase-named')!
     stop()

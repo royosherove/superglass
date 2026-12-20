@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { readFactory } from '../../factory/engine'
 import { createDocument } from '../../model/defaults'
 import { createScenario } from '../../model/factory'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf } from '../../model/phases'
 import { phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument, Scenario, ScenarioStep } from '../../model/types'
@@ -61,12 +60,9 @@ describe('what one design document asks of the engine, reckoned from the drawing
     expect(documentAsks(telling(doc, Array.from({ length: 9 }, () => sending(doc, 10))))).toBe(8 * (1 + 10))
   })
 
-  it('reckons nothing for a drawing that the document runs nothing of: one marked as not meant to run, one where no shape takes part', () => {
+  it('reckons nothing for a drawing that the document runs nothing of: one where no shape takes part, whatever its scenario sends', () => {
     const drawn = smallFactory()
-    const marked = withScenario(drawn, sending(drawn, 5000))
-    expect(documentAsks(marked)).toBe(1 + 5000)
-    if (marked.factory) markNotMeantToRun(marked.factory, true)
-    expect(documentAsks(marked)).toBe(0)
+    expect(documentAsks(withScenario(drawn, sending(drawn, 5000)))).toBe(1 + 5000)
     expect(documentAsks(telling(createDocument('Nothing drawn'), [createScenario({ starts: [{ at: { node: 'gone' }, when: 0, count: 5000 }] })]))).toBe(0)
   })
 })

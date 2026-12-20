@@ -31,7 +31,7 @@ export interface Stands {
 
 const isNoteOf = (node: NodeItem, file: string): boolean => node.kind === 'note' && node.label.includes(file)
 
-export function whatStands(doc: Pick<ArchDocument, 'nodes' | 'files' | 'factory'>, file: string): Stands {
+export function whatStands(doc: ArchDocument, file: string): Stands {
   const nodes = Object.values(doc.nodes)
   const isFileOf = (node: NodeItem): boolean => node.file !== undefined && doc.files?.[node.file]?.name === file
   const drawn = nodes.filter((node) => !isNoteOf(node, file) && !isFileOf(node))
@@ -50,8 +50,8 @@ export function whatStands(doc: Pick<ArchDocument, 'nodes' | 'files' | 'factory'
   }
 }
 
-/** With nothing that keeps it from running, a drawing's usual figures would be judged as the company's own. */
-export const NOT_MARKED = "Nothing marks the drawing as not meant to run: its times and rates would be judged as this company's."
+/** Where the drawing says how work runs, its usual figures would be judged as the company's own. */
+export const NOT_MARKED = "The drawing says how work runs: its times and rates would be judged as this company's."
 export const NO_NOTE = 'No note stands on the drawing.'
 
 const shapes = (n: number): string => `${n.toLocaleString('en-US')} shape${n === 1 ? '' : 's'}`

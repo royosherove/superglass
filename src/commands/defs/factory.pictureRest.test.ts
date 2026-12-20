@@ -10,7 +10,6 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
-import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { STEP_INTO, STEP_OVER } from '../../ui/runDebug/ids'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { commandUnavailable } from '../meta'
@@ -138,7 +137,7 @@ describe('the commands that wait for a run, in Build with no run on the stage', 
   it('name the key of Play again, to the letter, the moment the mark is taken off', () => {
     const before = waitingForPlay()
     drawing('marked')
-    setRunsAsFactory(true)
+    useDoc.getState().updateFactory({ picture: false })
     const said = greyedSay()
     for (const [id, was] of before) expect(said.get(id), id).toBe(was)
   })
@@ -153,7 +152,7 @@ describe('every example that carries the mark, in Build with no run on the stage
       const said = greyedSay()
       const toPlay = sendToPlay(said).map((command) => [command, said.get(command)])
       expect(toPlay.length, id).toBeGreaterThan(0)
-      setRunsAsFactory(true)
+      useDoc.getState().updateFactory({ picture: false })
       const without = greyedSay()
       expect(toPlay, id).toEqual(sendToPlay(without).map((command) => [command, without.get(command)]))
     }

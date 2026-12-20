@@ -6,7 +6,7 @@ import { coverOf } from '../../model/cover'
 import { factoryOf } from '../../model/factory'
 import { marksLeftIn, withMarksThatGo } from '../../model/testing/unseenMarks'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { MARKED_LINE } from '../picture'
+import { QUIET_LINE } from '../picture'
 import type { ArchDocument, DiagramContent } from '../../model/types'
 import { after } from './after'
 import { before } from './before'
@@ -288,10 +288,11 @@ describe('no page (rule 7)', () => {
     expect(casePage(doc, run, graph, { made: MADE })).toEqual({ missing: 'Type what a change takes today, or choose a kept run.' })
   })
 
-  it('a drawing marked as not meant to run: the mark\'s own sentence', () => {
+  it('a drawing in which nothing says how work runs: the sentence of such a drawing, whatever key of an older file it stores', () => {
+    expect(caseMissing(example('tiny'))).toBe(QUIET_LINE)
     const doc = example(SOFTWARE)
     doc.factory = { ...factoryOf(doc), picture: true }
-    expect(caseMissing(doc)).toBe(MARKED_LINE)
+    expect(caseMissing(doc)).not.toBe(QUIET_LINE)
   })
 })
 

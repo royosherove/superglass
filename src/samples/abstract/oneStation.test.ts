@@ -39,9 +39,9 @@ const SHOWN = PRODUCTS.filter((product) => ['picked', 'laptop'].includes(product
 const drawn = (dash: string): EdgeItem[] => lines.filter((edge) => edge.style.dash === dash)
 
 describe('one station, filled two ways', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows, has no scenario and says how work runs by the shapes it is drawn with', () => {
     expect(drawing.name).toBe('One station, filled two ways')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(notMeantToRun(drawing)).toBe(false)
     expect(drawing.factory?.scenarios).toEqual([])
   })
 

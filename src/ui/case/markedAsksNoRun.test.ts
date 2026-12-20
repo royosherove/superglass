@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { simulate } from '../../factory/engine'
 import { example, MADE } from '../../factory/case/testkit'
 import { factoryOf, scenariosOf } from '../../model/factory'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 import type { ArchDocument } from '../../model/types'
 import { caseOf, ranFor } from './make'
 import { MARKED_SAYS } from './words'
@@ -20,17 +21,19 @@ function runsAskedFor(doc: ArchDocument): { ran: ReturnType<typeof ranFor>; runs
   return { ran, runs: asked.mock.calls.length }
 }
 
-describe('the run of the business case on a drawing that is marked as not meant to run', () => {
-  it('asks the engine for no run, and the page says the sentence of the mark', () => {
-    const plain = example('ai-software-factory')
-    const marked: ArchDocument = { ...plain, factory: { ...factoryOf(plain), picture: true } }
-    const { ran, runs } = runsAskedFor(marked)
+describe('the run of the business case on a drawing in which nothing says how work runs', () => {
+  it('asks the engine for no run, and the page says what gives the drawing one', () => {
+    const quiet = madeToSayNothing(example('ai-software-factory'))
+    const { ran, runs } = runsAskedFor(quiet)
     expect([ran, runs]).toEqual([{ refused: '' }, 0])
-    expect(caseOf(marked, ran, MADE)).toEqual({ missing: MARKED_SAYS })
+    expect(caseOf(quiet, ran, MADE)).toEqual({ missing: MARKED_SAYS })
   })
 
-  it('still runs a drawing without the mark', () => {
-    const { ran, runs } = runsAskedFor(example('ai-software-factory'))
-    expect(['run' in ran, runs > 0]).toEqual([true, true])
+  it('still runs a drawing that says work, with the key of an older file stored too', () => {
+    const plain = example('ai-software-factory')
+    for (const doc of [plain, { ...plain, factory: { ...factoryOf(plain), picture: true } } as ArchDocument]) {
+      const { ran, runs } = runsAskedFor(doc)
+      expect(['run' in ran, runs > 0]).toEqual([true, true])
+    }
   })
 })

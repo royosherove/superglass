@@ -11,6 +11,7 @@ import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, cx, IconButton, isImeKey, Kbd, MenuButton, Section, Select, TextField, Tooltip } from '../../../kit'
 import type { MenuItem, SelectOption } from '../../../kit'
+import { RestsOnUsual } from '../../picture/RestsOnUsual'
 import { useShellCommand } from '../../useShellCommand'
 import { KEEP_WHAT_IF_ROW, WRITE_WHAT_IF_DOES, WRITE_WHAT_IF_ROW } from '../../whatIfWords'
 import { offersFor } from '../model/presets'
@@ -94,6 +95,12 @@ interface Held {
   el: HTMLElement
   on: 'row' | 'first' | 'change'
   index: number
+}
+
+/** What the load on the stage rests on, first under the section's title: read apart, so that a new run draws this line alone again. */
+function LoadRestsOnUsual() {
+  const run = useRun((s) => s.run)
+  return <RestsOnUsual run={run} className="sim-panel-note" />
 }
 
 export function WhatIfSection() {
@@ -357,6 +364,7 @@ export function WhatIfSection() {
       className="sim-panel-whatifs"
       actions={<MenuButton size="sm" align="end" className="sim-panel-plus" icon={<Plus />} label="Add a what-if" items={whatIfMenuItems} />}
     >
+      <LoadRestsOnUsual />
       <div
         ref={body}
         className="sim-panel-body"

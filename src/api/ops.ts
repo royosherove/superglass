@@ -1267,7 +1267,7 @@ export interface SetFactoryOp {
   op: 'setFactory'
   /** When shapes whose hours are "office" work. */
   office?: { from?: number; to?: number; weekends?: boolean }
-  /** True marks the drawing as not meant to run as a factory (the findings about running it rest, no load is worked out); false takes the mark off. */
+  /** True marks the drawing as not meant to run as a factory (the findings about running it rest, no load is worked out unasked); false takes the mark off. */
   picture?: boolean
 }
 
@@ -8280,7 +8280,7 @@ const removeWorkKind: Handler = (c, f, scope) => {
 }
 
 const setFactory: Handler = (c, f, scope) => {
-  wholeDocument(c, scope, 'office hours and the mark of a drawing that is not meant to run')
+  wholeDocument(c, scope, 'office hours')
   const office = f.object('office')
   const from = office?.number('from', 0, 24)
   const to = office?.number('to', 0, 24)
@@ -8291,7 +8291,7 @@ const setFactory: Handler = (c, f, scope) => {
   const hours = office !== undefined && (from !== undefined || to !== undefined || weekends !== undefined)
   if (!hours && picture === undefined) {
     return c.fail(
-      '"office" or "picture" is required: "office" is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24); "picture": true marks a drawing that is not meant to run as a factory, false takes the mark off.',
+      '"office" is required: it is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24).',
     )
   }
   const own = ownFactory(c)
@@ -8302,9 +8302,9 @@ const setFactory: Handler = (c, f, scope) => {
   }
   if (picture === undefined) return { op: 'setFactory' }
   markNotMeantToRun(own, picture)
-  // What was done to the mark is said, with the hours where both were given: the answer's line is this sentence.
-  const marked = picture ? 'marked the drawing as not meant to run as a factory: the findings about running it rest and no load is worked out' : 'took the mark off: the drawing runs as a factory again'
-  return { op: 'setFactory', say: hours ? `set the office hours, and ${marked}` : marked }
+  // The key of an older script is taken and kept as it was sent; the answer's line says that it decides nothing.
+  const taken = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
+  return { op: 'setFactory', say: hours ? `set the office hours, and ${taken}` : taken }
 }
 
 /** What the operations on movies are handed (./movies.ts): the document, and what this file alone finds or makes. */

@@ -56,7 +56,7 @@ leaves no room for the browser's own head and foot.
 
 A section, a table or a line with nothing to say is left out: a drawing with no scenario has no table and no
 section "Scenarios"; a drawing with no trust boundary has no section "Threat model"; a drawing in which no shape takes part in a run says
-nothing of a check; a drawing marked as not meant to run as a factory says so in one line, with no scenario and
+nothing of a check; a drawing in which nothing says how work runs says so in one line, with no scenario and
 nothing of a check. Made in Basic, where nothing runs, a drawing that holds no scenario of its own is told as
 what is drawn ("The drawing at a glance"), with nothing of a check. A scenario that cannot be run says why in one line and shows no figure. Eight scenarios are
 run at the most; more are named.

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useRun } from '../../../factory'
 import { gapsDoc } from '../../../factory/advice/testkit'
 import { createDocument, createNode } from '../../../model/defaults'
-import { factoryOf } from '../../../model/factory'
+import { madeToSayNothing } from '../../../model/testing/madeToSayNothing'
+import { madeToSayWork } from '../../../model/testing/madeToSayWork'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -16,7 +17,7 @@ import '../build/index'
 
 /*
  * "List them" in Build's dock, on the real stores and with the list as Build hands it to the runtime: on a
- * drawing that is marked as not meant to run as a factory, the line that says how many findings are not listed
+ * drawing in which nothing says how work runs, the line that says how many findings are not listed
  * carries a button, a press lists them, and they stay listed until another drawing is opened.
  */
 
@@ -28,18 +29,21 @@ Element.prototype.scrollIntoView ??= () => {}
 let host: HTMLDivElement
 let root: Root
 
-/** The drawing with the mark: its findings about running it rest. */
-function marked(doc: ArchDocument, id?: string): ArchDocument {
-  doc.factory = { ...factoryOf(doc), picture: true }
-  if (id !== undefined) doc.id = id
-  return doc
+/** The same shapes and connectors with nothing that says how work runs: its findings about running it are not listed. */
+function quiet(doc: ArchDocument, id?: string): ArchDocument {
+  const stripped = madeToSayNothing(doc)
+  if (id !== undefined) stripped.id = id
+  return stripped
 }
 
-/** A marked drawing of one box: nothing starts work, and that is its one finding. */
+/** The drawing of the rows where it says how work runs: the same shapes and connectors with one kind of work. */
+const saysWork = (): ArchDocument => madeToSayWork(quiet(gapsDoc()))
+
+/** A drawing of one box: nothing starts work, and that is its one finding. */
 function oneBox(): ArchDocument {
   const doc = createDocument('One box')
   doc.nodes.box = createNode({ id: 'box', kind: 'box', layerId: doc.layers[0].id, x: 0, z: 0, label: 'A box' })
-  return marked(doc)
+  return doc
 }
 
 const open = (doc: ArchDocument) => act(() => useDoc.getState().setDocument(doc))
@@ -67,10 +71,9 @@ afterEach(() => {
 
 describe('the line of the dock that says how many findings are not listed', () => {
   it('carries a button "List them" that Tab reaches, named for a reader of the screen with what it lists', () => {
-    const whole = gapsDoc()
-    open(whole)
+    open(saysWork())
     const every = listed().length
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     const resting = every - listed().length
     expect(resting).toBeGreaterThan(1)
     expect(line()?.textContent).toBe(`${resting} findings about running this drawing are not listed.List them`)
@@ -81,10 +84,10 @@ describe('the line of the dock that says how many findings are not listed', () =
     expect(button()?.tabIndex).toBe(0)
   })
 
-  it('lists every finding at a press, in the order of a drawing without the mark, and says the line no more', () => {
-    open(gapsDoc())
+  it('lists every finding at a press, in the order of the same drawing once it says work, and says the line no more', () => {
+    open(saysWork())
     const every = listed()
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     expect(listed().length).toBeLessThan(every.length)
     press()
     expect(listed()).toEqual(every)
@@ -93,7 +96,7 @@ describe('the line of the dock that says how many findings are not listed', () =
   })
 
   it('writes the press nowhere: the drawing is the same object, there is nothing to undo, and the browser keeps nothing', () => {
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     const { doc, past } = useDoc.getState()
     const kept = JSON.stringify(Object.entries(localStorage))
     press()
@@ -103,7 +106,7 @@ describe('the line of the dock that says how many findings are not listed', () =
   })
 
   it('keeps the list after a fix of one finding: the others stay listed and the line does not come back', async () => {
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     const folded = listed()
     press()
     const fixable = useRun.getState().advice.find((row) => !folded.includes(row.id) && row.fixes.some((fix) => !fix.go && !fix.choices))
@@ -117,13 +120,13 @@ describe('the line of the dock that says how many findings are not listed', () =
   })
 
   it('is back when another drawing is opened, and again when the first one is opened after it', () => {
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     const folded = listed()
     press()
-    open(marked(gapsDoc(), 'another'))
+    open(quiet(gapsDoc(), 'another'))
     expect(listed()).toEqual(folded)
     expect(button()).not.toBeNull()
-    open(marked(gapsDoc()))
+    open(quiet(gapsDoc()))
     expect(listed()).toEqual(folded)
     expect(button()).not.toBeNull()
   })
@@ -135,7 +138,7 @@ describe('the line of the dock that says how many findings are not listed', () =
   })
 
   it('says nothing where no finding is held back: no count of nought, no button, and no line of how the drawing runs', () => {
-    open(marked(createDocument('An empty drawing')))
+    open(createDocument('An empty drawing'))
     expect(line()).toBeNull()
     expect(button()).toBeNull()
     expect(said()).not.toMatch(/0 findings/)
@@ -149,11 +152,8 @@ describe('the line of the dock that says how many findings are not listed', () =
     expect(said()).not.toContain('Nothing starts work yet.')
   })
 
-  it('leaves a drawing without the mark as it was: no line, and the empty list says that nothing starts work', () => {
-    const doc = oneBox()
-    doc.factory = { ...factoryOf(doc) }
-    delete doc.factory.picture
-    open(doc)
+  it('leaves a drawing that says work as it was: no line, and the empty list says that nothing starts work', () => {
+    open(madeToSayWork(oneBox()))
     expect(line()).toBeNull()
     expect(said()).toContain('Nothing starts work yet.')
   })

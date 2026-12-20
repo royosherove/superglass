@@ -146,10 +146,10 @@ const moved = (typed: string, was: string, shape: string): string => `${typed}: 
 const NAMED = [moved('asset', 'aws-res-iot-sitewise-asset', 'asset'), moved('asset m', 'aws-res-iot-sitewise-asset-model', 'asset'), moved('attack', 'aws-shield', 'step'), moved('attack s', 'aws-shield', 'step')]
 // “threat” is the pack's own word: services of AWS that are found by it led for it and for what is typed after it.
 const THE_PACKS_WORD = [moved('threat', 'aws-guardduty', 'actor'), ...['threat a', 'threat ac', 'threat act'].map((typed) => moved(typed, 'aws-continuum-threats', 'actor')), moved('threat m', 'aws-continuum-threats', 'legend')]
-// “actor mark”, the end of the name of the Threat actor mark: in Basic a shape that is found by letters of “Factory benchmark” led for it.
+// “actor mark”, the end of the name of the Threat actor mark: a shape that is found by letters of “Factory benchmark” led for it.
 const ACTOR_MARK = [moved('actor mar', 'open-factory-benchmark', 'actor'), moved('actor mark', 'open-factory-benchmark', 'actor')]
-const IN_AI_FACTORY = [...NAMED, ...THE_PACKS_WORD]
-const IN_BASIC = [...IN_AI_FACTORY, ...ACTOR_MARK]
+/** What every list says, in AI factory as in Basic. */
+const IN_EVERY_LIST = [...NAMED, ...THE_PACKS_WORD, ...ACTOR_MARK]
 // “and node” and “or node” are the whole names of the two nodes of an attack tree: the Rounded box, found by “node”, led for them.
 const AND_NODE = 'and node: insert.roundedBox -> insert.concept.threat-and'
 const OR_NODE = 'or node: insert.roundedBox -> insert.concept.threat-or'
@@ -164,7 +164,7 @@ const TRUST = [moved('tru', 'c4-infrastructure-node', 'trust-boundary'), ...['tr
 /** What the two boundaries add to each of the eight lists: nothing in the classic UI's list opened by “/”, where the walk names no older row for these typings. */
 const OF_THE_BOUNDARIES: readonly (readonly string[])[] = [TRUST, [], TRUST, [], TRUST, TRUST, TRUST, TRUST]
 /** What is said of each of the eight lists, in the order of `LISTS`. */
-const SAID_OF: readonly (readonly string[])[] = [IN_AI_FACTORY, IN_AI_FACTORY, IN_BASIC, IN_BASIC, IN_AI_FACTORY, IN_AI_FACTORY, IN_BASIC, IN_BASIC].map((said, at) => [...said, ...OF_THE_NODES[at], ...OF_THE_BOUNDARIES[at]])
+const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...nodes, ...OF_THE_BOUNDARIES[at]])
 
 describe('the list of commands with the pack “Threat modelling”', () => {
   it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the thirteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {

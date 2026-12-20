@@ -54,7 +54,8 @@ async function drawingOf(label: string): Promise<string> {
   const folder = await ownFolder()
   const file = path.join(folder, 'sent.superglass.json')
   await said(['new', 'Sent', '--file', file], folder)
-  await said(['add-shape', file, '--concept', 'service', '--label', 'Payments'], folder)
+  // An agent: by it the drawing says how work runs, and what is left to fix as a factory is listed.
+  await said(['add-shape', file, '--concept', 'agent', '--label', 'Payments'], folder)
   await writeFile(file, (await readFile(file, 'utf8')).replace('"Payments"', JSON.stringify(label)))
   return file
 }

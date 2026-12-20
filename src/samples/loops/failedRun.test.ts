@@ -133,7 +133,7 @@ describe('"Who fixes a failed run"', () => {
     expect(runs?.filter((run) => run.link).map((run) => run.link)).toEqual(['https://eng.uber.com/slides/portcon/deck.html'])
   })
 
-  it('is marked as a picture: CI and the merge queue say no way on for a failed run but the loops, so it is no factory to run', () => {
-    expect(notMeantToRun(doc())).toBe(true)
+  it('says how work runs by the shapes it is drawn with, so its numbers and findings are said unasked', () => {
+    expect(notMeantToRun(doc())).toBe(false)
   })
 })

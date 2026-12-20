@@ -10,7 +10,7 @@ import { isTaken } from '../extend/taking'
 import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
-import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
+import { PLAYS_NO_RUN_WHILE_QUIET } from '../factory/picture'
 import { baselineReader, graphOfRun, openScenario, phaseOfRun, pickScenario, runReader, useRun, whatIfIdleInRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
@@ -937,7 +937,7 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
   const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
   const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
-  if (makesRun && playStartsNoRunHere()) return PLAYS_NO_RUN_WHILE_MARKED
+  if (makesRun && playStartsNoRunHere()) return PLAYS_NO_RUN_WHILE_QUIET
   // A clip that films the wave would send it again before its next frame: nothing of the action is done, and the answer says why.
   if (a.do === 'pause' && !makesRun && clipSendsWave()) return refusedBecause(VIDEO_PLAYS_FLOWS)
   if (follow !== undefined) {
@@ -1082,7 +1082,7 @@ async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | st
         return went === true ? DID.done : went
       }
       // On a picture the command would make no run and jump nowhere: refused as a playback is.
-      if (commandUnavailable(TO_BREAKPOINT) === undefined && playStartsNoRunHere()) return refusedBecause(PLAYS_NO_RUN_WHILE_MARKED)
+      if (commandUnavailable(TO_BREAKPOINT) === undefined && playStartsNoRunHere()) return refusedBecause(PLAYS_NO_RUN_WHILE_QUIET)
       const stood = useRunDebug.getState().stopped
       const pressed = press(TO_BREAKPOINT)
       if (pressed !== true) return pressed

@@ -81,7 +81,7 @@ const WAN = `wan: ${c('aws-cloud-wan')} -> ${c('cloudflare-wan')}`
 const WAN_THEN_CLOUD_WAN = [c('cloudflare-wan'), c('aws-cloud-wan')]
 /** ON THE WAY TO “spectrum”, where Amazon Inspector led, found by letters inside a word. */
 const SPECT = `spect: ${c('aws-inspector')} -> ${c('cloudflare-spectrum')}`
-/** ON THE WAY TO “bot management”, in Basic alone, where Bottlerocket led, found by its begun name and a begun word of its hint. */
+/** ON THE WAY TO “bot management”, where Bottlerocket led, found by its begun name and a begun word of its hint. */
 const BOT_MA = `bot ma: ${c('aws-bottlerocket')} -> ${c('cloudflare-bot-management')}`
 
 /** ON THE WAY TO “workers ai”, where Spawn sub-agents led, found by an everyday word and a begun word of its hint; in the classic UI's list of Basic nothing led. Cloudflare Workers leads until the label is whole. */
@@ -89,9 +89,9 @@ const WORKERS_A = `workers a: ${c('spawn-sub-agents')} -> ${c('cloudflare-worker
 
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
+  'full B0': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
   'full BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, SPECT, WAN],
-  'lean B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
+  'lean B0': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
   'lean BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
 }
 

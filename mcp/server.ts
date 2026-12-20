@@ -70,7 +70,7 @@ import { cutName } from '../src/drop/words'
 import { endsAsListed, endsSaid, heldUnread, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../src/import/door'
 import { endsIn } from '../src/import/endsIn'
 import type { ImportFormat } from '../src/import/format'
-import { partWhileMarked } from '../src/factory/picture'
+import { partWhileMarked, QUIET_LINE } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
@@ -1172,7 +1172,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'How a diagram will run as a factory, in text: how the drawing is read; the parts with who does the work, how many at once, how long, how a visit can end and what it costs (what differs from the usual is marked); the connectors that are not plain hand-offs (a call, uses, a relation); what is left to fix, numbered, each finding in the words the Build view shows it in and under it its fixes by name (nothing starts work, a failed outcome with no way on, a loop without a limit, a step that cannot happen); what was marked as intended; and the scenarios with what they send. ' +
         'Read it before changing how a factory behaves and before running a scenario. Make a fix with apply_ops, or mark a finding as intended on its shape (updateShape with "factory": { "facts": { "intended.<code>": "yes" } }, the code as the finding gives it). The numbers come from each shape\'s concept unless "factory" was set on it. ' +
         'For less: "only": "findings" is the list of what is left to fix alone (with the ideas and what was marked as intended), "only": "scenarios" the scenarios alone; with "scenario" too, the drawing\'s findings and that scenario\'s, or that one scenario told whole. ' +
-        'A drawing that is not meant to run as a factory (an architecture drawing) is marked with one operation, { "op": "setFactory", "picture": true }: the findings about running it rest, what a story cannot do is still said, and no load is worked out unasked; { "op": "setFactory", "picture": false } takes the mark off.',
+        `What holds for a drawing of plain shapes, such as an architecture drawing: ${QUIET_LINE}`,
       inputSchema: z.strictObject({
         id: diagramId,
         only: z.enum(FACTORY_PARTS).optional().describe('One part alone: "findings" (what is left to fix, the ideas, what was marked as intended), "scenarios", or "movies" (each movie told whole: what it plays, its length, how it is framed, every camera mark by the number "setMark" takes with its moment, the film\'s second of it and what it shows; what is too fast for the eye and what is not played). Leave it out for the whole answer.'),

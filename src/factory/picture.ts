@@ -6,7 +6,7 @@ import type { ProblemCode } from './engine/types'
 /**
  * WHAT RESTS while a drawing is marked as not meant to run as a factory (`factory.picture`, an architecture
  * drawing; src/model/notMeantToRun.ts has the mark's reader and writer): the findings about RUNNING the drawing
- * are not said and no load is worked out, at every door alike. Play and every other door of a run start a run as
+ * are not said and no load is worked out unasked, at every door alike. Play and every other door of a run start a run as
  * on every drawing. What a story cannot do is still said (a marked drawing has stories), and so is what is broken
  * in the drawing itself.
  *
@@ -104,36 +104,44 @@ export function setsNumberOfLine(stored: Partial<NodeFactory> | undefined, field
  * The usual numbers of a kind of shape say how a factory would run, which a marked drawing does not claim. The
  * text of the factory asks the same of each part, and of the drawing's office hours.
  */
-export function saysNumbersUnderName(doc: Pick<ArchDocument, 'factory'>, setOnShape: boolean): boolean {
+export function saysNumbersUnderName(doc: ArchDocument, setOnShape: boolean): boolean {
   return setOnShape || !notMeantToRun(doc)
 }
 
-/** The operation that takes the mark off, as an agent sends it. */
-const TAKE_OFF = '{ "op": "setFactory", "picture": false }'
+/** What every sentence of such a drawing begins with: said of the drawing, with no word of a kind of drawing. */
+const NOTHING_SAYS_WORK = 'Nothing in this drawing says how work runs'
 
-/** The clause every door says of a marked drawing, so that whoever comes later learns of the mark. */
-const MARKED = 'This drawing is marked as not meant to run as a factory'
+/** What makes a drawing say it, for whoever draws. */
+const SAYS_IT_ONCE = 'It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape'
 
-/** The mark and what it means, for a page a person reads (the design document): the operation is an agent's to send, not theirs. */
-export const MARKED_MEANS = `${MARKED}: nothing is worked out about running it.`
+/** One operation by which an agent makes it say so. */
+const ADDS_ONE = 'One operation that does it: { "op": "addShape", "concept": "agent" }.'
 
-/** One line for a text that is not the factory's own (the outline, the check): the mark, what it means, and how an agent takes it off. */
-export const MARKED_LINE = `${MARKED_MEANS} To run it as a factory: ${TAKE_OFF}.`
+/** What holds for such a drawing and what changes it, for a page a person reads (the design document): the operation is an agent's to send, not theirs. */
+export const QUIET_MEANS = `${NOTHING_SAYS_WORK}: the findings about running it are not listed, and no load is worked out unasked. ${SAYS_IT_ONCE}.`
 
-/** What the factory's text opens with for a marked drawing: what rests (how many findings), what is still said, and how the mark is taken off. */
-export function markedOpening(resting: number): string {
-  const count = resting === 1 ? '1 finding rests' : `${resting} findings rest`
-  return `${MARKED}: nothing is worked out about running it (${count}); what a story cannot do is still said, and check_diagram still checks how it is drawn. To run it as a factory: ${TAKE_OFF}.`
+/**
+ * True where that sentence has something to say: nothing in the drawing says how work runs, and a shape stands in
+ * it. A drawing with no shape is told by its emptiness alone.
+ */
+export function quietWithShapes(doc: ArchDocument): boolean {
+  return notMeantToRun(doc) && (Object.keys(doc.nodes).length > 0 || Object.values(doc.diagrams ?? {}).some((inner) => Object.keys(inner.nodes).length > 0))
+}
+
+/** One line for a text that is not the factory's own (the outline, the check, the business case): what holds, what changes it, and the operation. */
+export const QUIET_LINE = `${QUIET_MEANS} ${ADDS_ONE}`
+
+/** What the factory's text opens with for such a drawing: how many findings are not listed, what is still said, and what changes it. */
+export function quietOpening(resting: number): string {
+  const count = resting === 0 ? '' : `${resting === 1 ? '1 finding about running it is not listed' : `${resting} findings about running it are not listed`}, and `
+  return `${NOTHING_SAYS_WORK}: ${count}no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn. ${SAYS_IT_ONCE}. ${ADDS_ONE}`
 }
 
 /**
- * What an agent is told of a playback in the tab that would make the first run of a marked drawing, where the
- * view in hand shows none as it opens: nothing is played, where its stories play, and how the mark is taken off.
+ * What an agent is told of a playback in the tab that would make the first run of such a drawing, where the
+ * view in hand shows none as it opens: nothing is played, and where its stories play.
  */
-export const PLAYS_NO_RUN_WHILE_MARKED = `${MARKED}, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and ${TAKE_OFF} runs it as a factory.`
-
-/** What every sentence of a part begins with: said of the drawing, with no word of a kind of drawing. */
-const NOTHING_SAYS_WORK = 'Nothing in this drawing says how work runs'
+export const PLAYS_NO_RUN_WHILE_QUIET = `${NOTHING_SAYS_WORK}, so nothing is played or stepped in Build or Phases: its stories play in the Story view. ${SAYS_IT_ONCE}.`
 
 /** The sentence that heads a run where no part was asked: the lead was taken, and how a load is asked. */
 const LEAD_ALONE = `${NOTHING_SAYS_WORK}, so this is the scenario's first piece of work alone: a load is worked out only where "part": "load" asks for it.`
@@ -141,11 +149,17 @@ const LEAD_ALONE = `${NOTHING_SAYS_WORK}, so this is the scenario's first piece 
 /** The sentence that heads a load that was asked by name: what its figures rest on. */
 const LOAD_ON_USUAL_NUMBERS = `${NOTHING_SAYS_WORK}: this load rests on the usual numbers of each kind of shape, which nobody set.`
 
+/** What both doors that refuse a load end with: a run that is asked for the load works it out. */
+const A_RUN_WORKS_IT_OUT = 'or ask a run for "part": "load", which works it out.'
+
 /**
- * What a door that shows a stage (the tab's action, a picture of a run) answers where it is asked for a load: the
- * app works none out on its stage for such a drawing, and the sentence says where one is worked out.
+ * What the tab's action answers where it is asked for a load: an action sets no part there, since a load is a
+ * view's to ask for as it opens, and the sentence names the views that do.
  */
-export const NO_LOAD_SHOWN = `${NOTHING_SAYS_WORK}, so no load is shown on its stage or in a picture of it: leave "part" out for the scenario's first piece of work, or ask a run for "part": "load", which works it out.`
+export const NO_LOAD_BY_ACTION = `${NOTHING_SAYS_WORK}, so an action sets no "part": "load" on its stage: leave "part" out (the views Simulate and Bottleneck work the load out as they open), ${A_RUN_WORKS_IT_OUT}`
+
+/** What a picture of a run answers where it is asked for a load: its page shows the lead of such a drawing, whatever is asked. */
+export const NO_LOAD_IN_PICTURE = `${NOTHING_SAYS_WORK}, so a picture of it shows no load: leave "part" out for the scenario's first piece of work, ${A_RUN_WORKS_IT_OUT}`
 
 /**
  * THE ONE ANSWER to "which part of a scenario is worked out, and what is said before it" for a drawing in which

@@ -94,7 +94,7 @@ describe('"One change, five loops"', () => {
     expect(runs?.filter((run) => run.link).map((run) => run.link)).toEqual(['https://eng.uber.com/slides/portcon/deck.html'])
   })
 
-  it('is marked as a picture: its steps say no way back for what fails, so it is no factory to run', () => {
-    expect(notMeantToRun(doc())).toBe(true)
+  it('says how work runs by the shapes it is drawn with, so its numbers and findings are said unasked', () => {
+    expect(notMeantToRun(doc())).toBe(false)
   })
 })

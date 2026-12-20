@@ -10,7 +10,6 @@ import { useSim } from '../../sim/simStore'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { getCommand, installHotkeys } from '../registry'
 import { registerAllCommands } from './index'
@@ -98,12 +97,12 @@ describe('the key Space in AI factory on a drawing that carries the mark, with n
 
   it('starts something with the mark taken off and with the mark set again', () => {
     picture('with no loop')
-    setRunsAsFactory(true)
+    useDoc.getState().updateFactory({ picture: false })
     useUI.setState({ toasts: [] })
     press('Space')
     expect(cameOfDoor()).toEqual([true, []])
     inBuild(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
-    setRunsAsFactory(false)
+    useDoc.getState().updateFactory({ picture: true })
     useUI.setState({ toasts: [] })
     press('Space')
     expect(cameOfDoor()).toEqual([true, []])

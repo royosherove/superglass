@@ -51,6 +51,8 @@ describe('describeChanges', () => {
 
   it('names what was added, with its sort and its layer', () => {
     expect(changes([{ op: 'addLayer', name: 'Agents' }, { op: 'addShape', label: 'Planner', concept: 'orchestrator', layer: 'Agents' }])).toEqual([
+      // The first shape that takes part in work: the drawing came to say how work runs, which leads the list.
+      'the drawing now says how work runs: the findings about running it are listed',
       'added layer l2 "Agents"',
       'added shape n4 "Planner" (orchestrator) on "Agents"',
     ])
@@ -621,13 +623,13 @@ describe('describeChanges: the decisions', () => {
       { op: 'setSettings', showGrid: false },
       { op: 'rename', name: 'Checkout' },
     ])
-    expect(lines.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(['renamed the', 'the grid', 'added decision', 'added scenario', 'added kind', 'added shape'])
+    expect(lines.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(['renamed the', 'the grid', 'added decision', 'added scenario', 'added kind', 'the drawing', 'added shape'])
   })
 
   it('says a decision among its forty lines, however many kinds of work were added beside it', () => {
     const lines = changes([...Array.from({ length: 45 }, (_, at): Op => ({ op: 'setWorkKind', id: `kind-${at + 1}` })), { op: 'setDecision', title: 'One gateway for every call' }])
     expect(lines).toHaveLength(MAX_CHANGE_LINES + 1)
-    expect([lines[0], lines.at(-1)]).toEqual(['added decision D1 decided "One gateway for every call", about the whole drawing', 'and 6 more changes'])
+    expect([lines[0], lines.at(-1)]).toEqual(['added decision D1 decided "One gateway for every call", about the whole drawing', 'and 7 more changes'])
   })
 
   it('says the nine longest lines that decisions can make whole: together they fit the list’s characters', () => {

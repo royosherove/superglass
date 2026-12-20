@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { factoryDoc } from '../factory/engine/testkit'
-import { factoryOf } from '../model/factory'
+import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { runScenario } from './factory'
 import type { RunPart } from './factory'
@@ -8,28 +8,31 @@ import type { RunPart } from './factory'
 const SHAPES = 5000
 const LAYERS = 2000
 
-/** A drawing as a wide file leaves it: 5,000 shapes that nothing feeds, spread over 2,000 layers; `marked`: nothing in it says how work runs. */
-function wide(marked: boolean): ArchDocument {
+/**
+ * A drawing as a wide file leaves it: 5,000 shapes that nothing feeds, spread over 2,000 layers, no property of
+ * a run stored on any. `quiet`: nothing in it says how work runs; else the same drawing with one kind of work.
+ */
+function wide(quiet: boolean): ArchDocument {
   const doc = factoryDoc(Array.from({ length: SHAPES }, (_, at) => ({ id: `shape${at}` })), [])
   doc.layers = Array.from({ length: LAYERS }, (_, at) => ({ ...doc.layers[0], id: at === 0 ? doc.groundLayerId : `layer${at}`, name: `Layer ${at}` }))
   Object.values(doc.nodes).forEach((node, at) => {
     node.layerId = doc.layers[at % LAYERS].id
   })
-  if (marked) doc.factory = { ...factoryOf(doc), picture: true }
-  return doc
+  for (const node of Object.values(doc.nodes)) delete node.factory
+  return quiet ? doc : madeToSayWork(doc)
 }
 
 const bytes = (answer: unknown): number => JSON.stringify(answer).length
 
 /**
  * What a run costs on a wide drawing in which nothing says how work runs, held by counts: the engine does the
- * work it does for the same drawing without the mark, and the answer is that answer and one sentence.
+ * work it does for the same drawing once it says work, and the answer is that answer and one sentence.
  */
 describe('a run of a wide drawing in which nothing says how work runs', () => {
   it.each([
     [undefined, 'lead'],
     ['load', 'load'],
-  ] as const)('asked for the part %s it works out the %s of the same drawing without the mark and answers one sentence more', (asked, part: RunPart) => {
+  ] as const)('asked for the part %s it works out the %s of the same drawing with a kind of work and answers one sentence more', (asked, part: RunPart) => {
     const answer = runScenario(wide(true), asked === undefined ? {} : { part: asked })
     const plain = runScenario(wide(false), { part })
     expect(answer.part).toBe(part)

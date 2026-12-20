@@ -4,25 +4,26 @@ import { describeFactory } from '../../api/factoryText'
 import { takeRunOff, useRun } from '../../factory/runStore'
 import { resolveNodeFactory } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import type { ArchDocument } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
 import { useUI } from '../../store/uiStore'
-import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { installHotkeys } from '../registry'
 import { registerAllCommands } from './index'
 import { cameOfDoor } from './startedTestkit'
 import { press, resetApp } from './testkit'
 
 /*
- * Every example that is marked as a picture, not a factory, walked once: the text of the factory says no figure
- * for a shape on which none was set, and in Build no key of a run makes one.
+ * Every example in which nothing says how work runs, walked once: the text of the factory says no figure for a
+ * shape on which none was set, and in Build each key of a run comes to what it comes to once the drawing says
+ * how work runs.
  */
 
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 
-const MARKED = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
+const QUIET = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
 /** The keys of "Next step", "Previous step", Page Down, Page Up and "Send one piece of work now". */
 const KEYS = ["'", ';', 'PageDown', 'PageUp', 'E']
 
@@ -55,13 +56,15 @@ function shapesWithNumbers(doc: ArchDocument): string[] {
   )
 }
 
-describe('every example that is marked as a picture, not a factory', () => {
-  it('counts the four cards of the tab "Factory specs" among them', () => {
-    expect(MARKED.map(({ id }) => id)).toEqual(expect.arrayContaining(['abstract-one-station', 'abstract-factory', 'open-factory-ticket-line', 'open-factory-page-line']))
+describe('every example in which nothing says how work runs', () => {
+  it('counts the two drawings of an open factory and a drawing of plain boxes among them, and no example drawn with agents', () => {
+    const ids = QUIET.map(({ id }) => id)
+    expect(ids).toEqual(expect.arrayContaining(['open-factory-ticket-line', 'open-factory-page-line', 'tiny']))
+    expect(ids.filter((id) => ['abstract-one-station', 'abstract-factory', 'five-loops'].includes(id))).toEqual([])
   })
 
   it('says no figure in "Parts" of its text for a shape on which nothing was set', () => {
-    for (const { id, doc } of MARKED) {
+    for (const { id, doc } of QUIET) {
       const own = shapesWithNumbers(doc)
       const parts = partLines(doc).filter((line) => !own.some((shape) => line.trimStart().startsWith(`${shape} `)))
       // Such a line stands where a shape takes part in a run: in the attack tree none does.
@@ -74,18 +77,17 @@ describe('every example that is marked as a picture, not a factory', () => {
   })
 
   it('says in its text no line that reads it as a factory and lists no built-in scenario', () => {
-    for (const { id, doc } of MARKED) {
+    for (const { id, doc } of QUIET) {
       const text = describeFactory(doc)
       expect(text, id).not.toMatch(/This drawing runs as|Work starts at|Nothing starts work yet|No shape takes part in a run yet|built in\): /)
       expect(text, id).not.toContain('\n\n\n')
     }
   })
 
-  /** Presses the key on the example in Build and says what came of it, with the mark as the example has it or taken off first. */
-  function pressedOn(doc: ArchDocument, key: string, mark: 'as it is' | 'taken off'): ReturnType<typeof cameOfDoor> {
-    resetApp(doc)
+  /** Presses the key on the example in Build and says what came of it, on the example as it is or with a kind of work of its own. */
+  function pressedOn(doc: ArchDocument, key: string, says: 'as it is' | 'with a kind of work'): ReturnType<typeof cameOfDoor> {
+    resetApp(says === 'as it is' ? doc : madeToSayWork(doc))
     useUI.setState({ appMode: 'factory', factoryView: 'build', viewMode: '2d', shownNodeIds: null })
-    if (mark === 'taken off') setRunsAsFactory(true)
     useUI.setState({ toasts: [] })
     press(key)
     const came = cameOfDoor()
@@ -94,14 +96,14 @@ describe('every example that is marked as a picture, not a factory', () => {
     return came
   }
 
-  it('comes at each key of a run in Build to what it comes to with the mark taken off, and most of them start something', () => {
+  it('comes at each key of a run in Build to what it comes to with a kind of work of its own, and most of them start something', () => {
     for (const key of KEYS) {
-      const started = MARKED.filter(({ id, doc }) => {
+      const started = QUIET.filter(({ id, doc }) => {
         const came = pressedOn(doc, key, 'as it is')
-        expect(came, `${id} ${key}`).toEqual(pressedOn(doc, key, 'taken off'))
+        expect(came, `${id} ${key}`).toEqual(pressedOn(doc, key, 'with a kind of work'))
         return came[0]
       })
-      expect(started.length, key).toBeGreaterThan(MARKED.length / 2)
+      expect(started.length, key).toBeGreaterThan(QUIET.length / 2)
     }
   })
 })

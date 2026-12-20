@@ -35,7 +35,7 @@ export const DONE_MEANS = 'Throughput: how much work was done, as a rate over th
 /** Every phase drawn together, as the phases' bar names it: written once, for the bar and for whoever says which phase a thing is of. */
 export const ALL_PHASES_AT_ONCE = 'All phases at once'
 export const NO_PHASES_YET = 'This drawing has no phases yet'
-export const PICTURE_SAID = 'This drawing is marked as a picture: nothing is simulated.'
+export const PICTURE_SAID = 'Nothing in this drawing says how work runs: nothing is simulated.'
 export const WORKING_OUT = 'Working out…'
 const NOTHING_DONE = 'Nothing was done in this phase.'
 const SIMULATED = 'Simulated.'
@@ -213,7 +213,7 @@ export function noNumbersSaid(row: RoadmapRow): string {
 
 const SHORT_WHY: Record<NonNullable<RoadmapRow['why']>, (phase: string) => string> = {
   refused: () => 'No number: the scenario asked is not there.',
-  picture: () => 'No number: this drawing is marked as a picture.',
+  picture: () => 'No number: nothing in this drawing says how work runs.',
   nothingStarts: (phase) => `No number: nothing can start in ${nameInMarks(phase)}.`,
   nothingDone: (phase) => `No number: nothing was done in ${nameInMarks(phase)}.`,
 }

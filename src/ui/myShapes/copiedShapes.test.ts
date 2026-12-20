@@ -183,8 +183,9 @@ describe('a run with a copied pack\'s shape', () => {
     const arrows = [['inbox', 'slow'], ['slow', 'sorter'], ['sorter', 'one'], ['sorter', 'other']]
     const ops: Op[] = [...Object.entries(shapes).map(([id, file]): Op => ({ op: 'addShape', id, concept: `x-hello.${file}` })), ...arrows.map(([from, to]): Op => ({ op: 'connect', from, to }))]
     await layCopiedShapes(list(pack({ shapes: Object.keys(files) })), standIns(files).roads)
-    // The drawing sets no number of its own, and the moment is given so that the run is the same every time.
-    const { totals, stations } = runScenario(applyOps(createDocument(), ops).doc, {}, '2026-03-02T09:00:00.000Z')
+    // The drawing sets no number of its own and its shapes are tools, so nothing in it says how work runs: the load
+    // is asked by name. The moment is given so that the run is the same every time.
+    const { totals, stations } = runScenario(applyOps(createDocument(), ops).doc, { part: 'load' }, '2026-03-02T09:00:00.000Z')
     expect(totals.started).toBeGreaterThan(0)
     expect(stations.one.finished).toBeGreaterThan(0)
     expect(stations.other.finished).toBeGreaterThan(0)

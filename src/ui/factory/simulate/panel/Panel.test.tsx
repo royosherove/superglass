@@ -12,6 +12,7 @@ import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { startStoreSync } from '../../../../store/sync'
 import { useUI } from '../../../../store/uiStore'
+import { loadRestsOn } from '../../picture/actions'
 import { RUN_AGAIN, RUN_AGAIN_TITLE } from '../../shellWords'
 import { KEEP_WHAT_IF_ROW, WRITE_WHAT_IF_DOES, WRITE_WHAT_IF_ROW } from '../../whatIfWords'
 import { lineWithReviewer } from '../model/fixtures'
@@ -22,6 +23,7 @@ import { ARRIVES_WHOLE_RUN } from '../simulateWords'
 import { initialSimulate, useSimulate } from '../store'
 import { forgetLoadFold } from './loadFold'
 import { Panel } from './Panel'
+import { madeToSayNothing } from '../../../../model/testing/madeToSayNothing'
 
 /**
  * The Simulate tab in a DOM without layout, on the real stores, with the actions of `session.ts` replaced by
@@ -1254,6 +1256,33 @@ describe('the foot', () => {
     expect(numbers.unset).toBe(numbers.taking)
     expect(numbers.say).toMatch(/^All 5 shapes run on /)
     expect(texts('.sim-panel-foot p').slice(1)).toEqual([numbers.say])
+  })
+
+  it('says what the load rests on where nothing in the drawing says how work runs: once, first under the title of What if, and the foot says nothing of usual numbers then', () => {
+    const none = lineWithReviewer()
+    for (const node of Object.values(none.nodes)) delete node.factory
+    open(WEEK, none)
+    act(() => useRun.getState().setPart('load'))
+    act(() => useRun.getState().rerun())
+    const run = useRun.getState().run
+    expect(run?.part).toBe('load')
+    const count = numbersNobodySet(useDoc.getState().doc, factoryGraph()).say
+    const underTitle = () => texts('.sim-panel-whatifs p')[0]
+    expect(texts('.sim-panel-foot p').slice(1)).toEqual([count])
+    // The key of an older file decides nothing; the same shapes and connectors with nothing of a run on them, and
+    // no scenario of their own, say nothing of how work runs.
+    const saidWork = useDoc.getState().doc
+    act(() => useDoc.getState().updateFactory({ picture: true }))
+    expect(loadRestsOn(useDoc.getState().doc, useRun.getState().run)).toBeNull()
+    act(() => useDoc.getState().setDocument(madeToSayNothing(saidWork)))
+    const says = loadRestsOn(useDoc.getState().doc, useRun.getState().run)
+    expect(says).toMatch(/rests on the usual numbers/)
+    expect(underTitle()).toBe(says)
+    expect(texts('.sim-panel-foot p').slice(1)).toEqual([])
+    expect(texts('[data-testid="simulate-panel"] p').filter((said) => said === says)).toHaveLength(1)
+    act(() => useDoc.getState().setDocument(saidWork))
+    expect(underTitle()).not.toBe(says)
+    expect(texts('.sim-panel-foot p').slice(1)).toEqual([count])
   })
 
   it('the button draws the run again: through run.again once the command is there, with its chord', () => {

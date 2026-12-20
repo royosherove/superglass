@@ -93,7 +93,7 @@ describe('"Put the window back as it opens"', () => {
   })
 
   it('takes the run off the stage', () => {
-    useRun.setState({ run: {} as never, status: 'ready' as never })
+    useRun.setState({ run: { scenario: { starts: [] } } as never, status: 'ready' as never })
     runCommand(WINDOW_BACK)
     expect(useRun.getState().run).toBeNull()
     expect(useRun.getState().status).toBe('none')
@@ -164,7 +164,7 @@ describe('"Put the window back as it opens" in the simple UI (UI-v2)', () => {
   it('lays the simple UI’s own room: Build, no run, the side panel closed and every dock closed', () => {
     runCommand(SHELL_LEAN)
     leaveADemo()
-    useRun.setState({ run: {} as never, status: 'ready' as never })
+    useRun.setState({ run: { scenario: { starts: [] } } as never, status: 'ready' as never })
     runCommand(WINDOW_BACK)
     expect([ui().factoryView, useRun.getState().run, side(), openDocks()]).toEqual(['build', null, { panels: CLOSED, sidePanel: 'design' }, []])
   })

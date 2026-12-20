@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { contentOf, subDiagramsOf, trailOf } from '../../model/diagrams'
 import { factoryOf } from '../../model/factory'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import type { ArchDocument, DiagramFrame, EdgeFactory, ID, NodeFactory, Scenario, ScenarioChange } from '../../model/types'
 import { readFactory } from '../engine'
 import { factoryDoc, scenario } from '../engine/testkit'
@@ -915,16 +916,31 @@ describe('how long it takes', () => {
   })
 })
 
-describe('a drawing marked as not meant to run as a factory', () => {
-  it('lists none of the findings that rest and counts them; of a drawing that runs nothing rests', () => {
+describe('a drawing in which nothing says how work runs', () => {
+  /** Two plain boxes with no connector: no shape of a factory, no number, no kind of work. */
+  const plain = (): ArchDocument => {
+    const doc = createDocument('Two boxes')
+    for (const id of ['a', 'b']) doc.nodes[id] = createNode({ id, layerId: doc.groundLayerId, label: id })
+    return doc
+  }
+
+  it('lists none of the findings that rest and counts them; with a kind of work of its own nothing rests', () => {
+    const quiet = plain()
+    const says = madeToSayWork(quiet)
+    const all = adviseFactory(says, readFactory(says))
+    expect(findingsAtRest(says, readFactory(says))).toBe(0)
+    const resting = findingsAtRest(quiet, readFactory(quiet))
+    expect(resting).toBeGreaterThan(0)
+    expect(adviseFactory(quiet, readFactory(quiet))).toHaveLength(all.length - resting)
+  })
+
+  it('a key of an older file decides nothing: a drawing that says how work runs lists every finding with it, and a plain one none without it', () => {
     const doc = gapsDoc()
-    const all = adviseFactory(doc, readFactory(doc))
-    expect(findingsAtRest(doc, readFactory(doc))).toBe(0)
-    const marked = produce(doc, (draft) => {
+    const withKey = produce(doc, (draft) => {
       draft.factory = { ...factoryOf(doc), picture: true }
     })
-    const resting = findingsAtRest(marked, readFactory(marked))
-    expect(resting).toBeGreaterThan(0)
-    expect(adviseFactory(marked, readFactory(marked))).toHaveLength(all.length - resting)
+    expect(adviseFactory(withKey, readFactory(withKey)).map((finding) => finding.code)).toEqual(adviseFactory(doc, readFactory(doc)).map((finding) => finding.code))
+    expect(findingsAtRest(withKey, readFactory(withKey))).toBe(0)
+    expect(adviseFactory(plain(), readFactory(plain()))).toEqual([])
   })
 })

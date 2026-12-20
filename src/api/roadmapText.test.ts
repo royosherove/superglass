@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { simulate } from '../factory/engine'
 import { donePerDay } from '../factory/words/perDay'
 import { createDocument } from '../model/defaults'
-import { markNotMeantToRun } from '../model/notMeantToRun'
+import { markNotMeantToRun, notMeantToRun } from '../model/notMeantToRun'
+import { madeToSayNothing } from '../model/testing/madeToSayNothing'
 import { FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import { scenariosOf } from '../model/factory'
 import { newsOf } from '../model/phases'
@@ -149,10 +150,10 @@ describe('a phase with no numbers, said', () => {
     expect(phaseFactSaid(readRoadmap(phasesFixture(), { scenario: 'No such story' }), TODAY, 'leadTime')?.say).toBe('No number: the scenario asked is not there.')
   })
 
-  it('names no scenario under a picture’s sentence: nothing of it is simulated', () => {
-    const marked = phasesFixture()
-    markNotMeantToRun(marked.factory!, true)
-    expect(phaseFactSaid(readRoadmap(marked), PILOT, 'done')?.from).toBeUndefined()
+  it('names no scenario under the sentence of a drawing in which nothing says how work runs: nothing of it is simulated', () => {
+    const quiet = madeToSayNothing(phasesFixture())
+    expect(notMeantToRun(quiet)).toBe(true)
+    expect(phaseFactSaid(readRoadmap(quiet), PILOT, 'done')?.from).toBeUndefined()
   })
 
   it('says one sentence in its row: the first problem of the run’s own report, else that nothing was done', () => {
@@ -164,12 +165,13 @@ describe('a phase with no numbers, said', () => {
     expect(roadmapMarkdown(nothingStarts).split('\n')).toContain(noNumbersSaid(row))
   })
 
-  it('says once that a drawing marked as a picture is not simulated', () => {
-    const marked = phasesFixture()
-    markNotMeantToRun(marked.factory!, true)
-    const picture = readRoadmap(marked)
-    expect(roadmapHead(picture)).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. This drawing is marked as a picture: nothing is simulated.')
-    expect(phaseFactSaid(picture, PILOT, 'leadTime')?.say).toBe('No number: this drawing is marked as a picture.')
+  it('says once that a drawing in which nothing says how work runs is not simulated, whatever key of an older file it stores', () => {
+    const quiet = madeToSayNothing(phasesFixture())
+    const picture = readRoadmap(quiet)
+    markNotMeantToRun(quiet.factory!, true)
+    expect(readRoadmap(quiet)).toEqual(picture)
+    expect(roadmapHead(picture)).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. Nothing in this drawing says how work runs: nothing is simulated.')
+    expect(phaseFactSaid(picture, PILOT, 'leadTime')?.say).toBe('No number: nothing in this drawing says how work runs.')
     const text = roadmapMarkdown(picture)
     expect(text.split('nothing is simulated').length - 1).toBe(1)
     expect(text).toContain('| Phase | New | Changed | Taken away |\n')

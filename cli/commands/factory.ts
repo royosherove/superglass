@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readRunAsked } from '../../server'
 import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
+import { QUIET_LINE } from '../../src/factory/picture'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import type { OpResult } from '../../src/api'
 import { show, showSome } from '../../src/api/fields'
@@ -13,7 +14,7 @@ import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { readSource } from '../files'
-import { plural, resultLine, sentence } from '../format'
+import { plural, resultLine, sentence, sentenceInLines } from '../format'
 import { commandName } from '../host/installed'
 import { LONGEST_PATH } from '../pathSaid'
 import { toCopy } from '../toCopy'
@@ -41,10 +42,8 @@ The numbers come from each shape's concept; what was set on a shape is marked. C
 that is meant to be so is marked as intended on its shape: updateShape with
 "factory": { "facts": { "intended.<code>": "yes" } }, the code as the finding gives it.
 
-A drawing that is not meant to run as a factory (an architecture drawing) is marked with one operation,
-{ "op": "setFactory", "picture": true }: the findings about running it rest, what a story cannot do is
-still said, and no load is worked out unasked. { "op": "setFactory", "picture": false } takes the
-mark off.
+What holds for a drawing of plain shapes, such as an architecture drawing:
+${sentenceInLines(QUIET_LINE, 110)}
 
 Arguments
 ${DIAGRAM_ARGUMENT}

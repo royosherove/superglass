@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { SWITCH } from '../src/ui/factory/picture/words.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 /**
- * The example "What production sends back" is marked as a picture, not a factory, and stores no number on a
- * shape. So no shape of it says a line of numbers under its name: the usual numbers of a kind of shape stay
- * off the drawing until the mark is taken off.
+ * The small example of three plain shapes stores no number on a shape, and nothing in it says how work runs. So
+ * no shape of it says a line of numbers under its name: the usual numbers of a kind of shape stay off the
+ * drawing until one shape stores a number of a run, and go again when that number is taken off.
  */
 
-const EXAMPLE = 'sample=from-production'
-/** The steps of the upper row: each has usual numbers of its kind. */
-const STEPS = ['n_backlog', 'n_agent', 'n_ci', 'n_deploy'] as const
-const AGENT = 'n_agent'
+const EXAMPLE = 'sample=tiny'
+/** The shape in the middle: the pointer rests on it, and it is the one that stores a number. */
+const AGENT = 'n_b'
+/** A shape that never stores a number: what it says under its name is usual for its kind. */
+const OTHER = 'n_a'
 const FRAMES = 40
 
 /** What the stage says under its shapes: the line of each shape that says one, how many lines it draws, and where the name of one shape stands on the page. */
@@ -63,6 +63,9 @@ const read = (page: Page, shape: string, wait: 'forFrames' | 'untilStill') =>
 
 const still = async (page: Page, shape: string): Promise<Said> => (await read(page, shape, 'untilStill')).at(-1)!
 
+/** True where the readable copy of a name stands where it stood: within a pixel, or the stage draws none as it drew none. */
+const stoodStill = (now: Said['name'], before: Said['name']): boolean => (now === null || before === null ? now === before : Math.abs(now.x - before.x) <= 1 && Math.abs(now.y - before.y) <= 1)
+
 /** Where the middle of what the scene draws for a shape is on the page, flat and in 3D, on whichever layer it stands. */
 const drawnOnPage = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
@@ -89,16 +92,12 @@ async function showNumbers(page: Page): Promise<Said> {
   return still(page, AGENT)
 }
 
-/** The mark turned by the list of commands, as a person does: its title typed and run. */
-async function turnMark(page: Page, marked: boolean): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+k')
-  await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
-  await page.keyboard.type(SWITCH)
-  await page.keyboard.press('Enter')
-  await page.waitForFunction((is) => (window.__app.useDoc.getState().doc.factory?.picture === true) === is, marked)
+/** How long the shape in the middle takes, stored on it or taken off again, as the Design tab writes it. */
+async function storeNumber(page: Page, stored: boolean): Promise<void> {
+  await page.evaluate(([id, on]) => window.__app.useDoc.getState().updateNode(id, { factory: { takes: on ? 300 : undefined } }), [AGENT, stored] as const)
 }
 
-test('on a drawing marked as a picture no usual number comes under a shape: not while the pointer rests on it in Build, not under Shapes show: Numbers, flat or in 3D, in either interface; with the mark off the usual numbers are back', async ({ page }) => {
+test('on a drawing in which nothing says how work runs no usual number comes under a shape: not while the pointer rests on it in Build, not under Shapes show: Numbers, flat or in 3D, in either interface; once one shape stores a number the usual numbers are there, and they go when it is taken off', async ({ page }) => {
   test.slow()
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors: string[] = []
@@ -106,17 +105,15 @@ test('on a drawing marked as a picture no usual number comes under a shape: not 
   for (const mode of ['2d', '3d']) {
     errors.push(...(await openApp(page, `${EXAMPLE}&mode=${mode}`)))
     await viewAtRest(page)
-    expect(await page.evaluate(() => window.__app.useDoc.getState().doc.factory?.picture), mode).toBe(true)
+    expect(await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ factory?: object; concept?: string }>).some((shape) => shape.factory !== undefined || shape.concept !== undefined)), mode).toBe(false)
     const before = await still(page, AGENT)
-    expect(before.name, mode).not.toBeNull()
 
     // The pointer at rest on a shape lends it no line, and its name stands where it stood.
     await pointAt(page, AGENT)
     for (const frame of await read(page, AGENT, 'forFrames')) {
       expect(frame.lines, mode).toEqual({})
       expect(frame.drawn, mode).toBe(0)
-      expect(Math.abs(frame.name!.x - before.name!.x), mode).toBeLessThanOrEqual(1)
-      expect(Math.abs(frame.name!.y - before.name!.y), mode).toBeLessThanOrEqual(1)
+      expect(stoodStill(frame.name, before.name), mode).toBe(true)
     }
 
     const numbers = await showNumbers(page)
@@ -124,11 +121,14 @@ test('on a drawing marked as a picture no usual number comes under a shape: not 
     expect(numbers.drawn, mode).toBe(0)
   }
 
-  // Still in 3D, under Numbers: with the mark off the usual numbers are back, and they go when it is set again.
-  await turnMark(page, false)
+  // Still in 3D, under Numbers: with one number stored the shape says it and another says the usual ones of its kind; they go when it is taken off.
+  await storeNumber(page, true)
+  await page.waitForFunction((id) => Boolean(window.__app.factory.stage.stationLook(id)?.badge), AGENT)
   const runs = await still(page, AGENT)
-  for (const step of STEPS) expect(runs.lines[step], step).toMatch(/\d/)
-  await turnMark(page, true)
+  expect(runs.lines[AGENT]).toMatch(/5 min/)
+  expect(runs.lines[OTHER]).toMatch(/\d/)
+  await storeNumber(page, false)
+  await page.waitForFunction((id) => !window.__app.factory.stage.stationLook(id)?.badge, AGENT)
   expect((await still(page, AGENT)).lines).toEqual({})
 
   errors.push(...(await openApp(page, `shell=lean&${EXAMPLE}&mode=2d`)))

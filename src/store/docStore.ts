@@ -311,7 +311,7 @@ export interface DocState {
   setWorkKind: (kind: WorkKind) => void
   /** Removes one of the document's own kinds. Connectors, shapes and scenario starts that named it go back to their default. */
   removeWorkKind: (id: WorkKindId) => void
-  /** `picture`: true marks the drawing as not meant to run as a factory, false takes the mark off (one undo step, as `office`). */
+  /** `picture`: the key of an older file, set or taken off as it is sent (one undo step, as `office`); it decides nothing (../model/notMeantToRun.ts). */
   updateFactory: (patch: Partial<Pick<FactoryDoc, 'office'>> & { picture?: boolean }) => void
   /** Keeps the summary of a run to compare with later. Not an undo step: a record of what was seen, not design. At most 20: the oldest goes. */
   keepRun: (summary: RunSummary) => void

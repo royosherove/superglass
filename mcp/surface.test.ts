@@ -431,8 +431,9 @@ describe('a picture and a file of a run', () => {
     expect(picture.text).toContain('The results are exported as png, mp4 or md, not as svg.')
   })
 
-  it('export_diagram says no part of a run for the design document of a drawing that is marked as not meant to run', async () => {
-    expect((await call('create_diagram', { name: 'Not run', ops: [...((await example('ticket-line.ops.json')) as unknown[]), { op: 'setFactory', picture: true }] })).isError).toBeFalsy()
+  it('export_diagram says no part of a run for the design document of a drawing in which nothing says how work runs', async () => {
+    const boxes = [{ op: 'addShape', label: 'Web app' }, { op: 'addShape', label: 'Orders', position: { x: 300, z: 0 } }, { op: 'connect', from: 'Web app', to: 'Orders' }]
+    expect((await call('create_diagram', { name: 'Not run', ops: boxes })).isError).toBeFalsy()
     const written = await call('export_diagram', { id: 'not-run', format: 'md', what: 'document' })
     expect(written.isError).toBeFalsy()
     expect((written.content[0].text ?? '').split('\n')).toHaveLength(2)

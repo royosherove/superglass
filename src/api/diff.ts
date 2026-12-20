@@ -302,7 +302,7 @@ function factoryDocLines(before: ArchDocument, after: ArchDocument): { design: s
     for (const old of was.kinds) if (!now.kinds.some((kind) => kind.id === old.id)) design.push(`removed kind of work ${old.id} ${quotedWhole(String(old.name ?? ''))}`)
     if (!alike(was.office, now.office)) design.push(`office hours are now ${number(now.office.from)} to ${number(now.office.to)}, ${now.office.weekends ? 'weekends too' : 'not at weekends'}`)
     if (notMeantToRun(before) !== notMeantToRun(after)) {
-      design.push(notMeantToRun(after) ? 'the drawing is now marked as not meant to run as a factory: the findings about running it rest' : 'the drawing is no longer marked as not meant to run as a factory')
+      design.push(notMeantToRun(after) ? 'nothing in the drawing says how work runs any more: the findings about running it are no longer listed' : 'the drawing now says how work runs: the findings about running it are listed')
     }
 
     // A run kept again under a name it had is a newer run of that name: said as kept, and nothing is gone.

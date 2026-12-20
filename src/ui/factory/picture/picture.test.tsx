@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument } from '../../../model/defaults'
+import { madeToSayWork } from '../../../model/testing/madeToSayWork'
 import { notMeantToRun } from '../../../model/notMeantToRun'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -12,7 +13,6 @@ import { FactoryStrip } from '../FactoryStrip'
 import { registerFactoryView } from '../slots'
 import { StageCard } from '../StageCard'
 import { ViewPanel } from '../ViewPanel'
-import { setRunsAsFactory } from './actions'
 
 /**
  * The mark `factory.picture` in the window, in a DOM without layout: the strip says nothing of it, the views
@@ -30,7 +30,7 @@ let root: Root
 let takeBack: Array<() => void> = []
 
 const marked = (): boolean => notMeantToRun(useDoc.getState().doc)
-const mark = (on: boolean) => act(() => setRunsAsFactory(!on))
+const mark = (on: boolean) => act(() => useDoc.getState().updateFactory({ picture: on }))
 /** What the strip under the top bar says, word for word. */
 const strip = () => document.querySelector<HTMLElement>('[data-testid="factory-strip"]')!.textContent
 const said = (testid: string) => document.querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.textContent ?? null
@@ -70,12 +70,16 @@ describe('a drawing with the mark `factory.picture`, in the window', () => {
     expect(strip()).toBe(before)
   })
 
-  it('each turn is one Undo step', () => {
+  it('each turn of the key of an older file is one Undo step', () => {
+    const stored = (): boolean => useDoc.getState().doc.factory?.picture === true
+    // On a drawing that says work: where nothing says work the findings are not listed already, and nothing is turned.
+    act(() => useDoc.getState().setDocument(madeToSayWork(createDocument('A drawing that says work'))))
     mark(true)
+    expect(stored()).toBe(true)
     act(() => useDoc.getState().undo())
-    expect(marked()).toBe(false)
+    expect(stored()).toBe(false)
     act(() => useDoc.getState().redo())
-    expect(marked()).toBe(true)
+    expect(stored()).toBe(true)
   })
 
   it.each(VIEWS)('%s shows its own panel and its own card on the stage, with the mark as without it', (view) => {

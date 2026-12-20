@@ -1253,8 +1253,8 @@ function syncDrawn(): void {
  * The numbers line of a shape (6.3): its numbers as they are set now, in the document, whether or not a run is
  * on the stage, in the words of `setupLine` (words/setup.ts), so the stage and the tables say a number the same
  * way. `set` when a number it prints is stored on the shape: the person's own. Plain in tone, always: what is
- * wrong with a shape is its mark, never its line. On a drawing marked as not meant to run only a person's own
- * line is said (`saysNumbersUnderName`).
+ * wrong with a shape is its mark, never its line. On a drawing in which nothing says how work runs no usual
+ * number is said (`saysNumbersUnderName`).
  */
 function lineOf(nodeId: ID): Badge | null {
   syncDrawn()

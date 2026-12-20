@@ -70,7 +70,7 @@ describe('an agent starts a presentation where the tab is', () => {
 
   it('says no slide at rest, and none of a recorded run but that the tab presents', async () => {
     expect(slides()).toBeUndefined()
-    useRun.setState({ motion: 'beats', beat: 2, beats: 4, run: { source: 'recorded', items: [], totals: { started: 0 } } as unknown as ReturnType<typeof useRun.getState>['run'] })
+    useRun.setState({ motion: 'beats', beat: 2, beats: 4, run: { source: 'recorded', items: [], totals: { started: 0 }, scenario: { starts: [] } } as unknown as ReturnType<typeof useRun.getState>['run'] })
     await did({ present: true })
     expect(slides()).toEqual({ word: 'step', at: 0, count: 0 })
     useRun.setState({ run: null })

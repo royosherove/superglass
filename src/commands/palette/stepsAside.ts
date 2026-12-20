@@ -561,14 +561,6 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The command that highlights where work passes from one team to another is found by "handoffs", and so was the command that gives a connector its next role, which led for the word before this one came: that row leads again in every view and this command stands right under it.',
   },
   {
-    aside: 'factory.runsAsFactory',
-    for: THE_ROW_UNDER_IT,
-    when: 'whether or not the other can run',
-    upTo: ['drawing', 'as draw', 'this', 'findings', 'not a', 'runs', 'stop run'],
-    inBasicToo: true,
-    why: 'The command of the mark that a drawing is a picture and not meant to run is found by everyday words of its title and keywords: it took the first row for "this", for "dra" to "drawing", for "as dr" to "as draw" and, where no factory is being built, for "findings", from rows that led before it came (the view that is saved, the lesson on drawing, the comparison of a run, a shape of AWS). Those rows lead again and it stands right under them. Its own phrases lead with it: "not a factory", "not meant to run", "findings rest". In Basic too, where it is listed greyed and led for "not a", "runs" and "stop run" as well: those are held there with the rest.',
-  },
-  {
     aside: 'insert.file',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',

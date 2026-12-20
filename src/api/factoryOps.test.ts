@@ -641,7 +641,7 @@ describe('removeScenario, setWorkKind, removeWorkKind, setFactory', () => {
     expect(doc.factory!.office).toEqual({ from: 8, to: 20, weekends: true })
     expect(refusal([{ op: 'setFactory', office: { from: 18, to: 9 } }])).toContain('"office" must open before it closes')
     expect(refusal([{ op: 'setFactory', office: { from: 25 } }])).toContain('"office.from" must be between 0 and 24, not 25.')
-    expect(refusal([{ op: 'setFactory' }])).toContain('"office" or "picture" is required')
+    expect(refusal([{ op: 'setFactory' }])).toContain('"office" is required')
     expect(refusal([{ op: 'setFactory', office: {}, diagram: 'g1' }])).toContain('ops[0] (setFactory)')
   })
 

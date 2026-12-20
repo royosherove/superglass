@@ -229,6 +229,17 @@ describe('whether a drawing says how work runs: what the answer costs', () => {
     expect(reads()).toBeGreaterThan(once)
   })
 
+  it('a drawing with the same lists and another diagram open is walked again: the open diagram is read from the stage, not from its entry', () => {
+    const inner = drawing([{ stores: { takes: 30 } }])
+    const closed = drawing(PLAIN)
+    closed.nodes.n0.explodesTo = 'inside'
+    closed.diagrams = { inside: { id: 'inside', name: 'Inside shape 0', layers: inner.layers, groundLayerId: inner.groundLayerId, nodes: inner.nodes, edges: inner.edges, views: [] } }
+    expect(saysWorkBy(frozen(closed))).toEqual(['shape'])
+    const open: ArchDocument = { ...closed, openDiagramId: 'inside' }
+    expect(saysWorkBy(open)).toEqual([])
+    expect(saysWorkBy(closed)).toEqual(['shape'])
+  })
+
   it('a drawing that can still be written in place is walked at every question: no answer of before is given', () => {
     const doc = drawing(PLAIN, [undefined])
     expect(saysWork(doc)).toBe(false)
@@ -237,5 +248,18 @@ describe('whether a drawing says how work runs: what the answer costs', () => {
     delete doc.nodes.n0.factory
     doc.edges.e0.factory = { role: 'call' }
     expect(saysWorkBy(doc)).toEqual(['connector'])
+  })
+
+  it('a drawing that its asker never writes in place is walked once though it is not frozen, and an asker that does not say so is walked again', () => {
+    const doc = drawing(PLAIN, [undefined])
+    let reads = 0
+    Object.defineProperty(doc.nodes.n0, 'factory', { enumerable: true, get: () => ((reads += 1), undefined) })
+    expect(saysWork(doc, true)).toBe(false)
+    const once = reads
+    expect(once).toBeGreaterThan(0)
+    expect(saysWork({ ...doc, name: 'Named anew' }, true)).toBe(false)
+    expect(reads).toBe(once)
+    saysWork(doc)
+    expect(reads).toBeGreaterThan(once)
   })
 })

@@ -2,7 +2,7 @@ import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, re
 import { callAloneOps } from '../factory/advice/callAlone'
 import { START_AGAIN_FIX } from '../factory/advice/startAgain'
 import { behindSays } from './connectorRead'
-import { markedOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
+import { quietOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
 import type { Finding, Fix } from '../factory/advice'
@@ -578,7 +578,7 @@ export function describeFactory(document: ArchDocument, told: FactoryTold = {}, 
   // A drawing that is marked as not meant to run says so first, in the whole answer and before its findings, and
   // nothing after it reads the drawing as a factory: not how it runs, and no scenario with a load that nobody set.
   const picture = notMeantToRun(doc)
-  const marked = picture ? [markedOpening(restingFindings(doc, graph)), ''] : []
+  const marked = picture ? [quietOpening(restingFindings(doc, graph)), ''] : []
   const findings = findingsPart(doc, graph, told.scenario)
   const scenarios = told.scenario ? toldWhole(doc, graph, told.scenario) : ['Scenarios', ...scenarioNames(doc, picture)]
   if (told.only === 'findings') return textSaid(`${[...marked, ...findings].join('\n')}\n`)

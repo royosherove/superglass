@@ -5,7 +5,9 @@ import { readFactory, readRun, simulate } from '../factory/engine'
 import { lineWithReviewer } from '../factory/engine/testcases'
 import { factoryDoc, scenario as scenarioOf } from '../factory/engine/testkit'
 import { LENSES } from '../factory/lenses'
+import { NO_LOAD_BY_ACTION } from '../factory/picture'
 import { FREE_ITS_PLACE } from '../factory/words'
+import { notMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument, Scenario } from '../model/types'
 import { describeView, FACTORY_LENS_IDS, FACTORY_VIEW_IDS, FOLLOW_ORDERS, readFollow, readViewState, resolveUiActions, UiActionError, workToFollow } from './view'
 
@@ -184,6 +186,17 @@ describe('the factory action, as the server reads it', () => {
     expect(refused(doc, { type: 'factory', mode: 'pro' })).toContain('"mode" must be "factory" (the AI factory interface) or "basic"')
     expect(refused(doc, { type: 'factory', scenario: 'Nope' })).toContain('"scenario" "Nope" is not the id or the name of a scenario of this diagram.')
     expect(refused(doc, { type: 'factory', scenario: 'Nope' })).toContain('Scenarios: "Month-end close" (s_close), "One ticket" (s_one), "Twins" (s_twins), "A working day" (builtin:day).')
+  })
+
+  it('takes no load by its part on a drawing in which nothing says how work runs, says so of the action, and lets through the view that works one out', () => {
+    // The same shapes and connectors with nothing of a run stored on them, and the scenario that is built in.
+    const quiet = plain()
+    for (const item of [...Object.values(quiet.nodes), ...Object.values(quiet.edges)]) delete item.factory
+    delete quiet.factory
+    expect(notMeantToRun(quiet)).toBe(true)
+    expect(refused(quiet, { type: 'factory', view: 'simulate', part: 'load' })).toContain(NO_LOAD_BY_ACTION)
+    expect(resolveUiActions(quiet, { type: 'factory', view: 'simulate' })).toEqual([{ type: 'factory', view: 'simulate' }])
+    expect(resolveUiActions(plain(), { type: 'factory', part: 'load' })).toEqual([{ type: 'factory', part: 'load' }])
   })
 })
 

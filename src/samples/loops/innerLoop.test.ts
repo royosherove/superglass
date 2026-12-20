@@ -114,7 +114,7 @@ describe('"The inner loop"', () => {
     expect(runs?.filter((run) => run.link).map((run) => run.link)).toEqual(['https://eng.uber.com/slides/portcon/deck.html'])
   })
 
-  it('is marked as a picture: CI says no way back for a failed run but the loop, so it is no factory to run', () => {
-    expect(notMeantToRun(doc())).toBe(true)
+  it('says how work runs by the shapes it is drawn with, so its numbers and findings are said unasked', () => {
+    expect(notMeantToRun(doc())).toBe(false)
   })
 })

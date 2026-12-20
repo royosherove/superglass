@@ -16,6 +16,7 @@ import { factoryOf } from '../../../../model/factory'
 import type { ArchDocument } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { loadRestsOn } from '../../picture/actions'
 import { ALL_THE_WORK, ONE_PIECE } from '../../shellWords'
 import { canShow, findingToFix, pick, setLook } from '../actions'
 import { CAPTIONS_TITLE, observeCommands } from '../commands'
@@ -23,6 +24,7 @@ import { ObservePanel } from '../ObservePanel'
 import { findings, listing, reading, startReading } from '../reading'
 import { observeStart } from '../start'
 import { useObserve } from '../store'
+import { madeToSayNothing } from '../../../../model/testing/madeToSayNothing'
 
 /**
  * The Observe tab on the real stores, the real engine and the real functions of src/factory/observe, in a DOM
@@ -478,6 +480,26 @@ describe('the Run section and the Summary (11.4)', () => {
     expect(useRun.getState().comparing?.run).toBe(second.before)
     expect(text('[data-testid="observe-compare"] p')).toBe('Compared with the run before my last change')
     expect(all('[data-testid="observe-compare"] thead th').map((el) => el.textContent)).toEqual(['Measure', 'This run', 'Before'])
+  })
+
+  it('says once what a load rests on where nothing in the drawing says how work runs; nothing of it for one piece of work, or on a drawing that says work', () => {
+    const rests = () => all('[data-testid="load-rests-on-usual"]').map((el) => el.textContent)
+    stage('hour')
+    expect(useRun.getState().run?.part).toBe('load')
+    expect(rests()).toEqual([])
+    // Where nothing says work the view reads one piece of work until a load is asked for: nothing is said of what a load rests on.
+    act(() => useDoc.getState().setDocument(madeToSayNothing(useDoc.getState().doc)))
+    settle()
+    expect(useRun.getState().run?.part).toBe('lead')
+    expect(rests()).toEqual([])
+    // "All the work" asks for the load.
+    click(readingOption(ALL_THE_WORK))
+    settle()
+    const run = useRun.getState().run
+    if (!run) throw new Error('no run')
+    expect(run.part).toBe('load')
+    expect(rests()).toEqual([loadRestsOn(useDoc.getState().doc, run)])
+    expect(rests()[0]).toMatch(/rests on the usual numbers/)
   })
 
   it('says that a run was worked out without each call', () => {

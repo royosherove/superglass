@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { factoryGraph, useRun } from '../../../factory'
 import { findingsAtRest } from '../../../factory/advice'
 import { gapsDoc } from '../../../factory/advice/testkit'
+import { madeToSayNothing } from '../../../model/testing/madeToSayNothing'
+import { madeToSayWork } from '../../../model/testing/madeToSayWork'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import '../build/index'
-import { findingsNotListed, setRunsAsFactory } from './actions'
-import { pictureCommands } from './commands'
+import { findingsNotListed } from './actions'
 import { restWords } from './words'
 
 /**
- * What the window lists while a drawing is marked as not meant to run as a factory: the runtime's list, which
- * Build's dock and the strip's count read, follows the mark the moment it turns, both ways. The stores are the
- * real ones.
+ * What the window lists of a drawing in which nothing says how work runs: the runtime's list, which Build's dock
+ * and the strip's count read, follows what the drawing holds the moment it changes. The stores are the real ones.
  */
 
 /** The ids of the rows the dock lists and the strip counts. */
@@ -24,28 +24,25 @@ beforeEach(() => {
   useDoc.getState().setDocument(gapsDoc())
 })
 
-describe('the command that turns the mark', () => {
-  it('is found by what it does, and by no word of a kind of drawing', () => {
-    const [command] = pictureCommands()
-    expect(command.keywords).toMatch(/\bnot meant to run\b.*\bfindings\b/)
-    expect(`${command.title} ${command.keywords}`).not.toMatch(/picture|architecture|diagram|not a factory/i)
-  })
-})
-
-describe('the list of findings when the mark turns', () => {
-  it('loses the findings about running the drawing the moment the mark is set, and has them back the moment it is taken off', () => {
-    const before = listed()
-    setRunsAsFactory(false)
+describe('the list of findings by what the drawing holds', () => {
+  it('has no finding about running the drawing while nothing in it says work, and every one the moment a kind of work stands in it; the key of an older file turns none of it', () => {
+    const quiet = madeToSayNothing(gapsDoc())
+    useDoc.getState().setDocument(quiet)
+    const folded = listed()
     const resting = findingsAtRest(useDoc.getState().doc, factoryGraph())
     expect(resting).toBeGreaterThan(0)
-    expect(listed()).toHaveLength(before.length - resting)
-    setRunsAsFactory(true)
-    expect(listed()).toEqual(before)
+    // The key of an older file, taken off and set, decides nothing.
+    useDoc.getState().updateFactory({ picture: false })
+    expect(listed()).toEqual(folded)
+    useDoc.getState().setDocument(madeToSayWork(quiet))
+    expect(listed()).toHaveLength(folded.length + resting)
+    useDoc.getState().updateFactory({ picture: true })
+    expect(listed()).toHaveLength(folded.length + resting)
   })
 
-  it('gives Build\'s dock one line that says how many findings are not listed, and none for a drawing without the mark', () => {
+  it('gives Build\'s dock one line that says how many findings are not listed, and none for a drawing that says work', () => {
     expect(findingsNotListed(useDoc.getState().doc, factoryGraph())).toBe(0)
-    setRunsAsFactory(false)
+    useDoc.getState().setDocument(madeToSayNothing(gapsDoc()))
     const resting = findingsAtRest(useDoc.getState().doc, factoryGraph())
     expect(resting).toBeGreaterThan(1)
     expect(findingsNotListed(useDoc.getState().doc, factoryGraph())).toBe(resting)

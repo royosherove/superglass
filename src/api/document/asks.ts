@@ -51,7 +51,7 @@ function sentBy(scenario: Scenario, everyOfSources: readonly Seconds[]): number 
 /** The pieces of work that the document of a drawing would have the engine work out; 0 for a drawing that it runs nothing of. */
 export function documentAsks(document: ArchDocument): number {
   const doc = flattenToRoot(document)
-  const graph = factoryTold(doc, false)
+  const graph = factoryTold(doc)
   if (graph === null) return 0
   const everyOfSources = graph.entries.flatMap((id) => {
     const station = graph.stations.get(id)

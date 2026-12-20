@@ -26,7 +26,7 @@ describe('what every door says of a starter', () => {
     const says = scaffoldSays(scaffold({ shapes: 0, toWrite: 0, notMeantToRun: true, leftOut: 1, whole: { accounts: 2, files: 0 } }))
     expect(says.slice(1, 6)).toEqual([
       'No shape of this drawing does work, so there is no place to make.',
-      'This drawing is marked as not meant to run: it is a picture of the factory, and no figure of a run is written here.',
+      'Nothing in this drawing says how work runs, so no figure of a run is written here. It says so once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape.',
       '1 diagram that no working shape opens is not in it.',
       'docs/drawing.superglass.json is the drawing whole: it holds 2 account numbers as pasted.',
       '',

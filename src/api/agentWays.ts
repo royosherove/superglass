@@ -418,8 +418,6 @@ const WAYS: AgentWayTable['ways'] = {
   // Goes to a shape that holds work up: an agent reads which one it is and picks it by the playback.
   'factory.waits.next': { view: 'playback' },
   'factory.waits.previous': { view: 'playback' },
-  // Whether a drawing runs as a factory is written in the drawing: "picture".
-  'factory.runsAsFactory': { op: 'setFactory' },
   // Which panels show is of the page of the person.
   'factory.panel': { person: 'hand' },
   'factory.dock': { person: 'hand' },

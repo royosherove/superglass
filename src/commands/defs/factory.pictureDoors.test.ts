@@ -10,7 +10,6 @@ import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
 import { TO_BREAKPOINT } from '../../ui/breakpoints/ids'
-import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { getCommand, installHotkeys, runCommand } from '../registry'
 import { registerAllCommands } from './index'
@@ -199,7 +198,7 @@ describe('on a drawing that carries the mark, where a run stands', () => {
 describe('the moment the mark is taken off, and on a drawing that is not marked', () => {
   it.each(RUN_AT_ONCE)('%s makes a run again once the mark is off', (_name, door) => {
     drawing('marked')
-    setRunsAsFactory(true)
+    useDoc.getState().updateFactory({ picture: false })
     useUI.setState({ toasts: [] })
     door()
     expect([run().run !== null, toasts()]).toEqual([true, []])

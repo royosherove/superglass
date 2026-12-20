@@ -2307,26 +2307,30 @@ named it.
 The document's office hours: when shapes whose `hours` are `office` work. `from` and `to` are hours of the
 day (0 to 24, `from` before `to`); a field left out stays as it is. Default: 9 to 17, not at weekends.
 
-```json
-{ "op": "setFactory", "picture": true }
-```
+`picture` (`true` or `false`) is still taken from an older script and changes nothing: the answer says so.
+`office` or `picture` is required. A file of an older copy of the app may hold the key `picture` in its
+`factory` part: it is read, kept as it stands and decides nothing.
 
-Marks a drawing that is **not meant to run as a factory** (an architecture drawing), in one operation; `false`
-takes the mark off. `office` or `picture` is required. While the mark stands the findings about RUNNING the
-drawing rest (nothing starts work, no work can get to a shape, work can go round for ever, a bad outcome
-with no way on, the ideas): `GET …/factory` opens with
-`This drawing is marked as not meant to run as a factory: nothing is worked out about running it (4 findings rest); …`
-and lists none of them. What a story cannot do is still said (a step that cannot happen, a step whose
-connector is gone), and so is a connector's end that names a shape inside that is not there. A scenario is
-still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT UNASKED: with no `part`,
+Whether the findings about running a drawing are listed is read from what the drawing holds. Of a drawing of
+plain shapes (an architecture drawing) the outline (`get_diagram`) and `superglass check` say, so that whoever
+comes later learns of it:
+
+"Nothing in this drawing says how work runs: the findings about running it are not listed, and no load is
+worked out unasked. It says how work runs once it holds a shape that takes part in work, such as an agent, a
+workflow or a step of a flow, or a number of a run set on a shape. One operation that does it:
+{ "op": "addShape", "concept": "agent" }."
+
+The findings that are not listed are those about RUNNING the drawing (nothing starts work, no work can get to
+a shape, work can go round for ever, a bad outcome with no way on, the ideas): `GET …/factory` opens with how
+many of them there are and lists none. What a story cannot do is still said (a step that cannot happen, a step
+whose connector is gone), and so is a connector's end that names a shape inside that is not there. A scenario
+is still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT UNASKED: with no `part`,
 `POST …/runs`, `run_scenario` and `superglass run` run the scenario's first piece of work, and
 `show_scenario`, `export_diagram` and `screenshot_diagram` tell it; one sentence says so. `"part": "load"` is
 worked out by `POST …/runs`, `run_scenario`, `superglass run` and a text of `export_diagram`, on the usual
 numbers of each kind of shape, under one sentence that says what it rests on; `show_scenario` and a picture of
-a run show no load and say in one sentence where one is worked out; a recorded run brought in
-(`import`) is still read. The
-outline (`get_diagram`) and `superglass check` say the mark in one line, so that whoever comes later learns of it.
-The file holds `"factory": { "picture": true, … }` only while the mark stands.
+a run show no load and say in one sentence where one is worked out; a recorded run brought in (`import`) is
+still read.
 
 These operations are about the whole document: `adoptWhatIf`, `removeScenario`, `setMovie`, `removeMovie`, `setWorkKind`,
 `removeWorkKind` and `setFactory` take no `"diagram"`.
@@ -2703,8 +2707,8 @@ the work ended), `timeUp`, `stalled` or `tooBig`; `basis` (not shown) is the fin
 on; `totals` and `stations` (by the shape's id; `waited`, `longestWait`, `longestLine`, `worked`, `busy`,
 `cost`, `tokens`, `caught`) are `RunTotals` and `StationTotals` of `src/model/types.ts`; `checks` are the
 scenario's expectations (`expects`) with what was measured; `cases` the numbers of the pieces of work that entered (for
-`trace`). Every drawing is answered with a run. Where nothing in the drawing says how work runs (it carries
-the mark of [`setFactory`](#setfactory)), no load is worked out unasked: with no `part` the run is of the
+`trace`). Every drawing is answered with a run. Where nothing in the drawing says how work runs (see
+[`setFactory`](#setfactory)), no load is worked out unasked: with no `part` the run is of the
 scenario's first piece of work, and `"part": "load"` works the load out on the usual numbers of each kind of
 shape. Where that changes what is answered, `text` begins with one sentence that says so; `keep`, `at` and
 `compare` are done as on every drawing, and no answer holds a key `picture`. `text` says it

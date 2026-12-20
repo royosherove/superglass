@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Whether Build lists findings about running a drawing now depends on what is in it, not on how it was
+  made. A drawing of plain boxes and arrows lists none and shows no usual numbers under its shapes, whether
+  you drew it, opened it from a file or picked an example. A drawing with an agent, a workflow or a step of
+  a flow, a number that you set, a kind of work or a scenario that starts work lists its findings and shows
+  its numbers, also when it came from a file. Where findings are not listed, Build's panel says how many
+  and has the button "List them", and the outline, the design document, the starter, the roadmap and the
+  business case say that nothing in the drawing says how work runs and what changes that: a shape that
+  takes part in work, or a number set on a shape. No drawing is marked as not meant to run any more:
+  `{ "op": "setFactory", "picture": true }` from an older script is still taken and changes nothing, and
+  the command "This drawing runs as a factory" is gone from the list of commands.
+- Simulate and Bottleneck work out a whole day of work on every drawing, also on one that you opened from
+  a draw.io file or an example that sets no numbers. In Observe, "All the work" does the same. Where nothing
+  in the drawing says how work runs, the tab says in one sentence that the load rests on the usual numbers
+  of each kind of shape.
 - A PlantUML C4 sequence file opens with its components inside their boundaries: what stands between a
   boundary with no brace and `Boundary_End()` is drawn inside it. The rows of `AddProperty` show as lines
   under the next shape, and a line with a colour or a comment after it, or with a label in single quotes,
@@ -306,8 +320,8 @@
   `notTried`) and in an exported text. A run that is kept after it ended so keeps
   `outgrew`, and a later run is not compared with it. A picture or a playback action at a step of such a run
   is still made, with one sentence that says that the step was not checked against it.
-- `run_scenario`, `POST …/runs` and `superglass run` answer a run on every drawing. On a drawing marked as
-  not meant to run, a run with no part is the scenario's first piece of work, and `"part": "load"`
+- `run_scenario`, `POST …/runs` and `superglass run` answer a run on every drawing. Where nothing in the
+  drawing says how work runs, a run with no part is the scenario's first piece of work, and `"part": "load"`
   (`--part load`) works the load out on the usual numbers of each kind of shape; the first line of the answer
   says which. The answer no longer has the key `picture`: a script that read it reads the keys of a run,
   `scenario`, `problems` and `text` among them. A text of a load is exported too. `superglass run` exits
@@ -427,8 +441,7 @@
   time and cost. While Play sends dots along the connectors, the strip does not say "Nothing to run yet".
 - The five examples of the tab Loop engineering and the two drawn with the pack Abstract bindings store how
   each is meant to run: where its work starts, that a loop stands for the connector back from a check, and that
-  no work goes to a slot or a product. Each still opens marked as not meant to run as a factory and looks as
-  it did. Switch "This drawing runs as a factory" on for one of them and Build has nothing to fix.
+  no work goes to a slot or a product. Each looks as it did, and Build has nothing to fix in any of them.
 - Edit a whole Sankey as one table of text. In the options of a Sankey bar, open the tab "Amounts", choose
   "Whole Sankey" and then "Raw table". Each band is a line: from, to, amount. Change a name or an amount,
   add or delete lines, or paste a table from a spreadsheet or from a chat answer. The line under the table
@@ -447,11 +460,9 @@
 - In AI factory, Play sends dots along the connectors of a drawing where no work would move, such as a box
   that uses a database, the way Basic does. Play stays lit while they travel. Press it again, or Shift+P, and
   they are gone. Loops travel with them.
-- In AI factory, Simulate, Bottleneck and Observe open on a drawing that is marked as not meant to run as a
-  factory: each shows its own panel and the first piece of work of the scenario, where one card stood before.
-  The Design tab has no switch for the mark. The command "This drawing runs as a factory" still turns it: find
-  it by its title, by "not meant to run" or by "findings rest". On such a drawing the list of what to fix in
-  Build opens with a line such as "6 findings about running this drawing are not listed." and offers Try it.
+- In AI factory, Simulate, Bottleneck and Observe open on a drawing in which nothing says how work runs:
+  each shows its own panel, where one card stood before. On such a drawing the list of what to fix in Build
+  opens with a line such as "6 findings about running this drawing are not listed."
 - Play starts on every drawing: on every example and on a drawing opened from a draw.io, Mermaid or other
   file, as on one of your own. The step keys, "Send one piece of work now" and a link with `?play=1` work
   there too.

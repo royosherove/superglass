@@ -80,7 +80,8 @@ const sheets = () => foot().querySelector<HTMLButtonElement>('button[data-comman
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
 const draw = () => act(() => page.root.render(<FootLine />))
 /** A record of a run in which so many pieces of work started: all of a run that the foot and the bar ask of. */
-const aRun = (started: number) => ({ totals: { started }, items: [] }) as unknown as FactoryRun
+/** A record as far as these rows read it: every record carries the scenario it was made of. */
+const aRun = (started: number) => ({ totals: { started }, items: [], scenario: { starts: [] } }) as unknown as FactoryRun
 /** Where the work is kept, as the chrome's watcher would say it of these facts, and the facts themselves. */
 const keptAs = (facts: KeepingFacts): void => void Object.assign(kept, { now: keeping(facts), facts })
 /** A command of the app under its own title and keys, with a run that is only written down. */

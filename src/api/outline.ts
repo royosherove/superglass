@@ -22,8 +22,7 @@ import { shapeThemeOf } from '../model/themes'
 import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
-import { MARKED_LINE } from '../factory/picture'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { QUIET_LINE, quietWithShapes } from '../factory/picture'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
 import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
@@ -558,8 +557,8 @@ export function describeDocument(doc: ArchDocument): string {
     ...statesLine([flat, ...subs]),
     // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.
     ...(keptFilesOf(flat).length > 0 ? [`Keeps a factory folder: ${plural(keptFilesOf(flat).length, 'file')}, not shown here.`] : []),
-    // Whoever comes later learns of the mark here: the findings about running the drawing rest (src/factory/picture.ts).
-    ...(notMeantToRun(flat) ? [MARKED_LINE] : []),
+    // Whoever comes later learns here that the findings about running the drawing are not listed (src/factory/picture.ts).
+    ...(quietWithShapes(flat) ? [QUIET_LINE] : []),
     '',
     ...describeContent(flat, flat, ''),
   ]

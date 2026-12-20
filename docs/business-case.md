@@ -72,7 +72,7 @@ Under each column the page says in one word where its figures come from: "given"
 - **What building and running the factory itself costs** is not in it, and the page says so.
 
 Where a scenario sends one piece of work it has no rate: the row of changes a day is left out and a line says why.
-A drawing marked as not meant to run has no business case; the dialog says the mark's own sentence.
+A drawing in which nothing says how work runs has no business case: the dialog says so, and what to add to have one.
 
 ## What it does not do
 

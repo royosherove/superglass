@@ -9,7 +9,7 @@ import { cutBeforeAnyArrived, cutShort, whyApart, whyCut, whyUnchecked } from '.
 import type { Place } from '../src/api/inTurn'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
-import { NO_LOAD_SHOWN, partWhileMarked } from '../src/factory/picture'
+import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/picture'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
@@ -553,8 +553,8 @@ async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportForma
   const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
   // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
   const part = partOf(doc, options.part)
-  // The page works no load out where nothing in the drawing says how work runs (src/factory/picture.ts): a picture of one would show the lead.
-  if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(NO_LOAD_SHOWN)
+  // No picture shows a load where nothing in the drawing says how work runs (src/factory/picture.ts): refused here, before a browser is asked.
+  if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(NO_LOAD_IN_PICTURE)
   const whatIf = whatIfOf(scenario, options.whatIf)
   const lens = lensOf(options.lens)
   const work = workOf(options.work)

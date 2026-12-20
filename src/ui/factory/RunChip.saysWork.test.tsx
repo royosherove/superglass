@@ -7,11 +7,11 @@ import { factoryGraph, useRun } from '../../factory'
 import { simulate } from '../../factory/engine'
 import { factoryDoc, scenario } from '../../factory/engine/testkit'
 import { createDocument } from '../../model/defaults'
-import { factoryOf } from '../../model/factory'
 import type { ArchDocument } from '../../model/types'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { RunChip } from './RunChip'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 
 /**
  * The run chip as it is drawn from the stores, with the real words: what it says of a run on a drawing where
@@ -27,7 +27,7 @@ const initialRun = useRun.getState()
 const headline = (): string | null => host.querySelector('[data-testid="run-chip-headline"]')?.textContent ?? null
 
 /** A desk that hands a form to a clerk, who takes twenty minutes at $3 and files it. */
-function desk(picture: boolean): ArchDocument {
+function desk(quiet: boolean): ArchDocument {
   const doc = factoryDoc(
     [
       { id: 'desk', label: 'Desk', role: 'source', by: 'system', every: 600, varies: 0 },
@@ -39,8 +39,8 @@ function desk(picture: boolean): ArchDocument {
       { id: 'b', from: 'clerk', to: 'filed' },
     ],
   )
-  if (picture) doc.factory = { ...factoryOf(doc), picture: true }
-  return doc
+  // The same shapes with nothing of a run stored on them: nothing in the drawing says how work runs.
+  return quiet ? madeToSayNothing(doc) : doc
 }
 
 /** The drawing on the stage with the run of its one piece of work. */

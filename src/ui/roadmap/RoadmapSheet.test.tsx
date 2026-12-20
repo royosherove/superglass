@@ -5,7 +5,6 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { roadmapHtml, roadmapMarkdown } from '../../api/roadmapText'
 import { BUILT_IN_SCENARIOS } from '../../model/factory'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument } from '../../model/types'
 import { expectNameSaidSafely } from '../../testing/namesSaid'
@@ -15,6 +14,7 @@ import { keyboardServed, usePhaseBar } from '../phases/store'
 import { readNumbersNow, roadmapStanding } from './numbers'
 import { RoadmapSheet } from './RoadmapSheet'
 import { showOnStage } from './words'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 
 /** The sheet "Roadmap" on the real stores, with the drawing in three phases. */
 
@@ -146,11 +146,9 @@ describe('the sheet “Roadmap”', () => {
     expect(rowOf(FIXTURE_PHASES.pilot).textContent).not.toContain('was ')
   })
 
-  it('has the lists and no measure for a drawing marked as a picture, and says so once', async () => {
-    const doc = phasesFixture()
-    markNotMeantToRun(doc.factory!, true)
-    await open(doc)
-    expect(one('head').textContent).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. This drawing is marked as a picture: nothing is simulated.')
+  it('has the lists and no measure for a drawing in which nothing says how work runs, and says so once', async () => {
+    await open(madeToSayNothing(phasesFixture()))
+    expect(one('head').textContent).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. Nothing in this drawing says how work runs: nothing is simulated.')
     expect(cells(rowOf(FIXTURE_PHASES.pilot))).toHaveLength(4)
     expect(document.body.textContent!.split('nothing is simulated').length - 1).toBe(1)
   })

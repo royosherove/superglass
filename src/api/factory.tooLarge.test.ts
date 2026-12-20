@@ -21,10 +21,11 @@ describe('what an agent reads of a drawing too large to run', () => {
     expect(text).not.toContain('Work starts at')
   })
 
-  it('keeps the opening of a drawing that is marked as not meant to run', () => {
+  it('begins the same with the key of an older file stored: the key decides nothing', () => {
     const marked = tooLarge()
     marked.factory = { ...factoryOf(marked), picture: true }
-    expect(describeFactory(marked).startsWith(said)).toBe(false)
+    expect(describeFactory(marked)).toBe(describeFactory(tooLarge()))
+    expect(describeFactory(marked).startsWith(said)).toBe(true)
   })
 
   it('has, of a run it asks, the sentence first in the problems and once in the text, as its first line', () => {

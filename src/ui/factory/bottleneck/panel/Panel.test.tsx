@@ -19,6 +19,7 @@ import type { ScenarioChange, WhatIf } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { registerWhatIfActions } from '../../whatIfActions'
+import { loadRestsOn } from '../../picture/actions'
 import { RUN_AGAIN } from '../../shellWords'
 import { KEEP_WHAT_IF_ROW, WRITE_WHAT_IF_DOES, WRITE_WHAT_IF_ROW } from '../../whatIfWords'
 import { EDIT_TITLE, JOIN_TITLE, NO_NUMBER } from '../commands'
@@ -27,6 +28,7 @@ import { initialBottleneck, useBottleneck } from '../store'
 import type { PlaysRow } from './model'
 import { BottleneckPanel, LOOKS_SHOWN } from './Panel'
 import { resetSeenOffers, useTab } from './tabState'
+import { madeToSayNothing } from '../../../../model/testing/madeToSayNothing'
 
 /*
  * The side tab "Bottleneck" (ai-factory-toc.md, T3.4) in a DOM without layout: what it draws for what the view's
@@ -162,6 +164,22 @@ describe('the tab "Bottleneck"', () => {
     expect(host.textContent).toContain('The playbook: the theory of constraints')
     expect(host.textContent).toContain('Nothing to try yet: this view reads a run of all the work.')
     expect(all('[data-testid="bottleneck-heading"]')).toHaveLength(0)
+  })
+
+  it('says once, first under the playbook’s title, what the load rests on where nothing in the drawing says how work runs, and nothing of it on a drawing that says work', () => {
+    const ctx = context()
+    const rests = () => all('[data-testid="load-rests-on-usual"]').map((el) => el.textContent)
+    reads(ctx, [], { of: 1, play: null })
+    draw()
+    expect(ctx.run.part).toBe('load')
+    expect(rests()).toEqual([])
+    // The key of an older file decides nothing; the same shapes with nothing of a run stored on them do.
+    act(() => useDoc.getState().updateFactory({ picture: true }))
+    expect(rests()).toEqual([])
+    act(() => useDoc.getState().setDocument(madeToSayNothing(useDoc.getState().doc)))
+    expect(rests()).toEqual([loadRestsOn(useDoc.getState().doc, ctx.run)])
+    expect(rests()[0]).toMatch(/rests on the usual numbers/)
+    expect(one('.bn-tab__playbook .k-section__body, .bn-tab__playbook').querySelector('p')?.textContent).toBe(rests()[0])
   })
 
   it('draws the five; the one in hand is open with its question, the row in hand is lit with its why and its whole button', () => {

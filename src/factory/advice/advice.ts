@@ -458,13 +458,13 @@ export function adviseFactory(doc: ArchDocument, graph: FactoryGraph, scenario?:
   return whileMarked(doc, everyFinding(doc, graph, scenario)).said
 }
 
-/** How many findings of the drawing rest while it is marked as not meant to run as a factory (src/factory/picture.ts): 0 for a drawing that is not marked. */
+/** How many findings of the drawing rest while nothing in it says how work runs (src/model/saysWork.ts; src/factory/picture.ts has which rest): 0 for a drawing that says it. */
 export function findingsAtRest(doc: ArchDocument, graph: FactoryGraph): number {
   return whileMarked(doc, everyFinding(doc, graph)).resting.length
 }
 
 /**
- * `adviseFactory` before the mark of a drawing that is not meant to run is asked: every finding there is, in the
+ * `adviseFactory` before it is asked whether the drawing says how work runs: every finding there is, in the
  * same order. What the window lists once a person has asked for the findings that rest (src/ui/factory/picture).
  */
 export function everyFinding(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenario): Finding[] {

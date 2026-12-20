@@ -1,3 +1,4 @@
+import { QUIET_LINE } from '../factory/picture'
 import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
@@ -48,6 +49,8 @@ describe('describeDocument', () => {
         '2 layers, 3 shapes, 2 connectors, 1 sub-diagram',
         'Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240',
         'Phases: none. To add one, apply the operation setPhase with a "name".',
+        // Shapes of a system and nothing of a run: one line says what holds and what changes it.
+        QUIET_LINE,
         '',
         'Layer "Services" (l2) top, 2 shapes',
         '  n1 "API gateway" [gateway, art] at 0,0',
@@ -603,7 +606,7 @@ describe('the looks in the outline', () => {
   const LOOP = '    loop to n2 "B" and back (h1)'
 
   it('says none of them of a drawing in which no look was set', () => {
-    expect(linesOf(plain()).slice(5)).toEqual([LAYER, SHAPE, `${CONNECTOR})`, LOOP, '  n2 "B" [roundedBox] at 280,0', ''])
+    expect(linesOf(plain()).slice(6)).toEqual([LAYER, SHAPE, `${CONNECTOR})`, LOOP, '  n2 "B" [roundedBox] at 280,0', ''])
   })
 
   it.each([

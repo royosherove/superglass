@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { example, MADE, NORTHWIND, ranOf } from '../../factory/case/testkit'
 import { summarize } from '../../factory/engine/measures'
 import { factoryOf, hasLoad, scenariosOf } from '../../model/factory'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 import { TODAY_LIMITS, TODAY_NUMBERS } from '../../model/today'
 import type { TodayNumber } from '../../model/today'
 import type { RunSummary } from '../../model/types'
@@ -14,7 +15,6 @@ import { CASE_OPEN, CASE_SAVE, caseCommands } from './commands'
 import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import { caseFileName } from './save'
 import { todayTyped, typedOf } from './typed'
-import { SWITCH } from '../factory/picture/words'
 import { KEPT_LINE, KEPT_NONE, keptChoices, KEYWORDS, MARKED_SAYS, mostSays, NO_UNIT, NOT_WHOLE, TWO_WAYS } from './words'
 
 const SOFTWARE = 'ai-software-factory'
@@ -167,12 +167,17 @@ describe('the page of the dialog and of the one press (make.ts)', () => {
     expect(caseOf(doc, { refused: 'never asked' }, MADE)).toEqual({ missing: 'Type what a change takes today, or choose a kept run.' })
   })
 
-  it('a drawing with the mark `factory.picture` tells a person the way back as the command they have, never as an operation or a button', () => {
-    const doc = example(SOFTWARE)
-    doc.factory = { ...factoryOf(doc), picture: true }
+  it('a drawing in which nothing says how work runs tells a person what to draw, never an operation, a button or a command that turns nothing', () => {
+    const doc = madeToSayNothing(example(SOFTWARE))
     expect(caseOf(doc, { refused: 'never asked' }, MADE)).toEqual({ missing: MARKED_SAYS })
-    expect(MARKED_SAYS).toContain(`"${SWITCH}" in the list of commands`)
-    expect(MARKED_SAYS).not.toMatch(/[{}]|setFactory|\bpress\b|\bcard\b|\bSimulate\b|\bpicture\b/)
+    expect(MARKED_SAYS).toContain('add a shape that takes part in work')
+    expect(MARKED_SAYS).not.toMatch(/[{}]|setFactory|\bpress\b|\bcard\b|\bSimulate\b|\bpicture\b|list of commands|marked/)
+  })
+
+  it('the key `factory.picture` of an older file changes nothing: the drawing has the page it had', () => {
+    const doc = example(SOFTWARE)
+    const withKey = { ...doc, factory: { ...factoryOf(doc), picture: true } } as typeof doc
+    expect(caseOf(withKey, { refused: 'never asked' }, MADE)).toEqual(caseOf(doc, { refused: 'never asked' }, MADE))
   })
 
   it('a scenario that cannot be run says the engine\'s own sentence', () => {

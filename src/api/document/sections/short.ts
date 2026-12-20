@@ -1,7 +1,7 @@
 import { readDrawing } from '../../../factory/advice'
 import type { Finding } from '../../../factory/advice'
 import { countOf } from '../../../factory/findings/sentences'
-import { MARKED_MEANS } from '../../../factory/picture'
+import { QUIET_MEANS, quietWithShapes } from '../../../factory/picture'
 import { numbersNobodySet, verdictText } from '../../../factory/simulate'
 import type { ScoreRow } from '../../../factory/simulate'
 import { decisionsText } from '../../../model/decisionsText'
@@ -96,7 +96,7 @@ export function shortSection(telling: Telling): DocBlock[] {
   blocks.push(...phasesInShort(telling.phases))
   const drawn = [countsLine(telling), ...(graph ? readDrawing(doc, graph).slice(1) : [])].filter((line) => line !== '')
   if (drawn.length > 0) blocks.push({ block: 'words', words: drawn.join(' ') })
-  if (marked) blocks.push({ block: 'words', words: MARKED_MEANS })
+  if (marked && quietWithShapes(doc)) blocks.push({ block: 'words', words: QUIET_MEANS })
   if (runs.length > 0) {
     blocks.push(scenariosTable(telling))
   }

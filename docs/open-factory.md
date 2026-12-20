@@ -103,10 +103,10 @@ Where the app warns of something in the drawing, such as a second line between t
 first five warnings are printed on standard error and the rest are counted. `--json` has them all, under
 `warnings`.
 
-The drawing is a picture of the factory: it is marked as not meant to run. A folder is drawn whole or not
-at all. Where a file that the spec names could not be read, nothing is made and the command ends with exit
-code 4: correct the file, or leave it out with `--leave-out`. A folder that would need more than 500
-shapes or 600 lines is not drawn.
+The drawing is a picture of the factory: nothing in it says how work runs, so the findings about running
+it are not listed. A folder is drawn whole or not at all. Where a file that the spec names could not be
+read, nothing is made and the command ends with exit code 4: correct the file, or leave it out with
+`--leave-out`. A folder that would need more than 500 shapes or 600 lines is not drawn.
 
 ## What the drawing keeps
 

@@ -233,16 +233,19 @@ describe('a phase with no numbers', () => {
     expect(today.why).toBe('nothingDone')
   })
 
-  it('has its lists and no numbers at all for a drawing marked as not meant to run', () => {
-    const doc = fixtureWith((made) => markNotMeantToRun(made.factory!, true))
+  it('has its lists and no numbers at all for a drawing in which nothing says how work runs, and numbers for the fixture whatever key of an older file it stores', () => {
+    expect(readRoadmap(fixtureWith((made) => markNotMeantToRun(made.factory!, true))).picture).toBe(false)
+    const doc = createDocument('Two boxes in two phases')
+    doc.phases = [{ id: 'now', name: 'Now' }, { id: 'next', name: 'Next' }]
+    const [first, second] = ['Orders', 'Billing'].map((label) => createNode({ layerId: doc.groundLayerId, label }))
+    doc.nodes = { [first.id]: first, [second.id]: { ...second, phase: 'next' } }
     const roadmap = readRoadmap(doc)
     expect(roadmap.picture).toBe(true)
     for (const row of roadmap.rows) {
       expect(row.ran).toBeNull()
       expect(row.why).toBe('picture')
     }
-    expect(roadmap.rows[2].changed).toEqual(['Review: 6 at once (drawn: 1)'])
-    expect(roadmap.rows[1].news.comes.shapes).toHaveLength(3)
+    expect(roadmap.rows[1].news.comes.shapes).toHaveLength(1)
   })
 })
 

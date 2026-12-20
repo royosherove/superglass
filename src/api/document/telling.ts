@@ -92,17 +92,13 @@ function decisionsBy(doc: ArchDocument): Telling['decisionsAt'] {
 }
 
 /**
- * The drawing as a factory, as the document tells it: null for one that is marked as not meant to run, in which
- * no shape takes part in a run, or that is made in Basic and holds no scenario of its own. Of a drawing with its
- * main diagram on top.
+ * The drawing as a factory, as the document tells it: null where nothing in the drawing says how work runs
+ * (src/model/saysWork.ts) or no shape takes part in a run. Of a drawing with its main diagram on top.
  */
-export function factoryTold(doc: ArchDocument, inBasic: boolean): FactoryGraph | null {
+export function factoryTold(doc: ArchDocument): FactoryGraph | null {
   const read = readFactory(doc)
   const takesPart = [...read.stations.values()].some((station) => station.role !== 'none')
-  // A plain box takes part by its kind's usual numbers. In Basic nothing on the screen runs or is checked:
-  // only a drawing that holds a scenario of its own is told as a factory there.
-  const drawnOnly = inBasic && factoryOf(doc).scenarios.length === 0
-  return notMeantToRun(doc) || !takesPart || drawnOnly ? null : read
+  return notMeantToRun(doc) || !takesPart ? null : read
 }
 
 /** The scenarios that are run: those asked by name, else every scenario the drawing holds; and the names past the most. */
@@ -116,7 +112,7 @@ export function scenariosFor(doc: ArchDocument, asked: readonly string[] | undef
 export function tellingOf(document: ArchDocument, told: DocumentTold, wanted: ReadonlySet<SectionId>): Telling {
   const doc = flattenToRoot(drawingTold(document, told))
   const phases = phasesTold(document, told)
-  const graph = factoryTold(doc, told.inBasic === true)
+  const graph = factoryTold(doc)
   const scenarios = graph !== null && wanted.has('scenarios') ? scenariosFor(doc, told.scenarios) : { run: [], notRun: [] }
   // What the document's runs may record together, where the asker bounds it: each run takes its visits off.
   const room = told.visitsAtMost === undefined ? undefined : { left: told.visitsAtMost }

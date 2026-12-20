@@ -39,7 +39,7 @@ export function withToday(doc: ArchDocument, typed: Today): ArchDocument {
 
 /** The page of a drawing and a run, for whoever the design document is prepared for; or why there is none. */
 export function caseOf(doc: ArchDocument, ran: Ran, made: string): CaseAnswer {
-  // A person is told the way back as the button they have: the mark's own sentence, with its operation, is the doors'.
+  // A person is told what to draw: the doors' own sentence carries an operation, which is an agent's to send.
   const missing = notMeantToRun(doc) ? MARKED_SAYS : caseMissing(doc)
   if (missing !== null) return { missing }
   if ('refused' in ran) return { missing: ran.refused }

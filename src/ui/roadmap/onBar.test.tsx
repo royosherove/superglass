@@ -9,7 +9,7 @@ import { getCommand } from '../../commands/registry'
 import { registerAllCommands } from '../../commands/defs'
 import { planRoadmap } from '../../api/roadmap'
 import { createDocument } from '../../model/defaults'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
+import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -29,11 +29,9 @@ const part = (id: string) => barParts().find((one) => one.id === id)!
 const draw = (node: ReactNode) => act(async () => root.render(node))
 const number = () => host.querySelector<HTMLElement>('[data-roadmap="number"]')
 const hold = (phase: string | null) => act(() => useUI.setState({ phaseHolds: phase === null ? null : { phase, shapes: [], gone: [] } }))
-/** The model's fixture of three phases, marked as a picture: it has no numbers. */
+/** The model's fixture of three phases with nothing that says how work runs: it has no numbers. */
 function markedFixture() {
-  const marked = phasesFixture()
-  markNotMeantToRun(marked.factory!, true)
-  return marked
+  return madeToSayNothing(phasesFixture())
 }
 
 beforeEach(async () => {
@@ -113,7 +111,7 @@ describe('the roadmap on the phases’ bar', () => {
     expect(localStorage.getItem('superglass.phaseNumber')).toBe('done')
   })
 
-  it('draws nothing in the number’s place for a drawing marked as a picture, from the moment it is marked', async () => {
+  it('draws nothing in the number’s place for a drawing in which nothing says how work runs, from the moment it is opened', async () => {
     useDoc.getState().setDocument(markedFixture())
     hold(PILOT)
     await draw(part('roadmap.number').render())
@@ -122,10 +120,10 @@ describe('the roadmap on the phases’ bar', () => {
     expect(number()).toBeNull()
   })
 
-  it('still tells the plate before a room why a drawing marked as a picture has no number', async () => {
+  it('still tells the plate before a room why such a drawing has no number', async () => {
     useDoc.getState().setDocument(markedFixture())
     await readNumbersNow()
-    expect(phaseFact(PILOT)).toEqual({ say: 'No number: this drawing is marked as a picture.' })
+    expect(phaseFact(PILOT)).toEqual({ say: 'No number: nothing in this drawing says how work runs.' })
   })
 
   it('tells the same sentence as the fact of a phase, with what the number is from', () => {

@@ -57,6 +57,7 @@ import { runHeadline, setupLine } from '../factory/words'
 import { CONCEPT_GROUPS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { loadWords } from '../model/factory'
+import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument, FactoryRun, Scenario } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { loadSample } from '../samples'
@@ -920,7 +921,7 @@ describe('describeRun (12.2, third row): the one', () => {
 
   it('a run that no work entered has no result, and is not called simulated', () => {
     const { doc } = createFromOps('Note', [{ op: 'addShape', kind: 'note', label: 'Only a note' }])
-    const report = runScenario(doc)
+    const report = runScenario(madeToSayWork(doc))
     expect(report.totals.started).toBe(0)
     expect(report.text.split('\n')[0]).toBe(report.headline)
     expect(report.text).not.toContain('Simulated')

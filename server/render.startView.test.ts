@@ -3,6 +3,7 @@ import { createDocument, createNode } from '../src/model/defaults'
 import type { ArchDocument, CameraPose } from '../src/model/types'
 import { EXPORT_FORMATS, Exporter } from './render'
 import type { ExportFormat, ExportRequestOptions } from './render'
+import { madeToSayWork } from '../src/model/testing/madeToSayWork'
 
 /**
  * A picture the server takes is the view mode and the camera that were asked for, whatever the drawing's start
@@ -85,7 +86,8 @@ describe('the page the exporter opens always names a view mode', () => {
     ['a step of a scenario, told in Story', { beat: 0 }, 'story'],
     ['a moment of a scenario, in Simulate', { time: 0 }, 'simulate'],
   ] as const)('a picture of %s', async (_run, options, view) => {
-    const { address } = await pageFor(drawing(IN_3D), 'png', { ...options, mode: '2d' })
+    // With one kind of work the drawing says how work runs: a moment of its load is shown in Simulate.
+    const { address } = await pageFor(madeToSayWork(drawing(IN_3D)), 'png', { ...options, mode: '2d' })
     expect(address.searchParams.get('view')).toBe(view)
     expect(modeNamed(address)).toBe('2d')
   })

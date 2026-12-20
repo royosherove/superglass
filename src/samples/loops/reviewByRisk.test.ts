@@ -129,7 +129,7 @@ describe('"Which changes wait for a person"', () => {
     expect(setupLine(graph.stations.get('n_risk')!, graph)).toBeNull()
   })
 
-  it('is marked as a picture: nothing hands work to the coding agent, and the merge queue says no way on for a failed change, so it is no factory to run', () => {
-    expect(notMeantToRun(doc())).toBe(true)
+  it('says how work runs by the shapes it is drawn with, so its numbers and findings are said unasked', () => {
+    expect(notMeantToRun(doc())).toBe(false)
   })
 })

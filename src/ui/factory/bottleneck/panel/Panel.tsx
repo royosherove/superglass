@@ -14,6 +14,7 @@ import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { Button, cx, IconButton, isImeKey, MenuButton, Section, TextField, Tooltip } from '../../../kit'
 import type { MenuItem } from '../../../kit'
+import { RestsOnUsual } from '../../picture/RestsOnUsual'
 import { RUN_AGAIN } from '../../shellWords'
 import { runOr, shellCommand, useShellCommand } from '../../useShellCommand'
 import { whatIfActions } from '../../whatIfActions'
@@ -754,6 +755,7 @@ export function BottleneckPanel() {
         className="bn-tab__playbook"
         actions={<MenuButton label={newOne.title ?? NEW_PLAY_TITLE} icon={<Plus size={14} />} items={() => pickerItems(tab)} shortcut={newOne.chord} size="sm" align="end" className="bn-tab__picker" startAtChecked />}
       >
+        <RestsOnUsual run={ctx.run} className="bn-tab__note" />
         {tab.nothing !== null && <p className="bn-tab__note">{tab.nothing === 'keepsUp' ? NOTHING_TO_TRY_KEEPS_UP : NOTHING_TO_TRY}</p>}
         <ol className="bn-tab__five" data-testid="bottleneck-five">
           {tab.headings.map((heading) => (

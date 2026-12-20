@@ -26,6 +26,7 @@ import { VIEW_CHORDS, viewOfCommand } from './factory'
 import { LOOP_COLOUR_NAMES } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { COLOUR_NAMES, STYLE_NAMES } from './sankeyWords'
+import { useRun } from '../../factory'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
 // Everything the file commands look up in the persistence module, so that each of them is registered.
@@ -47,6 +48,9 @@ vi.mock('../../scene/interaction', () => ({ cancelActiveGesture: vi.fn(() => fal
 beforeAll(() => {
   // A shape theme with artwork, as the built-in ones are, so that there is more than the classic theme to list.
   registerShapeTheme({ id: 'toy-blocks', name: 'Toy blocks', description: 'Chunky toys.' }, { slack: robot })
+  // The load is in hand, where key 8 follows a piece of work: with no drawing that says how work runs yet the
+  // store starts on the lead, where the key holds the camera.
+  useRun.setState({ part: 'load' })
   registerAllCommands()
   registerFactoryView('bottleneck', { Card: () => null }) // on the strip, as once its card is built: its chord is held here
 })
@@ -1115,9 +1119,14 @@ describe('the commands of the AI factory interface: the shared commands and the 
     // "Set the team…" gives the selected shapes a team (src/ui/teams/commands.ts): no row, no chord.
     // The phases' commands (src/ui/phases/commands.ts): no row of the table, and no chord.
     const PHASES = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.takeBack', 'phase.same', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner']
-    expect(extra).toEqual([...PRESENTING, 'teams.set', 'arrange.lanes.team', 'arrange.lanes.back', ...PHASES, 'factory.view.movie', 'factory.view.phases', 'factory.present', 'factory.waits.previous', 'run.stepForward.page', 'run.stepBack.page', 'scenario.fromHere', 'scenario.new.day', 'scenario.new.week', 'startEnd.start', 'startEnd.end', 'factory.runsAsFactory', ...BREAKPOINTS, ...WATCH_WINDOW, ...STEPPING, 'factory.present.spotlight', 'run.luck.worst', 'run.luck.typical', 'run.luck.best', 'run.luck.own', 'run.open', 'aws.playRecorded', 'aws.standsFor'])
+    expect(extra).toEqual([...PRESENTING, 'teams.set', 'arrange.lanes.team', 'arrange.lanes.back', ...PHASES, 'factory.view.movie', 'factory.view.phases', 'factory.present', 'factory.waits.previous', 'run.stepForward.page', 'run.stepBack.page', 'scenario.fromHere', 'scenario.new.day', 'scenario.new.week', 'startEnd.start', 'startEnd.end', ...BREAKPOINTS, ...WATCH_WINDOW, ...STEPPING, 'factory.present.spotlight', 'run.luck.worst', 'run.luck.typical', 'run.luck.best', 'run.luck.own', 'run.open', 'aws.playRecorded', 'aws.standsFor'])
     // It is in the palette, as the way forward is (./factory.waits.test.ts): the hidden ones are the twins.
     expect(extra.filter((id) => getCommand(id)?.hidden)).toEqual([...PRESENTING, 'run.stepForward.page', 'run.stepBack.page'])
+  })
+
+  it('hold no command that says whether a drawing runs as a factory: that is read from what the drawing holds, and no title or keyword says otherwise', () => {
+    const said = allCommands().map((command) => `${command.id} | ${command.title} | ${command.keywords ?? ''}`)
+    expect(said.filter((words) => /runs as a factory|not meant to run|findings rest/i.test(words))).toEqual([])
   })
 
   it('has the shared commands of the specification’s 2.4, 2.6 and 2.8, by their titles', () => {

@@ -882,7 +882,8 @@ describe('the playback bar on a stage too narrow for all of it', () => {
     const sendOne = vi.fn()
     const follow = vi.fn()
     const compare = vi.fn()
-    act(() => useRun.setState({ sendOne, follow, compare }))
+    // The load is on the stage: with the lead alone there is no piece of work to choose, and the key holds the camera.
+    act(() => useRun.setState({ part: 'load', sendOne, follow, compare }))
     narrowTo(386)
     expect(bar().dataset.fit).toBe('2')
     expect(['run.sendOne', 'run.follow', 'run.compare'].map((command) => barButton(command))).toEqual([null, null, null])
@@ -977,7 +978,8 @@ describe('the playback bar on a stage too narrow for all of it', () => {
   })
 
   it('says what following does in the open view, on the button and in the menu', () => {
-    act(() => useRun.setState({ followCase: 3 }))
+    // A piece of work of the load is followed: the lead alone is never let go.
+    act(() => useRun.setState({ part: 'load', followCase: 3 }))
     narrowTo(1000)
     expect(barButton('run.follow').getAttribute('aria-label')).toBe('Stop following')
     expect(barButton('run.follow').getAttribute('aria-pressed')).toBe('true')

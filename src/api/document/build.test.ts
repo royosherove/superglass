@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { MARKED_MEANS } from '../../factory/picture'
+import { QUIET_MEANS } from '../../factory/picture'
 import { setCover } from '../../model/cover'
 import { addDecision } from '../../model/decisions'
 import { WITH_A_MARK, marksReadWhereQuoted } from '../../model/decisions.testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import { liveDiagrams } from '../../model/insideEnds'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { kindName, kindSentence } from '../../model/shapeWords'
 import { marksLeftIn, withMarksThatGo } from '../../model/testing/unseenMarks'
 import type { ArchDocument, Scenario } from '../../model/types'
@@ -253,19 +253,19 @@ describe('a drawing that is not a factory, or has nothing to say', () => {
     expect(documentMarkdown(made)).not.toMatch(/The check found|usual numbers|\| Scenario \|/)
   })
 
-  it('of three plain boxes made in AI factory says the check, as Build says it of that drawing', () => {
-    const text = documentMarkdown(designDocument(boxes(false), { made: MADE }))
+  it('of three plain boxes with a kind of work of their own says the check, as Build says it of that drawing', () => {
+    const text = documentMarkdown(designDocument(madeToSayWork(boxes(false)), { made: MADE }))
     expect(text).toContain('## The factory at a glance')
     expect(text).toMatch(/The check found 1 thing to fix/)
     expect(text).toMatch(/Ways out: Add a trigger in front of Orders/)
   })
 
-  it.each([false, true])('of the same boxes made in Basic, where nothing runs, tells what is drawn and nothing of a factory or its check (joined by connectors: %s)', (joined) => {
-    const made = designDocument(boxes(joined), { made: MADE, inBasic: true })
+  it.each([false, true])('of the same boxes as they are, in which nothing says how work runs, tells what is drawn and nothing of a check, in every interface (joined by connectors: %s)', (joined) => {
+    const made = designDocument(boxes(joined), { made: MADE })
     expect(sectionsOf(made)).toEqual(['title', 'short', 'glance', 'layers', 'made'])
     expect(headings(made)).toContain('The drawing at a glance')
     expect(made.holds.toFix).toBeNull()
-    expect(documentMarkdown(made)).not.toMatch(/factory|check|Ways out|trigger|starts work|what-if|usual numbers/i)
+    expect(documentMarkdown(made)).not.toMatch(/check|Ways out|trigger|starts work|what-if|usual numbers/i)
   })
 
   it('of a drawing that holds a scenario of its own is the same in Basic as in AI factory', () => {
@@ -298,15 +298,12 @@ describe('a drawing that is not a factory, or has nothing to say', () => {
     expect(row[2]).toMatch(/^[A-Z].*\.$/)
   })
 
-  it('of a drawing marked as not meant to run says so in a reader\'s words, in place of the scenarios and the check', () => {
-    const doc = sample('ai-software-factory')
-    if (!doc.factory) throw new Error('the example has no factory')
-    markNotMeantToRun(doc.factory, true)
-    const made = designDocument(doc, { made: MADE })
-    expect(sectionsOf(made)).toEqual(['title', 'short', 'glance', 'layers', 'inside', 'made'])
-    expect(blocksOf(made)).toContainEqual({ block: 'words', words: MARKED_MEANS })
-    // A client opens this file: the operation by which an agent takes the mark off is not for them.
-    expect(documentMarkdown(made)).not.toMatch(/setFactory/)
+  it('of a drawing in which nothing says how work runs says so in a reader\'s words, in place of the scenarios and the check', () => {
+    const made = designDocument(boxes(true), { made: MADE })
+    expect(sectionsOf(made)).toEqual(['title', 'short', 'glance', 'layers', 'made'])
+    expect(blocksOf(made)).toContainEqual({ block: 'words', words: QUIET_MEANS })
+    // A client opens this file: an operation is an agent's to send, and none is written for them.
+    expect(documentMarkdown(made)).not.toMatch(/"op"|setFactory/)
     expect(made.scenariosRun).toBe(0)
   })
 

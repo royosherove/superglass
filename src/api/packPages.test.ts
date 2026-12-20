@@ -6,6 +6,7 @@ import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, packPictureI
 import { KEPT, picturesShownBy } from '../art/testing/setSizes'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPTS, createDocument } from '../model/defaults'
+import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ConceptSpec } from '../model/defaults'
 import { GOES_WITH } from '../model/goesWith'
 import { OWN_PICTURE, packFacts, setFacts, shapesShown } from '../model/packFacts'
@@ -256,7 +257,8 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['threat', 'triggers'].filter((id) => says.includes(pack(id)))).toEqual([])
     expect(shape(STARTS_WORK.shape.id)).toMatchObject({ name: STARTS_WORK.shape.name, starts: true })
     expect(pack(STARTS_WORK.pack.id)).toMatchObject({ name: STARTS_WORK.pack.name, shapes: expect.arrayContaining([expect.objectContaining({ id: STARTS_WORK.shape.id })]) })
-    const noStart = (doc: ReturnType<typeof createDocument>): boolean => factoryReport(doc).problems.some((problem) => problem.code === 'noSource')
+    // One shape of a pack may say nothing of work by itself: each drawing is read with a kind of work of its own.
+    const noStart = (doc: ReturnType<typeof createDocument>): boolean => factoryReport(madeToSayWork(doc)).problems.some((problem) => problem.code === 'noSource')
     for (const one of says) {
       const first = one.shapes.find((each) => !each.takesNoPart && !each.zone) as ShapeFacts
       const alone = applyOps(createDocument('One shape'), [{ op: 'addShape', concept: first.id, id: 'first' }]).doc

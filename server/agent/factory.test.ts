@@ -26,6 +26,7 @@ import type { UiState } from './context'
 import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS } from './harnesses'
 import { firstTurn, toolsNamed } from './testkit'
 import { NO_WEB } from './web'
+import { madeToSayWork } from '../../src/model/testing/madeToSayWork'
 
 /**
  * What the agent is told about the diagram as a factory (docs/design/ai-factory-core.md, 7.6): the part of a
@@ -259,8 +260,8 @@ describe('the three lines of the context', () => {
   })
 
   it('what Build finds: the tab\'s own count in AI factory, said in Build\'s words when they are the list it counted', () => {
-    // Two shapes and a connector, and nothing that starts work: Build has something to fix here.
-    const doc = plain()
+    // Two shapes and a connector with one kind of work, and nothing that starts work: Build has something to fix here.
+    const doc = madeToSayWork(plain())
     const own = buildFinds(doc)
     expect(own.toFix).toBeGreaterThan(0)
     expect(own.say).toHaveLength(own.toFix)

@@ -12,7 +12,6 @@ import { runHeadline } from '../../factory/words'
 import { conceptById } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRole, factoryOf, hasLoad, isTour, nodeFactoryDefaults, resolveEdgeFactory, scenariosOf } from '../../model/factory'
 import type { ArchDocument, DiagramContent, FactoryRun, Scenario, ScenarioCheck, ScenarioStep } from '../../model/types'
-import { notMeantToRun } from '../../model/notMeantToRun'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
@@ -532,19 +531,19 @@ describe('the AI factory examples in the list', () => {
     expect(first.steps.length).toBeGreaterThan(5)
   })
 
-  it('leave every example that has no scenario of its own and is no picture without an AI factory part: it plays the built-in scenario', () => {
+  it('leave every example that has no scenario of its own and stores no key of an older file without an AI factory part: it plays the built-in scenario', () => {
     const without = SAMPLES.filter((sample) => !FACTORIES.some((one) => one.id === sample.id) && !broken.some((line) => line.startsWith(`${sample.id}:`)))
     expect(without.length).toBeGreaterThan(0)
     for (const sample of without) {
       const doc = loadSample(sample.id) as ArchDocument
-      if (notMeantToRun(doc)) continue
+      if (doc.factory?.picture) continue
       expect(doc.factory, sample.id).toBeUndefined()
       expect(scenariosOf(doc), sample.id).toBe(BUILT_IN_SCENARIOS)
     }
   })
 
-  it('give an example that is marked as a picture an AI factory part that holds its mark alone', () => {
-    const marked = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter(notMeantToRun)
+  it('give an example that stores the key of an older file an AI factory part that holds that key alone', () => {
+    const marked = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter((doc) => doc.factory?.picture === true)
     expect(marked.length).toBeGreaterThan(0)
     for (const doc of marked) expect(doc.factory, doc.name).toEqual({ ...DEFAULT_FACTORY_DOC, picture: true })
   })

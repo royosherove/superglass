@@ -108,16 +108,24 @@ function walk(doc: ArchDocument): Walked {
 
 type Lists = Pick<ArchDocument, 'edges' | 'factory' | 'diagrams' | 'trail'>
 
-/** The last walk of a drawing, by its list of shapes, with the other lists it was walked with. */
-const walks = new WeakMap<ArchDocument['nodes'], Lists & Walked>()
+interface Kept extends Lists, Walked {
+  /** The diagram that was open: the walk reads it from the stage and leaves its entry among the diagrams alone. */
+  open: string | null
+  /** True where every list was frozen when it was walked: such a walk answers every asker. */
+  frozen: boolean
+}
 
-/** True while the answer of a walk still holds for the document: the lists are the ones that were walked, and every copied shape is what it was. */
-function stillHolds(walked: Lists & Walked, doc: ArchDocument): boolean {
+/** The last walk of a drawing, by its list of shapes, with the other lists it was walked with. */
+const walks = new WeakMap<ArchDocument['nodes'], Kept>()
+
+/** True while the answer of a walk still holds for the document: the lists are the ones that were walked, the same diagram is open, and every copied shape is what it was. */
+function stillHolds(walked: Kept, doc: ArchDocument): boolean {
   return (
     walked.edges === doc.edges &&
     walked.factory === doc.factory &&
     walked.diagrams === doc.diagrams &&
     walked.trail === doc.trail &&
+    walked.open === (doc.openDiagramId ?? null) &&
     walked.copied.every(([id, concept]) => conceptById(id) === concept)
   )
 }
@@ -125,19 +133,22 @@ function stillHolds(walked: Lists & Walked, doc: ArchDocument): boolean {
 /**
  * Everything by which the drawing says how work runs, in one fixed order; empty for a drawing that says nothing
  * of work. The drawing is walked once for as long as its lists of shapes and connectors, its factory part, its
- * diagrams and the diagrams underneath the open one are the same objects, as they are in the store, which
- * freezes every drawing. A drawing that can still be written in place is walked at every question.
+ * diagrams and the diagrams underneath the open one are the same objects and the same diagram is open, as in the
+ * store, which freezes every drawing. A drawing that can still be written in place is walked at every question,
+ * unless its asker says that it never is (`neverWrittenInPlace`: a list that changes is another object): that
+ * asker is answered from its own walk of before, and no other asker is.
  */
-export function saysWorkBy(doc: ArchDocument): readonly SaysWorkBy[] {
+export function saysWorkBy(doc: ArchDocument, neverWrittenInPlace = false): readonly SaysWorkBy[] {
   const last = walks.get(doc.nodes)
-  if (last && stillHolds(last, doc)) return last.by
+  if (last && (last.frozen || neverWrittenInPlace) && stillHolds(last, doc)) return last.by
   const walked = walk(doc)
   const { edges, factory, diagrams, trail } = doc
-  if ([doc.nodes, edges, factory, diagrams, trail].every((list) => Object.isFrozen(list))) walks.set(doc.nodes, { edges, factory, diagrams, trail, ...walked })
+  const frozen = [doc.nodes, edges, factory, diagrams, trail].every((list) => Object.isFrozen(list))
+  if (frozen || neverWrittenInPlace) walks.set(doc.nodes, { edges, factory, diagrams, trail, open: doc.openDiagramId ?? null, frozen, ...walked })
   return walked.by
 }
 
 /** True when the drawing says how work runs. */
-export function saysWork(doc: ArchDocument): boolean {
-  return saysWorkBy(doc).length > 0
+export function saysWork(doc: ArchDocument, neverWrittenInPlace = false): boolean {
+  return saysWorkBy(doc, neverWrittenInPlace).length > 0
 }

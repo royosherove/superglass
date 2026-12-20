@@ -6,39 +6,43 @@ import { factoryDoc } from './engine/testkit'
 import { stationLook } from './stage'
 
 /**
- * The line of numbers under a shape on a drawing that is marked as not meant to run as a factory: only a shape
- * that stores a number of its line says it; the usual numbers of a kind of shape stay off the drawing. With the
- * mark off every line is back.
+ * The line of numbers under a shape: on a drawing in which nothing says how work runs no shape says one, and the
+ * usual numbers of a kind of shape stay off the drawing. Once a shape stores a number the drawing says how work
+ * runs, and every line is said.
  */
 
-/** The shapes that store no number of their own, the one that stores how long it takes alone, and the one that work goes inside. */
-const NOTHING_SET: readonly ID[] = ['start', 'agent']
+/** The shapes that store no number of their own, the one a number is set on, and the one that work goes inside. */
+const NOTHING_SET: readonly ID[] = ['start', 'step']
 const TIME_SET = 'review'
 const OPENS = 'team'
 
-/** Backlog → Coding agent → Review → Team (a diagram inside): shapes of the Library, with only what each is said to store. */
+/** Start → Step → Review → Team (a diagram inside): plain shapes that store nothing of a run, as a drawing of a system has them. */
 function drawing(): ArchDocument {
   const doc = factoryDoc(
-    [{ id: 'start' }, { id: 'agent' }, { id: TIME_SET }, { id: OPENS, inside: 'inner' }],
+    [{ id: 'start' }, { id: 'step' }, { id: TIME_SET }, { id: OPENS, inside: 'inner' }],
     [
-      { id: 'toAgent', from: 'start', to: 'agent' },
-      { id: 'toReview', from: 'agent', to: TIME_SET },
+      { id: 'toStep', from: 'start', to: 'step' },
+      { id: 'toReview', from: 'step', to: TIME_SET },
       { id: 'toTeam', from: TIME_SET, to: OPENS },
     ],
-    { inner: { shapes: [{ id: 'in', role: 'source' }, { id: 'step', takes: 5 }], connectors: [{ id: 'inside', from: 'in', to: 'step' }] } },
+    { inner: { shapes: [{ id: 'in' }, { id: 'last' }], connectors: [{ id: 'inside', from: 'in', to: 'last' }] } },
   )
-  const made = (id: ID, concept: string, stored?: Partial<NodeFactory>) => Object.assign(doc.nodes[id], { concept, factory: stored })
-  made('start', 'task-board')
-  made('agent', 'ephemeral-agent')
-  // One of the two numbers of its line: how many at once is the usual one of a coding agent.
-  made(TIME_SET, 'ephemeral-agent', { takes: 1200 })
-  doc.nodes[OPENS].factory = {}
+  // The fixture stores every property of a run on each shape and connector: these store none.
+  for (const content of [doc, ...Object.values(doc.diagrams ?? {})]) {
+    for (const item of [...Object.values(content.nodes), ...Object.values(content.edges)]) delete item.factory
+  }
   return doc
 }
 
-const mark = (marked: boolean) => useDoc.getState().updateFactory({ picture: marked })
+/** Sets how long the review takes, or takes every stored property of a run off it again. */
+const setTime = (stored: Partial<NodeFactory> | undefined) =>
+  useDoc.getState().apply((doc) => {
+    if (stored) doc.nodes[TIME_SET].factory = stored
+    else delete doc.nodes[TIME_SET].factory
+  })
 const under = (id: ID) => stationLook(id).badge
 const all = () => Object.fromEntries([...NOTHING_SET, TIME_SET, OPENS].map((id) => [id, under(id)]))
+const NONE = { start: null, step: null, [TIME_SET]: null, [OPENS]: null }
 
 beforeEach(() => {
   useUI.setState({ appMode: 'factory', factoryView: 'build', presenting: false, exporting: false, hoveredNodeId: null, selection: { nodeIds: [], edgeIds: [] } })
@@ -46,43 +50,36 @@ beforeEach(() => {
   useDoc.getState().setDocument(drawing())
 })
 
-describe('the line under a shape of a drawing marked as not meant to run as a factory', () => {
-  it('is said by every shape while the drawing is not marked: the usual numbers too, and "work goes inside"', () => {
+describe('the line under a shape of a drawing in which nothing says how work runs', () => {
+  it('is said by no shape: no usual number, and not "work goes inside"', () => {
+    expect(all()).toEqual(NONE)
+  })
+
+  it('is said by every shape once one shape stores a number: the usual numbers of the others too, and "work goes inside"', () => {
+    setTime({ takes: 1200 })
     for (const id of NOTHING_SET) expect(under(id)?.text, id).toMatch(/\d/)
     for (const id of NOTHING_SET) expect(under(id)?.set, id).toBeUndefined()
+    expect(under(TIME_SET)).toEqual({ text: '20 min', tone: 'plain', fill: null, set: true })
     expect(under(OPENS)).toEqual({ text: 'work goes inside', tone: 'plain', fill: null })
   })
 
-  it('is not said by a shape that stores no number of it: no usual number, and not "work goes inside"', () => {
-    mark(true)
-    for (const id of [...NOTHING_SET, OPENS]) expect(under(id), id).toBeNull()
-  })
-
-  it('is said whole, as the person’s own, by a shape that stores one of its two numbers', () => {
-    const notMarked = under(TIME_SET)
-    expect(notMarked).toEqual({ text: expect.stringMatching(/^\d+ at once, 20 min$/), tone: 'plain', fill: null, set: true })
-    mark(true)
-    expect(under(TIME_SET)).toEqual(notMarked)
-  })
-
-  it('goes with the mark and comes back with it taken off: the stage forgets its lines when the document changes, and the mark is of the document', () => {
-    const notMarked = all()
-    mark(true)
-    expect(all()).toEqual({ start: null, agent: null, [TIME_SET]: notMarked[TIME_SET], [OPENS]: null })
-    mark(false)
-    expect(all()).toEqual(notMarked)
-    mark(true)
-    expect(all()).toEqual({ start: null, agent: null, [TIME_SET]: notMarked[TIME_SET], [OPENS]: null })
+  it('goes again with the number: the stage forgets its lines when the document changes, and the answer is of the document', () => {
+    setTime({ takes: 1200 })
+    const said = all()
+    setTime(undefined)
+    expect(all()).toEqual(NONE)
+    setTime({ takes: 1200 })
+    expect(all()).toEqual(said)
   })
 
   it('with nothing chosen for the shapes to show, the pointer on a shape and a selected shape bring no usual number in Build', () => {
     useUI.getState().setLens('none')
-    useUI.setState({ hoveredNodeId: 'agent', selection: { nodeIds: ['start'], edgeIds: [] } })
-    expect(under('agent')?.text).toMatch(/\d/)
-    expect(under('start')?.text).toMatch(/\d/)
-    mark(true)
-    expect(under('agent')).toBeNull()
+    useUI.setState({ hoveredNodeId: 'step', selection: { nodeIds: ['start'], edgeIds: [] } })
+    expect(under('step')).toBeNull()
     expect(under('start')).toBeNull()
+    setTime({ takes: 1200 })
+    expect(under('step')?.text).toMatch(/\d/)
+    expect(under('start')?.text).toMatch(/\d/)
     // A number of the person's own shows with nothing chosen, pointed at or not, as on every drawing.
     expect(under(TIME_SET)?.set).toBe(true)
   })

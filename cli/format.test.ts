@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { applyOps, createFromOps, OP_NAMES } from '../src/api'
 import type { OpResult } from '../src/api'
 import { yard } from '../src/api/testing/yard'
-import { bytes, counts, plural, resultLine, sentence, table, wrapped } from './format'
+import { itByTheClock, quickestOf, steadyMs } from '../src/testing/time'
+import { bytes, counts, plural, resultLine, sentence, sentenceInLines, table, wrapped } from './format'
 
 describe('wording', () => {
   it('plural, sentence, bytes', () => {
@@ -22,6 +23,28 @@ describe('wording', () => {
     expect(wrapped(['alpha', 'beta', 'gamma', 'delta'], 2, 16)).toBe('  alpha, beta,\n  gamma, delta')
     expect(wrapped(['one'], 4, 10)).toBe('    one')
     expect(wrapped([], 4, 10)).toBe('')
+  })
+
+  it('breaks a sentence at its spaces into lines no wider than asked, with no sign added, and keeps what stands in braces on one line', () => {
+    expect(sentenceInLines('The one operation that does it all: { "op": "addShape" }.', 24)).toBe('The one operation that\ndoes it all:\n{ "op": "addShape" }.')
+    expect(sentenceInLines('short', 24)).toBe('short')
+  })
+
+  it('lets no control letter of a sentence through: each stands as a space between two words', () => {
+    const [escape, bell, del, nextLine] = [27, 7, 127, 0x85].map((code) => String.fromCodePoint(code))
+    const lines = sentenceInLines(`red${escape}[31m alert${bell}${del}now${nextLine}then { "op":${escape}"x" }`, 24)
+    expect(lines).toBe('red [31m alert now then\n{ "op": "x" }')
+    expect(lines.replaceAll('\n', '')).not.toMatch(/\p{Cc}/u)
+  })
+
+  it('breaks an opening brace that nothing closes like any word', () => {
+    expect(sentenceInLines('{ one { two { three', 9)).toBe('{ one {\ntwo {\nthree')
+    expect(sentenceInLines('{ '.repeat(20_000), 3).split('\n')).toHaveLength(10_000)
+  })
+
+  itByTheClock('takes no longer for opening braces that nothing closes than their count asks: eight times as many in under forty times the time', () => {
+    const quickest = (braces: number): number => quickestOf(5, () => sentenceInLines('{ '.repeat(braces), 110), steadyMs)
+    expect(quickest(32_000)).toBeLessThan(40 * Math.max(quickest(4_000), 0.05))
   })
 
   it('counts mentions sub-diagrams only when there are some', () => {

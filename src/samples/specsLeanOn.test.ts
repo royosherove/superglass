@@ -30,7 +30,8 @@ type Leaning = (doc: ArchDocument) => boolean
 
 const noWorkWouldStep: Leaning = (doc) => !playable(readFactory(doc), scenariosOf(doc)[0]).can
 const aDotWouldTravel: Leaning = () => flowsWouldPlay()
-const keepsItsMark: Leaning = (doc) => notMeantToRun(doc)
+const saysNothingOfWork: Leaning = (doc) => notMeantToRun(doc)
+const saysHowWorkRuns: Leaning = (doc) => !notMeantToRun(doc)
 const noShapeSaysNumbers: Leaning = (doc) => Object.keys(doc.nodes).every((shape) => !stationLook(shape).badge)
 
 interface Row {
@@ -41,15 +42,16 @@ interface Row {
 }
 
 const PLAYS_DOTS = ['data-flows', 'attack-tree'] as const
-const MARKED_CARDS = ['abstract-one-station', 'abstract-factory', 'open-factory-ticket-line', 'open-factory-page-line'] as const
+const QUIET_CARDS = ['open-factory-ticket-line', 'open-factory-page-line'] as const
 
 const ROWS: readonly Row[] = [
   { spec: 'flows-play-alone.spec.ts', examples: PLAYS_DOTS, needs: 'no piece of work would take a step', holds: noWorkWouldStep },
   { spec: 'flows-play-alone.spec.ts', examples: PLAYS_DOTS, needs: 'a dot would travel along a connector', holds: aDotWouldTravel },
-  { spec: 'picture-play.spec.ts', examples: ['open-factory-ticket-line', 'failed-run'], needs: 'the example is marked as not meant to run', holds: keepsItsMark },
-  { spec: 'picture-doors.spec.ts', examples: MARKED_CARDS, needs: 'the example is marked as not meant to run', holds: keepsItsMark },
-  { spec: 'picture-numbers.spec.ts', examples: ['from-production'], needs: 'the example is marked as not meant to run', holds: keepsItsMark },
-  { spec: 'picture-numbers.spec.ts', examples: ['from-production'], needs: 'no shape says a line of numbers', holds: noShapeSaysNumbers },
+  { spec: 'picture-play.spec.ts', examples: ['open-factory-ticket-line'], needs: 'nothing in the example says how work runs', holds: saysNothingOfWork },
+  { spec: 'picture-play.spec.ts', examples: ['failed-run'], needs: 'the example says how work runs', holds: saysHowWorkRuns },
+  { spec: 'picture-doors.spec.ts', examples: QUIET_CARDS, needs: 'nothing in the example says how work runs', holds: saysNothingOfWork },
+  { spec: 'picture-numbers.spec.ts', examples: ['tiny'], needs: 'nothing in the example says how work runs', holds: saysNothingOfWork },
+  { spec: 'picture-numbers.spec.ts', examples: ['tiny'], needs: 'no shape says a line of numbers', holds: noShapeSaysNumbers },
 ]
 
 const CASES = ROWS.flatMap((row) => row.examples.map((example) => ({ ...row, example })))
@@ -84,10 +86,11 @@ describe('what a browser spec leans on in an example that ships', () => {
   it('each answer is another on an example that the specs do not open for it', () => {
     const playsARun = onStage('ticket-to-pull-request')
     expect(noWorkWouldStep(playsARun)).toBe(false)
-    expect(keepsItsMark(playsARun)).toBe(false)
+    expect(saysNothingOfWork(playsARun)).toBe(false)
     expect(noShapeSaysNumbers(playsARun)).toBe(false)
     expect(aDotWouldTravel(onStage('loops'))).toBe(false)
     expect(opens("openApp(page, 'mode=2d&sample=data-flows-more')", 'data-flows')).toBe(false)
     expect(opens("openApp(page, 'mode=2d&sample=data-flows')", 'data-flows')).toBe(true)
+    expect(saysHowWorkRuns(onStage('tiny'))).toBe(false)
   })
 })

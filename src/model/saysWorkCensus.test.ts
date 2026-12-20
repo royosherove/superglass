@@ -15,16 +15,16 @@ import { loadSample, SAMPLES } from '../samples'
 import { factoryOf as folderOf, fixtureFiles } from '../testing/factoryFolders'
 import { doors } from '../tutorials/doors'
 import { conceptById } from './defaults'
-import { everyContent, factoryOf, scenariosOf } from './factory'
-import { markNotMeantToRun, notMeantToRun } from './notMeantToRun'
+import { everyContent, scenariosOf } from './factory'
 import { saysWork, saysWorkBy } from './saysWork'
 import type { ArchDocument } from './types'
 
 /*
  * THE CENSUS: what `saysWorkBy` answers for every drawing that comes with the app (each example, the practice
- * drawing of each tutorial) and for one file of each reader, beside the mark each carries today. It holds only
- * that the table can be made and the few answers that the rule was written for. With SAYS_WORK_CENSUS=<a file>
- * the table is written there, for whoever weighs the table of families.
+ * drawing of each tutorial) and for one file of each reader, with the findings Build lists for it and what Play
+ * moves. It holds that the table can be made, the few answers that the rule was written for, and that no example
+ * lists more findings than `LISTED_AT_MOST` gives it. With SAYS_WORK_CENSUS=<a file> the table is written there,
+ * for whoever weighs the table of families.
  */
 
 interface Row {
@@ -33,20 +33,41 @@ interface Row {
   doc: ArchDocument
 }
 
-/**
- * One line of the table. `listsToday` and `listsByRule`: the codes of the findings Build lists with the mark as it
- * is, and with the rule in the mark's place. `playsToday` and `playsByRule`: what Play moves on each.
- */
+/** One line of the table. `lists`: the codes of the findings Build lists unasked. `plays`: what Play moves. */
 interface Counted extends Row {
   shapes: number
   connectors: number
-  marked: boolean
   by: readonly string[]
-  listsToday: readonly string[]
-  listsByRule: readonly string[]
-  playsToday: string
-  playsByRule: string
+  lists: readonly string[]
+  plays: 'work' | 'the flows'
   families: string
+}
+
+/**
+ * How many findings an example lists at the most: what each listed while a key stored in its file, and not what
+ * the drawing holds, decided which findings were listed. An example that is not named lists none. A change to
+ * the rule or to an example that lists more turns this red; a new example that is meant to list a finding takes
+ * a line here.
+ */
+const LISTED_AT_MOST: Readonly<Record<string, number>> = {
+  'agent-platform-2027': 1,
+  'ticket-in-three-phases': 1,
+  'built-the-fast-lane': 1,
+  'workflow-3d': 2,
+  'dev-workflow': 2,
+  'factory-pack': 23,
+  'ai-software-factory': 3,
+  'whiteboard-workflow': 2,
+  'event-pipeline': 3,
+  'when-an-event-fails': 4,
+  'recordings-to-tables': 2,
+  'line-to-finish': 3,
+  kitchen: 1,
+  'art-test': 1,
+  loops: 2,
+  'loops-nested': 3,
+  'loops-play': 2,
+  'loops-through': 1,
 }
 
 const SAMPLE_OF = import.meta.glob<{ sample: ImportSample }>('../import/*/testing/sample.ts', { eager: true })
@@ -91,12 +112,9 @@ async function everyDrawing(): Promise<Row[]> {
   return [...examples, ...tutorials, ...imports]
 }
 
-/** The codes of the findings Build lists for the drawing with the mark set or off, in the order of the alphabet, each as often as it is listed. */
-function lists(doc: ArchDocument, marked: boolean): string[] {
-  const factory = { ...factoryOf(doc) }
-  markNotMeantToRun(factory, marked)
-  const as = { ...doc, factory }
-  return adviseFactory(as, readFactory(as)).map((finding) => finding.code).sort()
+/** The codes of the findings Build lists for the drawing unasked, in the order of the alphabet, each as often as it is listed. */
+function lists(doc: ArchDocument): string[] {
+  return adviseFactory(doc, readFactory(doc)).map((finding) => finding.code).sort()
 }
 
 /** True where a piece of work would take a step under the first scenario of the drawing. */
@@ -126,51 +144,34 @@ function familiesOf(doc: ArchDocument): string {
 
 function counted(row: Row): Counted {
   const contents = everyContent(row.doc)
-  const marked = notMeantToRun(row.doc)
-  const steps = workCanStep(row.doc)
   return {
     ...row,
     shapes: contents.reduce((sum, content) => sum + Object.keys(content.nodes).length, 0),
     connectors: contents.reduce((sum, content) => sum + Object.keys(content.edges).length, 0),
-    marked,
     by: saysWorkBy(row.doc),
-    listsToday: lists(row.doc, marked),
-    listsByRule: lists(row.doc, !saysWork(row.doc)),
-    playsToday: marked ? 'no run' : steps ? 'work' : 'nothing',
-    playsByRule: saysWork(row.doc) && steps ? 'work' : 'the flows',
+    lists: lists(row.doc),
+    plays: saysWork(row.doc) && workCanStep(row.doc) ? 'work' : 'the flows',
     families: familiesOf(row.doc),
   }
 }
 
 const line = (row: Counted): string =>
-  [row.from, row.name, `${row.shapes} shapes`, `${row.connectors} connectors`, row.marked ? 'marked' : 'no mark', row.by.length > 0 ? `says work by ${row.by.join(' + ')}` : 'says nothing of work', `lists ${said(row.listsToday)} today`, `${said(row.listsByRule)} by the rule`, `Play moves ${row.playsToday} today`, `${row.playsByRule} by the rule`, row.families].join(' | ')
+  [row.from, row.name, `${row.shapes} shapes`, `${row.connectors} connectors`, row.by.length > 0 ? `says work by ${row.by.join(' + ')}` : 'says nothing of work', `lists ${said(row.lists)}`, `Play moves ${row.plays}`, row.families].join(' | ')
 
-/** True where the drawing answers by the rule as it does today: the same findings listed, and work played where it is played today. */
-const unchanged = (row: Counted): boolean => row.listsToday.join() === row.listsByRule.join() && (row.playsToday !== 'work' || row.playsByRule === 'work')
-
-/** The table: every drawing a line, then the drawings whose answer the rule turns, and the ones that say work by the family of a shape alone. */
+/** The table: every drawing a line, then the drawings that list a finding, and the ones that say work by the family of a shape alone. */
 function table(rows: readonly Counted[]): string {
   const named = (some: readonly Counted[]): string[] => (some.length > 0 ? some.map((row) => `  ${line(row)}`) : ['  none'])
   return [
-    `${rows.length} drawings: from | name | shapes | connectors | the mark today | what the rule answers | findings listed today | by the rule | what Play moves today | by the rule | families of its shapes`,
+    `${rows.length} drawings: from | name | shapes | connectors | what the rule answers | findings listed | what Play moves | families of its shapes`,
     ...rows.map(line),
     '',
-    'NO MARK TODAY, ANSWERS OTHERWISE BY THE RULE (other findings listed, or no work played where it is played today):',
-    ...named(rows.filter((row) => !row.marked && !unchanged(row))),
-    '',
-    'NO MARK TODAY, SAYS NOTHING OF WORK BY THE RULE:',
-    ...named(rows.filter((row) => !row.marked && row.by.length === 0)),
-    '',
-    'MARKED TODAY, LISTS OTHER FINDINGS BY THE RULE:',
-    ...named(rows.filter((row) => row.marked && row.listsToday.join() !== row.listsByRule.join())),
-    '',
-    'MARKED TODAY, SAYS WORK BY THE RULE:',
-    ...named(rows.filter((row) => row.marked && row.by.length > 0)),
+    'LISTS A FINDING:',
+    ...named(rows.filter((row) => row.lists.length > 0)),
     '',
     'SAYS WORK BY THE FAMILY OF A SHAPE ALONE:',
     ...named(rows.filter((row) => row.by.join() === 'family')),
     '',
-    `THE SAME FINDINGS LISTED TODAY AND BY THE RULE: ${rows.filter((row) => row.listsToday.join() === row.listsByRule.join()).length} of ${rows.length}`,
+    `SAYS NOTHING OF WORK: ${rows.filter((row) => row.by.length === 0).length} of ${rows.length}`,
     '',
   ].join('\n')
 }
@@ -192,6 +193,12 @@ describe('the census of what the rule answers for the drawings that come with th
     if (!file) return
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, table(rows))
+  })
+
+  it('no example lists more findings than it is given: the ones that are not named list none', () => {
+    const listed = SAMPLES.map(({ id }) => [id, lists(loadSample(id) as ArchDocument).length] as const)
+    expect(listed.filter(([id, count]) => count > (LISTED_AT_MOST[id] ?? 0))).toEqual([])
+    expect(Object.keys(LISTED_AT_MOST).filter((id) => !SAMPLES.some((sample) => sample.id === id))).toEqual([])
   })
 
   it.each(['page-line', 'ticket-line'])('the drawing of the open factory folder %s says nothing of work, with its stored role "uses" and its skill', (folder) => {
@@ -239,7 +246,7 @@ describe('the census of what the rule answers for the drawings that come with th
     expect(row.by).toEqual([])
   })
 
-  it('the example loops-through, eleven plain boxes and one test, says nothing of work: its answer is not the one of today', () => {
+  it('the example loops-through, eleven plain boxes and one test, says nothing of work', () => {
     const row = rows.find((row) => row.name === 'loops-through (for tests) (not listed)') as Counted
     expect(row.families).toContain('Tests 1')
     expect(row.by).toEqual([])

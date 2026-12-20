@@ -7,7 +7,7 @@ import type { ArchDocument, FactoryRun } from '../../model/types'
 import { NAME } from '../../name.mjs'
 import { readRun } from '../engine'
 import type { FactoryGraph } from '../engine'
-import { MARKED_LINE } from '../picture'
+import { QUIET_LINE } from '../picture'
 import { numbersNobodySet, verdict, verdictText } from '../simulate'
 import { cannotSay } from '../waits'
 import { formatAverage, formatCount, formatMoney, formatSpan } from '../words/format'
@@ -99,9 +99,9 @@ const SOURCE_NAMES: Readonly<Record<BeforeNumber, string>> = { leadTime: 'lead t
 const figure = (text: string): CasePart => ({ text, figure: true })
 const words = (text: string): CasePart => ({ text, figure: false })
 
-/** Why a drawing has no page before any run is asked for: it is marked as not meant to run, or today is not given. Null: it may have one. */
+/** Why a drawing has no page before any run is asked for: nothing in it says how work runs, or today is not given. Null: it may have one. */
 export function caseMissing(doc: ArchDocument): string | null {
-  if (notMeantToRun(doc)) return MARKED_LINE
+  if (notMeantToRun(doc)) return QUIET_LINE
   // A kept run that ended too big gives nothing of today: with no number typed either, today is not given, and the page says how that run ended.
   const today = before(doc)
   if (today.keptCut !== undefined && BEFORE_NUMBERS.every((id) => today.numbers[id] === null)) return `${NO_TODAY} ${whyCut(today.keptCut, 'kept')}`

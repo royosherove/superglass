@@ -19,6 +19,7 @@ import { factoryProblems } from '../../src/api/factoryText'
 import { createDocument } from '../../src/model/defaults'
 import type { ArchDocument } from '../../src/model/types'
 import { readUi, turnPrompt } from './context'
+import { madeToSayWork } from '../../src/model/testing/madeToSayWork'
 
 /**
  * The end of the context's third line (docs/design/ai-factory-core.md, 7.6): how many things Build finds, which
@@ -95,7 +96,8 @@ describe('what Build finds, as the context says it', () => {
 
   it('when Build cannot read the document, the engine\'s own list is counted, and nothing is said in Build\'s name', () => {
     advice.fails = true
-    const doc = plain()
+    // With one kind of work the drawing says how work runs, and what is left to fix is counted.
+    const doc = madeToSayWork(plain())
     const engine = factoryProblems(doc)
     const hints = engine.filter((problem) => problem.level === 'hint').length
     const toFix = engine.length - hints

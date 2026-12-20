@@ -867,10 +867,12 @@ describe('context and resuming', () => {
 
       const second = promptOf(textOf(await turn('k1', { diagram: 'kept', message: 'fake:echo and now?', ui })))
       expect(second).not.toContain('Changed since your last turn: nothing.')
-      // Three changes, each said once, in the words of `describeChanges` (src/api/diff.ts); then that the diagram
-      // runs otherwise now (the run property and the scenario; a kept run alone would not say so).
+      // Three changes, each said once, in the words of `describeChanges` (src/api/diff.ts), and what they bring: the
+      // drawing came to say how work runs. Then that the diagram runs otherwise now (the run property and the
+      // scenario; a kept run alone would not say so).
       const changed = second.slice(second.indexOf('Changed since your last turn'), second.indexOf('\n\nOutline of the diagram')).split('\n')
-      expect(changed, changed.join('\n')).toHaveLength(5)
+      expect(changed, changed.join('\n')).toHaveLength(6)
+      expect(changed.filter((line) => line === '- the drawing now says how work runs: the findings about running it are listed')).toHaveLength(1)
       expect(changed[0]).toBe('Changed since your last turn (by the person or by someone else):')
       expect(changed.filter((line) => line.includes('"API"'))).toEqual(['- changed the run properties of n1 "API": workers 6, takes 300'])
       expect(changed.filter((line) => line.includes('"An order arrives"'))).toHaveLength(1)

@@ -5,6 +5,7 @@ import { NOT_KEPT, USUAL_FIGURES } from '../note'
 import { NOT_MARKED, NO_NOTE, standsSays, whatStands } from './stands'
 import { NO_GUIDE_YET } from './tail'
 import { DEPLOY, drawn, filledTail, recording } from './testing'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 
 const FILE = DEPLOY.name
 const answer = recording(FILE)
@@ -28,10 +29,17 @@ describe('what stands in a drawing made from a file', () => {
     expect(says(drawn(DEPLOY, { ...answer, ops: [...answer.ops, sure] }))).toBe('9 shapes say where in "deploy.yml" they came from; 8 say what is not known.')
   })
 
-  it('says that nothing marks the drawing where the mark was left out', () => {
+  it('says nothing more where the last operation of the tail was left out: nothing in the drawing says how work runs all the same', () => {
     const doc = drawn(DEPLOY, answer, filledTail(DEPLOY, answer).slice(0, -1))
+    expect(whatStands(doc, FILE).marked).toBe(true)
+    expect(says(doc)).toBe('8 shapes say where in "deploy.yml" they came from; 8 say what is not known.')
+  })
+
+  it('says that its times and rates would be judged as the company\'s where the drawing says how work runs', () => {
+    const doc = madeToSayWork(drawn(DEPLOY, answer))
     expect(whatStands(doc, FILE).marked).toBe(false)
     expect(says(doc)).toBe(`8 shapes say where in "deploy.yml" they came from; 8 say what is not known. ${NOT_MARKED}`)
+    expect(NOT_MARKED).not.toMatch(/mark/)
   })
 
   it("names the app's own line of the note that no longer stands to the letter", () => {

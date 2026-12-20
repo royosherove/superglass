@@ -76,7 +76,6 @@ import { workMarkCommands } from '../../ui/workMark/commands'
 import { breakpointCommands } from '../../ui/breakpoints/commands'
 import { watchCommands } from '../../ui/runWatch/commands'
 import { startEndCommands } from '../../ui/startEnd/commands'
-import { pictureCommands } from '../../ui/factory/picture/commands'
 import { flagCommands } from '../../ui/flags/commands'
 import { stepBackCommands } from '../../ui/dimLevel/commands'
 import { installBreakStops } from '../../ui/breakpoints/onStop'
@@ -191,8 +190,6 @@ export function commandDefs(): CommandDef[] {
     ...factoryCommands(),
     // A start point and an end point on a shape: a sign of where a run starts and ends.
     ...startEndCommands(),
-    // A drawing that is not meant to run as a factory: the Design tab's switch, in the list of commands.
-    ...pictureCommands(),
     // A breakpoint on a shape: the run pauses when work arrives there. After the
     // factory's own, so that the sheet of keys still leads with what a person looks for first.
     ...breakpointCommands(),

@@ -95,7 +95,8 @@ describe('AI factory: a slide is a step of the run on the stage', () => {
 
   describe('a stage that had no run when presenting began (Build, before the first step)', () => {
     /** The first run, which presenting had made: only that it is one is read here. */
-    const MADE = { totals: { started: 1 }, items: [] } as unknown as NonNullable<ReturnType<typeof useRun.getState>['run']>
+    // A record as far as these rows read it: every record carries the scenario it was made of.
+    const MADE = { totals: { started: 1 }, items: [], scenario: { starts: [] } } as unknown as NonNullable<ReturnType<typeof useRun.getState>['run']>
 
     afterEach(() => useRun.setState({ run: null }))
 

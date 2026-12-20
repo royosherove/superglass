@@ -1066,7 +1066,7 @@ export interface FactoryDoc {
   kept: RunSummary[]
   /**
    * True for a drawing that is not meant to run as a factory (an architecture drawing): the findings about
-   * running it rest and no load is worked out (src/factory/picture.ts). Absent in every other document; written
+   * running it rest and no load is worked out unasked (src/factory/picture.ts). Absent in every other document; written
    * only when true.
    */
   picture?: true

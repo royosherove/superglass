@@ -57,7 +57,7 @@ export function afterColon(hint: string, name = ''): string {
 export const COMES_IN_WITH = 'Comes in with'
 export const GONE_FROM = 'Gone from'
 
-export const NOT_MEANT_TO_RUN = 'This drawing is marked as not meant to run: it is a picture of the factory, and no figure of a run is written here.'
+export const NOT_MEANT_TO_RUN = 'Nothing in this drawing says how work runs, so no figure of a run is written here. It says so once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape.'
 export const NO_SHAPE_WORKS = 'No shape of this drawing does work, so there is no place to make.'
 export const SIMULATED = `This was typed for a simulation in ${NAME.display}. It is no measurement and no setting of any program.`
 export const INSIDE_ASKS = 'what each step does, in code or in instructions.'

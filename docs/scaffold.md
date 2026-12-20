@@ -183,7 +183,7 @@ Left, though the drawing no longer gives them: 0 files.
 Kept, and the drawing now says something else: 1 file: agents/coding-agent/README.md. Write a second folder with --out to read them as the drawing has them now.
 ```
 
-## Phases, and a drawing not meant to run
+## Phases, and a drawing of plain shapes
 
 With no phase asked a drawing with phases is written whole: the old way and the new way are both in it, and a
 shape says "Comes in with Pilot." or "Gone from Pilot." on its page and beside its name in the README. A shape
@@ -191,8 +191,8 @@ whose status is typed as planned says so too. With `--phase` the starter is the 
 the README names what comes later and what was gone before. A word that names no phase is refused (exit 4) with
 the names there are.
 
-A drawing marked as not meant to run is made all the same; the README and the command say so, and no "Set for a
-simulated run" is written.
+A drawing in which nothing says how work runs is made all the same; the README and the command say so, and no
+"Set for a simulated run" is written.
 
 A drawing with no shapes is refused (exit 4): "… has no shapes: there is nothing to make a starter repository
 from." A drawing that would be written longer than a drawing file may be is refused too (exit 4): the message

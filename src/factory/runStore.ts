@@ -77,6 +77,12 @@ export interface RunState {
   run: FactoryRun | null
   /** Which part of the scenario is on the stage (2.3). */
   part: RunPart
+  /**
+   * True while the part is the lead only because the scenario's load is not worked out unasked on the drawing in
+   * hand, in which nothing says how work runs: a view that keeps the part finds the load again once a drawing
+   * says work. A choice of part (`setPart`, a view that says its own) ends it.
+   */
+  leadUnasked: boolean
   /** none: no run yet. working: being worked out. ready. old: the factory or the scenario changed since. */
   status: 'none' | 'working' | 'ready' | 'old'
   /**
@@ -1028,6 +1034,15 @@ function contentWords(content: DiagramContent): string {
   return `${nodes}\u0004${edges}\u0004${layers}`
 }
 
+/**
+ * True while nothing in the store's drawing says how work runs (src/model/notMeantToRun.ts). The store never
+ * writes a drawing in place, so the rule walks it once for as long as its lists are the same objects: a change of
+ * the store that leaves them as they are reads no shape and no connector again, whoever asks here.
+ */
+function storeIsQuiet(): boolean {
+  return notMeantToRun(useDoc.getState().doc, true)
+}
+
 let drawn: { doc: ArchDocument; basis: string; key: string } | null = null
 
 /** What is drawn, as text to compare: the basis, the diagram that is open, and the words of every diagram. */
@@ -1678,10 +1693,10 @@ function shownAs(station: StationId, scope: StationId): StationId {
 export function chipWaits(): ChipWaits {
   const { run } = useRun.getState()
   if (run === null || reader === null || run.part !== 'lead' || !stageDone) return NO_CHIP_WAITS
-  // Of a drawing that is marked as not meant to run nothing is said of what its load would do, and no button plays it.
-  if (notMeantToRun(useDoc.getState().doc)) return NO_CHIP_WAITS
-  const scenario = openScenario()
-  const loads = loadRuns(scenario)
+  // Of a drawing in which nothing says how work runs nothing is said unasked of what its load would do, also
+  // while a view that was opened holds that load.
+  if (storeIsQuiet()) return NO_CHIP_WAITS
+  const loads = hasLoad(openScenario())
   const load = loads ? heldLoad() : null
   const constraint = load === null ? null : (constraints.get(load) ?? null)
   const waiting = load !== null && constraint === null && constraintReader !== null && !unread.has(load)
@@ -1835,7 +1850,7 @@ function publishProblems(scenario: Scenario, again = false): void {
   const { doc } = useDoc.getState()
   // The engine's own list is in the key: a connector's way in that stops holding moves nothing else (it is read as nothing said).
   // The mark is in the key too: the findings about running the drawing rest, and come back, the moment it turns (src/factory/picture.ts).
-  const of = `${notMeantToRun(doc) ? 'marked' : 'runs'}\u0001${drawnKey(doc, found)}\u0001${placedKey(doc)}\u0001${scenario.id}\u0001${scenarioKey(scenario).said}\u0001${found.problems.length}:${found.problems.map((problem) => `${problem.code}|${JSON.stringify(problem.at)}|${problem.say}`).join('\u0002')}`
+  const of = `${storeIsQuiet() ? 'marked' : 'runs'}\u0001${drawnKey(doc, found)}\u0001${placedKey(doc)}\u0001${scenario.id}\u0001${scenarioKey(scenario).said}\u0001${found.problems.length}:${found.problems.map((problem) => `${problem.code}|${JSON.stringify(problem.at)}|${problem.say}`).join('\u0002')}`
   if (!again && of === askedOf) return
   askedOf = of
   let problems: readonly FactoryProblem[] = found.problems
@@ -3098,18 +3113,38 @@ let wished: RunPart | 'keep' = 'keep'
 let wishedFor: { id: ID; load: boolean } | null = null
 
 /**
- * True while the scenario has a load that the stage works out: none for a drawing that is marked as not meant to
- * run as a factory (src/model/notMeantToRun.ts), so that every view, the chip and the count in the background
- * rest by this one rule.
+ * The drawing whose load somebody ASKED for: a view that plays the load as it opens, a person's choice of part.
+ * Null until then; the ask holds while that drawing is open.
  */
-function loadRuns(scenario: Scenario): boolean {
-  return hasLoad(scenario) && !notMeantToRun(useDoc.getState().doc)
+let loadAskedOf: ID | null = null
+
+/** Notes that the load of the open drawing was asked for. */
+function noteLoadAsked(): void {
+  loadAskedOf = useDoc.getState().doc.id
 }
 
-/** The part the wish asks for: the load only while the scenario in hand has one (else the lead); 'keep' leaves it. */
-function partWished(scenario: Scenario): RunPart {
-  const want = wished === 'keep' ? useRun.getState().part : wished
-  return want === 'load' && !loadRuns(scenario) ? 'lead' : want
+/**
+ * True while the scenario has a load that the stage works out: on every drawing once it was asked for
+ * (`noteLoadAsked`); UNASKED, as the store starts and as a view that keeps the part finds it, not for a drawing
+ * that is marked as not meant to run as a factory (src/model/notMeantToRun.ts), which starts on the lead. What
+ * the strip says of a load is the chip's own to rule (`chipWaits`).
+ */
+function loadRuns(scenario: Scenario): boolean {
+  if (!hasLoad(scenario)) return false
+  const { doc } = useDoc.getState()
+  return loadAskedOf === doc.id || !storeIsQuiet()
+}
+
+/**
+ * The part the wish asks for: the load only while the scenario in hand has one (else the lead); 'keep' leaves it,
+ * but for a lead that was taken unasked (`leadUnasked`), which was the load and is the load again where one is
+ * worked out. `unasked`: this lead is taken for want of a drawing that says work, and nobody chose it.
+ */
+function partWished(scenario: Scenario): { part: RunPart; unasked: boolean } {
+  const { part: stands, leadUnasked } = useRun.getState()
+  const want = wished === 'keep' ? (leadUnasked && stands === 'lead' ? 'load' : stands) : wished
+  const part: RunPart = want === 'load' && !loadRuns(scenario) ? 'lead' : want
+  return { part, unasked: wished === 'keep' && part === 'lead' && want === 'load' && hasLoad(scenario) }
 }
 
 /**
@@ -3118,15 +3153,20 @@ function partWished(scenario: Scenario): RunPart {
  * A person's own choice of part (`setPart`) stands until then.
  */
 function lookAtWish(scenario: Scenario): void {
+  // The view that is open still asks, also of a drawing that was opened under it.
+  if (wished === 'load') noteLoadAsked()
   const load = loadRuns(scenario)
   if (wishedFor && wishedFor.id === scenario.id && wishedFor.load === load) return
   wishedFor = { id: scenario.id, load }
-  const part = partWished(scenario)
-  if (part === useRun.getState().part) return
+  const { part, unasked: leadUnasked } = partWished(scenario)
+  if (part === useRun.getState().part) {
+    if (leadUnasked !== useRun.getState().leadUnasked) useRun.setState({ leadUnasked })
+    return
+  }
   // A run that was handed in is of no part of the scenario: the part is noted for the next run that is worked
   // out, and the record stays where it is.
   if (handedIn !== null) {
-    useRun.setState({ part })
+    useRun.setState({ part, leadUnasked })
     return
   }
   // Neither record is of what the scenario sends now.
@@ -3136,8 +3176,25 @@ function lookAtWish(scenario: Scenario): void {
   head.beat = -1
   head.progress = 1
   head.rested = 0
-  useRun.setState({ part, playing: false, lastChange: null, time: 0, beat: -1, ...constraintField(useRun.getState().run) })
+  useRun.setState({ part, leadUnasked, playing: false, lastChange: null, time: 0, beat: -1, ...constraintField(useRun.getState().run) })
   touch()
+}
+
+/** Puts a part on the stage, where it is not there: the run of the other part is kept aside or noted (2.3). */
+function takePart(part: RunPart): void {
+  const { part: stands, run } = useRun.getState()
+  if (part === stands) return
+  if (useUI.getState().appMode !== 'factory' || run === null || handedIn !== null) {
+    // No run yet (the next one is of it), or Basic, where nothing is worked out, or a run that was handed in,
+    // which is of no part and stays where it is: the part is noted.
+    aside = null
+    editBefore = null
+    useRun.setState({ part, lastChange: null, ...constraintField(run) })
+    followLoad()
+    touch()
+    return
+  }
+  swapPart(part)
 }
 
 /**
@@ -3451,6 +3508,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
   run: null,
   // Everything the scenario sends, as every run was before there were parts: a view says what it plays when it opens (`wantPart`).
   part: 'load',
+  leadUnasked: false,
   status: 'none',
   progress: null,
   problems: [],
@@ -3730,27 +3788,21 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
 
   setPart: (wanted) => {
     // The load only while the scenario in hand has one: with none, the lead stays on the stage (5.2).
-    const part: RunPart = wanted === 'load' && !loadRuns(openScenario()) ? 'lead' : wanted
-    if (part === get().part) return
-    if (useUI.getState().appMode !== 'factory' || get().run === null || handedIn !== null) {
-      // No run yet (the next one is of it), or Basic, where nothing is worked out, or a run that was handed in,
-      // which is of no part and stays where it is: the part is noted.
-      aside = null
-      editBefore = null
-      set({ part, lastChange: null, ...constraintField(get().run) })
-      followLoad()
-      touch()
-      return
-    }
-    swapPart(part)
+    if (wanted === 'load') noteLoadAsked()
+    // A part that is chosen is nobody's lead for want of a load any more.
+    if (get().leadUnasked) set({ leadUnasked: false })
+    takePart(wanted === 'load' && !loadRuns(openScenario()) ? 'lead' : wanted)
   },
 
   wantPart: (part) => {
     wished = part
+    if (part === 'load') noteLoadAsked()
     const scenario = openScenario()
     wishedFor = { id: scenario.id, load: loadRuns(scenario) }
     const next = partWished(scenario)
-    if (next !== get().part) get().setPart(next)
+    // The part the view finds is put on the stage as it is: only a view that says the load asks for one.
+    takePart(next.part)
+    if (next.unasked !== get().leadUnasked) set({ leadUnasked: next.unasked })
   },
 
   clearExtra: () => {

@@ -5,6 +5,7 @@ import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, Tooltip } from '../../../kit'
 import { LuckStanding } from '../../lucks/LuckStanding'
+import { loadRestsOn } from '../../picture/actions'
 import { RUN_AGAIN } from '../../shellWords'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { numbersNobodySet } from '../model/numbers'
@@ -17,12 +18,17 @@ import { numbersNobodySet } from '../model/numbers'
 export function ModelFoot() {
   const doc = useDoc((s) => s.doc)
   useUI((s) => s.scenarioId)
-  const seed = useRun((s) => s.run?.seed)
+  const run = useRun((s) => s.run)
+  const seed = run?.seed
   const again = useShellCommand('run.again')
   const whyId = useId()
   const graph = factoryGraph()
-  /** Said only when nobody has set a number anywhere: then the whole run stands on usual numbers. */
+  /**
+   * Said only when nobody has set a number anywhere: then the whole run stands on usual numbers. Not where
+   * nothing in the drawing says how work runs: there the head of "What if" says what the load rests on.
+   */
   const usual = useMemo(() => {
+    if (loadRestsOn(doc, run) !== null) return null
     try {
       const numbers = numbersNobodySet(doc, graph)
       return numbers.taking > 0 && numbers.unset === numbers.taking ? numbers.say : null
@@ -30,7 +36,7 @@ export function ModelFoot() {
       // Not worked out: the line is left out, and the rest of the tab stands.
       return null
     }
-  }, [doc, graph])
+  }, [doc, graph, run])
   // Why the run cannot be drawn again, in the command's own words: for one piece of work chance plays no part.
   // A reason of the registry has no full stop; printed as a sentence here, it gets one.
   const reason = again.registered && !again.enabled ? (commandUnavailable('run.again') ?? null) : null

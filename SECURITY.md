@@ -467,10 +467,10 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   other value of a file is drawn either, and none of those is counted. Every id in the drawing is made by
   Superglass, never from a word of a file. Where you give no `--id`, the diagram's own id in the workspace,
   and with it the name of its file there, is made from the diagram's name as for every new diagram: of the
-  letters a to z, digits and hyphens alone. A factory's name is never taken as the path of a file. The
-  drawing is marked as not meant to run. A folder is drawn whole or not at all: where a file that the spec
-  names could not be read, nothing is made. A folder that would need more than 500 shapes or 600 lines is
-  not drawn.
+  letters a to z, digits and hyphens alone. A factory's name is never taken as the path of a file. Nothing
+  in the drawing says how work runs, so the findings about running it are not listed. A folder is drawn whole
+  or not at all: where a file that the spec names could not be read, nothing is made. A folder that would
+  need more than 500 shapes or 600 lines is not drawn.
 - **What the drawing keeps.** Every file that was read, byte for byte, in the drawing's file under
   `factoryFolder`, within the bounds above. Whoever gets the drawing gets those files. They are kept and not
   drawn: the app shows nothing of them, and no name, fact or label is made from them. A drawing's file from

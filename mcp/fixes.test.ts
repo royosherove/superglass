@@ -3,7 +3,8 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
-import { NO_LOAD_SHOWN } from '../src/factory/picture'
+import { OPS } from '../cli/vocabulary'
+import { NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, QUIET_LINE } from '../src/factory/picture'
 import { CAPTION_LIMIT, CAPTION_RULE } from '../src/factory/story/captionFit'
 import { byApi, byMcp, closeThreeDoors, DIAGRAM, exportAsked, freshWorkspace, runAsked, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Asked } from './threeDoors'
@@ -279,8 +280,19 @@ describe('the factory\'s answer in parts, by all three doors', () => {
   })
 })
 
-describe('a drawing marked as not meant to run as a factory, by all three doors', () => {
+describe('a drawing in which nothing says how work runs, and the key of an older script, by all three doors', () => {
+  /** The ticket line with the key of an older script: the key decides nothing, and every door answers as for the ticket line. */
   const MARKED = [...WITH_CALL, { op: 'setFactory', picture: true }]
+  /** The ticket line made into two plain boxes: its shapes and its story are taken off, and nothing in the drawing says how work runs. */
+  const QUIET = [
+    { op: 'removeShape', shapes: ['Ticket', 'Coding agent', 'CI', 'Reviewer', 'Merged'] },
+    { op: 'removeScenario', scenario: SCENARIO },
+    { op: 'addShape', kind: 'roundedBox', label: 'Web app', position: { x: 0, z: 0 } },
+    { op: 'addShape', kind: 'roundedBox', label: 'Orders', position: { x: 300, z: 0 } },
+    { op: 'connect', from: 'Web app', to: 'Orders' },
+  ]
+  /** The same two boxes with one kind of work, by which the drawing says how work runs. */
+  const SAYS_WORK = [...QUIET, { op: 'setWorkKind', id: 'ticket' }]
   /** What only a run that was worked out says: its headline's time or cost, and the lines of its text. */
   const FIGURE_OF_A_RUN = /Done in|\$\d|Worth a look|Waited most|Simulated in/
   /** The built-in scenario, which has a load. */
@@ -291,29 +303,32 @@ describe('a drawing marked as not meant to run as a factory, by all three doors'
   const LEAD_SAID = 'Nothing in this drawing says how work runs, so this is the scenario\'s first piece of work alone: a load is worked out only where "part": "load" asks for it.'
   const LOAD_SAID = 'Nothing in this drawing says how work runs: this load rests on the usual numbers of each kind of shape, which nobody set.'
 
-  it('the factory\'s answer opens with the mark at every door and still says what the story cannot do', async () => {
-    const doors = await threeDoors(factoryAsked({ only: 'findings' }), MARKED)
+  it('the factory\'s answer opens at every door with what holds and what changes it', async () => {
+    const doors = await threeDoors(factoryAsked({ only: 'findings' }), QUIET)
     for (const door of [doors.api, doors.cli, doors.mcp]) {
       expect(told(door)).toBe(told(doors.api))
-      expect(told(door)).toMatch(/^This drawing is marked as not meant to run as a factory: nothing is worked out about running it \(\d+ findings? rests?\); what a story cannot do is still said, and check_diagram still checks how it is drawn\. To run it as a factory: \{ "op": "setFactory", "picture": false \}\.\n/)
-      expect(told(door)).toContain('Step 2 is a call from Wrapped and nothing else')
+      expect(told(door)).toMatch(/^Nothing in this drawing says how work runs: (\d+ findings? about running it (is|are) not listed, and )?no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn\. It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape\. One operation that does it: \{ "op": "addShape", "concept": "agent" \}\.\n/)
+      expect(told(door)).not.toMatch(/marked|picture/)
     }
-    expect(doors.api.body.problems.every((problem: { at: object }) => 'scenario' in problem.at)).toBe(true)
+    expect(doors.api.body.problems).toEqual([])
+    // With the key of an older script the ticket line is told as it is without it.
+    const keyed = await threeDoors(factoryAsked({ only: 'findings' }), MARKED)
+    const plain = await threeDoors(factoryAsked({ only: 'findings' }), WITH_CALL)
+    for (const door of ['api', 'cli', 'mcp'] as const) expect(told(keyed[door]), door).toBe(told(plain[door]))
+    expect(told(keyed.api)).toContain('Step 2 is a call from Wrapped and nothing else')
   })
 
   it('every door answers a run: with no part asked the first piece of work, a load asked by name worked out, each headed by its one sentence', async () => {
-    const none = await threeDoors(runAsked({}, [], DAY), MARKED)
-    const load = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load'], DAY), MARKED)
-    const unmarked = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load'], DAY), WITH_CALL)
+    const none = await threeDoors(runAsked({}, [], DAY), QUIET)
+    const load = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load'], DAY), QUIET)
+    const saysWork = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load'], DAY), SAYS_WORK)
     for (const door of ['api', 'cli', 'mcp'] as const) {
       expect(none[door].ok, door).toBe(true)
       // The command names its own flag where the API and the tool name the field.
       expect(none[door].text.split('\n')[0], door).toBe(door === 'cli' ? LEAD_SAID.replace('"part": "load"', '--part load') : LEAD_SAID)
-      expect(none[door].text, door).toMatch(FIGURE_OF_A_RUN)
       expect(load[door].ok, door).toBe(true)
-      // Under its sentence the load is the load of the drawing without the mark, figure for figure; the fixes of a finding that rests are not offered.
-      expect(withoutFixes(load[door].text), door).toBe(`${LOAD_SAID}\n${withoutFixes(unmarked[door].text)}`)
-      expect(load[door].text, door).toMatch(FIGURE_OF_A_RUN)
+      // Under its sentence the load is the load of the same drawing once it says work, figure for figure; the fixes of a finding that is not listed are not offered.
+      expect(withoutFixes(load[door].text), door).toBe(`${LOAD_SAID}\n${withoutFixes(saysWork[door].text)}`)
     }
     expect(none.api.body).not.toHaveProperty('picture')
     expect([none.api.body.part, load.api.body.part]).toEqual(['lead', 'load'])
@@ -378,43 +393,54 @@ describe('a drawing marked as not meant to run as a factory, by all three doors'
   })
 
   it('a text of a load is exported at every door and the tool says in one sentence what it rests on; the tab\'s action puts no load on its stage and says where one is worked out', async () => {
-    const exported = await threeDoors(exportAsked('results', { scenario: DAY, part: 'load' }, ['--scenario', DAY, '--part', 'load']), MARKED)
+    const exported = await threeDoors(exportAsked('results', { scenario: DAY, part: 'load' }, ['--scenario', DAY, '--part', 'load']), QUIET)
     expect([exported.api.ok, exported.cli.ok, exported.mcp.ok]).toEqual([true, true, true])
     expect(exported.mcp.text).toContain(LOAD_SAID)
-    const shown = await byMcp(await freshWorkspace(MARKED), { tool: 'show_scenario', args: { scenario: DAY, part: 'load' } })
+    const shown = await byMcp(await freshWorkspace(QUIET), { tool: 'show_scenario', args: { scenario: DAY, part: 'load' } })
     expect(shown.ok).toBe(false)
-    expect(shown.text).toContain(NO_LOAD_SHOWN)
-    expect(shown.text).not.toContain('marked as not meant to run')
-    // Of a scenario that has no load the action says that first, as on every drawing.
+    expect(shown.text).toContain(NO_LOAD_BY_ACTION)
+    expect(shown.text).not.toMatch(/marked|picture/)
+    // Of a scenario that has no load the action says that first, as on every drawing, with the key of an older script too.
     const none = { tool: 'show_scenario', args: { scenario: SCENARIO, part: 'load' } }
     expect((await byMcp(await freshWorkspace(MARKED), none)).text).toBe((await byMcp(await freshWorkspace(WITH_CALL), none)).text)
     // A picture of a run is drawn by a page of the app, which shows no load of this drawing either: refused before a browser is asked.
-    const pictured = await byApi(await freshWorkspace(MARKED), { method: 'POST', route: '/export', body: { format: 'png', options: { scenario: DAY, part: 'load' } } })
+    const pictured = await byApi(await freshWorkspace(QUIET), { method: 'POST', route: '/export', body: { format: 'png', options: { scenario: DAY, part: 'load' } } })
     expect(pictured.ok).toBe(false)
-    expect(pictured.text).toContain(NO_LOAD_SHOWN)
-    // With no part asked the lead is told, and the story is still exported.
-    const story = await threeDoors(exportAsked('results', { scenario: SCENARIO }, ['--scenario', SCENARIO]), MARKED)
-    expect([story.api.ok, story.cli.ok, story.mcp.ok]).toEqual([true, true, true])
+    expect(pictured.text).toContain(NO_LOAD_IN_PICTURE)
   })
 
-  it('where "part" is left out of a marked drawing the lead is taken and one sentence says so: export_diagram and show_scenario', async () => {
-    const exported = await byMcp(await freshWorkspace(MARKED), exportAsked('results', { scenario: SCENARIO }, ['--scenario', SCENARIO]).mcp)
+  it('where "part" is left out of such a drawing the lead is taken and one sentence says so: export_diagram and show_scenario', async () => {
+    const exported = await byMcp(await freshWorkspace(QUIET), exportAsked('results', { scenario: DAY }, ['--scenario', DAY]).mcp)
     expect(exported.ok).toBe(true)
     expect(exported.text).toContain(LEAD_SAID)
-    const shown = await byMcp(await freshWorkspace(MARKED), { tool: 'show_scenario', args: { scenario: SCENARIO } })
+    const shown = await byMcp(await freshWorkspace(QUIET), { tool: 'show_scenario', args: { scenario: DAY } })
     expect(shown.text).toContain(LEAD_SAID)
-    const runs = await byMcp(await freshWorkspace(WITH_CALL), { tool: 'show_scenario', args: { scenario: SCENARIO } })
-    expect(runs.text).not.toContain('Nothing in this drawing says how work runs')
+    for (const before of [WITH_CALL, MARKED]) {
+      const runs = await byMcp(await freshWorkspace(before), { tool: 'show_scenario', args: { scenario: SCENARIO } })
+      expect(runs.text).not.toContain('Nothing in this drawing says how work runs')
+    }
   })
 
-  it('whoever comes later learns of the mark: the outline says it, and the command line\'s check says it where the factory\'s list stands', async () => {
-    const dir = await freshWorkspace(MARKED)
-    const line = 'This drawing is marked as not meant to run as a factory: nothing is worked out about running it. To run it as a factory: { "op": "setFactory", "picture": false }.'
-    expect((await byMcp(dir, { tool: 'get_diagram' })).text).toContain(line)
+  it('whoever comes later learns what holds: the outline says it and so does the command line\'s check; a drawing that says work says nothing of it', async () => {
+    const dir = await freshWorkspace(QUIET)
+    expect((await byMcp(dir, { tool: 'get_diagram' })).text).toContain(QUIET_LINE)
     const checked = await arch3d(dir, ['check', DIAGRAM])
-    expect(checked.out).toContain(`\n\n${line}\n\nAs a factory, to fix (`)
-    expect(checked.out).toContain('Step 2 is a call from Wrapped and nothing else')
-    expect((await arch3d(await freshWorkspace(WITH_CALL), ['check', DIAGRAM])).out).not.toContain('marked as not meant to run')
+    expect(checked.out).toContain(`\n\n${QUIET_LINE}`)
+    for (const before of [WITH_CALL, MARKED]) {
+      const said = (await arch3d(await freshWorkspace(before), ['check', DIAGRAM])).out
+      expect(said).not.toMatch(/Nothing in this drawing says how work runs|marked as/)
+      expect(said).toContain('Step 2 is a call from Wrapped and nothing else')
+    }
+  })
+
+  it('whoever reads a help first learns the same: the help of "factory" and the tool get_factory say that sentence, the entry of setFactory says that "picture" changes nothing, and none tells how to mark a drawing', async () => {
+    const dir = await freshWorkspace(QUIET)
+    const help = (await arch3d(dir, ['factory', '--help'])).out
+    const tool = (await toolsOfMcp(dir)).find((one) => one.name === 'get_factory')?.description ?? ''
+    const entry = OPS.find((one) => one.op === 'setFactory')?.does ?? ''
+    for (const said of [help, tool]) expect(said.replace(/\s+/g, ' ')).toContain(QUIET_LINE)
+    expect(entry).toContain('"picture" is still taken from an older script and changes nothing')
+    for (const said of [help, tool, entry]) expect(said.replace(/\s+/g, ' ')).not.toMatch(/marked with one operation|the mark of a drawing|"picture": (true|false)|mark off/)
   })
 })
 

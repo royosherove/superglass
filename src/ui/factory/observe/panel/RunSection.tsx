@@ -9,6 +9,7 @@ import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, EmptyState, Field, Segmented, StatusLine, Switch } from '../../../kit'
 import { besideOnStage } from '../../besideOnStage'
+import { RestsOnUsual } from '../../picture/RestsOnUsual'
 import { ALL_THE_WORK, ONE_PIECE } from '../../shellWords'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { toggleCaptions } from '../actions'
@@ -205,6 +206,7 @@ export function RunSection() {
           {LIGHT_DETAIL}
         </p>
       )}
+      <RestsOnUsual run={run} className="observe-panel__muted" />
       {expects && (
         <div className="observe-panel__block" data-testid="observe-expectations">
           {'notChecked' in expects ? (

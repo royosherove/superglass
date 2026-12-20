@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { contentOf, subDiagramsOf, trailOf } from '../../model/diagrams'
 import { BUILT_IN_SCENARIOS, connectDefaults, relookDefaults, resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
+import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from '../../model/textSize'
 import type { ArchDocument, DiagramFrame, EdgeFactory, EdgeItem, ID, NodeFactory, Scenario } from '../../model/types'
 import { loadSample } from '../../samples'
@@ -1269,10 +1270,10 @@ describe('what the checker found', () => {
 
   it('a new shape lands clear of the shape south of it, its own name included', () => {
     for (const z of [320, 340, 360, 380, 400, 420, 440]) {
-      const doc = drawn(
+      const doc = madeToSayWork(drawn(
         [{ id: 'hook', concept: 'webhook' }, { id: 'guard', concept: 'guardrail', x: 240 }, { id: 'db', concept: 'database', x: 480 }, { id: 'gate', concept: 'approval-gate', label: 'Approval', x: 240, z }],
         [{ from: 'hook', to: 'guard' }, { from: 'guard', to: 'db' }],
-      )
+      ))
       const found = advise(doc).find((finding) => finding.code === 'badEndsHere' && 'node' in finding.at && finding.at.node === 'guard')
       const fix = found?.fixes.find((one) => one.id === 'toPerson')
       if (!fix) throw new Error('no fix')
@@ -1289,7 +1290,7 @@ describe('what the checker found', () => {
   })
 
   it('A3 with nothing to send changed work back to: the fix settles its row and leaves no new one', () => {
-    const doc = drawn([{ id: 'hook', concept: 'webhook' }, { id: 'prod', concept: 'production' }], [{ from: 'hook', to: 'prod' }])
+    const doc = madeToSayWork(drawn([{ id: 'hook', concept: 'webhook' }, { id: 'prod', concept: 'production' }], [{ from: 'hook', to: 'prod' }]))
     expect(advise(doc).map((finding) => finding.id)).toEqual(['releaseWithoutReview:prod'])
     for (const id of ['reviewer', 'reviewerAgent', 'routeByRisk']) {
       const fix = row(doc, 'releaseWithoutReview').fixes.find((one) => one.id === id) as Fix
