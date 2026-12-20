@@ -32,7 +32,11 @@ export const TEXT_SIZES_IN_DRAWING = 'Text sizes in this drawing'
 /** The first line behind “This drawing”: its parts alone are kept in the drawing’s file and not in this browser, so Undo takes a change back and the reset of the foot does not. */
 export const SAVED_WITH_THE_DRAWING = 'Saved with the drawing. Undo takes a change back.'
 
-export const RESET = 'Reset to defaults'
+/** On the line of “This drawing”, closed and open: the reset of the foot leaves the choices behind that heading, which are saved with the drawing. */
+export const NOT_RESET = 'Not reset'
+
+/** The reset of the foot: its words say what it reaches, the tab that shows and no other. */
+export const RESET = 'Reset this tab to defaults'
 export const DONE = 'Done'
 
 /** Said in the foot while Settings waits to close: the parts are keeping what was typed, for longer than a blink. */
@@ -43,6 +47,9 @@ export const SAYS_KEEPING_AFTER_MS = 400
 
 /** Said beside the reset, once and politely, after it was pressed. */
 export const DEFAULTS_ARE_BACK = 'The defaults are back.'
+
+/** Said there instead while a choice that the reset leaves is not the usual one: the sentence above would read as if that choice went back too. */
+export const BACK_EXCEPT_DRAWING = 'Back, except this drawing.'
 
 /** The button beside the heading "Mouse" of the shortcuts sheet. */
 export const CHANGE_IN_SETTINGS = `Change these in ${SETTINGS}`

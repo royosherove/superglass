@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
@@ -167,7 +168,7 @@ test('Settings, by keys alone: "Start and end flags" is reached with Tab, Space 
   expect(await flags(page)).toEqual([])
   await page.keyboard.press('ControlOrMeta+,')
   // The reset is the tab's own: where Settings opens nothing differs, so it is greyed there; the flags' tab has them to bring back.
-  const reset = page.getByRole('button', { name: 'Reset to defaults' })
+  const reset = page.getByRole('button', { name: RESET })
   await expect(reset).toHaveAttribute('aria-disabled', 'true')
   await toSettingsTab(page, 'Look')
   await reset.click()

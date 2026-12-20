@@ -7,7 +7,7 @@ interface FoldLineProps {
   /** The id of the rows that the line opens and closes (`FoldRows`). */
   rows: string
   onPress: (pressed: MouseEvent<HTMLButtonElement>) => void
-  /** The id of what the line says of the values behind it (`FoldSays`), while it says something: a screen reader hears that after the line's words. */
+  /** The ids of what stands on the line beside its words (`FoldSays`), while something does: a screen reader hears that after the line's words. */
   says?: string
   /** The line's button, for what presses it from beside it. */
   ref?: Ref<HTMLButtonElement>
@@ -33,14 +33,15 @@ export function FoldLine({ open, rows, onPress, says, ref, children }: FoldLineP
  * What a closed line says of the values behind it, in quiet words at the right end of the line (./closedLine.ts).
  * The words stand outside the line's button, which keeps its name and is described by them. A press on them is a
  * press on the line, which takes the keyboard as at a press on itself; the words are no stop of the Tab key.
+ * A `note` is words of the heading's own, which stand right after it while the line is open too.
  */
-export function FoldSays({ id, line, children }: { id: string; line: RefObject<HTMLButtonElement | null>; children: string }) {
+export function FoldSays({ id, line, note = false, children }: { id: string; line: RefObject<HTMLButtonElement | null>; note?: boolean; children: string }) {
   const pressLine = (): void => {
     line.current?.focus()
     line.current?.click()
   }
   return (
-    <span id={id} className="settings-fold__says" onClick={pressLine}>
+    <span id={id} className={note ? 'settings-fold__note' : 'settings-fold__says'} onClick={pressLine}>
       {children}
     </span>
   )

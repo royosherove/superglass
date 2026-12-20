@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { lastNodeIds, nodeCount, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /** The look of a whole drawing, by the list of commands: dark, neon, and back as it was drawn. */
@@ -236,7 +237,7 @@ const lineInSight = (page: Page) =>
 const lookName = async (page: Page, id: string) => (await titleOf(page, id)).split(': ')[1]
 
 for (const [name, query] of Object.entries(INTERFACES)) {
-  test(`in Settings, Look, the line Drawing look shows the look of the drawing; a press of Neon turns the stage behind the dialog in one step of Undo and says the message of the row; Reset to defaults leaves the look; the tab shows whole until the heading opens, and the line stays in sight at the largest text size (the ${name} interface)`, async ({ page }) => {
+  test(`in Settings, Look, the line Drawing look shows the look of the drawing; a press of Neon turns the stage behind the dialog in one step of Undo and says the message of the row; Reset this tab to defaults leaves the look; the tab shows whole until the heading opens, and the line stays in sight at the largest text size (the ${name} interface)`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&${query}`)
     const before = await drawing(page)
     const stepsBefore = await steps(page)
@@ -268,7 +269,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await lineInSight(page), 'the line in sight').toBe(true)
 
     // The reset brings the text size of this browser back and leaves the look, which the drawing keeps.
-    await settings(page).getByRole('button', { name: 'Reset to defaults' }).click()
+    await settings(page).getByRole('button', { name: RESET }).click()
     await expect(lookChosen(page)).toHaveText(await lookName(page, NEON))
     expect((await drawing(page)).settings.palette).toBe('neon')
     expect(errors).toEqual([])

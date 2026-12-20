@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { SAVED_WITH_THE_DRAWING } from '../src/ui/settings/words.ts'
+import { RESET, SAVED_WITH_THE_DRAWING } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 
 /**
@@ -90,7 +90,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         if (on === 'tab Look') break
         if (stops[stops.length - 1] !== on) stops.push(on)
       }
-      expect(stops).toEqual(['marker', 'zoneWalls', 'startEnd', '3D view', 'This drawing', 'Reset to defaults', 'Done', 'Close'])
+      expect(stops).toEqual(['marker', 'zoneWalls', 'startEnd', '3D view', 'This drawing', RESET, 'Done', 'Close'])
     })
 
     test('“Look” opens as five lines with its two headings closed, and nothing scrolls, at each of the four interface text sizes; “This drawing”, opened, begins with the sentence that says where its three are kept', async ({ page }) => {

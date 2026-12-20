@@ -10,6 +10,7 @@ import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { SettingsDialog } from './SettingsDialog'
 import { chooseFlag, flagChoice, resetFlagChoice } from './startEndChoices'
 import { LESS_MOTION_ASKED, RESET_FLAGS, START_END_WHOSE } from './StartEndPart'
+import { RESET } from './words'
 
 /**
  * The part "Start and end flags" as Settings draws it: one line as the dialog opens, its heading the button that
@@ -202,15 +203,15 @@ describe('the part "Start and end flags" of Settings', () => {
     expect(part().querySelectorAll('p')).toHaveLength(1)
   })
 
-  it('"Reset to defaults" brings the part’s defaults back and keeps nothing', () => {
+  it('"Reset this tab to defaults" brings the part’s defaults back and keeps nothing', () => {
     open()
     press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
     press(shown())
-    expect(foot('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
-    press(foot('Reset to defaults'))
+    expect(foot(RESET).getAttribute('aria-disabled')).toBeNull()
+    press(foot(RESET))
     expect([shown().checked, rows()]).toEqual([true, DEFAULT_ROWS])
     expect(localStorage.getItem(KEY)).toBeNull()
-    expect(foot('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(foot(RESET).getAttribute('aria-disabled')).toBe('true')
   })
 
   it('has a reset of its own, greyed at the defaults: it brings the flags’ defaults back and leaves the mouse’s choices as they are', () => {

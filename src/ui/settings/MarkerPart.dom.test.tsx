@@ -260,7 +260,7 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 
-  it('goes back to its defaults by the foot\'s "Reset to defaults" on its own tab, and a choice of the mouse stays', () => {
+  it('goes back to its defaults by the foot\'s "Reset this tab to defaults" on its own tab, and a choice of the mouse stays', () => {
     act(() => {
       chooseMarker('shown', 'never')
       chooseGesture('pan', 'modDrag')

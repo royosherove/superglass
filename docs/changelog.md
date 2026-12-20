@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A draw.io page that opens as a Sankey from its wide connectors is now drawn in the style Paper: flat bands
+  with a fine edge, as in draw.io. For curved bands, right-click a bar or a band and choose Sankey, Style,
+  Ribbons.
+- In Settings, the button at the foot of General and of Look reads Reset this tab to defaults. It brings
+  back the choices on the tab you are on, also the ones behind a closed heading, and leaves the other tabs
+  as they are. On Look, the line of This drawing says Not reset: its three choices are saved with the
+  drawing and the button leaves them. After a press, the foot says Back, except this drawing. while one of
+  the three is not the usual one.
 - A sticky note can be typed as it looks. Double-click the note and choose "As it looks" at the top of
   its editor: type words, press Enter for a new line, and make words strong (Ctrl+B or Cmd+B) or
   emphasised (Ctrl+I or Cmd+I). "Markdown" shows the same text with its marks, and you can switch at any
@@ -359,7 +367,7 @@
   least table of each form.
 - The tab Look of Settings is five lines: the marker, the zone walls, the flags, 3D view and This drawing.
   Press This drawing for Drawing look, Text size on shapes and Text size on lines. These three are saved
-  with the drawing: Undo takes a change back, and Reset to defaults leaves them. Press 3D view for the
+  with the drawing: Undo takes a change back, and Reset this tab to defaults leaves them. Press 3D view for the
   layer names, what a layer sheet fits and the arch of a loop.
 - A connector that means `trusts` is drawn as a double line, in the flat view and in 3D, and in pictures and
   movies of the stage. Its arrowhead points at the shape that is trusted. Zoomed far out it is one line. In AI

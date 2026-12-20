@@ -141,7 +141,7 @@ describe('the part "Typing on the drawing" of Settings, in the simple interface'
     expect(chosen()).toBe('Adds a shape')
   })
 
-  it('"Reset to defaults" on "General" is lit by "Finds a shape" and by "Runs shortcuts", also while single-key shortcuts are off, and brings "Adds a shape" back with nothing kept; it leaves single-key shortcuts off, and what the browser keeps of the sentence said once neither lights it nor is forgotten by it', () => {
+  it('"Reset this tab to defaults" on "General" is lit by "Finds a shape" and by "Runs shortcuts", also while single-key shortcuts are off, and brings "Adds a shape" back with nothing kept; it leaves single-key shortcuts off, and what the browser keeps of the sentence said once neither lights it nor is forgotten by it', () => {
     localStorage.setItem(SAID, 'on')
     open('lean')
     expect(greyed()).toBe(true)

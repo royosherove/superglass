@@ -256,7 +256,7 @@ describe('the part "Text size on shapes" of Settings', () => {
     expect([undoSteps(), serializeDocument(doc()), Number(field().value)]).toEqual([steps, file, 15])
   })
 
-  it('"Reset to defaults" stays greyed with 20 typed and nothing else changed: the number is the drawing\'s, and the button has nothing to bring back', () => {
+  it('"Reset this tab to defaults" stays greyed with 20 typed and nothing else changed: the number is the drawing\'s, and the button has nothing to bring back', () => {
     expect(greyed()).toBe(true)
     enter(field(), '20')
     expect([greyed(), Number(field().value)]).toEqual([true, 20])

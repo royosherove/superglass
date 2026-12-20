@@ -46,9 +46,10 @@ const asSankey = (file: string): string =>
 const asAnyPage = (file: string): string => `Opened “${file}” as a new diagram. Left out: 5 connectors that end on no shape. The draw.io file stays as it is.`
 
 /**
- * What the drawing in front holds, as the page tells it: its name, how many Sankeys, the shapes by their names in
- * the order made, each band as from, to and amount, the connectors that are no band, the fill of the bar that was
- * made for Lunch, and whether the bar that carries the most is longer than the one that carries the least.
+ * What the drawing in front holds, as the page tells it: its name, how many Sankeys and the style that the record
+ * of each says, the shapes by their names in the order made, each band as from, to and amount, the connectors
+ * that are no band, the fill of the bar that was made for Lunch, and whether the bar that carries the most is
+ * longer than the one that carries the least.
  */
 const onStage = (page: Page) =>
   page.evaluate(async (model) => {
@@ -71,6 +72,7 @@ const onStage = (page: Page) =>
     return {
       name: doc.name as string,
       sankeys: sankeysOf(doc).length as number,
+      styles: sankeysOf(doc).map((sankey: { style: string }) => sankey.style) as string[],
       bars: Object.values(nodes).map((node) => node.label),
       bands: edges.filter((edge) => edge.sankey !== undefined).map((edge) => [nodes[edge.source.nodeId].label, nodes[edge.target.nodeId].label, edge.value]),
       plainConnectors: edges.filter((edge) => edge.sankey === undefined).length,
@@ -79,10 +81,14 @@ const onStage = (page: Page) =>
     }
   }, MODEL)
 
+/** The Sankey style in which a page of wide connectors opens: flat strips with a fine edge. */
+const STYLE_OF_A_PAGE = 'paper'
+
 /** The diagram that the canteen opens as, under the name of its file. */
 const flows = (name: string) => ({
   name,
   sankeys: 1,
+  styles: [STYLE_OF_A_PAGE],
   bars: ['Lunch', 'Till', 'Catering', 'Produce', 'Wages', 'Gas'],
   bands: [
     ['Lunch', 'Till', 60],
@@ -212,7 +218,7 @@ for (const [ui, shell] of [
     await page.getByRole('button', { name: AS_SANKEY }).click()
     await expect(said(page, shell, 'Opened page 1 as a Sankey: 5 bands.')).toBeVisible({ timeout: 60_000 })
     await viewAtRest(page)
-    await expect.poll(() => onStage(page), { timeout: 60_000 }).toMatchObject({ name: 'cider', sankeys: 1, bars: ['Orchard', 'Press', 'Tank', 'Bottling', 'Shop'], plainConnectors: 0 })
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toMatchObject({ name: 'cider', sankeys: 1, styles: [STYLE_OF_A_PAGE], bars: ['Orchard', 'Press', 'Tank', 'Bottling', 'Shop'], plainConnectors: 0 })
     expect((await onStage(page)).bands).toHaveLength(5)
     expect(await tabs(page)).toEqual([first, 'cider', 'cider 2*'])
     await expect(page.getByRole('button', { name: AS_SANKEY })).toHaveCount(0)

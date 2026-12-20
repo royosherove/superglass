@@ -796,7 +796,7 @@ of several lines with the text; the chat's "…" menu opens it with **Style guid
 agent to draw by; the text is kept when you leave the field, close the heading or close the dialog. If it could
 not be kept, the part says so and your text stays in the field; a heading you had just closed opens again.
 **Put back the app's own** takes
-yours away again. "Reset to defaults" does not touch it.
+yours away again. The "Reset this tab to defaults" button on General and Look does not touch it.
 
 **Tell the agent to change it.** Ask in the chat: "Change the style guide: purple for every store", "From now on
 draw one layer for each team, add that to your style", "Update your system prompt: short labels". The agent

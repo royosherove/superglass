@@ -96,7 +96,7 @@ function ConnectionsPart() {
 
 /**
  * The part's row of the list of Settings' parts (./parts.ts). To the dialog's foot it is always at its defaults:
- * "Reset to defaults" is pressed for the mouse or the marker, and does not change which agent answers. Each of
+ * "Reset this tab to defaults" is pressed for the mouse or the marker, and does not change which agent answers. Each of
  * the three is one press to put back: the server's default leads no list but says so, "As it is set up" leads two.
  */
 export const CONNECTIONS_PART: SettingsPart = {

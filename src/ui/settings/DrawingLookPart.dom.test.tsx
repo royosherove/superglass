@@ -95,7 +95,7 @@ describe('the part "Drawing look" of Settings', () => {
     expect([chosen(), useDoc.getState().doc.nodes, useDoc.getState().doc.edges]).toEqual(['As drawn', drawn.nodes, drawn.edges])
   })
 
-  it('"Reset to defaults" leaves the look of the drawing: the part has nothing that the browser keeps', () => {
+  it('"Reset this tab to defaults" leaves the look of the drawing: the part has nothing that the browser keeps', () => {
     press(choices()[1])
     press(reset())
     expect([chosen(), useDoc.getState().doc.settings.palette]).toEqual(['Dark', 'dark'])

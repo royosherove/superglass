@@ -17,12 +17,12 @@ import { resetScroll } from './scrollChoices'
 import { scrollCommands, SCROLL_COMMANDS } from './scrollCommands'
 import { SettingsDialog } from './SettingsDialog'
 import { chooseSheetFit, resetSheetFit } from './sheetFitChoices'
-import { RESET } from './words'
+import { NOT_RESET, RESET } from './words'
 
 /**
  * The four folded lines of Settings that have no control beside their heading, as the dialog draws them: each
  * says the values behind it while it is closed, in words that follow whatever changes a value, and its heading
- * alone while it is open. The heading and the name of its button stay the heading.
+ * alone while it is open; “This drawing” says beside its heading, closed and open, that the reset leaves it. The heading and the name of its button stay the heading.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -64,8 +64,10 @@ const FOUR = [MOUSE, CARD, THE_3D, DRAWING]
 
 /** The line of a heading: the button that opens and closes what stands behind it, found by its whole text. */
 const line = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.settings__part-head > button')].find((one) => one.textContent === name)!
-/** What a screen reader hears after the line's name: the words that the line is described by, if it says any. */
-const says = (name: string) => document.getElementById(line(name).getAttribute('aria-describedby') ?? '')?.textContent
+/** The words that the line is described by, in the order a screen reader hears them after the line's name. */
+const described = (name: string) => (line(name).getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id))
+/** What the line says of the values behind it: the last words that it is described by, if it says any. */
+const says = (name: string) => described(name).at(-1)?.textContent
 const press = (el: HTMLElement): void => act(() => el.click())
 const reset = () => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === RESET)!
 const showTab = (name: string): void => press([...document.querySelectorAll<HTMLElement>('.k-dialog [role="tab"]')].find((tab) => tab.textContent === name)!)
@@ -74,20 +76,22 @@ describe('a folded line of Settings with no control beside its heading', () => {
   it('says the usual values while it is closed, two at the most, at the end of the heading’s line and outside the heading: the heading and the name of its button stay the heading alone', () => {
     expect(FOUR.map(says)).toEqual(['Drag pans, scroll zooms', '1 second, in the corner', 'Layer names shown, sheets fit their shapes', 'As drawn, text on shapes 15'])
     for (const name of FOUR) {
-      const words = document.getElementById(line(name).getAttribute('aria-describedby')!)!
-      expect([line(name).parentElement?.textContent, words.previousElementSibling, words.tagName, words.className, words.tabIndex, words.getAttribute('role')], name).toEqual([name, line(name).parentElement, 'SPAN', 'settings-fold__says', -1, null])
+      const words = described(name).at(-1)!
+      expect([line(name).parentElement?.textContent, words.parentElement?.lastElementChild, words.tagName, words.className, words.tabIndex, words.getAttribute('role')], name).toEqual([name, words, 'SPAN', 'settings-fold__says', -1, null])
     }
   })
 
   it('is the only kind of line that says its values in words: a line with a control beside its heading says its value by that control, and the packs and the agent’s lines gain nothing', () => {
-    expect([...document.querySelectorAll('.settings-fold__says')].map((words) => words.previousElementSibling?.textContent)).toEqual([MOUSE, CARD, THE_3D, DRAWING])
+    expect([...document.querySelectorAll('.settings-fold__says')].map((words) => words.parentElement?.querySelector('.settings__part-head')?.textContent)).toEqual([MOUSE, CARD, THE_3D, DRAWING])
   })
 
-  it('shows its heading alone while it is open, with nothing that describes its button, and says its values again once it is closed', () => {
+  it('shows its heading alone while it is open, with nothing that describes its button but the words of “This drawing” that stay on its line, and says its values again once it is closed', () => {
     for (const name of FOUR) {
       const before = says(name)
       press(line(name))
-      expect([line(name).getAttribute('aria-expanded'), line(name).hasAttribute('aria-describedby'), line(name).closest('.settings__part-line')?.children.length], name).toEqual(['true', false, 1])
+      // “This drawing” keeps the words of its own on its line, and is described by them alone.
+      const own = name === DRAWING ? [NOT_RESET] : []
+      expect([line(name).getAttribute('aria-expanded'), described(name).flatMap((words) => words?.textContent ?? []), line(name).closest('.settings__part-line')?.children.length], name).toEqual(['true', own, 1 + own.length])
       press(line(name))
       expect(says(name), name).toBe(before)
     }
@@ -95,7 +99,7 @@ describe('a folded line of Settings with no control beside its heading', () => {
   })
 
   it('opens at a press on its words as at a press on its heading, and the line takes the keyboard', () => {
-    press(document.getElementById(line(CARD).getAttribute('aria-describedby')!)!)
+    press(described(CARD).at(-1)!)
     expect([line(CARD).getAttribute('aria-expanded'), document.activeElement === line(CARD), says(CARD)]).toEqual(['true', true, undefined])
   })
 
@@ -112,7 +116,7 @@ describe('a folded line of Settings with no control beside its heading', () => {
     expect(says(THE_3D)).toBe('Sheets fit the drawing, arch on the way back')
   })
 
-  it('follows a command that sets the scrolling, and “Reset to defaults” on a closed line brings the usual words back', () => {
+  it('follows a command that sets the scrolling, and “Reset this tab to defaults” on a closed line brings the usual words back', () => {
     act(() => scrollCommands().find(({ id }) => id === SCROLL_COMMANDS.pan.id)!.run())
     expect(says(MOUSE)).toBe('Scroll pans, drag pans')
     press(reset())
@@ -138,14 +142,23 @@ describe('a folded line of Settings with no control beside its heading', () => {
     expect(says(DRAWING)).toBe('As drawn, text on shapes 15')
   })
 
+  it('says on the tab “Look”, while “This drawing” is closed and while it is open, that its choices are not reset: “Not reset” right after the heading and before the values, on that line alone, and a press on the words opens the line', () => {
+    showTab('Look')
+    const onLine = () => [...line(DRAWING).closest('.settings__part-line')!.children].map((one) => one.textContent)
+    expect([onLine(), described(DRAWING).map((words) => words?.textContent)]).toEqual([[DRAWING, 'Not reset', 'As drawn, text on shapes 15'], ['Not reset', 'As drawn, text on shapes 15']])
+    expect([...document.querySelectorAll('.settings-fold__note')].map((words) => [words.textContent, words.previousElementSibling?.textContent])).toEqual([[NOT_RESET, DRAWING]])
+    press(described(DRAWING)[0]!)
+    expect([line(DRAWING).getAttribute('aria-expanded'), document.activeElement === line(DRAWING), onLine()]).toEqual(['true', true, [DRAWING, 'Not reset']])
+  })
+
   it('adds no stop of the Tab key: no words of a line are among the stops of the dialog, on any tab', () => {
     for (const tab of ['General', 'Look', 'Agent', 'Packs']) {
       showTab(tab)
-      expect(tabbables(document.querySelector<HTMLElement>('.k-dialog')!).filter((stop) => stop.closest('.settings-fold__says')), tab).toEqual([])
+      expect(tabbables(document.querySelector<HTMLElement>('.k-dialog')!).filter((stop) => stop.closest('.settings-fold__says, .settings-fold__note')), tab).toEqual([])
     }
   })
 
   it('tells nobody as its words change: they stand in no place that speaks by itself', () => {
-    for (const name of FOUR) expect(document.getElementById(line(name).getAttribute('aria-describedby')!)!.closest('[aria-live], [role="status"], [role="alert"]'), name).toBeNull()
+    for (const name of FOUR) for (const words of described(name)) expect(words!.closest('[aria-live], [role="status"], [role="alert"]'), name).toBeNull()
   })
 })

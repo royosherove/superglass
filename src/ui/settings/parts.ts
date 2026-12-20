@@ -124,6 +124,11 @@ export function partsAtDefaults(ids: readonly string[]): boolean {
   return partsNamed(ids).every((part) => part.atDefaults())
 }
 
+/** Whether one of these parts says a value that the app does not open with (`closedSays`). */
+export function partsSayUnusual(ids: readonly string[]): boolean {
+  return partsNamed(ids).some((part) => part.closedSays?.().some(({ usual }) => !usual))
+}
+
 /** Brings the defaults of these parts back, and of no other part. */
 export function resetParts(ids: readonly string[]): void {
   for (const part of partsNamed(ids)) part.reset()

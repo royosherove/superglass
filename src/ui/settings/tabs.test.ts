@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { KEPT_IN_THE_DRAWING } from './part'
 import { SETTINGS_PARTS } from './parts'
-import { resetReaches, SETTINGS_TABS, tabOf } from './tabs'
+import { resetLeaves, resetReaches, SETTINGS_TABS, tabOf } from './tabs'
 import type { TabLine } from './tabs'
 
 const headingOf = (id: string) => SETTINGS_PARTS.find((part) => part.id === id)?.title
@@ -70,6 +71,11 @@ describe('the tabs of Settings', () => {
       ['3D view', undefined],
       ['This drawing', 'Saved with the drawing. Undo takes a change back.'],
     ])
+  })
+
+  it('name what the reset of a tab leaves: on “Look” the three behind “This drawing”, the heading whose line says so, and nothing on another tab; they are the parts of the list whose reset writes nothing', () => {
+    expect(SETTINGS_TABS.map((tab) => resetLeaves(tab.id))).toEqual([[], ['drawingLook', 'shapeTextSize', 'lineTextSize'], [], []])
+    expect(SETTINGS_PARTS.filter((part) => part.reset === KEPT_IN_THE_DRAWING.reset).map((part) => part.id).sort()).toEqual([...resetLeaves('look')].sort())
   })
 
   it('say which tab holds a part, and none for a word that is no part', () => {

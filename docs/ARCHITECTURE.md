@@ -1961,7 +1961,7 @@ end, which takes it in hand, and a drag.
   size of its kind in the share of its drawing: `createNode` asks `newShapeTextSize` where its maker hands it
   the drawing (`drawing` of its input), and a maker that says a size keeps it. A copied piece keeps
   the size of a connector and of a shape's name by those bounds (`parseEdge` and `nodeStyle` in
-  `src/commands/fragment.ts`). Reset to
+  `src/commands/fragment.ts`). Reset this tab to
   defaults in Settings writes no drawing: the part of the drawing's size answers it with `KEPT_IN_THE_DRAWING`
   (`src/ui/settings/part.ts`). Where a label larger than 13 lies on a shape, the sentence of the check also
   names the property that says the size. The plate keeps its padding and its corner at every size; in the

@@ -8,7 +8,7 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { chooseGesture, resetGestures } from './choices'
 import { chooseScroll, resetScroll, scrollInUse } from './scrollChoices'
 import { SettingsDialog } from './SettingsDialog'
-import { DEFAULTS_ARE_BACK } from './words'
+import { DEFAULTS_ARE_BACK, RESET } from './words'
 
 /**
  * The row "Scrolling on the diagram" as Settings draws it in "Mouse and track pad": where it stands, its three
@@ -85,11 +85,11 @@ describe('the row "Scrolling on the diagram" of Settings', () => {
     expect(says()).toBe('To pan, right-drag.')
   })
 
-  it('the foot knows a choice that is not the default, and "Reset to defaults" brings “Zooms” back', () => {
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+  it('the foot knows a choice that is not the default, and "Reset this tab to defaults" brings “Zooms” back', () => {
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
     act(() => chooseScroll('pan'))
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
-    press(button('Reset to defaults'))
+    expect(button(RESET).getAttribute('aria-disabled')).toBeNull()
+    press(button(RESET))
     expect(scrollInUse()).toBe('zoom')
     expect(chosen()).toBe('Zooms')
     expect(localStorage.getItem('superglass.scroll')).toBeNull()

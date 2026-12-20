@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { homeLoopCount, homeLoopReach, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
@@ -154,7 +155,7 @@ const framesNoted = (page: Page): Promise<number> => page.evaluate(() => (window
 const heightsNoted = (page: Page): Promise<{ solid: number; dashed: number }[]> => page.evaluate(() => (window as unknown as { loopHeightsNoted: Noted }).loopHeightsNoted.end())
 
 for (const [name, query] of Object.entries(INTERFACES)) {
-  test(`in the 3D view the arch of a loop is its way out and the dashed curve on the floor its way back, at rest, during Play and through the switch of views; The way back in Settings turns the two round at once, and Reset to defaults turns them again; the choice is kept in the browser, not in the drawing (the ${name} UI)`, async ({ page }) => {
+  test(`in the 3D view the arch of a loop is its way out and the dashed curve on the floor its way back, at rest, during Play and through the switch of views; The way back in Settings turns the two round at once, and Reset this tab to defaults turns them again; the choice is kept in the browser, not in the drawing (the ${name} UI)`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
     await expect.poll(() => homeLoopCount(page)).toBe(5)
@@ -249,10 +250,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await expect.poll(() => homeLoopCount(page)).toBe(5)
     expect(await standsAsArch(end, home)).toBe(sides.wayOut)
 
-    // "Reset to defaults" on "Look": the way out again, and the key is gone.
+    // "Reset this tab to defaults" on "Look": the way out again, and the key is gone.
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
-    await page.locator('.k-dialog.settings').getByRole('button', { name: 'Reset to defaults', exact: true }).click()
+    await page.locator('.k-dialog.settings').getByRole('button', { name: RESET, exact: true }).click()
     await openSettingsHeading(page, '3D view')
     await expect(choices.getByRole('radio', { name: 'The way out' })).toHaveAttribute('aria-checked', 'true')
     await expect.poll(async () => nearer((await loopDrawn(page, id)).solid[0], home, end)).toBe(true)

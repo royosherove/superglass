@@ -260,7 +260,7 @@ describe('the part "Connections" of Settings', () => {
     }
   })
 
-  it('is at its defaults to the dialog\'s foot whatever is chosen, and "Reset to defaults" leaves the three choices', () => {
+  it('is at its defaults to the dialog\'s foot whatever is chosen, and "Reset this tab to defaults" leaves the three choices', () => {
     found('ready', SEVERAL)
     pick(0, 'My agent')
     pick(1, 'Small')

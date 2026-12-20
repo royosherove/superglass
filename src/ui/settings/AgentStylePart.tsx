@@ -165,7 +165,7 @@ function AgentStylePart() {
 
 /**
  * The part's row of the list of Settings' parts (./parts.ts). To the dialog's foot it is always at its defaults:
- * "Reset to defaults" brings back choices, each one press to make again, and never takes a person's text away.
+ * "Reset this tab to defaults" brings back choices, each one press to make again, and never takes a person's text away.
  * The rows stand behind the heading, which says its own words alone: a person's text is in the field and nowhere
  * else, and the tab shows whole without a field of six lines.
  */

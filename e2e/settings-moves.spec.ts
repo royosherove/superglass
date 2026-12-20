@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 
 /**
@@ -208,12 +209,12 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await pointAt(page, ROWS.scroll)
     await shows(page, 'scroll', 'byDevice', 'yes')
 
-    // A row of the three above shows that row again; back on the row of scrolling, "Reset to defaults" by its key shows the usual choice.
+    // A row of the three above shows that row again; back on the row of scrolling, "Reset this tab to defaults" by its key shows the usual choice.
     await pointAt(page, ROWS.pan)
     await shows(page, 'pan', 'drag', 'yes')
     await pointAt(page, ROWS.scroll)
     await shows(page, 'scroll', 'byDevice', 'yes')
-    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    await dialog(page).getByRole('button', { name: RESET }).press('Enter')
     await shows(page, 'scroll', 'zoom', 'yes')
 
     // Tab once round the tab never stops on the picture.
@@ -281,8 +282,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await says('half', 'beside', 'no')
     expect(await keptOfTheCard()).toEqual(['superglass.card', 'superglass.cardAppears'])
 
-    // "Reset to defaults" by its key: the usual time and the corner again, and nothing of the two choices is kept.
-    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    // "Reset this tab to defaults" by its key: the usual time and the corner again, and nothing of the two choices is kept.
+    await dialog(page).getByRole('button', { name: RESET }).press('Enter')
     await says('one', 'corner', 'yes')
     await says('one', 'corner', 'no')
     expect(await keptOfTheCard()).toEqual([])
@@ -377,8 +378,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await rests(page, marker)).toBe(true)
     expect(await painted(page, marker)).toBe(going)
 
-    // "Reset to defaults" by its key: the choices of the beginning, and the browser keeps nothing of the marker.
-    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    // "Reset this tab to defaults" by its key: the choices of the beginning, and the browser keeps nothing of the marker.
+    await dialog(page).getByRole('button', { name: RESET }).press('Enter')
     await says('arriving', 'selecting', 'always', 'yes')
     await says('arriving', 'selecting', 'always', 'no')
     expect(await painted(page, marker)).toBe(still)

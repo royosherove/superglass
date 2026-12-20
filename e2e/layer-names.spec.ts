@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -94,7 +95,7 @@ const kept = (page: Page) => page.evaluate(() => Object.keys(localStorage).sort(
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('with the sheets hidden the names of the layers stay where they stood and take their presses; the switch in Settings takes them away and Reset to defaults brings them back; the choice is kept in the browser, not in the drawing', async ({ page }) => {
+    test('with the sheets hidden the names of the layers stay where they stood and take their presses; the switch in Settings takes them away and Reset this tab to defaults brings them back; the choice is kept in the browser, not in the drawing', async ({ page }) => {
       await openApp(page, query)
       const shown = await namesAtRest(page)
       expect(shown.map((one) => [one.name, one.group])).toEqual(NAMES.map((layer) => [layer, 'layer-sheet']))
@@ -138,8 +139,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const added = (await kept(page)).filter((key) => !before.kept.includes(key))
       expect(added).toHaveLength(1)
 
-      // "Reset to defaults" brings the names back and keeps nothing of the choice: its key is gone.
-      await page.locator('.k-dialog.settings').getByRole('button', { name: 'Reset to defaults', exact: true }).click()
+      // "Reset this tab to defaults" brings the names back and keeps nothing of the choice: its key is gone.
+      await page.locator('.k-dialog.settings').getByRole('button', { name: RESET, exact: true }).click()
       await expect(turn).toBeChecked()
       expect((await namesAtRest(page)).map((one) => one.group)).toEqual(['layer-name', 'layer-name', 'layer-name'])
       expect(await kept(page)).not.toContain(added[0])

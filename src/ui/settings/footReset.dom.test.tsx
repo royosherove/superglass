@@ -13,12 +13,12 @@ import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { SettingsDialog } from './SettingsDialog'
 import { USUAL } from './textSizeChoice'
 import { chooseTextSize, resetTextSize, textSizeInUse } from './textSizeChoices'
-import { DEFAULTS_ARE_BACK, DONE, RESET } from './words'
+import { BACK_EXCEPT_DRAWING, DEFAULTS_ARE_BACK, DONE, RESET } from './words'
 import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, resetZoneWalls, zoneWalls } from './zoneWallChoices'
 
 /**
- * The foot of Settings on each of its tabs: "Reset to defaults" brings back the parts of the tab that shows and
+ * The foot of Settings on each of its tabs: "Reset this tab to defaults" brings back the parts of the tab that shows and
  * no other, is greyed while that tab is at its defaults, and is not drawn on a tab that has nothing to bring back.
  */
 
@@ -45,6 +45,8 @@ beforeEach(() => {
     resetGestures()
     resetZoneWalls()
     resetTextSize()
+    // A drawing that keeps the usual choices: what a row before left in the drawing does not turn the foot's sentence.
+    useDoc.getState().setDocument(createDocument('A drawing'))
   })
   page = placeInPage()
   act(() => useUI.getState().openDialog('settings'))
@@ -124,11 +126,37 @@ describe('the reset in the foot of Settings', () => {
     expect(foot()).toEqual(['', RESET, DONE])
   })
 
+  it('says "Back, except this drawing." on "Look" after a press while a choice that is saved with the drawing is not the usual one, and "The defaults are back." once Undo has made it usual; on "General" the drawing does not turn the sentence', () => {
+    act(() => {
+      useDoc.getState().setDocument(createDocument('Kept in the file'))
+      useDoc.getState().setShapeTextSize(20)
+      chooseZoneWalls('size', 'small')
+      chooseTextSize('130')
+    })
+    show('Look')
+    press(reset())
+    expect(foot()).toEqual(['Back, except this drawing.', RESET, DONE])
+    expect(BACK_EXCEPT_DRAWING).toBe('Back, except this drawing.')
+    act(() => useDoc.getState().undo())
+    expect(foot()).toEqual([DEFAULTS_ARE_BACK, RESET, DONE])
+    act(() => useDoc.getState().redo())
+    show('General')
+    press(reset())
+    expect(foot()).toEqual([DEFAULTS_ARE_BACK, RESET, DONE])
+  })
+
   it('is not in the foot on "Agent" and on "Packs", whatever the other tabs hold: "Done" stands alone', () => {
     act(() => chooseGesture('pan', 'modDrag'))
     for (const tab of ['Agent', 'Packs']) {
       show(tab)
       expect(foot(), tab).toEqual([DONE])
+    }
+  })
+
+  it('reads "Reset this tab to defaults" on "General" and on "Look": the words say that the reset reaches the tab that shows', () => {
+    for (const tab of ['General', 'Look']) {
+      show(tab)
+      expect(foot(), tab).toEqual(['', 'Reset this tab to defaults', DONE])
     }
   })
 })

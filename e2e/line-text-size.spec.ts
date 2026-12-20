@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
+import { BACK_EXCEPT_DRAWING, RESET } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 import { openOptionsOfPressed } from './optionsOfPressed.ts'
@@ -150,7 +151,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect.poll(sizes).toEqual(both)
     })
 
-    test('a line that is copied and pasted keeps its text size, and Reset to defaults on Look leaves the text size of the drawing alone', async ({ page }) => {
+    test('a line that is copied and pasted keeps its text size, and Reset this tab to defaults on Look leaves the text size of the drawing alone', async ({ page }) => {
       // The app is loaded twice: the example, and the page that keeps its drawing.
       test.slow()
       await openApp(page, EXAMPLE)
@@ -196,7 +197,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect.poll(async () => (await settings(page)).connectorFontSize).toBe(OF_DRAWING)
 
       // Another choice of "Look" is turned, and the reset pressed: that choice is back and the drawing is as it was.
-      const reset = page.locator('.k-dialog__foot').getByRole('button', { name: 'Reset to defaults' })
+      const reset = page.locator('.k-dialog__foot').getByRole('button', { name: RESET })
       const wallsKept = () => page.evaluate(() => window.localStorage.getItem('superglass.zoneWalls'))
       await page.locator('.k-dialog.settings [data-settings-part="zoneWalls"]').getByRole('switch').focus()
       await page.keyboard.press('Space')
@@ -204,7 +205,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(reset).not.toHaveAttribute('aria-disabled', 'true')
       const stepsAtReset = await undoSteps(page)
       await reset.click()
-      await expect(page.locator('.settings__defaults')).toHaveText('The defaults are back.')
+      await expect(page.locator('.settings__defaults')).toHaveText(BACK_EXCEPT_DRAWING)
       expect([await wallsKept(), (await settings(page)).connectorFontSize, await undoSteps(page)]).toEqual([null, OF_DRAWING, stepsAtReset])
       await page.keyboard.press('Escape')
       await expect(page.locator('.k-dialog.settings')).toBeHidden()

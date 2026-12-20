@@ -10,6 +10,7 @@ import { cardStay, chooseCardStay, resetCardStay } from './cardStayChoices'
 import { CARD_APPEARS_ROW, CARD_STAY_ROW, CARD_STAY_SAYS, CARD_STAY_TITLE } from './CardStayPart'
 import { OPEN_CARD_STAY, settingsCommands } from './commands'
 import { SettingsDialog } from './SettingsDialog'
+import { RESET } from './words'
 
 /**
  * The part "Card of a shape" as Settings draws it: its heading opens and closes its two rows, the rows in plain
@@ -85,12 +86,12 @@ describe('the part "Card of a shape" of Settings', () => {
   it('with the rows closed, the dialog’s reset is there for choices that are not the usual ones, brings both back and says so', () => {
     act(() => chooseCardStay('five'))
     act(() => chooseCardAppears('beside'))
-    expect([line().getAttribute('aria-expanded'), button('Reset to defaults').getAttribute('aria-disabled')]).toEqual(['false', null])
+    expect([line().getAttribute('aria-expanded'), button(RESET).getAttribute('aria-disabled')]).toEqual(['false', null])
 
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect([cardStay(), cardAppears()]).toEqual(['one', 'corner'])
     expect(document.querySelector('.settings__defaults')?.textContent).toBe('The defaults are back.')
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
   })
 
   it('the command "Card of a shape…" opens Settings on "General" with the two rows open and the keyboard on the heading’s line', () => {
@@ -133,7 +134,7 @@ describe('the part "Card of a shape" of Settings', () => {
     expect([...part().querySelectorAll('button:not(.k-select)')]).toEqual([line()])
     act(() => chooseCardStay('five'))
     expect(chosen()).toBe('5 seconds')
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(cardStay()).toBe('one')
     expect(chosen()).toBe('1 second (usual)')
     expect(localStorage.getItem(KEY)).toBeNull()
@@ -158,11 +159,11 @@ describe('the part "Card of a shape" of Settings', () => {
   })
 
   it('the dialog’s reset is there for a card beside the shape alone, and brings the corner back', () => {
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
     act(() => chooseCardAppears('beside'))
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
+    expect(button(RESET).getAttribute('aria-disabled')).toBeNull()
 
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(cardAppears()).toBe('corner')
     expect(appearsChosen()).toBe('In the nearest corner')
     expect(localStorage.getItem(APPEARS_KEY)).toBeNull()

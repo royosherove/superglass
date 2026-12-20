@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { RESET } from '../src/ui/settings/words.ts'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /*
@@ -148,7 +149,7 @@ for (const app of INTERFACES) {
         expect(await stageBox(page), step).toEqual(stage)
         expect(await insideWindow(page.locator('.k-dialog')), step).toBe(true)
         expect(await chosenInsideItsBox(page), step).toBe(true)
-        for (const button of ['Reset to defaults', 'Done']) {
+        for (const button of [RESET, 'Done']) {
           const foot = page.locator('.k-dialog__foot').getByRole('button', { name: button })
           expect(await insideWindow(foot), `${button} at ${step}`).toBe(true)
           expect(await canBePressed(foot), `${button} at ${step}`).toBe(true)
@@ -165,7 +166,7 @@ for (const app of INTERFACES) {
       // size was laid: a browser that writes the attribute of a style late must still leave none behind.)
       await page.keyboard.press('End')
       await pageAtRest(page)
-      await page.locator('.k-dialog__foot').getByRole('button', { name: 'Reset to defaults' }).click()
+      await page.locator('.k-dialog__foot').getByRole('button', { name: RESET }).click()
       await expect(page.locator('.settings__defaults')).toHaveText('The defaults are back.')
       expect(await left(page)).toEqual(BARE)
       await page.locator('.k-dialog__foot').getByRole('button', { name: 'Done' }).click()

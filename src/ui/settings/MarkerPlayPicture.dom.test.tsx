@@ -169,7 +169,7 @@ describe('the picture of the marker, behind the heading "Marker on what is selec
     expect([says()[3], browser.lastPainting()]).toEqual(['no', usual])
   })
 
-  it('plays once for "Reset to defaults", which brings every choice back', () => {
+  it('plays once for "Reset this tab to defaults", which brings every choice back', () => {
     showRows()
     act(() => chooseMarker('pulses', 'showing'))
     act(() => chooseMarker('appears', 'going'))

@@ -13,6 +13,7 @@ import { chooseCardStay, resetCardStay } from './cardStayChoices'
 import { CARD_APPEARS_ROW, CARD_STAY_ROW, CARD_STAY_TITLE } from './CardStayPart'
 import { OPEN_CARD_STAY, settingsCommands } from './commands'
 import { SettingsDialog } from './SettingsDialog'
+import { RESET } from './words'
 
 /**
  * The small picture behind the heading "Card of a shape": what it says of the two choices, when it plays and when
@@ -233,7 +234,7 @@ describe('the picture of the card of a shape, behind the heading "Card of a shap
     expect([says(), framesAsked()]).toEqual([[stay, 'corner', 'no'], 0])
   })
 
-  it('plays once when the place changes and once for "Reset to defaults", which brings both back', () => {
+  it('plays once when the place changes and once for "Reset this tab to defaults", which brings both back', () => {
     showRows()
     press(choice(CARD_APPEARS_ROW))
     press([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === 'Beside the shape')!)
@@ -249,7 +250,7 @@ describe('the picture of the card of a shape, behind the heading "Card of a shap
     // The still moment does not say the time: it is the same for every time.
     expect(lastPainting()).toEqual(beside)
 
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(says()).toEqual(['one', 'corner', 'yes'])
     framesPass(framesOf('one').play + framesOf('one').toStill + 2)
     expect(lastPainting()).not.toEqual(beside)

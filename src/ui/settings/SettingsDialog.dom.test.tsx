@@ -15,7 +15,7 @@ import { tabbables } from '../kit/focus'
 import { forgetAskedPart, openSettingsAt } from './openAt'
 import { POINTER_PART, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
-import { SAVED_WITH_THE_DRAWING } from './words'
+import { RESET, SAVED_WITH_THE_DRAWING } from './words'
 
 /**
  * The dialog "Settings" as the app draws it: its one part with three rows, what each row offers, that a choice
@@ -181,10 +181,10 @@ describe('the tab "Look"', () => {
     expect(endOf('Look')?.textContent).toBe('A drawing’s canvas, grid and icon set are in Properties, with nothing selected.')
   })
 
-  it('shows five lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, and the six parts behind them are in the page and hidden', () => {
+  it('shows five lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, with the values beside each and the words of its own beside “This drawing”, and the six parts behind them are in the page and hidden', () => {
     showLook()
     expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'This drawing'])
-    expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 2], ['BUTTON', 'H3', 'false', 2]])
+    expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 2], ['BUTTON', 'H3', 'false', 3]])
     expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual([['layerNames', 'sheetFit', 'loopArch'], ['drawingLook', 'shapeTextSize', 'lineTextSize']])
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([true, true])
   })
@@ -220,15 +220,15 @@ describe('the tab "Look"', () => {
     expect(document.activeElement).toBe(heading('This drawing'))
   })
 
-  it('"Reset to defaults" brings back a choice that stands behind a closed heading: the reset is not greyed, a press brings the choice back and says so', () => {
+  it('"Reset this tab to defaults" brings back a choice that stands behind a closed heading: the reset is not greyed, a press brings the choice back and says so', () => {
     act(() => chooseLoopArch('wayBack'))
     showLook()
     expect(behind('3D view').hidden).toBe(true)
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
-    press(button('Reset to defaults'))
+    expect(button(RESET).getAttribute('aria-disabled')).toBeNull()
+    press(button(RESET))
     expect(loopArchAtDefault()).toBe(true)
     expect(beside()).toBe('The defaults are back.')
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
     expect(behind('3D view').hidden).toBe(true)
   })
 
@@ -349,34 +349,34 @@ describe('what never changes', () => {
 
 describe('the foot', () => {
   it('while nothing differs the reset is greyed and keeps the keyboard, and the line beside it is empty', () => {
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
-    expect(button('Reset to defaults').disabled).toBe(false)
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).disabled).toBe(false)
     expect(beside()).toBe('')
   })
 
   it('after a pick the reset brings the three back, removes what this browser kept, and says so', () => {
     pick(2, 'Left-drag on empty space (now: Pan the view)')
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
+    expect(button(RESET).getAttribute('aria-disabled')).toBeNull()
     expect(beside()).toBe('')
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(rows()).toEqual(['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space'])
     expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
     expect(localStorage.getItem('superglass.pointer')).toBeNull()
     expect(beside()).toBe('The defaults are back.')
     expect(line()).toBe('')
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
   })
 
   it('says "The defaults are back." for the reset that was just pressed alone: after defaults picked by hand the line is empty, and nothing is kept', () => {
     pick(2, 'Left-drag on empty space (now: Pan the view)')
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(beside()).toBe('The defaults are back.')
     pick(2, 'Left-drag on empty space (now: Pan the view)')
     expect(beside()).toBe('')
     pick(2, 'Ctrl + left-drag on empty space (now: Pan the view)')
     expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
     expect(beside()).toBe('')
-    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button(RESET).getAttribute('aria-disabled')).toBe('true')
     expect(localStorage.getItem('superglass.pointer')).toBeNull()
   })
 
