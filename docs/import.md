@@ -49,13 +49,21 @@ Each state becomes a rounded box, a state that holds other states a zone, a choi
 small dot, the end a small dot with a ring, and each transition a connector with its words. Notes are left
 out, and the message after opening says how many.
 
+Mermaid entity relationship and class diagrams open too: a file that begins with `erDiagram` or
+`classDiagram` or `classDiagram-v2`. Each entity or class becomes one box, with its attributes, fields and
+methods as lines under its name, and each relationship a connector with its words. A line stays as it is
+written, so a type such as `List<String>` keeps its angle brackets. A box keeps its first lines, and the
+message after opening says how many boxes were cut short. The numbers at the ends of a class relation
+(`"*"`, `"many"`) are not drawn, and the message says how many relations had them. A `subgraph` of an entity
+diagram is not drawn as a group: its entities are boxes like the others.
+
 A Mermaid Sankey opens too: a file that begins with `sankey` or `sankey-beta`. Each name becomes a bar and
 each row a band with its amount. A row that cannot be read is left out, and the message after opening says
 how many.
 
-Other kinds of Mermaid diagram do not open. Class, entity relationship, C4, architecture and block diagrams
-and mind maps do not open yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not open. If
-you drop such a file on the drawing, it is kept as a file.
+Other kinds of Mermaid diagram do not open. C4, architecture and block diagrams and mind maps do not open
+yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not open. If you drop such a file on the
+drawing, it is kept as a file.
 
 ### DOT
 

@@ -4,13 +4,14 @@ import { leaveOut, leftOutOf } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import { soFar, teller } from '../progress'
 import type { Importer } from '../result'
+import { BOXES_SAY } from './boxLines'
 import { OTHER_KINDS } from './kinds'
 import { drawnOf } from './read'
 import { SANKEY_SAYS, sankeyOfFile } from './sankey'
 import { STATES_SAY } from './states'
 
 /**
- * The reader of Mermaid files: a flowchart and a state diagram become a diagram that is laid out here, in the app's own colours, and
+ * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram and a class diagram become a diagram that is laid out here, in the app's own colours, and
  * a Sankey becomes a Sankey. It reads the bytes that it is handed and nothing else: it opens no file, asks no
  * address and runs nothing.
  */
@@ -40,11 +41,13 @@ export const importer: Importer = {
     notes: { one: '1 note', several: (n) => `${n} notes` },
     statesMerged: { one: '1 state that holds states, merged into the one around it', several: (n) => `${n} states that hold states, merged into the one around them` },
     inside: { one: '1 diagram inside the diagram, now a plain box', several: (n) => `${n} diagrams inside the diagram, now plain boxes` },
+    ...BOXES_SAY.leftOut,
     ...SANKEY_SAYS.leftOut,
   },
   refusals: {
     ...Object.fromEntries(OTHER_KINDS.map(({ key, phrase, yet }) => [key, { why: `is ${phrase}, which ${NAME.display} does not open${yet ? ' yet' : ''}` }])),
     ...SANKEY_SAYS.refusals,
     ...STATES_SAY.refusals,
+    ...BOXES_SAY.refusals,
   },
 }

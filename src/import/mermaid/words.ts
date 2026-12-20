@@ -115,8 +115,24 @@ function decoded(words: string): string {
  * a Markdown string go. An entity code is read last, so the sign that it names is a letter of the label.
  */
 export function labelOfWords(written: string, said: Tally): string {
-  const markdown = written.length > 1 && written.startsWith(TICK) && written.endsWith(TICK)
-  const words = withoutIcons(markdown ? withoutMarks(withoutLinks(written.slice(1, -1), said)) : written, said)
+  const words = withoutMarkdown(written, said)
   countTags(words, said)
-  return labelOf(decoded(wordsOfHtml(words.split(LINE_BREAK_WRITTEN).join('\n'))), false)
+  return labelOf(decoded(wordsOfHtml(onLines(words))), false)
 }
+
+/**
+ * The words of a line of a box, where a type is written between angle signs: text as a label is, but no tag is
+ * read in it. Every angle sign is a letter of the line, so nothing of it is taken off or counted as a picture.
+ */
+export function lineOfWords(written: string, said: Tally): string {
+  return labelOf(decoded(onLines(withoutMarkdown(written, said))), false)
+}
+
+/** The words without the icons that they name and, of a Markdown string, without its ticks, its links and its marks. */
+function withoutMarkdown(written: string, said: Tally): string {
+  const markdown = written.length > 1 && written.startsWith(TICK) && written.endsWith(TICK)
+  return withoutIcons(markdown ? withoutMarks(withoutLinks(written.slice(1, -1), said)) : written, said)
+}
+
+/** The words with each written line break as the end of a line. */
+const onLines = (words: string): string => words.split(LINE_BREAK_WRITTEN).join('\n')

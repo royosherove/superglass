@@ -143,15 +143,13 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 3)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 5)
   })
 
   it('says each refusal of its own word for word', () => {
     const said = Object.fromEntries(Object.entries(importer.refusals ?? {}).map(([key, { why, advice }]) => [key, advice === undefined ? why : `${why}: ${advice}`]))
     const name = NAME.display
     expect(said).toEqual({
-      entity: `is a Mermaid entity relationship diagram, which ${name} does not open yet`,
-      class: `is a Mermaid class diagram, which ${name} does not open yet`,
       c4: `is a Mermaid C4 diagram, which ${name} does not open yet`,
       architecture: `is a Mermaid architecture diagram, which ${name} does not open yet`,
       mindmap: `is a Mermaid mind map, which ${name} does not open yet`,
@@ -163,6 +161,8 @@ describe('a file that the Mermaid reader does not open', () => {
       sankeyCharacters: 'is too long for a Sankey (100,000 characters at the most)',
       sankeyRows: 'is too long for a Sankey (2,000 rows at the most)',
       stateNoStatement: 'is a Mermaid state diagram that holds no transition between two states and no state with a description',
+      entityNoStatement: 'is a Mermaid entity relationship diagram that holds no relationship between two entities and no entity with its attributes',
+      classNoStatement: 'is a Mermaid class diagram that holds no class, no relation between two classes and no member of a class',
     })
   })
 
@@ -183,6 +183,8 @@ describe('a file that the Mermaid reader does not open', () => {
       notes: ['1 note', '3 notes'],
       statesMerged: ['1 state that holds states, merged into the one around it', '3 states that hold states, merged into the one around them'],
       inside: ['1 diagram inside the diagram, now a plain box', '3 diagrams inside the diagram, now plain boxes'],
+      boxLines: ['the lines of 1 box, cut short', 'the lines of 3 boxes, cut short'],
+      endFigures: ['the numbers at the ends of 1 relation', 'the numbers at the ends of 3 relations'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
     })
   })

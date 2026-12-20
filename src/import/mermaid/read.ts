@@ -1,3 +1,5 @@
+import { walkClasses } from './classes'
+import { walkEntities } from './entities'
 import { headerOf } from './header'
 import { MERMAID_LIMITS } from './limits'
 import { walkStates } from './states'
@@ -5,7 +7,7 @@ import { walk } from './walk'
 import type { Walked } from './walk'
 
 /**
- * What the bytes of a Mermaid file draw, or the whole text of one that is a Sankey by its header. A file over the
+ * What the bytes of a Mermaid file draw, each kind by its own walk, or the whole text of one that is a Sankey by its header. A file over the
  * bound is refused before a byte of it is read; bytes that are no UTF-8 text are refused.
  */
 export function drawnOf(bytes: Uint8Array): Walked | { sankey: string } {
@@ -18,5 +20,8 @@ export function drawnOf(bytes: Uint8Array): Walked | { sankey: string } {
   }
   const header = headerOf(text, true)
   if (header?.kind === 'sankey') return { sankey: text }
-  return header?.kind === 'state' ? walkStates(text, header.body) : walk(text, header)
+  if (header?.kind === 'state') return walkStates(text, header.body)
+  if (header?.kind === 'entity') return walkEntities(text, header.body)
+  if (header?.kind === 'class') return walkClasses(text, header.body)
+  return walk(text, header)
 }

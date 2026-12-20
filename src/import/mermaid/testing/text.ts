@@ -37,3 +37,18 @@ export const transition = (from: string, to: string, words?: string): string => 
 
 /** The lines of a state that holds states: under its id, or under words in quotes before the id. */
 export const holding = (id: string, statements: readonly string[], words?: string): string[] => [`state ${words === undefined ? id : `"${words}" as ${id}`} {`, ...statements, '}']
+
+/** An entity relationship diagram of these statements, a line each, under its header. */
+export const entityDiagram = (statements: readonly string[], header = 'erDiagram'): string => `${[header, ...statements].join('\n')}\n`
+
+/** The lines of a box with its lines between braces: an entity with its attributes. */
+export const braced = (name: string, lines: readonly string[]): string[] => [`${name} {`, ...lines, '}']
+
+/** A relationship of two entities, with words or none: the signs of how many about its line. */
+export const relationship = (from: string, to: string, words?: string, signs = '||--o{'): string => `${from} ${signs} ${to}${words === undefined ? '' : ` : ${words}`}`
+
+/** A class diagram of these statements, a line each, under its header. */
+export const classDiagram = (statements: readonly string[], header = 'classDiagram'): string => `${[header, ...statements].join('\n')}\n`
+
+/** A relation of two classes, with words or none: its line with the signs of its ends. */
+export const relation = (from: string, to: string, signs = '-->', words?: string): string => `${from} ${signs} ${to}${words === undefined ? '' : ` : ${words}`}`

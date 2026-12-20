@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Mermaid entity relationship and class diagrams open as a new diagram: a `.mmd` or `.mermaid` file that
+  begins with `erDiagram`, `classDiagram` or `classDiagram-v2`. Each entity or class is one box with its rows
+  as lines under its name, written as they are in the file (a type such as `List<String>` keeps its angle
+  brackets), and each relationship is a connector with its words. An entity relationship may say how many in
+  words (`only one to zero or more`), and a class name may stand between backticks. Choose it in File, Open
+  diagram, drop it on the drawing, or hand it to `superglass new --from` or to an agent. Such a block in a
+  Markdown file opens by Open diagram or a drop.
 - A Mermaid state diagram opens as a new diagram: a `.mmd` or `.mermaid` file that begins with
   `stateDiagram` or `stateDiagram-v2` and holds a transition, a state with a description or a state written
   with `state`. Each state is a rounded box, a state that holds other states is a zone, the start is a dot,

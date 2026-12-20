@@ -4,18 +4,16 @@ import { leaveOut } from '../leftOut'
 import type { Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Importer, Refused } from '../result'
-import { DIRECTIONS } from './header'
 import { MERMAID_LIMITS } from './limits'
 import { blanks, isBlank, lineEndFrom, pastBlanks, pastSpace, quoted, seek } from './signs'
 import type { Place } from './signs'
-import { eachStatement, firstWord, pastUndrawn, RUNS } from './walk'
+import { eachStatement, firstWord, pastClass, pastUndrawn, runAsked, RUNS, tooMany } from './walk'
 import type { Walked } from './walk'
 import { labelOfWords } from './words'
 
-/** The sign of the start and of the end, the arrow of a transition, and what begins a class after an id. */
+/** The sign of the start and of the end, and the arrow of a transition. */
 const SIGN = '[*]'
 const ARROW = '-->'
-const CLASS = ':::'
 /** What stands before the words of a state and of a transition. */
 const WORDS = ':'
 /** The word between the words of a state in quotes and its id. */
@@ -144,11 +142,7 @@ export function walkStates(text: string, body: number): Walked {
     if (length === 0 || length > MERMAID_LIMITS.id) return ''
     const id = text.slice(place.at, place.at + length)
     place.at += length
-    if (text.startsWith(CLASS, place.at)) {
-      place.at += CLASS.length
-      place.at += idLength()
-      classes++
-    }
+    if (pastClass(place, idLength)) classes++
     return id
   }
 
@@ -254,9 +248,8 @@ export function walkStates(text: string, body: number): Walked {
 
   /** `direction` at the top of the diagram: the way the drawing runs. Inside a state it is a hint for the layout, as the table of such statements counts it. */
   function direction(): boolean {
-    blanks(place)
-    const asked = DIRECTIONS.find((one) => text.startsWith(one, place.at) && pastBlanks(text, place.at + one.length) === place.stop)
-    if (asked) run = RUNS[asked]
+    const asked = runAsked(place)
+    if (asked) run = asked
     return asked !== undefined
   }
 
@@ -299,7 +292,8 @@ export function walkStates(text: string, body: number): Walked {
     return { shape: shapes.push({ kind, label: bare ? '' : (words ?? id), ...(zone !== undefined && { zone }), ...(sign && { sign }) }) - 1 }
   })
   const all = shapes.length + zones.length
-  if (all > most || counted > most) return { refused: { kind: 'tooMany', shapes: all, connectors: counted, most } }
+  const past = tooMany(all, counted)
+  if (past) return past
   if (all === 0 || !told) return { refused: NO_STATEMENT }
   const connectors: Array<Drawn['connectors'][number]> = []
   for (const { from, to, label } of transitions) {

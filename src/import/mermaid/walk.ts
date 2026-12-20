@@ -3,7 +3,7 @@ import { leaveOut } from '../leftOut'
 import type { Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Refused } from '../result'
-import { headerOf } from './header'
+import { DIRECTIONS, headerOf } from './header'
 import type { Direction } from './header'
 import { linkAt } from './links'
 import type { Link } from './links'
@@ -39,6 +39,9 @@ const NOT_DRAWN: ReadonlyMap<string, string | null> = new Map([
 ])
 /** The statements that describe the chart in words: read past to the end of their line, or to the brace that closes theirs. */
 const DESCRIBES: ReadonlySet<string> = new Set(['accTitle', 'accDescr'])
+
+/** What begins a class after an id. */
+const CLASS = ':::'
 
 const isLetter = (sign: string | undefined): boolean => sign !== undefined && ((sign >= 'a' && sign <= 'z') || (sign >= 'A' && sign <= 'Z'))
 
@@ -83,6 +86,27 @@ export function pastUndrawn(place: Place, word: string, tally: Tally): boolean {
   return true
 }
 
+/** Reads past a class after an id, whose signs `idLength` counts at the place; whether one stood there. */
+export function pastClass(place: Place, idLength: () => number): boolean {
+  if (!place.text.startsWith(CLASS, place.at)) return false
+  place.at += CLASS.length
+  place.at += idLength()
+  return true
+}
+
+/** The way that `direction` asks the drawing to run, where one direction and nothing else follows the word at the place; else undefined. */
+export function runAsked(place: Place): (typeof RUNS)[Direction] | undefined {
+  blanks(place)
+  const asked = DIRECTIONS.find((one) => place.text.startsWith(one, place.at) && pastBlanks(place.text, place.at + one.length) === place.stop)
+  return asked && RUNS[asked]
+}
+
+/** Why a drawing is not opened that has more shapes and zones together, or more connectors, than a diagram keeps; undefined within the bounds. */
+export function tooMany(all: number, counted: number): { refused: Refused } | undefined {
+  const most = IMPORT_LIMITS.laidOfEach
+  return all > most || counted > most ? { refused: { kind: 'tooMany', shapes: all, connectors: counted, most } } : undefined
+}
+
 /**
  * Walks a text a statement at a time from the place: blanks, line ends, comments and a directive are stepped over
  * unread, and a statement that `read` does not read is counted. `ended`: where the statement that begins at a
@@ -117,8 +141,8 @@ export function eachStatement(place: Place, tally: Tally, ended: (text: string, 
  * fetch, to follow or to run is kept or done.
  */
 export function walk(text: string, header = headerOf(text, true)): Walked {
-  if (!header || header.kind === 'sankey' || header.kind === 'state') return { refused: { kind: 'notThis' } }
-  if (header.kind === 'other') return { refused: { kind: 'own', key: header.key } }
+  if (header?.kind === 'other') return { refused: { kind: 'own', key: header.key } }
+  if (header?.kind !== 'flowchart') return { refused: { kind: 'notThis' } }
 
   const most = IMPORT_LIMITS.laidOfEach
   const tally: Tally = new Map()
@@ -257,7 +281,8 @@ export function walk(text: string, header = headerOf(text, true)): Walked {
   const run = RUNS[header.direction]
   if (run.turned) leaveOut(tally, 'layoutHints')
   const all = shapes.length + zones.length
-  if (all > most || counted > most) return { refused: { kind: 'tooMany', shapes: all, connectors: counted, most } }
+  const past = tooMany(all, counted)
+  if (past) return past
   if (all === 0) return { refused: { kind: 'nothingDrawn' } }
   return { drawn: { shapes, zones, connectors, direction: run.direction }, tally }
 }
