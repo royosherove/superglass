@@ -64,7 +64,7 @@ async function lettersOf(fixture: string, name: string): Promise<string> {
 }
 
 /** What the reader made of the flowchart before it read a soft sign. */
-const FLOWCHART_AS_IT_WAS = '3495 227eca28441fe576'
+const FLOWCHART_AS_IT_WAS = '3480 560bce26797215f8'
 
 const scaled = (orange: string): string =>
   drawn(sized('g', 'Auto Scaling group', scalingGroup(orange), 0, 0, 300, 200), sized('e1', 'Web 1', SERVER, 20, 60, 48, 48, 'g'), sized('dc', 'Corporate data center', ENTITY, 400, 0, 160, 80), sized('p', 'Partners', PROCESS, 400, 200, 80, 80))
@@ -82,10 +82,10 @@ const NO_THREAT_MODELS: { what: string; fixture: string; asItWas: string }[] = [
       sized('p', 'Partners', PROCESS, 400, 300, 80, 80),
       arrow('x', 'p', 'e1'),
     ),
-    asItWas: '2718 5f465b94288eae01',
+    asItWas: '2703 0206d6fe30d2f6ed',
   },
-  { what: 'a scaling group in the older orange around a server, beside a box and a circle', fixture: scaled('#D86613'), asItWas: '1967 5ac9fdcb94f03dc7' },
-  { what: 'a scaling group in the newer orange around a server, beside a box and a circle', fixture: scaled('#ED7100'), asItWas: '1942 4eabe3c1ab8bfd09' },
+  { what: 'a scaling group in the older orange around a server, beside a box and a circle', fixture: scaled('#D86613'), asItWas: '1952 bc58082a930a50e7' },
+  { what: 'a scaling group in the newer orange around a server, beside a box and a circle', fixture: scaled('#ED7100'), asItWas: '1927 3236df162528e693' },
   {
     what: 'a red dashed box that marks a place on a drawing of an architecture: two boxes, a cylinder and a circle',
     fixture: drawn(
@@ -97,7 +97,7 @@ const NO_THREAT_MODELS: { what: string; fixture: string; asItWas: string }[] = [
       arrow('x', 'u', 'w'),
       arrow('y', 'w', 'a'),
     ),
-    asItWas: '2587 b511fac75bd85867',
+    asItWas: '2572 024000b97f2bf859',
   },
   {
     what: 'a drawing of icons and groups alone: a network, a zone, a security group around two servers, and users',
@@ -110,12 +110,12 @@ const NO_THREAT_MODELS: { what: string; fixture: string; asItWas: string }[] = [
       sized('u', 'Users', USERS, 0, 100, 48, 48),
       arrow('x', 'u', 'e1'),
     ),
-    asItWas: '2835 e412e66cdab20f30',
+    asItWas: '2820 58211304ca3aa7f6',
   },
   {
     what: 'a red dashed frame on a layer that the file hides, beside a circle and a box',
     fixture: drawn(cell('id="hidden" value="Notes" parent="0" visible="0"'), sized('a', 'Start', PROCESS, 0, 0, 80, 80), sized('b', 'Step', ENTITY, 0, 120, 120, 60), sized('f', 'Net', FRAME, 600, 0, 290, 140, 'hidden')),
-    asItWas: '1648 8c8dec9c93888814',
+    asItWas: '1633 e0624c8ac93fd7f8',
   },
 ]
 

@@ -48,7 +48,7 @@ const CHECKS = [
 const MEANT: Meant = { ci: ['badEndsHere'], person: ['unreached'], ...Object.fromEntries(CHECKS.map(([key]) => [key, ['unreached'] as const])) }
 
 export function innerLoop(theme?: string): ArchDocument {
-  const d = startDiagram('The inner loop', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('The inner loop', { background: background('blueprint'), shapeTheme: theme })
   d.layer('push', { name: 'Before and after the push', color: layerTint('blue') })
 
   textLine(d, 'push', 'says', 'A check in the session answers within seconds', [0, Z.says], 36)

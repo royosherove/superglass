@@ -500,7 +500,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
       err: '',
     })
     const drawing = await drawingAt(path.join(workspace, 'ticket-line.superglass.json'))
-    expect([drawing.name, Object.keys(drawing.nodes).length, Object.keys(drawing.edges).length, drawing.factory?.picture]).toEqual(['ticket-line', 17, 17, true])
+    expect([drawing.name, Object.keys(drawing.nodes).length, Object.keys(drawing.edges).length, drawing.factory?.picture]).toEqual(['ticket-line', 17, 17, undefined])
     expect(drawing.layers.map((layer) => layer.name).reverse()).toEqual(['Automations', 'Blueprint', 'Workers', 'Factory'])
   })
 
@@ -547,7 +547,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
       stays: { prompts: 10, rubrics: 1, conditions: 5, inputsAndOutputs: 7, descriptions: 6, setupCommands: 1, skills: 1 },
       linesLeft: { inside: 0, missing: 0 },
     })
-    expect(answer.results).toHaveLength(39)
+    expect(answer.results).toHaveLength(38)
   })
 
   it('says the lines that it did not draw, counted, before what stays in the folder', async () => {
@@ -805,7 +805,7 @@ describe('superglass new --from-open-factory <folder>: the drawing keeps the fil
 
   it('says the count under --json, with the results of the operations, and says nothing of it with --dry-run', async () => {
     const answer = JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dir', await emptyFolder()])).out)
-    expect([answer.kept, answer.notKept, answer.results.length, answer.warnings]).toEqual([11, [], 39, []])
+    expect([answer.kept, answer.notKept, answer.results.length, answer.warnings]).toEqual([11, [], 38, []])
     const dry = await said(['new', '--from-open-factory', 'ticket-line', '--dry-run'])
     expect(dry.out).not.toContain('Kept in the drawing')
     expect(JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dry-run'])).out)).not.toHaveProperty('kept')

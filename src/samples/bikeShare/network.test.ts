@@ -83,11 +83,11 @@ const BY_ROUTER = ['Depot router > Internet: Fibre', 'Depot switch > Depot route
 const SPARE = 'Depot router > Office router: Spare'
 
 describe('bike stations on the network', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('Bike stations on the network')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws nineteen shapes on one layer, with no saved view and no diagram inside a shape: four sites, the internet, four modems, two routers, two docks, two switches, two Wi-Fi access points, a firewall and a server', () => {

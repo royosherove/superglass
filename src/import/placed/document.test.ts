@@ -50,7 +50,7 @@ describe('the diagram of a drawing that says its places', () => {
     expect(leftOut).toEqual([])
   })
 
-  it('names the diagram as the file without its ending and marks it as a drawing that does not run as a factory', () => {
+  it('names the diagram as the file without its ending, and nothing in it says how work runs', () => {
     const { doc } = opened(drawing([box('A', 0, 0)]), 'Our plan.v2.file')
     expect([doc.name, notMeantToRun(doc)]).toEqual(['Our plan.v2', true])
   })

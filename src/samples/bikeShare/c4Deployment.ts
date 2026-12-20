@@ -29,7 +29,7 @@ import { ENDS, NODES_INSIDE, openRows } from './insides'
  * a diagram of what this sheet leaves out to stay readable, and a call that reaches the load balancer says that
  * it goes in at the web firewall.
  *
- * The drawing is marked as a picture: it shows where the bike share runs, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows where the bike share runs.
  */
 
 /** West to east (x): the devices, the load balancer, and the gateway, the rentals service and the database in one row. */
@@ -69,7 +69,7 @@ const ROUTES: Readonly<Record<string, LinkSpec>> = {
 }
 
 export function c4Deployment(theme?: string): ArchDocument {
-  const d = startDiagram('Where a bike share runs', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Where a bike share runs', { background: background('blueprint'), shapeTheme: theme })
   d.layer('deployment', SHEET)
 
   d.shape('deployment', 'phone', round('phone', AT.riders_app))

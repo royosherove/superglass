@@ -30,7 +30,7 @@ import { INSIDES, uses } from './insides'
  * south side: one level down the app names each of them on that side of the containers, where the names stand
  * one over the other.
  *
- * The drawing is marked as a picture: it shows how the bike share is built, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows how the bike share is built.
  */
 
 /** The words on a C4 box, as the cast of the bike share writes them: handed on to the drawings that read them from here. */
@@ -87,7 +87,7 @@ function withWhatOpens(one: Explained): Explained {
 }
 
 export function c4Model(theme?: string): ArchDocument {
-  const d = startDiagram('A bike share in three levels', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('A bike share in three levels', { background: background('blueprint'), shapeTheme: theme })
   addContext(d)
   // One level inside the other: each row of the list is a diagram inside, opened by the shapes that the row names.
   const sheets = new Map<string | undefined, ContentBuilder>([[undefined, d]])

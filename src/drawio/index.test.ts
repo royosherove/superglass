@@ -17,7 +17,7 @@ describe('a draw.io file read into a diagram', () => {
     expect(leftOut).toEqual([])
   })
 
-  it('names the diagram as the file without its ending and marks it as a picture that is not meant to run', async () => {
+  it('names the diagram as the file without its ending, and nothing in it says how work runs', async () => {
     const { doc } = await opened(drawn(box('a', 'Alpha', 0, 0)), 'Our plan.v2.drawio')
     expect(doc.name).toBe('Our plan.v2')
     expect(notMeantToRun(doc)).toBe(true)

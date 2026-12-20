@@ -257,6 +257,21 @@ export function sankeysOnPage(doc: ArchDocument, page: SankeyPage, whileWorking?
 }
 
 /**
+ * The bands of every Sankey of a drawing on a page, as `sankeysOnPage` lays them, for a writer that draws no
+ * words beside the bars: nothing of the words is measured.
+ */
+export function sankeyBandsOnPage(doc: ArchDocument, page: SankeyPage, whileWorking?: () => void): Pick<SankeysOnPage, 'bands' | 'farOut'> {
+  const shown = asThePageShows(doc, page)
+  const on: Pick<SankeysOnPage, 'bands' | 'farOut'> = { bands: [], farOut: [] }
+  for (const laid of laidInTurn(shown, whileWorking)) {
+    const { bands, farOut } = bandsOf(shown, laid, page, whileWorking)
+    on.bands.push(...bands)
+    on.farOut.push(...farOut)
+  }
+  return on
+}
+
+/**
  * A flat drawing for a writer that cannot blend two colours along a shape: each band that the stage blends is
  * in the colour halfway along it, and `tell` hears of it by its id.
  */

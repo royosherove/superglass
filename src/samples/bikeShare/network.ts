@@ -19,7 +19,7 @@ import { background, layerTint } from '../palette'
  * A connector comes and goes with the shapes that it joins. One says a phase of its own: the spare link joins
  * two routers that are both there from "Fibre", and comes with "Spare link".
  *
- * The drawing is marked as a picture: it shows how the places are joined, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows how the places are joined.
  */
 
 /** North to south (z): the row of the stations, the row of the internet with the modems of the office and the depot, and the row of their routers. */
@@ -85,7 +85,7 @@ function waysOut(d: ContentBuilder, key: string, name: string, side: -1 | 1, inn
 }
 
 export function stationsOnTheNetwork(theme?: string): ArchDocument {
-  const d = startDiagram('Bike stations on the network', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Bike stations on the network', { background: background('blueprint'), shapeTheme: theme })
 
   d.phases([
     { key: 'radio', name: '4G only', about: 'Every site reaches the internet through a 4G modem.' },

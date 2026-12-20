@@ -169,3 +169,19 @@ describe('a writer that does not ask for bands', () => {
     `)
   })
 })
+
+describe('a writer that asks for the bands alone', () => {
+  it('lays the bands that a writer of bands is handed, no word beside a bar, and a page that the words do not grow', () => {
+    const named = budget()
+    for (const bar of Object.values(named.nodes)) bar.label = 'A long name of a bar that takes room beside it'
+    const alone = buildFlatDiagram(named, { bands: 'alone' })
+    expect(bandsOf(alone)).toEqual(bandsOf(withBands(named)))
+    expect(alone.layers.every((layer) => !('barWords' in layer))).toBe(true)
+    expect(connectorsOf(alone)).toEqual([])
+    expect(alone.layers.flatMap((layer) => layer.shapes).every((shape) => shape.label === null)).toBe(true)
+    expect(wordsOf(withBands(named)).length).toBeGreaterThan(0)
+    expect(alone.bounds.width).toBeLessThan(withBands(named).bounds.width)
+    for (const bar of Object.values(named.nodes)) bar.label = ''
+    expect(alone.bounds).toEqual(buildFlatDiagram(named, { bands: 'alone' }).bounds)
+  })
+})

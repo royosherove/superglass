@@ -5,7 +5,6 @@ import { describeChange } from '../factory/simulate'
 import { DEFAULT_SETTINGS } from '../model/defaults'
 import { connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRole, LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
 import { layerElevation } from '../model/layers'
-import { notMeantToRun } from '../model/notMeantToRun'
 import { applyShapeTheme } from '../model/themes'
 import type { LinkRole } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -511,27 +510,12 @@ describe('the AI factory in the builder', () => {
     expect(line().build().factory).toBeUndefined()
   })
 
-  it('marks a drawing as a picture, not a factory to run: the mark alone where it has no scenario, and beside its scenarios where it has', () => {
-    const marked = (name: string) => {
-      const d = startDiagram(name, { shapeTheme: CLASSIC_THEME, picture: true })
-      d.layer('base', { name: 'Base', color: '#5b8cff' })
-      d.shape('base', 'a', { at: [0, 0], label: 'A' })
-      return d
-    }
-    const drawn = marked('Drawn').build()
-    expect(drawn.factory).toEqual({ scenarios: [], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [], picture: true })
-    expect(notMeantToRun(drawn)).toBe(true)
-    // The mark is of the AI factory part: it is no setting of the document.
-    expect('picture' in drawn.settings).toBe(false)
-
-    const told = marked('Told')
-    told.scenario('one', { name: 'One', about: 'It goes.' })
-    expect(told.build().factory).toMatchObject({ scenarios: [{ id: 's_one' }], picture: true })
-
-    // A drawing that is meant to run says nothing of the mark, as in a file.
+  it('gives a drawing with a scenario an AI factory part of four lists and no key of an older file', () => {
     const runs = line()
     runs.scenario('one', { name: 'One ticket', about: 'A ticket goes through.' })
-    expect('picture' in (runs.build().factory ?? {})).toBe(false)
+    const part = runs.build().factory
+    expect(Object.keys(part ?? {}).sort()).toEqual(['kept', 'kinds', 'office', 'scenarios'])
+    expect(part).toMatchObject({ scenarios: [{ id: 's_one' }], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] })
   })
 
   it('turns a scenario into ids: the scenario, its steps, the shapes and connectors it names', () => {
@@ -892,9 +876,9 @@ describe('phases in the builder', () => {
     expect(() => d.link('a', 'b', { phase: 'scale', until: 'scale' })).toThrow(/connector "a_to_b" is gone from the phase "scale"/)
   })
 
-  it('builds a marked drawing in phases the same twice, and it opens from a file as it was saved, with nothing repaired', () => {
+  it('builds a drawing in phases the same twice, and it opens from a file as it was saved, with nothing repaired', () => {
     const build = () => {
-      const d = phased({ picture: true })
+      const d = phased()
       d.shape('base', 'old', { at: [-200, 0], label: 'Old', until: 'scale' })
       d.shape('base', 'new', { at: [200, 0], label: 'New', phase: 'pilot' })
       d.link('old', 'new', { phase: 'pilot', until: 'scale' })

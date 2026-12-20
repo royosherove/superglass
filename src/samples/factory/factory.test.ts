@@ -15,6 +15,7 @@ import type { ArchDocument, DiagramContent, FactoryRun, Scenario, ScenarioCheck,
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
+import { FACTORY_FOLDER_EXAMPLES } from '../openFactory/ticketLine'
 import { explodingProblems } from '../quality'
 import { onlyFrames } from '../standards'
 import { DAY } from './kit'
@@ -542,10 +543,11 @@ describe('the AI factory examples in the list', () => {
     }
   })
 
-  it('give an example that stores the key of an older file an AI factory part that holds that key alone', () => {
-    const marked = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter((doc) => doc.factory?.picture === true)
-    expect(marked.length).toBeGreaterThan(0)
-    for (const doc of marked) expect(doc.factory, doc.name).toEqual({ ...DEFAULT_FACTORY_DOC, picture: true })
+  it('store the key of an older file in no example but a kept drawing of a factory folder, which holds what its reader writes', () => {
+    const kept: readonly string[] = Object.values(FACTORY_FOLDER_EXAMPLES).map((example) => example.name)
+    const stores = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter((doc) => doc.factory?.picture !== undefined)
+    expect(stores.map((doc) => doc.name).filter((name) => !kept.includes(name))).toEqual([])
+    for (const doc of stores) expect(doc.factory, doc.name).toEqual({ ...DEFAULT_FACTORY_DOC, picture: true })
   })
 })
 

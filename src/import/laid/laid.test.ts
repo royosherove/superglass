@@ -6,6 +6,7 @@ import { footprintBounds, pointInFootprint } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { EXTENT, parseDocument } from '../../model/validate'
+import { carriesOldKey } from '../testing/oldKeyDecidesNothing'
 import { laidOut } from './index'
 import type { Drawn, Sign } from './index'
 import { LAID_LIMITS } from './limits'
@@ -201,11 +202,11 @@ describe('a drawing whose file says no places, laid out', () => {
     expect(new Set(Object.values(doc.nodes).map((node) => node.layerId))).toEqual(new Set([doc.layers[0].id]))
   })
 
-  it('names the diagram as the file without its ending, and marks it as a picture that is not meant to run', () => {
+  it('names the diagram as the file without its ending, and writes no key about running it', () => {
     expect(opened(chain(1), 'plan.mmd').doc.name).toBe('plan')
     expect(opened(chain(1), 'my.plan.v2.puml').doc.name).toBe('my.plan.v2')
     expect(opened(chain(1), 'plan').doc.name).toBe('plan')
-    expect(opened(chain(1), 'plan.mmd').doc.factory?.picture).toBe(true)
+    expect(carriesOldKey(opened(chain(1), 'plan.mmd').doc)).toBe(false)
   })
 
   it('opens a drawing with nothing in it as an empty diagram', () => {

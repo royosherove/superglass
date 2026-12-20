@@ -25,7 +25,7 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * down the lane beside the services to join it. What a warning or a fix points with is dotted, and nothing
  * travels along it.
  *
- * The drawing is marked as a picture: it shows what was found and what answers it, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows what was found and what answers it.
  *
  * "Threats to a rider's app, in layers" is the same drawing on two layers: the bike share below, and on the layer
  * above it the warnings and the fixes, each pointing down at its thing. Nothing stands over anything on the plan,
@@ -97,7 +97,6 @@ function buildThreats(layered: boolean, theme: string | undefined): ArchDocument
   const d = startDiagram(layered ? "Threats to a rider's app, in layers" : "Threats to a rider's app, and the fixes", {
     background: background('blueprint'),
     shapeTheme: theme,
-    picture: true,
   })
 
   d.phases([

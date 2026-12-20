@@ -79,7 +79,7 @@ const ASSETS = stacked('a', 'Assets', YELLOW, 70, 520, [
 const NO_SIGN = drawn(ASSETS, table(ACTORS), sized('p', 'Shop', CIRCLE, 0, 0, 80, 80))
 
 /** What the reader made of that page before it read a legend. */
-const NO_SIGN_AS_IT_WAS = '3417 37d94b25e0e9fab8'
+const NO_SIGN_AS_IT_WAS = '3402 a701881c9185f66a'
 
 /** What the reader makes of a file, to the letter: the length of its answer and sixteen letters that change with any letter of it. */
 async function lettersOf(fixture: string): Promise<string> {
@@ -300,16 +300,16 @@ describe('a legend table of a draw.io page that is a threat model', () => {
 
   /** Ten legends that stand inside the world, each with what the reader makes of its page to the letter. */
   const INSIDE: ReadonlyArray<readonly [legend: string, letters: string]> = [
-    [ASSETS, '3146 3dc09ba19d3473c4'],
-    [table(ACTORS), '3086 95081732995a9b55'],
-    [sized('m', 'TA01', ACTOR, 0, 0, 40, 20) + table(ACTORS), '3469 d14f91eff0c83959'],
-    [ASSETS + table(ACTORS), '5228 f8e881c490df695f'],
-    [tableAt(ACTORS, -5_000, -5_000, 340, 120), '3114 7b168a7486636bee'],
-    [tableAt(ACTORS, 998_830, 998_940, 340, 120), '3128 11c785e659d5c642'],
-    [tableAt(ACTORS, 899_000, 899_000, 100_000, 100_000), '3149 80fd7b21db2d64d1'],
-    [tableAt(ACTORS, 0, 0, 0, 0), '3102 a277cccc799a2715'],
-    [stacked('a', 'Assets', GREEN, 900_000, -900_000, [['A01', 'User Credentials'], [null, 'Card numbers']]), '2886 01dbc478727cef89'],
-    [stacked('a', 'Assets', RED, 999_000, 999_000, [['A01', 'User Credentials']]), '2575 eb8c40571a331ec8'],
+    [ASSETS, '3131 313c94d61707d19c'],
+    [table(ACTORS), '3071 bf7a6c278561c7e1'],
+    [sized('m', 'TA01', ACTOR, 0, 0, 40, 20) + table(ACTORS), '3454 e6c21c97e65969b4'],
+    [ASSETS + table(ACTORS), '5213 eca259e3bdbfbc5e'],
+    [tableAt(ACTORS, -5_000, -5_000, 340, 120), '3099 a0936d5ca7f08138'],
+    [tableAt(ACTORS, 998_830, 998_940, 340, 120), '3113 63a3a914c2ab6fa5'],
+    [tableAt(ACTORS, 899_000, 899_000, 100_000, 100_000), '3134 d90d8aa3d5295396'],
+    [tableAt(ACTORS, 0, 0, 0, 0), '3087 36b9fcaa5c664361'],
+    [stacked('a', 'Assets', GREEN, 900_000, -900_000, [['A01', 'User Credentials'], [null, 'Card numbers']]), '2871 f20ece381143d079'],
+    [stacked('a', 'Assets', RED, 999_000, 999_000, [['A01', 'User Credentials']]), '2560 559d15f400ce2d3b'],
   ]
 
   it('leaves a legend that stands inside the world to the letter what it was: ten of them', async () => {

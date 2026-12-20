@@ -31,7 +31,7 @@ const told = (node: NodeItem) => [node.label, node.kind, node.concept, node.posi
 const NO_SIGN = drawn(user, asset, sized('p', 'Shop', PROCESS, 500, 300, 80, 80))
 
 /** What the reader made of that page before a mark rode a box. */
-const NO_SIGN_AS_IT_WAS = '1529 fe733306bcd1e3b7'
+const NO_SIGN_AS_IT_WAS = '1514 834a40feb8849bc1'
 
 /** What the reader makes of a file, to the letter: the length of its answer and sixteen letters that change with any letter of it. */
 async function lettersOf(fixture: string): Promise<string> {

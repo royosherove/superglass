@@ -21,7 +21,7 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * row, the new ones along a line south of theirs, and every server reaches the database along the middle line.
  * So two connectors run along one line only where they leave or reach the same shape, and each can be followed.
  *
- * The drawing is marked as a picture: it shows what is in use, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows what is in use.
  */
 
 /** From one column to the next: room for the widest picture a theme draws, and for a lane beside it. */
@@ -58,7 +58,7 @@ const newVersion: Pick<ShapeSpec, 'style'> = { style: { fill: fill('green') } }
 const toOrFromNew: LinkSpec = linkSpec(request, { style: { color: lineColor('green') } })
 
 export function releaseInSteps(theme?: string): ArchDocument {
-  const d = startDiagram('A release, rolled out in steps', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('A release, rolled out in steps', { background: background('blueprint'), shapeTheme: theme })
 
   d.phases([
     { key: 'before', name: 'Before', about: 'Four servers of the old version answer every rider.' },

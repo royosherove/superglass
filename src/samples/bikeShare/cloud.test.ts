@@ -51,11 +51,11 @@ const BALANCED = ['Riders', 'West database', 'West load balancer', 'West server 
 const SECOND_REGION = ['East database', 'East load balancer', 'East server 1', 'East server 2', 'Region router']
 
 describe('from one server to two regions', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('From one server to two regions')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws twenty shapes on one layer, with no saved view and no diagram inside a shape: nine zones, the riders, the first server, two load balancers, four servers, two databases and a router', () => {

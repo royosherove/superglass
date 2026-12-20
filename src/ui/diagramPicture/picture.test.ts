@@ -1,7 +1,15 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { buildFlatDiagram } from '../../export/flat/build'
+import { toSvgPath } from '../../export/flat/path'
+import type { FlatBand } from '../../export/flat/types'
+import { sankeyBesideCounted } from '../../export/testing/sankeyCounted'
 import { subDiagramsOf } from '../../model/diagrams'
-import type { ID } from '../../model/types'
+import { withSankey } from '../../model/sankey'
+import { BUDGET, budget, sankeyRecord } from '../../model/testing/sankeys'
+import type { ArchDocument, ID } from '../../model/types'
 import { loadSample } from '../../samples'
+import { holding } from './testing/holding'
 import { useDoc } from '../../store/docStore'
 import { diagramPicture } from './picture'
 
@@ -128,5 +136,156 @@ describe('the small picture of a diagram inside the document', () => {
       expect(svg).not.toContain('<text')
       expect(svg).not.toContain(diagram.name)
     }
+  })
+})
+
+/** The small picture of a drawing that stands as a diagram inside another. */
+const pictureOfInside = (inside: ArchDocument): string => diagramPicture(holding(inside), 'inner') ?? ''
+
+/** The bands that a saved SVG is handed for a drawing. */
+const bandsSaved = (drawing: ArchDocument): FlatBand[] => buildFlatDiagram(drawing, { bands: true, background: 'document' }).layers.flatMap((layer) => layer.bands ?? [])
+
+/** The budget in the style Paper: one colour a band, at full strength, with a fine line inside each long side. */
+const paperBudget = (): ArchDocument => withSankey(budget(), { ...sankeyRecord(), style: 'paper' })
+
+/** The budget with two bars in colours of their own: the band between them turns from the one colour to the other. */
+function twoColourBudget(): ArchDocument {
+  const doc = budget()
+  doc.nodes.Salary.style.fill = '#1d4ed8'
+  doc.nodes.Budget.style.fill = '#b45309'
+  return doc
+}
+
+/** The text between the opening and the closing of each band of a picture. */
+const bandTexts = (svg: string): string[] => [...svg.matchAll(/<g[^>]*data-band="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)].map((found) => found[1])
+
+/** Each band of a picture whole, from the opening of its group to its closing, with its id. */
+const bandsWritten = (svg: string): { id: string; text: string }[] => [...svg.matchAll(/<g[^>]*data-id="([^"]+)"[^>]*data-band="[^"]+"[^>]*>[\s\S]*?<\/g>/g)].map((found) => ({ id: found[1], text: found[0] }))
+
+/** A Sankey of so many bands, each between two bars of its own in two colours: a band wide enough to be drawn as one turns from the one colour to the other. */
+function turningPairs(pairs: number): ArchDocument {
+  const { doc } = sankeyBesideCounted(pairs)
+  for (const bar of Object.values(doc.nodes)) bar.style.fill = bar.id.startsWith('from-') ? '#1d4ed8' : '#b45309'
+  return doc
+}
+
+/** A picture without the id of its layer, which a new drawing makes up anew. */
+const withoutLayerId = (svg: string): string => svg.replace(/ data-layer-id="[^"]*"/g, '')
+
+/** The steps of a written outline: each with its letter and its numbers. */
+const stepsOf = (outline: string): string[] => outline.split(/ (?=[A-Z])/)
+
+/** A text as sixteen letters that change with any letter of it. */
+const said = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16)
+
+/** The letters that close a picture, as a file may bring them in a name. */
+const CLOSES_A_PICTURE = String.fromCodePoint(60, 47, 115, 118, 103, 62)
+
+describe('the small picture of a diagram that holds a Sankey', () => {
+  it('draws each band as the filled outline that a saved SVG draws, with every fourth point of it and its corners, and no connector for it', () => {
+    const svg = pictureOfInside(budget())
+    const saved = bandsSaved(budget())
+    expect(saved).toHaveLength(BUDGET.length)
+    expect(bandTexts(svg)).toHaveLength(BUDGET.length)
+    const written = new Map(bandsWritten(svg).map((band) => [band.id, stepsOf(/ d="([^"]*)"/.exec(band.text)?.[1] ?? '')]))
+    for (const band of saved) {
+      const whole = stepsOf(toSvgPath(band.path))
+      const kept = written.get(band.id) ?? []
+      // Its points are points of the saved outline, in their order: every fourth, and the four corners of its two ends.
+      let from = 0
+      for (const step of kept) expect((from = whole.indexOf(step, from) + 1)).toBeGreaterThan(0)
+      const farEnd = (whole.length - 1) / 2
+      expect(kept).toEqual(expect.arrayContaining([whole[0], whole[farEnd - 1], whole[farEnd], whole[whole.length - 2], 'Z']))
+      expect(kept.length).toBeLessThan(whole.length / 3)
+      expect(svg.split(`data-id="${band.id}"`)).toHaveLength(2)
+    }
+    // The bars are shapes, each with its hairlines.
+    expect(svg.match(/data-kind=/g)).toHaveLength(Object.keys(budget().nodes).length)
+  })
+
+  it('keeps the colours, the blend and the strength of each band', () => {
+    const svg = pictureOfInside(twoColourBudget())
+    const saved = bandsSaved(twoColourBudget())
+    const turning = saved.filter((band) => band.blend)
+    expect(turning.length).toBeGreaterThan(0)
+    expect(svg.match(/<linearGradient/g)).toHaveLength(turning.length)
+    for (const band of saved) for (const colour of band.blend ?? [band.colour.from]) expect(svg).toContain(`"${colour}"`)
+    const strengths = bandTexts(svg).map((text) => Number(/fill-opacity="([^"]+)"/.exec(text)?.[1] ?? 1))
+    expect(strengths).toHaveLength(saved.length)
+    for (const [nth, band] of saved.entries()) expect(strengths[nth]).toBeCloseTo(band.opacity, 2)
+    expect(Math.max(...strengths)).toBeLessThan(1)
+  })
+
+  it('leaves out the fine line inside a band of a style that has one: each band is one outline', () => {
+    expect(bandsSaved(paperBudget()).every((band) => band.edge && band.edge.paths.length > 0)).toBe(true)
+    const texts = bandTexts(pictureOfInside(paperBudget()))
+    expect(texts).toHaveLength(BUDGET.length)
+    for (const text of texts) expect(text.match(/<path/g)).toHaveLength(1)
+  })
+
+  it('holds no word of a Sankey: no name of a bar, no amount, no name of a band, also where a name closes a picture', () => {
+    const named = budget()
+    for (const bar of Object.values(named.nodes)) bar.label = `${CLOSES_A_PICTURE}Wages of ${bar.id.length} letters`
+    expect(bandsSaved(named).every((band) => band.name.includes('Wages'))).toBe(true)
+    const svg = pictureOfInside(named)
+    expect(bandTexts(svg)).toHaveLength(BUDGET.length)
+    expect(svg).not.toContain('<text')
+    expect(svg).not.toContain('Wages')
+    expect(svg).not.toContain(' to ')
+    expect(svg.split(CLOSES_A_PICTURE)).toHaveLength(2)
+  })
+
+  it('is framed on the bars and the bands, with no room for the words beside the bars: the same box with every name taken away', () => {
+    const named = budget()
+    for (const bar of Object.values(named.nodes)) bar.label = 'A long name of a bar that would take room beside it'
+    const unnamed = budget()
+    for (const bar of Object.values(unnamed.nodes)) bar.label = ''
+    expect(bandTexts(pictureOfInside(named))).toHaveLength(BUDGET.length)
+    expect(boxOf(pictureOfInside(named))).toEqual(boxOf(pictureOfInside(unnamed)))
+  })
+
+  it('draws every bar of a Sankey of 301 bands, of which it does not draw all', () => {
+    const { doc } = sankeyBesideCounted(301)
+    expect(bandsSaved(doc)).toHaveLength(301)
+    const svg = pictureOfInside(doc)
+    expect(bandsWritten(svg).length).toBeLessThan(301)
+    expect(svg.match(/data-kind=/g)).toHaveLength(Object.keys(doc.nodes).length)
+  })
+
+  it('holds the bands of one picture in 120,000 characters at the most: of 300 bands it draws the first 137 that the flat drawing lays', () => {
+    const doc = turningPairs(300)
+    const drawn = bandsWritten(pictureOfInside(doc))
+    expect(drawn.reduce((sum, band) => sum + band.text.length, 0)).toBeLessThanOrEqual(120_000)
+    expect(drawn.map((band) => band.id)).toEqual(bandsSaved(doc).slice(0, 137).map((band) => band.id))
+  })
+
+  it('counts no band lighter than its text: its outline, its id, and at the most 128 characters around them, 512 where it turns', () => {
+    for (const drawing of [twoColourBudget(), turningPairs(41)]) {
+      const written = bandsWritten(pictureOfInside(drawing))
+      expect(written.length).toBeGreaterThan(0)
+      for (const { id, text } of written) {
+        const outline = / d="([^"]*)"/.exec(text)?.[1] ?? ''
+        expect(text.length - outline.length - id.length).toBeLessThanOrEqual(text.includes('<linearGradient') ? 512 : 128)
+      }
+    }
+  })
+
+  it('draws the budget, and the budget of two colours, as the text that it is today', () => {
+    expect([budget(), twoColourBudget()].map((drawing) => said(withoutLayerId(pictureOfInside(drawing))))).toEqual(['aebd3a804871d86d', '2147a5226f5c2d33'])
+  })
+})
+
+describe('the small picture of a diagram with no Sankey', () => {
+  it('is the text that it was before a small picture drew bands: the diagrams inside "AI software factory"', () => {
+    const doc = loadSample('ai-software-factory')
+    if (!doc) throw new Error('the example is gone')
+    const drawn = Object.fromEntries(Object.values(subDiagramsOf(doc)).map((diagram) => [diagram.name, said(diagramPicture(doc, diagram.id) ?? '')]))
+    expect(drawn).toMatchInlineSnapshot(`
+      {
+        "Inside CI": "6d5a67a4589e712e",
+        "Inside an agent": "44e2fa529d4aa814",
+        "Inside the production pipeline": "c0c12e6b938cb69e",
+      }
+    `)
   })
 })

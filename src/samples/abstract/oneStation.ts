@@ -23,7 +23,7 @@ import type { SlotSays } from './sharedWords'
  * The Spec gate and Verify are there so that a person sees where the station stands: the work comes in through
  * the gate and leaves to Verify.
  *
- * The drawing is marked as a picture: it shows a design, and is no factory to run.
+ * The drawing shows a design: it has no scenario of its own.
  */
 
 /** The three slots west to east, each with the id of the app's definition map that it is. */
@@ -40,7 +40,7 @@ const WAYS: readonly WayLaid[] = [
 ]
 
 export function oneStation(theme?: string): ArchDocument {
-  const d = startDiagram('One station, filled two ways', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('One station, filled two ways', { background: background('blueprint'), shapeTheme: theme })
   const rows = rowsFor(WAYS.length)
 
   d.phases(PHASES)

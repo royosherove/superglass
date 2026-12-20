@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDiagram } from '../api/check'
 import { factoryDrawing } from '../api/openFactory'
 import { createFromOps } from '../api/ops'
+import { carriesOldKey, metOf, withOldKey } from '../import/testing/oldKeyDecidesNothing'
 import type { ArchDocument } from '../model/types'
 import { FACTORY_LIMITS, isFactName, parseDocument, serializeDocument } from '../model/validate'
 import { conceptById } from '../model/defaults'
@@ -85,7 +86,6 @@ describe('the drawing of a factory folder', () => {
     { op: 'connect', id: 'line-15', from: 'automation-1', to: 'start-1', fromSide: 'e', fromOffset: 0.6, toSide: 'n', waypoints: [{ x: -660, z: -310 }, { x: -800, z: -310 }] },
     { op: 'connect', id: 'line-16', from: 'automation-2', to: 'start-1', fromSide: 'e', fromOffset: 0.6, toSide: 'n', waypoints: [{ x: -340, z: -320 }, { x: -800, z: -320 }] },
     { op: 'connect', id: 'line-17', from: 'scorer-1', to: 'stage-4', fromSide: 'n', fromOffset: 0.4, toSide: 'n', waypoints: [{ x: 330, z: 380 }, { x: 330, z: -330 }, { x: 480, z: -330 }] },
-    { op: 'setFactory', picture: true },
     ])
   })
 
@@ -145,9 +145,15 @@ describe('the drawing of a factory folder', () => {
     expect(built(drawn('tiny')).layers.map((layer) => layer.name).reverse()).toEqual(['Workers', 'Factory'])
   })
 
-  it('the drawing is marked as not meant to run, and no line has words', () => {
+  it.each(['ticket-line', 'page-line'])('the drawing of the folder %s lists the findings, shows the chip and plays as the same drawing with the key of an older file', (name) => {
+    const doc = built(drawn(name))
+    expect([metOf(doc).quiet, metOf(doc).listed]).toEqual([true, []])
+    expect(metOf(withOldKey(doc))).toEqual(metOf(doc))
+  })
+
+  it('the drawing carries no key about running it, and no line has words', () => {
     const doc = built(drawn('busy'))
-    expect(doc.factory?.picture).toBe(true)
+    expect(carriesOldKey(doc)).toBe(false)
     expect(Object.values(doc.edges).map((edge) => edge.label ?? '').join('')).toBe('')
   })
 

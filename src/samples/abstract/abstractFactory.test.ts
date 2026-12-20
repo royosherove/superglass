@@ -71,7 +71,7 @@ describe('abstract factories with phases', () => {
   it('is named for what it shows, has no scenario and says how work runs by the shapes it is drawn with', () => {
     expect(drawing.name).toBe('Abstract factories with phases')
     expect(notMeantToRun(drawing)).toBe(false)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('stands on three layers, from the bottom: the products, the platform, the line', () => {

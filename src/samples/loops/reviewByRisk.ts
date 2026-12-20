@@ -37,7 +37,7 @@ const ROW = [
 const MEANT: Meant = { agent: ['noSource'], queue: ['releaseWithoutReview', 'badEndsHere'] }
 
 export function reviewByRisk(theme?: string): ArchDocument {
-  const d = startDiagram('Which changes wait for a person', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Which changes wait for a person', { background: background('blueprint'), shapeTheme: theme })
   d.layer('change', { name: 'From pull request to merge', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'Only a change that is not low in risk waits hours for a person', [0, Z.says], 36)

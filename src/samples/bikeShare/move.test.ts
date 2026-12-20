@@ -39,11 +39,11 @@ function strands(drawing: ArchDocument): string[] {
 const COPIES = ['Old rentals > New rentals', 'Old dock events > New dock events', 'Old audit log > New audit log']
 
 describe('a bike share moves to the cloud', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share moves to the cloud')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('stands among the cloud examples, after the booking site that grows there, and opens in the flat view', () => {

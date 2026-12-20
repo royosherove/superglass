@@ -19,7 +19,7 @@ export interface Stands {
   unsaid: number
   /** The file is in the drawing's table of files. */
   kept: boolean
-  /** The drawing is marked as not meant to run. */
+  /** Nothing in the drawing says how work runs. */
   marked: boolean
   /** The note that names the file; null where none stands. */
   note: NoteRead | null

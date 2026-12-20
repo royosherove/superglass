@@ -85,7 +85,7 @@ describe('the lines on drawing the one text file of a chat message', () => {
 
   it('the note of a drawing with no shape of the file ends with the line that the file is not kept', () => {
     const ops = drawLines([text('deploy.yml')]).filter(isOp).map((line) => JSON.parse(line) as { op: string; kind?: string; label?: string })
-    expect(ops.map(({ op, kind }) => [op, kind])).toEqual([['addShape', 'note'], ['layout', undefined], ['setFactory', undefined]])
+    expect(ops.map(({ op, kind }) => [op, kind])).toEqual([['addShape', 'note'], ['layout', undefined]])
     expect(ops[0].label?.split('\n').at(-1)).toBe(NOT_KEPT)
     expect(ops[0].label?.split('\n')[1]).toBe('Drawn from deploy.yml.')
   })

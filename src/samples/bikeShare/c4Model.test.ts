@@ -60,11 +60,11 @@ const SECOND_LINE: Readonly<Record<string, RegExp>> = {
 }
 
 describe('a bike share in three levels', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share in three levels')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws the system context on the main diagram: two people, the bike share as one software system and two systems outside it', () => {

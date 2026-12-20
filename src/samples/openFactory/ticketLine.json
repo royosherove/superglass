@@ -15,13 +15,6 @@
     "shapeTheme": "tiles",
     "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
   },
-  "factory": {
-    "picture": true,
-    "office": { "from": 9, "to": 17, "weekends": false },
-    "kinds": [],
-    "scenarios": [],
-    "kept": []
-  },
   "layers": [
     { "id": "factory", "name": "Factory", "visible": true, "locked": false, "color": "#2fc5a0" },
     { "id": "workers", "name": "Workers", "visible": true, "locked": false, "color": "#f6a23c" },

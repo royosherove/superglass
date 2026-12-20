@@ -30,7 +30,7 @@ import { ENDS } from './insides'
  * and the copy of a container in the cloud stands south of it, in a column that holds nothing else: each
  * dotted line is one straight stretch.
  *
- * The drawing is marked as a picture: it shows how the bike share is built, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows how the bike share is built.
  */
 
 /** West to east (x): the copies in the devices, the three containers that ask, and a column for each container in the cloud. */
@@ -171,7 +171,7 @@ const EXPLAINED: readonly Explained[] = [
 ]
 
 export function c4InLayers(theme?: string): ArchDocument {
-  const d = startDiagram('A bike share in layers', { background: background('blueprint'), shapeTheme: theme, picture: true, layerSpacing: 300 })
+  const d = startDiagram('A bike share in layers', { background: background('blueprint'), shapeTheme: theme, layerSpacing: 300 })
 
   d.layer('runs', { name: 'Where it runs', color: layerTint('green') })
   d.layer('containers', { name: 'What it is made of', color: layerTint('blue'), ground: true })

@@ -44,11 +44,11 @@ function holds(zone: NodeItem, shape: NodeItem): boolean {
 }
 
 describe("threats to a rider's app, and the fixes", () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe("Threats to a rider's app, and the fixes")
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws sixteen shapes on one layer: two trust boundaries, a rider and their app, four things inside the boundaries, and a warning and a fix for each of the four', () => {

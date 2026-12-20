@@ -40,11 +40,11 @@ function marked(drawing: ArchDocument): Array<{ mark: NodeItem; shape: NodeItem 
 }
 
 describe("a bike share's data flows, with trust boundaries", () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe("A bike share's data flows, with trust boundaries")
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('stands on two layers with two outside parties, five processes of which one is a Multi-process, three data stores, five trust boundaries and twelve flows', () => {

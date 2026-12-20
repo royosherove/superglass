@@ -74,11 +74,11 @@ const SAID_HERE: Readonly<Record<string, string[]>> = {
 }
 
 describe('a bike share in layers', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share in layers')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('has three layers, each named for the one question it answers: where it runs at the bottom with sixteen shapes, what it is made of over it with the eight containers, what is around it on top with the people and the systems of others', () => {

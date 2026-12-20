@@ -22,8 +22,8 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * north side of a shape and arrives at the west or the north side, and no line passes over a shape or under
  * its name.
  *
- * The three sheets are outline only, so that nothing but the flows stands between them. The drawing is
- * marked as a picture: it shows where the flows go, and is no factory to run.
+ * The three sheets are outline only, so that nothing but the flows stands between them. The drawing says
+ * nothing of how work runs: it shows where the flows go.
  */
 
 /** Rows (z), north to south. */
@@ -54,7 +54,7 @@ const skips: LinkSpec = linkSpec(flow, { style: { color: lineColor('red'), width
 
 /** The bike share's threat model on three layers, the least trusted on top. */
 export function threatsByTrust(theme?: string): ArchDocument {
-  const d = startDiagram("A bike share's trust levels, on storeys", { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram("A bike share's trust levels, on storeys", { background: background('blueprint'), shapeTheme: theme })
 
   // The first layer laid is the lowest: the most trusted.
   d.layer('data', { name: 'Data tier', color: layerTint('green') })

@@ -53,11 +53,11 @@ const TITLE = 'Night jobs, 1 to 4 a.m.'
 const NOTE = 'All three finish before the first riders at 5 a.m.'
 
 describe('a bike share at night', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share at night')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws eleven shapes on one layer, with no phases, no saved view and no diagram inside a shape: a title, a zone, a timer, three jobs, a database, a backup store, two plain boxes and a note', () => {

@@ -38,7 +38,7 @@ const onlyComesBack: Pick<ShapeSpec, 'sim' | 'factory'> = { sim: { role: 'auto' 
 const MEANT: Meant = { backlog: ['noSource'], ci: ['badEndsHere'], deploy: ['releaseWithoutReview'] }
 
 export function fromProduction(theme?: string): ArchDocument {
-  const d = startDiagram('What production sends back', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('What production sends back', { background: background('blueprint'), shapeTheme: theme })
   d.layer('production', { name: 'In production', color: layerTint('green') })
   d.layer('build', { name: 'From backlog to deploy', color: layerTint('blue') })
 

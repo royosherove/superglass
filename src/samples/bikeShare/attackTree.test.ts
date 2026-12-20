@@ -40,11 +40,11 @@ function rows(drawing: ArchDocument): string[][] {
 }
 
 describe('ride without paying: an attack tree', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('Ride without paying: an attack tree')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('stands on four layers with five gates of which one is an AND node, seven steps, a note and eleven branches', () => {

@@ -79,7 +79,7 @@ describe('a Mermaid file that is a Sankey', () => {
     expect(held((await opened(text)).doc)).toEqual(held(withSankeyParts(empty, made)))
   })
 
-  it('opens in the drawing of a file: named after the file, on one layer, marked as every imported drawing, its frame around the middle of the page', async () => {
+  it('opens in the drawing of a file: named after the file, on one layer, saying nothing of how work runs, its frame around the middle of the page', async () => {
     const { doc } = await opened(sankey(ORCHARD), '/opt/plans/flows.mermaid')
     expect(doc.name).toBe('flows')
     expect(doc.layers.map((layer) => layer.name)).toEqual(['Layer 1'])

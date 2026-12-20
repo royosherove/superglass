@@ -52,11 +52,11 @@ const crossings = (drawing: ArchDocument): Array<[string, string, number]> =>
   Object.values(drawing.edges).map((edge) => crossing(drawing, edge)).filter(([, , falls]) => falls !== 0)
 
 describe("a bike share's trust levels, on storeys", () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe("A bike share's trust levels, on storeys")
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('has three layers, the least trusted on top: Outside over the bike share cloud over the data tier, each sheet outline only', () => {

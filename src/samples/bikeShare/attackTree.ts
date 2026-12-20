@@ -19,7 +19,7 @@ import { background, layerTint } from '../palette'
  *
  * Each row stands on a layer of its own, the goal on the highest: in the 3D view the tree stands, and every
  * branch goes down one layer. On the plan no row lies over another, so the flat view reads as one sheet.
- * The drawing is marked as a picture: it is no factory to run.
+ * The drawing says nothing of how work runs.
  */
 
 /** From one node of the bottom rows to the next, west to east (x). */
@@ -119,7 +119,7 @@ function branch([, , [fromX, fromZ]]: TreeNode, [, , [toX, toZ]]: TreeNode): Lin
 
 /** The bike share's attack tree: one layer a row, the goal on top. */
 export function attackTree(theme?: string): ArchDocument {
-  const d = startDiagram('Ride without paying: an attack tree', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Ride without paying: an attack tree', { background: background('blueprint'), shapeTheme: theme })
   for (const [row, name, tint] of LAYERS) d.layer(row, { name, color: layerTint(tint) })
 
   const gates = new Map<string, Gate>(TREE.map(({ parent: [key], gate }) => [key, gate]))

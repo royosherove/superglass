@@ -3,7 +3,6 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC, resolveEdgeFactory } from '../model/factory'
 import type { LoopLogic } from '../model/loopLogic'
-import { markNotMeantToRun } from '../model/notMeantToRun'
 import { copyMarks } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { restyleNode } from '../model/themes'
@@ -70,8 +69,7 @@ import type {
  *
  * PHASES (model/phases.ts). `phases` names the drawing's plan in order, and a shape and a connector of any
  * diagram say by a phase's key with which they come in (`phase`) and from which they are gone (`until`). Nothing
- * moves or changes its name from one phase to the next: what replaces a thing is a second thing beside it. A
- * drawing that is a picture, not a factory to run, says so where it is started (`picture: true`).
+ * moves or changes its name from one phase to the next: what replaces a thing is a second thing beside it.
  */
 
 /** A point on a layer plane as `[x, z]`: tuples keep long lists of coordinates readable. */
@@ -139,10 +137,9 @@ export interface LayerSpec {
 
 /**
  * Settings that differ from a new document's. A value left `undefined` keeps the default, so a sample can pass
- * an optional setting straight through (`shapeTheme: theme`). `picture` is said here and is no setting: it marks
- * the drawing as a picture, not a factory to run (model/notMeantToRun.ts), in its AI factory part.
+ * an optional setting straight through (`shapeTheme: theme`).
  */
-export type SettingsSpec = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings>; picture?: true }
+export type SettingsSpec = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings> }
 
 /** One step of a told scenario: the connectors travelled, by their keys, and what to say. */
 export interface StepSpec {
@@ -322,7 +319,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
   const doc = createDocument(name)
   doc.layers = []
   doc.groundLayerId = ''
-  const { sim, picture, ...rest } = settings
+  const { sim, ...rest } = settings
   for (const [key, value] of Object.entries(rest)) {
     if (value !== undefined) (doc.settings as unknown as Record<string, unknown>)[key] = value
   }
@@ -648,11 +645,8 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       if (subDiagrams.size > 0) doc.diagrams = Object.fromEntries([...subDiagrams.values()].map((sub) => [sub.id, sub]))
       // So is `phases` when the drawing has no plan.
       if (phases.length > 0) doc.phases = phases
-      // The AI factory part is left out too when the example has no scenario of its own and is no picture: it then plays the built-in ones.
-      if (scenarios.length > 0 || picture) {
-        doc.factory = { scenarios, kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-        markNotMeantToRun(doc.factory, picture === true)
-      }
+      // The AI factory part is left out too when the example has no scenario of its own: it then plays the built-in ones.
+      if (scenarios.length > 0) doc.factory = { scenarios, kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
       return doc
     },
   }

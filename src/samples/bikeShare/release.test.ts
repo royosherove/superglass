@@ -24,11 +24,11 @@ function serversAsOf(phaseName: string): { old: number; fresh: number } {
 }
 
 describe('a release, rolled out in steps', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A release, rolled out in steps')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws twelve shapes on one layer: riders, a load balancer, four old servers, four new ones, a database and a monitor', () => {

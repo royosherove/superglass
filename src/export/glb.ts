@@ -7,7 +7,10 @@ import type { FormName } from '../cornerMark/forms'
 import { marksOf } from '../cornerMark/worn'
 import { NAME } from '../name.mjs'
 import { decodedPicture } from './decodedPicture'
+import { flatten } from './flat/path'
+import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
 import { marksWritten } from './flat/symbols'
+import type { FlatBand } from './flat/types'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
@@ -30,7 +33,7 @@ import { nodeStandingHeight } from '../model/nodeStanding'
 import { labelWords } from '../model/noteDocPlain'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
-import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
+import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, Vec3 } from '../model/types'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
 import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
@@ -531,6 +534,8 @@ interface Kit {
   solid: (color: string, opacity?: number, bothSides?: boolean) => THREE.MeshStandardMaterial
   /** One material for each strength, for every 3D model that brings its own colours: they are on the model's corners. */
   painted: (opacity: number) => THREE.MeshStandardMaterial
+  /** One material for each strength, for every band of a Sankey that turns from one colour to another: the colours are on its corners, and it is seen from both sides. */
+  turning: (opacity: number) => THREE.MeshStandardMaterial
   /** The 3D models that the page has in hand, by the shape that stands by each, and their geometries built for this file (glbModel.ts). */
   models: ModelsInHand
   modelGeometries: Map<string, THREE.BufferGeometry>
@@ -579,6 +584,7 @@ function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['i
     owned,
     solid: (color, opacity = 1, bothSides = false) => matte(`${color.toLowerCase()}|${bothSides}`, color, opacity, { color, side: bothSides ? THREE.DoubleSide : THREE.FrontSide }),
     painted: (opacity) => matte('corners', 'Model colours', opacity, { vertexColors: true }),
+    turning: (opacity) => matte('turning', 'Band colours', opacity, { vertexColors: true, side: THREE.DoubleSide }),
     models,
     modelGeometries: new Map(),
   }
@@ -1025,40 +1031,8 @@ function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometr
   return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, 18)).applyMatrix4(place)
 }
 
-/**
- * A connector: its line as a tube (cut into dashes or beads for the dashed styles), its arrowheads and its
- * label, laid out exactly as the stage lays them out.
- */
-function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly number[]): THREE.Group | null {
-  const source = kit.doc.nodes[edge.source.nodeId]
-  const target = kit.doc.nodes[edge.target.nodeId]
-  const end = (node: NodeItem | undefined): string => plainName(node ? labelWords(node) : '', 'Shape')
-  const name = `${end(source)} to ${end(target)}`
-  const look = edgeLook(edge, kit.background, { selected: false, hovered: false })
-
-  // The label first: the line leaves a gap for its plate.
-  const label = edge.label.trim()
-    ? labelMesh(
-        kit,
-        {
-          text: edge.label,
-          fontSize: connectorTextSize(edge, kit.doc.settings),
-          bold: false,
-          italic: false,
-          color: look.label,
-          maxWidth: Infinity,
-          align: 'center',
-          plate: edgeTextColors(edge, kit.background).plate,
-          plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
-        },
-        `${name} label`,
-      )
-    : null
-  const layout = layoutEdge(route, edge.style, {
-    sheets,
-    label: label ? { halfWidth: label.width / 2, halfHeight: label.depth / 2 } : null,
-  })
-
+/** The line of a connector as one mesh: its runs as tubes, cut into dashes or beads for the dashed styles, and its heads. Null where nothing of it is seen. */
+function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>, name: string): THREE.Mesh | null {
   // The visible line arrives as pairs of points; join the pairs that follow on into runs.
   const runs: THREE.Vector3[][] = []
   for (let i = 0; i + 1 < layout.segments.length; i += 2) {
@@ -1104,21 +1078,124 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
     }
     travelled += length
   }
-  for (const head of layout.heads) pieces.push(headGeometry(head, head.of?.end === 'source' ? source : target))
+  for (const head of layout.heads) pieces.push(headGeometry(head, kit.doc.nodes[(head.of?.end === 'source' ? edge.source : edge.target).nodeId]))
+
+  if (pieces.length === 0) return null
+  const merged = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, false)
+  if (!merged) return null
+  if (merged !== pieces[0]) for (const piece of pieces) piece.dispose()
+  kit.owned.push(scaled(merged))
+  // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
+  const mesh = new THREE.Mesh(merged, kit.solid(look.line))
+  mesh.name = `${name} line`
+  return mesh
+}
+
+/** How high a way lies at the point of it that is nearest a place, as seen from above. */
+function heightNear(way: readonly Vec3[], x: number, z: number): number {
+  let height = 0
+  let least = Infinity
+  for (const point of way) {
+    const away = (point.x - x) ** 2 + (point.z - z) ** 2
+    if (away < least) {
+      least = away
+      height = point.y
+    }
+  }
+  return height
+}
+
+/** The corners of a triangle in the order that faces up, as seen from above: (x, y, z) a corner in `points`. */
+function facingUp(points: readonly number[], a: number, b: number, c: number): [number, number, number] {
+  const turn = (points[b * 3 + 2] - points[a * 3 + 2]) * (points[c * 3] - points[a * 3]) - (points[b * 3] - points[a * 3]) * (points[c * 3 + 2] - points[a * 3 + 2])
+  return turn < 0 ? [a, c, b] : [a, b, c]
+}
+
+/**
+ * A band of a Sankey as one ribbon: the outline that the saved flat files hold of it (./flat/sankey.ts), filled
+ * and facing up. Each closed outline runs along one long side and back along the other, so corner `i` of `n`
+ * faces corner `n - 1 - i`, and each step along it is two triangles. The steps are those of the stage: a band or
+ * a hairline is 96 triangles at the most (48 steps), a band of nought 256 (128 dots).
+ *
+ * Both corners of a step lie as high as `way`, the way of the connector of the band, lies at the middle between
+ * them: a band within one layer is level, and a band between two layers reaches each bar at the height of that bar.
+ *
+ * A band wears its colour at the strength of the flat files and is seen from both sides. Where its two ends
+ * differ each corner says its own colour, turned along the line between the middles of the ends.
+ */
+function ribbonMesh(kit: Kit, band: FlatBand, way: readonly Vec3[], name: string): THREE.Mesh | null {
+  const points: number[] = []
+  const corners: number[] = []
+  for (const outline of flatten(band.path)) {
+    const first = points.length / 3
+    const last = first + outline.length - 1
+    outline.forEach(({ x, y }, at) => {
+      const facing = outline[outline.length - 1 - at]
+      points.push(x, heightNear(way, (x + facing.x) / 2, (y + facing.y) / 2), y)
+    })
+    for (let step = 0; step + 1 < outline.length / 2; step++) {
+      corners.push(...facingUp(points, first + step, last - step, first + step + 1), ...facingUp(points, last - step, last - step - 1, first + step + 1))
+    }
+  }
+  if (corners.length === 0) return null
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+  geometry.setIndex(corners)
+  geometry.computeVertexNormals()
+  if (band.blend) {
+    const [from, to] = [new THREE.Color(band.colour.from), new THREE.Color(band.colour.to)]
+    const way = { x: band.to.x - band.from.x, y: band.to.y - band.from.y }
+    const whole = way.x * way.x + way.y * way.y
+    const colours: number[] = []
+    for (let at = 0; at < points.length; at += 3) {
+      const share = whole > 0 ? ((points[at] - band.from.x) * way.x + (points[at + 2] - band.from.y) * way.y) / whole : 0
+      colours.push(...from.clone().lerp(to, Math.max(0, Math.min(1, share))).toArray())
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+  }
+  kit.owned.push(scaled(geometry))
+  const mesh = new THREE.Mesh(geometry, band.blend ? kit.turning(band.opacity) : kit.solid(band.colour.from, band.opacity, true))
+  mesh.name = `${name} band`
+  return mesh
+}
+
+/**
+ * A connector: its line as a tube (cut into dashes or beads for the dashed styles), its arrowheads and its
+ * label, laid out exactly as the stage lays them out. A band of a Sankey (`band`: what the saved flat files hold
+ * of it) is its ribbon in the place of the line and the heads, at the heights of its way.
+ */
+function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly number[], band?: FlatBand): THREE.Group | null {
+  const end = (nodeId: ID): string => plainName(kit.doc.nodes[nodeId] ? labelWords(kit.doc.nodes[nodeId]) : '', 'Shape')
+  const name = `${end(edge.source.nodeId)} to ${end(edge.target.nodeId)}`
+  const look = edgeLook(edge, kit.background, { selected: false, hovered: false })
+
+  // The label first: the line leaves a gap for its plate.
+  const label = edge.label.trim()
+    ? labelMesh(
+        kit,
+        {
+          text: edge.label,
+          fontSize: connectorTextSize(edge, kit.doc.settings),
+          bold: false,
+          italic: false,
+          color: look.label,
+          maxWidth: Infinity,
+          align: 'center',
+          plate: edgeTextColors(edge, kit.background).plate,
+          plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
+        },
+        `${name} label`,
+      )
+    : null
+  const layout = layoutEdge(route, edge.style, {
+    sheets,
+    label: label ? { halfWidth: label.width / 2, halfHeight: label.depth / 2 } : null,
+  })
 
   const group = new THREE.Group()
   group.name = name
-  if (pieces.length > 0) {
-    const merged = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, false)
-    if (merged) {
-      if (merged !== pieces[0]) for (const piece of pieces) piece.dispose()
-      kit.owned.push(scaled(merged))
-      // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
-      const mesh = new THREE.Mesh(merged, kit.solid(look.line))
-      mesh.name = `${name} line`
-      group.add(mesh)
-    }
-  }
+  const drawn = band ? ribbonMesh(kit, band, route.samples, name) : lineMesh(kit, edge, layout, look, name)
+  if (drawn) group.add(drawn)
   if (label) {
     at(label.mesh, layout.labelAt.x, layout.labelAt.y, layout.labelAt.z)
     group.add(label.mesh)
@@ -1180,6 +1257,25 @@ function buildSheet(kit: Kit, layer: Layer, withName: boolean, ofOneSize: boolea
  * not among them is the block of its base.
  * `marks`: the pictures of the marks. With none, and where labels are switched off, the model has no marks.
  */
+/**
+ * The bands of the Sankeys of a drawing as the saved flat files hold them (./flat/sankey.ts), by their ids, on
+ * the page that the model shows: the shown shapes of the layers in sight, on the background of the drawing. Null
+ * for a band that the flat files lay nowhere: one of its bars is not shown, or it lies where no file holds a place.
+ */
+function bandsInFile(doc: ArchDocument, layers: readonly Layer[], isShown: (nodeId: ID) => boolean): Map<ID, FlatBand | null> | null {
+  const { bands } = sankeyMembers(doc)
+  if (bands.size === 0) return null
+  const inSight = new Set(layers.map((layer) => layer.id))
+  const page = {
+    shapes: new Map(Object.values(doc.nodes).flatMap((node) => (inSight.has(node.layerId) && isShown(node.id) ? [[node.id, node] as const] : []))),
+    layers: new Map(layers.map((layer) => [layer.id, doc.layers.indexOf(layer)])),
+    canvas: doc.settings.background,
+    nameOf: (node: NodeItem) => plainName(labelWords(node), 'Shape'),
+  }
+  const laid = new Map(sankeyBandsOnPage(doc, page).bands.map(({ band }) => [band.id, band]))
+  return new Map([...bands].map((id) => [id, laid.get(id) ?? null]))
+}
+
 export function buildModel(
   doc: ArchDocument,
   options: GlbOptions = {},
@@ -1227,12 +1323,16 @@ export function buildModel(
 
   const routes = exactRoutes(doc)
   const sheetHeights = layers.map((layer) => layerElevation(doc, layer.id))
+  const ribbons = bandsInFile(doc, layers, isShown)
   const connectors = new THREE.Group()
   connectors.name = 'Connectors'
   for (const edge of visibleEdges(doc)) {
     if (!isShown(edge.source.nodeId) || !isShown(edge.target.nodeId)) continue
     const route = routes.get(edge.id)
-    const built = route ? buildEdge(kit, edge, route, sheetHeights) : null
+    const band = ribbons?.get(edge.id)
+    // A band that the flat files lay nowhere is laid nowhere here: no line stands for it.
+    if (band === null) continue
+    const built = route ? buildEdge(kit, edge, route, sheetHeights, band) : null
     if (built) connectors.add(built)
   }
   if (connectors.children.length > 0) root.add(connectors)

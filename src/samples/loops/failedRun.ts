@@ -57,7 +57,7 @@ const MEANT: Meant = {
 }
 
 export function failedRun(theme?: string): ArchDocument {
-  const d = startDiagram('Who fixes a failed run', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Who fixes a failed run', { background: background('blueprint'), shapeTheme: theme })
   d.phases([
     { key: 'by_hand', name: 'By hand', about: 'A failed run waits for the author of the change.' },
     { key: WITH_FIXER, name: 'By an agent', about: 'A fixer agent takes the failed run first, and the author is asked only when the agent is stuck.' },

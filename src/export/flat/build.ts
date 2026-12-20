@@ -52,7 +52,7 @@ import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
-import { sankeyMembers, sankeysOnPage } from './sankey'
+import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
 import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
 import type { LabelBox, Tone } from './symbols'
@@ -105,10 +105,11 @@ export interface FlatOptions {
   lines?: 'exact'
   /**
    * True for a writer that draws the bands of a Sankey (./sankey.ts): each band is its outline and no connector,
-   * and the name and the amount of a bar lie beside the bar, not on it. Default: a connector for each band and
-   * the name of a bar on the bar.
+   * and the name and the amount of a bar lie beside the bar, not on it. `'alone'` for a writer that draws the
+   * bands and no word of a bar: those words are not measured and the page keeps no room for them. Default: a
+   * connector for each band and the name of a bar on the bar.
    */
-  bands?: boolean
+  bands?: boolean | 'alone'
 }
 
 export const DEFAULT_PADDING = 40
@@ -782,7 +783,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
 
   if (sankeys) {
     const page = { shapes: nodes, layers: new Map(layers.map((layer) => [layer.id, layer.index])), canvas: inkBackground, nameOf: shapeName }
-    const { bands, words, farOut } = sankeysOnPage(doc, page, options.whileWorking)
+    const { bands, words, farOut } = options.bands === 'alone' ? { ...sankeyBandsOnPage(doc, page, options.whileWorking), words: [] } : sankeysOnPage(doc, page, options.whileWorking)
     for (const band of farOut) (options.tell ?? tellLeftOut)('band-no-place', band)
     for (const { layerId, band } of bands) {
       const layer = byId.get(layerId)

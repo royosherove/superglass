@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The small picture of a diagram inside a shape draws a Sankey with its bands.
+- A Sankey in a saved 3D model file (GLB) looks as it does in 3D: every band is a see-through ribbon as
+  wide as its amount, in the colours of its two bars, and it reaches both bars at their heights, also
+  between two layers. Before, each band was a thin line.
 - An example pack with an icon set comes with Superglass: `examples/packs/chalk`, a grammar and three
   pictures. Copy it to start a pack with a look of your own, and check the copy with
   `superglass pack check <folder>`. The skill for agents has a step for an icon set in a pack, and the pages

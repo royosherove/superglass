@@ -55,11 +55,11 @@ function wordsOf(drawing: ArchDocument): Array<{ flow: EdgeItem; box: Rect2 }> {
 }
 
 describe('a ride request, hop by hop', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A ride request, hop by hop')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('stands on two layers with two outside parties, three Multi-processes, one data store, four trust boundary lines and ten flows', () => {

@@ -39,10 +39,10 @@ inner-loop/model 468568 8467809c7cf993b0
 failed-run/model 613456 99975303fab1ef37
 review-by-risk/model 564292 8c6fe8a1abc1bf37
 from-production/model 537288 7181d3251df53dcb
-household-budget/model 176972 dd1d3a5f7caf272e
-energy-balance/model 126236 6e35c91837d51e8d
-shop-funnel/model 91868 6882063edbc52820
-agent-run-tokens/model 292732 e43af6ce95b54078
+household-budget/model 85728 5e38edf397f66da6
+energy-balance/model 63240 ed53a1e5233eb147
+shop-funnel/model 68388 37fc7bf54a46d00b
+agent-run-tokens/model 117100 f9d8055288070177
 line-to-finish/model 675688 142cdf76e46fc38e
 tiny/model 93504 2b76e63b2c097043
 kitchen/model 488324 9eed064c137823ab

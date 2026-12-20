@@ -34,7 +34,7 @@ import { background, layerTint } from '../palette'
  * The whole sheet is in the window when the example opens, so two things are larger here than a new drawing
  * has them: the words on the flows, and the marks, which then carry their ids inside them.
  *
- * The drawing is marked as a picture: it shows where data goes, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows where data goes.
  */
 
 const ENTITY = 'threat-external-entity'
@@ -182,7 +182,7 @@ const LOOKS_AT = [40, 120, 10] as const
 
 /** The bike share's data flow diagram on two layers, the less trusted on top. */
 export function dataFlows(theme?: string): ArchDocument {
-  const d = startDiagram("A bike share's data flows, with trust boundaries", { background: background('blueprint'), shapeTheme: theme, picture: true, connectorFontSize: FLOW_WORDS })
+  const d = startDiagram("A bike share's data flows, with trust boundaries", { background: background('blueprint'), shapeTheme: theme, connectorFontSize: FLOW_WORDS })
   for (const [key, name, tint] of LEVELS) d.layer(key, { name, color: layerTint(tint) })
 
   /** The outline of each shape that a mark may stand at, as it is laid, and its level: its marks stand there too. */

@@ -3,7 +3,6 @@ import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { clamp, footprintBounds, footprintUnion, rectCenter } from '../../model/geometry'
 import { group } from '../../model/group'
 import { cleanText, cutTo } from '../../model/line'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, EdgeItem, EdgeStyle, Layer, NodeItem, ShapeKind, Vec2 } from '../../model/types'
 import { leaveOut, leftOutOf } from '../leftOut'
 import type { Tally } from '../leftOut'
@@ -124,8 +123,8 @@ function groupWords(shapes: readonly PlacedShape[], layerOf: (shape: PlacedShape
  * The diagram of the shapes, lines and layers that a reader made of a file which says where everything stands:
  * every shape at its place and of its size, on its layer, turned as it was; containers as zones (holding.ts);
  * every line between its two shapes, a loose end tied to the one shape that it lies at (tying.ts). The diagram
- * is named as the file without its ending, wears the app's colours and carries the mark of a drawing that does
- * not run as a factory. Its ids are its own, in the order given: `n1`, `e1`, `l1`.
+ * is named as the file without its ending and wears the app's colours. Its ids are its own, in the order
+ * given: `n1`, `e1`, `l1`.
  *
  * Refused whole: more shapes or more lines than are opened, counted before one is made, and a file with no
  * shape. What a diagram cannot hold as written is held within its bounds and counted: a size or a place that is
@@ -147,7 +146,6 @@ export function placedDocument(fileName: string, placed: Placed): { doc: ArchDoc
   doc.layers = layersOf(placed.layers, tally)
   doc.groundLayerId = doc.layers[0].id
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-  markNotMeantToRun(doc.factory, true)
 
   /** The shapes whose numbers are not kept as the file writes them: each is counted once. */
   const notAsWritten = new Set<PlacedShape>()

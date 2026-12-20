@@ -20,7 +20,7 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * boxes east of them. No line meets the south side of an icon, where its name stands. The middle of the
  * drawing is the origin.
  *
- * The drawing is marked as a picture: it shows what runs at night, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows what runs at night.
  */
 
 const TITLE = 'Night jobs, 1 to 4 a.m.'
@@ -50,7 +50,7 @@ const leaves: LinkSpec = { style: { dash: 'solid', color: lineColor('violet'), g
 
 /** The drawing in its light colours on a light canvas, as it is before a look is laid on it. */
 export function nightJobsAsDrawn(theme?: string): ArchDocument {
-  const d = startDiagram('A bike share at night', { background: background('paper'), shapeTheme: theme, picture: true })
+  const d = startDiagram('A bike share at night', { background: background('paper'), shapeTheme: theme })
 
   d.layer('night', { name: 'Night jobs', color: layerTint('blue') })
 

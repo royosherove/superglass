@@ -23,7 +23,7 @@ import { background, layerTint } from '../palette'
  * riders straight to the western load balancer is gone from "Two regions", where the router stands between
  * the two and both of them stay.
  *
- * The drawing is marked as a picture: it shows where the site runs, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows where the site runs.
  */
 
 /** West to east (x): the riders, the router, the lane in which the router's lines turn north to the western region, and the load balancer of each region. */
@@ -112,7 +112,7 @@ function region(d: ContentBuilder, key: RegionKey, name: string, when?: PhasedSp
 }
 
 export function oneServerToTwoRegions(theme?: string): ArchDocument {
-  const d = startDiagram('From one server to two regions', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('From one server to two regions', { background: background('blueprint'), shapeTheme: theme })
 
   d.phases([
     { key: 'one', name: 'One server', about: 'Riders reach one server in the public subnet, which keeps its bookings in a database in the private subnet.' },

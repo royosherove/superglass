@@ -2,7 +2,6 @@ import { withSankeysSettled } from '../geometry/sankeySettle'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import { group } from '../model/group'
-import { markNotMeantToRun } from '../model/notMeantToRun'
 import { framesNamed, withSankey } from '../model/sankey'
 import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
 import { sankeyStyleOf } from '../model/sankeyStyle'
@@ -42,13 +41,12 @@ export function pageNameOf(written: string, fileName: string, number: number): s
 /** A new diagram named as its file without its ending, as far as a diagram keeps a name; as any new diagram where nothing of the name is kept. */
 export const namedAsFile = (fileName: string): ArchDocument => createDocument(nameOf(fileName, withoutEnding).name || undefined)
 
-/** A new diagram named as its file, with these layers of the file and nothing on them, the first at the bottom, marked as a picture that is not meant to run. A layer with no name is named by its place, as the app names one. */
+/** A new diagram named as its file, with these layers of the file and nothing on them, the first at the bottom. A layer with no name is named by its place, as the app names one. */
 function emptyDrawing(fileName: string, layers: readonly FileLayer[]): ArchDocument {
   const doc = namedAsFile(fileName)
   doc.layers = layers.map(({ name, hidden, locked }, at) => ({ ...createLayer(name || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked }))
   doc.groundLayerId = doc.layers[0].id
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-  markNotMeantToRun(doc.factory, true)
   return doc
 }
 
@@ -56,9 +54,8 @@ function emptyDrawing(fileName: string, layers: readonly FileLayer[]): ArchDocum
  * The diagram of the layers, shapes and connectors that were made of a file: named as the file without its ending,
  * each layer under its name, hidden or locked as the file says, the first at the bottom, and every shape on the
  * layer that it lay on, turned as `turn.ts` says, a box and the marks that ride it one group. A shape and a connector
- * have the colours of the file where `looks.ts` keeps them, else the app's own, and the diagram is marked as a
- * picture that is not meant to run. Its ids are its own, in the order of
- * the file: no id of the file is kept.
+ * have the colours of the file where `looks.ts` keeps them, else the app's own. Its ids are its own, in the order of the file: no id of
+ * the file is kept.
  */
 export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed, connectors: readonly Connector[]): ArchDocument {
   const doc = emptyDrawing(fileName, layers)

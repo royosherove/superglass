@@ -25,7 +25,7 @@ import { background, layerTint } from '../palette'
  * new drawing has them, and the shapes are a little larger than the pack lays them, so that a request and its
  * answer leave and arrive well apart.
  *
- * The drawing is marked as a picture: it shows where a request goes, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows where a request goes.
  */
 
 const ENTITY = 'threat-external-entity'
@@ -117,7 +117,7 @@ const LOOKS_AT = [-60, 120, 10] as const
 
 /** One ride request through the bike share: the request on the upper layer, what paying asks on the lower. */
 export function rideRequest(theme?: string): ArchDocument {
-  const d = startDiagram('A ride request, hop by hop', { background: background('blueprint'), shapeTheme: theme, picture: true, connectorFontSize: FLOW_WORDS })
+  const d = startDiagram('A ride request, hop by hop', { background: background('blueprint'), shapeTheme: theme, connectorFontSize: FLOW_WORDS })
   // The first layer laid is the lowest.
   d.layer('paying', { name: 'Paying for the ride', color: layerTint('green') })
   d.layer('request', { name: 'The ride request', color: layerTint('blue') })

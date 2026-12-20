@@ -35,7 +35,7 @@ const STEPS = [
 const MEANT: Meant = { checks: ['badEndsHere'], ci: ['badEndsHere'], review: ['softOutcomeLost'], approval: ['badEndsHere'], merge: ['badEndsHere'] }
 
 export function fiveLoops(theme?: string): ArchDocument {
-  const d = startDiagram('One change, five loops', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('One change, five loops', { background: background('blueprint'), shapeTheme: theme })
   d.layer('change', { name: 'One change', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'The smaller the loop, the sooner the answer', [0, Z.says], 36)

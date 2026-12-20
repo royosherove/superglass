@@ -115,7 +115,7 @@ for (const [ui, query] of [
     expect(open.layers.map((layer) => layer.name).reverse()).toEqual(drawing.layers)
     expect(Object.values(open.edges).filter((edge) => (edge.label ?? '') !== '')).toEqual([])
     expect(Object.values(open.nodes).find((node) => node.label === 'linux-small')?.factory?.facts).toMatchObject({ dockerImage: 'node:22-bookworm' })
-    expect(open.factory?.picture).toBe(true)
+    expect(open.factory?.picture).toBeUndefined()
     await expect(page.getByTestId('factory-rest-chip')).toHaveCount(0)
 
     const boxes = await boxesOnPage(page, Object.values(open.nodes), drawing.bodyOf)

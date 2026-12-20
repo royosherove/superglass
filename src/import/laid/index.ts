@@ -3,7 +3,6 @@ import type { LayoutOptions } from '../../api/layout'
 import { conceptById, createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { footprintBounds } from '../../model/geometry'
 import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
@@ -39,14 +38,13 @@ function nameOf(fileName: string): string | undefined {
   return cutTo(cleanText(line, 'name').replace(/\s+/g, ' ').trim(), IMPORT_LIMITS.name).trim() || undefined
 }
 
-/** The empty diagram that the drawing of a file starts from: named after the file, with one layer, marked as not meant to run as a factory. */
+/** The empty diagram that the drawing of a file starts from: named after the file, with one layer. */
 export function drawingOfFile(fileName: string): { doc: ArchDocument; layer: Layer } {
   const doc = createDocument(nameOf(fileName))
   const layer = createLayer('Layer 1', 0, 'l1')
   doc.layers = [layer]
   doc.groundLayerId = layer.id
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-  markNotMeantToRun(doc.factory, true)
   return { doc, layer }
 }
 
@@ -123,8 +121,8 @@ function longerSide(doc: ArchDocument): number {
 
 /**
  * The diagram of a drawing whose file says no places (Mermaid, DOT, PlantUML, D2): named as the file without its
- * ending, on one layer, in the app's own colours, marked as a picture that is not meant to run, with ids of its
- * own in the order given (`n1`, `z1`, `e1`). A shape or a zone that names a concept is that shape of its pack, in
+ * ending, on one layer, in the app's own colours, with ids of its own in the order given (`n1`, `z1`, `e1`).
+ * A shape or a zone that names a concept is that shape of its pack, in
  * its plain outline whatever the icon set. Every shape gets its size here (`laidSize`), is seated in its zone
  * (`seated`), and the whole drawing is laid out once by the layout of the app, along `direction`. Where that flow
  * does not fit a file (one zone longer than a side may be) or is longer than `LAID_LIMITS.longestFlow`, the

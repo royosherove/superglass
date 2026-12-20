@@ -42,11 +42,11 @@ const named = (key: keyof typeof RUNS_IN): string => (key === 'balancer' ? BALAN
 const IN_REGION: readonly NodeKey[] = ['cluster', 'database_server', 'payments_server']
 
 describe('where a bike share runs', () => {
-  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+  it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('Where a bike share runs')
     expect(notMeantToRun(drawing)).toBe(true)
-    expect(drawing.factory?.scenarios).toEqual([])
+    expect(drawing.factory).toBeUndefined()
   })
 
   it('draws sixteen shapes on one sheet: seven deployment nodes, the eight containers and one infrastructure node', () => {

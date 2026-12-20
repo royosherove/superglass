@@ -5,8 +5,7 @@ import { NOT_KEPT, noteLines, noteOp, USUAL_FIGURES } from '../note'
 /**
  * THE TAIL of a drawing made from a file: the operations the agent's one batch ends with, handed to it to the
  * letter but for the words in braces. They are today's operations: the file itself as a shape where its card is in hand
- * (so the drawing keeps what it was made from), the note a room reads, the arranging, and the mark that keeps a drawing with
- * nobody's figures from running by itself.
+ * (so the drawing keeps what it was made from), the note a room reads and the arranging.
  */
 
 /** What the store says of a file: enough for a shape to name it. */
@@ -44,6 +43,5 @@ export function tailOps(handed: Handed): object[] {
     ...(isKept(handed) ? [{ op: 'addShape', kind: 'image', label: handed.name, file: handed.card }] : []),
     noteOp(linesOf(handed)),
     { op: 'layout' },
-    { op: 'setFactory', picture: true },
   ]
 }

@@ -1,4 +1,4 @@
-import type { AddLayerOp, AddShapeOp, ConnectOp, SetFactoryOp } from '../api/ops'
+import type { AddLayerOp, AddShapeOp, ConnectOp } from '../api/ops'
 import { oneLine, withLineBreaks } from '../model/line'
 import type { LinkRole } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
@@ -23,7 +23,7 @@ import { mapOf, valueOf, wordOf } from './value'
  * and how each line runs is said by places.ts.
  */
 
-export type DrawOp = AddLayerOp | AddShapeOp | ConnectOp | SetFactoryOp
+export type DrawOp = AddLayerOp | AddShapeOp | ConnectOp
 
 export interface FactoryDrawing {
   /** The operations that make the drawing: the same for the same folder on any day. */
@@ -270,7 +270,6 @@ export function drawFactory(factory: Factory, upTo?: FactoryDrawingLimits): Fact
       ...layers.map((name): AddLayerOp => ({ op: 'addLayer', id: layerId(name), name })),
       ...draft.shapes.map((shape): AddShapeOp => ({ ...shape, position: places.get(shape.id) })),
       ...draft.lines.map((line): ConnectOp => ({ ...line, ...ways.get(line.id) })),
-      { op: 'setFactory', picture: true },
     ],
     shapes: draft.shapes.length,
     lines: draft.lines.length,

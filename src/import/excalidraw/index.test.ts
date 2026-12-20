@@ -367,8 +367,8 @@ describe('which icon set a drawing opens in', () => {
   })
 
   it.each([
-    ['the sample of the reader', JSON.parse(new TextDecoder().decode(sample.bytes)).elements as Element[], '1538a00b7d6c36c301f9d831d8d9b06f159c07001cfdf854991dd07d44f507b2'],
-    ['one of everything', EVERYTHING, 'f2b3b53e9ee36271eda5cb1921580db65059fe9bbe31e6b75bf0fbe81fa7d462'],
+    ['the sample of the reader', JSON.parse(new TextDecoder().decode(sample.bytes)).elements as Element[], 'a9c8470bda23fa4a3a684f085905214b162b072ea596500eddc9c269736cbc0f'],
+    ['one of everything', EVERYTHING, 'fde244e2cbfdd66fe7168cc45aa3e439b28802bd8b0cea8b797e3bc6776323b2'],
   ])('opens %s, ruled, as it opened before a roughness was read', async (_name, elements, print) => {
     expect(await printOf(scene(ruled(...elements)))).toBe(print)
   })

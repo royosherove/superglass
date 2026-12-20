@@ -31,7 +31,7 @@ import { needsWords, slotWords } from './sharedWords'
  * The model service and monitoring are slots of the platform here, as the layer's name says, though the app's
  * definition map counts those two to a product: the drawing shows one factory and no product.
  *
- * The drawing is marked as a picture: it shows a design, and is no factory to run.
+ * The drawing shows a design: it has no scenario of its own.
  */
 
 /** The x of a column: twelve columns, the card's and the Binding gate's first, then one for each station, gate and slot. */
@@ -101,7 +101,7 @@ const NEEDS: readonly (readonly [OnTheLine, Slot])[] = [
 ]
 
 export function abstractFactory(theme?: string): ArchDocument {
-  const d = startDiagram('Abstract factories with phases', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Abstract factories with phases', { background: background('blueprint'), shapeTheme: theme })
   const rows = rowsFor(WAYS.length)
   const street = (key: OnTheLine): number => x(column(key)) + HALF
   const slots = SLOTS.map((one) => ({ ...one, x: x(slotColumn(one.key)) }))

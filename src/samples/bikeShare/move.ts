@@ -15,7 +15,7 @@ import { background, layerTint } from '../palette'
  * part again before the cloud. The riders move last, on a dashed line from the old booking site to the new
  * one: it looks different, so it stays out of the bundle and runs alone, north of it.
  *
- * The drawing is marked as a picture: it shows what moves where, and is no factory to run.
+ * The drawing says nothing of how work runs: it shows what moves where.
  */
 
 /** West to east (x): the middle of the old data centre and the middle of the cloud account. The gap between the two zones is wider than the three stores are spread, which a bundle needs to draw together and part again. */
@@ -51,7 +51,7 @@ const MOVES = [
 ] as const satisfies readonly { key: string; concept: string; name: string; z: number; line: LinkSpec }[]
 
 export function movingToTheCloud(theme?: string): ArchDocument {
-  const d = startDiagram('A bike share moves to the cloud', { background: background('blueprint'), shapeTheme: theme, picture: true, bundles: true, connectorFontSize: LINE_WORDS })
+  const d = startDiagram('A bike share moves to the cloud', { background: background('blueprint'), shapeTheme: theme, bundles: true, connectorFontSize: LINE_WORDS })
 
   d.layer('move', { name: 'The move', color: layerTint('blue') })
 
