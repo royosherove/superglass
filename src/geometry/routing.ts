@@ -44,6 +44,7 @@ import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
 import type { RoutedEdge } from './routeTypes'
 import { bandBetween, bandCuts, thinBandBow } from './sankeyBand'
 import { bandHeightAt, sankeyLaid } from './sankeyLaid'
+import { textsApart } from './textsApart'
 
 /**
  * The connector router: how every connector runs through space.
@@ -2446,8 +2447,96 @@ function keepsOffLines(edge: EdgeItem, entry: Entry): boolean {
  * Where the heights of the layers change, a route on one layer is built again from all that was worked out
  * for it, with nothing searched (`endsAtNewHeight`). Where a second connector comes or goes between its two
  * shapes, a route is laid into its new lane from the way round it has (`Entry.paths`), with nothing searched.
+ * A connector that changed is a new object: where its way is worked out from nothing that changed (`WAY_READS`),
+ * it takes over what was worked out for the object it was (`entryOfWas`), with nothing searched.
  */
 const entries = new WeakMap<EdgeItem, Entry>()
+
+/**
+ * Every key of a connector, and whether the way of its route is worked out from it. A key that says true must
+ * say what it said for a changed connector to take over the entry of the object it was. The words of the text
+ * and the looks say false. So does `labelAlong`, the place of the text along the line: the built route alone
+ * reads it, for where its text stands, and is built again where it differs (`entryOfWas`). The keys of a band of a Sankey say
+ * true, though a band has no entry and a plain route reads none of them.
+ */
+const WAY_READS: Record<keyof EdgeItem, boolean> = {
+  id: true,
+  source: true,
+  target: true,
+  routing: true,
+  waypoints: true,
+  value: true,
+  sankey: true,
+  back: true,
+  bow: true,
+  labelAlong: false,
+  label: false,
+  logic: false,
+  means: false,
+  style: false,
+  headsSaid: false,
+  flow: false,
+  factory: false,
+  explainedBy: false,
+  phase: false,
+  until: false,
+}
+
+const READ_BY_THE_WAY = (Object.keys(WAY_READS) as Array<keyof EdgeItem>).filter((key) => WAY_READS[key])
+
+/** True when two values of a drawing are the same: a number, a word or a truth by itself, a list or a record part by part. */
+function sameValue(p: unknown, q: unknown): boolean {
+  if (p === q) return true
+  if (typeof p !== 'object' || typeof q !== 'object' || p === null || q === null || Array.isArray(p) !== Array.isArray(q)) return false
+  const keys = Object.keys(p)
+  const parts = p as Record<string, unknown>
+  const others = q as Record<string, unknown>
+  return keys.length === Object.keys(q).length && keys.every((key) => key in others && sameValue(parts[key], others[key]))
+}
+
+/**
+ * The connector object that was routed last, by the shape object it leaves and by its id: how a connector
+ * that changed finds the object it was. The documents of one drawing share the shapes that did not change,
+ * and no other drawing has them. A connector is held weakly here: one that is gone is let go, with its entry.
+ */
+const routedLast = new WeakMap<NodeItem, Map<ID, WeakRef<EdgeItem>>>()
+
+function routedNow(a: NodeItem, edge: EdgeItem): void {
+  let byId = routedLast.get(a)
+  if (!byId) {
+    byId = new Map()
+    routedLast.set(a, byId)
+  }
+  if (byId.get(edge.id)?.deref() !== edge) byId.set(edge.id, new WeakRef(edge))
+}
+
+/**
+ * For a connector object with no entry: a copy of the entry of the object it was, where every key that its way
+ * is worked out from says what it said (`WAY_READS`). The copy has a trace and ways round of its own: the two
+ * objects may stand in two documents, and each entry goes on asking for itself. Its route is a route object of
+ * its own, as for every connector that changed (whoever keeps something by a route keeps it for one connector
+ * object): the same numbers where the text stands at the same place along the line, else built again. Null
+ * where no such object was routed, where a key differs, and for an entry that a drag moved with its shapes.
+ * Whoever takes the copy holds it to all that a kept entry is held to.
+ */
+function entryOfWas(edge: EdgeItem, a: NodeItem): Entry | null {
+  const byId = routedLast.get(a)
+  const was = byId?.get(edge.id)?.deref()
+  if (!was) {
+    byId?.delete(edge.id)
+    return null
+  }
+  const known = entries.get(was)
+  if (!known || known.moved || !READ_BY_THE_WAY.every((key) => sameValue(was[key], edge[key]))) return null
+  const { probes, reach } = known.trace
+  return {
+    ...known,
+    trace: { probes: probes.slice(), reach: { ...reach } },
+    field: null,
+    paths: new Map(known.paths),
+    route: known.route && sameValue(was.labelAlong, edge.labelAlong) ? { ...known.route } : null,
+  }
+}
 
 /** How far, in units, a route that moves with its two shapes in a drag may lie from the route worked out afresh. */
 export const MOVED_ROUTE_NEARNESS = 1e-6
@@ -2677,7 +2766,9 @@ function entryFor(
   const elevationB = elevations.get(b.layerId) ?? 0
   const layer = inTheWayOf(around, a, b)
   const taken = takenFor(edge, around)
-  const known = entries.get(edge)
+  const kept = entries.get(edge)
+  // A connector that changed is held to the entry of the object it was as a kept one is held to its own.
+  const known = kept ?? entryOfWas(edge, a)
   if (known && known.a === a && known.b === b && known.taken === taken) {
     const atItsHeights = known.elevationA === elevationA && known.elevationB === elevationB
     const raised = atItsHeights ? null : endsAtNewHeight(known, edge, baseOf)
@@ -2688,6 +2779,7 @@ function entryFor(
       // Whatever it asks from here on, it asks of this document's shapes.
       if (known.layer !== layer) known.field = null
       known.layer = layer
+      if (!kept) entries.set(edge, known)
       return known
     }
   }
@@ -2876,7 +2968,7 @@ export const dragOfShapes = {
   /** For what the stage draws: `getRoutes(doc)`, and while the parts of `doc` last, its routes as the last part left them. */
   drawn(doc: ArchDocument): Map<ID, RoutedEdge> {
     const left = partsOfEnd?.doc === doc && routesByDocument.get(doc)
-    return left ? cabled(doc, left) : getRoutes(doc)
+    return left ? textsApart(doc, cabled(doc, left)) : getRoutes(doc)
   },
   /**
    * For the document that the drag holds as its step, once it is routed, and for the one whose parts last:
@@ -2924,12 +3016,12 @@ function sameCorners(p: readonly Vec2[] | null, q: readonly Vec2[] | null, withi
  * own Map.
  */
 export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
-  return cabled(doc, ownRoutes(doc, whileWorking), whileWorking)
+  return textsApart(doc, cabled(doc, ownRoutes(doc, whileWorking), whileWorking))
 }
 
 /** True where the drawing lays a cable: what it draws is then not the router's own routes. */
 export function laysCable(doc: ArchDocument): boolean {
-  return getRoutes(doc) !== ownRoutes(doc)
+  return cabled(doc, ownRoutes(doc)) !== ownRoutes(doc)
 }
 
 /**
@@ -3132,6 +3224,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
     entry.field = null
     if (entry.moved) withMovedRoutes.add(routes)
     routes.set(edge.id, entry.route)
+    routedNow(entry.a, edge)
   })
   routesByDocument.set(doc, routes)
   return routes

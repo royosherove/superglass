@@ -8,6 +8,9 @@ icon set, id `icons` (a new look for the shapes the app already has: it adds no 
 and a rule, id `rule` (what Build's list flags). The steps are
 the same for each kind, and the examples are of a view. What differs for an icon set is said below.
 
+With no terminal, you explain and offer: the person types the commands. Where a step
+has a tool, it stands after "Over MCP".
+
 ## The path, every time
 
 1. **Read the contract first.** It says every word a description may hold, what a view cannot be yet, and what
@@ -99,4 +102,5 @@ and an AWS service keeps AWS's icon in every set. A rule flags shapes by what th
 It mends nothing, it counts nothing, and it says nothing of a connector or of how a run went. Each contract
 has its own list of what the kind cannot be: say what is missing, as for a view.
 
-More: `docs/extensions.md` in the Superglass folder holds the same contract and what an extension is.
+More: `docs/extensions.md` in the Superglass folder holds the same contract and what an extension is. With
+tools alone, `get_extensions` says the contract.

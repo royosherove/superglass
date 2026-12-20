@@ -2,7 +2,9 @@
 
 One row for each example that comes with Superglass. What each thing is and the steps to make one: `extend.md`.
 
-A path starts at the folder of Superglass. A copy installed from npm has no `src/`.
+With no terminal, you explain and offer: the person types the commands.
+
+A path starts at the folder of Superglass, on the machine where it runs. A copy installed from npm has no `src/`.
 
 | Example | Of what | What it shows | Its files | How to get it |
 | --- | --- | --- | --- | --- |
@@ -22,4 +24,4 @@ A path starts at the folder of Superglass. A copy installed from npm has no `src
 | Costs | View | What each shape costs in a run. | `src/extend/view/examples/costs.superglass-ext.json` | In the app: File, Extensions, "Try an example". |
 
 - 32 packs of shapes come with Superglass: every folder of builtin/ that has shapes/, each with its page, README.md.
-- More packs to install, and a template for a pack of your own: https://github.com/royosherove/superglass-extra-shapes. The person sees them listed with: `superglass pack install royosherove/superglass-extra-shapes`
+- More packs to install, and a template for a pack of your own: https://github.com/royosherove/superglass-extra-shapes. To see them listed, the person types: `superglass pack install royosherove/superglass-extra-shapes`

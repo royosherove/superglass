@@ -40,7 +40,9 @@ function pageOf(rows: readonly ExampleRow[], more: readonly ExampleLine[]): stri
     '',
     `One row for each example that comes with ${NAME.display}. What each thing is and the steps to make one: \`extend.md\`.`,
     '',
-    `A path starts at the folder of ${NAME.display}. A copy installed from npm has no \`src/\`.`,
+    'With no terminal, you explain and offer: the person types the commands.',
+    '',
+    `A path starts at the folder of ${NAME.display}, on the machine where it runs. A copy installed from npm has no \`src/\`.`,
     '',
     '| Example | Of what | What it shows | Its files | How to get it |',
     '| --- | --- | --- | --- | --- |',
@@ -131,6 +133,12 @@ describe('the examples of what can be added', () => {
     if ('refused' in taken) throw new Error(taken.refused)
     expect(`https://${taken.host}/${taken.owner}/${taken.repo}`).toBe(EXTRA_SHAPES)
     expect((await examples()).filter((row) => row.files.includes('extra-shapes'))).toEqual([])
+  })
+
+  it('says of the line that installs the extra packs that the person types it', () => {
+    const lines = moreExamples().filter((line) => line.typed?.startsWith(`${NAME.command} pack install`))
+    expect(lines).toHaveLength(1)
+    for (const line of lines) expect(line.get).toMatch(/ the person types:$/)
   })
 
   it('the code types the repository of the extra packs in one place: whatever shows it reads it from there', () => {

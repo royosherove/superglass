@@ -1,9 +1,9 @@
 # Extend Superglass: packs, views and rules of your own
 
 Read this when the person wants something of their own in the app, not in one diagram. What is added is
-data: Superglass runs no code from it.
+data: Superglass runs no code from it. With no terminal, you explain and offer: the person types the commands.
 
-For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"parts"` (`reference.md`).
+For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"parts"` (the operations: `reference.md`).
 
 ## What can be added
 
@@ -34,7 +34,7 @@ Examples of each: `extend-examples.md`.
 A pack is a folder: one small file that says what the pack is, a `.json` file for each shape, and pictures as
 `.svg` files. Write every file inside the folder of the pack and nowhere else. The starter is the pack
 `examples/packs/hello`, which comes with Superglass. It lies in the Superglass folder, two folders above what
-`superglass skill path` prints. If the command is not on the PATH: `SKILL.md`.
+`superglass skill path` prints. If the command is not on the PATH: `SKILL.md`. It says how to run it.
 
 1. **Make the folder**, such as `my-pack`, where the person says or in the folder you work in. Never make it
    inside `packs/` of a workspace: a folder there is an installed pack. Its name is the id of the pack:
@@ -156,4 +156,4 @@ Asked for one, say so and make the nearest thing that can.
 ## A program of your own
 
 A UI or a tool of your own is a program outside the app. It drives Superglass as an agent does: by the
-HTTP API, the command line and the MCP server (`reference.md`, `connect.md`).
+HTTP API, the command line and the MCP server (`reference.md` says each; `connect.md` is for a diagram that is open).

@@ -94,6 +94,6 @@ export function moreExamples(): readonly ExampleLine[] {
   const packs = shippedPacks().filter((pack) => pack.shapes.length > 0).length
   return [
     { get: `${packs} packs of shapes come with ${NAME.display}: every folder of builtin/ that has shapes/, each with its page, README.md.` },
-    { get: `More packs to install, and a template for a pack of your own: ${EXTRA_SHAPES}. The person sees them listed with:`, typed: `${NAME.command} pack install ${EXTRA_SHAPES_TYPED}` },
+    { get: `More packs to install, and a template for a pack of your own: ${EXTRA_SHAPES}. To see them listed, the person types:`, typed: `${NAME.command} pack install ${EXTRA_SHAPES_TYPED}` },
   ]
 }

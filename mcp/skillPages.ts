@@ -19,6 +19,9 @@ export interface SkillPage {
 /** The kind of a page. */
 const MARKDOWN = 'text/markdown'
 
+/** Whose the commands of a page are, said in the list to a reader that has tools alone. */
+const FOR_THE_PERSON = 'With tools alone, the commands in it are for the person to type.'
+
 /**
  * The pages of the agent skill that are resources: the page on extending and the two pages it sends its reader
  * to, and no other file. The list is closed here: a new row of the table of ways adds no page to it. Each name
@@ -33,17 +36,17 @@ export function skillPages(): readonly SkillPage[] {
     {
       file: PACK_WAY.page.file,
       title: `Extend ${NAME.display}`,
-      description: `What a person can add to ${NAME.display} of their own, who makes each thing, and the steps of a pack. Read it first when the person asks for something the app itself should have.`,
+      description: `What a person can add to ${NAME.display} of their own, who makes each thing, and the steps of a pack. Read it first when the person asks for something the app itself should have. ${FOR_THE_PERSON}`,
     },
     ...steps.map((way) => ({
       file: way.page.file,
       title: 'Make an extension',
-      description: 'The steps of an extension, from its contract to the offer that the person accepts. Read it before you make one.',
+      description: `The steps of an extension, from its contract to the offer that the person accepts. Read it before you make one. ${FOR_THE_PERSON}`,
     })),
     {
       file: EXAMPLES_PAGE,
       title: 'Examples of what can be added',
-      description: `One row for each example that comes with ${NAME.display}, with where its files are. Read it when you want something to start from.`,
+      description: `One row for each example that comes with ${NAME.display}, with where its files are. Read it when you want something to start from. ${FOR_THE_PERSON}`,
     },
   ]
 }

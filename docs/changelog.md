@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Where two or more connectors join the same two shapes, their texts no longer lie over each other: each
+  stands a little apart along its own line, in the flat view, in 3D and in exports. A text you have dragged
+  stays where you put it.
+- Changing the colour, the look or the text of connectors is faster in a crowded drawing: a connector keeps
+  its path as long as its ends, its kind of line and its bend points stay the same.
 - Raising a layer, or spreading the layers apart, is faster in a large drawing: a right-angled connector
   between two shapes on the same layer keeps its path and only moves to the new height.
 - The command that Live events gives you to copy works as you copy it, whatever the shapes are called, and

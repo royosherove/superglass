@@ -523,7 +523,7 @@ such a view by its name and its id.
 | `superglass://skill/extend-examples.md` | the examples that come with Superglass, each with where its files are |
 
 The three pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this
-way.
+way. The commands in the pages are for the person to type: an agent that has tools alone explains and offers.
 
 | Prompt | Arguments | |
 | --- | --- | --- |

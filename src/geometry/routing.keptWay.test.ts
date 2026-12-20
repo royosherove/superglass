@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, EdgeItem, EdgeRouting, ID } from '../model/types'
-import { searchSteps } from './path'
 import { dragOfShapes, getRoutes } from './routing'
-import { makeDoc as drawingOf } from './testing/drawing'
-import type { EdgeSpec as ConnectorSpec, NodeSpec as ShapeSpec } from './testing/drawing'
-import { MADE_DRAWINGS } from './testing/madeDrawings'
+import { FIRST, SEEDED_SHAPES, SIDES_SAID, changed, madeDrawing, moved, movedTogether, routesAsText, seededCloseDrawing, stepsToRoute, twoAndAThird, withConnectors } from './testing/routesHeld'
 import { seeded, throughFile } from './testing/sankeysByHand'
 
 /**
@@ -15,16 +12,6 @@ import { seeded, throughFile } from './testing/sankeysByHand'
  *
  * The rows count search steps (`searchSteps` of ./path.ts) and read no clock.
  */
-
-/** Every route of the drawing as text, by its connector: every number of it to the last digit. */
-const routesAsText = (doc: ArchDocument): Record<ID, string> => Object.fromEntries([...getRoutes(doc)].map(([id, route]) => [id, JSON.stringify(route)]))
-
-/** The search steps that routing the drawing takes now. */
-function stepsToRoute(doc: ArchDocument): number {
-  const before = searchSteps()
-  getRoutes(doc)
-  return searchSteps() - before
-}
 
 const SECOND = '-second'
 const secondOf = (id: ID): ID => `${id}${SECOND}`
@@ -39,22 +26,14 @@ function withSeconds(doc: ArchDocument, ids: readonly ID[]): ArchDocument {
   return { ...doc, edges: { ...doc.edges, ...Object.fromEntries(seconds) } }
 }
 
-const withConnectors = (doc: ArchDocument, keeps: (id: ID) => boolean): ArchDocument => ({ ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([id]) => keeps(id))) })
-
 const withoutSeconds = (doc: ArchDocument): ArchDocument => withConnectors(doc, (id) => !isSecond(id))
 
-/** The second connectors of `ids` with no other connector of the drawing: what they take to route by themselves. */
-const secondsAlone = (doc: ArchDocument, ids: readonly ID[]): ArchDocument => withConnectors(withSeconds(doc, ids), isSecond)
-
-/** The same drawing with one shape at another place (a new shape object, as an edit makes it). */
-function moved(doc: ArchDocument, id: ID, position: { x: number; z: number }): ArchDocument {
-  return { ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], position } } }
-}
-
-/** The same drawing with one connector changed (a new connector object, as an edit makes it). */
-function changed(doc: ArchDocument, id: ID, change: (edge: EdgeItem) => EdgeItem): ArchDocument {
-  return { ...doc, edges: { ...doc.edges, [id]: change(doc.edges[id]) } }
-}
+/**
+ * The second connectors of `ids` with no other connector, in the drawing read anew: what they take to route by
+ * themselves. Read anew, since a connector of the same id between the same shape objects would take over what
+ * was worked out for it here, or hand it on (./routing.keptLooks.test.ts).
+ */
+const secondsAlone = (doc: ArchDocument, ids: readonly ID[]): ArchDocument => withConnectors(withSeconds(throughFile(doc), ids), isSecond)
 
 /** `count` of `all`, each once, by the seeded numbers. */
 function pickedOf<T>(all: readonly T[], count: number, random: () => number): T[] {
@@ -63,20 +42,7 @@ function pickedOf<T>(all: readonly T[], count: number, random: () => number): T[
 }
 
 /** The made drawing whose fat boxes close the lanes beside and under them (./testing/madeDrawings.ts). */
-const closedLanes = (): ArchDocument => MADE_DRAWINGS.find(({ name }) => name === 'rows-with-fat-shapes')!.make()
-
-const BOX = { width: 120, depth: 80 }
-const FIRST = 'first'
-
-/** Two shapes joined by one connector, and a third: between the two, where the connector must go round it, or `aside`, out of every way. */
-function twoAndAThird(third: 'between' | 'aside', connector: ConnectorSpec = {}): ArchDocument {
-  const shapes: ShapeSpec[] = [
-    { id: 'a', x: 0, z: 0, size: BOX },
-    { id: 'm', x: 240, z: third === 'between' ? 0 : 400, size: BOX },
-    { id: 'b', x: 480, z: 0, size: BOX },
-  ]
-  return throughFile(drawingOf(shapes, [{ id: FIRST, ...connector }]))
-}
+const closedLanes = (): ArchDocument => madeDrawing('rows-with-fat-shapes')
 
 describe('a connector that a second one joins between its two shapes', () => {
   it('searches nothing, nor when the second goes again: a hundred seeded doubles on closed lanes, every route as a file read anew gives it', () => {
@@ -110,6 +76,21 @@ describe('a connector that a second one joins between its two shapes', () => {
     expect(routesAsText(doubled)[FIRST]).not.toBe(lineAlone)
     expect(routesAsText(doubled)).toEqual(routesAsText(throughFile(doubled)))
     expect(routesAsText(withoutSeconds(doubled))[FIRST]).toBe(lineAlone)
+  })
+})
+
+describe('a curved line and a right-angled line between the same sides of the same two shapes', () => {
+  it('go round the shape between them each by its own way: the curved line leaves its shape further before it turns', () => {
+    // One side is said, so the other is chosen by the ways round, and the curved line is then built by a way of its own.
+    const lineOf = (routing: EdgeRouting) => getRoutes(twoAndAThird('between', { routing, sourceSide: 'n' })).get(FIRST)!
+    const [square, curved] = [lineOf('orthogonal'), lineOf('curved')]
+    expect([curved.sourceSide, curved.targetSide]).toEqual([square.sourceSide, square.targetSide])
+    // How far the line runs out of its first shape before its first corner, and into its second after its last.
+    const runs = ({ points }: typeof square): number[] => [0, points.length - 2].map((at) => Math.hypot(points[at + 1].x - points[at].x, points[at + 1].z - points[at].z))
+    const [squareOut, squareIn] = runs(square)
+    const [curvedOut, curvedIn] = runs(curved)
+    expect(curvedOut).toBeGreaterThan(squareOut + 1)
+    expect(curvedIn).toBeGreaterThan(squareIn + 1)
   })
 })
 
@@ -151,8 +132,7 @@ describe('a kept connector that a drag moved with its two shapes', () => {
   it('finds its way at the new place when a second connector comes while the drag is held', () => {
     const doc = twoAndAThird('between')
     getRoutes(doc)
-    const by = { x: 33.333, z: 7.77 }
-    const dragged = ['a', 'm', 'b'].reduce((next, id) => moved(next, id, { x: doc.nodes[id].position.x + by.x, z: doc.nodes[id].position.z + by.z }), doc)
+    const dragged = movedTogether(doc, ['a', 'm', 'b'], { x: 33.333, z: 7.77 })
     dragOfShapes.step(dragged, doc)
     try {
       getRoutes(dragged)
@@ -166,37 +146,6 @@ describe('a kept connector that a drag moved with its two shapes', () => {
   })
 })
 
-const SHAPES = 10
-const SIDES_SAID = ['n', 'e', 's', 'w'] as const
-const LINES: EdgeRouting[] = ['orthogonal', 'orthogonal', 'curved', 'orthogonal', 'straight']
-
-/** A small close drawing by a seeded rule: shapes of several sizes, every fourth on a second layer, and connectors of every kind of line, a side said at some ends, a bend point in some. */
-function seededDrawing(random: () => number): ArchDocument {
-  const whole = (most: number): number => Math.floor(random() * most)
-  const shapes: ShapeSpec[] = Array.from({ length: SHAPES }, (_, index) => ({
-    id: `s${index}`,
-    kind: 'roundedBox',
-    label: `Box ${index}`,
-    layer: index % 4 === 3 ? 1 : 0,
-    x: whole(6) * 150,
-    z: whole(4) * 120,
-    size: { width: 80 + whole(4) * 20, depth: 60 + whole(3) * 20 },
-  }))
-  const connectors: ConnectorSpec[] = Array.from({ length: 12 }, (_, index) => {
-    const from = whole(SHAPES)
-    const to = (from + 1 + whole(SHAPES - 1)) % SHAPES
-    return {
-      id: `c${index}`,
-      source: `s${from}`,
-      target: `s${to}`,
-      routing: LINES[index % LINES.length],
-      ...(index % 5 === 1 ? { sourceSide: SIDES_SAID[whole(SIDES_SAID.length)] } : {}),
-      ...(index % 6 === 4 ? { waypoints: [{ x: whole(750), z: whole(360) }] } : {}),
-    }
-  })
-  return drawingOf(shapes, connectors, 2)
-}
-
 /** One seeded edit: a second connector comes for one of the first ones, every second goes, a shape moves, or a side is said at an end. */
 function seededEdit(doc: ArchDocument, random: () => number): ArchDocument {
   const firsts = Object.keys(doc.edges).filter((id) => !isSecond(id))
@@ -204,7 +153,7 @@ function seededEdit(doc: ArchDocument, random: () => number): ArchDocument {
   const pick = random()
   if (pick < 0.4) return secondOf(one) in doc.edges ? withoutSeconds(doc) : withSeconds(doc, [one])
   if (pick < 0.6) return withoutSeconds(doc)
-  if (pick < 0.85) return moved(doc, `s${Math.floor(random() * SHAPES)}`, { x: Math.floor(random() * 6) * 150, z: Math.floor(random() * 4) * 120 })
+  if (pick < 0.85) return moved(doc, `s${Math.floor(random() * SEEDED_SHAPES)}`, { x: Math.floor(random() * 6) * 150, z: Math.floor(random() * 4) * 120 })
   return changed(doc, one, (edge) => ({ ...edge, target: { ...edge.target, side: SIDES_SAID[Math.floor(random() * SIDES_SAID.length)] } }))
 }
 
@@ -212,7 +161,7 @@ describe('second connectors that come and go among other edits', () => {
   it('leave every route what a file read anew gives, over 240 seeded edits of 40 seeded drawings', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const random = seeded(seed)
-      let doc = throughFile(seededDrawing(random))
+      let doc = throughFile(seededCloseDrawing(random))
       getRoutes(doc)
       for (let edit = 1; edit <= 6; edit++) {
         doc = seededEdit(doc, random)

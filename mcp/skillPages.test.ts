@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { skillDir } from '../cli/paths'
 import { BYTES_MOST } from '../cli/skillFiles'
 import { show } from '../src/api/fields'
-import { TECH } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import type { Backend } from './backend'
 import { createMcpServer } from './server'
 import { notInThisCopy, registerSkillPages, skillPageAddress, skillPages } from './skillPages'
@@ -101,6 +101,51 @@ describe('the pages of the skill that are resources', () => {
       const text = await readFile(new URL(page, import.meta.url), 'utf8')
       for (const file of FILES) expect(text, `${page} ${file}`).toContain(`\`${addressOf(file)}\``)
     }
+  })
+})
+
+describe('the pages as an agent with tools alone reads them', () => {
+  /** What each page says of who does what. */
+  const WHO = 'With no terminal, you explain and offer: the person types the commands.'
+  /** A paragraph says that a person types what it shows. */
+  const PERSON_TYPES = /\bperson\b[^.]*\b(?:types|to type)\b/
+  const pageOf = (file: string): Promise<string> => readFile(path.join(skillDir(), file), 'utf8')
+  /** Where the body of a page begins: its first table or its first heading under the title. */
+  const body = (page: string): number => Math.min(...['\n|', '\n## '].map((mark) => page.indexOf(mark)).filter((at) => at >= 0))
+  /** The addresses of the server that a text names and the server refuses: all but the three pages, the catalogue and a diagram. */
+  function refused(text: string): string[] {
+    const schemes = TECH.mcpKey.read.map((key) => `${key}://`)
+    const answered = schemes.flatMap((scheme) => [`${scheme}catalogue`, ...FILES.map((file) => skillPageAddress(scheme, file))])
+    const named = (text.match(new RegExp(`(?:${TECH.mcpKey.read.join('|')})://[^\\s\`"'|)>]*`, 'gi')) ?? []).map((address) => address.replace(/[.,;:]+$/, ''))
+    return named.filter((address) => !answered.includes(address) && !schemes.some((scheme) => address.startsWith(`${scheme}diagram/`)))
+  }
+
+  it('say in one sentence, before the first table or heading, who does what: the person types the commands', async () => {
+    for (const file of FILES) {
+      const page = await pageOf(file)
+      expect(page, file).toContain(WHO)
+      expect(page.indexOf(WHO), file).toBeLessThan(body(page))
+    }
+  })
+
+  it('say of every line that installs a pack, in its own paragraph, that the person types it', async () => {
+    const install = `${NAME.command} pack install`
+    const installs = new Map<string, string[]>()
+    for (const file of FILES) installs.set(file, (await pageOf(file)).split(/\n\s*\n/).filter((paragraph) => paragraph.includes(install)))
+    for (const [file, paragraphs] of installs) for (const paragraph of paragraphs) expect(paragraph, file).toMatch(PERSON_TYPES)
+    expect([...installs].filter(([, paragraphs]) => paragraphs.length > 0).map(([file]) => file)).toEqual(['extend.md', 'extend-examples.md'])
+  })
+
+  it('are each listed with a sentence that says whose the commands are', () => {
+    for (const { file, description } of skillPages()) expect(description, file).toMatch(/ With tools alone, the commands in it are for the person to type\.$/)
+  })
+
+  it('name no address that the server refuses, which the reader of addresses finds in a made text', async () => {
+    const [first] = FILES
+    const made = `Read \`${addressOf('SKILL.md')}\`, ${addressOf(first)}, ${WRITTEN}catalogue, ${WRITTEN}diagram/d1 and (${TECH.mcpKey.read[0]}://skill/reference.md).`
+    expect(refused(made)).toEqual([addressOf('SKILL.md'), `${TECH.mcpKey.read[0]}://skill/reference.md`])
+    for (const address of refused(made)) expect(await refusal(whole.readResource({ uri: address })), address).toContain('There is no resource at')
+    for (const file of FILES) expect(refused(await pageOf(file)), file).toEqual([])
   })
 })
 

@@ -3,13 +3,13 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { ArchDocument, EdgeRouting, ID } from '../model/types'
-import { searchSteps } from './path'
 import type { RoutedEdge } from './routeTypes'
 import { dragOfShapes, getRoutes, routeEdge } from './routing'
 import { makeDoc as drawingOf } from './testing/drawing'
 import type { EdgeSpec as ConnectorSpec, NodeSpec as ShapeSpec } from './testing/drawing'
 import { lengthInside } from './testing/insideShape'
 import { MADE_DRAWINGS } from './testing/madeDrawings'
+import { moved, routesAsText, stepsToRoute, withConnectors } from './testing/routesHeld'
 import { seeded, throughFile } from './testing/sankeysByHand'
 
 /**
@@ -31,11 +31,6 @@ function makeDoc(nodes: NodeSpec[], edge: EdgeSpec = {}): ArchDocument {
   for (const { layer, ...spec } of nodes) doc.nodes[spec.id] = createNode({ label: '', ...spec, layerId: doc.layers[layer].id })
   doc.edges.e = createEdge({ id: 'e', source: 'a', target: 'b', ...edge })
   return doc
-}
-
-/** The same document with one shape moved (a new node object, as an edit makes it; the rest keep their identity). */
-function moved(doc: ArchDocument, id: string, position: { x: number; z: number }): ArchDocument {
-  return { ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], position } } }
 }
 
 const routeOf = (doc: ArchDocument): RoutedEdge => getRoutes(doc).get('e')!
@@ -141,20 +136,7 @@ const spreadTo = (doc: ArchDocument, layerSpacing: number): ArchDocument => ({ .
 /** The drawing read from the text of its file, with the room under its layers that the stage holds: nothing of it was routed before. */
 const readAnew = (doc: ArchDocument): ArchDocument => withStageGaps(spreadTo(throughFile(doc), doc.settings.layerSpacing), stageGapsOf(doc))
 
-/** Every route of the drawing as text, by its connector: every number of it to the last digit. */
-const routesAsText = (doc: ArchDocument): Record<ID, string> => Object.fromEntries([...getRoutes(doc)].map(([id, route]) => [id, JSON.stringify(route)]))
-
-/** The search steps that routing the drawing takes now. */
-function stepsToRoute(doc: ArchDocument): number {
-  const before = searchSteps()
-  getRoutes(doc)
-  return searchSteps() - before
-}
-
 const onOneLayer = (doc: ArchDocument, id: ID): boolean => doc.nodes[doc.edges[id].source.nodeId].layerId === doc.nodes[doc.edges[id].target.nodeId].layerId
-
-/** The drawing with those of its connectors alone that `keeps` says. */
-const withConnectors = (doc: ArchDocument, keeps: (id: ID) => boolean): ArchDocument => ({ ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([id]) => keeps(id))) })
 
 /** The made drawing of two layers (./testing/madeDrawings.ts): connectors on each layer and connectors between the two. */
 const twoLayers = (): ArchDocument => MADE_DRAWINGS.find(({ name }) => name === 'two-layers')!.make()
