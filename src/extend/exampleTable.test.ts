@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createFromOps } from '../api'
+import { checkIconSet } from '../art/check'
 import { NAME } from '../name.mjs'
 import { sourcesOf } from '../testing/imports'
 import { registerBuiltInKinds } from './builtInKinds'
@@ -83,6 +84,19 @@ describe('the examples of what can be added', () => {
     for (const row of rows) {
       const says = JSON.parse(read(`${row.files}/superglass-pack.json`)) as { name: string; about: string }
       expect([row.name, row.shows, row.typed], row.files).toEqual([says.name, says.about, PACK_WAY.check])
+    }
+  })
+
+  it('holds an example pack with an icon set, a grammar and pictures of its own, that passes the check of an added set', () => {
+    const withSet = readdirSync(resolve(ROOT, 'examples/packs')).filter((id) => existsSync(resolve(ROOT, 'examples/packs', id, 'iconSet/grammar.json')))
+    expect(withSet.length).toBeGreaterThan(0)
+    for (const id of withSet) {
+      const folder = `examples/packs/${id}/iconSet`
+      const drawn = readdirSync(resolve(ROOT, folder)).filter((file) => file.endsWith('.svg'))
+      expect(drawn.length, folder).toBeGreaterThan(0)
+      const pictures = Object.fromEntries(drawn.map((file) => [file.slice(0, -'.svg'.length), read(`${folder}/${file}`)]))
+      expect(checkIconSet({ grammar: JSON.parse(read(`${folder}/grammar.json`)) as unknown, pictures }), folder).toEqual([])
+      expect((JSON.parse(read(`examples/packs/${id}/superglass-pack.json`)) as { brings: object }).brings, folder).toHaveProperty('iconSet')
     }
   })
 

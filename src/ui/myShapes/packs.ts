@@ -11,7 +11,7 @@ import { shapeNameOf } from '../../drop/words'
 import { EXTENSION_LIMITS } from '../../extend/format'
 import { askIcons, ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
-import { seenLine } from '../../extend/packs/manifest'
+import { AN_ICON_SET, seenLine } from '../../extend/packs/manifest'
 import { boundedTo } from '../../extend/packs/sentence'
 import { cutTo } from '../../factory/traces/names'
 import type { OwnShape } from './bodies'
@@ -102,8 +102,15 @@ const counted = (count: number, one: string): string => `${count.toLocaleString(
 
 export const pictureCount = (count: number): string => counted(count, 'picture')
 
-/** What a pack brings, by its counts: "3 pictures", "2 shapes", "3 pictures, 2 shapes". A pack that brings no shape says its pictures alone. */
-export const bringsOf = (icons: number, shapes: number): string => (shapes === 0 ? pictureCount(icons) : icons > 0 ? `${pictureCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape'))
+/**
+ * What a pack brings, by its counts: "3 pictures", "2 shapes", "3 pictures, 2 shapes", and last its icon set where
+ * one was taken: "3 pictures, 2 shapes, an icon set". A pack that brings no shape says its pictures alone; one of
+ * which the icon set alone was taken says the set alone.
+ */
+export function bringsOf(icons: number, shapes: number, iconSet = false): string {
+  const pictures = icons > 0 || (shapes === 0 && !iconSet) ? [pictureCount(icons)] : []
+  return [...pictures, ...(shapes > 0 ? [counted(shapes, 'shape')] : []), ...(iconSet ? [AN_ICON_SET] : [])].join(', ')
+}
 
 /** How many characters of a reason a pack's row shows. */
 const WHY_MOST = 80
@@ -115,7 +122,7 @@ const FIRST_CLAUSE = /^(?:"[^"]*"|[^",;:.]|[,;:.](?=\S))+/
 const clauseOf = (sentence: string): string => boundedTo(FIRST_CLAUSE.exec(sentence)?.[0] ?? sentence, WHY_MOST)
 
 /**
- * What a pack's row says after its name, open or closed: how many pictures and shapes it brings, or in one short
+ * What a pack's row says after its name, open or closed: how many pictures and shapes it brings and whether an icon set, or in one short
  * clause why nothing of it is read, or why it brings nothing where the server left something of it. The clause
  * is the head of the server's own first sentence, which the open group says whole.
  */
@@ -124,9 +131,10 @@ export function packBrings(pack: Pack): string {
   if (fault !== undefined) return `not read: ${clauseOf(fault)}`
   const icons = pack.icons.length
   const shapes = pack.shapes.length
-  if (shapes > 0) return bringsOf(icons, shapes)
+  const iconSet = pack.iconSet !== undefined
+  if (shapes > 0) return bringsOf(icons, shapes, iconSet)
   const [left] = pack.left
-  return icons === 0 && left !== undefined ? `nothing taken: ${clauseOf(left)}` : bringsOf(icons, 0)
+  return icons === 0 && !iconSet && left !== undefined ? `nothing taken: ${clauseOf(left)}` : bringsOf(icons, 0, iconSet)
 }
 
 /** Said in place of the packs where a server that reads packs did not answer the list, or refused it. */

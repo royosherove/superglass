@@ -220,6 +220,11 @@ describe('your packs', () => {
     expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
   })
 
+  it('a pack whose icon set was taken says the set after what else it holds, in its row', async () => {
+    await shownWith(listOf([{ ...aPack('look', 'Look pack', ['router', 'trap', 'gate'], ['crate', 'lambda']), iconSet: '12 pictures of its own, 178 from its grammar.' }]))
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Look pack 3 pictures, 2 shapes, an icon set look/'])
+  })
+
   it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
     await shownWith(listOf([]))
     expect(says()).toEqual(['None yet.'])

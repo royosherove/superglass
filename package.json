@@ -43,6 +43,7 @@
     "skills",
     "builtin",
     "examples/packs/hello",
+    "examples/packs/chalk",
     "docs/api.md",
     "docs/cli.md",
     "docs/mcp.md",

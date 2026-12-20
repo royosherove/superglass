@@ -226,7 +226,7 @@ describe('the small file of a pack', () => {
 
   it('has one name that is written, and a folder without it says so of itself with that name', () => {
     expect(PACK_FILE).toBe('superglass-pack.json')
-    expect(NO_MANIFEST).toBe('no superglass-pack.json: taken as a folder of icons')
+    expect(NO_MANIFEST).toBe('no superglass-pack.json: taken as a folder of pictures')
   })
 })
 

@@ -1,0 +1,14 @@
+{
+  "paper": "#1f4d3a",
+  "ink": "#f4f1e8",
+  "pen": 2,
+  "corner": 8,
+  "frames": {
+    "Agents": "hexagon",
+    "People": "person",
+    "Decisions": "diamond",
+    "Context": "cylinder",
+    "else": "rounded"
+  },
+  "sign": "glyph"
+}

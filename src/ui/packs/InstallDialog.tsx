@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import type { PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
 import { insideCurlyMarks } from '../../model/line'
@@ -12,7 +12,7 @@ import { ShapeIcon } from '../rail/ShapeIcon'
 import './installDialog.css'
 import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
 import type { Outcome } from './installStore'
-import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, TITLE } from './installWords'
+import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
 /**
@@ -39,25 +39,32 @@ function Why({ children }: { children: string }) {
   return <span className="pack-install__why">{children}</span>
 }
 
-/** The side of the picture of a sample, in px. It does not grow with the text: six stand on one line at every size. */
+/** The side of the picture of a sample and of a concept drawn in an icon set, in px. It does not grow with the text: six stand on one line at every size. */
 const SAMPLE_SIDE = 36
+
+/**
+ * The place of one small picture of a row, with what it is called: a listener hears that as the name of the
+ * picture and the pointer reads it in a hint. A place of whose name nothing shows is hidden from a listener. It
+ * takes no press and no stop of the keyboard.
+ */
+function PicturePlace({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <Tooltip content={name}>
+      <span className="pack-install__sample" style={{ width: SAMPLE_SIDE, height: SAMPLE_SIDE }} {...(name ? { role: 'img', 'aria-label': name } : { 'aria-hidden': true })}>
+        {children}
+      </span>
+    </Tooltip>
+  )
+}
 
 /**
  * One sample of a pack: its picture once that was read; until then, and where none is read, the outline of its
  * shape in its colour; where it has no shape either, a plain place. What the sample is called is a stranger's
- * text, laid as text: a listener hears it as the name of the picture and the pointer reads it in a hint. A sample
- * of whose name nothing shows is hidden from a listener. The place takes no press and no stop of the keyboard.
+ * text, laid as text.
  */
 function SamplePlace({ sample }: { sample: Sample }) {
   const artwork = useSamplesDrawn(({ drawn }) => drawn.get(sample))
-  const name = ownNameShown(sample.name)
-  return (
-    <Tooltip content={name}>
-      <span className="pack-install__sample" style={{ width: SAMPLE_SIDE, height: SAMPLE_SIDE }} {...(name ? { role: 'img', 'aria-label': name } : { 'aria-hidden': true })}>
-        {artwork ? <ArtIcon artwork={artwork} size={SAMPLE_SIDE} /> : sample.kind && <ShapeIcon kind={sample.kind} fill={sample.fill ?? undefined} size={SAMPLE_SIDE} />}
-      </span>
-    </Tooltip>
-  )
+  return <PicturePlace name={ownNameShown(sample.name)}>{artwork ? <ArtIcon artwork={artwork} size={SAMPLE_SIDE} /> : sample.kind && <ShapeIcon kind={sample.kind} fill={sample.fill ?? undefined} size={SAMPLE_SIDE} />}</PicturePlace>
 }
 
 /** The samples of a pack on one line, in the order of the answer: its height is that of a picture from the moment the list is drawn. */
@@ -66,6 +73,25 @@ function Samples({ samples }: { samples: readonly Sample[] }) {
     <span className="pack-install__samples" role="group" aria-label={SAMPLES}>
       {samples.map((sample, at) => (
         <SamplePlace key={at} sample={sample} />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * A few shapes of the app as the icon set of a pack draws them, on one line under what the set holds: the look
+ * is seen before the pack is installed. Each is named by the app's own name of the shape. Nothing stands here
+ * for a pack of which no set is drawn.
+ */
+function SetDrawn({ pack }: { pack: string }) {
+  const concepts = useSamplesDrawn(({ sets }) => sets.get(pack))
+  if (!concepts || concepts.length === 0) return null
+  return (
+    <span className="pack-install__samples" role="group" aria-label={SET_DRAWN}>
+      {concepts.map(({ name, artwork }) => (
+        <PicturePlace key={name} name={name}>
+          <ArtIcon artwork={artwork} size={SAMPLE_SIDE} />
+        </PicturePlace>
       ))}
     </span>
   )
@@ -80,8 +106,9 @@ interface PlanRowProps {
 
 /**
  * A pack of the plan: a tick box named by the pack where an install would write it, what it brings, its samples
- * where the answer hands some, and under them what the server says of it. A pack that is installed already or left
- * out has no tick box and no samples, and says why.
+ * where the answer hands some, what its icon set holds with a few shapes drawn in it, and under them what the
+ * server says of it. A pack that is installed already or left out has no tick box, no samples and no shape drawn
+ * in its set, and says why.
  */
 function PlanRow({ pack, ticked, held }: PlanRowProps) {
   return (
@@ -94,15 +121,18 @@ function PlanRow({ pack, ticked, held }: PlanRowProps) {
           <Named pack={pack} />
         </span>
       )}
-      <span className="pack-install__brings">{bringsOf(pack.icons, pack.shapes)}</span>
-      {canBeTicked(pack) && pack.iconSet !== undefined && (
-        <span className="pack-install__why">
-          {ICON_SET.before}
-          {pack.iconSet}
-          {ICON_SET.after}
-        </span>
-      )}
+      <span className="pack-install__brings">{bringsOf(pack.icons, pack.shapes, pack.iconSet !== undefined)}</span>
       {pack.samples.length > 0 && <Samples samples={pack.samples} />}
+      {canBeTicked(pack) && pack.iconSet !== undefined && (
+        <>
+          <span className="pack-install__why">
+            {ICON_SET.before}
+            {pack.iconSet}
+            {ICON_SET.after}
+          </span>
+          <SetDrawn pack={pack.id} />
+        </>
+      )}
       {pack.does === 'replace' && (
         <span className="pack-install__why">
           {REPLACES.before}
@@ -157,7 +187,8 @@ function Came({ outcome }: { outcome: Outcome }) {
  * what an install would do as a list with ticks, and says yes. The server is asked at a press of "Look" or at
  * the key of a new line in the field, never while a person types and not when the field is left. Every word of
  * an answer is laid as text, and of a sample of a pack the app shows its own drawing: the outline of its shape,
- * then the artwork that the reader of a pack's picture wrote. Nothing more is asked for them. The dialog can be
+ * then the artwork that the reader of a pack's picture wrote. Of the icon set of a pack it draws a few shapes
+ * from what the check of a set wrote. Nothing more is asked for them. The dialog can be
  * left at any moment: a look is called off, an install runs on, and nothing of a sample is kept.
  */
 export default function InstallDialog() {

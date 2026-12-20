@@ -72,9 +72,9 @@ export function look(typed: string): void {
       useInstall.setState({ ...EMPTY, refusal: refusalOf(came) })
       return
     }
-    const { pictures, ...plan } = came
+    const { pictures, sets, ...plan } = came
     useInstall.setState({ ...EMPTY, plan, ticked: new Set(plan.packs.flatMap((pack) => (pack.does === 'install' ? pack.id : []))) })
-    readSamples(pictures)
+    readSamples(pictures, sets)
   })
 }
 

@@ -35,6 +35,9 @@ export const ICON_SET = { before: 'Icon set: ', after: ` ${SET_WAITS}` }
 /** What a listener hears the line of a pack's samples called. */
 export const SAMPLES = 'Samples'
 
+/** What a listener hears the line called on which a few shapes are drawn in the icon set of a pack. */
+export const SET_DRAWN = 'Shapes in its icon set'
+
 /** What stands before the name of a pack in a row that has no tick box. */
 export const PACK = 'Pack '
 

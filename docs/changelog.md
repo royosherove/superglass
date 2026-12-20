@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An example pack with an icon set comes with Superglass: `examples/packs/chalk`, a grammar and three
+  pictures. Copy it to start a pack with a look of your own, and check the copy with
+  `superglass pack check <folder>`. The skill for agents has a step for an icon set in a pack, and the pages
+  on extensions and on the command line say where its files go.
+- Packs: "Install packs from GitHub" shows the look of an icon set before you install it. Under a pack
+  that brings an icon set you see up to six shapes drawn in that set, and the line of what the pack brings
+  ends with "an icon set". Only a set that passed the app's check is drawn.
+- Packs: in Settings, Packs, the row of a pack that brings an icon set now says so after its pictures and
+  shapes, for example "3 pictures, 2 shapes, an icon set". My shapes says the same. A folder that has no
+  `superglass-pack.json` says that it is taken as a folder of pictures. At a larger text size the name of
+  a pack keeps its room in that row.
 - A sticky note can hold pictures. Double-click the note, then paste a picture or press "Add a picture"
   in its editor: the picture shows there, under "Markdown" and under "As it looks". A note holds up to
   four pictures, each a PNG, JPEG, GIF or WebP. Superglass draws a picture again before it keeps it, at

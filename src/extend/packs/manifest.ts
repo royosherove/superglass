@@ -25,8 +25,11 @@ export const PACK_FILE = TECH.packFile.written
 const PACK_FORMAT = markWritten('pack')
 const PACK_VERSION = 1
 
-/** What a folder with no small file says of itself: it is taken as a pack of icons under its folder's name. */
-export const NO_MANIFEST = `no ${PACK_FILE}: taken as a folder of icons`
+/** What a folder with no small file says of itself: it is taken as a folder of pictures under its folder's name. */
+export const NO_MANIFEST = `no ${PACK_FILE}: taken as a folder of pictures`
+
+/** How an icon set is said among the things a pack brings: the one wording, on a card at a terminal and in a row of the app. */
+export const AN_ICON_SET = 'an icon set'
 
 export const PACK_LIMITS = {
   /** Packs read in one workspace. */

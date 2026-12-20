@@ -352,6 +352,13 @@ It cannot restyle a maker's own picture, carry a script, a link, an image or a f
 ```
 <!-- contract:icons:end -->
 
+### An icon set in a pack
+
+An icon set can also come in a pack, a folder that a person installs. The pack's folder `iconSet/` holds the
+grammar as `grammar.json` and each picture as `<concept id>.svg`, by the rules above, and the pack's
+`superglass-pack.json` says `"brings": { "iconSet": { "contract": 1 } }`. `superglass pack check <folder>`
+checks it. `examples/packs/chalk` is such a pack to copy. More: [api.md](api.md#packs), "An icon set".
+
 <!-- contract:rule:start -->
 ## A rule
 

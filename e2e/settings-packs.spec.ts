@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
@@ -279,6 +280,27 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.keyboard.press('Space')
       await expect(fold(page)).toHaveAttribute('aria-expanded', 'false')
       await expect(behind).toBeHidden()
+    })
+
+    test('a pack whose icon set was taken says “an icon set” after what else it brings, and at the largest text its name still has room beside it', async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: '150' })))
+      await pageMarked(page, true)
+      await packsAnswered(page, { packs: [{ ...HELLO, id: 'look', name: 'Look pack', shapes: ['crate', 'lambda'], iconSet: '12 pictures of its own, 178 from its grammar.' }] })
+      // The page asks for the files of the shapes and of the set that a row says: this stood-in server has none.
+      await page.route(
+        (url) => url.pathname.startsWith('/api/packs/look/'),
+        (route) => route.fulfill({ status: 404, json: {} }),
+      )
+      await openApp(page, query)
+      await showSettings(page)
+      await toSettingsTab(page, PACKS)
+      const yours = list(page).getByRole('list', { name: 'Your packs', exact: true })
+      await expect(yours.locator('.settings-packs__row')).toHaveCount(1)
+      expect(await rowsOf(yours)).toEqual(['Look pack 3 pictures, 2 shapes, an icon set look/'])
+      // The name is not laid under the words after it, and no word of the row leaves the tab.
+      const [name, holds, panel] = await Promise.all([yours.locator('.settings-packs__name').boundingBox(), yours.locator('.settings-packs__holds').boundingBox(), list(page).boundingBox()])
+      expect(await yours.locator('.settings-packs__name').evaluate((cell) => cell.scrollWidth <= cell.clientWidth)).toBe(true)
+      expect(name && holds && panel && name.x + name.width <= holds.x && holds.x + holds.width <= panel.x + panel.width).toBe(true)
     })
 
     test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {
@@ -645,15 +667,69 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect.poll(() => installs.sent).toEqual([{ address: 'octo/shapes@main' }, { word: WORD, write: [{ id: 'aws', does: 'install' }, { id: 'er', does: 'install' }] }])
     })
 
-    test('the row of a pack that brings an icon set says under its count what the set holds and that it changes no drawing until it is chosen, whole inside the dialog', async ({ page }) => {
+    test('the row of a pack that brings an icon set says the set last in what the pack brings, and under it what the set holds and that it changes no drawing until it is chosen, whole inside the dialog', async ({ page }) => {
       const SET = '12 pictures of its own, 342 from its grammar.'
       const plan = [planned('look', 'Look pack', 'install', { iconSet: SET }), planned('plain', 'Plain pack', 'install'), planned('here', 'Here pack', 'same', { iconSet: SET })]
       await openInstaller(page, query, { packs: [] }, installsOf(planOf(plan)))
       await lookAt(page, 'octo/shapes/sets')
       await expect(ticks(page).first()).toBeFocused()
-      expect(await planRows(page)).toEqual([`“Look pack” | 3 pictures | Icon set: ${SET} It changes no drawing until you choose it.`, '“Plain pack” | 3 pictures', 'Pack “Here pack” | 3 pictures | Installed already: nothing would change.'])
+      expect(await planRows(page)).toEqual([`“Look pack” | 3 pictures, an icon set | Icon set: ${SET} It changes no drawing until you choose it.`, '“Plain pack” | 3 pictures', 'Pack “Here pack” | 3 pictures, an icon set | Installed already: nothing would change.'])
       const [line, dialog] = await Promise.all([installer(page).locator('.pack-install__row').first().locator('.pack-install__why').boundingBox(), installer(page).boundingBox()])
       expect(line && dialog && line.x >= dialog.x && line.x + line.width <= dialog.x + dialog.width).toBe(true)
+    })
+
+    test('a pack that brings an icon set shows six shapes drawn in the set before “Install”, on one line under what the set holds, from the one answer; of a set that holds more than drawings nothing is drawn and nothing runs', async ({ page }) => {
+      const sign = (...points: number[]): string => String.fromCodePoint(...points)
+      const tag = (inside: string): string => `${sign(0x3c)}${inside}${sign(0x3e)}`
+      const { grammar, pictures } = (JSON.parse(readFileSync(BLUEPRINT, 'utf8')) as { content: { grammar: unknown; pictures: Record<string, string> } }).content
+      const [[first, good], second] = Object.entries(pictures)
+      const setOf = (...drawn: [string, string][]) => ({ grammar: JSON.stringify(grammar), pictures: drawn.map(([name, svg]) => ({ name, svg })) })
+      const carries = good.replace(tag('/svg'), `${tag('script')}hit()${tag('/script')}${tag('image href="https://outside.example/x.png" width="10" height="10" onerror="hit()"/')}${tag('/svg')}`)
+      expect(carries).not.toBe(good)
+      const SET = '2 pictures of its own, 176 from its grammar.'
+      const plan = [planned('look', 'Look pack', 'install', { iconSet: SET, iconSetFiles: setOf([first, good], second) }), planned('odd', 'Odd pack', 'install', { iconSet: SET, iconSetFiles: setOf([first, carries], second) }), planned('here', 'Here pack', 'same', { iconSet: SET, iconSetFiles: setOf([first, good]) })]
+      await page.addInitScript(() => {
+        Object.assign(window, { hits: 0, hit: () => (window as unknown as { hits: number }).hits++ })
+      })
+      const outside: string[] = []
+      page.on('request', (request) => {
+        if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:)/.test(request.url())) outside.push(request.url())
+      })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await openInstaller(page, query, { packs: [] }, installsOf(planOf(plan)))
+      const asked: string[] = []
+      page.on('request', (request) => asked.push(`${request.method()} ${new URL(request.url()).pathname}`))
+      await lookAt(page, 'octo/shapes/sets')
+      await expect(ticks(page).first()).toBeFocused()
+
+      // Only the row of the set that passes the check draws, and what the pack brings says the set last.
+      const drawn = installer(page).getByRole('group', { name: 'Shapes in its icon set', exact: true })
+      await expect(drawn.locator('.pack-install__sample .art-icon')).toHaveCount(6)
+      await expect(installer(page).getByRole('group')).toHaveCount(1)
+      const says = `Icon set: ${SET} It changes no drawing until you choose it.`
+      expect(await planRows(page)).toEqual([`“Look pack” | 3 pictures, an icon set | ${says} | `, `“Odd pack” | 3 pictures, an icon set | ${says}`, 'Pack “Here pack” | 3 pictures, an icon set | Installed already: nothing would change.'])
+      await expect(installer(page).locator('.pack-install__row').first().getByRole('group')).toHaveCount(1)
+
+      // Six places of 36 px on one line inside the dialog, each heard by the name of a shape; the pointer reads that name in a hint.
+      const places = drawn.getByRole('img')
+      const boxes = await places.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }))
+      const dialog = await installer(page).boundingBox()
+      expect(boxes.map(({ width, height }) => [Math.round(width), Math.round(height)])).toEqual(Array.from({ length: 6 }, () => [36, 36]))
+      expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(1)
+      expect(dialog && boxes.every(({ x, width }) => x >= dialog.x && x + width <= dialog.x + dialog.width)).toBe(true)
+      const names = await places.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''))
+      expect([new Set(names).size, names.every((name) => name.length > 0)]).toEqual([6, true])
+      await places.first().hover()
+      await expect(page.getByRole('tooltip')).toHaveText(names[0])
+
+      // Nothing of the set that holds more than drawings is on the page, nothing ran, and no picture takes the keyboard or a request.
+      await expect(installer(page).locator('script, image, foreignObject')).toHaveCount(0)
+      expect(await made(installer(page))).toEqual([0, []])
+      await page.keyboard.press('Tab')
+      await expect(ticks(page).nth(1)).toBeFocused()
+      expect(asked).toEqual(['POST /api/pack-install'])
+      expect([await page.evaluate(() => (window as unknown as { hits: number }).hits), outside, errors]).toEqual([0, [], []])
     })
 
     test('each refusal is the server’s own sentence under the field, and the field keeps what was typed', async ({ page }) => {

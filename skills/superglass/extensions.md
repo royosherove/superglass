@@ -87,6 +87,9 @@ for you.
 - **Many pictures go in several calls**, the later ones with `--merge` (`"merge": true`).
 - After a change of the grammar's "paper", the app offers the person "Repaint this drawing": tell them so.
 - Draw every picture yourself: copy no icon and no logo of a product.
+- **An icon set can also come in a pack**: the grammar as `iconSet/grammar.json`, each picture as
+  `iconSet/<concept id>.svg`, by the same rules. The steps: `extend.md`, "A pack". One to copy:
+  `examples/packs/chalk`.
 
 ## What not to promise
 

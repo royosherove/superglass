@@ -13,9 +13,10 @@ import { isRaw, sentences, texts } from './client'
 import type { Raw } from './client'
 import { COPIED_SHAPE_LISTS } from './lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+import type { PackSetFiles } from './manifest'
 import { packsAreMarked } from './marked'
-import { SAMPLE_LIMITS, SAMPLE_PICTURES_MOST } from './sampleFiles'
-import type { Sample, SamplePicture } from './sampleFiles'
+import { SAMPLE_LIMITS, SAMPLE_PICTURES_MOST, SET_SHOWN_LIMITS } from './sampleFiles'
+import type { Sample, SamplePicture, SetShown } from './sampleFiles'
 import { boundedTo } from './sentence'
 
 const INSTALL_ADDRESS = '/api/pack-install'
@@ -56,9 +57,10 @@ export interface Plan {
   word: string
 }
 
-/** A plan as it comes: with the texts of the pictures of its samples, which wait to be read and are no part of the plan that is kept. */
+/** A plan as it comes: with the texts of the pictures of its samples and of the icon sets of its packs, which wait to be read and are no part of the plan that is kept. */
 export interface PlanCame extends Plan {
   pictures: SamplePicture[]
+  sets: SetShown[]
 }
 
 /** A pack that an install names, with what the plan said an install does with it. */
@@ -119,6 +121,21 @@ function readSamples(value: unknown, pictures: SamplePicture[]): Sample[] {
   return samples
 }
 
+/**
+ * What an answer hands of the icon set of a pack: its grammar and a few of its pictures, each a text within its
+ * bound (`SET_SHOWN_LIMITS`). Null where any part of it is something else: a set is drawn whole or not at all.
+ */
+function setFilesOf(value: unknown): PackSetFiles | null {
+  if (!isRaw(value) || !Array.isArray(value.pictures) || value.pictures.length > SET_SHOWN_LIMITS.pictures) return null
+  const grammar = value.grammar === null ? null : fileText(value.grammar, SET_SHOWN_LIMITS.grammarBytes)
+  const pictures = value.pictures.flatMap((one: unknown) => {
+    const name = isRaw(one) ? fileText(one.name, PACK_LIMITS.fileName) : null
+    const svg = isRaw(one) ? fileText(one.svg, SET_SHOWN_LIMITS.pictureBytes) : null
+    return name && svg !== null ? [{ name, svg }] : []
+  })
+  return (grammar === null && value.grammar !== null) || pictures.length < value.pictures.length ? null : { grammar, pictures }
+}
+
 function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | null {
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
@@ -141,20 +158,24 @@ function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | n
 /**
  * The plan of an answer; null where the answer names no word or lists no packs. A pack is a row once: a second
  * one under the same id is passed over, with its samples. Of the pictures of the samples the first
- * `SAMPLE_PICTURES_MOST` are handed on; the sample of a later one is kept without it.
+ * `SAMPLE_PICTURES_MOST` are handed on; the sample of a later one is kept without it. What the answer hands of
+ * the icon set of a pack is handed on where an install would write the pack with its set.
  */
 function readPlan(answer: Raw): PlanCame | null {
   if (typeof answer.word !== 'string' || answer.word === '' || !Array.isArray(answer.packs)) return null
   const packs: PlannedPack[] = []
   const pictures: SamplePicture[] = []
+  const sets: SetShown[] = []
   for (const one of answer.packs.slice(0, PACK_ROWS_MOST)) {
     const ofPack: SamplePicture[] = []
     const pack = readPlanned(one, ofPack)
     if (!pack || packs.some(({ id }) => id === pack.id)) continue
     packs.push(pack)
     pictures.push(...ofPack.slice(0, SAMPLE_PICTURES_MOST - pictures.length))
+    const files = isWritten(pack.does) && pack.iconSet !== undefined && isRaw(one) ? setFilesOf(one.iconSetFiles) : null
+    if (files) sets.push({ of: pack.id, files })
   }
-  return { from: said(answer.from) ?? '', folder: said(answer.folder) ?? '', said: sentences(answer.said), packs, word: answer.word, pictures }
+  return { from: said(answer.from) ?? '', folder: said(answer.folder) ?? '', said: sentences(answer.said), packs, word: answer.word, pictures, sets }
 }
 
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.slice(0, PACK_ROWS_MOST).flatMap((one) => idOf(one) ?? []) : [])

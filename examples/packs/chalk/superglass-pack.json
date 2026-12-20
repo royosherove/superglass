@@ -1,0 +1,10 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Chalk board",
+  "about": "An icon set to try a pack with: chalk lines on a green board.",
+  "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "brings": { "iconSet": { "contract": 1 } }
+}

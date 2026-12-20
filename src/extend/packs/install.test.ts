@@ -56,6 +56,7 @@ describe('asking what an install would do', () => {
       said: ['One folder is no pack.'],
       word: 'w'.repeat(22),
       pictures: [],
+      sets: [],
       packs: [
         { id: 'new', name: 'new pack', icons: 3, shapes: 2, left: ['One picture is left.'], does: 'install', replaces: null, why: null, samples: [] },
         { id: 'old', name: 'old pack', icons: 3, shapes: 2, left: [], does: 'replace', replaces: 'old', why: null, samples: [] },
@@ -139,6 +140,52 @@ describe('asking for an install', () => {
   ])('says of a refusal %s', async (_, came, refused) => {
     answer = came
     expect(await askInstall('w', TICKS)).toEqual(refused)
+  })
+})
+
+describe('the icon sets of the packs of a plan', () => {
+  const SET = '1 picture of its own, 178 from its grammar.'
+  const FILES = { grammar: '{"ink":"#1b2a4a"}', pictures: [{ name: 'agent', svg: 'the picture of agent' }] }
+  const setsOf = async (packs: unknown[]) => {
+    answer = { status: 200, body: planOf(packs) }
+    const plan = await ask()
+    if (plan === null || 'refused' in plan) throw new Error('no plan came')
+    return plan.sets
+  }
+
+  it('hands on beside the plan what the answer hands of the icon set of a pack that an install would write with its set, under the id of the pack; the plan that is kept holds no text of it', async () => {
+    answer = { status: 200, body: planOf([card('new', 'install', { iconSet: SET, iconSetFiles: FILES }), card('old', 'replace', { replaces: 'old', iconSet: SET, iconSetFiles: { grammar: null, pictures: [] } })]) }
+    const plan = await ask()
+    if (plan === null || 'refused' in plan) throw new Error('no plan came')
+    expect(plan.sets).toEqual([{ of: 'new', files: FILES }, { of: 'old', files: { grammar: null, pictures: [] } }])
+    expect(JSON.stringify(plan.packs)).not.toContain('the picture of')
+  })
+
+  it('hands on none of a pack that an install would not write, and none of a pack whose answer says no icon set', async () => {
+    expect(await setsOf([card('here', 'same', { iconSet: SET, iconSetFiles: FILES }), card('out', 'left-out', { why: 'Left out.', iconSet: SET, iconSetFiles: FILES }), card('plain', 'install', { iconSetFiles: FILES })])).toEqual([])
+  })
+
+  it('takes a set whole or not at all: a seventh picture, a picture of more signs than a set keeps, a grammar of more signs than its file has bytes, and a part that is no text each leave the set out, never the row', async () => {
+    const picture = (svg: unknown, name: unknown = 'agent') => ({ name, svg })
+    const whole = { grammar: 'g'.repeat(8_000), pictures: Array.from({ length: 6 }, (_, at) => picture('p'.repeat(12_000), `c${at}`)) }
+    const parts: unknown[] = [
+      whole,
+      { ...whole, pictures: [...whole.pictures, picture('p', 'c6')] },
+      { grammar: null, pictures: [picture('p'.repeat(12_001))] },
+      { grammar: 'g'.repeat(8_001), pictures: [] },
+      { grammar: 7, pictures: [] },
+      { pictures: [] },
+      { grammar: null, pictures: [picture(7)] },
+      { grammar: null, pictures: [picture('p', '')] },
+      { grammar: null, pictures: [picture('p', 'n'.repeat(81))] },
+      { grammar: null, pictures: 'p' },
+      'files',
+    ]
+    answer = { status: 200, body: planOf(parts.map((iconSetFiles, at) => card(`pack-${at}`, 'install', { iconSet: SET, iconSetFiles }))) }
+    const plan = await ask()
+    if (plan === null || 'refused' in plan) throw new Error('no plan came')
+    expect(plan.sets).toEqual([{ of: 'pack-0', files: whole }])
+    expect(plan.packs).toHaveLength(parts.length)
   })
 })
 

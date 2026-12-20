@@ -5,7 +5,10 @@
  * the kind and the colour of its shape, and the text of its picture only until that picture is read.
  */
 import type { Color, ShapeKind } from '../../model/types'
+import { SET_RULES } from '../../art/check'
 import { PACK_LIMITS } from './manifest'
+import type { PackSetFiles } from './manifest'
+import { SET_BYTES_MOST } from './packPath'
 
 export const SAMPLE_LIMITS = {
   /** Bytes of one picture: a larger one is not handed. */
@@ -35,4 +38,25 @@ export interface Sample {
 export interface SamplePicture {
   of: Sample
   text: string
+}
+
+/**
+ * What an answer hands of the icon sets of its packs before a pack is installed, at the most. Each text is one
+ * that the check of a set wrote out. A set is handed whole within these bounds or not at all.
+ */
+export const SET_SHOWN_LIMITS = {
+  /** Pictures of one set: the concepts that the list draws in it. */
+  pictures: 6,
+  /** Bytes of one picture: the signs that the check of a set keeps of a picture at the most. */
+  pictureBytes: SET_RULES.picture,
+  /** Bytes of the grammar of one set: those of its file at the most. */
+  grammarBytes: SET_BYTES_MOST.grammar,
+  /** Bytes that the sets of one answer take in it, as the answer writes their texts. */
+  answerBytes: 400_000,
+} as const
+
+/** What an answer hands of the icon set of the pack of this id, while it waits for the check of a set: its grammar and a few of its pictures. */
+export interface SetShown {
+  of: string
+  files: PackSetFiles
 }

@@ -89,6 +89,10 @@ describe('what of a repository\'s listing is a pack', () => {
     expect(read(`${listing(SMALL)}${entry('icons', '040000', 'tree')}${entry('icons/crate.svg', '100600')}`).left).toEqual({ unknown: 2 })
   })
 
+  it('says of files in the folders of a kind, where no small file is, that this is a folder of pictures', () => {
+    expect(leftSaid({ folders: 2 })).toEqual(['2 files in "icons", "shapes" or "iconSet" were passed over: with no superglass-pack.json this is a folder of pictures, and only the .svg files at its top are taken.'])
+  })
+
   it('no small file: a folder of icons, as today', () => {
     const tree = read(listing('LICENSE', 'crate.svg', 'Lighthouse.svg', 'icons/router.svg', 'shapes/router.json', 'shapes/router.svg'))
     expect(tree.files.map(({ kind, name, as }) => ({ kind, name, as }))).toEqual([

@@ -232,7 +232,7 @@ describe('the dialog that says what a person can add', () => {
   it('says where the files of the pack to copy are, and that the page of the skill shows each: no other row names a page', async () => {
     await openIt()
     for (const at of [0, 1, 2]) await pressName(at)
-    expect(shown(rows()[0].querySelector('[data-extend-examples="pack"]')!).map((line) => line[2])).toEqual([`examples/packs/hello in the folder of ${NAME.display}`])
+    expect(shown(rows()[0].querySelector('[data-extend-examples="pack"]')!).map((line) => line[2])).toEqual([`examples/packs/chalk in the folder of ${NAME.display}`, `examples/packs/hello in the folder of ${NAME.display}`])
     const pages = rows().map((row) => text(row.querySelector('[data-extend-page]')))
     expect(pages).toEqual([pageSays(PACK_WAY), '', ''])
     expect(pages[0]).toBe(`How to make one, file by file: extend.md of the ${NAME.display} skill, the part “A pack”.`)

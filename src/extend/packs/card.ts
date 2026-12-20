@@ -3,7 +3,7 @@ import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
 import { SET_WAITS } from '../icons/kind'
 import { counted } from './leftSays'
-import { NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
+import { AN_ICON_SET, NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
 import { isDevice, nameLeft, UNWRITABLE } from './packPath'
 
@@ -221,7 +221,7 @@ const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
 function bringsLine(card: PackCard): string {
   const pictures = card.ownPictures ? [`${formatCount(card.ownPictures)} with ${card.ownPictures === 1 ? 'its' : 'their'} own picture`, counted(card.icons, 'more picture')] : [counted(card.icons, 'picture')]
   const shapes = counted(card.shapes, 'shape')
-  if (card.iconSet) return `Brings ${[shapes, ...pictures].join(', ')} and an icon set.`
+  if (card.iconSet) return `Brings ${[shapes, ...pictures].join(', ')} and ${AN_ICON_SET}.`
   return `Brings ${shapes}${card.ownPictures ? `, ${pictures.join(', and ')}` : ` and ${pictures[0]}`}.`
 }
 

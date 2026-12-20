@@ -29,7 +29,10 @@ import { COMMANDS, run } from './run'
  */
 const FILE = 'extend.md'
 const PAGE = path.join(skillDir(), FILE)
-const HELLO = path.resolve(__dirname, '../examples/packs/hello')
+const EXAMPLE_PACKS = path.resolve(__dirname, '../examples/packs')
+const HELLO = path.join(EXAMPLE_PACKS, 'hello')
+/** The example pack that brings an icon set. */
+const WITH_ICON_SET = path.join(EXAMPLE_PACKS, 'chalk')
 const WRITES_THE_PAGE = 'npx vitest run --config server/vitest.config.ts cli/skillExtend.test.ts -u'
 const old = `skills/${NAME.command}/${FILE} no longer says what src/extend/ways.ts says. Write its made lines anew with "${WRITES_THE_PAGE}" and read the difference before you commit it.`
 
@@ -151,8 +154,13 @@ describe('the page of the skill that says how the app is extended', () => {
   })
 
   it('says that the page of a pack is written only after the check took the pack, and that the pictures of an icon set are the maker\'s own', () => {
-    expect(sentences()).toContain('**Write the page of the pack**, only after step 6 ends as said:')
+    expect(sentences()).toContain('**Write the page of the pack**, only after step 7 ends as said:')
     expect(sentences()).toContain('Draw every picture of an icon set yourself: copy no icon and no logo of a product.')
+  })
+
+  it('names iconSet among the folders that "brings" names, and has one step for an icon set: its files, and the command that says its rules', () => {
+    expect(sentences()).toContain('`brings` names the folders that are read: `shapes`, `icons`, `iconSet`.')
+    expect(sentences()).toContain(`**An icon set** is \`my-pack/iconSet/grammar.json\`, \`iconSet/<concept id>.svg\` or both, with \`iconSet\` in \`brings\`: \`${NAME.command} extension contract icons\` says the rules.`)
   })
 
   it('says where the starter lies: two folders above the folder that "skill path" prints', async () => {
@@ -178,13 +186,16 @@ describe('the check of the starter pack, as the page of the skill says it ends',
   let root: string
   const [pack, workspace, home] = ['my-pack', 'workspace', 'home']
 
-  /** `pack check` of the copy, in process: no server is asked and none is started. */
-  async function check(...options: string[]): Promise<{ code: number; out: string }> {
+  /** `pack check` of a folder, in process: no server is asked and none is started. */
+  async function checkOf(folder: string, ...options: string[]): Promise<{ code: number; out: string }> {
     const out: string[] = []
     const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: path.join(root, home) }
-    const code = await run(['pack', 'check', pack, '--dir', path.join(root, workspace), ...options], io)
+    const code = await run(['pack', 'check', folder, '--dir', path.join(root, workspace), ...options], io)
     return { code, out: out.join('\n') }
   }
+
+  /** `pack check` of the copy of the starter. */
+  const check = (...options: string[]): Promise<{ code: number; out: string }> => checkOf(pack, ...options)
 
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'skill-extend-'))
@@ -203,10 +214,8 @@ describe('the check of the starter pack, as the page of the skill says it ends',
     await mkdir(path.join(plain, 'shapes'), { recursive: true })
     await writeFile(path.join(plain, 'superglass-pack.json'), `{ "format": "superglass-pack", "version": 1, "brings": ${brings} }`)
     await writeFile(path.join(plain, 'shapes', 'gate.json'), JSON.stringify({ name: 'Gate', hint: 'Lets work through when it is ready', group: 'Flow', kind: 'box' }))
-    const out: string[] = []
-    const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: path.join(root, home) }
-    const code = await run(['pack', 'check', 'plain-pack', '--dir', path.join(root, workspace), '--json'], io)
-    const said = JSON.parse(out.join('\n')) as { taken: boolean; packs: { shapes: number; left: string[] }[] }
+    const { code, out } = await checkOf('plain-pack', '--json')
+    const said = JSON.parse(out) as { taken: boolean; packs: { shapes: number; left: string[] }[] }
     expect([code, said.taken, said.packs.map((one) => [one.shapes, one.left])]).toEqual([EXIT.ok, true, [[1, []]]])
   })
 
@@ -223,6 +232,17 @@ describe('the check of the starter pack, as the page of the skill says it ends',
       expect(out).not.toContain(word)
     }
     expect(sentences()).toContain('The exit code is then 0.')
+    expect(code).toBe(EXIT.ok)
+  })
+
+  it('takes the example pack that brings an icon set, laid out as the step says, and its card says what the set holds', async () => {
+    const files = await readdir(path.join(WITH_ICON_SET, 'iconSet'))
+    const pictures = files.filter((file) => file.endsWith('.svg'))
+    expect(files.filter((file) => file !== 'grammar.json' && !pictures.includes(file))).toEqual([])
+    expect([files.includes('grammar.json'), pictures.length > 0]).toEqual([true, true])
+    const { code, out } = await checkOf(WITH_ICON_SET)
+    expect(out).toMatch(new RegExp(`^ *Icon set: ${pictures.length} pictures of its own, \\d+ from its grammar\\.$`, 'm'))
+    expect(['Left out:', 'Fault:'].filter((word) => out.includes(word))).toEqual([])
     expect(code).toBe(EXIT.ok)
   })
 
@@ -273,9 +293,11 @@ describe('how the page and the starter pack reach an agent', () => {
     expect(await readFile(path.resolve(__dirname, '../CONTRIBUTING.md'), 'utf8')).toContain(linkFrom('.'))
   })
 
-  it('the package ships the starter pack', () => {
+  it('the package ships every example pack, the starter among them', async () => {
     const { files } = JSON.parse(readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')) as { files: string[] }
-    expect(files).toContain(path.relative(path.resolve(__dirname, '..'), HELLO).split(path.sep).join('/'))
+    const packs = (await readdir(EXAMPLE_PACKS)).map((id) => `examples/packs/${id}`)
+    expect(packs).toContain('examples/packs/hello')
+    expect(packs.filter((folder) => !files.includes(folder))).toEqual([])
     expect(sentences()).toContain('`examples/packs/hello`, which comes with Superglass')
   })
 })
@@ -295,6 +317,12 @@ describe('what the other pages of the skill say of extending', () => {
 
   it('the reference has a row in its list of tools for each tool of the extensions', () => {
     for (const tool of EXTENSION_TOOLS) expect(under('The MCP tools'), tool).toContain(`\n| \`${tool}\` |`)
+  })
+
+  it('the page of the extensions says that an icon set can also come in a pack, as which files, and names the example pack that has one', async () => {
+    const text = (await readFile(path.join(skillDir(), 'extensions.md'), 'utf8')).replace(/\s+/g, ' ')
+    expect(text).toContain('**An icon set can also come in a pack**: the grammar as `iconSet/grammar.json`, each picture as `iconSet/<concept id>.svg`, by the same rules.')
+    expect(text).toContain(`One to copy: \`examples/packs/${path.basename(WITH_ICON_SET)}\`.`)
   })
 
   it('the first page of the skill names the page of the examples among its pages', async () => {

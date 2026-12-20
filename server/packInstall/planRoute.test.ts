@@ -565,6 +565,14 @@ describe('POST /api/pack-install hands the files of the samples of a pack that w
     for (const kept of ['<svg', 'viewBox', 'hexagon']) expect(text).not.toContain(kept)
   })
 
+  it('hands of the icon set of a pack that an install would write its grammar as the check of a set wrote it out, as `iconSetFiles`, and no such field of a pack that brings no set', async () => {
+    await serveRepository({ sets: { looks: { [PACK_FILE]: smallFile('Looks', 'icons', 'iconSet'), icons: { 'crate.svg': SVG }, iconSet: { 'grammar.json': '{"ink":"#1b2a4a","paper":"#ffffff"}' } }, plain: drawn({ 'crate.svg': SVG }) } })
+    const [pack, plain] = (await ask(SETS)).body.packs as { does: string; iconSet?: string; iconSetFiles?: { grammar: string; pictures: unknown[] } }[]
+    expect([pack.does, typeof pack.iconSet, pack.iconSetFiles?.pictures, JSON.parse(pack.iconSetFiles?.grammar ?? '{}').ink]).toEqual(['install', 'string', [], '#1b2a4a'])
+    // The answer of a pack that brings no set has no such field.
+    expect([plain.does, Object.keys(plain).filter((key) => /set/i.test(key))]).toEqual(['install', []])
+  })
+
   it('hands six samples of a pack at the most: its first shapes where it names none, and of a pack with no shape its first pictures by name', async () => {
     const names = Array.from({ length: PACK_LIMITS.samples + 2 }, (_, at) => `n${at + 1}`)
     await serveRepository({ sets: { drawn: drawn(Object.fromEntries(names.map((name, at) => [`${name}.svg`, pictureOf(SVG.length + at)]))), shaped: shaped(Object.fromEntries(names.map((name) => [`${name}.json`, SHAPE]))) } })

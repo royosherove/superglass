@@ -26,7 +26,7 @@ import { isHex } from './source'
  * - WHAT IS LEFT IS COUNTED BY ITS REASON and said in a sentence a reason: no name of a stranger's file stands
  *   in a sentence.
  *
- * A repository with no small file is taken as a folder of icons, as a folder copied by hand is: the pictures
+ * A repository with no small file is taken as a folder of pictures, as a folder copied by hand is: the pictures
  * at its top, and nothing of the folders inside.
  */
 
@@ -122,7 +122,7 @@ const TREE_SAYS: Record<TreeLeft, (many: number) => string> = {
   'shape-id': (many) => `${counted(many, 'shape')} ${was(many)} left: a shape's file is named by its id, in lower-case letters, digits and hyphens.`,
   twins: (many) => `${counted(many, 'file')} ${was(many)} left: another file of the pack has the same name, or the same but for its capitals.`,
   loose: LEFT_SAYS.loose,
-  folders: (many) => `${counted(many, 'file')} in ${KIND_FOLDERS} ${was(many)} passed over: with no ${PACK_FILE} this is a folder of icons, and its pictures are the .svg files at its top.`,
+  folders: (many) => `${counted(many, 'file')} in ${KIND_FOLDERS} ${was(many)} passed over: with no ${PACK_FILE} this is a folder of pictures, and only the .svg files at its top are taken.`,
   'not-brought': (many) => `${counted(many, 'file')} in ${KIND_FOLDERS} ${was(many)} passed over: the pack does not say that it brings ${many === 1 ? 'it' : 'them'}.`,
   stray: LEFT_SAYS.stray,
   heavy: (many) => `${counted(many, 'file')} ${was(many)} left: a picture may be ${formatCount(PACK_LIMITS.svgBytes)} bytes and a shape's file ${formatCount(PACK_LIMITS.shapeBytes)}.`,

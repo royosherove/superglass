@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EXTENSION_LIMITS } from '../../extend/format'
 import { ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
+import { cardLines, packCard } from '../../extend/packs/card'
 import { pictureCount, NO_TILES, noPackYet, ownSentenceShown, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
 import type { IconRoads } from './packs'
 
@@ -264,6 +265,22 @@ describe('what a pack\'s row says after its name', () => {
     expect(packBrings(pack({ icons: ['crate', 'lighthouse', 'router'], shapes: ['router', 'crate'] }))).toBe('3 pictures, 2 shapes')
     expect(packBrings(pack({ shapes: ['router'], left: ['"shapes/odd.json" was left: it is not JSON.'] }))).toBe('1 shape')
     expect(packBrings(pack({ shapes: Array.from({ length: 2000 }, (_, index) => `shape-${index}`) }))).toBe('2,000 shapes')
+  })
+
+  it('an icon set that was taken, last, in the words a card at a terminal says it by', () => {
+    const iconSet = '12 pictures of its own, 178 from its grammar.'
+    expect(packBrings(pack({ icons: ['crate', 'lighthouse', 'router'], shapes: ['router', 'crate'], iconSet }))).toBe('3 pictures, 2 shapes, an icon set')
+    expect(packBrings(pack({ shapes: ['router'], iconSet }))).toBe('1 shape, an icon set')
+    expect(packBrings(pack({ icons: ['crate'], iconSet }))).toBe('1 picture, an icon set')
+    const card = cardLines(packCard({ id: 'hello', name: 'Hello pack', about: '', release: '', icons: ['crate'], iconSet, left: [], faults: [] }, {}, []))
+    expect(card.find((line) => line.includes('Brings'))).toBe('  Brings 0 shapes, 1 picture and an icon set.')
+  })
+
+  it('an icon set alone where nothing else of the pack was taken, and no word of it where the pack is not read', () => {
+    const iconSet = '3 pictures of its own.'
+    expect(packBrings(pack({ iconSet }))).toBe('an icon set')
+    expect(packBrings(pack({ iconSet, left: ['1 link was passed over: a pack brings its own files.'] }))).toBe('an icon set')
+    expect(packBrings(pack({ iconSet, faults: ['Its small file is not JSON.'] }))).toBe('not read: Its small file is not JSON')
   })
 
   it('how many pictures it brings where it brings some, whatever was left of it', () => {

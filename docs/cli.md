@@ -622,6 +622,12 @@ ends with exit code 3. `--json` prints the same as JSON. Nothing is installed an
 
     superglass pack check examples/packs/hello
 
+A pack can also bring an icon set, in its folder `iconSet/` ([api.md](api.md), "Packs").
+`examples/packs/chalk` is such a pack to copy: a grammar and a few pictures. Its card has one more line. It
+says how many pictures the set has of its own and how many its grammar draws:
+
+    superglass pack check examples/packs/chalk
+
 `--page` prints the pack's page in place of its card: a README in Markdown, made from the pack's own files, so
 you do not write it by hand. It has the pack's name, what it is about, how to install it, a table of its
 shapes, the names of its icons and, where the folder holds `example.superglass.json`, how to open that drawing.

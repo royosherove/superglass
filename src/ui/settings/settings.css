@@ -405,9 +405,10 @@
   list-style: none;
 }
 
+/* The name keeps room for a few words whatever stands after it: what a row holds breaks onto a second line before it takes the name's place. */
 .settings-packs__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 11em);
+  grid-template-columns: minmax(6em, 1fr) minmax(0, auto) minmax(0, 11em);
   column-gap: var(--sp-3);
   align-items: baseline;
   font-size: var(--text-lg);

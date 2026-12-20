@@ -4,6 +4,10 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { drawableConcepts } from '../../art/grammar'
+import blueprint from '../../extend/icons/examples/blueprint.superglass-ext.json'
+import withImage from '../../extend/icons/examples/hostile/image.superglass-ext.json'
+import withScript from '../../extend/icons/examples/hostile/script-element.superglass-ext.json'
 import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
 import { openInstall, useInstallOpen } from './installOpen'
@@ -188,13 +192,13 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect(document.activeElement).toBe(ticks()[0])
   })
 
-  it('says under the count of a pack that an install would write what its icon set holds, and that the set changes no drawing until it is chosen', async () => {
+  it('says the icon set of a pack last in what the pack brings; and under it, of a pack that an install would write, what the set holds and that it changes no drawing until it is chosen', async () => {
     const SET = '12 pictures of its own, 342 from its grammar.'
     await looked(planOf([card('look', 'Look pack', 'install', { iconSet: SET }), card('plain', 'Plain pack', 'install'), card('here', 'Here pack', 'same', { iconSet: SET })]))
     expect(rows()).toEqual([
-      `“Look pack” | 3 pictures, 2 shapes | Icon set: ${SET} It changes no drawing until you choose it.`,
+      `“Look pack” | 3 pictures, 2 shapes, an icon set | Icon set: ${SET} It changes no drawing until you choose it.`,
       '“Plain pack” | 3 pictures, 2 shapes',
-      'Pack “Here pack” | 3 pictures, 2 shapes | Installed already: nothing would change.',
+      'Pack “Here pack” | 3 pictures, 2 shapes, an icon set | Installed already: nothing would change.',
     ])
   })
 
@@ -487,5 +491,68 @@ describe('the samples of a pack in the list of the dialog', () => {
     expect([importer.handed.length, drawn(0), sent[1].body]).toEqual([2, ['picture', 'plain', 'plain'], { word: 'the-word-of-this-plan', write: [{ id: 'next', does: 'install' }] }])
     await letGo()
     expect(await nothingDrawnIsKept()).toBe(true)
+  })
+})
+
+describe('the icon set of a pack in the list of the dialog', () => {
+  const SET = '2 pictures of its own, 176 from its grammar.'
+  const CATALOGUE = drawableConcepts()
+  const BY_HAND = CATALOGUE.filter(({ id }) => Object.hasOwn(blueprint.content.pictures, id)).slice(0, 2)
+  const setFiles = (pictures: Record<string, string>, grammar: unknown = blueprint.content.grammar) => ({ grammar: JSON.stringify(grammar), pictures: Object.entries(pictures).map(([name, svg]) => ({ name, svg })) })
+  const GOOD = setFiles(Object.fromEntries(BY_HAND.map(({ id }) => [id, (blueprint.content.pictures as Record<string, string>)[id]])))
+  const withSet = (id: string, does: string, iconSetFiles: unknown, more: object = {}) => card(id, `${id} pack`, does, { iconSet: SET, iconSetFiles, ...more })
+  const row = (at: number): Element => dialog()!.querySelectorAll('.pack-install__row')[at]
+  const lines = (at: number): Element[] => [...row(at).querySelectorAll('[role="group"]')]
+  const heard = (line: Element): string[] => [...line.querySelectorAll('[role="img"]')].map((one) => one.getAttribute('aria-label') ?? '')
+  const setsKept = async (): Promise<number> => (await import('./samplesDrawn')).useSamplesDrawn.getState().sets.size
+
+  it('draws six shapes of the app in the set under what the set holds, in a row that has a tick box: what the set draws by hand first, then what its grammar makes, each heard by the app’s name of the shape; a row without a tick box draws none', async () => {
+    await looked(planOf([withSet('new', 'install', GOOD), withSet('old', 'replace', GOOD, { replaces: 'old' }), withSet('here', 'same', GOOD), card('plain', 'Plain pack', 'install')]))
+    const made = CATALOGUE.filter((concept) => !BY_HAND.includes(concept)).slice(0, 4)
+    const names = [...BY_HAND, ...made].map(({ name }) => name)
+
+    expect([0, 1, 2, 3].map((at) => lines(at).map((line) => line.getAttribute('aria-label')))).toEqual([['Shapes in its icon set'], ['Shapes in its icon set'], [], []])
+    expect([heard(lines(0)[0]), heard(lines(1)[0])]).toEqual([names, names])
+    expect(lines(0)[0].querySelectorAll('.pack-install__sample .art-icon')).toHaveLength(6)
+    expect(lines(0)[0].previousElementSibling!.textContent).toBe(`Icon set: ${SET} It changes no drawing until you choose it.`)
+    expect(row(0).querySelectorAll('input, button, a, [tabindex]')).toHaveLength(1)
+  })
+
+  it('draws the set after the samples of the pack, each line heard under its own name', async () => {
+    await looked(planOf([withSet('new', 'install', GOOD, { sampleFiles: [{ id: 'router' }] })]))
+    expect(lines(0).map((line) => line.getAttribute('aria-label'))).toEqual(['Samples', 'Shapes in its icon set'])
+    expect(rows()[0].startsWith('“new pack” | 3 pictures, 2 shapes, an icon set |  | Icon set: ')).toBe(true)
+  })
+
+  it('draws nothing of a set that the check of a set faults, and makes no element, no attribute and no address of it; what the set holds is still said', async () => {
+    const hostile = [withScript, withImage].map(({ content }) => setFiles(content.pictures, undefined))
+    const elsewhere = [...Object.values(withImage.content.pictures)].join('').match(/https:[^"]*/)?.[0]
+    expect(elsewhere).toBeDefined()
+    await looked(planOf([withSet('one', 'install', hostile[0]), withSet('two', 'install', hostile[1]), withSet('three', 'install', { grammar: 'not a grammar', pictures: [] }), withSet('good', 'install', GOOD)]))
+
+    expect([0, 1, 2, 3].map((at) => lines(at).length)).toEqual([0, 0, 0, 1])
+    expect(rows()[0]).toBe(`“one pack” | 3 pictures, 2 shapes, an icon set | Icon set: ${SET} It changes no drawing until you choose it.`)
+    expect(dialog()!.querySelectorAll('script, image, foreignObject, img, a, use, style').length).toBe(0)
+    const attributes = [...dialog()!.querySelectorAll('*')].flatMap((el) => [...el.attributes].map(({ name, value }) => `${name}=${value}`))
+    expect(attributes.filter((one) => /^on|script/i.test(one) || one.includes(elsewhere!))).toEqual([])
+    expect(JSON.stringify(useInstall.getState())).not.toContain('viewBox')
+  })
+
+  it('keeps nothing drawn of a set at a second “Look”, once an install has answered and when the dialog is left; while it installs the row stands as it was', async () => {
+    await looked(planOf([withSet('new', 'install', GOOD)]))
+    expect(await setsKept()).toBe(1)
+    await looked(planOf([card('plain', 'Plain pack', 'install')]))
+    expect([await setsKept(), lines(0)]).toEqual([0, []])
+    await looked(planOf([withSet('new', 'install', GOOD)]))
+    holds = true
+    answers.push({ status: 200, body: did(['new']) })
+    press(button('Install'))
+    expect(await setsKept()).toBe(1)
+    await letGo()
+    expect(await setsKept()).toBe(0)
+    act(openInstall)
+    await looked(planOf([withSet('new', 'install', GOOD)]))
+    press(button('Not now'))
+    expect(await setsKept()).toBe(0)
   })
 })

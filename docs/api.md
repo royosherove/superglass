@@ -3587,6 +3587,7 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   `superglass pack check <folder>` reads the set. Its card then says `Brings 2 shapes, 3 pictures and an icon
   set.` and what the set holds: `Icon set: 12 pictures of its own, 342 from its grammar.` A pack with an icon
   set and nothing else is a pack.
+  `examples/packs/chalk/` is such a pack to copy.
   A set is taken whole or left out, and the rest of the pack is taken either way. It is left out, with a line
   `Left out: The icon set of this pack was left: …` that says why, when: the pack's folder is not named in
   lower-case letters, digits and hyphens, 30 at the most; the pack goes by the name of an icon set that comes
@@ -3688,7 +3689,13 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   and its `picture`, each where the sample has one. A picture of more than 60,000 bytes is left out. The
   samples of one answer take at most 2,000,000 bytes of it, counted as the answer writes them: from the first
   picture that does not fit, the later pictures are left out, and a sample may then come with its `id`
-  alone. `word` is a random word of 22 letters that
+  alone. For a pack that would be installed or replaced with its icon set, `iconSetFiles` holds what the
+  dialog draws of the set before an install: `grammar`, the set's grammar as text (`null` where it has
+  none), and `pictures`, up to 6 pictures that the set draws itself, each with the `name` of its shape and
+  its `svg`. Each text is the one that an install would write, after the check of an icon set, not the file
+  as it came. A picture has at most 12,000 bytes and the grammar 8,000. The sets of one answer take at most
+  400,000 bytes of it, counted as the answer writes them: the first set that does not fit and the sets
+  after it are left out. A pack with no icon set has no `iconSetFiles`. `word` is a random word of 22 letters that
   names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
