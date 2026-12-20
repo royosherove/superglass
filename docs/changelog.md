@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A PlantUML C4 sequence file opens with its components inside their boundaries: what stands between a
+  boundary with no brace and `Boundary_End()` is drawn inside it. The rows of `AddProperty` show as lines
+  under the next shape, and a line with a colour or a comment after it, or with a label in single quotes,
+  is read. See [PlantUML](import.md#plantuml).
 - Where two or more connectors join the same two shapes, their texts no longer lie over each other: each
   stands a little apart along its own line, in the flat view, in 3D and in exports. A text you have dragged
   stays where you put it.

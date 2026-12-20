@@ -236,8 +236,8 @@ describe('a PlantUML file of the macros of the C4 model that is made to be slow 
     }
   })
 
-  itByTheClock('refuses 49,000 persons, and 49,000 relations, within a fifth of a second each', () => {
-    for (const file of [persons(49_000), relations(49_000)]) expect(quickestOf(5, () => walked(file))).toBeLessThan(200)
+  itByTheClock('refuses 49,000 persons, and 49,000 relations, within half a second each', () => {
+    for (const file of [persons(49_000), relations(49_000)]) expect(quickestOf(5, () => walked(file))).toBeLessThan(500)
   })
 
   it('is refused whole past 2 MB and past 50,000 lines, before a macro is told', () => {

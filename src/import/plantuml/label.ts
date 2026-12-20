@@ -37,7 +37,10 @@ function markEnd(written: string, at: number, lastAngle: number): number {
  * closes (the two slashes after a colon, as in an address, are no pair). What stands in `<<` … `>>` is no mark.
  * A label that lost a mark is counted once. One walk from the left; a mark that never closes stays words.
  */
-export function labelWords(written: string, tally: Tally): string {
+export const labelWords = (written: string, tally: Tally): string => labelPart(written, tally).trim()
+
+/** A part of a label, cleaned by itself as a label is, with the blanks at its ends: the parts are joined to one label. */
+export function labelPart(written: string, tally: Tally): string {
   const lastLink = written.lastIndexOf(']]')
   const lastAngle = written.lastIndexOf('>')
   /** The last place of each pair of signs, asked once for a sign: a pair before it is closed by a later one. */
@@ -81,5 +84,5 @@ export function labelWords(written: string, tally: Tally): string {
   }
   readOnFrom(at)
   if (marks) leaveOut(tally, 'styles')
-  return labelOf(kept.join(''), false).trim()
+  return labelOf(kept.join(''), false)
 }

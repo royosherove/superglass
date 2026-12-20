@@ -3,13 +3,14 @@ import { leaveOut, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Refused } from '../result'
 import type { Drawn, End } from '../laid'
-import { c4Macro, c4Said, c4Words, type C4Drawing, type C4Said } from './c4Macros'
+import { c4Macro, c4Said, c4Words, type C4Drawing, type C4Macro, type C4Place, type C4Said } from './c4Macros'
 import { LETTERS_ACROSS } from '../laid/sizes'
 import { GROUP_WORDS, INCLUDES, KIND_WITH_BODY, KIND_WORDS, own, RUNS_TO, SHAPE_WORDS } from './kinds'
-import { firstSigns, labelWords } from './label'
+import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
-import { afterBlanks, arrowAt, termAt, wordAt, type Form, type Term } from './link'
+import { afterBlanks, afterColour, arrowAt, termAt, wordAt, type Form, type Term } from './link'
+import { callAt, macroCalled } from './macroCall'
 
 type Connector = Drawn['connectors'][number]
 type Shape = Drawn['shapes'][number]
@@ -46,6 +47,18 @@ interface Skipping {
   then?: () => void
 }
 
+/** A zone that a line of the C4 table wrote with no brace: it holds nothing until a line ends it. */
+interface Unbraced {
+  /** The zone, by its place among the zones. */
+  zone: number
+  /** How many groups were open around its line, and the zone of the innermost: -1 where it stands in none. */
+  depth: number
+  around: number
+  /** How many shapes and zones the drawing held after its line: the later ones may come to stand in it. */
+  shapes: number
+  zones: number
+}
+
 /** The kind of shape that a name becomes where nothing declared it, by how it is written. */
 const KIND_OF_FORM: Readonly<Record<Form, ShapeKind>> = { bare: 'box', quoted: 'box', component: 'box', usecase: 'ellipse', actor: 'person', interface: 'ellipse' }
 
@@ -59,13 +72,6 @@ function wordFrom(line: string, at: number): string {
   let end = at
   while ((line.charCodeAt(end) >= 97 && line.charCodeAt(end) <= 122) || line[end] === '_') end++
   return line.slice(at, end)
-}
-
-/** Where a colour that begins at `at` ends: at a blank, at `{` or at the end of the line. */
-function afterColour(line: string, at: number): number {
-  let end = at
-  while (end < line.length && line[end] !== ' ' && line[end] !== '\t' && line[end] !== '{') end++
-  return end
 }
 
 /** `<>` at the head of a line is the word `diamond`. */
@@ -123,62 +129,11 @@ const inLinesOfTheBox = (line: string, cut: () => void): string =>
     return firstSigns(word, LETTERS_ACROSS - CUT_OFF.length) + CUT_OFF
   })
 
-/** Whether a sign is one of a name: a letter of `a` to `z` in either case, a digit, `_` or `$`. */
-const inAName = (code: number): boolean => (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57) || code === 95 || code === 36
+/** The places of a line of the C4 table whose words stand under the name of what the line makes, or are the name. */
+const WORDED: readonly C4Place[] = ['label', 'technology', 'type', 'description']
 
-/** The name that a line begins with where `(` follows it at once: the line calls a macro of an included file or of the preprocessor. */
-function macroCalled(line: string): string | undefined {
-  let end = 0
-  while (inAName(line.charCodeAt(end))) end++
-  return end > 0 && line[end] === '(' ? line.slice(0, end) : undefined
-}
-
-/** The signs that end a bare argument. A quote ends it too, and the call is then written otherwise. */
-const ENDS_BARE = ',)"'
-
-/** What a call says between its parentheses: its arguments by their places, those by keyword, and where the call ends. */
-interface Call {
-  placed: string[]
-  named: Map<string, string>
-  next: number
-}
-
-/**
- * The arguments of a call, from its `(` at `open` to the `)` that closes it: one walk from the left, sign by
- * sign, parted at each comma outside double quotes. An argument is bare or in double quotes, where a comma parts
- * nothing and a parenthesis closes nothing. `$name=value` is an argument by keyword and takes no place; the first
- * of a name holds. Nothing where the call is written otherwise: no `)`, a quote that never closes, signs between
- * a closing quote and the next comma, or more arguments than a line is read to.
- */
-function argumentsOf(line: string, open: number): Call | null {
-  const call: Call = { placed: [], named: new Map(), next: open + 1 }
-  if (line[afterBlanks(line, open + 1)] === ')') return { ...call, next: afterBlanks(line, open + 1) + 1 }
-  for (let count = 1; count <= PLANTUML_LIMITS.macroArguments; count++) {
-    let at = afterBlanks(line, call.next)
-    let keyword: string | undefined
-    if (line[at] === '$') {
-      let end = at + 1
-      while (inAName(line.charCodeAt(end))) end++
-      const equals = afterBlanks(line, end)
-      if (end > at + 1 && line[equals] === '=') {
-        keyword = line.slice(at + 1, end)
-        at = afterBlanks(line, equals + 1)
-      }
-    }
-    const quoted = line[at] === '"'
-    let end = quoted ? line.indexOf('"', at + 1) : at
-    if (end < 0) return null
-    while (!quoted && end < line.length && !ENDS_BARE.includes(line[end])) end++
-    const value = quoted ? line.slice(at + 1, end) : line.slice(at, end).trim()
-    const after = afterBlanks(line, quoted ? end + 1 : end)
-    if (line[after] !== ',' && line[after] !== ')') return null
-    if (keyword === undefined) call.placed.push(value)
-    else if (!call.named.has(keyword)) call.named.set(keyword, value)
-    call.next = after + 1
-    if (line[after] === ')') return call
-  }
-  return null
-}
+/** Words on one line: a blank for each break of a line. */
+const onOneLine = (words: string): string => words.split('\n').map((line) => line.trim()).filter((line) => line !== '').join(' ')
 
 type Relation = Extract<C4Drawing, { makes: 'relation' }>
 
@@ -221,6 +176,10 @@ export function blockReader(tally: Tally): BlockReader {
   const notes = new Set<string>()
   /** The groups that are open, the outermost first: the zone of each, or -1 where it stands in none. */
   const open: number[] = []
+  /** The zones written with no brace that a line may still end, the last one last. */
+  const unbraced: Unbraced[] = []
+  /** The rows of properties that wait for the next shape, zone or relation of the C4 table: a line each. */
+  let rows: string[] = []
   let direction: Drawn['direction'] = 'down'
   let skipping: Skipping | null = null
   /** The body that is open: its lines are members of its shape, whatever they say. */
@@ -247,10 +206,11 @@ export function blockReader(tally: Tally): BlockReader {
 
   /**
    * The label that the diagram keeps of what is written: cut to the most of one label, empty past the most of all
-   * labels. `leftOut`: where what the cleaning leaves out is counted.
+   * labels. `leftOut`: where what the cleaning leaves out is counted; null for words that are cleaned already.
    */
-  function kept(written: string, leftOut = tally): string {
-    const label = labelWords(firstSigns(written, IMPORT_LIMITS.labelCharacters), leftOut)
+  function kept(written: string, leftOut: Tally | null = tally): string {
+    const first = firstSigns(written, IMPORT_LIMITS.labelCharacters)
+    const label = leftOut === null ? first.trim() : labelWords(first, leftOut)
     if (roomFor(label.length)) return label
     notRead()
     return ''
@@ -260,7 +220,7 @@ export function blockReader(tally: Tally): BlockReader {
     if (key.length <= PLANTUML_LIMITS.name && !names.has(key)) names.set(key, end)
   }
 
-  function newShape(kind: ShapeKind, label: string, leftOut = tally): { shape: number } {
+  function newShape(kind: ShapeKind, label: string, leftOut: Tally | null = tally): { shape: number } {
     const end = { shape: count.shapes++ }
     if (withinBound()) shapes.push({ kind, label: kept(label, leftOut), ...inZone() })
     return end
@@ -268,9 +228,10 @@ export function blockReader(tally: Tally): BlockReader {
 
   /**
    * A declared shape: a new one, or the one that a link made of its name before. It answers the shape, or nothing
-   * where the drawing holds too many to keep it. `leftOut`: where what the cleaning of the label leaves out is counted.
+   * where the drawing holds too many to keep it. `leftOut`: where what the cleaning of the label leaves out is
+   * counted; null for a label that is cleaned already.
    */
-  function declare(kind: ShapeKind, label: string, keys: readonly string[], leftOut = tally): Shape | undefined {
+  function declare(kind: ShapeKind, label: string, keys: readonly string[], leftOut: Tally | null = tally): Shape | undefined {
     const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'shape' in end)
     const made = known !== undefined && 'shape' in known ? shapes[known.shape] : undefined
     if (made) again(made, kind, label, leftOut)
@@ -283,7 +244,7 @@ export function blockReader(tally: Tally): BlockReader {
    * A shape that is declared again: the kind and the name of this declaration, over the lines that its bodies gave
    * it. The characters of the label that it wore are counted no more, so a shape counts once however often it is declared.
    */
-  function again(shape: Shape, kind: ShapeKind, label: string, leftOut: Tally): void {
+  function again(shape: Shape, kind: ShapeKind, label: string, leftOut: Tally | null): void {
     labelCharacters -= shape.label.length
     delete shape.concept
     Object.assign(shape, { kind, label: kept(label, leftOut) })
@@ -371,9 +332,9 @@ export function blockReader(tally: Tally): BlockReader {
 
   /**
    * Opens a group: a zone, the one of that name where it was opened before, or the zone around it past the most
-   * that stand in one another. `concept`: the zone of a pack that a new one is.
+   * that stand in one another. `concept`: the zone of a pack that a new one is. `leftOut`: as `kept` takes it.
    */
-  function openGroup(label: string, keys: readonly string[], concept?: string): void {
+  function openGroup(label: string, keys: readonly string[], concept?: string, leftOut: Tally | null = tally): void {
     const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'zone' in end)
     if (known !== undefined && 'zone' in known) open.push(known.zone)
     else if (around() >= 0 && zoneDepth[around()] >= IMPORT_LIMITS.zonesDeep) {
@@ -382,10 +343,41 @@ export function blockReader(tally: Tally): BlockReader {
     } else {
       const zone = count.zones++
       zoneDepth.push(around() < 0 ? 1 : zoneDepth[around()] + 1)
-      if (withinBound()) zones.push({ label: kept(label), ...(concept !== undefined && { concept }), ...inZone() })
+      if (withinBound()) zones.push({ label: kept(label, leftOut), ...(concept !== undefined && { concept }), ...inZone() })
       open.push(zone)
     }
     for (const key of keys) name(key, { zone: open[open.length - 1] })
+  }
+
+  /** Closes the innermost group at its `}`. A zone that was written with no brace between its braces ends with it, and holds nothing. */
+  function closeGroup(): void {
+    open.pop()
+    while (unbraced.length > 0 && unbraced[unbraced.length - 1].depth > open.length) unbraced.pop()
+  }
+
+  /**
+   * Ends the zone that was last written with no brace, where the line stands as deep in groups as that zone: every
+   * shape and zone that a later line laid beside it stands in it, as between braces. False, and nothing moves,
+   * where no such zone waits for its end or where a zone would then stand deeper than zones stand in one another.
+   */
+  function endUnbraced(): boolean {
+    const ended = unbraced[unbraced.length - 1]
+    if (ended === undefined || ended.depth !== open.length) return false
+    unbraced.pop()
+    if (!withinBound()) return true
+    const beside = (one: { zone?: number }): boolean => (one.zone ?? -1) === ended.around
+    const depths: number[] = []
+    for (let at = ended.zones; at < zones.length; at++) {
+      const parent = beside(zones[at]) ? ended.zone : (zones[at].zone ?? -1)
+      depths.push(parent < 0 ? 1 : (parent < ended.zones ? zoneDepth[parent] : depths[parent - ended.zones]) + 1)
+      if (depths[depths.length - 1] > IMPORT_LIMITS.zonesDeep) return false
+    }
+    for (let at = ended.shapes; at < shapes.length; at++) if (beside(shapes[at])) shapes[at].zone = ended.zone
+    for (let at = ended.zones; at < zones.length; at++) {
+      if (beside(zones[at])) zones[at].zone = ended.zone
+      zoneDepth[at] = depths[at - ended.zones]
+    }
+    return true
   }
 
   /** Passes over a body in braces, braces in it too, to the `}` that closes it. */
@@ -552,6 +544,43 @@ export function blockReader(tally: Tally): BlockReader {
     return undefined
   }
 
+  /**
+   * The words of a line of the C4 table, each place cleaned by itself as a label is, so that a mark of text that
+   * opens in one place closes in no other. The alias is the name where the line says none. What the cleaning
+   * leaves out is counted, the marks of text once for the line. The rows of properties that waited for the line
+   * stand under its words. No words past the most that a drawing holds: none is kept there.
+   */
+  function wordsOf(macro: C4Drawing, said: C4Said): string {
+    if (!withinBound()) return ''
+    const leftOut: Tally = new Map()
+    const clean = (written = ''): string => labelPart(firstSigns(written, IMPORT_LIMITS.labelCharacters), leftOut)
+    const words: C4Said = {}
+    for (const place of WORDED) words[place] = clean(said[place])
+    if (!words.label) words.alias = clean(said.alias)
+    for (const [kind, lost] of leftOut) leaveOut(tally, kind, kind === 'styles' ? 1 : lost)
+    const under = rows
+    rows = []
+    return [c4Words(macro, words), ...under].filter((line) => line !== '').join('\n')
+  }
+
+  /**
+   * A row of properties: its columns, each cleaned by itself and on one line, wait as one line for the next shape,
+   * zone or relation of the table: the first that says anything, then the others after a colon. A row past the
+   * most lines of a box is counted as not read. False where the line is written otherwise or says nothing.
+   */
+  function property(line: string, from: number): boolean {
+    const call = callAt(line, from)
+    if (call === null || call.opens) return false
+    if (rows.length >= PLANTUML_LIMITS.memberLines) {
+      notRead()
+      return true
+    }
+    const [first, ...others] = call.placed.map((column) => onOneLine(labelWords(firstSigns(column, PLANTUML_LIMITS.memberCharacters), tally))).filter((column) => column !== '')
+    if (first === undefined) return false
+    rows.push(firstSigns(others.length > 0 ? `${first}: ${others.join(', ')}` : first, PLANTUML_LIMITS.memberCharacters))
+    return true
+  }
+
   /** A relation of the C4 table: a solid connector between its two ends, found as a link finds its ends. False where an end names nothing. */
   function relation(macro: Relation, said: C4Said): boolean {
     const [left, right] = [said.from ?? '', said.to ?? '']
@@ -559,29 +588,29 @@ export function blockReader(tally: Tally): BlockReader {
     const from = endOf({ name: left, form: 'bare', next: 0 })
     const to = endOf({ name: right, form: 'bare', next: 0 })
     if (++count.connectors > most) return true
-    const label = kept(c4Words(macro, said))
+    const label = kept(wordsOf(macro, said), null)
     connectors.push(label === '' ? { from, to, style: HEADS[macro.head] } : { from, to, label, style: HEADS[macro.head] })
     return true
   }
 
   /**
    * A line that calls a macro of the C4 table. A shape is declared under its alias with its concept, a zone is
-   * opened as a group is and closed at once where no `{` ends its line, a relation is a connector. What the line
-   * gives beyond that is counted once. False where the line is written otherwise: it draws nothing.
+   * opened as a group is and, where no `{` follows its call, closed at once until a line ends it, a relation is a
+   * connector. What the line gives beyond that, a colour after its call too, is counted once. False where the
+   * line is written otherwise: it draws nothing.
    */
   function drawsByTheTable(macro: C4Drawing, line: string, from: number): boolean {
-    const call = argumentsOf(line, from)
-    const rest = call === null ? '' : line.slice(call.next).trim()
-    if (call === null || (rest !== '' && !(rest === '{' && macro.makes === 'zone'))) return false
-    const { said, lost } = c4Said(macro, call.placed, call.named)
+    const call = callAt(line, from)
+    if (call === null || (call.opens && macro.makes !== 'zone')) return false
+    const { said, lost = call.coloured ? 'styles' : undefined } = c4Said(macro, call.placed, call.named)
     if (macro.makes === 'relation') {
       if (!relation(macro, said)) return false
     } else if (!said.alias) return false
     else if (macro.makes === 'zone') {
-      openGroup(c4Words(macro, said), [said.alias], macro.concept)
-      if (rest === '') open.pop()
+      openGroup(wordsOf(macro, said), [said.alias], macro.concept, null)
+      if (!call.opens) unbraced.push({ zone: open.pop() as number, depth: open.length, around: around(), shapes: shapes.length, zones: zones.length })
     } else {
-      const shape = declare('box', c4Words(macro, said), [said.alias])
+      const shape = declare('box', wordsOf(macro, said), [said.alias], null)
       if (shape) shape.concept = macro.concept
     }
     if (lost) leaveOut(tally, lost)
@@ -589,17 +618,35 @@ export function blockReader(tally: Tally): BlockReader {
     return true
   }
 
+  /** Whether a line that calls a macro of the C4 table is read: it makes what the table says of its name. `from`: where its `(` stands. */
+  function readByTheTable(macro: C4Macro, line: string, from: number): boolean {
+    switch (macro.makes) {
+      case 'direction':
+        direction = macro.runs
+        return true
+      case 'nothing':
+        return true
+      case 'look':
+        leaveOut(tally, 'styles')
+        return true
+      case 'end':
+        return endUnbraced()
+      case 'property':
+        return property(line, from)
+      default:
+        return drawsByTheTable(macro, line, from)
+    }
+  }
+
   /**
    * A line that calls a macro. One of the C4 table makes what the table says; any other, and one of the table
-   * that is written otherwise, is counted as not read: the block draws with what this reader does not read.
+   * that is written otherwise or ends nothing, is counted as not read: the block draws with what this reader does not read.
    */
   function macroLine(name: string, line: string): void {
-    const made = c4Macro(name)
-    if (made?.makes === 'direction') direction = made.runs
-    else if (made === undefined || (made.makes !== 'nothing' && !drawsByTheTable(made, line, name.length))) {
-      drawsElsewhere = true
-      notRead()
-    }
+    const macro = c4Macro(name)
+    if (macro !== undefined && readByTheTable(macro, line, name.length)) return
+    drawsElsewhere = true
+    notRead()
   }
 
   /** A line that begins with a word of the format. False where the word begins no such line here: it is then a name. */
@@ -644,7 +691,7 @@ export function blockReader(tally: Tally): BlockReader {
     }
     if (line.startsWith('!')) return void preprocessor(line)
     if (body !== null) return void member(body, line)
-    if (line === '}') return void (open.length > 0 ? open.pop() : notRead())
+    if (line === '}') return void (open.length > 0 ? closeGroup() : notRead())
     if (line.startsWith('==')) return own('sequence')
     if (line.startsWith(':') && line.endsWith(';')) return own('activity')
     if (line.startsWith('<style>')) {
@@ -672,6 +719,7 @@ export function blockReader(tally: Tally): BlockReader {
 
   function end(whole: boolean): Drawn | Refused {
     if (skipping !== null || body !== null) notRead()
+    leaveOut(tally, 'notRead', rows.length)
     if (body !== null) closeBody(body)
     const made = count.shapes + count.zones
     if (made > most || count.connectors > most) return { kind: 'tooMany', shapes: made, connectors: count.connectors, most }

@@ -562,6 +562,67 @@ describe('a PlantUML file that draws with the macros of the C4 model', () => {
     expect(leftOutOfFile(file)).toEqual({})
   })
 
+  it('holds what stands between a boundary with no brace and `Boundary_End()` in the zone of the boundary, as braces do', () => {
+    const around = (open: string, close: string): Uint8Array =>
+      diagramOf(
+        'Container(page, "Page", "React")',
+        open,
+        'Component(sign, "Sign in", "Go")',
+        'Rel(sign, guard, "asks")',
+        'package Rules {',
+        'Component(rule, "Rule")',
+        '}',
+        close,
+        'ContainerDb(store, "Store", "MySQL")',
+        'Rel(page, sign, "sends to")',
+      )
+    const file = around('Container_Boundary(api, "Api")', 'Boundary_End()')
+    const drawn = drawnOf(file)
+    expect(drawn).toEqual(drawnOf(around('Container_Boundary(api, "Api") {', '}')))
+    expect(drawn.shapes.map((shape) => shape.zone)).toEqual([undefined, 0, 0, 1, undefined])
+    expect(drawn.zones).toEqual([{ label: 'Api\n[Container]', concept: 'c4-boundary' }, { label: 'Rules', zone: 0 }])
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('ends the boundaries with no brace from the last one back, each where it stands: in one another, and between the braces of a group', () => {
+    const file = diagramOf(
+      'System_Boundary(share, "Share")',
+      'Container_Boundary(api, "Api")',
+      'Component(sign, "Sign in")',
+      'Boundary_End()',
+      'Container(web, "Web")',
+      'Boundary_End()',
+      'package Yard {',
+      'Boundary(dock, "Dock")',
+      'Component(lock, "Lock")',
+      'Boundary_End()',
+      'Component(lamp, "Lamp")',
+      '}',
+      'Person(rider, "Rider")',
+    )
+    const drawn = drawnOf(file)
+    expect(drawn.zones.map((zone) => [zone.label.split('\n')[0], zone.zone])).toEqual([['Share', undefined], ['Api', 0], ['Yard', undefined], ['Dock', 2]])
+    expect(drawn.shapes.map((shape) => [shape.label.split('\n')[0], shape.zone])).toEqual([['Sign in', 1], ['Web', 0], ['Lock', 3], ['Lamp', 2], ['Rider', undefined]])
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
+  it('counts a `Boundary_End()` that ends nothing as not read: with no boundary before it, after the brace of the group around it, or where a zone would stand too deep', () => {
+    const alone = diagramOf('Person(rider, "Rider")', 'Boundary_End()')
+    expect(drawnOf(alone).shapes).toEqual([c4('c4-person', 'Rider\n[Person]')])
+    expect(leftOutOfFile(alone)).toEqual({ notRead: 1 })
+    const braced = diagramOf('Boundary(a, "A") {', 'Person(rider, "Rider")', 'Boundary_End()', '}', 'Boundary_End()')
+    expect(drawnOf(braced).shapes).toEqual([c4('c4-person', 'Rider\n[Person]', 0)])
+    expect(leftOutOfFile(braced)).toEqual({ notRead: 2 })
+    const closed = diagramOf('package Yard {', 'Boundary(dock, "Dock")', '}', 'Person(rider, "Rider")', 'Boundary_End()')
+    expect(drawnOf(closed).shapes).toEqual([c4('c4-person', 'Rider\n[Person]')])
+    expect(leftOutOfFile(closed)).toEqual({ notRead: 1 })
+    const levels = Array.from({ length: 32 }, (_, at) => `Boundary(b${at}, "B${at}") {`)
+    const deep = diagramOf('Boundary(top, "Top")', ...levels, ...levels.map(() => '}'), 'Boundary_End()')
+    expect(drawnOf(deep).zones.map((zone) => zone.zone)).toEqual([undefined, undefined, ...Array.from({ length: 31 }, (_, at) => at + 1)])
+    expect(leftOutOfFile(deep)).toEqual({ notRead: 1 })
+    expect(refusalOf(diagramOf('Boundary_End()'))).toEqual({ kind: 'own', key: 'macros' })
+  })
+
   it('opens what a file declares by its words beside the macros of the table, in one drawing', () => {
     const file = diagramOf('component Meter', 'package Yard {', 'Component(lock, "Lock", "C")', 'queue Late', '}', 'Meter --> lock : frees', 'Rel(lock, Late, "tells")', 'Rel(Meter, Unknown)')
     const drawn = drawnOf(file)
@@ -608,6 +669,35 @@ describe('a PlantUML file that draws with the macros of the C4 model', () => {
     expect(leftOutOfFile(file)).toEqual({})
   })
 
+  it('reads a call with a colour, a semicolon or a comment after its `)`, and counts a colour as one style of its line', () => {
+    const file = diagramOf(
+      'Person(rider, "Rider") \' rents a bike',
+      'Container(app, "App", "Go") #LightBlue',
+      'System_Boundary(share, "Share") #line:red { \' the whole system',
+      'Container(web, "Web", $tags="v1") #red;',
+      '}',
+      'Rel(rider, app, "opens") /\' every day \'/ ;',
+    )
+    const drawn = drawnOf(file)
+    expect(drawn.shapes).toEqual([c4('c4-person', 'Rider\n[Person]'), c4('c4-container', 'App\n[Container: Go]'), c4('c4-container', 'Web\n[Container]', 0)])
+    expect(drawn.zones).toEqual([{ label: 'Share\n[Software system]', concept: 'c4-boundary' }])
+    expect(drawn.connectors).toEqual([{ from: { shape: 0 }, to: { shape: 1 }, label: 'opens', style: ARROW }])
+    expect(leftOutOfFile(file)).toEqual({ styles: 3 })
+  })
+
+  it('takes the single quotes off an argument that stands in them, as it takes double quotes; an apostrophe of a bare argument stays', () => {
+    const file = diagramOf(
+      "Person(rider, 'Rider', 'Rents a bike, or two (at most)')",
+      "Container(app, $label='Rider app', $techn = 'Go')",
+      "Person(owner, Rider's friend, 'tis so)",
+      "Rel(rider, app, 'opens', 'the rider's phone')",
+    )
+    const drawn = drawnOf(file)
+    expect(drawn.shapes.map((shape) => shape.label)).toEqual(['Rider\n[Person]\nRents a bike, or two (at most)', 'Rider app\n[Container: Go]', "Rider's friend\n[Person]\n'tis so"])
+    expect(drawn.connectors.map((one) => one.label)).toEqual(["opens\n['the rider's phone']"])
+    expect(leftOutOfFile(file)).toEqual({})
+  })
+
   it('carries no sprite, tag, link or further place: the line counts once, as a link where it gives one, and no address stays', () => {
     const file = diagramOf(
       'Person(rider, "Rider", "Rents", "person2", "v1+v2", "made-up://rider")',
@@ -623,12 +713,38 @@ describe('a PlantUML file that draws with the macros of the C4 model', () => {
     expect(drawn.connectors.map((one) => one.label)).toEqual(['opens\n[Browser]'])
   })
 
+  it('cleans the name, the technology, the type and the description of a line each by itself: a mark that opens in one closes in no other', () => {
+    const file = diagramOf(
+      'Person(rider, "[[Rider", "rents]] a bike")',
+      'Container(app, "App", "<img:made-up://go.png>", "Runs **fast")',
+      'Boundary(yard, "Yard", "[Depot]")',
+      'Container(web, "**Web", "React**", "the //page")',
+      'Person(walker, "<$walk>", "//walks// and **walks**")',
+      'Rel(rider, app, "opens //", "// HTTPS")',
+    )
+    const drawn = drawnOf(file)
+    expect(drawn.shapes.map((shape) => shape.label)).toEqual([
+      '[[Rider\n[Person]\nrents]] a bike',
+      'App\n[Container]\nRuns **fast',
+      '**Web\n[Container: React**]\nthe //page',
+      'walker\n[Person]\nwalks and walks',
+    ])
+    expect(drawn.zones.map((zone) => zone.label)).toEqual(['Yard\n[[Depot]]'])
+    expect(drawn.connectors.map((one) => one.label)).toEqual(['opens //\n[// HTTPS]'])
+    expect(JSON.stringify(drawn)).not.toContain('made-up')
+    expect(leftOutOfFile(file)).toEqual({ pictures: 2, styles: 1 })
+  })
+
   it('draws nothing of a line that is written otherwise, and counts it as not read', () => {
     const otherwise = [
       'Person(rider, "Rider"',
       'Person(rider, "Rider)',
       'Person(rider, "Rider") and more',
       'Person(rider, "Rider") {',
+      'Person(rider, "Rider") #red and more',
+      'Person(rider, "Rider") /\' never closed',
+      'Person(rider, "Rider") ; {',
+      'Boundary(yard, "Yard") { {',
       'Person("Rider" too, x)',
       'Person()',
       'Person(, "Rider")',
@@ -662,27 +778,65 @@ describe('a PlantUML file that draws with the macros of the C4 model', () => {
 
   it('draws a relation from its first end to its second as written, with its head at the second, at the first or at both', () => {
     const ways = ['', '_U', '_Up', '_D', '_Down', '_L', '_Left', '_R', '_Right', '_Neighbor']
-    const lines = [...ways.flatMap((way) => [`Rel${way}(a, b)`, `BiRel${way}(a, b)`, `RelIndex${way}(1, a, b)`]), 'Rel_Back(a, b)', 'Rel_Back_Neighbor(a, b)']
+    const lines = [...ways.flatMap((way) => [`Rel${way}(a, b)`, `BiRel${way}(a, b)`, `RelIndex${way}(1, a, b)`]), 'Rel_Back(a, b)', 'Rel_Back_Neighbor(a, b)', 'RelIndex_Back(1, a, b)', 'RelIndex_Back_Neighbor(1, a, b)']
     const file = diagramOf('Person(a, "A")', 'Person(b, "B")', ...lines)
     const heads = drawnOf(file).connectors.map((one) => [one.from, one.to, one.style])
-    expect(heads).toEqual([...ways.flatMap(() => [ARROW, BOTH, ARROW]), BACK, BACK].map((style) => [{ shape: 0 }, { shape: 1 }, style]))
+    expect(heads).toEqual([...ways.flatMap(() => [ARROW, BOTH, ARROW]), BACK, BACK, BACK, BACK].map((style) => [{ shape: 0 }, { shape: 1 }, style]))
     expect(leftOutOfFile(file)).toEqual({})
   })
 
-  it('passes over the macros of looks and of places and counts none; the three of the layout say the way the drawing runs', () => {
-    const looks = ['LAYOUT_WITH_LEGEND()', 'LAYOUT_AS_SKETCH()', 'SHOW_LEGEND()', 'SHOW_FLOATING_LEGEND()', 'HIDE_STEREOTYPE()', 'SHOW_PERSON_SPRITE()', 'SHOW_PERSON_PORTRAIT()', 'SHOW_PERSON_OUTLINE()', 'HIDE_PERSON_SPRITE()', 'UpdateLegendTitle("Key")', 'AddElementTag("v1", $bgColor="red")', 'AddRelTag("late", $lineColor="red")', 'AddBoundaryTag("old")', 'UpdateElementStyle(person, red)', 'UpdateRelStyle(black, black)', 'UpdateBoundaryStyle($bgColor="grey")']
+  it('passes over the macros of the layout, of the legend and of places and counts none, and counts each macro of a tag or of a style as a style; the three of the layout say the way the drawing runs', () => {
+    const looks = ['LAYOUT_WITH_LEGEND()', 'LAYOUT_AS_SKETCH()', 'SET_SKETCH_STYLE($bgColor="lightblue")', 'SHOW_LEGEND()', 'SHOW_FLOATING_LEGEND()', 'HIDE_STEREOTYPE()', 'SHOW_PERSON_SPRITE()', 'SHOW_PERSON_PORTRAIT()', 'SHOW_PERSON_OUTLINE()', 'HIDE_PERSON_SPRITE()', 'SHOW_ELEMENT_DESCRIPTIONS()', 'SHOW_FOOT_BOXES(false)', 'SHOW_INDEX()', 'UpdateLegendTitle("Key")', 'SetPropertyHeader("Property", "Value")', 'WithoutPropertyHeader()']
+    const styles = ['AddElementTag("v1", $bgColor="red")', 'AddRelTag("late", $lineColor="red")', 'AddBoundaryTag("old")', 'AddPersonTag("staff")', 'AddExternalPersonTag("guest")', 'AddSystemTag("ours")', 'AddExternalSystemTag("theirs")', 'AddContainerTag("v2")', 'AddExternalContainerTag("v3")', 'AddComponentTag("new")', 'AddExternalComponentTag("bought")', 'AddNodeTag("rack")', 'UpdateElementStyle(person, red)', 'UpdateRelStyle(black, black)', 'UpdateBoundaryStyle($bgColor="grey")', 'UpdateEnterpriseBoundaryStyle($bgColor="grey")', 'UpdateSystemBoundaryStyle($bgColor="grey")', 'UpdateContainerBoundaryStyle($bgColor="grey")']
     const places = ['Lay_U(a, b)', 'Lay_Up(a, b)', 'Lay_D(a, b)', 'Lay_Down(a, b)', 'Lay_L(a, b)', 'Lay_Left(a, b)', 'Lay_R(a, b)', 'Lay_Right(a, b)', 'Lay_Distance(a, b, 2)']
-    const file = diagramOf('Person(a, "A")', ...looks, ...places, 'Person(b, "B")')
+    const file = diagramOf('Person(a, "A")', ...looks, ...styles, ...places, 'Person(b, "B")')
     expect(drawnOf(file)).toEqual({ shapes: [c4('c4-person', 'A\n[Person]'), c4('c4-person', 'B\n[Person]')], zones: [], connectors: [], direction: 'down' })
-    expect(leftOutOfFile(file)).toEqual({})
+    expect(leftOutOfFile(file)).toEqual({ styles: styles.length })
+    expect(leftOutOfFile(diagramOf('Person(a, "A")', ...looks, ...places))).toEqual({})
     for (const [line, runs] of [['LAYOUT_LEFT_RIGHT()', 'right'], ['LAYOUT_LANDSCAPE()', 'right'], ['LAYOUT_TOP_DOWN()', 'down']]) {
       expect(drawnOf(diagramOf('left to right direction', 'Person(a, "A")', 'LAYOUT_TOP_DOWN()', line)).direction).toBe(runs)
     }
-    expect(refusalOf(diagramOf(...looks, ...places))).toEqual({ kind: 'nothingDrawn' })
+    expect(refusalOf(diagramOf(...looks, ...styles, ...places))).toEqual({ kind: 'nothingDrawn' })
+  })
+
+  it('lays the rows of `AddProperty` under the words of the next shape, zone or relation of the table, each column cleaned by itself', () => {
+    const file = diagramOf(
+      'SetPropertyHeader("Property", "Value", "Note")',
+      'AddProperty("Deployed by", "Terraform", "every week")',
+      'AddProperty("Owner", "<b>Depot</b> team") \' who answers',
+      'Container(app, "App", "Go", "Frees bikes")',
+      'WithoutPropertyHeader()',
+      'AddProperty("Region", "North\\nand south")',
+      'Deployment_Node(rack, "Rack") {',
+      '}',
+      "AddProperty('Port', '8443', '', 'open')",
+      'AddProperty(Checked)',
+      'Rel(app, rack, "runs on")',
+      'Person(rider, "Rider")',
+    )
+    const drawn = drawnOf(file)
+    expect(drawn.shapes.map((shape) => shape.label)).toEqual(['App\n[Container: Go]\nFrees bikes\nDeployed by: Terraform, every week\nOwner: Depot team', 'Rider\n[Person]'])
+    expect(drawn.zones.map((zone) => zone.label)).toEqual(['Rack\n[Deployment node]\nRegion: North and south'])
+    expect(drawn.connectors.map((one) => one.label)).toEqual(['runs on\nPort: 8443, open\nChecked'])
+    expect(leftOutOfFile(file)).toEqual({ styles: 1 })
+  })
+
+  it('keeps the first 20 rows of properties of a shape, 200 signs of a row, and counts every other row as not read: one past the 20th, one that no shape follows, one that says nothing', () => {
+    expect([PLANTUML_LIMITS.memberLines, PLANTUML_LIMITS.memberCharacters]).toEqual([20, 200])
+    const many = diagramOf(...Array.from({ length: 23 }, (_, at) => `AddProperty("Row ${at}", "${'v'.repeat(300)}")`), 'Person(rider, "Rider")', 'AddProperty("Late", "row")', 'AddProperty("Later", "row")')
+    const lines = drawnOf(many).shapes[0].label.split('\n')
+    expect(lines).toHaveLength(22)
+    expect(lines.slice(2).every((line, at) => line.length === 200 && line.startsWith(`Row ${at}: vvv`))).toBe(true)
+    expect(leftOutOfFile(many)).toEqual({ notRead: 5 })
+    const otherwise = ['AddProperty()', 'AddProperty("", "")', 'AddProperty("Owner", "Depot"', 'AddProperty("Owner", "Depot") {', 'AddProperty("Owner") and more']
+    const file = diagramOf('Person(rider, "Rider")', ...otherwise, 'Person(walker, "Walker")')
+    expect(drawnOf(file).shapes.map((shape) => shape.label)).toEqual(['Rider\n[Person]', 'Walker\n[Person]'])
+    expect(leftOutOfFile(file)).toEqual({ notRead: otherwise.length })
+    expect(refusalOf(diagramOf('AddProperty("Owner", "Depot")'))).toEqual({ kind: 'nothingDrawn' })
   })
 
   it('counts a macro that the table does not hold as not read, a word that every object answers to among them', () => {
-    const others = ['Kit_Box(a, "A")', 'constructor(a, "A")', 'toString(a, "A")', 'hasOwnProperty(a, "A")', '__proto__(a, "A")', 'person(a, "A")', 'PERSON(a, "A")', 'AddProperty("k", "v")', 'Person_Extra(a, "A")']
+    const others = ['Kit_Box(a, "A")', 'constructor(a, "A")', 'toString(a, "A")', 'hasOwnProperty(a, "A")', '__proto__(a, "A")', 'person(a, "A")', 'PERSON(a, "A")', 'AddPropertyRow("k", "v")', 'Person_Extra(a, "A")']
     const file = diagramOf('Person(rider, "Rider")', ...others)
     expect(drawnOf(file).shapes).toEqual([c4('c4-person', 'Rider\n[Person]')])
     expect(leftOutOfFile(file)).toEqual({ notRead: others.length })

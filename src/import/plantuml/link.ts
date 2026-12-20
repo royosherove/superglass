@@ -18,6 +18,13 @@ export function afterBlanks(line: string, at: number): number {
   return next
 }
 
+/** Where a colour that begins at `at` ends: at a blank, at `{` or at the end of the line. */
+export function afterColour(line: string, at: number): number {
+  let end = at
+  while (end < line.length && line[end] !== ' ' && line[end] !== '\t' && line[end] !== '{') end++
+  return end
+}
+
 const DOT = 46
 
 /** Whether a sign may stand in a name that is written bare: a letter, a digit, `_`, `$`, or any sign past ASCII. */

@@ -6,19 +6,27 @@ import { c4Macro, C4_MACRO_NAMES, c4Said, c4Words, type C4Macro } from './c4Macr
 const WAYS = ['', '_U', '_Up', '_D', '_Down', '_L', '_Left', '_R', '_Right', '_Neighbor']
 const withExt = (...names: string[]): string[] => names.flatMap((name) => [name, `${name}_Ext`])
 
+/** The names that say how shapes, relations and boundaries look. */
+const LOOKS = [
+  'AddElementTag', 'AddRelTag', 'AddBoundaryTag', 'AddPersonTag', 'AddExternalPersonTag', 'AddSystemTag', 'AddExternalSystemTag', 'AddContainerTag',
+  'AddExternalContainerTag', 'AddComponentTag', 'AddExternalComponentTag', 'AddNodeTag',
+  'UpdateElementStyle', 'UpdateRelStyle', 'UpdateBoundaryStyle', 'UpdateEnterpriseBoundaryStyle', 'UpdateSystemBoundaryStyle', 'UpdateContainerBoundaryStyle',
+]
+
 /** Every name of the table, written out by its families. */
 const NAMES = [
   ...withExt('Person', 'System', 'Container', 'Component'),
   ...withExt('SystemDb', 'ContainerDb', 'ComponentDb', 'SystemQueue', 'ContainerQueue', 'ComponentQueue'),
-  'Boundary', 'Enterprise_Boundary', 'System_Boundary', 'Container_Boundary',
+  'Boundary', 'Enterprise_Boundary', 'System_Boundary', 'Container_Boundary', 'Boundary_End',
   'Deployment_Node', 'Deployment_Node_L', 'Deployment_Node_R', 'Node', 'Node_L', 'Node_R',
   ...WAYS.flatMap((way) => [`Rel${way}`, `BiRel${way}`, `RelIndex${way}`]),
-  'Rel_Back', 'Rel_Back_Neighbor',
+  'Rel_Back', 'Rel_Back_Neighbor', 'RelIndex_Back', 'RelIndex_Back_Neighbor',
+  'AddProperty', 'SetPropertyHeader', 'WithoutPropertyHeader',
   'Lay_U', 'Lay_Up', 'Lay_D', 'Lay_Down', 'Lay_L', 'Lay_Left', 'Lay_R', 'Lay_Right', 'Lay_Distance',
   'LAYOUT_LEFT_RIGHT', 'LAYOUT_LANDSCAPE', 'LAYOUT_TOP_DOWN',
-  'LAYOUT_WITH_LEGEND', 'LAYOUT_AS_SKETCH', 'SHOW_LEGEND', 'SHOW_FLOATING_LEGEND', 'HIDE_STEREOTYPE', 'SHOW_PERSON_SPRITE', 'SHOW_PERSON_PORTRAIT',
-  'SHOW_PERSON_OUTLINE', 'HIDE_PERSON_SPRITE', 'UpdateLegendTitle', 'AddElementTag', 'AddRelTag', 'AddBoundaryTag', 'UpdateElementStyle',
-  'UpdateRelStyle', 'UpdateBoundaryStyle',
+  'LAYOUT_WITH_LEGEND', 'LAYOUT_AS_SKETCH', 'SET_SKETCH_STYLE', 'SHOW_LEGEND', 'SHOW_FLOATING_LEGEND', 'HIDE_STEREOTYPE', 'SHOW_PERSON_SPRITE',
+  'SHOW_PERSON_PORTRAIT', 'SHOW_PERSON_OUTLINE', 'HIDE_PERSON_SPRITE', 'SHOW_ELEMENT_DESCRIPTIONS', 'SHOW_FOOT_BOXES', 'SHOW_INDEX', 'UpdateLegendTitle',
+  ...LOOKS,
 ]
 
 const macro = (name: string): C4Macro => {
@@ -33,8 +41,8 @@ const drawing = (name: string): Extract<C4Macro, { places: unknown }> => {
 }
 
 describe('the table of the macros of the C4 model', () => {
-  it('holds ninety names, each once, and no other', () => {
-    expect(NAMES).toHaveLength(90)
+  it('holds 112 names, each once, and no other', () => {
+    expect(NAMES).toHaveLength(112)
     expect([...C4_MACRO_NAMES].sort()).toEqual([...NAMES].sort())
   })
 
@@ -61,7 +69,11 @@ describe('the table of the macros of the C4 model', () => {
     expect(macro('RelIndex_Left')).toEqual({ makes: 'relation', head: 'second', places: ['step', 'from', 'to', 'label', 'technology'] })
     for (const name of ['LAYOUT_LEFT_RIGHT', 'LAYOUT_LANDSCAPE']) expect(macro(name)).toEqual({ makes: 'direction', runs: 'right' })
     expect(macro('LAYOUT_TOP_DOWN')).toEqual({ makes: 'direction', runs: 'down' })
-    for (const name of ['Lay_Distance', 'Lay_U', 'SHOW_LEGEND', 'AddElementTag', 'UpdateRelStyle']) expect(macro(name)).toEqual({ makes: 'nothing' })
+    expect(macro('Boundary_End')).toEqual({ makes: 'end' })
+    for (const name of ['RelIndex_Back', 'RelIndex_Back_Neighbor']) expect(macro(name)).toEqual({ makes: 'relation', head: 'first', places: ['step', 'from', 'to', 'label', 'technology'] })
+    for (const name of ['Lay_Distance', 'Lay_U', 'SHOW_LEGEND', 'SHOW_INDEX', 'SET_SKETCH_STYLE', 'SetPropertyHeader', 'WithoutPropertyHeader']) expect(macro(name)).toEqual({ makes: 'nothing' })
+    for (const name of LOOKS) expect(macro(name)).toEqual({ makes: 'look' })
+    expect(macro('AddProperty')).toEqual({ makes: 'property' })
   })
 
   it('holds every concept to a shape of the pack of the C4 model: a zone where it makes a zone, a shape where it makes a shape', () => {

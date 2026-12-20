@@ -91,6 +91,39 @@ const C4_ON_STAGE = {
   ],
 }
 
+/** A sign-in drawn as a C4 sequence file: a boundary with no brace around two components, ended by `Boundary_End()`, with a row of properties for the first of them. */
+const C4_SEQUENCE = file(
+  '!include <C4/C4_Sequence>',
+  'Container(page, "Rider page", "React")',
+  'Container_Boundary(api, "Rides API")',
+  '  AddProperty("Team", "Depot")',
+  "  Component(door, 'Sign in door', 'Go') ' takes the name and the code",
+  '  Component(guard, "Guard", "Go")',
+  'Boundary_End()',
+  'ContainerDb(riders, "Riders", "MySQL")',
+  'Rel(page, door, "signs in at", "HTTPS")',
+  'Rel(door, guard, "asks")',
+  'Rel(guard, riders, "looks up", "SQL")',
+  'SHOW_LEGEND()',
+)
+const C4_SEQUENCE_OPENED = 'Opened “signin.puml” as a new diagram, laid out by Superglass in its own colours. Left out: 1 line of the preprocessor, not run. The PlantUML file stays as it is.'
+const C4_SEQUENCE_ON_STAGE = {
+  name: 'signin',
+  shapes: [
+    ['Guard\n[Component: Go]', 'c4-component'],
+    ['Rider page\n[Container: React]', 'c4-container'],
+    ['Riders\n[Container: MySQL]', 'c4-database'],
+    ['Rides API\n[Container]', 'c4-boundary'],
+    ['Sign in door\n[Component: Go]\nTeam: Depot', 'c4-component'],
+  ],
+  inside: ['Guard\n[Component: Go]', 'Sign in door\n[Component: Go]\nTeam: Depot'],
+  lines: [
+    ['asks', 'none', 'arrow'],
+    ['looks up\n[SQL]', 'none', 'arrow'],
+    ['signs in at\n[HTTPS]', 'none', 'arrow'],
+  ],
+}
+
 /** What the stage holds of a C4 drawing: each label with its concept, the labels of the shapes whose middle lies inside the outline of the zone, and each connector with its heads. */
 const c4OnStage = (page: Page) =>
   page.evaluate(() => {
@@ -220,6 +253,16 @@ for (const [ui, shell] of [
  * How far the words of a box stand past it on the ground, across and in depth, in whole units of the drawing: 0
  * where they lie inside. Null until the stage has laid the words out.
  */
+test('a PlantUML C4 sequence file that is let go on the drawing opens with its components inside the boundary that `Boundary_End()` ends', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+
+  await letGo(page, [{ name: 'signin.puml', text: C4_SEQUENCE }])
+  await expect(said(page, 'full', 'signin.puml')).toContainText(C4_SEQUENCE_OPENED, { timeout: 60_000 })
+  await expect.poll(() => c4OnStage(page), { timeout: 60_000 }).toEqual(C4_SEQUENCE_ON_STAGE)
+  expect(errors).toEqual([])
+})
+
 const wordsPastTheirBox = (page: Page, name: string) =>
   page.evaluate((name) => {
     const { bridge, useDoc } = window.__app

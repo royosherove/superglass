@@ -1,7 +1,7 @@
 /**
  * The macros of the C4 model that a reader reads, by their public names, each with what it makes: a shape or a
- * zone of the pack of the C4 model, a relation, the way the drawing runs, or nothing. The table holds the names
- * alone: no file, no line and no picture of a library, and a reader needs none.
+ * zone of the pack of the C4 model, a relation, the end of a zone, a row of properties, the way the drawing runs, a
+ * look, or nothing. The table holds the names alone: no file, no line and no picture of a library, and a reader needs none.
  */
 
 /** What an argument of a line says, by its place from the left. `step`: the number of a step, which is not carried. */
@@ -9,11 +9,19 @@ export type C4Place = 'alias' | 'label' | 'technology' | 'description' | 'type' 
 
 type Places = readonly C4Place[]
 
-/** `concept`: the shape of the pack, by its id. `kind`: the word in square brackets under the name. `head`: the end that the arrow points at. */
+/**
+ * `concept`: the shape of the pack, by its id. `kind`: the word in square brackets under the name. `head`: the end
+ * that the arrow points at. `end`: the line ends the zone that was last written with no brace. `property`: the
+ * line is a row of the next shape, zone or relation. `look`: the line says how shapes, relations or boundaries
+ * look, which a drawing does not carry: it counts as a style.
+ */
 export type C4Macro =
   | { makes: 'shape' | 'zone'; concept: string; kind?: string; places: Places }
   | { makes: 'relation'; head: 'second' | 'first' | 'both'; places: Places }
+  | { makes: 'end' }
+  | { makes: 'property' }
   | { makes: 'direction'; runs: 'right' | 'down' }
+  | { makes: 'look' }
   | { makes: 'nothing' }
 
 /** A macro that draws: its line says arguments by their places. */
@@ -26,6 +34,7 @@ const OF_A_SYSTEM: Places = ['alias', 'label', 'description']
 const OF_A_CONTAINER: Places = ['alias', 'label', 'technology', 'description']
 const OF_A_NODE: Places = ['alias', 'label', 'type', 'description']
 const OF_A_RELATION: Places = ['from', 'to', 'label', 'technology']
+const OF_A_STEP: Places = ['step', ...OF_A_RELATION]
 
 const MACROS = new Map<string, C4Macro>()
 
@@ -59,28 +68,38 @@ lay(['Boundary'], { makes: 'zone', concept: 'c4-boundary', places: ['alias', 'la
 lay(['Enterprise_Boundary'], { makes: 'zone', concept: 'c4-boundary', kind: 'Enterprise', places: ['alias', 'label'] })
 lay(['System_Boundary'], { makes: 'zone', concept: 'c4-boundary', kind: 'Software system', places: ['alias', 'label'] })
 lay(['Container_Boundary'], { makes: 'zone', concept: 'c4-boundary', kind: 'Container', places: ['alias', 'label'] })
+lay(['Boundary_End'], { makes: 'end' })
 lay(['Deployment_Node', 'Deployment_Node_L', 'Deployment_Node_R', 'Node', 'Node_L', 'Node_R'], { makes: 'zone', concept: 'c4-deployment-node', kind: 'Deployment node', places: OF_A_NODE })
 
 /** The endings that say where a relation runs on the page. None is carried: the app lays the drawing out. */
 const WAYS = ['', '_U', '_Up', '_D', '_Down', '_L', '_Left', '_R', '_Right', '_Neighbor']
 lay(WAYS.map((way) => `Rel${way}`), { makes: 'relation', head: 'second', places: OF_A_RELATION })
 lay(WAYS.map((way) => `BiRel${way}`), { makes: 'relation', head: 'both', places: OF_A_RELATION })
-lay(WAYS.map((way) => `RelIndex${way}`), { makes: 'relation', head: 'second', places: ['step', ...OF_A_RELATION] })
+lay(WAYS.map((way) => `RelIndex${way}`), { makes: 'relation', head: 'second', places: OF_A_STEP })
 lay(['Rel_Back', 'Rel_Back_Neighbor'], { makes: 'relation', head: 'first', places: OF_A_RELATION })
+lay(['RelIndex_Back', 'RelIndex_Back_Neighbor'], { makes: 'relation', head: 'first', places: OF_A_STEP })
+
+lay(['AddProperty'], { makes: 'property' })
 
 lay(['LAYOUT_LEFT_RIGHT', 'LAYOUT_LANDSCAPE'], { makes: 'direction', runs: 'right' })
 lay(['LAYOUT_TOP_DOWN'], { makes: 'direction', runs: 'down' })
 
-// Where two shapes stand to one another, and the looks of a drawing: the app lays a drawing out in its own colours.
+// Where two shapes stand to one another, the legend, the header of the properties and what a whole drawing shows:
+// the app lays a drawing out in its own way.
 lay(['Lay_U', 'Lay_Up', 'Lay_D', 'Lay_Down', 'Lay_L', 'Lay_Left', 'Lay_R', 'Lay_Right', 'Lay_Distance'], { makes: 'nothing' })
 lay(
   [
-    'LAYOUT_WITH_LEGEND', 'LAYOUT_AS_SKETCH', 'SHOW_LEGEND', 'SHOW_FLOATING_LEGEND', 'HIDE_STEREOTYPE', 'SHOW_PERSON_SPRITE', 'SHOW_PERSON_PORTRAIT',
-    'SHOW_PERSON_OUTLINE', 'HIDE_PERSON_SPRITE', 'UpdateLegendTitle', 'AddElementTag', 'AddRelTag', 'AddBoundaryTag', 'UpdateElementStyle', 'UpdateRelStyle',
-    'UpdateBoundaryStyle',
+    'LAYOUT_WITH_LEGEND', 'LAYOUT_AS_SKETCH', 'SET_SKETCH_STYLE', 'SHOW_LEGEND', 'SHOW_FLOATING_LEGEND', 'HIDE_STEREOTYPE', 'SHOW_PERSON_SPRITE',
+    'SHOW_PERSON_PORTRAIT', 'SHOW_PERSON_OUTLINE', 'HIDE_PERSON_SPRITE', 'SHOW_ELEMENT_DESCRIPTIONS', 'SHOW_FOOT_BOXES', 'SHOW_INDEX', 'UpdateLegendTitle',
+    'SetPropertyHeader', 'WithoutPropertyHeader',
   ],
   { makes: 'nothing' },
 )
+
+/** What a tag is added for, and what a style is updated of. */
+const TAGGED = ['Element', 'Rel', 'Boundary', 'Person', 'ExternalPerson', 'System', 'ExternalSystem', 'Container', 'ExternalContainer', 'Component', 'ExternalComponent', 'Node']
+const STYLED = ['Element', 'Rel', 'Boundary', 'EnterpriseBoundary', 'SystemBoundary', 'ContainerBoundary']
+lay([...TAGGED.map((of) => `Add${of}Tag`), ...STYLED.map((of) => `Update${of}Style`)], { makes: 'look' })
 
 /** Every name of the table. */
 export const C4_MACRO_NAMES: readonly string[] = [...MACROS.keys()]
