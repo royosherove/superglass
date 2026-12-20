@@ -182,15 +182,16 @@ const partsDrawn = (ids: readonly string[], strip: string) => partsBy(ids).map((
  * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
  * that opens and closes them, with what its parts say of their values beside it while it is closed. Where the
  * reset of the tab leaves its parts, the line says so right after the heading, closed and open. The parts are closed as the dialog is drawn, unless
- * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden. The
+ * Settings was asked to open at the heading or at one of them (./openAt.ts), and stay in the page while they are hidden. The
  * sentence of the heading, where it has one, is the first line behind it.
  */
-function PartsBehind({ line: { heading, says, notReset, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
+function PartsBehind({ line: { id, heading, says, notReset, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
   const rows = useId()
   const noteId = `${rows}-note`
-  const { open, section, press, line, closedSays, saysId } = useBehindHeading(rows, parts.includes(askedPart() ?? ''), parts)
+  const asked = askedPart() ?? ''
+  const { open, section, press, line, closedSays, saysId } = useBehindHeading(rows, asked === id || parts.includes(asked), parts)
   return (
-    <section ref={section} className="settings__part" aria-label={heading}>
+    <section ref={section} className="settings__part" aria-label={heading} data-settings-heading={id}>
       <div className="settings__part-line">
         <h3 className="settings__part-head">
           <FoldLine ref={line} open={open} rows={rows} says={[notReset && noteId, closedSays && saysId].filter(Boolean).join(' ') || undefined} onPress={press}>
@@ -270,12 +271,12 @@ export function SettingsDialog() {
   const open = useUI((s) => s.dialog === 'settings')
   const close = (): void => useUI.getState().openDialog(null)
   // The keyboard starts on a row, not on the strip of tabs: on the first row of the part that Settings was asked to
-  // open at (./openAt.ts), which comes to the top of its tab, else of the tab that shows. A tab whose panel is
+  // open at (./openAt.ts), which comes to the top of its tab, or on the line of the heading that was, else of the tab that shows. A tab whose panel is
   // itself a stop of the Tab key takes the keyboard there: it is rows to read, and the keys that scroll them work
   // at once. The dialog's own opening focus is set by a child's effect, so this one runs after it.
   useEffect(() => {
     if (!open) return forgetAskedPart()
-    const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"]`)
+    const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"], [data-settings-heading="${askedPart()}"]`)
     asked?.scrollIntoView({ block: 'start' })
     const opensAt = asked ?? document.querySelector<HTMLElement>('.settings__panel:not([hidden])')
     const firstStop = opensAt?.tabIndex === 0 ? opensAt : opensAt && tabbables(opensAt)[0]

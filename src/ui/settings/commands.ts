@@ -5,9 +5,9 @@ import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
 import { LINE_TEXT_SIZE_PART_ID } from './LineTextSizePart'
 import { openSettingsAt } from './openAt'
 import { scrollCommands } from './scrollCommands'
-import { PACKS_TAB } from './tabs'
+import { PACKS_TAB, THIS_DRAWING_HEADING } from './tabs'
 import { textSizeCommands } from './textSizeCommands'
-import { SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
+import { SETTINGS_FOR_THIS_DRAWING, SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
 
 /** The command that opens Settings: what leads to the dialog runs it or names it by this. */
@@ -27,6 +27,9 @@ export const OPEN_ICON_PACKS = 'settings.iconPacks'
 
 /** The command that opens Settings at the text sizes of a drawing. */
 export const OPEN_DRAWING_TEXT_SIZES = 'settings.drawingTextSizes'
+
+/** The command that opens Settings at what is saved with the drawing. */
+export const OPEN_THIS_DRAWING = 'settings.thisDrawing'
 
 /**
  * Nothing else is in the way: no dialog is open, or Settings itself (its key closes it again), the list of
@@ -115,6 +118,16 @@ export function settingsCommands(): CommandDef[] {
       run: () => openSettingsAt(LINE_TEXT_SIZE_PART_ID),
       enabled: free,
       meta: { hint: 'How large the text on lines and shapes is: Settings opens there' },
+    },
+    {
+      // What is saved with the drawing stands behind one heading of the tab "Look": Settings opens with that heading open and the keyboard on its line, so
+      // that no arrow key changes the drawing before a person went to a choice. Until its title is typed it stands behind what was found (a family of ../../commands/palette/stepsAside.ts).
+      id: OPEN_THIS_DRAWING,
+      title: `${SETTINGS_FOR_THIS_DRAWING}…`,
+      group: 'File',
+      run: () => openSettingsAt(THIS_DRAWING_HEADING),
+      enabled: free,
+      meta: { hint: 'Look and text sizes saved with this drawing: Settings opens there' },
     },
     ...scrollCommands(),
   ]

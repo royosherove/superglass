@@ -556,7 +556,8 @@ never written.
   whether each is hidden or locked; its shapes, with their place, size, label, kind, colours, bold, italic and
   text size; and its connectors, with their label, colour, arrowheads, dashes, width, curve and how see-through they are. A connector that is not tied
   to a shape at both ends is left out. A colour is kept only when it is written as `#` and three or six hex
-  digits; any other is dropped. A text colour that does not read against the fill of its own shape, or against the
+  digits; any other is dropped. A fill that is written as the word `strokeColor` takes the colour of the line of
+  its shape; where the file names no line colour, Superglass draws the shape in its own fill. A text colour that does not read against the fill of its own shape, or against the
   canvas for free text and a connector, is dropped too, and so is a text size that is too small to read or not
   written in plain digits: Superglass then draws the text in its own ink and size. A style that was cut or damaged keeps no
   colour, no text size, no width of a line and no see-through. Of an icon only the name is read, to find Superglass's own shape of the same AWS,

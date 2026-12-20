@@ -2,6 +2,8 @@ import { SAVED_WITH_THE_DRAWING, TAB_AGENT, TAB_GENERAL, TAB_LOOK, TAB_PACKS, TH
 
 /** A heading of a tab with the parts that stand behind it: its line opens and closes them, and they are closed as Settings opens. */
 export interface PartsBehindHeading {
+  /** What Settings is asked for to open at this heading (./openAt.ts), where a command leads to it: no part and no tab has the same id. */
+  id?: string
   heading: string
   /** The one sentence that stands first behind the heading, where its parts share something that a person must know before they change one. */
   says?: string
@@ -9,6 +11,9 @@ export interface PartsBehindHeading {
   notReset?: boolean
   parts: readonly string[]
 }
+
+/** The id of the heading of what is saved with the drawing. */
+export const THIS_DRAWING_HEADING = 'thisDrawing'
 
 /** One line of a tab as Settings opens, top to bottom: a part by its id, or a heading that holds parts. */
 export type TabLine = string | PartsBehindHeading
@@ -35,7 +40,7 @@ const TABS = [
       'zoneWalls',
       'startEnd',
       { heading: THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
-      { heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
+      { id: THIS_DRAWING_HEADING, heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
     ],
   },
   { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentVoice', 'agentStyle'] },
@@ -84,7 +89,7 @@ export function resetLeaves(tab: SettingsTabId): readonly string[] {
   return lines.flatMap((line) => (typeof line !== 'string' && line.notReset ? line.parts : []))
 }
 
-/** The tab that holds a part of the list; none for an id that is no part's. */
-export function tabOf(part: string): SettingsTabId | undefined {
-  return SETTINGS_TABS.find((tab) => tab.parts.includes(part))?.id
+/** The tab that holds a part of the list, or a heading that has this id; none for an id that is neither's. */
+export function tabOf(id: string): SettingsTabId | undefined {
+  return SETTINGS_TABS.find((tab) => tab.parts.includes(id) || tab.lines.some((line) => typeof line !== 'string' && line.id === id))?.id
 }

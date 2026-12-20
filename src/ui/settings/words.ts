@@ -29,6 +29,9 @@ export const THIS_DRAWING = 'This drawing'
 /** The title of the command that opens Settings at the two text sizes behind “This drawing”: it says which of the parts behind that heading the row leads to (./commands.ts). */
 export const TEXT_SIZES_IN_DRAWING = 'Text sizes in this drawing'
 
+/** The title of the command that opens Settings at “This drawing”: beside “Settings…” in the File menu it says which of the two it is (./commands.ts). */
+export const SETTINGS_FOR_THIS_DRAWING = `${SETTINGS} for this drawing`
+
 /** The first line behind “This drawing”: its parts alone are kept in the drawing’s file and not in this browser, so Undo takes a change back and the reset of the foot does not. */
 export const SAVED_WITH_THE_DRAWING = 'Saved with the drawing. Undo takes a change back.'
 

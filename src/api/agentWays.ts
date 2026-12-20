@@ -127,6 +127,13 @@ const WAYS: AgentWayTable['ways'] = {
   'sankey.colours.meaning': { op: 'setSankey' },
   'sankey.colours.one': { op: 'setSankey' },
   'sankey.steps': { op: 'setSankey' },
+  // The order "tidy" of the operation runs the same search.
+  'sankey.tidy': { op: 'setSankey' },
+  'sankey.copyTable': { person: 'browser' },
+  'sankey.selectWhole': { view: 'select' },
+  // The value null makes a band a plain connector; "back" says which band of a ring goes back.
+  'sankey.plain': { op: 'updateConnector' },
+  'sankey.back': { op: 'updateConnector' },
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
   'edit.homeLoop.hideArch': { op: 'updateLoop' },
   'edit.homeLoop.hideShadow': { op: 'updateLoop' },
@@ -917,6 +924,7 @@ const OWED: AgentWayTable['owed'] = {
   'settings.iconPacks': 'open',
   'settings.textSize': 'open',
   'settings.drawingTextSizes': 'open',
+  'settings.thisDrawing': 'open',
   'voice.hearing': 'open',
   // No tool makes a drawing as a copy of another.
   'tabs.duplicate': 'newFrom',

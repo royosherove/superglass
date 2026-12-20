@@ -154,6 +154,75 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(leftOut).toEqual([])
   })
 
+  /** A box of each style, in the order given. */
+  const boxes = (...styles: string[]) => opened(drawn(...styles.map((style, at) => box(`s${at}`, `Item ${at}`, 0, 100 * at, style))))
+
+  it('fills a shape whose fill is said as the colour of its line with that colour, in six digits or in three, the line said before the fill or after it, and counts nothing', async () => {
+    const { nodes, leftOut } = await boxes('strokeColor=#6c8ebf;fillColor=strokeColor;', 'fillColor=strokeColor;strokeColor=#6c8ebf;', 'fillColor=strokeColor;strokeColor=#ABC;', 'fillColor= strokeColor ;strokeColor=#6c8ebf;', 'ellipse;fillColor=strokeColor;strokeColor=#6c8ebf;')
+    expect(nodes.map((node) => node.style)).toEqual([
+      { ...own('box'), fill: '#6c8ebf', stroke: '#6c8ebf' },
+      { ...own('box'), fill: '#6c8ebf', stroke: '#6c8ebf' },
+      { ...own('box'), fill: '#ABC', stroke: '#ABC' },
+      { ...own('box'), fill: '#6c8ebf', stroke: '#6c8ebf' },
+      { ...own('ellipse'), fill: '#6c8ebf', stroke: '#6c8ebf' },
+    ])
+    expect(nodes[4].kind).toBe('ellipse')
+    expect(leftOut).toEqual([])
+  })
+
+  it('takes such a fill and its line as each is said last: the line that holds, and a written fill that is said after the word', async () => {
+    const { nodes, leftOut } = await boxes('strokeColor=#b85450;strokeColor=#6c8ebf;fillColor=strokeColor;', 'fillColor=#fff2cc;fillColor=strokeColor;strokeColor=#6c8ebf;', 'fillColor=strokeColor;fillColor=#fff2cc;strokeColor=#6c8ebf;')
+    expect(nodes.map((node) => node.style.fill)).toEqual(['#6c8ebf', '#6c8ebf', '#fff2cc'])
+    expect(leftOut).toEqual([])
+  })
+
+  it('leaves the fill of such a shape to the app where the style names no line or names it by default or by nothing: it opens in the usual fill of its kind, and nothing is counted', async () => {
+    const { nodes, leftOut } = await boxes('fillColor=strokeColor;', 'fillColor=strokeColor;strokeColor=default;', 'fillColor=strokeColor;strokeColor=;')
+    expect(nodes.map((node) => node.style)).toEqual([own('box'), own('box'), own('box')])
+    expect(leftOut).toEqual([])
+  })
+
+  it('reads such a fill with a line of none as no fill: the shape opens as one that says none for both', async () => {
+    const { nodes, leftOut } = await boxes('fillColor=strokeColor;strokeColor=none;', 'fillColor=none;strokeColor=none;')
+    expect([nodes[0].kind, nodes[0].style]).toEqual([nodes[1].kind, nodes[1].style])
+    expect(nodes[0].kind).toBe('text')
+    expect(leftOut).toEqual([])
+  })
+
+  it('keeps no fill where the line of such a shape is in a form that is not taken, and counts the shape once, by its line', async () => {
+    const { nodes, leftOut } = await boxes('fillColor=strokeColor;strokeColor=red;', 'fillColor=strokeColor;strokeColor=rgb(1,2,3);', 'fillColor=strokeColor;strokeColor=light-dark(#ffffff,#000000);')
+    expect(nodes.map((node) => node.style)).toEqual([own('box'), own('box'), own('box')])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 3 }])
+  })
+
+  it('keeps no colour of such a style that lost a reference of XML, and counts the style as not read alone', async () => {
+    const { nodes, leftOut } = await boxes('fillColor=strokeColor;strokeColor=#6c8&bogus;ebf;', 'fillColor=strokeColor;rounded=0&bogus;;')
+    expect(nodes.map((node) => node.style)).toEqual([own('box'), own('box')])
+    expect(leftOut).toEqual([{ kind: 'notRead', count: 2 }])
+  })
+
+  it('draws the words of such a shape that names no line as those of a shape that says no fill at all, and counts the same', async () => {
+    const asItsLine = await boxes('fillColor=strokeColor;', 'fillColor=strokeColor;fontColor=#ffffff;', 'fillColor=strokeColor;fontColor=#333333;')
+    const unsaid = await boxes('rounded=0;', 'fontColor=#ffffff;', 'fontColor=#333333;')
+    expect(asItsLine.nodes.map((node) => node.style)).toEqual(unsaid.nodes.map((node) => node.style))
+    expect(asItsLine.leftOut).toEqual(unsaid.leftOut)
+  })
+
+  it('reads the word under no other key: a line said as its fill, and words said as the line or as the fill, are dropped and counted', async () => {
+    const { nodes, leftOut } = await boxes('strokeColor=fillColor;fillColor=#fff2cc;', 'fontColor=strokeColor;strokeColor=#6c8ebf;', 'fontColor=fillColor;fillColor=#fff2cc;')
+    expect(nodes.map((node) => node.style)).toEqual([
+      { ...own('box'), fill: '#fff2cc' },
+      { ...own('box'), stroke: '#6c8ebf' },
+      { ...own('box'), fill: '#fff2cc' },
+    ])
+    expect(leftOut).toEqual([{ kind: 'styles', count: 3 }])
+  })
+
+  it('writes the word by which a fill is said as its line into no diagram, kept or not', async () => {
+    const { doc } = await boxes('fillColor=strokeColor;', 'fillColor=strokeColor;strokeColor=#6c8ebf;', 'fillColor=strokeColor;strokeColor=red;')
+    expect(JSON.stringify(doc)).not.toContain('strokeColor')
+  })
+
   it('keeps the colour of the words of a shape only with the fill that they stand on: where the fill is not kept or not said, the app draws ink that reads on its own fill', async () => {
     const { nodes } = await opened(
       drawn(
@@ -393,6 +462,12 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(edges.map((edge) => edge.style.color)).toEqual(['#d5e8d4', '#82b366', '#82b366', '#82b366', '#82b366', '#82b366', '#00ff00', 'auto', 'auto', 'auto', 'auto', 'auto'])
     expect(edges[0].style.width).toBe(30)
     expect(leftOut).toEqual([{ kind: 'styles', count: 3 }])
+  })
+
+  it('gives a filled connector whose fill is said as the colour of its line that colour as its body, and the ink of the app where it names no line', async () => {
+    const { edges, leftOut } = await lines('shape=filledEdge;fillColor=strokeColor;strokeColor=#82b366;', 'shape=filledEdge;fillColor=strokeColor;')
+    expect(edges.map((edge) => edge.style.color)).toEqual(['#82b366', 'auto'])
+    expect(leftOut).toEqual([])
   })
 
   it('keeps no width and no see-through of a style that lost a reference of XML, and counts the style as not read alone', async () => {

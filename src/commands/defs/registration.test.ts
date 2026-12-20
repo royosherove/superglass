@@ -692,6 +692,7 @@ const KEYS: Record<string, string[]> = {
   'settings.textUsual': [],
   'settings.textSize': [],
   'settings.drawingTextSizes': [],
+  'settings.thisDrawing': [],
   'settings.scrollZooms': [],
   'settings.scrollPans': [],
   'settings.scrollByDevice': [],

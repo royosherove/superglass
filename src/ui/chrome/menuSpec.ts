@@ -238,6 +238,8 @@ const FILE: MenuSpec = {
     cmd('file.copyImage', 'Copy as image'),
     titled('file.copyImage.selection'),
     sep,
+    // The row over the last opens the same dialog at the choices that are saved with the drawing, behind their heading.
+    titled('settings.thisDrawing'),
     // A person's own choices, kept in this browser and never in the drawing (src/ui/settings): the last row, where
     // a person looks for "Settings" or "Preferences"; in both interfaces, by its command's title, with its key.
     titled('file.settings'),

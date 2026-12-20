@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The File menu has a new row, "Settings for this drawing…", right above "Settings…". It opens Settings
+  on Look with "This drawing" open: the drawing look and the text sizes on shapes and on lines, which
+  are saved with the drawing. The list of commands, Ctrl+K (Cmd+K on a Mac), has it too.
+- A draw.io shape whose fill is set to the colour of its line now opens filled in that colour. Where the
+  file names no line colour, the shape opens in the usual fill of Superglass.
+- Right-click a bar or a band of a Sankey: under "Sankey" there are three more rows. "Tidy the order"
+  reorders the bars of each column so that fewer bands cross. "Copy as a table" copies the amounts as rows
+  of from, to and amount that you can paste into a sheet. "Select the whole Sankey" selects all its bars
+  and bands. On a band there are two more rows: "This band goes back" picks which band of a ring runs
+  against the flow, and "Make it a plain connector" turns the band into an ordinary connector that is as
+  wide as the band was. All five are in the list of commands too.
 - A new diagram in the workspace keeps its name without characters that cannot be seen, and a name that is
   too long is cut at a whole character.
 - Help, Extend Superglass now has three rows: Pack, View and Rule. A pack brings new shapes, pictures to

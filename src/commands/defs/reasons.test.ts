@@ -61,7 +61,7 @@ import { registerViewCommands } from './factory'
 import { ONE_BOUNDARY_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
-import { NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT } from './sankeyWords'
+import { NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 
@@ -150,6 +150,15 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${NO_TABLE_AS_TEXT}$`), () => !canMakeSankey()],
   // The commands of a picked Sankey (./sankey.ts): no picked shape is a bar and no picked connector a band.
   [new RegExp(`^${NO_SANKEY_PICKED}$`), () => [...useUI.getState().selection.nodeIds, ...useUI.getState().selection.edgeIds].every((id) => sankeyOf(useDoc.getState().doc, id) === undefined)],
+  // No picked connector is a band of a Sankey; and not one connector alone is picked, or it is no band.
+  [new RegExp(`^${NO_BAND_PICKED}$`), () => useUI.getState().selection.edgeIds.every((id) => useDoc.getState().doc.edges[id]?.sankey === undefined)],
+  [
+    new RegExp(`^${NO_ONE_BAND_PICKED}$`),
+    () => {
+      const { edgeIds } = useUI.getState().selection
+      return edgeIds.length !== 1 || useDoc.getState().doc.edges[edgeIds[0]]?.sankey === undefined
+    },
+  ],
   // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.
   [new RegExp(`^${BACK_NOTHING}$`), () => placesFor(memoryId(doc(), stageScope())) === null],
   [/^Select a shape or a connector first$/, () => shapes().length === 0 && connectors().length === 0],

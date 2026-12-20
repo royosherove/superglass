@@ -3,7 +3,7 @@ import { sankeysOf } from '../model/sankey'
 import { leftOutInAll, openedSays, sankeysAmong } from './index'
 import type { DrawioRead } from './index'
 import { DRAWIO_LIMITS } from './limits'
-import { arrow, bar, box, cell, drawn, file, holdsOfEveryFixture, line, ONE_PAGE, opened, page, point, read, ribbon } from './testing/file'
+import { arrow, bar, box, cell, drawn, file, geometry, holdsOfEveryFixture, line, ONE_PAGE, opened, page, point, read, ribbon } from './testing/file'
 
 /*
  * A page whose wide connectors are a Sankey opens as one. Every drawing here is made up: a canteen whose till takes
@@ -80,6 +80,13 @@ describe('a draw.io page whose wide connectors are a Sankey', () => {
     expect(fill('Catering')).toBe('#cfe8d8')
     expect(fill('Lunch')).toBe('#aa5500')
     expect(fill('Till')).toBe('#1f2933')
+  })
+
+  it('fills a bar of the file whose fill is said as the colour of its line in that colour, and where it names no line as a bar that says no fill at all', async () => {
+    const till = (style: string): string => cell(`id="till" value="Till" style="${style}" vertex="1" parent="1"`, geometry(300, 100, 6, 100))
+    const fillOf = async (style: string): Promise<string> => (await opened(drawn(till(style), ...SALES, ...COSTS))).nodes.find((node) => node.label === 'Till')!.style.fill
+    expect(await fillOf('fillColor=strokeColor;strokeColor=#aa5500')).toBe('#aa5500')
+    expect(await fillOf('fillColor=strokeColor')).toBe(await fillOf('rounded=0'))
   })
 
   it('leaves a bar that has no name in the file without one, and keeps two bars of one name two', async () => {
@@ -245,4 +252,4 @@ describe('what a Sankey of a draw.io page holds', () => {
   })
 })
 
-holdsOfEveryFixture(12)
+holdsOfEveryFixture(15)

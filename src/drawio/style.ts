@@ -25,7 +25,8 @@ export interface Style {
   dashed: boolean
   /**
    * The colours of its fill, of its line and of its words, each where the style names one in the form that a
-   * diagram takes (`isHexColor`): else empty.
+   * diagram takes (`isHexColor`): else empty. A fill that the style says as the colour of its line is that of its
+   * line, and empty where the style names no line: the app then draws its own.
    */
   fill: string
   line: string
@@ -130,6 +131,9 @@ const NONE = 'none'
 
 /** The values by which a style names no colour of its own: the colour is then the one that the app draws. */
 const NO_COLOUR = ['', NONE, 'default']
+
+/** The value by which a style says that the fill of a shape is the colour of its line. */
+const AS_ITS_LINE = 'strokeColor'
 
 /** The heads of a connector that a diagram has, by the names that a style gives them. Any other is drawn as an arrow and counted. */
 const HEADS: ReadonlyMap<string, ArrowHead> = new Map<string, ArrowHead>([
@@ -263,6 +267,7 @@ export function styleOf(text: string, whole: boolean): Style {
   let opacity = ''
   let leaves = ''
   let meets = ''
+  let fillAsLine = false
   /** A colour in the form that a diagram takes; else none, and counted where the style names one in another form. */
   const colour = (value: string): string => {
     if (!whole) return ''
@@ -308,7 +313,8 @@ export function styleOf(text: string, whole: boolean): Style {
     else if (key === 'exitY') leaves = value
     else if (key === 'entryY') meets = value
     else if (key === 'fillColor') {
-      style.fill = colour(value)
+      fillAsLine = value === AS_ITS_LINE
+      style.fill = fillAsLine ? '' : colour(value)
       style.noFill = value === NONE
     } else if (key === 'strokeColor') {
       style.line = colour(value)
@@ -333,6 +339,11 @@ export function styleOf(text: string, whole: boolean): Style {
   if (whole && (leaves || meets)) keepStand(style, leaves, meets)
   style.filledLine = shape === FILLED_LINE
   style.outline = outlineOf(shape || word, picture)
+  // The line may be said after the fill, so a fill that is said as its line is answered here: none where the style says no line, the line where it is kept, and the fill of the app where no line is named.
+  if (fillAsLine) {
+    style.noFill = style.noLine
+    style.fill = style.line
+  }
   style.bare = style.noFill && style.noLine
   // A style that names a picture is drawn as its picture, whatever its other words say: it is no sign.
   if (whole && !picture) {

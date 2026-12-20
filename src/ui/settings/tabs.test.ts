@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { KEPT_IN_THE_DRAWING } from './part'
 import { SETTINGS_PARTS } from './parts'
-import { resetLeaves, resetReaches, SETTINGS_TABS, tabOf } from './tabs'
+import { resetLeaves, resetReaches, SETTINGS_TABS, tabOf, THIS_DRAWING_HEADING } from './tabs'
 import type { TabLine } from './tabs'
+import { THIS_DRAWING } from './words'
 
 const headingOf = (id: string) => SETTINGS_PARTS.find((part) => part.id === id)?.title
 /** A line of a tab in words: the heading of a part, or a heading with the headings of the parts behind it. */
@@ -81,6 +82,11 @@ describe('the tabs of Settings', () => {
   it('say which tab holds a part, and none for a word that is no part', () => {
     expect([tabOf('textSize'), tabOf('pointer'), tabOf('zoneWalls'), tabOf('agentStyle')]).toEqual(['general', 'general', 'look', 'agent'])
     expect(tabOf('packs')).toBeUndefined()
+  })
+
+  it('say which tab holds a heading that is asked for by its id: "This drawing" stands on "Look"', () => {
+    expect(tabOf(THIS_DRAWING_HEADING)).toBe('look')
+    expect(SETTINGS_TABS.flatMap((tab) => tab.lines.flatMap((line) => (typeof line !== 'string' && line.id === THIS_DRAWING_HEADING ? [line.heading] : [])))).toEqual([THIS_DRAWING])
   })
 
   it('count a part behind a heading as a part of its tab: "Look" holds all nine, in the order they are drawn', () => {

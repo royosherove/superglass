@@ -4,7 +4,7 @@ import { registerAllCommands } from '../../commands/defs'
 import { registerViewCommands } from '../../commands/defs/factory'
 import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
-import { SANKEY_COLOURS_CHOICES, SANKEY_STEPS, SANKEY_STYLE_CHOICES } from '../../commands/defs/sankey'
+import { SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STYLE_CHOICES, SANKEY_TIDY } from '../../commands/defs/sankey'
 import { doc, resetApp, sampleDocument, select, ui } from '../../commands/defs/testkit'
 import { splitDefs } from '../../commands/meta'
 import { atEveryPlace } from '../../commands/letterPlacesTestkit'
@@ -158,7 +158,7 @@ describe('the menu of a bar of a Sankey', () => {
     expect(actions(menu).length).toBeLessThanOrEqual(FIRST_LEVEL_MOST)
     expect(idOutline(menu)).toEqual(firstLevel('diagram.open').map((id) => (id === 'shape.turnInto' ? 'sankey' : id)))
     expect(idOutline(rowsUnder(menu, MORE))).toEqual([...CUT_BLOCK, '-', 'shape.turnInto', ...PLACE_IN_BASIC, '-', 'edit.lock'])
-    const ofItsSankey = [...SANKEY_STYLE_CHOICES, ...SANKEY_COLOURS_CHOICES].map((choice) => choice.id).concat(SANKEY_STEPS)
+    const ofItsSankey = [...SANKEY_STYLE_CHOICES, ...SANKEY_COLOURS_CHOICES].map((choice) => choice.id).concat(SANKEY_STEPS, SANKEY_TIDY, SANKEY_COPY_TABLE, SANKEY_SELECT_WHOLE)
     expect(leafIds(menu).sort()).toEqual([...ALWAYS, ...OF_ONE_SHAPE, ...START_AND_END, 'file.copyImage.selection', ...ofItsSankey].sort())
   })
 })

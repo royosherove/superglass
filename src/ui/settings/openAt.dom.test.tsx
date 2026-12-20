@@ -11,8 +11,8 @@ import { openSettingsAt } from './openAt'
 import { COMES_WITH } from './packsWords'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
-import { PACKS_TAB, SETTINGS_TABS } from './tabs'
-import { TAB_PACKS } from './words'
+import { PACKS_TAB, SETTINGS_TABS, THIS_DRAWING_HEADING } from './tabs'
+import { SAVED_WITH_THE_DRAWING, TAB_LOOK, TAB_PACKS, THE_3D_VIEW, THIS_DRAWING } from './words'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
 
 /**
@@ -103,7 +103,49 @@ describe('Settings opened at a tab', () => {
     expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS.find(({ id }) => id === second.parts[0])?.title)
   })
 
+  it('takes an id for one thing: no heading of a tab has the id of a part or of a tab', () => {
+    const headings = SETTINGS_TABS.flatMap((tab) => tab.lines.flatMap((line) => (typeof line !== 'string' && line.id ? [line.id] : [])))
+    expect(headings).toContain(THIS_DRAWING_HEADING)
+    expect(new Set(headings).size).toBe(headings.length)
+    expect(headings.filter((id) => SETTINGS_PARTS.some((part) => part.id === id) || SETTINGS_TABS.some((tab) => tab.id === id))).toEqual([])
+  })
+
   it('takes an id for one thing: no tab has the id of a part', () => {
     expect(SETTINGS_TABS.filter((tab) => SETTINGS_PARTS.some((part) => part.id === tab.id)).map(({ id }) => id)).toEqual([])
+  })
+})
+
+describe('Settings opened at a heading of a tab', () => {
+  /** The line of a heading that holds parts: the button that opens and closes them. */
+  const lineOf = (heading: string) => document.querySelector<HTMLElement>(`section[aria-label="${heading}"] > .settings__part-line .settings__part-head button`)
+  const rowsOf = (line: HTMLElement | null) => document.getElementById(line?.getAttribute('aria-controls') ?? '')
+
+  it('shows the tab of the heading with the heading open and its sentence first behind it: "This drawing" on "Look"', () => {
+    act(() => openSettingsAt(THIS_DRAWING_HEADING))
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(TAB_LOOK)
+    const line = lineOf(THIS_DRAWING)
+    expect([line?.getAttribute('aria-expanded'), rowsOf(line)?.hidden]).toEqual(['true', false])
+    expect(rowsOf(line)?.firstElementChild?.textContent).toBe(SAVED_WITH_THE_DRAWING)
+  })
+
+  it('puts the keyboard on the line of the heading and brings its section to the top, and no part behind it has the keyboard', () => {
+    const intoSight = vi.spyOn(Element.prototype, 'scrollIntoView')
+    act(() => openSettingsAt(THIS_DRAWING_HEADING))
+    expect(document.activeElement).toBe(lineOf(THIS_DRAWING))
+    expect(intoSight).toHaveBeenLastCalledWith({ block: 'start' })
+    expect(intoSight.mock.instances.at(-1)).toBe(lineOf(THIS_DRAWING)?.closest('section'))
+  })
+
+  it('leaves every other heading of the tab closed: "3D view"', () => {
+    act(() => openSettingsAt(THIS_DRAWING_HEADING))
+    expect([lineOf(THE_3D_VIEW)?.getAttribute('aria-expanded'), rowsOf(lineOf(THE_3D_VIEW))?.hidden]).toEqual(['false', true])
+  })
+
+  it('opens where it always does once it has closed: the first tab, with the heading closed on its own', () => {
+    act(() => openSettingsAt(THIS_DRAWING_HEADING))
+    act(() => useUI.getState().openDialog(null))
+    act(() => useUI.getState().openDialog('settings'))
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(SETTINGS_TABS[0].title)
+    expect(lineOf(THIS_DRAWING)?.getAttribute('aria-expanded')).toBe('false')
   })
 })

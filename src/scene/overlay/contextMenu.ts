@@ -5,10 +5,10 @@ import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
 import { ADD_POINT_ROW, COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW, TEXT_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
-import { pickedSankeys, SANKEY_COLOURS_CHOICES, SANKEY_STEPS, SANKEY_STYLE_CHOICES, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
+import { pickedSankeys, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STYLE_CHOICES, SANKEY_TIDY, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
 import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
-import { AMOUNT_ROW, COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_ROW } from '../../commands/defs/sankeyWords'
+import { AMOUNT_ROW, BACK_ROW, COLOURS_ROW, COPY_TABLE_ROW, fromNewer, PLAIN_CONNECTOR_ROW, SANKEY, SELECT_WHOLE, STEPS_ROW, STYLE_ROW, TIDY_ROW } from '../../commands/defs/sankeyWords'
 import { inputHeld } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -242,14 +242,26 @@ function lookRows(at: Point, door: string, choices: readonly LookChoice<string>[
 }
 
 /**
- * The row “Sankey” of a bar and of a band: the styles, the colours, and “Steps down in 3D”. No row where nothing
- * of a Sankey is picked.
+ * The row “Sankey” of a bar and of a band: the styles, the colours and “Steps down in 3D”, then what is done
+ * with the whole Sankey: its order tidied, its amounts copied as a table, all of it selected. No row where
+ * nothing of a Sankey is picked.
  */
 function sankeyRows(at: Point): MenuItem[] {
   if (pickedSankeys().length === 0) return []
   const style = submenu('sankeyStyle', STYLE_ROW, lookRows(at, 'style', SANKEY_STYLE_CHOICES, undrawnStyles()))
   const colours = submenu('sankeyColours', COLOURS_ROW, lookRows(at, 'colours', SANKEY_COLOURS_CHOICES, undrawnColours()))
-  return [submenu('sankey', SANKEY, [style, colours, ...present([ofRegistry(SANKEY_STEPS, at, { label: STEPS_ROW })])])]
+  const whole = present([ofRegistry(SANKEY_TIDY, at, { label: TIDY_ROW }), ofRegistry(SANKEY_COPY_TABLE, at, { label: COPY_TABLE_ROW }), ofRegistry(SANKEY_SELECT_WHOLE, at, { label: SELECT_WHOLE })])
+  return [submenu('sankey', SANKEY, [style, colours, ...present([ofRegistry(SANKEY_STEPS, at, { label: STEPS_ROW })]), ...whole])]
+}
+
+/**
+ * The two rows of a band alone, above “Reverse”: which band of a ring goes back (ticked on the one that does,
+ * greyed with its reason on a band that closes no ring), and the band made a plain connector. No row where no
+ * band is picked.
+ */
+function bandRows(at: Point): MenuItem[] {
+  if (pickedSankeys().length === 0) return []
+  return present([ofRegistry(SANKEY_BACK, at, { label: BACK_ROW }), ofRegistry(SANKEY_PLAIN, at, { label: PLAIN_CONNECTOR_ROW })])
 }
 
 function shapeMenu(at: Point): MenuItem[] {
@@ -367,6 +379,7 @@ function connectorMenu(at: Point): MenuItem[] {
     ...present([ofRegistry(EDIT_OPTIONS, at)]),
     ...explainRows(at),
     SEPARATOR,
+    ...bandRows(at),
     titled('style.reverse', at),
     titled('style.cycleDash', at),
     titled('style.cycleRouting', at),

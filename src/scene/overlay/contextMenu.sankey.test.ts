@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { shortcutLabel } from '../../commands/registry'
-import { SANKEY_STEPS } from '../../commands/defs/sankey'
+import { SANKEY_BACK, SANKEY_PLAIN, SANKEY_STEPS } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
-import { AMOUNT_ROW, COLOUR_NAMES, COLOURS_ROW, fromNewer, SANKEY, STEPS_ROW, STYLE_NAMES, STYLE_ROW } from '../../commands/defs/sankeyWords'
-import { doc, resetApp, select } from '../../commands/defs/testkit'
+import { AMOUNT_ROW, BACK_ROW, COLOUR_NAMES, COLOURS_ROW, copiedAsTable, COPY_TABLE_ROW, fromNewer, NO_RING, PLAIN_CONNECTOR_ROW, SANKEY, SELECT_WHOLE, STEPS_ROW, STYLE_NAMES, STYLE_ROW, TIDY_ROW } from '../../commands/defs/sankeyWords'
+import { doc, edge, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { BASIC_KINDS, createEdge, createNode, KINDS, swatch } from '../../model/defaults'
 import { barsOf, sankeyOf, sankeysOf } from '../../model/sankey'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../../model/sankeyStyle'
@@ -69,10 +69,10 @@ describe('the row “Sankey” in the menu of a bar', () => {
     expect(idOutline(rowsUnder(menu, MORE))).toContain(TURN_INTO)
   })
 
-  it('holds the style, the colours and the steps down in 3D, in the words of the words file', () => {
+  it('holds the style, the colours, the steps down in 3D and the three rows of the whole Sankey, in the words of the words file', () => {
     const menu = picked(['Rent'])
     expect(entry(menu, SANKEY)).toMatchObject({ id: 'sankey', disabled: false })
-    expect(outline(rowsUnder(menu, SANKEY))).toEqual([STYLE_ROW, COLOURS_ROW, STEPS_ROW])
+    expect(outline(rowsUnder(menu, SANKEY))).toEqual([STYLE_ROW, COLOURS_ROW, STEPS_ROW, TIDY_ROW, COPY_TABLE_ROW, SELECT_WHOLE])
     expect([SANKEY, STYLE_ROW, COLOURS_ROW, STEPS_ROW]).toEqual(['Sankey', 'Style', 'Colours', 'Steps down in 3D'])
     expect(told(entry(menu, STEPS_ROW))).toEqual({ label: STEPS_ROW, checked: false, disabled: false, description: undefined })
   })
@@ -179,7 +179,7 @@ describe('the row “Sankey” in the other menus', () => {
     const ids = idOutline(menu)
     expect(ids).toContain('sankey')
     expect(ids.indexOf('sankey')).toBe(ids.indexOf('edit.amount') - 1)
-    expect(outline(rowsUnder(menu, SANKEY))).toEqual([STYLE_ROW, COLOURS_ROW, STEPS_ROW])
+    expect(outline(rowsUnder(menu, SANKEY))).toEqual([STYLE_ROW, COLOURS_ROW, STEPS_ROW, TIDY_ROW, COPY_TABLE_ROW, SELECT_WHOLE])
   })
 
   it('is not in the menu of a shape that is no bar, where “Turn into” stands as it stood', () => {
@@ -193,6 +193,62 @@ describe('the row “Sankey” in the other menus', () => {
   it('is not in the menu of a connector that is no band', () => {
     select([], ['e-plain'])
     expect(rowNamed(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT), SANKEY)).toBeUndefined()
+  })
+})
+
+describe('the rows of the whole Sankey under “Sankey”', () => {
+  const written = vi.fn<(text: string) => Promise<void>>()
+  beforeEach(() => {
+    written.mockReset().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: written } })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('say their names in the words of the words file, and none is greyed on a bar', () => {
+    const menu = picked(['Rent'])
+    expect([TIDY_ROW, COPY_TABLE_ROW, SELECT_WHOLE]).toEqual(['Tidy the order', 'Copy as a table', 'Select the whole Sankey'])
+    for (const row of [TIDY_ROW, COPY_TABLE_ROW, SELECT_WHOLE]) expect(told(entry(menu, row)), row).toEqual({ label: row, checked: undefined, disabled: false, description: undefined })
+  })
+
+  it('“Copy as a table” writes the clipboard at the press, and not while the menu is made', async () => {
+    const menu = picked(['Mill'])
+    expect(written).not.toHaveBeenCalled()
+    entry(menu, COPY_TABLE_ROW).onSelect?.()
+    await vi.waitFor(() => expect(toasts()).toEqual([copiedAsTable(2)]))
+    expect(written.mock.calls).toEqual([['Mill\tFlour\t40\nMill\tBran\t8']])
+  })
+
+  it('“Select the whole Sankey” selects its bars and its bands', () => {
+    entry(picked(['Flour']), SELECT_WHOLE).onSelect?.()
+    expect(ui().selection).toMatchObject({ nodeIds: ['Mill', 'Flour', 'Bran'], edgeIds: ['e-Mill-Flour', 'e-Mill-Bran'] })
+  })
+})
+
+describe('the two rows of a band above “Reverse”', () => {
+  it('stand after the line, in the words of the words file, and “This band goes back” says why it is greyed', () => {
+    const menu = picked([], ['e-Mill-Bran'])
+    const ids = idOutline(menu)
+    expect(ids.slice(ids.indexOf(SANKEY_BACK) - 1, ids.indexOf('style.reverse') + 1)).toEqual(['-', SANKEY_BACK, SANKEY_PLAIN, 'style.reverse'])
+    expect([BACK_ROW, PLAIN_CONNECTOR_ROW]).toEqual(['This band goes back', 'Make it a plain connector'])
+    expect(told(entry(menu, BACK_ROW))).toEqual({ label: BACK_ROW, checked: false, disabled: true, description: NO_RING })
+    expect(told(entry(menu, PLAIN_CONNECTOR_ROW))).toEqual({ label: PLAIN_CONNECTOR_ROW, checked: undefined, disabled: false, description: undefined })
+  })
+
+  it('“Make it a plain connector” leaves the band a connector, and one Undo takes it back', () => {
+    const before = doc()
+    entry(picked([], ['e-Mill-Bran']), PLAIN_CONNECTOR_ROW).onSelect?.()
+    expect(edge('e-Mill-Bran').sankey).toBeUndefined()
+    expect(steps()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+  })
+
+  it('are not in the menu of a bar, nor of a connector that is no band', () => {
+    expect(idOutline(picked(['Rent']))).not.toContain(SANKEY_BACK)
+    select([], ['e-plain'])
+    const ids = idOutline(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT))
+    expect(ids).not.toContain(SANKEY_BACK)
+    expect(ids).not.toContain(SANKEY_PLAIN)
   })
 })
 
@@ -228,7 +284,8 @@ describe('the row “Amount” in the menu of a band', () => {
   it('leaves the menu of a connector that is no band as it was', () => {
     select([], ['e-plain'])
     const plain = idOutline(buildContextMenu({ type: 'edge', id: 'e-plain' }, AT))
-    expect(idOutline(ofBand()).filter((id) => id !== 'sankey' && id !== 'edit.amount')).toEqual(plain)
+    const ofABand = ['sankey', 'edit.amount', SANKEY_BACK, SANKEY_PLAIN]
+    expect(idOutline(ofBand()).filter((id) => !ofABand.includes(id))).toEqual(plain)
   })
 })
 

@@ -7,15 +7,16 @@ import { commandHint } from '../../commands/meta'
 import { listed } from '../../commands/palette/testkit'
 import { allCommands, canonicalChord, commandsForChord, getCommand, installHotkeys, isEnabled, runCommand } from '../../commands/registry'
 import { loadSample } from '../../samples'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { AppMode, DialogId } from '../../store/uiStore'
 import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
-import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_DRAWING_TEXT_SIZES, OPEN_ICON_PACKS, OPEN_SETTINGS } from './commands'
+import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_DRAWING_TEXT_SIZES, OPEN_ICON_PACKS, OPEN_SETTINGS, OPEN_THIS_DRAWING } from './commands'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
 import { LINE_TEXT_SIZE_PART_ID } from './LineTextSizePart'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
-import { PACKS_TAB } from './tabs'
-import { SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
+import { PACKS_TAB, THIS_DRAWING_HEADING } from './tabs'
+import { SETTINGS_FOR_THIS_DRAWING, SETTINGS_TITLE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 
 /*
  * The command "Settings…" on the real registry: its key, what finds it in the list of commands in both
@@ -155,6 +156,60 @@ describe('the command that opens Settings at the text sizes of a drawing', () =>
 
     it('its own title typed whole leads with it', () => {
       expect(found(TEXT_SIZES_IN_DRAWING)[0]).toBe(OPEN_DRAWING_TEXT_SIZES)
+    })
+  })
+})
+
+describe('the command that opens Settings at what is saved with the drawing', () => {
+  beforeEach(() => forgetAskedPart())
+
+  it('is File’s, titled as a second row of Settings that opens a dialog, in thirty letters at the most and with no key', () => {
+    const command = getCommand(OPEN_THIS_DRAWING)!
+    expect(command.title).toBe(`${SETTINGS_FOR_THIS_DRAWING}…`)
+    expect(command.title.startsWith(SETTINGS_TITLE.slice(0, -1))).toBe(true)
+    expect(command.title.length).toBeLessThanOrEqual(30)
+    expect(command.group).toBe('File')
+    expect(command.keys ?? []).toEqual([])
+  })
+
+  it('says on its second line what is saved with the drawing and where the row leads', () => {
+    expect(commandHint(OPEN_THIS_DRAWING)).toBe('Look and text sizes saved with this drawing: Settings opens there')
+  })
+
+  it('opens Settings at the heading of what is saved with the drawing, says nothing and leaves the drawing with its steps of Undo', () => {
+    const said = useUI.getState().toasts.length
+    const drawing = useDoc.getState().doc
+    const steps = useDoc.getState().past.length
+    runCommand(OPEN_THIS_DRAWING)
+
+    expect(useUI.getState().dialog).toBe('settings')
+    expect([askedPart(), askedTab()]).toEqual([THIS_DRAWING_HEADING, 'look'])
+    expect(useUI.getState().toasts).toHaveLength(said)
+    expect(useDoc.getState().doc).toBe(drawing)
+    expect(useDoc.getState().past).toHaveLength(steps)
+  })
+
+  it('cannot run under another dialog', () => {
+    useUI.getState().openDialog('export')
+
+    expect(isEnabled(getCommand(OPEN_THIS_DRAWING)!)).toBe(false)
+  })
+
+  describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+    beforeEach(() => useUI.getState().setAppMode(appMode))
+
+    it('its own title typed whole leads with it, with and without the sign that ends it', () => {
+      expect(found(SETTINGS_FOR_THIS_DRAWING)[0]).toBe(OPEN_THIS_DRAWING)
+      expect(found(getCommand(OPEN_THIS_DRAWING)!.title)[0]).toBe(OPEN_THIS_DRAWING)
+    })
+
+    it.each(['settings', 'set', 'drawing', 'draw', 'dra', 'this', 'look', 'saved', 'text size'])('stands under the rows that led “%s” before it came: after the third row, or out of the list', (typed) => {
+      const at = found(typed).indexOf(OPEN_THIS_DRAWING)
+      expect(at === -1 || at > 2).toBe(true)
+    })
+
+    it('“settings” leads with “Settings…” as before', () => {
+      expect(found('settings')[0]).toBe(OPEN_SETTINGS)
     })
   })
 })

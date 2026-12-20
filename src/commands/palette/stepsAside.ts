@@ -1605,6 +1605,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that opens Settings at its tab "Packs" came with the title "Icon packs…" and is still found by it (../oldTitles.ts), a shorter title than an icon set’s that begins with "icon": it led "ic", "ico" and "icon", where the icon set "Icon tiles" led, stood right under the shape "Package" for "pac", and by its second line it led "installed", where two shapes of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until "pack" or "packs" is typed whole. There it is asked for (the wordings of ./alsoSaid.ts) and leads: the tab says what is installed and where, and "My shapes…", which led those words, stands right under it. After "/", the key that adds a shape, "My shapes…" keeps the first row (./order.ts).',
   },
   {
+    commands: ['settings.thisDrawing'],
+    words: ['for'],
+    why: 'The command that opens Settings at what is saved with the drawing has a title that begins with "Settings" and ends with "this drawing", and a second line that says "look", "text sizes" and "saved": it led "dra", "draw" and "drawing", where the command of a look as drawn and the lesson on drawing led, and stood right under “Settings…” for "settings", where the options of a selected shape stood. A new command takes no leading row from a typing that led before it came: it stands behind until "for" is typed whole, the one word of its title that no other row is asked for by. From "settings for" on it leads, and its title typed whole finds it first.',
+  },
+  {
     commands: ['help.extend'],
     words: ['extend'],
     why: 'The command of Help that says what a person can add of their own is found by "plugin", "plug-in" and "add-on", and its title begins with "ext": each of those typings led with another row before it came (the two commands of File for extensions, the shape Plugin). It stands behind them, and leads once "extend" is typed whole.',
@@ -1700,9 +1705,21 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that makes a Sankey of a table that was pasted as text has a title that begins with "Make a": it led "make a" in Basic, where the row that creates a diagram inside leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and there it stands under the command that adds one.',
   },
   {
-    commands: ['sankey.style.ribbons', 'sankey.style.paper', 'sankey.colours.drawing', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.steps'],
+    commands: [
+      'sankey.style.ribbons',
+      'sankey.style.paper',
+      'sankey.colours.drawing',
+      'sankey.colours.meaning',
+      'sankey.colours.one',
+      'sankey.steps',
+      'sankey.tidy',
+      'sankey.copyTable',
+      'sankey.selectWhole',
+      'sankey.plain',
+      'sankey.back',
+    ],
     words: ['sankey', 'sankeys'],
     alsoWhileItCannotRun: true,
-    why: 'The commands that change a picked Sankey have titles that begin with "Sankey" and rest unless a bar or a band of one is picked. They stand behind until "sankey" is typed whole and, while they cannot run, behind whatever is typed: with nothing of a Sankey picked "sankey" leads with the command that adds one, as before they came, and "s3" with what it led with.',
+    why: 'The commands of a picked Sankey have "Sankey" in their titles and rest unless a bar or a band of one is picked. They stand behind until "sankey" is typed whole and, while they cannot run, behind whatever is typed: with nothing of a Sankey picked "sankey" leads with the command that adds one, as before they came, and "s3", "plain" and "make a" with what they led with.',
   },
 ]

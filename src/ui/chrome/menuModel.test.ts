@@ -686,6 +686,13 @@ describe('diagrams inside shapes, diving and layer focus', () => {
     expect(heightOf(resolveMenu(menu('edit'), context(everything)))).toBe(ROOM)
   })
 
+  it('ends File with the two rows that open Settings, under one rule: the one of what is saved with the drawing right over “Settings…”, which stays last', () => {
+    const rows = resolveMenu(menu('file'), context(everything))
+    expect(rows.slice(-3).map((row) => (row.type === 'command' ? row.id : row.type))).toEqual(['separator', 'settings.thisDrawing', 'file.settings'])
+    expect(rows.filter((row) => row.type === 'command' && row.id === 'settings.thisDrawing')).toHaveLength(1)
+    expect(heightOf(rows)).toBeLessThanOrEqual(ROOM)
+  })
+
   it('keeps Flow with its row "Phases" inside that window, and the small list of phases, which opens beside its row, with all six of its rows', () => {
     const flow = resolveMenu(menu('flow'), context(everything))
     expect(heightOf(flow)).toBe(330)

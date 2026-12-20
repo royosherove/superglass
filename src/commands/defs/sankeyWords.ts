@@ -109,6 +109,50 @@ export const STEPS_KEYWORDS = 'staircase stairs flat fall columns flow'
 /** Why a command of a Sankey is greyed: nothing of a Sankey is picked. */
 export const NO_SANKEY_PICKED = 'For a bar or a band of a Sankey'
 
+/** The row that looks once for an order of the bars in which fewer bands cross; its command and the words that find it. */
+export const TIDY_ROW = 'Tidy the order'
+export const TIDY_TITLE = 'Sankey: tidy the order'
+export const TIDY_HINT = 'Stands the bars of each column so that fewer bands cross'
+export const TIDY_KEYWORDS = 'crossings sort bars columns untangle'
+
+/** After the search found no order in which fewer bands cross: nothing was changed. */
+export const TIDY_NOTHING = 'No order with fewer crossings was found.'
+
+/** The row that copies the amounts of the picked Sankeys as rows of from, to and amount for a sheet; its command and the words that find it. */
+export const COPY_TABLE_ROW = 'Copy as a table'
+export const COPY_TABLE_TITLE = 'Sankey: copy as a table'
+export const COPY_TABLE_HINT = 'Rows of from, to and amount, to paste into a sheet'
+export const COPY_TABLE_KEYWORDS = 'clipboard sheet spreadsheet rows amounts'
+
+/** After the rows were copied: how many. */
+export const copiedAsTable = (rows: number): string => `Copied ${counted(rows, 'row')} as a table.`
+
+/** Where the browser does not let the page write the clipboard. */
+export const COPY_REFUSED = 'The browser did not let this page write the clipboard.'
+
+/** The row, and the command, that selects every bar and band of the picked Sankeys; the words that find it. */
+export const SELECT_WHOLE = 'Select the whole Sankey'
+export const SELECT_WHOLE_KEYWORDS = 'all bars bands'
+
+/** The row that makes the picked bands connectors again, as wide as they were; its command and the words that find it. */
+export const PLAIN_CONNECTOR_ROW = 'Make it a plain connector'
+export const PLAIN_TITLE = 'Sankey: make this band a plain connector'
+export const PLAIN_KEYWORDS = 'ordinary line leave remove'
+
+/** Why that command is greyed: no band is picked. */
+export const NO_BAND_PICKED = 'For a band of a Sankey'
+
+/** The row, ticked on the band that runs against the flow in its ring; its command, what it does and the words that find it. */
+export const BACK_ROW = 'This band goes back'
+export const BACK_TITLE = 'Sankey: this band goes back'
+export const BACK_HINT = 'Of the bands of its ring, this one runs against the flow'
+export const BACK_KEYWORDS = 'return ring cycle against flow'
+
+/** Why that command is greyed: not one band alone is picked; the band lies in no ring; it is the one that goes back, and how a person turns the ring. */
+export const NO_ONE_BAND_PICKED = 'For one band of a Sankey'
+export const NO_RING = 'This band closes no ring'
+export const BACK_ALREADY = 'To send another band of its ring back, choose this row on that band'
+
 /** A bar that has no name, at the head of a sentence and inside one. */
 export const A_BAR = { head: 'A bar', inside: 'a bar', again: 'that bar' } as const
 
