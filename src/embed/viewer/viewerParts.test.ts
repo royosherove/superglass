@@ -58,9 +58,10 @@ describe('the viewer and the app', () => {
     expect(read('index.html')).not.toContain('embed')
   })
 
-  it('the app never holds the drawing read only: the files of the viewer alone name the door', () => {
-    const named = sourcesOf('src').filter((file) => importsOf(file).some((line) => /\bholdReadOnly\b/.test(line.takes)))
-    expect(named.filter((file) => !file.startsWith('src/embed/viewer/'))).toEqual([])
+  it('the app never holds the drawing read only: outside the viewer no file holds the name of the door, however it would import it, and the store declares it and never calls it', () => {
+    const named = sourcesOf('src').filter((file) => /\bholdReadOnly\b/.test(read(file)))
+    expect(named.filter((file) => !file.startsWith('src/embed/viewer/'))).toEqual(['src/store/docStore.ts'])
+    expect(read('src/store/docStore.ts').match(/\bholdReadOnly\s*\(/g)).toEqual(['holdReadOnly('])
     expect(named).toContain('src/embed/viewer/holdStill.ts')
   })
 

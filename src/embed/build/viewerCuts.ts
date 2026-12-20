@@ -1,0 +1,59 @@
+/**
+ * What the build of the viewer leaves out of the stage, said once. The stage of the app reaches parts that a
+ * still drawing never uses: the build cuts them by these two tables and fails where the stage asks for a part
+ * that neither names, so a new part cannot enter the viewer's file unseen.
+ */
+
+/** What the build does with a part that the stage asks for late: it is left out, or it is laid into the file. */
+export type LatePart = 'cut' | 'kept'
+
+/**
+ * Every part that the closure of the stage asks for late, as `<the file that asks> -> <what it asks for>`. A
+ * name that ends in a slash stands for every part under it. What edits, reads a file of another tool or
+ * teaches the app is cut; what a drawing is drawn with is kept.
+ */
+export const LATE_PARTS: Readonly<Record<string, LatePart>> = {
+  'src/art/official/loader.ts -> ./resources': 'kept',
+  'src/art/official/loader.ts -> ./rest': 'kept',
+  'src/scene/nodes/stageModels.ts -> ./modelsHeld': 'kept',
+  'src/factory/runStore.ts -> ../scene/diagramTransition': 'kept',
+  'src/persistence/files.ts -> ../drawio': 'cut',
+  'src/scene/interaction/controller.ts -> ../../ui/fileShape/download': 'cut',
+  'src/import/d2/format.ts -> ./index': 'cut',
+  'src/import/dot/format.ts -> ./index': 'cut',
+  'src/import/excalidraw/format.ts -> ./index': 'cut',
+  'src/import/gliffy/format.ts -> ./index': 'cut',
+  'src/import/markdown/format.ts -> ./index': 'cut',
+  'src/import/mermaid/format.ts -> ./index': 'cut',
+  'src/import/plantuml/format.ts -> ./index': 'cut',
+  'src/tutorials/doors.ts -> ./lessons/': 'cut',
+  'src/extend/icons/kind.ts -> ./examples': 'cut',
+  'src/extend/icons/kind.ts -> ./contract': 'cut',
+  'src/extend/icons/kind.ts -> ./work': 'cut',
+  'node_modules/@react-three/drei/core/VideoTexture.js -> hls.js': 'cut',
+  'node_modules/@react-three/drei/web/FaceLandmarker.js -> @mediapipe/tasks-vision': 'cut',
+}
+
+/** What the tables say of a late part; nothing for a part that they do not name. */
+export function latePart(asks: string, part: string): LatePart | undefined {
+  const asked = `${asks} -> ${part}`
+  if (Object.hasOwn(LATE_PARTS, asked)) return LATE_PARTS[asked]
+  const family = Object.keys(LATE_PARTS).find((name) => name.endsWith('/') && asked.startsWith(name))
+  return family === undefined ? undefined : LATE_PARTS[family]
+}
+
+/** The text of a part that was cut: whoever asks for it is told so, and nothing else of the stage stops. */
+export const CUT_PART = `throw new Error('This part of the app is not in the viewer.')`
+
+/**
+ * What the build lays in the place of a file or of a package: the three that start a worker, each by a
+ * stand-in that starts none, the one that writes a style element while the page runs, and the one that takes
+ * the window to another address. A file is named from the top of the repository, a package by its name.
+ */
+export const SWAPPED_OUT: Readonly<Record<string, string>> = {
+  'troika-worker-utils': 'src/embed/build/pageThreadModules.ts',
+  'src/factory/lucks/client.ts': 'src/embed/build/noLucksWorker.ts',
+  'src/solid/model/client.ts': 'src/embed/build/noModelWorker.ts',
+  'src/scene/handles/cursor.ts': 'src/embed/build/noHandleCursor.ts',
+  'src/tutorials/address.ts': 'src/embed/build/noTutorialAddress.ts',
+}

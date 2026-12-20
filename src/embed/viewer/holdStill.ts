@@ -3,6 +3,7 @@ import type { ArchDocument } from '../../model/types'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { honourStartViews } from '../../ui/canvas/startView'
+import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
 
 /**
  * Puts a drawing on the still stage, for the life of the page. Called once, before the stage is drawn.
@@ -10,10 +11,13 @@ import { honourStartViews } from '../../ui/canvas/startView'
  * The document goes into the store and the door closes behind it (`holdReadOnly`): from here on nothing
  * changes it. The stage presents: the name tabs of the layers take no pointer and the marks of the editor are
  * not drawn. An SVG picture of the drawing is drawn in a frame apart from the page, and the drawing opens with
- * its own start view, both as in the app.
+ * its own start view, both as in the app. A shape that links to another diagram is drawn with what it says
+ * itself: no server is asked for the names of a workspace.
  */
 export function holdStill(doc: ArchDocument): void {
   drawApart()
+  // No workspace stands behind a still drawing: its diagrams have no names to ask a server for.
+  useWorkspaceNames.setState({ names: null })
   useDoc.getState().setDocument(doc)
   holdReadOnly(true)
   const ui = useUI.getState()

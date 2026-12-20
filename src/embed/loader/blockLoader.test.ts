@@ -131,9 +131,9 @@ describe('the loader in a page of a person', () => {
     expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(BLOCK_CLASS.read.map(() => 'loading'))
   })
 
-  it('leaves alone what is no block: another element of the class, a div of the class without the attribute, a div with the attribute alone', () => {
+  it('leaves alone what is no block: another element of the class, a div with the attribute alone', () => {
     const [name, attribute] = [BLOCK_CLASS.written, BLOCK_ATTRIBUTE.written]
-    const body = pageOf(`<span class="${name}" ${attribute}="{}">a</span>`, `<div class="${name}">b</div>`, `<div ${attribute}="{}">c</div>`)
+    const body = pageOf(`<span class="${name}" ${attribute}="{}">a</span>`, `<div ${attribute}="{}">c</div>`)
     const before = body.innerHTML
     loadBlocks(body.ownerDocument, STAGE)
     expect(body.innerHTML).toBe(before)
@@ -147,6 +147,14 @@ describe('the loader in a page of a person', () => {
     loadBlocks(body.ownerDocument, STAGE)
     const [inside] = [...shadow.querySelectorAll('div')]
     expect([stateOf(inside), framesOf(inside).length, inside.textContent, [...body.querySelectorAll('div')].map(stateOf)]).toEqual([null, 0, 'A sentence.', ['loading']])
+  })
+
+  it.each(BLOCK_CLASS.read)('lays no frame in a div of the class %s that has no attribute: it says that it holds no JSON, and its sentence stays', (name) => {
+    const body = pageOf(`<div class="${name}">A sentence.</div>`)
+    loadBlocks(body.ownerDocument, STAGE)
+    const block = body.querySelector('div')!
+    expect(framesOf(body)).toHaveLength(0)
+    expect([stateOf(block), block.getAttribute(VIEWER_ATTRIBUTE), block.textContent]).toEqual(['no JSON', STAGE.version, 'A sentence.'])
   })
 
   it('run twice it lays one frame a block, and a later run takes the blocks that came since', () => {

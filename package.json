@@ -6,8 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run build:server",
+    "build": "tsc -b && vite build && npm run build:viewer && npm run build:server",
     "build:server": "vite build --config server/vite.config.ts",
+    "build:viewer": "node scripts/build-viewer.mjs",
     "serve": "node dist-server/server.js",
     "start": "node cli/bin.js start",
     "preview": "vite preview",

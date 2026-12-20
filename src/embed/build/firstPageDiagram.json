@@ -1,0 +1,292 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_56avcw3r",
+  "name": "Morning at the bakery",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_bakehouse", "name": "Bakehouse", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_bakehouse",
+  "views": [],
+  "nodes": {
+    "n_flour": {
+      "id": "n_flour",
+      "layerId": "l_bakehouse",
+      "kind": "cylinder",
+      "label": "Flour store",
+      "position": { "x": -520, "z": -120 },
+      "lift": 0,
+      "size": { "width": 120, "depth": 120, "height": 90 },
+      "rotation": 0,
+      "style": {
+        "fill": "#e8c46a",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_mix": {
+      "id": "n_mix",
+      "layerId": "l_bakehouse",
+      "kind": "roundedBox",
+      "label": "Mixing table",
+      "position": { "x": -260, "z": -120 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffffff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_proof": {
+      "id": "n_proof",
+      "layerId": "l_bakehouse",
+      "kind": "hexagon",
+      "label": "Proofing room",
+      "position": { "x": 0, "z": -120 },
+      "lift": 0,
+      "size": { "width": 150, "depth": 100, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1fc8b8",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_oven": {
+      "id": "n_oven",
+      "layerId": "l_bakehouse",
+      "kind": "roundedBox",
+      "label": "Oven",
+      "position": { "x": 260, "z": -120 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#e2674a",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_rack": {
+      "id": "n_rack",
+      "layerId": "l_bakehouse",
+      "kind": "roundedBox",
+      "label": "Cooling rack",
+      "position": { "x": 520, "z": -120 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#45b6ff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_counter": {
+      "id": "n_counter",
+      "layerId": "l_bakehouse",
+      "kind": "roundedBox",
+      "label": "Shop counter",
+      "position": { "x": 260, "z": 140 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#6fcf97",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_van": {
+      "id": "n_van",
+      "layerId": "l_bakehouse",
+      "kind": "diamond",
+      "label": "Delivery van",
+      "position": { "x": 520, "z": 140 },
+      "lift": 0,
+      "size": { "width": 150, "depth": 110, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_cafe": {
+      "id": "n_cafe",
+      "layerId": "l_bakehouse",
+      "kind": "cloud",
+      "label": "Corner cafes",
+      "position": { "x": 0, "z": 140 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 110, "height": 32 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    }
+  },
+  "edges": {
+    "e_flour_mix": {
+      "id": "e_flour_mix",
+      "source": { "nodeId": "n_flour", "side": "auto" },
+      "target": { "nodeId": "n_mix", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_mix_proof": {
+      "id": "e_mix_proof",
+      "source": { "nodeId": "n_mix", "side": "auto" },
+      "target": { "nodeId": "n_proof", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "dough",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_proof_oven": {
+      "id": "e_proof_oven",
+      "source": { "nodeId": "n_proof", "side": "auto" },
+      "target": { "nodeId": "n_oven", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_oven_rack": {
+      "id": "e_oven_rack",
+      "source": { "nodeId": "n_oven", "side": "auto" },
+      "target": { "nodeId": "n_rack", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "loaves",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_rack_counter": {
+      "id": "e_rack_counter",
+      "source": { "nodeId": "n_rack", "side": "auto" },
+      "target": { "nodeId": "n_counter", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_rack_van": {
+      "id": "e_rack_van",
+      "source": { "nodeId": "n_rack", "side": "auto" },
+      "target": { "nodeId": "n_van", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_van_cafe": {
+      "id": "e_van_cafe",
+      "source": { "nodeId": "n_van", "side": "auto" },
+      "target": { "nodeId": "n_cafe", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "by seven",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    }
+  }
+}

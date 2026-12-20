@@ -44,12 +44,12 @@ function ofItsKind<Thing extends object, Name extends keyof Thing & string>(thin
   return thing[name]
 }
 
-/** The blocks of a page, in its order, each with the text of its attribute as the browser hands it over. Nothing of the text is read. */
-function blocksOf(page: Document): { block: Element; text: string }[] {
-  const found: { block: Element; text: string }[] = []
+/** The blocks of a page, in its order, each with the text of its attribute as the browser hands it over: no text for a div of the class that has no attribute. Nothing of the text is read. */
+function blocksOf(page: Document): { block: Element; text: string | null }[] {
+  const found: { block: Element; text: string | null }[] = []
   for (const block of ofItsKind(page, 'querySelectorAll')(BLOCK_CLASS.read.map((word) => `div.${word}`).join(','))) {
     const name = BLOCK_ATTRIBUTE.read.find((attribute) => block.hasAttribute(attribute))
-    if (name !== undefined) found.push({ block, text: block.getAttribute(name) ?? '' })
+    found.push({ block, text: name === undefined ? null : block.getAttribute(name) })
   }
   return found
 }
@@ -140,10 +140,12 @@ function dropFramesOfThePage(block: Element): void {
   for (const child of [...block.children]) if (ofItsKind(child, 'hasAttribute')(FRAME_ATTRIBUTE)) block.removeChild(child)
 }
 
-function take(page: Document, block: Element, text: string, stage: StageLaid): void {
+function take(page: Document, block: Element, text: string | null, stage: StageLaid): void {
   if (takenBefore(block)) return
   dropFramesOfThePage(block)
   block.setAttribute(VIEWER_ATTRIBUTE, stage.version)
+  // A div without the attribute hands a frame nothing to read: it says what the reader of a block says of no text.
+  if (text === null) return say(block, 'no JSON')
   if (text.length > BLOCK_BOUND) return say(block, 'too long')
   say(block, 'waiting')
   turnsIn(page).wait(block, (giveBack) => {
