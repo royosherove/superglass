@@ -6,6 +6,7 @@ import { withoutCut } from '../../scene/layerDive'
 import { useDoc } from '../../store/docStore'
 import { captureImage } from '../image'
 import { shownShapes } from '../index'
+import type { SvgOptions } from '../svg'
 import type { PreviewPlan } from './settings'
 
 /** Longest side of the preview picture in pixels: twice what the dialog shows, so it is sharp on any screen. */
@@ -34,6 +35,7 @@ async function draw(
   run: boolean,
   legend: boolean,
   pdf: boolean,
+  bands: SvgOptions['bands'],
   leave: AbortSignal,
 ): Promise<{ blob: Blob; leftOut: string }> {
   if (source === 'view') {
@@ -54,7 +56,7 @@ async function draw(
   // preview alone: the file that is made of the same drawing may hold what its preview leaves out.
   // The table and the flat drawing tell this preview's own hearer of each picture that they leave out: a file that is made meanwhile does not hear it.
   const { made, leftOut } = await hearingWhatAPreviewLeavesOut(async (hear) => {
-    const drawn = renderSvg(doc, { background: page, embedFont: true, drawnPictures: await drawnPictures([doc], hear, leave), tell: hear, ...shownShapes() })
+    const drawn = renderSvg(doc, { background: page, embedFont: true, drawnPictures: await drawnPictures([doc], hear, leave), tell: hear, bands, ...shownShapes() })
     // The flat text holds every photo, and a PDF does not: which ones the file will leave out is asked of the PDF's own gathering, and said with this preview.
     if (pdf) await (await import('../pdf')).tellWhatAPdfLeavesOut(doc, shownShapes(), hear, leave)
     return drawn
@@ -65,7 +67,7 @@ async function draw(
 /** The latest picture and what it is a picture of. */
 interface Drawn {
   url: string | null
-  /** The request this result answers (source, aspect, background, framing, the run, the legend, whether the file is a PDF), so a newer request shows as "busy". */
+  /** The request this result answers (source, aspect, background, framing, the run, the legend, whether the file is a PDF, how the file draws the bands of a Sankey), so a newer request shows as "busy". */
   request: string | null
   failed: boolean
   /** What the picture under `url` leaves out: it stands with that picture, and goes when a picture comes that holds every one. */
@@ -91,14 +93,16 @@ export function usePreview(plan: PreviewPlan | null, paused: boolean): PreviewSt
   // A movie's film has no legend, and neither has the picture of it.
   const legend = plan?.legend !== false
   const pdf = plan?.pdf === true
-  const request = source ? `${source}|${aspect.toFixed(4)}|${background}|${framing}|${run ? 'run' : 'bare'}|${legend ? 'legend' : 'plain'}|${pdf ? 'pdf' : 'other'}` : null
+  // Slides hold each band of a Sankey in one colour, and so does the picture of them.
+  const bands = plan?.slides === true ? 'one-colour' : undefined
+  const request = source ? `${source}|${aspect.toFixed(4)}|${background}|${framing}|${run ? 'run' : 'bare'}|${legend ? 'legend' : 'plain'}|${pdf ? 'pdf' : 'other'}|${bands ?? 'blended'}` : null
   const pictures = useOfficialArt() // an official picture that comes after its square: the preview is drawn again with it
 
   useEffect(() => {
     if (!source || !request || paused) return
     let stale = false
     const timer = setTimeout(() => {
-      draw(source, aspect, background, framing, run, legend, pdf, (leaving.current ??= new AbortController()).signal).then(
+      draw(source, aspect, background, framing, run, legend, pdf, bands, (leaving.current ??= new AbortController()).signal).then(
         ({ blob, leftOut }) => {
           if (stale) return
           if (shown.current) URL.revokeObjectURL(shown.current)
@@ -115,7 +119,7 @@ export function usePreview(plan: PreviewPlan | null, paused: boolean): PreviewSt
       stale = true
       clearTimeout(timer)
     }
-  }, [source, aspect, background, framing, run, legend, pdf, request, paused, pictures])
+  }, [source, aspect, background, framing, run, legend, pdf, bands, request, paused, pictures])
 
   useEffect(
     () => () => {

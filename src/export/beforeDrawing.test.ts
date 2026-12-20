@@ -121,11 +121,23 @@ describe('whileWorking: an export asks before each thing that it lays out', () =
     return { before, after: counted.asked - before }
   }
 
-  it.each(WRITERS)('%s asks while its pages are laid out, more often for more, and no more once they are counted', async (_, make) => {
+  it.each(WRITERS)('%s asks while its pages are laid out, more often for more', async (_, make) => {
     const few = await askings(make, gridDocument(200, 200))
     expect(few.before).toBeGreaterThanOrEqual(200)
-    expect(few.after).toBe(0)
     expect((await askings(make, gridDocument(400, 400))).before).toBeGreaterThan(few.before)
+  })
+
+  it('a deck asks no more once its slides are counted', async () => {
+    expect((await askings(WRITERS[1][1], gridDocument(200, 200))).after).toBe(0)
+  })
+
+  it('an SVG asks at every two hundredth thing while its text is written, and is not made when the function throws there', async () => {
+    const [, svg] = WRITERS[0]
+    // A thousand shapes and no connector: a thousand things of one layer.
+    const doc = gridDocument(1000, 0)
+    const { before, after } = await askings(svg, doc)
+    expect(after).toBe(5)
+    await expect(svg(doc, { whileWorking: asker(before + 1).whileWorking })).rejects.toBe(STOP)
   })
 
   it.each(WRITERS)('%s is not made when the function throws, and what it threw comes out as it is', async (_, make) => {

@@ -35,6 +35,9 @@ export function drawnOnPages(pages: readonly FlatDiagram[]): number {
       for (const shape of layer.shapes) drawn += 1 + (shape.marks?.length ?? 0) + (shape.sign ? 1 : 0)
       for (const connector of layer.connectors) drawn += lineDrawn(connector)
       for (const loop of layer.homeLoops) drawn += loop.stretches.length
+      // A band of a Sankey is its outline, counted as a line of as many points; the words beside a bar are one.
+      for (const band of layer.bands ?? []) drawn += 1 + Math.ceil(band.path.length / POINTS_A_BEND)
+      drawn += layer.barWords?.length ?? 0
     }
   }
   return drawn

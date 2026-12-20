@@ -83,6 +83,49 @@ export interface FlatLayer {
    * its connectors and its other shapes.
    */
   homeLoops: FlatHomeLoop[]
+  /**
+   * The bands of the Sankeys, for a writer that draws bands (./sankey.ts): each with the lower of the layers of
+   * its two bars, Sankey by Sankey in the order made, the widest of a Sankey first and its thin ones last. They
+   * lie over the layer's zones and under its loops, its connectors and its other shapes: no bar is under a band.
+   */
+  bands?: FlatBand[]
+  /** The words beside the bars of this layer, for a writer that draws bands. They lie over the layer's shapes. */
+  barWords?: FlatBarWords[]
+}
+
+/**
+ * A band of a Sankey as it is seen from above: the outline that the stage draws. A band that is too thin to be
+ * seen as one is a strip as thick as a line, and a band of nought a row of dots, both in the ink of the page.
+ */
+export interface FlatBand {
+  id: ID
+  /** "Salary to Budget": the short names of the two bars. */
+  name: string
+  sourceId: ID
+  targetId: ID
+  kind: 'band' | 'hairline' | 'nought'
+  /** Closed outlines: one for a band or a hairline (one long side from the bar it leaves, the other back), one for each dot. */
+  path: PathCommand[]
+  /** The colour at the bar it leaves and at the bar it reaches. Where the two differ the band turns from one to the other along the line from `from` to `to`. */
+  colour: { from: Color; to: Color }
+  /** The colours on the way from `from` to `to`, at even steps and with both ends, where the two ends differ. */
+  blend?: Color[]
+  /** The middles of its two ends. */
+  from: Pt
+  to: Pt
+  /** How strongly it is drawn over the page: above 0, and 1 where it hides what is under it. */
+  opacity: number
+  /** The fine line inside each long side, in a style that has one: two closed outlines. */
+  edge?: { color: Color; paths: PathCommand[][] }
+}
+
+/** The words beside one bar of a Sankey: its name over its amount, or both in one line. */
+export interface FlatBarWords {
+  barId: ID
+  /** The piece of the page under words over which bands run. */
+  plate: { x: number; y: number; width: number; height: number; color: Color } | null
+  /** Each line a label of its own that starts at its west edge and is never wrapped. */
+  lines: FlatLabel[]
 }
 
 /** One filled and / or stroked outline, in the owning shape's local coordinates. */

@@ -1,4 +1,5 @@
 import type PptxGenJS from 'pptxgenjs'
+import { tellLeftOut } from '../art/drawn'
 import { inkFor, mix, selectionColor } from '../model/colors'
 import { deckFont } from '../model/deckFont'
 import type { ArchDocument, Color, ID, NodeItem } from '../model/types'
@@ -13,11 +14,14 @@ import type { Mapping, Slide } from './flat/pptxSlide'
 import { backPage, MIN_NAME_POINTS, planSection } from './flat/pages'
 import type { PagePlan } from './flat/pages'
 import { collectPictures } from './flat/pictures'
+import { addBand, addBarWords } from './flat/pptxBands'
 import { addConnector, addConnectorLabel, addHomeLoop, addLoopSign } from './flat/pptxConnectors'
+import { bandsInOneColour, tellOfBandsOnPages } from './flat/sankey'
 import { collectSections, linkTargets, sectionStarts } from './flat/sections'
 import type { DiagramSection } from './flat/sections'
 import { modelPictures } from './flat/solid'
 import type { FlatLayer } from './flat/types'
+import { xmlSafe } from './flat/xml'
 
 /**
  * The diagram as an editable PowerPoint deck.
@@ -172,9 +176,11 @@ function addSlideTitle(slide: Slide, deck: Deck, text: string, chip?: Color): vo
 
 function drawLayer(slide: Slide, layer: FlatLayer, m: Mapping, deck: Deck): void {
   for (const shape of layer.shapes) if (shape.kind === 'zone') addShape(slide, shape, m, deck.pictures, deck.links)
+  for (const band of layer.bands ?? []) addBand(slide, band, m)
   for (const loop of layer.homeLoops) addHomeLoop(slide, loop, m)
   for (const connector of layer.connectors) addConnector(slide, connector, m)
   for (const shape of layer.shapes) if (shape.kind !== 'zone') addShape(slide, shape, m, deck.pictures, deck.links)
+  for (const words of layer.barWords ?? []) addBarWords(slide, words, m)
   for (const connector of layer.connectors) if (connector.sign) addLoopSign(slide, connector, connector.sign, m)
   for (const connector of layer.connectors) if (connector.label) addConnectorLabel(slide, connector.label, m)
 }
@@ -251,7 +257,7 @@ function addSection(deck: Deck, section: DiagramSection, plans: readonly PagePla
     const slide = addDiagramSlide(deck, plan)
     if (back) addBackLink(slide, deck, back.name, back.slide)
     // The notes go with the first slide of the section: the one the links into it lead to.
-    if (index === 0) slide.addNotes(diagramNotes(singleLine(section.name), countDiagram(section.doc, flat.layers.map((l) => l.id), shown)))
+    if (index === 0) slide.addNotes(xmlSafe(diagramNotes(singleLine(section.name), countDiagram(section.doc, flat.layers.map((l) => l.id), shown))))
   })
 }
 
@@ -345,12 +351,19 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const layerIds = Array.isArray(opts.layerIds) ? opts.layerIds : undefined
   const shown = shownSet(opts.shownNodeIds)
   const modelsInHand = await modelPictures(doc)
+  // A slide blends no two colours along a shape: each band of a Sankey is in one colour, and whoever makes the
+  // export hears of it once the slides are planned, of the bands that a slide draws.
+  const inOneColour = new Set<ID>()
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' })
+    bandsInOneColour(
+      buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' }),
+      (_why, band) => void inOneColour.add(band),
+    )
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const [main] = sections
   const counts = countDiagram(doc, main.flat.layers.map((l) => l.id), shown)
   const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, CONTENT, POINTS_PER_INCH, section.flat, opts.whileWorking)]))
+  for (const [section, pages] of plans) tellOfBandsOnPages(section.flat, pages.map((page) => page.flat), tellLeftOut, inOneColour)
   // Where the deck has a title slide it is slide 1; links are made before the slides they lead to.
   const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, titled ? 1 : 0)
   opts.beforeDrawing?.(drawnOnPages([...plans.values()].flatMap((pages) => pages.map((page) => page.flat))))

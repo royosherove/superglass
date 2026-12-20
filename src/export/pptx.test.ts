@@ -156,6 +156,14 @@ describe('buildPptx(tiny)', () => {
     expect(size / 100).toBeCloseTo((15 * emuPerUnit) / 12700, 0)
   })
 
+  it('writes the name of a layer into the speaker notes without the marks that no XML carries', async () => {
+    const doc = structuredClone(sample('tiny'))
+    doc.layers[0].name = `Ground${String.fromCodePoint(0x0, 0x1, 0x1b)} floor`
+    const { notes } = await deckOf(doc)
+    for (const xml of notes) wellFormed(xml)
+    expect(notes.map((n) => texts(n).join('\n'))[1]).toContain('Ground floor: 3 shapes, 2 connectors.')
+  })
+
   it('puts the layer list and the counts in the speaker notes of the diagram slide', async () => {
     const { notes } = await deckOf(sample('tiny'))
     const [, text] = notes.map((n) => texts(n).join('\n'))

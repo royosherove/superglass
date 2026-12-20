@@ -421,11 +421,11 @@ describe('previewPlan', () => {
     expect(previewPlan(plain, context)?.source).toBe('flat')
   })
 
-  it('says that the file is a PDF, and of no other format', () => {
+  it('says that the file is a PDF or slides, and of no other format', () => {
     const pagesOf = (format: 'pdf' | 'pptx') => settings({ format, pages: { ...DEFAULT_SETTINGS.pages, includeView: false } })
     expect(previewPlan(pagesOf('pdf'), context)).toEqual({ source: 'flat', aspect: 16 / 9, background: 'document', framing: 'fit', run: true, pdf: true })
-    expect(previewPlan(pagesOf('pptx'), context)).toEqual({ source: 'flat', aspect: 16 / 9, background: 'document', framing: 'fit', run: true })
-    expect(previewPlan(settings({ format: 'svg' }), context)?.pdf).toBeUndefined()
+    expect(previewPlan(pagesOf('pptx'), context)).toEqual({ source: 'flat', aspect: 16 / 9, background: 'document', framing: 'fit', run: true, slides: true })
+    expect(previewPlan(settings({ format: 'svg' }), context)).toEqual({ source: 'flat', aspect: 16 / 9, background: 'document', framing: 'view', run: true })
   })
 
   it('frames the preview the way the file will be framed', () => {

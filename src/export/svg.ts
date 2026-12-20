@@ -16,13 +16,14 @@ import { homeLoopHeadPath } from './flat/homeLoops'
 import { keyLabels } from './flat/key'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import { artPictureKey } from './flat/pictures'
+import { bandsInOneColour } from './flat/sankey'
 import { shownPicture } from './flat/solid'
 
 /** What `SvgOptions.solidPictures` takes, made in a step that is awaited: asked for where the SVG is asked for; and what those pictures count for before one is painted. */
 export { picturesCounted, solidPictures } from './flat/solid'
 /** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
 export { drawnPictures } from './flat/pictures'
-import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatKey, FlatLabel, FlatLayer, FlatMark, FlatPart, FlatShape, FlatSign, FlatZoneSign } from './flat/types'
+import type { FlatBand, FlatBarWords, FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatKey, FlatLabel, FlatLayer, FlatMark, FlatPart, FlatShape, FlatSign, FlatZoneSign } from './flat/types'
 import { escapeAttribute, escapeText } from './flat/xml'
 import { measureMono, MONO_FONT_FAMILY } from './monoWords'
 import { baselineOf, blockWidth, LABEL_FONT_FAMILY, LABEL_WEIGHT_BOLD, LABEL_WEIGHT_REGULAR, wrapText } from './text'
@@ -42,6 +43,10 @@ import type { TextMeasurer } from './text'
  * with `data-state`), titled "State:" and the state. A drawing that shows a state ends with the key of its
  * states (a group with `data-key="states"`): the title "States" and a row for each state, a group with
  * `data-row` that holds the mark and, as text, the state and how many shapes have it.
+ *
+ * A band of a Sankey is a group with `data-band` (`band`, or `hairline` and `nought` for one too thin to be seen as
+ * a band) that holds its outline as one path, after the zones of its layer and before its connectors. The name and
+ * the amount of a bar are text in a group with `data-words-for`, after the shapes of the layer.
  */
 
 export interface SvgOptions {
@@ -84,9 +89,15 @@ export interface SvgOptions {
    * written out.
    */
   tell?: Hears
+  /**
+   * How the bands of a Sankey are drawn where this text is the picture of a file of another format (the preview
+   * of the export window): `'one-colour'`, each band in the colour halfway along it, as slides hold it; `tell`
+   * hears of each. Left out, a band turns from the colour of one bar to that of the other.
+   */
+  bands?: 'one-colour'
   /** Asked once with how much the picture draws (`drawnOnPages`, flat/drawn.ts), before a letter of the text is made. What it throws ends the export. */
   beforeDrawing?: (drawn: number) => void
-  /** Asked again and again while the picture is laid out (`FlatOptions.whileWorking`), and no more once `beforeDrawing` has been asked. What it throws ends the export. */
+  /** Asked again and again while the picture is laid out (`FlatOptions.whileWorking`) and, once `beforeDrawing` has been asked, while its text is written (`FlatSvgOptions.whileWorking`). What it throws ends the export. */
   whileWorking?: () => void
 }
 
@@ -118,16 +129,18 @@ export function shapesOfSvg(doc: ArchDocument, opts: Pick<SvgOptions, 'layerIds'
 /** Renders the document's flat view as SVG. Pure and synchronous; works without a DOM. */
 export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
   const tell = opts.tell ?? tellLeftOut
-  const flat = buildFlatDiagram(doc, {
+  const laid = buildFlatDiagram(doc, {
     layerIds: Array.isArray(opts.layerIds) ? opts.layerIds : undefined,
     shownNodeIds: opts.shownNodeIds,
     background: opts.background,
     padding: opts.padding,
     states: true,
+    bands: true,
     modelPictures: opts.solidPictures,
     tell,
     whileWorking: opts.whileWorking,
   })
+  const flat = opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid
   opts.beforeDrawing?.(drawnOnPages([flat]))
   let fontCss = ''
   if (opts.embedFont) {
@@ -136,7 +149,7 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     fontCss = fontFaceCss(fonts, usedFontCuts(flat))
   }
   const pictures = opts.drawnPictures ? new Map([...(opts.solidPictures ?? []), ...opts.drawnPictures]) : opts.solidPictures
-  return renderFlatSvg(flat, { scale: opts.scale, fontCss, artPictures: pictures, tell })
+  return renderFlatSvg(flat, { scale: opts.scale, fontCss, artPictures: pictures, tell, whileWorking: opts.whileWorking })
 }
 
 /** The font cuts a diagram's labels use. */
@@ -146,6 +159,7 @@ export function usedFontCuts(flat: FlatDiagram): Set<FontCut> {
     // Words in the monospace font ask for no cut of the label font.
     for (const shape of layer.shapes) if (shape.label && shape.label.font !== 'mono') cuts.add(cutOf(shape.label.bold, shape.label.italic))
     for (const connector of layer.connectors) if (connector.label) cuts.add(cutOf(connector.label.bold, connector.label.italic))
+    for (const words of layer.barWords ?? []) for (const line of words.lines) cuts.add(cutOf(line.bold, line.italic))
   }
   if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
   return cuts
@@ -193,6 +207,19 @@ export interface FlatSvgOptions {
    * a PDF tells of each such picture itself before its pages are written.
    */
   tell?: Hears
+  /** Asked again and again while the text is written: at every `WRITTEN_BETWEEN_ASKINGS`th thing of the layers. What it throws ends the writing. */
+  whileWorking?: () => void
+}
+
+/** How many things of the layers (a shape, a band, a line, a label) the text is written of between two askings of `whileWorking`. */
+const WRITTEN_BETWEEN_ASKINGS = 200
+
+/** What the writer of a layer tells of each thing before it writes it: `whileWorking` is asked at every `WRITTEN_BETWEEN_ASKINGS`th. */
+function askedWhileWriting(whileWorking: (() => void) | undefined): () => void {
+  let written = 0
+  return () => {
+    if (++written % WRITTEN_BETWEEN_ASKINGS === 0) whileWorking?.()
+  }
 }
 
 /** Renders an already built flat diagram. */
@@ -206,6 +233,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     ungroupedOpacity: options.ungroupedOpacity === true,
     artPictures: options.artPictures ?? null,
     tell: options.tell ?? tellNobody,
+    writing: askedWhileWriting(options.whileWorking),
     id: idMaker(),
     signs: new Map(),
   }
@@ -248,6 +276,8 @@ interface Context {
   ungroupedOpacity: boolean
   artPictures: ReadonlyMap<string, string | null> | null
   tell: Hears
+  /** Told of each thing of a layer before its text is written (`askedWhileWriting`). */
+  writing: () => void
   /** Makes an id that reads well as a layer name in a drawing tool and is unique within this SVG. */
   id: (prefix: string, name: string, fallback: string) => string
   /** The id under which the picture of a sign lies in the head of the file, by the id of its artwork. */
@@ -311,17 +341,54 @@ function layerSvg(layer: FlatLayer, ctx: Context): string[] {
   out.push(`<g${attrs({ id: ctx.id(`layer-${layer.index + 1}`, layer.name, 'layer'), 'data-name': layer.name, 'data-layer-id': layer.id })}>`)
   const zones = layer.shapes.filter((s) => s.kind === 'zone')
   const others = layer.shapes.filter((s) => s.kind !== 'zone')
-  for (const shape of zones) out.push(...indent(shapeSvg(shape, ctx), 1))
-  for (const loop of layer.homeLoops) out.push(...indent(homeLoopSvg(loop, ctx), 1))
-  for (const connector of layer.connectors) out.push(...indent(connectorSvg(connector, ctx), 1))
-  for (const shape of others) out.push(...indent(shapeSvg(shape, ctx), 1))
+  /** Writes each of these things of the layer in its turn. */
+  const write = <Thing>(things: readonly Thing[], text: (thing: Thing) => string[]): void => {
+    for (const thing of things) {
+      ctx.writing()
+      out.push(...indent(text(thing), 1))
+    }
+  }
+  write(zones, (shape) => shapeSvg(shape, ctx))
+  write(layer.bands ?? [], (band) => bandSvg(band, ctx))
+  write(layer.homeLoops, (loop) => homeLoopSvg(loop, ctx))
+  write(layer.connectors, (connector) => connectorSvg(connector, ctx))
+  write(others, (shape) => shapeSvg(shape, ctx))
+  write(layer.barWords ?? [], (words) => barWordsSvg(words, ctx))
   // A sign is drawn over every line and shape of its layer and under the words that lie on a line.
-  for (const connector of layer.connectors) {
-    if (connector.sign) out.push(...indent(signSvg(connector, connector.sign, ctx), 1))
+  write(layer.connectors, (connector) => (connector.sign ? signSvg(connector, connector.sign, ctx) : []))
+  write(layer.connectors, (connector) => (connector.label ? connectorLabelSvg(connector, connector.label, ctx) : []))
+  out.push('</g>')
+  return out
+}
+
+/**
+ * A band of a Sankey: its outline filled in the colour of its band, see-through as strongly as its style says.
+ * A band that turns from the colour of one bar to that of the other is filled with a gradient that lies in its
+ * own group, under an id that this file counts.
+ */
+function bandSvg(band: FlatBand, ctx: Context): string[] {
+  const { blend, from, to } = band
+  const gradient = blend ? ctx.id('blend', '', 'band') : null
+  const strength = band.opacity < 1 ? band.opacity : null
+  const out: string[] = [`<g${attrs({ id: ctx.id('band', band.name, 'band'), 'data-id': band.id, 'data-name': band.name, 'data-band': band.kind })}>`]
+  if (blend && gradient) {
+    const stops = blend.map((color, step) => `<stop${attrs({ offset: step / (blend.length - 1), 'stop-color': color })}/>`).join('')
+    out.push(`  <linearGradient${attrs({ id: gradient, gradientUnits: 'userSpaceOnUse', x1: from.x, y1: from.y, x2: to.x, y2: to.y })}>${stops}</linearGradient>`)
   }
-  for (const connector of layer.connectors) {
-    if (connector.label) out.push(...indent(connectorLabelSvg(connector, connector.label, ctx), 1))
+  out.push(`  <path${attrs({ d: toSvgPath(band.path), fill: gradient ? `url(#${gradient})` : band.colour.from, 'fill-opacity': strength })}/>`)
+  for (const side of band.edge?.paths ?? []) out.push(`  <path${attrs({ d: toSvgPath(side), fill: band.edge?.color, 'fill-opacity': strength })}/>`)
+  out.push('</g>')
+  return out
+}
+
+/** The words beside a bar of a Sankey: each line as text, over a piece of the page where bands run under them. */
+function barWordsSvg(words: FlatBarWords, ctx: Context): string[] {
+  const out: string[] = [`<g${attrs({ id: ctx.id('words', words.lines[0]?.text ?? '', 'words'), 'data-words-for': words.barId })}>`]
+  if (words.plate) {
+    const { x, y, width, height, color } = words.plate
+    out.push(`  <rect${attrs({ x, y, width, height, fill: color })}/>`)
   }
+  for (const line of words.lines) out.push(...indent(labelSvg(line, ctx), 1))
   out.push('</g>')
   return out
 }

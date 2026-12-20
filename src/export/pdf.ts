@@ -18,6 +18,7 @@ import { collectFadedArtPictures, pdfPictures } from './flat/pictures'
 import { loadCanvasFonts, rasteriseLabel } from './flat/raster'
 import { backPage, planSection } from './flat/pages'
 import type { PagePlan } from './flat/pages'
+import { tellOfBandsOnPages } from './flat/sankey'
 import { collectSections, linkTargets, sectionStarts } from './flat/sections'
 import type { DiagramSection } from './flat/sections'
 import { modelPictures, shownPicture } from './flat/solid'
@@ -37,7 +38,8 @@ import { aTurnOfThePage } from './turn'
  * (followed by its parts when it is too large to be read on one page: flat/pages.ts), then one vector page
  * per layer (top layer first), in the frame and at the scale of the diagram's page where the diagram is one page and planned by itself where it is
  * shown in parts. The artwork is the SVG from svg.ts converted with
- * svg2pdf.js, so the PDF and the SVG are the same drawing. Text stays text, set in the label font, which is
+ * svg2pdf.js, so the PDF and the SVG are the same drawing: a band of a Sankey is its outline there, and its blend
+ * a shading of the converter. Text stays text, set in the label font, which is
  * embedded in the file. Shapes made of artwork are vector too: the artwork's own outlines. The one exception
  * is artwork that is see-through: a PDF made this way cannot fade a group as a whole, and the artwork's
  * elements faded one by one would show through each other, so such a shape goes in as a picture of itself.
@@ -207,6 +209,7 @@ function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
       shapes: layer.shapes.map((shape) => (shape.label ? { ...shape, label: fit(shape.label) } : shape)),
       connectors: layer.connectors.map((connector) => (connector.label ? { ...connector, label: fit(connector.label) } : connector)),
       homeLoops: layer.homeLoops.map((loop) => (loop.labels ? { ...loop, labels: loop.labels.flatMap((label) => fit(label) ?? []) } : loop)),
+      ...(layer.barWords && { barWords: layer.barWords.map((words) => ({ ...words, lines: words.lines.map((line) => fitLabel(line, font)) })) }),
     })),
   }
 }
@@ -777,7 +780,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const layerIds = Array.isArray(opts.layerIds) ? opts.layerIds : undefined
   const modelsInHand = await modelPictures(doc)
   const flatOf = (diagram: ArchDocument, main: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, states: true, modelPictures: modelsInHand })
+    buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand })
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const pdf = newPdfDocument(JsPdf, width, height)
   pdf.setProperties({ title: xmlSafe(title), subject: 'Architecture diagram', creator: NAME.display })
@@ -794,7 +797,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const texts = sections.flatMap((section) => [
     section.title,
     section.name,
-    ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text))]),
+    ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text)), ...(l.barWords ?? []).flatMap((words) => words.lines.map((line) => line.text))]),
   ])
   const mono = sections.some((section) => section.flat.layers.some((layer) => layer.shapes.some((shape) => shape.label?.font === 'mono')))
   if (mono || texts.some((text) => !font.covers(text))) await loadCanvasFonts(mono)
@@ -802,6 +805,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   // The pages of every diagram, planned before any is drawn: links are made before the pages they lead to.
   // The picture of the view, when there is one, is page 1.
   const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, contentArea(page), 1, fitLabelsToFont(section.flat, font))]))
+  for (const [section, pages] of plans) tellOfBandsOnPages(section.flat, pages.map((planned) => planned.flat), tell)
   const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, hero ? 1 : 0)
   // The converter reads a plain SVG picture's own text on this thread and writes its outlines; any other goes in as
   // the pixels that a frame drew and packed, which the document hands on, and so does a plain one whose address

@@ -157,8 +157,17 @@ type NotHanded = OwnReason | 'unreadable' | 'past-the-bound' | 'not-written'
 /** Why a PDF lacks a picture that its drawer was handed: the picture is too large for a PDF, or a PDF cannot hold it as it is stored. The PDF's maker tells both. */
 export type NotInAPdf = 'too-large' | 'not-taken'
 
-/** Why a file lacks a picture of the drawing: its drawer was not handed it, or it is a PDF and does not hold it. */
-type LeftOut = NotHanded | NotInAPdf
+/**
+ * Why a file draws a band of a Sankey otherwise than the stage, told by the band's id: its writer cannot blend two
+ * colours along a band and gives it one, or the band lies where no file holds a place and is left out, or the
+ * file shows the drawing in parts and nothing of the band lies in the part of the bar it leaves, nor on any other page.
+ */
+type BandNotAsDrawn = 'band-one-colour' | 'band-no-place' | 'band-on-no-page'
+
+/** Why a file lacks a picture of the drawing: its drawer was not handed it, or it is a PDF and does not hold it. Or why it draws a band of a Sankey otherwise than the stage. */
+type LeftOut = NotHanded | NotInAPdf | BandNotAsDrawn
+
+const ofABand = (why: LeftOut): why is BandNotAsDrawn => why === 'band-one-colour' || why === 'band-no-place' || why === 'band-on-no-page'
 
 /** Where it is said that a picture was left out: after a file was made of the drawing (an export, a printed or saved document), or with the export window's preview. */
 type LeftOutOf = 'file' | 'preview'
@@ -243,19 +252,40 @@ function notHandedSays(reasons: readonly NotHanded[], of: LeftOutOf): string {
 }
 
 /**
+ * What is said of the bands of a Sankey that a file or a preview draws otherwise than the stage: once that each
+ * band has one colour, however many were told, then how many bands are left out, for each reason by itself.
+ */
+function bandsSay(reasons: readonly BandNotAsDrawn[], of: LeftOutOf): string {
+  const { lacks } = LEFT_OUT_SAYS[of]
+  const leftOut = (why: BandNotAsDrawn, because: Ending): string => {
+    const bands = reasons.filter((told) => told === why).length
+    if (bands === 0) return ''
+    return bands === 1 ? `A band of a Sankey is left out of ${lacks}: ${because.one}` : `${bands.toLocaleString('en-US')} bands of a Sankey are left out of ${lacks}: ${because.several}`
+  }
+  return [
+    reasons.includes('band-one-colour') ? `Each band of a Sankey has one colour in ${lacks}: slides cannot blend two colours along a band.` : '',
+    leftOut('band-no-place', { one: 'it lies too far out to be drawn.', several: 'they lie too far out to be drawn.' }),
+    leftOut('band-on-no-page', { one: 'it lies away from the bar that it leaves.', several: 'they lie away from the bars that they leave.' }),
+  ]
+    .filter((said) => said !== '')
+    .join(' ')
+}
+
+/**
  * What is said of the pictures that were left out of one file or one preview: `heard` holds each by its address
  * with why. First of those that a drawer was not handed (`notHandedSays`), then, in the count's own sentences
  * (./imageText.ts), of those that are too large for a PDF and of those that a PDF cannot hold as they are stored:
  * each reason has its own sentence, with its own number of pictures. With a preview those two speak of the PDF
- * that will be made: the preview itself shows the pictures.
+ * that will be made: the preview itself shows the pictures. Last of the bands of a Sankey (`bandsSay`).
  */
 function leftOutSays(heard: ReadonlyMap<string, LeftOut>, of: LeftOutOf): string {
   const toldAs = (word: NotInAPdf): string[] => [...heard].flatMap(([picture, why]) => (why === word ? [picture] : []))
-  const notHanded = [...heard.values()].filter((why) => why !== 'too-large' && why !== 'not-taken')
-  return [notHandedSays(notHanded, of), tooLargeForAPdfSays(toldAs('too-large'), of), notHeldByAPdfSays(toldAs('not-taken').length, of)].filter((said) => said !== '').join(' ')
+  const reasons = [...heard.values()]
+  const notHanded = reasons.filter((why) => why !== 'too-large' && why !== 'not-taken' && !ofABand(why))
+  return [notHandedSays(notHanded, of), tooLargeForAPdfSays(toldAs('too-large'), of), notHeldByAPdfSays(toldAs('not-taken').length, of), bandsSay(reasons.filter(ofABand), of)].filter((said) => said !== '').join(' ')
 }
 
-/** Who hears, while it makes a file or a preview, of a picture that was left out of it: why, and the picture's address. */
+/** Who hears, while it makes a file or a preview, of a picture that was left out of it (why, and the picture's address) and of a band of a Sankey that it draws otherwise than the stage (why, and the band's id). */
 export type Hears = (why: LeftOut, picture: string) => void
 
 /** Who makes an export just now: its drawers ask the place themselves and name no hearer. */

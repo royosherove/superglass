@@ -1,15 +1,15 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
 import type { ID } from '../../model/types'
 import { blockWidth, wrapText } from '../text'
-import { connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
+import { barWordsBox, connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
 import { distance, distanceToPolyline, pointAlong, polylineLength } from './connectors'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { ownKeyUnder } from './key'
-import { growBox, pathBox, unionBox } from './path'
-import type { Box, Pt } from './path'
+import { flatten, growBox, pathBox, polygon, unionBox } from './path'
+import type { Box, PathCommand, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
 import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneDashes } from './symbols'
-import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
+import type { FlatBand, FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
  * Splitting a diagram that is too large to be read on one page.
@@ -27,6 +27,10 @@ import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, F
  * through and stops at the part's frame; it has its head where it really ends, on a part that also draws what
  * the head points at, and its label is on one of its stretches whatever happens. A zone that holds shapes of
  * several parts is drawn in each of them, cut to that part's frame.
+ *
+ * A band of a Sankey is drawn by the part that draws the bar it leaves: whole where both its bars are the
+ * part's and the part can still be read with it in the frame, else as much of its outline as lies in the
+ * part's frame.
  */
 
 export interface PageRoom {
@@ -244,6 +248,53 @@ function homeLoopInPart(loop: FlatHomeLoop, frame: Box): FlatHomeLoop[] {
   return [{ ...loop, stretches, heads, ...(labels && { labels }) }]
 }
 
+/** What lies in a box of a closed outline with straight sides, cut at each side of the box in turn. */
+function outlineInBox(outline: readonly Pt[], box: Box): Pt[] {
+  const sides: ReadonlyArray<{ along: 'x' | 'y'; at: number; inward: 1 | -1 }> = [
+    { along: 'x', at: box.minX, inward: 1 },
+    { along: 'x', at: box.maxX, inward: -1 },
+    { along: 'y', at: box.minY, inward: 1 },
+    { along: 'y', at: box.maxY, inward: -1 },
+  ]
+  let kept = [...outline]
+  for (const { along, at, inward } of sides) {
+    const within = (corner: Pt): boolean => (corner[along] - at) * inward >= 0
+    const crossing = (a: Pt, b: Pt): Pt => {
+      const t = (at - a[along]) / (b[along] - a[along])
+      return along === 'x' ? { x: at, y: a.y + (b.y - a.y) * t } : { x: a.x + (b.x - a.x) * t, y: at }
+    }
+    const corners = kept
+    kept = corners.flatMap((corner, nth) => {
+      const before = corners[(nth + corners.length - 1) % corners.length]
+      if (within(corner)) return within(before) ? [corner] : [crossing(before, corner), corner]
+      return within(before) ? [crossing(before, corner)] : []
+    })
+  }
+  return kept
+}
+
+/** The closed outlines of a path as far as they lie in a frame: each cut at the frame, and none that keeps no room there. */
+function outlinesInFrame(path: readonly PathCommand[], frame: Box): PathCommand[] {
+  return flatten(path).flatMap((outline) => {
+    const kept = polygon(outlineInBox(outline, frame))
+    const room = pathBox(kept)
+    return room && room.maxX > room.minX && room.maxY > room.minY ? kept : []
+  })
+}
+
+/**
+ * The band as a part draws it that does not hold it whole: what lies in the part's frame of its outline and of
+ * the fine lines inside its sides. It turns its colour along the line of the whole band. Nothing of a band of
+ * which nothing lies in the frame.
+ */
+function bandInPart(band: FlatBand, frame: Box): FlatBand[] {
+  const path = outlinesInFrame(band.path, frame)
+  if (path.length === 0) return []
+  const { edge, ...plain } = band
+  const paths = (edge?.paths ?? []).map((side) => outlinesInFrame(side, frame)).filter((side) => side.length > 0)
+  return [{ ...plain, path, ...(edge && paths.length > 0 && { edge: { ...edge, paths } }) }]
+}
+
 /**
  * Says whether a part whose shapes take `base` may be given the larger `frame`: when it can still be read
  * with it or, for a part that cannot be read as it is, when it gets no smaller on the page for it.
@@ -276,6 +327,9 @@ function widen(frame: Box, base: Box, wanted: ReadonlyArray<{ key: ID; box: Box 
   return { frame, held }
 }
 
+/** A thing that a part may hold whole, where it takes room. */
+const boxed = (key: ID, box: Box | null): { key: ID; box: Box }[] => (box ? [{ key, box }] : [])
+
 /** One part: the shapes in `items`, with the zones in `ownZones` (those that hold shapes of this part only) and all that runs through. Where the diagram carries a key of its states, the part carries the key of its own under its frame. */
 function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet<ID>, fits: Fits): FlatDiagram {
   let content: Box | null = null
@@ -303,7 +357,20 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     flat.layers.flatMap((layer) => layer.homeLoops.filter((loop) => here(loop.homeId) && here(loop.endId)).map((loop) => ({ key: loop.id, box: homeLoopBox(loop) }))),
     fits,
   )
-  const { frame } = loops
+  // Then the bands of a Sankey between two shapes of the part, as the connectors, and the words beside its bars: each whole, or not in this part.
+  const bands = widen(
+    loops.frame,
+    base,
+    flat.layers.flatMap((layer) => (layer.bands ?? []).filter((band) => here(band.sourceId) && here(band.targetId)).flatMap((band) => boxed(band.id, pathBox(band.path)))),
+    fits,
+  )
+  const words = widen(
+    bands.frame,
+    base,
+    flat.layers.flatMap((layer) => (layer.barWords ?? []).filter((beside) => ids.has(beside.barId)).flatMap((beside) => boxed(beside.barId, barWordsBox(beside)))),
+    fits,
+  )
+  const { frame } = words
 
   // What the part draws: its shapes, and the zones on it (whole or cut). Heads are drawn at these only.
   const drawn = new Set(ids)
@@ -326,6 +393,8 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     shapes: shapes[index],
     connectors: layer.connectors.flatMap((connector) => (lines.held.has(connector.id) ? [connector] : connectorInPart(connector, frame, drawn))),
     homeLoops: layer.homeLoops.flatMap((loop) => (loops.held.has(loop.id) ? [loop] : homeLoopInPart(loop, frame))),
+    ...(layer.bands && { bands: layer.bands.flatMap((band) => (bands.held.has(band.id) ? [band] : drawn.has(band.sourceId) ? bandInPart(band, frame) : [])) }),
+    ...(layer.barWords && { barWords: layer.barWords.filter((beside) => words.held.has(beside.barId)) }),
   }))
   return ownKeyUnder({ ...flat, bounds: toBounds(frame), layers })
 }

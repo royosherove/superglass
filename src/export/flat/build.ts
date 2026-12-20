@@ -1,6 +1,6 @@
 import { artFit, buildRelief, officialArtworkAtHand, paintedArtwork } from '../../art'
 import type { Artwork } from '../../art'
-import { drawnHere } from '../../art/drawn'
+import { drawnHere, tellLeftOut } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
@@ -44,6 +44,7 @@ import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
 import { lineByHandInFlat, partsByHand } from './freehand'
 import { fadingFrom } from './halfShown'
+import { shapesHeldStill } from './heldStill'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import type { LineLabelMaker } from './homeLoops'
 import { loopSign, signBox } from './loopSign'
@@ -51,10 +52,11 @@ import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
+import { sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
 import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
 import type { LabelBox, Tone } from './symbols'
-import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
+import type { FlatBarWords, FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
 import { xmlSafe } from './xml'
 
 export interface FlatOptions {
@@ -101,6 +103,12 @@ export interface FlatOptions {
    * Default: the lines as the drawing draws them, by hand under a set that says so (src/freehand/on.ts).
    */
   lines?: 'exact'
+  /**
+   * True for a writer that draws the bands of a Sankey (./sankey.ts): each band is its outline and no connector,
+   * and the name and the amount of a bar lie beside the bar, not on it. Default: a connector for each band and
+   * the name of a bar on the bar.
+   */
+  bands?: boolean
 }
 
 export const DEFAULT_PADDING = 40
@@ -161,6 +169,9 @@ function displayName(label: string, fallback: string): string {
 
 /** The short name of a shape: the words of its label, else the name of its outline. */
 const shapeName = (node: NodeItem): string => displayName(labelWords(node), KINDS[node.kind].name)
+
+/** The room that the lines beside a bar of a Sankey take. */
+export const barWordsBox = (words: FlatBarWords): Box | null => words.lines.reduce<Box | null>((box, line) => unionBox(box, labelBlock(line)), null)
 
 function labelBlock(label: FlatLabel): Box {
   const left = label.align === 'middle' ? label.x - label.width / 2 : label.x
@@ -665,7 +676,8 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * A loop is included when both its shapes are drawn (./homeLoops.ts): it lies with the layer of its home, and
  * the bounds take it in whole. With `states` the bounds take in the marks of the states and the key under the drawing.
  */
-export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): FlatDiagram {
+export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = {}): FlatDiagram {
+  const doc = shapesHeldStill(asHanded)
   const background = resolvePageBackground(doc, options.background)
   const inkBackground = background ?? '#ffffff'
   const padding = typeof options.padding === 'number' && Number.isFinite(options.padding) ? Math.max(0, options.padding) : DEFAULT_PADDING
@@ -696,6 +708,8 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   /** The short lines, each to be laid: they come after every connector that has a line, to keep off its stretches and its label. */
   const marks: (() => void)[] = []
   const nodes = new Map<ID, NodeItem>()
+  /** The bars and the bands of the Sankeys, for a writer that draws bands. */
+  const sankeys = options.bands ? sankeyMembers(doc, options.whileWorking) : null
   for (const raw of Object.values(doc.nodes)) {
     options.whileWorking?.()
     const layer = byId.get(raw.layerId)
@@ -703,6 +717,8 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     const node = soundNode(raw)
     nodes.set(node.id, node)
     const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true)
+    // A bar is too slim to carry its name: its words lie beside it.
+    if (sankeys?.bars.has(node.id)) shape.label = null
     layer.shapes.push(shape)
     const extent = shapeExtent(shape)
     if (shape.kind !== 'zone') {
@@ -723,6 +739,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   const standIn = (id: ID): NodeItem | undefined => (!shown || shown.has(id) ? soundNode(doc.nodes[id]) : undefined)
   for (const edge of Object.values(doc.edges)) {
     options.whileWorking?.()
+    if (sankeys?.bands.has(edge.id)) continue
     // Only shapes that are drawn are in `nodes`, so this also drops connectors between layers that are not
     // included and, with "show only" on, connectors to shapes that are not shown.
     const shownEnd = halves.get(edge.id)
@@ -762,6 +779,24 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   }
   if (marks.length > 0) for (const layer of layers) for (const lined of layer.connectors) taken.push(...stretchBoxes(lined).map((stretch) => ({ box: stretch })))
   for (const mark of marks) mark()
+
+  if (sankeys) {
+    const page = { shapes: nodes, layers: new Map(layers.map((layer) => [layer.id, layer.index])), canvas: inkBackground, nameOf: shapeName }
+    const { bands, words, farOut } = sankeysOnPage(doc, page, options.whileWorking)
+    for (const band of farOut) (options.tell ?? tellLeftOut)('band-no-place', band)
+    for (const { layerId, band } of bands) {
+      const layer = byId.get(layerId)
+      if (!layer) continue
+      ;(layer.bands ??= []).push(band)
+      box = unionBox(box, pathBox(band.path))
+    }
+    for (const { layerId, words: beside } of words) {
+      const layer = byId.get(layerId)
+      if (!layer) continue
+      ;(layer.barWords ??= []).push(beside)
+      box = unionBox(box, barWordsBox(beside))
+    }
+  }
 
   // The texts of a loop are labels of a line, at the size of the text on a connector that says none of its own.
   const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings))

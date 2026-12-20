@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A Sankey in a saved SVG, PDF or PowerPoint file looks as it does on the canvas: every band is a filled
+  shape as wide as its amount, and the name and the amount stand beside each bar. In an SVG and a PDF a
+  band blends the colours of its two bars. On slides a band has one colour, halfway between the two, and
+  a message says so after the export. The preview in the export window shows the bands as the format
+  you chose saves them. A drawing that is too large for one page is saved as an overview and its parts:
+  each part shows the bands that leave its bars, cut off at the edge of the part.
 - The File menu has a new row, "Settings for this drawing…", right above "Settings…". It opens Settings
   on Look with "This drawing" open: the drawing look and the text sizes on shapes and on lines, which
   are saved with the drawing. The list of commands, Ctrl+K (Cmd+K on a Mac), has it too.

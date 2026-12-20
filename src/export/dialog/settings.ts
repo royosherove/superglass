@@ -1063,6 +1063,8 @@ export interface PreviewPlan {
   legend?: false
   /** True where the file is a PDF: the preview of its flat drawing says which photos a PDF will leave out. */
   pdf?: true
+  /** True where the file is a deck of slides: the preview of its flat drawing draws what slides hold. */
+  slides?: true
 }
 
 /** What the preview should show for the current choices; null for formats that are not a picture. */
@@ -1097,7 +1099,7 @@ export function previewPlan(settings: ExportSettings, context: ExportContext): P
       return { source: 'flat', aspect: 16 / 9, background, framing: 'view', run }
     case 'pages':
       // The first page is the picture of the view (fitted to the page) when there is one, the flat drawing otherwise.
-      return { source: includesView(settings.pages, context) ? 'view' : 'flat', aspect: 16 / 9, background, framing: 'fit', run, ...(format === 'pdf' ? { pdf: true as const } : {}) }
+      return { source: includesView(settings.pages, context) ? 'view' : 'flat', aspect: 16 / 9, background, framing: 'fit', run, ...(format === 'pdf' ? { pdf: true as const } : { slides: true as const }) }
     default:
       return null
   }
