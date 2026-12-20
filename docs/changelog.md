@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A picture that an agent sends with a gradient (`artSvg`) now stands in the gradient's middle colour where
+  it stood black, when the stops give their colours as hex (`#rrggbb`). A straight gradient is also kept in
+  the saved drawing, and drawn in that one colour, when it is written in the picture's own units
+  (`gradientUnits="userSpaceOnUse"`) with plain numbers, has two to eight stops, and has no transform, no
+  repeat and no borrowing from another gradient. An older copy of the app paints such a fill black and
+  loses the gradient when it saves. A picture whose saved text would be longer than 300,000 characters is
+  refused when it is sent.
 - A label and the name of a shape, a layer or a page that come in with a Mermaid, PlantUML, DOT, D2,
   draw.io, Gliffy, Excalidraw or Markdown file, or with a factory folder, no longer keep a soft hyphen
   or a mark that changes the direction of the text. A space of no width stays only between two letters

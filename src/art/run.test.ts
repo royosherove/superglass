@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rgb } from '../model/cssColour'
 import type { Paint } from '../model/cssColour'
-import { RUN_LIMITS, colourAt, middleOf, middleOfStops, runKey, runSvg, sameColour, stillTheMiddle } from './run'
+import { RUN_LIMITS, colourAt, keptRun, middleOf, middleOfStops, runKey, runSvg, sameColour, sixDigits, stillTheMiddle } from './run'
 import type { Run } from './run'
 
 interface Stop {
@@ -224,5 +224,42 @@ describe('the SVG text of a run', () => {
   it('writes no more stops than a run may hold', () => {
     const many = Array.from({ length: RUN_LIMITS.maxStops + 3 }, (_, i): [number, string] => [i / 20, '#123456'])
     expect(runSvg(linear(many), 1).match(/<stop /g)).toHaveLength(RUN_LIMITS.maxStops)
+  })
+})
+
+describe('a run as it is kept', () => {
+  it('holds the numbers and the stops that its text holds, so the text of what was kept is the text of the run', () => {
+    const rough = linear([[0.6, '#ABC'], [0.2, 'red'], [4, '#333333']], -1e9, 0.0004, 12.34567, Number.NaN)
+    const held = keptRun(rough)
+    expect(held).toEqual({
+      kind: 'linear',
+      x1: -RUN_LIMITS.reach,
+      y1: 0,
+      x2: 12.346,
+      y2: 0,
+      stops: [{ offset: 0.6, color: '#aabbcc' }, { offset: 0.6, color: '#000000' }, { offset: 1, color: '#333333' }],
+    })
+    expect(runSvg(held, 1)).toBe(runSvg(rough, 1))
+    expect(keptRun(held)).toEqual(held)
+    expect(middleOf(held)).toBe(middleOf(rough))
+  })
+
+  it('keeps a radial run radial', () => {
+    expect(keptRun(radial(RED_TO_BLUE))).toMatchObject({ kind: 'radial' })
+    expect(runKey(keptRun(radial(RED_TO_BLUE)))).toBe(runKey(radial(RED_TO_BLUE)))
+  })
+})
+
+describe('a colour as six digits', () => {
+  it.each([
+    ['#ABC', '#aabbcc'],
+    [' #A1b2C3 ', '#a1b2c3'],
+    ['#abcd', null],
+    ['#12345', null],
+    ['red', null],
+    ['', null],
+    ['#gggggg', null],
+  ])('%s is %s', (text, colour) => {
+    expect(sixDigits(text)).toBe(colour)
   })
 })

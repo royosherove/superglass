@@ -18,6 +18,7 @@ import { collectFadedArtPictures, pdfPictures } from './flat/pictures'
 import { loadCanvasFonts, rasteriseLabel } from './flat/raster'
 import { backPage, planSection } from './flat/pages'
 import type { PagePlan } from './flat/pages'
+import { picturesInOneColour } from './flat/runsOff'
 import { tellOfBandsOnPages } from './flat/sankey'
 import { collectSections, linkTargets, sectionStarts } from './flat/sections'
 import type { DiagramSection } from './flat/sections'
@@ -779,8 +780,9 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   // The open diagram, then the diagrams inside its shapes. The caller's choice of layers is about the open one.
   const layerIds = Array.isArray(opts.layerIds) ? opts.layerIds : undefined
   const modelsInHand = await modelPictures(doc)
+  // The pages draw no fill of a picture that runs from one colour to the next: `tell` hears of each such shape.
   const flatOf = (diagram: ArchDocument, main: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand })
+    picturesInOneColour(buildFlatDiagram(diagram, { layerIds: main ? layerIds : undefined, shownNodeIds: main ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand }), tell)
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const pdf = newPdfDocument(JsPdf, width, height)
   pdf.setProperties({ title: xmlSafe(title), subject: 'Architecture diagram', creator: NAME.display })

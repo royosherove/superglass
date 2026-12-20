@@ -588,6 +588,17 @@ describe('gradients and patterns', () => {
     ])
     expect(problems).toContain('Gradients and patterns became flat colours.')
   })
+
+  it('reads a file whose only gradient is one that artwork keeps its own way: one colour, and the sentence', async () => {
+    const stops = '<stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/>'
+    const kept = `<linearGradient id="grey" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">${stops}</linearGradient>`
+    for (const made of ['', ' data-role="body"']) {
+      const { art, svg, problems } = await imported(`<svg ${SVG} viewBox="0 0 100 100"><defs>${kept}</defs><rect width="100" height="100" fill="url(#grey)"${made}/></svg>`)
+      expect(art.elements.map((e) => [e.fill, e.run])).toEqual([['#808080', undefined]])
+      expect(svg).not.toContain('defs')
+      expect(problems).toContain('Gradients and patterns became flat colours.')
+    }
+  })
 })
 
 describe('<use>', () => {

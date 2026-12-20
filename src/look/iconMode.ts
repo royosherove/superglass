@@ -1,5 +1,6 @@
 import type { ArtMark } from '../art/mark'
 import type { ArtElement, Artwork } from '../art/parse'
+import type { Run } from '../art/run'
 import { inkFor } from '../model/colors'
 import type { Color, IconMode, NodeItem } from '../model/types'
 
@@ -49,9 +50,14 @@ function glass(element: ArtElement, fill: Color, ink: Color): ArtElement[] {
   ]
 }
 
+/** An element as a mode paints it: in one colour, so without what it says of how its fill runs (a gradient, src/art/run.ts). */
+export function inOneColour({ run: _run, ...element }: ArtElement & { run?: Run }): ArtElement {
+  return element
+}
+
 /**
  * A picture in an icon mode: its surface in `fill` (glass for an outline, and the plates of its mark with it),
- * everything else in `ink`.
+ * everything else in `ink`. No fill of it runs from one colour to the next.
  */
 export function inMode(source: Artwork, mark: ArtMark | null, mode: IconMode, fill: Color, ink: Color): Artwork {
   const surface = surfaceOf(source, mark)
@@ -61,5 +67,5 @@ export function inMode(source: Artwork, mark: ArtMark | null, mode: IconMode, fi
     if (!surface.has(element)) return [inked(element, ink)]
     return mode === 'outline' ? glass(element, fill, ink) : [{ ...element, fill, stroke: element.stroke && ink }]
   })
-  return { ...source, elements, bodyFill: fill }
+  return { ...source, elements: elements.map(inOneColour), bodyFill: fill }
 }

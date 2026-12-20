@@ -16,6 +16,7 @@ import type { PagePlan } from './flat/pages'
 import { collectPictures } from './flat/pictures'
 import { addBand, addBarWords } from './flat/pptxBands'
 import { addConnector, addConnectorLabel, addHomeLoop, addLoopSign } from './flat/pptxConnectors'
+import { picturesInOneColour } from './flat/runsOff'
 import { bandsInOneColour, tellOfBandsOnPages } from './flat/sankey'
 import { collectSections, linkTargets, sectionStarts } from './flat/sections'
 import type { DiagramSection } from './flat/sections'
@@ -354,10 +355,14 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   // A slide blends no two colours along a shape: each band of a Sankey is in one colour, and whoever makes the
   // export hears of it once the slides are planned, of the bands that a slide draws.
   const inOneColour = new Set<ID>()
+  // Nor does a slide draw a fill of a picture that runs from one colour to the next: whoever makes the export hears of each such shape.
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
-    bandsInOneColour(
-      buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' }),
-      (_why, band) => void inOneColour.add(band),
+    picturesInOneColour(
+      bandsInOneColour(
+        buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' }),
+        (_why, band) => void inOneColour.add(band),
+      ),
+      tellLeftOut,
     )
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const [main] = sections

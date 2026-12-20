@@ -165,8 +165,14 @@ export type NotInAPdf = 'too-large' | 'not-taken'
  */
 type BandNotAsDrawn = 'band-one-colour' | 'band-no-place' | 'band-on-no-page'
 
-/** Why a file lacks a picture of the drawing: its drawer was not handed it, or it is a PDF and does not hold it. Or why it draws a band of a Sankey otherwise than the stage. */
-type LeftOut = NotHanded | NotInAPdf | BandNotAsDrawn
+/**
+ * Why a file draws the picture of a shape otherwise than the stage, told by the shape's id: its writer cannot draw
+ * a fill that runs from one colour to the next (a gradient, ./run.ts) and gives the fill its one flat colour.
+ */
+type RunNotAsDrawn = 'run-one-colour'
+
+/** Why a file lacks a picture of the drawing: its drawer was not handed it, or it is a PDF and does not hold it. Or why it draws a band of a Sankey, or the gradient of a picture, otherwise than the stage. */
+type LeftOut = NotHanded | NotInAPdf | BandNotAsDrawn | RunNotAsDrawn
 
 const ofABand = (why: LeftOut): why is BandNotAsDrawn => why === 'band-one-colour' || why === 'band-no-place' || why === 'band-on-no-page'
 
@@ -274,21 +280,29 @@ function bandsSay(reasons: readonly BandNotAsDrawn[], of: LeftOutOf): string {
     .join(' ')
 }
 
+/** What is said of the gradients of pictures that a file or a preview draws in one colour: once, however many shapes were told. */
+function runsSay(reasons: readonly LeftOut[], of: LeftOutOf): string {
+  return reasons.includes('run-one-colour') ? `Each gradient of a picture is one colour in ${LEFT_OUT_SAYS[of].lacks}: the colour at its middle.` : ''
+}
+
 /**
  * What is said of the pictures that were left out of one file or one preview: `heard` holds each by its address
  * with why. First of those that a drawer was not handed (`notHandedSays`), then, in the count's own sentences
  * (./imageText.ts), of those that are too large for a PDF and of those that a PDF cannot hold as they are stored:
  * each reason has its own sentence, with its own number of pictures. With a preview those two speak of the PDF
- * that will be made: the preview itself shows the pictures. Last of the bands of a Sankey (`bandsSay`).
+ * that will be made: the preview itself shows the pictures. Then of the bands of a Sankey (`bandsSay`), last of the
+ * gradients of pictures (`runsSay`).
  */
 function leftOutSays(heard: ReadonlyMap<string, LeftOut>, of: LeftOutOf): string {
   const toldAs = (word: NotInAPdf): string[] => [...heard].flatMap(([picture, why]) => (why === word ? [picture] : []))
   const reasons = [...heard.values()]
-  const notHanded = reasons.filter((why) => why !== 'too-large' && why !== 'not-taken' && !ofABand(why))
-  return [notHandedSays(notHanded, of), tooLargeForAPdfSays(toldAs('too-large'), of), notHeldByAPdfSays(toldAs('not-taken').length, of), bandsSay(reasons.filter(ofABand), of)].filter((said) => said !== '').join(' ')
+  const notHanded = reasons.filter((why) => why !== 'too-large' && why !== 'not-taken' && why !== 'run-one-colour' && !ofABand(why))
+  return [notHandedSays(notHanded, of), tooLargeForAPdfSays(toldAs('too-large'), of), notHeldByAPdfSays(toldAs('not-taken').length, of), bandsSay(reasons.filter(ofABand), of), runsSay(reasons, of)]
+    .filter((said) => said !== '')
+    .join(' ')
 }
 
-/** Who hears, while it makes a file or a preview, of a picture that was left out of it (why, and the picture's address) and of a band of a Sankey that it draws otherwise than the stage (why, and the band's id). */
+/** Who hears, while it makes a file or a preview, of a picture that was left out of it (why, and the picture's address), of a band of a Sankey that it draws otherwise than the stage (why, and the band's id) and of a shape whose picture it draws in one colour where the stage draws a gradient (why, and the shape's id). */
 export type Hears = (why: LeftOut, picture: string) => void
 
 /** Who makes an export just now: its drawers ask the place themselves and name no hearer. */

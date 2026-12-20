@@ -7,7 +7,7 @@ import { markOf } from './mark'
 import { paintedArtwork, paintOf } from './painted'
 import { parseArtwork, serializeArtwork } from './parse'
 import type { ArtElement, Artwork } from './parse'
-import { artworkFor, CLASSIC_THEME, packArtIds, shapeThemes } from './registry'
+import { artworkFor, artworkFromText, CLASSIC_THEME, packArtIds, shapeThemes } from './registry'
 import { tileLine } from './tile'
 
 const ORANGE = '#ed7100'
@@ -371,5 +371,29 @@ describe('a line that lies on the canvas', () => {
       const asDrawn = paintedArtwork(node)
       for (const { color } of BACKGROUNDS) expect(paintedArtwork(node, color), `${node.art} on ${color}`).toBe(asDrawn)
     }
+  })
+})
+
+describe('a picture with a mark whose fills run from one colour to the next', () => {
+  // No reader of a picture's text keeps a run yet: it is laid by hand on the ground and on the sign of the kept picture.
+  const TEXT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect x="2" y="2" width="156" height="86" fill="#800080" data-role="body"/><circle cx="20" cy="20" r="8" fill="#800080"/></svg>'
+  const RUN = { kind: 'linear', x1: 0, y1: 0, x2: 160, y2: 0, stops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] }
+  const saysARun = (element: ArtElement): boolean => 'run' in element
+  const shape = (style: Partial<NodeStyle>): NodeItem => {
+    for (const element of artworkFromText(TEXT)!.elements) Object.assign(element, { run: RUN })
+    const node = createNode({ artSvg: TEXT, layerId: 'l' })
+    return { ...node, style: { ...node.style, ...style } }
+  }
+
+  it('says no run of any element in one ink ("mono")', () => {
+    const node = shape({ iconMode: 'mono' })
+    expect(markOf(node, artworkFor(node))).not.toBeNull()
+    const painted = paintedArtwork(node)!
+    expect(painted.elements.length).toBeGreaterThan(0)
+    expect(painted.elements.some(saysARun)).toBe(false)
+  })
+
+  it('keeps its runs in a mark colour with no mode', () => {
+    expect(paintedArtwork(shape({ markColor: '#ffffff' }))!.elements.every(saysARun)).toBe(true)
   })
 })

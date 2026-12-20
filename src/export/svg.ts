@@ -16,6 +16,7 @@ import { homeLoopHeadPath } from './flat/homeLoops'
 import { keyLabels } from './flat/key'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import { artPictureKey } from './flat/pictures'
+import { picturesInOneColour } from './flat/runsOff'
 import { bandsInOneColour } from './flat/sankey'
 import { shownPicture } from './flat/solid'
 
@@ -140,7 +141,8 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     tell,
     whileWorking: opts.whileWorking,
   })
-  const flat = opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid
+  // The file draws no fill that runs from one colour to the next: each picture is in its flat colours, and `tell` hears of it.
+  const flat = picturesInOneColour(opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid, tell)
   opts.beforeDrawing?.(drawnOnPages([flat]))
   let fontCss = ''
   if (opts.embedFont) {

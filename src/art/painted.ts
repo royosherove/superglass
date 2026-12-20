@@ -1,4 +1,4 @@
-import { inMode, tileInk } from '../look/iconMode'
+import { inMode, inOneColour, tileInk } from '../look/iconMode'
 import { contrast, inkFor, mix, parseHex, toHex } from '../model/colors'
 import { markColorIn } from '../model/shapeColours'
 import type { Color, IconMode, NodeItem } from '../model/types'
@@ -91,7 +91,7 @@ function plateUnder(plate: ArtElement, background: Color, markColour: Color, qui
  * a person who chooses white for the text of an hourglass on a plate sees a white hourglass, not a white plate.
  * `oneInk`: ONE ink on ONE ground: every plate is a quiet shade of the background, and whatever else the file
  * draws beside the mark (a figure's head, a chip's pins) is ground too: in the ink it would be lost on a paper
- * of the ink's colour.
+ * of the ink's colour. And no fill of it runs from one colour to the next, as in every icon mode.
  */
 function repainted(source: Artwork, mark: ArtMark, background: Color, markColour: Color, oneInk: boolean): Artwork {
   const inMark = new Set(mark.elements)
@@ -103,7 +103,7 @@ function repainted(source: Artwork, mark: ArtMark, background: Color, markColour
     if (inMark.has(element)) return recoloured(element, markColour, markColour)
     return oneInk ? recoloured(element, background, tileLine(background)) : element
   })
-  return { ...source, elements, bodyFill: background }
+  return { ...source, elements: oneInk ? elements.map(inOneColour) : elements, bodyFill: background }
 }
 
 /** A picture in a fill and one more colour: the mark's own repaint (in one ink for "mono"), or the picture in an icon mode where it has no mark or is an outline. */

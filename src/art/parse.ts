@@ -1,4 +1,6 @@
 import type { Color } from '../model/types'
+import { keptRun, middleOf, RUN_LIMITS, runKey, runSvg, sixDigits, stillTheMiddle } from './run'
+import type { Run, RunStop } from './run'
 
 /**
  * Artwork: a small picture a shape can be made of (the software-factory pack, and pictures people bring in).
@@ -8,14 +10,17 @@ import type { Color } from '../model/types'
  * the SVG; in 3D each filled element is extruded and the elements stand at increasing heights, so the artwork
  * becomes a layered relief. Elements marked data-role="body" take the shape's fill colour. An element marked
  * data-line="canvas" says that its line lies on the canvas beside the picture: a painter that knows its canvas
- * draws that line in the ink that reads there.
+ * draws that line in the ink that reads there. Before the elements may stand one <defs> of gradients, and a fill
+ * may name one of them (fill="url(#g1)"): the element then has the gradient's middle colour as its one fill, and
+ * beside it how that fill runs (./run.ts).
  *
  * This file reads that format. It is deliberately not a general SVG parser: it keeps only what the format
  * allows and reports the rest, which also makes it safe to feed with files from anywhere.
  *
  * Safe means three things here, and every caller gets all three from `parseArtwork` and `serializeArtwork`:
  * - Nothing of the text as it came in survives except numbers, path letters and hex colours, so no script,
- *   event handler, style or reference can.
+ *   event handler, style or reference can. The name of a gradient is not kept: the writer names each anew, g
+ *   with a number.
  * - No text keeps the parser busy: it takes time in proportion to the length of the text (at most
  *   `ART_LIMITS.text` characters), whatever the text is made of. See `plainMarkup`.
  * - What is written is canonical: plain ASCII with no character that XML forbids, numbers to three decimals,
@@ -33,6 +38,8 @@ export interface ArtElement {
   geometry: Record<string, string>
   /** Fill colour, or null for no fill. */
   fill: Color | null
+  /** How the fill runs from one colour to the next, where a gradient was kept; `fill` is then its middle colour. */
+  run?: Run
   /** Stroke colour, or null for no stroke. */
   stroke: Color | null
   strokeWidth: number
@@ -112,7 +119,6 @@ export const ART_LIMITS = {
   raise: 5,
 } as const
 
-const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const NUMBERS_ONLY = /^[\s,\d.eE+-]*$/
 const PATH_DATA = /^[\sMmLlHhVvCcSsQqTtAaZz,\d.eE+-]*$/
 
@@ -120,11 +126,8 @@ function colour(value: string | undefined, fallback: Color | null): { value: Col
   if (value === undefined) return { value: fallback, ok: true }
   const v = value.trim().toLowerCase()
   if (v === 'none' || v === 'transparent') return { value: null, ok: true }
-  if (HEX.test(v)) {
-    const hex = v.length === 4 ? `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}` : v
-    return { value: hex, ok: true }
-  }
-  return { value: fallback, ok: false }
+  const hex = sixDigits(v)
+  return hex ? { value: hex, ok: true } : { value: fallback, ok: false }
 }
 
 /** A number as the format writes it: three decimals at most. What is read is rounded the way it will be written. */
@@ -138,6 +141,13 @@ function number(value: string | undefined, fallback: number, min: number, max: n
   return Number.isFinite(v) ? rounded(Math.max(min, Math.min(max, v))) : fallback
 }
 
+/** A sentence for each attribute of an element that the format has no word for. */
+function notOfTheFormat(tag: string, attrs: Record<string, string>, known: (name: string) => boolean): string[] {
+  return Object.keys(attrs)
+    .filter((name) => !known(name) && !IGNORED.has(name))
+    .map((name) => `The "${name.slice(0, 30)}" attribute of a <${tag}> element is not part of the artwork format and was ignored.`)
+}
+
 function attributes(text: string): Record<string, string> {
   const out: Record<string, string> = Object.create(null) as Record<string, string>
   for (const m of text.matchAll(/([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
@@ -145,6 +155,221 @@ function attributes(text: string): Record<string, string> {
     if (!(name in out)) out[name] = m[2] ?? m[3] ?? ''
   }
   return out
+}
+
+/* ------------------------------------------------------------ gradients */
+
+/** The elements that say a gradient, by their names in lower case, each with the name it is spoken of by. */
+type GradientName = 'linearGradient' | 'radialGradient'
+const GRADIENTS = new Map<string, GradientName>([
+  ['lineargradient', 'linearGradient'],
+  ['radialgradient', 'radialGradient'],
+])
+
+/** Whether an element of this name (in lower case) holds nothing that is drawn: a `<defs>` and a gradient. */
+function holdsNoDrawing(name: string): boolean {
+  return name === 'defs' || GRADIENTS.has(name)
+}
+
+/** What a gradient may say of itself, and a stop of itself, by attribute names in lower case. */
+const GRADIENT_SAYS = new Set(['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy', 'fr', 'gradientunits', 'gradienttransform', 'spreadmethod', 'href', 'xlink:href'])
+const STOP_SAYS = new Set(['offset', 'stop-color', 'stop-opacity'])
+
+const BLACK: Color = '#000000'
+/** How many gradients a borrowed list of stops is followed through. */
+const BORROWED_THROUGH = 5
+const MIDDLE_USED = ' is not kept; its middle colour was used.'
+
+/** Every sentence about gradients. Each is said once a picture, and one about a gradient only where a fill uses it. */
+const RUN_SAYS = {
+  radial: `A <radialGradient>${MIDDLE_USED}`,
+  units: `A gradient without gradientUnits="userSpaceOnUse"${MIDDLE_USED}`,
+  moved: `A gradient with a gradientTransform${MIDDLE_USED}`,
+  spread: `A gradient with a spreadMethod${MIDDLE_USED}`,
+  borrows: `A gradient that borrows from another (href)${MIDDLE_USED}`,
+  ends: `A gradient whose x1, y1, x2 or y2 is not a number within ${RUN_LIMITS.reach}${MIDDLE_USED}`,
+  noLength: `A gradient of no length${MIDDLE_USED}`,
+  stopsDropped: `A gradient keeps ${RUN_LIMITS.maxStops} colours; later ones were dropped.`,
+  stopColour: 'A <stop> had a colour that is not a hex colour; black was used.',
+  stopOpacity: 'A <stop> had a stop-opacity; it is read as opaque.',
+  noStops: 'A gradient with no <stop> paints nothing.',
+  borrowsFar: `A gradient that borrows its stops through more than ${BORROWED_THROUGH} others is not followed; it paints nothing.`,
+  tooMany: `Only the first ${ART_LIMITS.elements} gradients were read.`,
+  inside: 'A shape inside <defs> or a gradient is not drawn.',
+} as const
+
+/** The two ends of the line that a gradient runs along. */
+type Line = Pick<Extract<Run, { kind: 'linear' }>, 'x1' | 'y1' | 'x2' | 'y2'>
+const LINE_ENDS = ['x1', 'y1', 'x2', 'y2'] as const
+const NO_LINE: Line = { x1: 0, y1: 0, x2: 0, y2: 0 }
+
+/** What a fill that names a gradient is painted with: one colour or none, and how it runs where that is kept. */
+interface Painted {
+  fill: Color | null
+  run?: Run
+  says: readonly string[]
+}
+
+/** A gradient as it is read. What it owes in sentences is said where a fill uses it: one that nothing uses says nothing. */
+interface Gradient {
+  /** Its own stops as they were read, no more of them than a run keeps. */
+  stops: RunStop[]
+  /** What is owed for its stops, by whichever gradient shows them: itself, or one that borrows them. */
+  saysOfStops: string[]
+  /** The gradient of this picture whose stops it shows while it has none of its own. */
+  borrows: string | undefined
+  /** The line it runs along, where it says one that is kept. */
+  line: Line | null
+  /** Why it is one colour, where its own tag says so. */
+  notKept: string | null
+  /** What is owed for what its tag holds that the format has no word for. */
+  says: string[]
+  /** Worked out at its first use. */
+  painted?: Painted
+}
+
+/** A number written plainly, with no unit and nothing after it; no number otherwise. It takes time by the length of the text. */
+const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/
+function plainNumber(text: string): number {
+  const said = text.trim()
+  return PLAIN_NUMBER.test(said) ? Number(said) : Number.NaN
+}
+
+/** Why a gradient is one colour by what its tag says: the first reason that holds, or null. */
+function whyNotKept(said: GradientName, attrs: Record<string, string>): string | null {
+  if (said === 'radialGradient') return RUN_SAYS.radial
+  if (attrs.gradientunits?.trim() !== 'userSpaceOnUse') return RUN_SAYS.units
+  if (attrs.gradienttransform !== undefined) return RUN_SAYS.moved
+  if (attrs.spreadmethod !== undefined && attrs.spreadmethod.trim() !== 'pad') return RUN_SAYS.spread
+  if (attrs.href !== undefined || attrs['xlink:href'] !== undefined) return RUN_SAYS.borrows
+  return null
+}
+
+function readGradient(said: GradientName, attrs: Record<string, string>, width: number): Gradient {
+  let notKept = whyNotKept(said, attrs)
+  let line: Line | null = null
+  if (notKept === null) {
+    // An end that is not said is SVG's own: nought, and for x2 the whole width.
+    const [x1, y1, x2, y2] = LINE_ENDS.map((end) => (attrs[end] === undefined ? (end === 'x2' ? width : 0) : plainNumber(attrs[end])))
+    if ([x1, y1, x2, y2].every((end) => Math.abs(end) <= RUN_LIMITS.reach)) line = { x1, y1, x2, y2 }
+    else notKept = RUN_SAYS.ends
+  }
+  // Only a name of this picture is followed: an address is not.
+  const lender = (attrs.href ?? attrs['xlink:href'])?.trim()
+  return {
+    stops: [],
+    saysOfStops: [],
+    borrows: lender?.startsWith('#') ? lender.slice(1) : undefined,
+    line,
+    notKept,
+    says: notOfTheFormat(said, attrs, (name) => GRADIENT_SAYS.has(name)),
+  }
+}
+
+/** Where a stop stands along its gradient, as a number or in percent; nought where it says neither, as SVG has it. */
+function placeOf(said: string | undefined): number {
+  const text = (said ?? '').trim()
+  const place = text.endsWith('%') ? plainNumber(text.slice(0, -1)) / 100 : plainNumber(text)
+  return Number.isFinite(place) ? place : 0
+}
+
+/** Gives a gradient the stop that a tag says. A stop past the last that a run keeps is not read. */
+function takeStop(gradient: Gradient, inside: string): void {
+  if (gradient.stops.length >= RUN_LIMITS.maxStops) {
+    gradient.saysOfStops.push(RUN_SAYS.stopsDropped)
+    return
+  }
+  const attrs = attributes(inside)
+  const read = colour(attrs['stop-color'], BLACK)
+  if (!read.ok || read.value === null) gradient.saysOfStops.push(RUN_SAYS.stopColour)
+  if (attrs['stop-opacity'] !== undefined && plainNumber(attrs['stop-opacity']) !== 1) gradient.saysOfStops.push(RUN_SAYS.stopOpacity)
+  gradient.saysOfStops.push(...notOfTheFormat('stop', attrs, (name) => STOP_SAYS.has(name)))
+  gradient.stops.push({ offset: placeOf(attrs.offset), color: read.value ?? BLACK })
+}
+
+/** The gradients of a picture: the first of each name among those that are read, and the names of those that are not. */
+interface Gradients {
+  named: Map<string, Gradient>
+  unread: Set<string>
+}
+
+/**
+ * The gradients of a picture by their names, the first of a name. They are read before the elements, so that a
+ * fill is tied to a gradient wherever in the picture it stands. No more are read than a picture has elements:
+ * of a later one only the name is kept, so that a fill that names it can say why it is not that gradient.
+ */
+function gradientsOf(tags: readonly Tag[], width: number, problems: string[]): Gradients {
+  const named = new Map<string, Gradient>()
+  const unread = new Set<string>()
+  // The gradients that are open around a tag, the innermost last; null stands for one that is not read.
+  const open: Array<Gradient | null> = []
+  let met = 0
+  for (const tag of tags) {
+    const said = GRADIENTS.get(tag.name)
+    if (!said) {
+      const owner = open[open.length - 1]
+      if (tag.name === 'stop' && !tag.ends && owner) takeStop(owner, tag.inside)
+      continue
+    }
+    if (tag.ends) {
+      open.pop()
+      continue
+    }
+    met++
+    if (met === ART_LIMITS.elements + 1) problems.push(RUN_SAYS.tooMany)
+    let gradient: Gradient | null = null
+    if (met <= ART_LIMITS.elements) {
+      const attrs = attributes(tag.inside)
+      gradient = readGradient(said, attrs, width)
+      if (attrs.id && !named.has(attrs.id)) named.set(attrs.id, gradient)
+    } else {
+      const { id } = attributes(tag.inside)
+      if (id) unread.add(id)
+    }
+    if (!tag.endsItself) open.push(gradient)
+  }
+  return { named, unread }
+}
+
+/**
+ * Whether a run, as `keptRun` holds it, is one that a picture keeps: along a line of some length, through two
+ * colours or more. The reader and the writer both ask here, so that what is written reads back as itself.
+ */
+function isKept(run: Run): boolean {
+  return run.kind === 'linear' && run.stops.length >= RUN_LIMITS.minStops && (run.x1 !== run.x2 || run.y1 !== run.y2)
+}
+
+function paintOf(gradient: Gradient, named: ReadonlyMap<string, Gradient>): Painted {
+  // The gradients that were asked for stops, this one first: a ring of borrowing ends where it comes to one of them again.
+  const asked = [gradient]
+  let lender = gradient
+  let tooFar = false
+  while (lender.stops.length === 0 && lender.borrows !== undefined) {
+    const next = named.get(lender.borrows)
+    if (!next || asked.includes(next)) break
+    if (asked.length > BORROWED_THROUGH) {
+      tooFar = true
+      break
+    }
+    asked.push(next)
+    lender = next
+  }
+  // SVG paints nothing for a gradient of no stops; stops that are further away than is followed are not found.
+  if (lender.stops.length === 0) return { fill: null, says: [...gradient.says, tooFar ? RUN_SAYS.borrowsFar : RUN_SAYS.noStops] }
+  const run = keptRun({ kind: 'linear', ...(gradient.line ?? NO_LINE), stops: lender.stops })
+  const fill = middleOf(run)
+  const says = [...gradient.says, ...lender.saysOfStops]
+  if (gradient.notKept !== null) return { fill, says: [gradient.notKept, ...says] }
+  if (isKept(run)) return { fill, run, says }
+  // A gradient of one stop is that colour, exactly; one of no length is not what SVG paints for it.
+  return { fill, says: run.stops.length < RUN_LIMITS.minStops ? says : [RUN_SAYS.noLength, ...says] }
+}
+
+/** A fill that names something of its picture, `url(#name)` with the name bare or in quotes, and what is written after it. */
+const NAMES = /^url\(\s*(?:#([^\s"')]+)|"#([^"]+)"|'#([^']+)')\s*\)(.*)$/is
+function nameIn(fill: string | undefined): { name: string; after: string } | null {
+  const found = fill === undefined ? null : NAMES.exec(fill.trim())
+  return found ? { name: found[1] ?? found[2] ?? found[3], after: found[4].trim() } : null
 }
 
 /* ------------------------------------------------------------ the one walk */
@@ -200,7 +425,7 @@ function plainAttributes(inside: string): string {
 
 /**
  * Artwork text boiled down to what `readArtwork` finds in it: the `<svg>` tag and the tags after it, each with
- * its attributes, and nothing in between.
+ * its attributes, where a `<defs>` and a gradient end, and nothing in between.
  *
  * `readArtwork` picks tags and attributes out of the text with regular expressions. Over text that almost
  * matches, those start again from every character: 300 KB of the letter "a" inside a tag keeps them busy for
@@ -227,12 +452,14 @@ export function plainMarkup(text: string): string {
   let at = rootEnd + 1
   for (let open = source.indexOf('<', at); open >= 0; open = source.indexOf('<', at)) {
     at = open + 1
-    TAG_NAME.lastIndex = at
+    const ends = source[at] === '/'
+    const nameStart = ends ? at + 1 : at
+    TAG_NAME.lastIndex = nameStart
     if (!TAG_NAME.exec(source)) continue
     // The name ends on a word boundary: the reader gives up characters from its end until it does.
     let nameEnd = TAG_NAME.lastIndex
-    while (nameEnd > at && isWordCharacter(source[nameEnd - 1]) === isWordCharacter(source[nameEnd])) nameEnd--
-    if (nameEnd === at) continue
+    while (nameEnd > nameStart && isWordCharacter(source[nameEnd - 1]) === isWordCharacter(source[nameEnd])) nameEnd--
+    if (nameEnd === nameStart) continue
     TAG_REST.lastIndex = nameEnd
     TAG_REST.exec(source)
     const end = TAG_REST.lastIndex
@@ -241,14 +468,32 @@ export function plainMarkup(text: string): string {
       at = end
       continue
     }
-    const name = source.slice(at, nameEnd)
-    // A name that ends in "-" or ":" only reads back as itself with a word character after it.
-    const boundary = isWordCharacter(name[name.length - 1]) ? '' : '_'
-    tags.push(`<${name}${boundary}${plainAttributes(source.slice(nameEnd, end))}>`)
+    const name = source.slice(nameStart, nameEnd)
+    // The reader asks where one of these ends, by its own tag or by the "/" of the tag that began it, and of no other.
+    const endTold = holdsNoDrawing(name.toLowerCase())
+    if (ends) {
+      if (endTold) tags.push(`</${name}>`)
+    } else {
+      // A name that ends in "-" or ":" only reads back as itself with a word character after it.
+      const boundary = isWordCharacter(name[name.length - 1]) ? '' : '_'
+      tags.push(`<${name}${boundary}${plainAttributes(source.slice(nameEnd, end))}${endTold && source[end - 1] === '/' ? '/' : ''}>`)
+    }
     at = end + 1
   }
   // Nothing between the tags: what is handed on is then never much longer than what came in.
   return tags.join('')
+}
+
+/** One tag of the text: its name in lower case, what stands in it after the name, whether it ends an element (`</a>`) and whether it ends itself (`<a/>`). */
+interface Tag {
+  name: string
+  inside: string
+  ends: boolean
+  endsItself: boolean
+}
+
+function tagsOf(body: string): Tag[] {
+  return Array.from(body.matchAll(/<(\/?)([A-Za-z][A-Za-z0-9:-]*)\b([^<>]*?)(\/?)>/g), (m) => ({ name: m[2].toLowerCase(), inside: m[3], ends: m[1] === '/', endsItself: m[4] === '/' }))
 }
 
 /**
@@ -295,20 +540,40 @@ export function readArtwork(text: string): ParsedArtwork {
     return { artwork: null, problems: [`The artwork must be between ${ART_LIMITS.minSize} and ${ART_LIMITS.maxSize} units on each side.`] }
   }
 
-  const body = source.slice(root.index + root[0].length)
+  const tags = tagsOf(source.slice(root.index + root[0].length))
+  const gradients = gradientsOf(tags, width, problems)
   const elements: ArtElement[] = []
   const refused = new Set<string>()
-  for (const m of body.matchAll(/<([A-Za-z][A-Za-z0-9:-]*)\b([^<>]*?)\/?>/g)) {
-    const tag = m[1].toLowerCase()
+  const saidOfRuns = new Set<string>()
+  // The gradients whose sentences are said: a gradient speaks once, however many elements name it.
+  const spoken = new Set<Painted>()
+  const sayOnce = (sentence: string): void => {
+    if (saidOfRuns.has(sentence)) return
+    saidOfRuns.add(sentence)
+    problems.push(sentence)
+  }
+  // How many `<defs>` and gradients are open around a tag: inside one, nothing is drawn.
+  let held = 0
+  for (const { name: tag, inside, ends, endsItself } of tags) {
+    if (holdsNoDrawing(tag)) {
+      if (ends) held = Math.max(0, held - 1)
+      else if (!endsItself) held++
+      continue
+    }
+    if (ends) continue
     if (!Object.hasOwn(GEOMETRY, tag)) {
-      if (tag !== 'svg') refused.add(tag)
+      if (tag !== 'svg' && !(tag === 'stop' && held > 0)) refused.add(tag)
+      continue
+    }
+    if (held > 0) {
+      sayOnce(RUN_SAYS.inside)
       continue
     }
     if (elements.length >= ART_LIMITS.elements) {
       problems.push(`Only the first ${ART_LIMITS.elements} elements were kept.`)
       break
     }
-    const attrs = attributes(m[2])
+    const attrs = attributes(inside)
     const artTag = tag as ArtTag
     const geometry: Record<string, string> = {}
     let sound = true
@@ -328,15 +593,27 @@ export function readArtwork(text: string): ParsedArtwork {
       problems.push(`A <${tag}> element had geometry that could not be read and was dropped.`)
       continue
     }
-    for (const name of Object.keys(attrs)) {
-      if (GEOMETRY[artTag].includes(name) || PRESENTATION.has(name) || IGNORED.has(name)) continue
-      problems.push(`The "${name.slice(0, 30)}" attribute of a <${tag}> element is not part of the artwork format and was ignored.`)
-    }
-    const fill = colour(attrs.fill, '#000000')
-    const stroke = colour(attrs.stroke, null)
-    if (!fill.ok) problems.push(`A <${tag}> element had a fill that is not a hex colour; black was used.`)
-    if (!stroke.ok) problems.push(`A <${tag}> element had a stroke that is not a hex colour; it has no stroke.`)
+    problems.push(...notOfTheFormat(tag, attrs, (name) => GEOMETRY[artTag].includes(name) || PRESENTATION.has(name)))
     const open = artTag === 'line' || artTag === 'polyline'
+    // A fill may name a gradient of the picture; an open shape has no fill to run.
+    const named = open ? null : nameIn(attrs.fill)
+    const gradient = named ? gradients.named.get(named.name) : undefined
+    const painted = gradient ? (gradient.painted ??= paintOf(gradient, gradients.named)) : undefined
+    // A name that is no gradient of this picture gives way to the colour written after it, as SVG has it; so
+    // does the name of a gradient that was not read, which says so.
+    const notRead = named !== null && !gradient && gradients.unread.has(named.name)
+    const fill = painted ? { value: painted.fill, ok: true } : colour(named ? named.after : attrs.fill, BLACK)
+    const stroke = colour(attrs.stroke, null)
+    if (painted && !spoken.has(painted)) {
+      spoken.add(painted)
+      painted.says.forEach(sayOnce)
+    }
+    if (notRead) {
+      problems.push(`A <${tag}> element had a fill that names a gradient past the first ${ART_LIMITS.elements}, which was not read; ${fill.ok ? 'the colour after it' : 'black'} was used.`)
+    } else if (!fill.ok) {
+      problems.push(`A <${tag}> element had a fill that is not a hex colour; black was used.`)
+    }
+    if (!stroke.ok) problems.push(`A <${tag}> element had a stroke that is not a hex colour; it has no stroke.`)
     const said = attrs['data-role']
     const role = said === 'body' || said === 'accent' || said === 'mark' ? said : 'detail'
     const raise = attrs['data-raise'] === undefined ? null : Math.round(number(attrs['data-raise'], 0, 0, ART_LIMITS.raise))
@@ -358,6 +635,7 @@ export function readArtwork(text: string): ParsedArtwork {
     }
     if (element.fill === null && element.stroke === null) continue // draws nothing
     if (element.stroke && attrs['data-line'] === 'canvas') element.line = 'canvas'
+    if (painted?.run) element.run = painted.run
     elements.push(element)
   }
   for (const tag of refused) problems.push(`<${tag.slice(0, 30)}> is not part of the artwork format and was ignored.`)
@@ -387,10 +665,27 @@ export const ROOT_SAYS = ['xmlns', 'viewBox', 'data-height', 'data-label'] as co
  */
 export function serializeArtwork(art: Artwork): string {
   const f = (n: number) => rounded(n).toString()
+  // The gradients that are written, each once, by its key: the number in its name is its place by first use.
+  const numbers = new Map<string, number>()
+  const defs: string[] = []
+  const fillOf = (e: ArtElement): string => {
+    if (!e.fill) return 'none'
+    const run = e.run && keptRun(e.run)
+    // A colour of the person's over a run, and a run that the reader would not keep, are written as one colour.
+    if (!run || !isKept(run) || !stillTheMiddle(e.fill, run)) return e.fill
+    const key = runKey(run)
+    let n = numbers.get(key)
+    if (n === undefined) {
+      n = numbers.size + 1
+      numbers.set(key, n)
+      defs.push(`    ${runSvg(run, n)}\n`)
+    }
+    return `url(#g${n})`
+  }
   const lines = art.elements.map((e) => {
     const parts: string[] = []
     for (const name of GEOMETRY[e.tag]) if (e.geometry[name] !== undefined) parts.push(`${name}="${e.geometry[name]}"`)
-    parts.push(`fill="${e.fill ?? 'none'}"`)
+    parts.push(`fill="${fillOf(e)}"`)
     if (e.stroke) {
       parts.push(`stroke="${e.stroke}"`, `stroke-width="${f(e.strokeWidth)}"`, `stroke-linecap="${e.lineCap}"`, `stroke-linejoin="${e.lineJoin}"`)
     }
@@ -403,5 +698,6 @@ export function serializeArtwork(art: Artwork): string {
     return `  <${e.tag} ${parts.join(' ')}/>`
   })
   const height = (art.height !== undefined ? ` data-height="${f(art.height)}"` : '') + (art.label === 'face' ? ' data-label="face"' : '')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(art.width)} ${f(art.depth)}"${height}>\n${lines.join('\n')}\n</svg>\n`
+  const head = defs.length > 0 ? `  <defs>\n${defs.join('')}  </defs>\n` : ''
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(art.width)} ${f(art.depth)}"${height}>\n${head}${lines.join('\n')}\n</svg>\n`
 }

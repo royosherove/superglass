@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { artDataUrl, officialArtworkAtHand, paintedArtwork } from '../art'
-import { drawnApart, drawnHere, SHARP_BOX } from '../art/drawn'
+import { drawnApart, drawnHere, SHARP_BOX, tellLeftOut } from '../art/drawn'
 import { FORMS } from '../cornerMark/forms'
 import type { FormName } from '../cornerMark/forms'
 import { marksOf } from '../cornerMark/worn'
 import { NAME } from '../name.mjs'
 import { decodedPicture } from './decodedPicture'
 import { flatten } from './flat/path'
+import { pictureInOneColour } from './flat/runsOff'
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
 import { marksWritten } from './flat/symbols'
 import type { FlatBand } from './flat/types'
@@ -989,7 +990,9 @@ function buildNode(kit: Kit, node: NodeItem): THREE.Group {
   group.rotation.y = nodeRotationY(node)
   // A shape made of artwork is the relief of its picture, in the shape's own colour. One whose picture cannot
   // be found (a theme this copy of the app does not have) is the plain block of its footprint, as on the stage.
-  const art = node.kind === 'art' ? paintedArtwork(node, kit.background) : null
+  // A material of the file is one colour: the picture comes without its runs, and whoever makes the export hears of it.
+  const painted = node.kind === 'art' ? paintedArtwork(node, kit.background) : null
+  const art = painted && pictureInOneColour(painted, node.style.fill, node.id, tellLeftOut)
   const artwork = art ? { art, parts: artworkParts(art, node.size, node.style.fill) } : null
   // A shape with a solid of its own is that solid: a figure of parts, and a 3D model that the page has in hand.
   const model = kit.models.get(node.id)

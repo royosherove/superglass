@@ -1,4 +1,3 @@
-import { isHexColor, parseHex, toHex } from '../model/colors'
 import { rgb } from '../model/cssColour'
 import type { Paint } from '../model/cssColour'
 import type { Color } from '../model/types'
@@ -36,6 +35,18 @@ export const RUN_LIMITS = {
 } as const
 
 const BLACK: Color = '#000000'
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+
+/**
+ * A colour written as `#rgb` or `#rrggbb`, as six digits in lower case; null where the text is neither. It stands
+ * here, with no import of the model's defaults, because those read their pictures through the artwork parser.
+ */
+export function sixDigits(text: string): Color | null {
+  const hex = text.trim().toLowerCase()
+  if (!HEX.test(hex)) return null
+  return hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex
+}
 
 /** The place along a run that its one flat colour is taken from. */
 const MIDDLE = 0.5
@@ -92,8 +103,19 @@ function stopsOf(run: Run): RunStop[] {
   let last = 0
   return run.stops.slice(0, RUN_LIMITS.maxStops).map((stop) => {
     last = Math.min(1, Math.max(last, kept(stop.offset)))
-    return { offset: last, color: isHexColor(stop.color) ? toHex(parseHex(stop.color)) : BLACK }
+    return { offset: last, color: sixDigits(stop.color) ?? BLACK }
   })
+}
+
+/**
+ * A run as it is kept and written: every number within reach and to three decimals, its stops as they are kept.
+ * A reader that holds a run so holds what the writer's text reads back as.
+ */
+export function keptRun(run: Run): Run {
+  const stops = stopsOf(run)
+  return run.kind === 'linear'
+    ? { kind: 'linear', x1: kept(run.x1), y1: kept(run.y1), x2: kept(run.x2), y2: kept(run.y2), stops }
+    : { kind: 'radial', cx: kept(run.cx), cy: kept(run.cy), r: kept(run.r), stops }
 }
 
 /** How far along a run a point lies, 0 to 1. A line of no length and a circle of no radius are the middle everywhere. */

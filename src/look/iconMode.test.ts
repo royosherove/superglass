@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { markOf } from '../art/mark'
 import { paintedArtwork } from '../art/painted'
-import { artworkFor, shapeThemes } from '../art/registry'
+import { artworkFor, artworkFromText, shapeThemes } from '../art/registry'
 import { tileLine } from '../art/tile'
 import { contrast } from '../model/colors'
 import { CONCEPTS, conceptById, createNode } from '../model/defaults'
 import type { NodeItem } from '../model/types'
-import { GLASS, tileInk } from './iconMode'
+import { GLASS, inMode, tileInk } from './iconMode'
 
 const tile = (concept: string, theme: string, style: Partial<NodeItem['style']>): NodeItem => {
   const node = createNode({ concept, theme, layerId: 'l' })
@@ -105,5 +105,28 @@ describe('an icon tile as an outline', () => {
       expect(glassFills.every((element) => element.stroke === null && element.opacity > 0 && element.opacity <= GLASS + 1e-9), node.art).toBe(true)
       expect(painted.elements.filter((element) => element.fill !== '#111827').flatMap((element) => [element.fill, element.stroke]).every((colour) => colour === null || colour === '#f5f7fb'), node.art).toBe(true)
     }
+  })
+})
+
+describe('a picture whose fill runs from one colour to the next', () => {
+  // No reader of a picture's text keeps a run yet: it is laid by hand on the body and on the disc of the kept picture.
+  const TEXT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect x="2" y="2" width="156" height="86" fill="#800080" data-role="body"/><circle cx="20" cy="20" r="7" fill="#800080"/></svg>'
+  const RUN = { kind: 'linear', x1: 0, y1: 0, x2: 160, y2: 0, stops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] }
+  const running = () => {
+    const art = artworkFromText(TEXT)!
+    for (const element of art.elements) Object.assign(element, { run: RUN })
+    return art
+  }
+
+  it.each(['mono', 'outline'] as const)('says no run of any element in "%s": a mode paints one colour', (mode) => {
+    const painted = inMode(running(), null, mode, '#800080', '#f5f7fb')
+    expect(painted.elements.length).toBeGreaterThan(0)
+    expect(painted.elements.some((element) => 'run' in element)).toBe(false)
+  })
+
+  it('keeps its runs with no mode, in the picture’s own colours', () => {
+    const art = running()
+    expect(paintedArtwork({ ...createNode({ artSvg: TEXT, layerId: 'l' }) })).toBe(art)
+    expect(art.elements.every((element) => 'run' in element)).toBe(true)
   })
 })

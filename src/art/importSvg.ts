@@ -2477,6 +2477,8 @@ const HARMLESS_ROOT = /^(xmlns(:.*)?|viewbox|width|height|version|id|class|x|y|p
 function alreadyArtwork(text: string): { artwork: Artwork; authored: boolean } | null {
   const { artwork, problems } = parseArtwork(text)
   if (!artwork || problems.length > 0) return null
+  // A picture with a run goes the reader's own way, which says what became one colour.
+  if (artwork.elements.some((e) => e.run)) return null
   const source = without(text, /<!--/g, '-->')
   const root = /<svg\b([^>]*)>/i.exec(source)
   if (!root) return null
