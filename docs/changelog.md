@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A sticky note can be typed as it looks. Double-click the note and choose "As it looks" at the top of
+  its editor: type words, press Enter for a new line, and make words strong (Ctrl+B or Cmd+B) or
+  emphasised (Ctrl+I or Cmd+I). "Markdown" shows the same text with its marks, and you can switch at any
+  time. Lists, headings and links are still typed in Markdown. The first change you make in "As it looks"
+  rewrites the note's Markdown the way Superglass spells it: a numbered list counts from 1, a nested
+  list becomes one flat list, a line break made with two spaces becomes a plain one, and extra blank
+  lines and Windows line endings go; every word, link, heading and list is kept. A paste or a drop
+  goes in as text and the Markdown marks in it are read, so a pasted Markdown link becomes a link.
+  A pasted text longer than the 10,000 characters a note holds is cut there, and the editor says so
+  when more than blank lines was left out.
 - A sticky note that is a document shows strong words in bold, emphasised words slanted and code in the
   monospace font inside a line on the canvas, as the preview in its editor does, in 2D and in 3D. You see
   it on the notes nearest to you and on the selected note. Notes far away, and a line with an emoji or

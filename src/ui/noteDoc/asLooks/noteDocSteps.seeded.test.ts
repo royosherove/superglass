@@ -19,7 +19,7 @@ import {
 } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { heldAfter } from './noteDocStepsTestkit'
-import { FACE, HEBREW, TYPED_TEXTS, blocksOfNote, sign } from './noteDocStepsTexts'
+import { FACE, HEBREW, TYPED_TEXTS, blocksOfNote, numbersOf, sign } from './noteDocStepsTexts'
 
 /**
  * Random steps, the same at every run: each run begins at a typed text or at a note with no words and takes
@@ -31,17 +31,6 @@ import { FACE, HEBREW, TYPED_TEXTS, blocksOfNote, sign } from './noteDocStepsTex
 const RUNS = 5_000
 const ROWS = 10
 const STEPS = 12
-
-/** A number from 0 to 1, the same sequence for the same seed. */
-function numbersOf(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 0x1_0000_0000
-  }
-}
 
 /** What a person may type: words, the marks of Markdown by hand, and what is not seen, each by its number. */
 const KEYS = ['a', 'b', 'c d', 'word ', ' ', '  ', '\n', '*', '**', '`', '#', '# ', '- ', '1. ', '[', ']', '(https://example.com/a)', '!', '>', '_', '\\', FACE, HEBREW, sign(0x200f), '\t', sign(0xd83d), sign(0xde00)]

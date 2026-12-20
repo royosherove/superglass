@@ -9,6 +9,16 @@
   align-items: start;
 }
 
+/* The switch of two stands over both halves, and the look that is typed into takes the room of both. */
+.note-doc__mode {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.note-doc__see--alone {
+  grid-column: 1 / -1;
+}
+
 .note-doc__write,
 .note-doc__see {
   display: flex;
@@ -61,6 +71,29 @@
 .note-doc__look:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/*
+ * The look that is typed into. A space typed at the end of a line waits there for its word: it is drawn as wide
+ * as it is, so that the caret stands after it.
+ */
+.note-looks {
+  cursor: text;
+}
+
+.note-looks .explain p,
+.note-looks .explain li {
+  white-space: break-spaces;
+}
+
+/* The note is drawn round a line with no words yet as up to three runs of blocks: they are spaced as one. */
+.note-looks > .explain + .explain {
+  margin-top: 0.45em;
+}
+
+/* Where that line parts a numbered list, the items after it go on counting from those before it. */
+.note-looks > .explain + .explain + .explain > ol:first-child {
+  counter-reset: list-item var(--note-looks-counts, 0);
 }
 
 .note-doc__empty {

@@ -122,3 +122,14 @@ export const blocksOfNote = (markdown: string): ExplanationBlock[] => blocksOfMa
 
 /** Blocks on the way back to Markdown and forward again. */
 export const writtenAndRead = (blocks: readonly ExplanationBlock[]): ExplanationBlock[] => blocksOfMarks(marksOfBlocks(blocks), picturesOfBlocks(blocks), AS_NOTE).blocks
+
+/** A number from 0 to 1, the same sequence for the same seed. */
+export function numbersOf(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 0x1_0000_0000
+  }
+}

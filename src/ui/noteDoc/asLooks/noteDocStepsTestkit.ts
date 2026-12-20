@@ -41,3 +41,13 @@ export function heldAfter(stepped: Stepped): asserts stepped is Extract<Stepped,
   expect(pairAt(words ?? '', caret.offset), `between two halves: ${JSON.stringify(caret)}`).toBe(false)
   if (caret.opens !== undefined) expect(caret.offset).toBe(words?.length)
 }
+
+/** The caret at the end of the last line of a note. */
+export function endOf(blocks: readonly ExplanationBlock[]): Caret {
+  const block = blocks.length - 1
+  const last = blocks[block]
+  if (last === undefined || last.block === 'picture') return { block: -1, item: 0, offset: 0, opens: 'text' }
+  const item = last.block === 'list' ? last.items.length - 1 : 0
+  const runs = last.block === 'list' ? last.items[item] : last.runs
+  return { block, item, offset: runs.reduce((sum, run) => sum + run.text.length, 0) }
+}
