@@ -107,8 +107,10 @@ describe('the list of diagrams where the kept copies are not asked for', () => {
   it('is what the command prints with no option', async () => {
     const dir = await workspaceWithCopies()
     const plain = await byCli(dir, { args: ['list'] })
-    expect(plain.text).toContain(DIAGRAM)
-    expect(plain.text).not.toContain('example')
+    // The first line says the folder of the workspace, which may hold any word: what follows it names the diagrams.
+    const named = plain.text.split('\n').slice(1).join('\n')
+    expect(named).toContain(DIAGRAM)
+    expect(named).not.toContain('example')
     expect(Object.keys(JSON.parse((await byCli(dir, { args: ['list', '--json'] })).text))).toEqual(['workspace', 'diagrams'])
   }, 120_000)
 })

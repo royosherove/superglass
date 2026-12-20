@@ -344,6 +344,15 @@ describe('superglass connect-agent', () => {
     expect(ran.err).toContain(`The Superglass server at ${address} does not say how an agent connects (GET /api/connect answered 404)`)
   })
 
+  it('a server that answers the route with a word that no line can hold is not said to be an older one: exit 5', async () => {
+    serverSays([CHECKOUT], { workspace: `/work/a${String.fromCodePoint(9)}b` })
+    const ran = await connectAgent()
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.out).toBe('')
+    expect(ran.err).toContain(`The Superglass server at ${address} answered GET /api/connect, and no line to copy is made of its answer`)
+    expect(ran.err).not.toContain('older build')
+  })
+
   it('names the address of the older server in the command that stops it', async () => {
     answer = null
     expect((await connectAgent()).err).toContain(`superglass stop --server ${address}, then`)

@@ -12,7 +12,7 @@ import { examples } from '../../extend/exampleTable'
 import { kinds } from '../../extend/kinds'
 import { noteRow, registerNoteKind } from '../../extend/testKind'
 import { PACK_WAY, ways } from '../../extend/ways'
-import { NAME } from '../../name.mjs'
+import { NAME, TECH } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
 import { connect, useConnect } from '../connect/store'
 import { COPY_PROMPT } from '../connect/words'
@@ -273,6 +273,33 @@ describe('the dialog that says what a person can add', () => {
     await act(async () => useConnect.setState({ facts: connectFacts() }))
     await press(copies()[0])
     expect(clipboard[1]).toBe(extendPrompt(PACK_WAY, connectFacts()))
+  })
+
+  it('asks a server once where none is known of: no more while it stays open, and none after it is closed', async () => {
+    vi.mocked(connect.look).mockRestore()
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const address = String(input)
+      asked.push(address)
+      const body = address.startsWith('/api/health') ? { name: TECH.healthName.read[0], workspace: '/srv/diagrams' } : connectFacts()
+      return { ok: true, status: 200, json: async () => body } as unknown as Response
+    })
+    vi.useFakeTimers()
+    try {
+      opener.focus()
+      await act(async () => void runCommand(EXTEND_GUIDE))
+      await act(async () => vi.advanceTimersByTimeAsync(0))
+      expect(useConnect.getState().facts).toEqual(connectFacts())
+      const atOpening = [...asked]
+      expect(atOpening.map((address) => address.split('?')[0])).toEqual(['/api/health', '/api/connect'])
+      await act(async () => vi.advanceTimersByTimeAsync(9000))
+      await act(async () => useUI.getState().openDialog(null))
+      await act(async () => vi.advanceTimersByTimeAsync(9000))
+      expect(asked).toEqual(atOpening)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('says that nothing was copied on a page that has no clipboard, as one read from another computer', async () => {

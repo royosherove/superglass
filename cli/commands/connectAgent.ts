@@ -1,6 +1,7 @@
-import { AGENT_KINDS, agentReach, commandLine, connectSteps, LIKE_THE_CHAT, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../../src/api/connect'
+import { addressWord, AGENT_KINDS, agentReach, commandLine, connectSteps, LIKE_THE_CHAT, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../../src/api/connect'
 import { connectPrompt, idAsWord, openHere } from '../../src/api/connectPrompt'
 import { show } from '../../src/api/fields'
+import { LONGEST_WORD } from '../../src/api/lineWord'
 import type { AgentKind, ConnectFacts, ConnectStep, OpenDiagram } from '../../src/api/connect'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { flag, oneOf, text } from '../args'
@@ -38,15 +39,24 @@ function runningAt(status: Outcome | null): string | null {
   return said?.running === true && typeof said.url === 'string' ? said.url : null
 }
 
+/**
+ * What is said of a server whose answer holds no facts. A server that does not know the route runs an older
+ * build. One that answers it has said a word that no line to copy can hold: nothing is said of its build.
+ */
+function noFactsSaid(address: string, status: number): string {
+  const server = `The ${PRODUCT_NAME.display} server at ${address}`
+  if (status === 200) {
+    return `${server} answered GET /api/connect, and no line to copy is made of its answer: a word that a line needs (its address, the path of its workspace, its home or its installation, a word of its MCP entry) is missing, empty, longer than ${LONGEST_WORD} characters or holds a mark that no person sees. Where a folder has such a mark in its name, start the server from one that has none.`
+  }
+  return `${server} does not say how an agent connects (GET /api/connect answered ${status}): it runs an older build. Stop it and start it again: ${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with.`
+}
+
 /** What the server says of itself, read afresh from its disk: as it gave it, and as the facts it holds. */
 async function askTheServer(address: string): Promise<{ given: unknown; facts: ConnectFacts }> {
   const answer = await new ArchClient(address).request('GET', '/api/connect?fresh=1')
   const facts = answer.status === 200 ? readConnectFacts(answer.body) : null
   if (facts === null) {
-    throw new CliError(
-      `The ${PRODUCT_NAME.display} server at ${address} does not say how an agent connects (GET /api/connect answered ${answer.status}): it runs an older build. Stop it and start it again: ${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with.`,
-      EXIT.unavailable,
-    )
+    throw new CliError(noFactsSaid(address, answer.status), EXIT.unavailable)
   }
   return { given: answer.body, facts }
 }
@@ -69,7 +79,7 @@ export function stepLines(step: ConnectStep): string[] {
 
 /** The line that prints the prompt for one open diagram, or for a new diagram where none is open. */
 function promptLine(facts: ConnectFacts, diagram: OpenDiagram | null): string {
-  return `  ${commandLine(facts.command.script)} ${NAME}${diagram === null ? '' : ` ${idAsWord(diagram.id, facts.command.script)}`} --prompt --server ${facts.address}`
+  return `  ${commandLine(facts.command.script)} ${NAME}${diagram === null ? '' : ` ${idAsWord(diagram.id, facts.command.script)}`} --prompt --server ${addressWord(facts)}`
 }
 
 /** The dialog's part "Connect an agent" as lines: the state, the open diagrams, the steps for one kind of agent, the way to the prompt. */

@@ -16,18 +16,11 @@ import type { ConnectFacts } from './connect'
 /** What a prompt reads of a row. */
 type PromptWay = Pick<WayRow, 'name' | 'ask' | 'whoMakes' | 'check' | 'page'>
 
-/** What a prompt reads of a server. */
+/**
+ * What a prompt reads of a server. Each word is clean text on one line: `readConnectFacts` hands on no other,
+ * so none of them stands as a line of the prompt's own.
+ */
 type ServerSays = Pick<ConnectFacts, 'address' | 'skill' | 'command'>
-
-/** A line break or another control mark: after one, the words of a path would stand as a line of the prompt's own. */
-const BREAKS = /[\p{Cc}\u2028\u2029]/u
-
-/** The server's words where each stays on its line: a server that says one with a break in it counts as none. */
-function onOneLine(facts: ServerSays | null): ServerSays | null {
-  if (facts === null) return null
-  const said = [facts.address, facts.skill.folder, facts.skill.address ?? '', facts.command.script]
-  return said.some((words) => BREAKS.test(words)) ? null : facts
-}
 
 /** Where a file of the skill is read: in the installation and from the server, or by its name alone. */
 function skillFile(file: string, facts: ServerSays | null): string {
@@ -55,11 +48,10 @@ function stopsAt(way: PromptWay, facts: ServerSays | null): string {
 
 /** The prompt of a row: three lines, with `facts` of the server that answers or null where none does. */
 export function extendPrompt(way: PromptWay, facts: ConnectFacts | null): string {
-  const server = onOneLine(facts)
-  const where = server === null ? 'on this computer' : `running on this computer at ${server.address}`
+  const where = facts === null ? 'on this computer' : `running on this computer at ${facts.address}`
   return [
     `In ${NAME.display}, a diagram app ${where}: ${way.ask}`,
-    `Read first: ${skillFile(way.page.file, server)}, the part “${way.page.heading}”.`,
-    stopsAt(way, server),
+    `Read first: ${skillFile(way.page.file, facts)}, the part “${way.page.heading}”.`,
+    stopsAt(way, facts),
   ].join('\n')
 }

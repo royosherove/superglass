@@ -217,6 +217,12 @@ describe('feedCommand', () => {
     const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
     expect(feedCommand(example, facts, '-rf')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live <id> --server http://127.0.0.1:4317`)
   })
+
+  it('lays the address of the server into the line as one word for a shell, whatever marks it holds', () => {
+    const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
+    const marked = { ...facts, address: 'http://127.0.0.1:4317; touch RAN' }
+    expect(feedCommand(example, marked, 'ticket-line')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live ticket-line --server 'http://127.0.0.1:4317; touch RAN'`)
+  })
 })
 
 describe('feedExample', () => {

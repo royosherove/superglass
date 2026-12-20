@@ -30,7 +30,7 @@ import {
 import type { AgentKind, ConnectFacts } from './connect'
 import { connectPrompt, idAsWord, liveWords, openHere } from './connectPrompt'
 import { idToCopy } from './fields'
-import { quoted } from './shellWord'
+import { LONGEST_PATH, quoted } from './shellWord'
 import { ADDRESS, connectFacts as facts, HOME, SCRIPT } from './testing/connectFacts'
 
 const KINDS = Object.keys(AGENT_KINDS) as AgentKind[]
@@ -73,7 +73,7 @@ describe('entryForms', () => {
   })
 
   it('quotes a folder with a space in it', () => {
-    expect(entryForms(mcpEntry(SCRIPT, { dir: '/my diagrams' })).claude).toContain('--dir "/my diagrams"')
+    expect(entryForms(mcpEntry(SCRIPT, { dir: '/my diagrams' })).claude).toContain("--dir '/my diagrams'")
   })
 
   it('gives the command of Claude Code for every folder where the scope is the user, and the command with no scope stays to the letter', () => {
@@ -699,5 +699,92 @@ describe('the agents that take the skill', () => {
     expect(skillAgentsFound('codex', ['kiro', 'claude'])).toEqual(['claude', 'kiro'])
     expect(skillAgentsFound('gemini', ['gemini', 'codex'])).toEqual(['codex'])
     expect(skillAgentsFound('claude', ['gemini', 'fake'])).toEqual([])
+  })
+})
+
+describe('the line of the command', () => {
+  const mark = (point: number): string => String.fromCodePoint(point)
+  const DOLLAR = mark(0x24)
+  const BACKTICK = mark(0x60)
+  const SINGLE = mark(0x27)
+  const BACKSLASH = mark(0x5c)
+  const PLACE = 'THE-CLI-BIN-JS-OF-THIS-INSTALLATION'
+
+  it('holds an ordinary path between double quotes, as JSON writes it: blanks, letters of any script and the marks that no shell reads', () => {
+    expect(commandLine(SCRIPT)).toBe(`node "${SCRIPT}"`)
+    const ordinary = [`/opt/my tools/superglass/cli/bin.js`, `/srv/caf${mark(0xe9)}/${mark(0x65e5)}${mark(0x672c)}/cli/bin.js`, `/opt/a_b-c.d:e~f@g+h=i,j/cli/bin.js`]
+    for (const script of ordinary) expect(commandLine(script)).toBe(`node "${script}"`)
+    expect(commandLine(String.raw`C:\Program Files\superglass\cli\bin.js`)).toBe(String.raw`node "C:\\Program Files\\superglass\\cli\\bin.js"`)
+  })
+
+  it('holds a path with any other mark in single quotes, where a shell of Unix takes each character as itself', () => {
+    expect(commandLine(`/opt/a${DOLLAR}(b)/cli/bin.js`)).toBe(`node '/opt/a${DOLLAR}(b)/cli/bin.js'`)
+    expect(commandLine(`/opt/a${BACKTICK}b${BACKTICK}/cli/bin.js`)).toBe(`node '/opt/a${BACKTICK}b${BACKTICK}/cli/bin.js'`)
+    expect(commandLine(`/opt/100%/cli/bin.js`)).toBe(`node '/opt/100%/cli/bin.js'`)
+    expect(commandLine(`/opt/a${DOLLAR}b${SINGLE}s/cli/bin.js`)).toBe(`node '/opt/a${DOLLAR}b'${BACKSLASH}${SINGLE}'s/cli/bin.js'`)
+  })
+
+  it('writes such a path as the one rule of a word for a shell writes it (shellWord.ts), where the path holds no backslash', () => {
+    for (const script of [`/opt/a${DOLLAR}(b)/cli/bin.js`, `/opt/it${SINGLE}s ${BACKTICK}x${BACKTICK}/cli/bin.js`]) expect(commandLine(script)).toBe(`node ${quoted(script, false, PLACE)}`)
+  })
+
+  it('names the place of the path where no word can say it: on Windows with a mark that is read between double quotes, and anywhere with a line break or a mark that no person sees', () => {
+    expect(commandLine(String.raw`C:\Users\a` + `${DOLLAR}(b)` + String.raw`\superglass\cli\bin.js`)).toBe(`node ${PLACE}`)
+    expect(commandLine(`/opt/a${mark(10)}b${DOLLAR}/cli/bin.js`)).toBe(`node ${PLACE}`)
+    expect(commandLine(`/opt/a${mark(0x202e)}b/cli/bin.js`)).toBe(`node ${PLACE}`)
+  })
+
+  it('stands in the command that Claude Code takes the tools by, with the same word for the path', () => {
+    for (const script of [SCRIPT, `/opt/a${DOLLAR}(b)/cli/bin.js`, `/opt/it${SINGLE}s/cli/bin.js`]) {
+      expect(entryForms(mcpEntry(script)).claude).toBe(`claude mcp add ${TECH.mcpKey.written} -- ${commandLine(script)} mcp`)
+    }
+  })
+})
+
+describe('the words that a server says of itself, read as clean text within a bound', () => {
+  const mark = (point: number): string => String.fromCodePoint(point)
+
+  /** The answer of the route with one of its words turned, by the place of the word. */
+  const TURNED: Record<string, (word: unknown) => Record<string, unknown>> = {
+    address: (word) => ({ address: word }),
+    workspace: (word) => ({ workspace: word }),
+    home: (word) => ({ home: word }),
+    'command.script': (word) => ({ command: { script: word, built: true } }),
+    'skill.folder': (word) => ({ skill: { folder: word, address: `${ADDRESS}/api/skill` } }),
+    'skill.address': (word) => ({ skill: { folder: facts().skill.folder, address: word } }),
+  }
+  const PLACES = Object.keys(TURNED)
+  const answered = (place: string, word: unknown): ConnectFacts | null => readConnectFacts(JSON.parse(JSON.stringify({ ...facts(), ...TURNED[place](word) })))
+
+  /**
+   * Marks that no person sees, by their numbers: controls, the breaks of a line and of a paragraph, marks of
+   * direction and of no width, tags, marks of private use, a number that stands for no mark, half of a pair.
+   */
+  const UNSEEN = [
+    0x00, 0x09, 0x0a, 0x0d, 0x1b, 0x7f, 0x85, 0xad, 0x600, 0x61c, 0x180e, 0x200b, 0x200e, 0x200f, 0x2028, 0x2029, 0x202e, 0x2060, 0x2066, 0x2069, 0xfeff, 0xfff9,
+    0xe0001, 0xe0041, 0xe000, 0xf8ff, 0xf0000, 0x10fffd, 0x378, 0xd800,
+  ]
+
+  it.each(PLACES)('%s: a value that is no text is no fact', (place) => {
+    for (const value of [7, true, null, ['a', 'b'], {}, { toString: 1 }]) expect(answered(place, value), JSON.stringify(value)).toBeNull()
+  })
+
+  it.each(PLACES)('%s: a text with a mark that no person sees is no fact', (place) => {
+    for (const point of UNSEEN) expect(answered(place, `/opt/a${mark(point)}b`), `U+${point.toString(16)}`).toBeNull()
+  })
+
+  it.each(PLACES)('%s: a text longer than the longest path that a system takes is no fact, and one of that length is read', (place) => {
+    expect(answered(place, 'a'.repeat(LONGEST_PATH + 1))).toBeNull()
+    expect(answered(place, 'a'.repeat(LONGEST_PATH))).not.toBeNull()
+  })
+
+  it.each(PLACES)('%s: blanks, letters of any script, the two joiners and an emoji of several parts are read', (place) => {
+    const persian = [0x645, 0x6cc, 0x200c, 0x62e].map(mark).join('')
+    const emoji = [0x1f469, 0x200d, 0x1f4bb, 0xfe0f].map(mark).join('')
+    expect(answered(place, `/opt/my tools/caf${mark(0xe9)}/${persian}/${emoji}`)).not.toBeNull()
+  })
+
+  it('reads a server that hands no page of the skill out: the address of the skill may be left out', () => {
+    expect(readConnectFacts(JSON.parse(JSON.stringify({ ...facts(), skill: { folder: facts().skill.folder } })))).not.toBeNull()
   })
 })

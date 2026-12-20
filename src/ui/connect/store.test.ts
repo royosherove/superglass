@@ -146,6 +146,22 @@ describe('where a server may be asked for', () => {
     stop()
   })
 
+  it('a status that leaves is counted once, however often its ending is called: the other status keeps the beat', async () => {
+    const connect = connectOn({ may: true, there: true, facts: FACTS })
+    const first = connect.watch()
+    const second = connect.watch()
+    await vi.advanceTimersByTimeAsync(0)
+    first()
+    first()
+    const asked = connect.readFacts.mock.calls.length
+    await tick()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(asked + 2)
+    second()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(asked + 2)
+  })
+
   it('a server that stops answering turns the state to "cannot" within one beat', async () => {
     const page: Page = { may: true, there: true, facts: FACTS }
     const connect = connectOn(page)
@@ -266,5 +282,53 @@ describe('opening the dialog', () => {
     expect(connect.store.getState().checking).toBe(true)
     await looking
     expect(connect.store.getState().checking).toBe(false)
+  })
+})
+
+describe('the asking at a beat belongs to the status on the bar', () => {
+  it('a look that no status asked for asks the route once, however long the page stays', async () => {
+    const connect = connectOn({ may: true, there: true, facts: FACTS })
+    await connect.look(false)
+    expect(connect.store.getState().facts).toEqual(FACTS)
+    await tick()
+    await tick()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends with the status: a look after the status is gone begins no beat', async () => {
+    const connect = connectOn({ may: true, there: true, facts: FACTS })
+    const stop = connect.watch()
+    await vi.advanceTimersByTimeAsync(0)
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(2)
+    stop()
+    await connect.look(false)
+    expect(connect.readFacts).toHaveBeenCalledTimes(3)
+    await tick()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(3)
+  })
+
+  it('an answer that comes after the status is gone begins no beat', async () => {
+    const connect = connectOn({ may: true, there: true, facts: FACTS })
+    connect.watch()()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(connect.store.getState().facts).toEqual(FACTS)
+    await tick()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes on while one status of two stays, and ends with the last', async () => {
+    const connect = connectOn({ may: true, there: true, facts: FACTS })
+    const [first, second] = [connect.watch(), connect.watch()]
+    await vi.advanceTimersByTimeAsync(0)
+    first()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(2)
+    second()
+    await tick()
+    expect(connect.readFacts).toHaveBeenCalledTimes(2)
   })
 })

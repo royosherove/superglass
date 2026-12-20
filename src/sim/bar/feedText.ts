@@ -1,4 +1,4 @@
-import { commandLine, whoSpoke } from '../../api/connect'
+import { addressWord, commandLine, whoSpoke } from '../../api/connect'
 import type { ConnectFacts } from '../../api/connect'
 import { idAsWord } from '../../api/connectPrompt'
 import { LIVE_STOPPED } from '../../api/liveMessage'
@@ -149,8 +149,9 @@ function shellQuoted(text: string): string {
 
 /**
  * The example as a command for a terminal: the event piped into this installation's own command, for the
- * diagram this tab has open, to the server behind this page.
+ * diagram this tab has open, to the server behind this page. The address stands in the line as one word for
+ * a shell, by the rule of every other line that a person copies.
  */
 export function feedCommand(example: FeedExample, facts: Pick<ConnectFacts, 'address' | 'command'>, id: string): string {
-  return `echo ${shellQuoted(example.json)} | ${commandLine(facts.command.script)} live ${idAsWord(id, facts.command.script)} --server ${facts.address}`
+  return `echo ${shellQuoted(example.json)} | ${commandLine(facts.command.script)} live ${idAsWord(id, facts.command.script)} --server ${addressWord(facts)}`
 }

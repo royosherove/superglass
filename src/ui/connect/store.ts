@@ -47,6 +47,8 @@ const seen = (): boolean => document.visibilityState === 'visible'
 export function createConnect(deps: ConnectDeps) {
   const store = create<ConnectState>()(() => ({ facts: null, known: false, at: 0, checking: false, part: 'agent' }))
   let asking: ReturnType<typeof setInterval> | null = null
+  /** How many statuses on the bar follow the server now (`watch`): the asking at a beat is theirs. */
+  let watching = 0
   let looking: Promise<void> | null = null
   let reading = false
 
@@ -56,16 +58,17 @@ export function createConnect(deps: ConnectDeps) {
   }
 
   /**
-   * The first answer of a server begins the asking, and a failure does not end it: a server that was stopped
-   * and is started again is found at the next beat, with no press, in a tab that stays in view. A page that
-   * never had a server asks at no beat.
+   * The first answer of a server begins the asking while a status is on the bar, and a failure does not end
+   * it: a server that was stopped and is started again is found at the next beat, with no press, in a tab
+   * that stays in view. A page that never had a server asks at no beat, and neither does the one look of a
+   * dialog or a panel where no status is: nothing asks on after it is closed.
    */
   const take = (facts: ConnectFacts | null): void => {
     const before = store.getState().facts
     // An answer that says what the last one said is the last one: nothing that reads it is drawn again.
     const same = before !== null && facts !== null && JSON.stringify(before) === JSON.stringify(facts)
     store.setState({ facts: same ? before : facts, known: true, at: Date.now() })
-    if (facts !== null) asking ??= setInterval(askAgain, ASK_EVERY_MS)
+    if (facts !== null && watching > 0) asking ??= setInterval(askAgain, ASK_EVERY_MS)
   }
 
   const askAgain = (): void => {
@@ -104,19 +107,25 @@ export function createConnect(deps: ConnectDeps) {
 
   /**
    * Begun by the status on the bar: one look now; and, while no server answers, one at once each time the
-   * window is seen again or the page's own line to its server is back.
+   * window is seen again or the page's own line to its server is back. The asking at a beat ends with the
+   * last status that leaves; a status that leaves is counted once, however often its ending is called.
    */
   const watch = (): (() => void) => {
+    watching += 1
     void look(false, false, false)
     const seenAgain = (): void => {
       if (seen()) lookIfNoneAnswers()
     }
     document.addEventListener('visibilitychange', seenAgain)
     const deaf = deps.onServerBack(lookIfNoneAnswers)
+    let left = false
     return () => {
+      if (left) return
+      left = true
       document.removeEventListener('visibilitychange', seenAgain)
       deaf()
-      rest()
+      watching -= 1
+      if (watching === 0) rest()
     }
   }
 

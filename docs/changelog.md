@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The command lines that Connect your own agent and Extend Superglass give you to copy work in a terminal
+  when a folder or the address in them has a dollar sign, a backtick, a quote or a semicolon. On Windows a
+  folder such as Program Files (x86), or one with an apostrophe or an accented letter, keeps its line. Where
+  a folder has a mark that Windows still reads between quotes, such as a percent sign, the line shows a
+  placeholder in capital letters and a sentence under it says what to type there.
 - When the web address of a linked diagram sends on to another address (the address behind the Raw button
   of GitHub does), the question now shows the host of that address on a line of its own, with its end in
   view, and offers "Link this shape to that address". One press changes the link of the shape, Superglass
