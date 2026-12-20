@@ -1,4 +1,5 @@
 import type { AddLayerOp, AddShapeOp, ConnectOp } from '../api/ops'
+import { labelSigns } from '../import/labelSigns'
 import { oneLine, withLineBreaks } from '../model/line'
 import type { LinkRole } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
@@ -42,12 +43,12 @@ export interface LinesLeft {
 }
 
 /**
- * A word of a file as the drawing shows it: on one line, with no mark that a terminal obeys and none that turns
- * a line, and cut: a name where it is longer than a path may be, a fact so that it is no longer than a fact may
+ * A word of a file as the drawing shows it: on one line, with no mark that a terminal obeys, none that turns a
+ * line and no letter of no width (as a label of every file of another format), and cut: a name where it is longer than a path may be, a fact so that it is no longer than a fact may
  * be with the mark of its cut.
  */
 export function wordDrawn(raw: string, as: 'name' | 'fact'): string {
-  const line = oneLine(raw)
+  const line = oneLine(labelSigns(raw))
   return as === 'name' ? cutMarked(line, FACTORY_FOLDER_LIMITS.path) : cutMarked(line, FACTORY_LIMITS.factValue, FACTORY_LIMITS.factValue - 1)
 }
 

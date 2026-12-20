@@ -4,6 +4,7 @@ import { clamp, footprintBounds, footprintUnion, rectCenter } from '../../model/
 import { group } from '../../model/group'
 import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeItem, EdgeStyle, Layer, NodeItem, ShapeKind, Vec2 } from '../../model/types'
+import { labelSigns } from '../labelSigns'
 import { leaveOut, leftOutOf } from '../leftOut'
 import type { Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
@@ -72,7 +73,7 @@ function nameOf(fileName: string): string | undefined {
 function labelsWithin(tally: Tally): (label: string) => string {
   let room: number = IMPORT_LIMITS.labelCharactersInAll
   return (label) => {
-    const clean = cleanText(label, 'label')
+    const clean = cleanText(labelSigns(label), 'label')
     const kept = cutTo(clean, Math.min(IMPORT_LIMITS.labelCharacters, room))
     if (kept.length < clean.length) leaveOut(tally, 'notRead')
     room -= kept.length
@@ -85,7 +86,7 @@ function layersOf(given: Placed['layers'], tally: Tally): Layer[] {
   const named = given?.length ? given : [{ name: '' }]
   leaveOut(tally, 'merged', named.length - IMPORT_LIMITS.layers)
   return named.slice(0, IMPORT_LIMITS.layers).map(({ name, hidden, locked }, at) => {
-    const clean = cleanText(name, 'name').trim()
+    const clean = cleanText(labelSigns(name), 'name').trim()
     const kept = cutTo(clean, IMPORT_LIMITS.name).trim()
     if (kept.length < clean.length) leaveOut(tally, 'notRead')
     return { ...createLayer(kept || `Layer ${at + 1}`, at, `l${at + 1}`), visible: !hidden, locked: Boolean(locked) }

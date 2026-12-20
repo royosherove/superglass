@@ -1,4 +1,5 @@
-import { cleanText, withLineBreaks } from '../model/line'
+import { labelSigns } from '../import/labelSigns'
+import { cleanText } from '../model/line'
 import { DRAWIO_LIMITS } from './limits'
 
 /** What a reference in an HTML label is read as: the five of XML and the blank that does not break. */
@@ -166,17 +167,17 @@ export function wordsOfHtml(html: string, starts?: CellStart[]): string {
 }
 
 /**
- * A label as a diagram keeps it: the words of an HTML label or the value as it is, cleaned as every text of a
- * diagram is. `table`: what the one pass over an HTML label says of its table rows is kept in it.
+ * A label as a diagram keeps it: the words of an HTML label or the value as it is, with the signs that draw
+ * nothing read as a label of a file of another format keeps them, cleaned as every text of a diagram is. `table`: what the one pass over an HTML label says of its table rows is kept in it.
  */
 export function labelOf(value: string, html: boolean, table?: TableRead): string {
   const words = html ? wordsOfHtml(value, table?.starts) : value
   if (table) table.words = words
-  return cleanText(words, 'label')
+  return cleanText(labelSigns(words), 'label')
 }
 
 /** Words of a label on one line, cleaned as a label is: every end of a line in them is a blank, a separator of lines too. */
-const onOneLine = (words: string): string => cleanText(withLineBreaks(words), 'line').trim()
+const onOneLine = (words: string): string => cleanText(labelSigns(words), 'line').trim()
 
 /**
  * The words of the cells of the table rows of a label, a list for each row: each cell from where it begins up to

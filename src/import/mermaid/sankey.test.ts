@@ -118,6 +118,68 @@ describe('a Mermaid file that is a Sankey', () => {
   })
 })
 
+describe('a Mermaid Sankey file with signs that draw nothing', () => {
+  const sign = (code: number): string => String.fromCodePoint(code)
+  const SEPARATORS = [['U+2028', sign(0x2028)], ['U+2029', sign(0x2029)]] as const
+  const [NO_WIDTH, LEFT_TO_RIGHT, OVERRIDE, SOFT_HYPHEN] = [sign(0x200b), sign(0x200e), sign(0x202e), sign(0x00ad)]
+
+  it.each(SEPARATORS)('a comment that holds %s stays a comment: it draws nothing and is not counted', async (_, separator) => {
+    const out = await opened(sankey(['Quay,Shed,5', `%% a note${separator}Yard,Gate,500`]))
+    expect(held(out.doc)).toEqual({ bars: ['Quay', 'Shed'], bands: [['Quay', 'Shed', 5]], unit: undefined })
+    expect(out.leftOut).toEqual([])
+  })
+
+  it.each(SEPARATORS)('%s inside a name is a blank and ends no row', async (_, separator) => {
+    const out = await opened(sankey([`North${separator}quay,Shed,500`, `"Old${separator}yard",Shed,2`]))
+    expect(held(out.doc).bands).toEqual([
+      ['North quay', 'Shed', 500],
+      ['Old yard', 'Shed', 2],
+    ])
+    expect(out.leftOut).toEqual([])
+  })
+
+  it.each(SEPARATORS)('two rows on one line of the file, parted by %s, are not two rows', async (_, separator) => {
+    const { bars, bands } = held((await opened(sankey(['Quay,Shed,5', `Yard,Gate,7 t${separator}Mill,Silo,9`]))).doc)
+    expect(bars.filter((bar) => bar === 'Mill' || bar === 'Silo')).toEqual([])
+    expect(bands.map(([, , amount]) => amount)).not.toContain(9)
+  })
+
+  it.each([
+    ['a space of no width between two digits', `5${NO_WIDTH}0`],
+    ['an override between two digits', `1${OVERRIDE}05`],
+    ['a soft hyphen between two digits', `1${SOFT_HYPHEN}5`],
+    ['a mark of direction before it', `${LEFT_TO_RIGHT}50`],
+    ['a space of no width after it', `50${NO_WIDTH}`],
+  ])('an amount with %s is no number: its row is counted as not read', async (_, amount) => {
+    const out = await opened(sankey(['Quay,Shed,5', `Yard,Gate,${amount}`]))
+    expect(held(out.doc)).toEqual({ bars: ['Quay', 'Shed'], bands: [['Quay', 'Shed', 5]], unit: undefined })
+    expect(out.leftOut).toEqual([{ kind: 'rows', count: 1 }])
+  })
+
+  it('a first row whose amount holds such a sign is read as no other number', async () => {
+    const { bands } = held((await opened(sankey([`Quay,Shed,5${NO_WIDTH}0`, 'Yard,Gate,7', 'Mill,Silo,2']))).doc)
+    expect(bands).toEqual([
+      ['Yard', 'Gate', 7],
+      ['Mill', 'Silo', 2],
+    ])
+  })
+
+  it('two names that read the same are one bar with both amounts; a row that then runs from a bar to itself, names no bar or holds too much is counted', async () => {
+    const most = 900_000_000_000_000
+    const rows = ['Quay,Shed,5', `Qu${NO_WIDTH}ay,Shed,7`, `Shed,Sh${LEFT_TO_RIGHT}ed,3`, `${NO_WIDTH},Gate,4`, `Yard,Gate,${most}`, `Ya${SOFT_HYPHEN}rd,Gate,${most}`]
+    const out = await opened(sankey(rows))
+    expect(held(out.doc)).toEqual({
+      bars: ['Quay', 'Shed', 'Yard', 'Gate'],
+      bands: [
+        ['Quay', 'Shed', 12],
+        ['Yard', 'Gate', most],
+      ],
+      unit: undefined,
+    })
+    expect(out.leftOut).toEqual([{ kind: 'rows', count: 3 }])
+  })
+})
+
 describe('a Mermaid Sankey file that is not opened', () => {
   const pair = 'Orchard,Press,1'
 

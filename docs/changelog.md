@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A label and the name of a shape, a layer or a page that come in with a Mermaid, PlantUML, DOT, D2,
+  draw.io, Gliffy, Excalidraw or Markdown file, or with a factory folder, no longer keep a soft hyphen
+  or a mark that changes the direction of the text. A space of no width stays only between two letters
+  of Thai, Lao, Khmer or Myanmar, where a line may break. Words in Arabic, Persian and Indic scripts
+  keep the joiner inside a word, and at its end where a space, a digit or punctuation follows; a joiner
+  anywhere else is taken out. Emoji that are joined into one picture stay one picture. In a Mermaid
+  Sankey two names that read the same are one bar, and their amounts are added.
 - In a sticky note's editor, Undo still brings back each step's words after you have swapped large
   pictures many times in one sitting, but a step far back shows "This picture is missing." where its
   picture was. The pictures the note opened with and the most recent ones always come back.

@@ -74,12 +74,12 @@ describe('a draw.io file in a form that is not read as it is written', () => {
     ])
   })
 
-  it('keeps of a label and of the name of a file what a diagram keeps: no control character, and in the name no mark that turns the direction of a text', async () => {
+  it('keeps of a label and of the name of a file what a diagram keeps: no control character and no mark that turns the direction of a text', async () => {
     const named = `Al${mark(0x202e)}pha${mark(0x7)}${mark(0x1b)}[31m`
     const label = `Al${mark(0x202e)}pha${mark(0x7)}Be${mark(0)}&#0;ta${mark(0x9)}end`
     const { doc, labels } = await opened(bytesOf(drawn(cell(`id="a" value="${label}" vertex="1" parent="1"`, geometry(0, 0)))), `${named}${mark(0)}.drawio`)
     expect(doc.name).toBe('Alpha[31m')
-    expect(labels).toEqual([`Al${mark(0x202e)}phaBeta${mark(0x9)}end`])
+    expect(labels).toEqual([`AlphaBeta${mark(0x9)}end`])
   })
 
   it('names a diagram of a file whose name shows nothing as a new diagram is named', async () => {

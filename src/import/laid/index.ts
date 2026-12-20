@@ -6,6 +6,7 @@ import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { footprintBounds } from '../../model/geometry'
 import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeItem, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
+import { labelSigns } from '../labelSigns'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
 import type { Drawn, End, Side, Sign } from './drawn'
@@ -163,7 +164,7 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
   let room: number = IMPORT_LIMITS.labelCharactersInAll
   let cut = 0
   const labelOf = (text: string): string => {
-    const clean = cleanText(text, 'label')
+    const clean = cleanText(labelSigns(text), 'label')
     const kept = cutTo(clean, Math.min(IMPORT_LIMITS.labelCharacters, room))
     if (kept.length < clean.length) cut += 1
     room -= kept.length

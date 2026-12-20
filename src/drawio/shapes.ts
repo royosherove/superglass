@@ -1,3 +1,4 @@
+import { labelSigns } from '../import/labelSigns'
 import { conceptById, KINDS } from '../model/defaults'
 import { cutTo, oneLine } from '../model/line'
 import type { ShapeKind, Vec2 } from '../model/types'
@@ -70,7 +71,7 @@ const GROUND: Stand = { x: 0, z: 0, deep: 0, layer: 0, leftOut: false }
  * many characters as a name may have. `part`: what of the line is the name. `cut`: there were more characters.
  */
 export function nameOf(words: string, part = (line: string): string => line): { name: string; cut: boolean } {
-  const line = part(oneLine(words))
+  const line = part(oneLine(labelSigns(words)))
   const name = cutTo(line, DRAWIO_LIMITS.name)
   return { name: name.trim(), cut: name.length < line.length }
 }

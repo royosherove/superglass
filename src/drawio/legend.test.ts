@@ -318,17 +318,17 @@ describe('a legend table of a draw.io page that is a threat model', () => {
     expect(await Promise.all(INSIDE.map(([legend]) => lettersOf(drawn(legend, store))))).toEqual(INSIDE.map(([, letters]) => letters))
   })
 
-  it('keeps in the name, a chip and a text of a legend what a label keeps, in both builds: a mark that turns the direction of a text and an isolate stay, as in a plain label', async () => {
+  it('keeps in the name, a chip and a text of a legend what a label keeps, in both builds: no mark that turns the direction of a text and no isolate, as in a plain label', async () => {
     const [override, isolate] = [0x202e, 0x2066].map(markOf)
     const name = `Vault${isolate}keys`
     const id = `K${override}1`
     const words = `Quartz${override}lo${isolate}ck`
-    expect([name, id, words].map((text) => cleanText(text, 'label'))).toEqual([name, id, words])
+    const [nameKept, idKept, wordsKept] = ['Vaultkeys', 'K1', 'Quartzlock']
     const ofATable = await opened(drawn(table(tableOf(name, tr(id, words))), sized('b', words, CIRCLE, 0, 0, 80, 80), store))
-    expect(ofATable.labels).toEqual([name, words, 'Orders', 'ID', 'Description', id, words])
+    expect(ofATable.labels).toEqual([nameKept, wordsKept, 'Orders', 'ID', 'Description', idKept, wordsKept])
     expect(kindsOf(ofATable.nodes)).toEqual(['threat-legend', 'threat-process', 'threat-data-store', 'text', 'text', 'text', 'text'])
     const stackedRows = await opened(drawn(stacked('a', name, YELLOW, 70, 520, [[id, words]]), store))
-    expect(stackedRows.labels).toEqual([name, 'Description', 'ID', words, id, 'Orders'])
+    expect(stackedRows.labels).toEqual([nameKept, 'Description', 'ID', wordsKept, idKept, 'Orders'])
   })
 
   it('cuts no row of a table on a page with no sure sign: of 999 texts of 240 cells the cleaner of a label walks the letters of each label once, by a count', { timeout: 60_000 }, async () => {
