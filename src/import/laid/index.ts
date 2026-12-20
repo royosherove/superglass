@@ -5,15 +5,15 @@ import type { ConceptSpec } from '../../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { footprintBounds } from '../../model/geometry'
 import { cleanText, cutTo } from '../../model/line'
-import type { ArchDocument, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
+import type { ArchDocument, EdgeItem, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
-import type { Drawn, End, Sign } from './drawn'
+import type { Drawn, End, Side, Sign } from './drawn'
 import { LAID_LIMITS } from './limits'
 import { seated } from './seat'
 import { laidSize } from './sizes'
 
-export type { Drawn, End, Sign }
+export type { Drawn, End, Side, Sign }
 
 /** What of the look of a line a drawing may say: nothing else of a style is carried. */
 const LINE_LOOKS = ['arrowStart', 'arrowEnd', 'dash', 'width'] as const satisfies ReadonlyArray<keyof EdgeStyle>
@@ -23,6 +23,24 @@ const SIGN_OUTLINES: Readonly<Record<Sign, number>> = { dot: 0, ringedDot: 7 }
 
 /** The outline of a sign, asked by a key of the table's own: a sign that is neither of the two is the plain dot. */
 const outlineOf = (sign: Sign): number => (Object.hasOwn(SIGN_OUTLINES, sign) ? SIGN_OUTLINES[sign] : SIGN_OUTLINES.dot)
+
+/** The way that each side of a shape faces on the ground: east is along x and south along z. */
+const SIDE_FACES: Readonly<Record<Side, { x: number; z: number }>> = { n: { x: 0, z: -1 }, s: { x: 0, z: 1 }, e: { x: 1, z: 0 }, w: { x: -1, z: 0 } }
+
+/** The side that an end names, asked by a key of the table's own: a value that is none of the four is no side. */
+const sideOf = (side: unknown): Side | undefined => (typeof side === 'string' && Object.hasOwn(SIDE_FACES, side) ? (side as Side) : undefined)
+
+/** Leaves the side of an end to the app where it names one and the middle of the other end does not lie that way further than across; true where it did. */
+function leftToTheApp(doc: ArchDocument, end: EdgeItem['source'], other: EdgeItem['source']): boolean {
+  const side = sideOf(end.side)
+  if (!side) return false
+  const [own, far] = [footprintBounds(doc.nodes[end.nodeId]), footprintBounds(doc.nodes[other.nodeId])]
+  const [x, z] = [(far.minX + far.maxX - own.minX - own.maxX) / 2, (far.minZ + far.maxZ - own.minZ - own.maxZ) / 2]
+  const faces = SIDE_FACES[side]
+  if (x * faces.x + z * faces.z > Math.abs(x * faces.z - z * faces.x)) return false
+  end.side = 'auto'
+  return true
+}
 
 /** The name of a diagram of a file: the file's own name without its folders and its ending, on one line, cleaned as a name of the model is, as long as a name may be. Nothing: the app's name for a new diagram. */
 function nameOf(fileName: string): string | undefined {
@@ -130,7 +148,9 @@ function longerSide(doc: ArchDocument): number {
  * longer side is kept, and a drawing that fits neither way is refused as too wide. A label longer than a diagram
  * keeps is cut.
  *
- * `leftOut`: what the app does not take of the drawing: the labels that were cut. A connector may end on a zone.
+ * `leftOut`: what the app does not take of the drawing: the labels that were cut (`notRead`), and the connectors that named a side
+ * which the laid drawing does not agree with (`layoutHints`): such an end is left to the app, so that no side sends a connector
+ * round its own shape. A connector may end on a zone.
  */
 export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; leftOut: LeftOut[] } | { refused: Refused } {
   const refused = refusal(drawn)
@@ -163,10 +183,10 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
     doc.nodes[id] = createNode({ id, layerId: layer.id, kind: 'zone', label: labelOf(label), ...seats.zones[nth].at, size: seats.zones[nth].size, concept })
   })
   const idOf = (end: End): string => ('shape' in end ? `n${end.shape + 1}` : `z${end.zone + 1}`)
-  drawn.connectors.forEach(({ from, to, label = '', style = {} }, nth) => {
+  drawn.connectors.forEach(({ from, to, label = '', style = {}, fromSide, toSide }, nth) => {
     const id = `e${nth + 1}`
     const looks = Object.fromEntries(LINE_LOOKS.filter((look) => style[look] !== undefined).map((look) => [look, style[look]]))
-    doc.edges[id] = createEdge({ id, source: idOf(from), target: idOf(to), label: labelOf(label), style: looks })
+    doc.edges[id] = createEdge({ id, source: idOf(from), target: idOf(to), label: labelOf(label), style: looks, sourceSide: sideOf(fromSide), targetSide: sideOf(toSide) })
   })
 
   const seatedAt = standingOf(doc)
@@ -187,5 +207,6 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
     if (error instanceof ZonesTooDeep) return { refused: { kind: 'tooDeep' } }
     throw error
   }
-  return { doc, leftOut: cut > 0 ? [{ kind: 'notRead', count: cut }] : [] }
+  const lostASide = Object.values(doc.edges).filter(({ source, target }) => [leftToTheApp(doc, source, target), leftToTheApp(doc, target, source)].includes(true)).length
+  return { doc, leftOut: [...(cut > 0 ? [{ kind: 'notRead', count: cut }] : []), ...(lostASide > 0 ? [{ kind: 'layoutHints', count: lostASide }] : [])] }
 }

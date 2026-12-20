@@ -1,7 +1,10 @@
-import type { EdgeStyle, ShapeKind } from '../../model/types'
+import type { AnchorSide, EdgeStyle, ShapeKind } from '../../model/types'
 
 /** How a small sign is drawn: a plain dot, or a dot with a ring round it. */
 export type Sign = 'dot' | 'ringedDot'
+
+/** A side of a shape on the ground, as the model names it: north, south, east or west. */
+export type Side = Extract<AnchorSide, 'n' | 's' | 'e' | 'w'>
 
 /** An end of a connector: a shape or a zone, by its place in the list. */
 export type End = { shape: number } | { zone: number }
@@ -21,6 +24,7 @@ export interface Drawn {
   shapes: ReadonlyArray<{ kind: ShapeKind; label: string; zone?: number; concept?: string; sign?: Sign }>
   /** `zone`: the zone around this one, always an EARLIER one of the list. `concept`: the zone of a pack that this one is, by its id. */
   zones: ReadonlyArray<{ label: string; zone?: number; concept?: string }>
-  connectors: ReadonlyArray<{ from: End; to: End; label?: string; style?: Partial<Pick<EdgeStyle, 'arrowStart' | 'arrowEnd' | 'dash' | 'width'>> }>
+  /** `fromSide`, `toSide`: the side of its shape or zone that an end asks to meet. It is kept where the other end lies that way once the drawing is laid, and left to the app elsewhere. */
+  connectors: ReadonlyArray<{ from: End; to: End; label?: string; style?: Partial<Pick<EdgeStyle, 'arrowStart' | 'arrowEnd' | 'dash' | 'width'>>; fromSide?: Side; toSide?: Side }>
   direction: 'right' | 'down'
 }

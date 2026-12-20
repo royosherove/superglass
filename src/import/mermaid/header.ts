@@ -1,10 +1,10 @@
-import { CLASS_WORDS, ENTITY_WORDS, KIND_OF_WORD, SANKEY_WORDS, STATE_WORDS } from './kinds'
+import { ARCHITECTURE_WORDS, CLASS_WORDS, ENTITY_WORDS, KIND_OF_WORD, SANKEY_WORDS, STATE_WORDS } from './kinds'
 import { endsLine, isBlank, lineEndFrom, pastBlanks, pastSpace } from './signs'
 
-/** What the first statement of a Mermaid text says that it is: a flowchart, a state diagram, an entity relationship diagram or a class diagram, with where its statements begin, a Sankey, or another kind by its key. */
+/** What the first statement of a Mermaid text says that it is: a flowchart, a state diagram, an entity relationship diagram, a class diagram or an architecture diagram, with where its statements begin, a Sankey, or another kind by its key. */
 export type Header =
   | { kind: 'flowchart'; direction: Direction | ''; body: number }
-  | { kind: 'state' | 'entity' | 'class'; body: number }
+  | { kind: 'state' | 'entity' | 'class' | 'architecture'; body: number }
   | { kind: 'sankey' }
   | { kind: 'other'; key: string; sure: boolean }
 
@@ -67,6 +67,7 @@ export function headerOf(text: string, whole: boolean): Header | null {
   if (STATE_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'state', body: at } : null
   if (ENTITY_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'entity', body: at } : null
   if (CLASS_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'class', body: at } : null
+  if (ARCHITECTURE_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'architecture', body: at } : null
   if (SANKEY_WORDS.includes(word)) return endsWord(text[at]) ? { kind: 'sankey' } : null
   if (!FLOWCHARTS.has(word)) return null
   at = pastBlanks(text, at)
@@ -78,7 +79,7 @@ export function headerOf(text: string, whole: boolean): Header | null {
   return { kind: 'flowchart', direction, body: Math.min(text.length, at + 1) }
 }
 
-/** Whether the first bytes of a file, as text, are a Mermaid file for sure. A Sankey never is: plain text may begin with its word. */
+/** Whether the first bytes of a file, as text, are a Mermaid file for sure. A Sankey and an architecture diagram never are: plain text may begin with their words. */
 export function tellsMermaid(text: string, whole: boolean): boolean {
   const header = headerOf(text, whole)
   return header !== null && (header.kind === 'flowchart' || header.kind === 'state' || header.kind === 'entity' || header.kind === 'class' || (header.kind === 'other' && header.sure))

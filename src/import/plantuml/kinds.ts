@@ -35,13 +35,13 @@ export const GROUP_WORDS: ReadonlySet<string> = new Set([
 ])
 
 /** The keys of the refusals that are this reader's own. Each has its sentence in the reader's words. */
-export type OwnKey = 'sequence' | 'activity' | 'state' | 'mindmap' | 'gantt' | 'otherKind' | 'macros' | 'lines'
+export type OwnKey = 'sequence' | 'activity' | 'mindmap' | 'gantt' | 'otherKind' | 'macros' | 'lines'
 
 /** A refusal of this reader's own, by its key. */
 export const own = (key: OwnKey): Refused => ({ kind: 'own', key })
 
 /** A kind of diagram that is not opened, as the key of its refusal. */
-type OtherKind = Extract<OwnKey, 'sequence' | 'state'>
+type OtherKind = Extract<OwnKey, 'sequence'>
 
 /** The first word of a line that only a diagram of another kind holds. Which words these are is a guess: no page of the format says how its own tool tells the kind. */
 export const KIND_WORDS: ReadonlyMap<string, OtherKind> = new Map<string, OtherKind>([
@@ -51,7 +51,6 @@ export const KIND_WORDS: ReadonlyMap<string, OtherKind> = new Map<string, OtherK
   ['autonumber', 'sequence'],
   ['alt', 'sequence'],
   ['loop', 'sequence'],
-  ['state', 'state'],
 ])
 
 /** The key of the refusal of a block that begins with another word than `@startuml`, by that word. */

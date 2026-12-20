@@ -87,7 +87,9 @@ describe('the reader of a PlantUML file', () => {
       { kind: 'members', count: 1 },
       { kind: 'notes', count: 1 },
     ])
-    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes'])
+    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes', 'descriptions'])
+    expect(importer.leftOut?.descriptions.one).toBe('the description of 1 state, cut short')
+    expect(importer.leftOut?.descriptions.several('3')).toBe('the descriptions of 3 states, cut short')
     expect(importer.leftOut?.members.one).toBe('the fields and methods of 1 class, cut short')
     expect(importer.leftOut?.members.several('12')).toBe('the fields and methods of 12 classes, cut short')
     expect(importer.leftOut?.preprocessor.one).toBe('1 line of the preprocessor, not run')
@@ -133,7 +135,6 @@ describe('the reader of a PlantUML file', () => {
     const files: Record<string, Uint8Array> = {
       sequence: diagramOf('participant Bob'),
       activity: diagramOf('start'),
-      state: diagramOf('[*] --> Idle'),
       mindmap: fileOf('@startmindmap', '* root'),
       gantt: fileOf('@startgantt'),
       otherKind: fileOf('@startjson', '{}'),
@@ -145,7 +146,6 @@ describe('the reader of a PlantUML file', () => {
     expect(importer.refusals).toMatchObject({
       sequence: { why: `is a PlantUML sequence diagram, which ${NAME.display} does not open` },
       activity: { why: `is a PlantUML activity diagram, which ${NAME.display} does not open yet` },
-      state: { why: `is a PlantUML state diagram, which ${NAME.display} does not open yet` },
       mindmap: { why: `is a PlantUML mind map, which ${NAME.display} does not open yet` },
       gantt: { why: `is a PlantUML Gantt chart, which ${NAME.display} does not open` },
       otherKind: { why: `is a PlantUML diagram of a kind that ${NAME.display} does not open` },
@@ -165,6 +165,17 @@ describe('the reader of a PlantUML file', () => {
     const over: ImportProgress[] = []
     await importer.read(diagramOf(...Array.from({ length: 3_000 }, (_, at) => `component c${at}`)), 'plan.puml', { progress: (at) => void over.push(at) })
     expect(Math.max(...over.map((at) => at.shapes))).toBe(1_000)
+  })
+
+  it('tells a listener how far a state diagram is on the way, never backwards, wherever the line that tells it stands', async () => {
+    const lines = Array.from({ length: 3_000 }, (_, at) => `s${at % 900} : step ${at}`)
+    for (const bytes of [diagramOf('state s0', ...lines), diagramOf(...lines, 'state s0')]) {
+      const told: ImportProgress[] = []
+      await importer.read(bytes, 'plan.puml', { progress: (at) => void told.push(at) })
+      expect(told.length).toBeGreaterThan(3)
+      expect(told.at(-1)).toEqual({ read: bytes.byteLength, of: bytes.byteLength, shapes: 900, connectors: 0 })
+      expect(told.map((at) => at.read)).toEqual([...told.map((at) => at.read)].sort((a, b) => a - b))
+    }
   })
 
   it('reads on where a listener throws', async () => {

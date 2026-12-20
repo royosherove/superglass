@@ -9,8 +9,9 @@ import { GROUP_WORDS, INCLUDES, KIND_WITH_BODY, KIND_WORDS, own, RUNS_TO, SHAPE_
 import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
-import { afterBlanks, afterColour, arrowAt, termAt, wordAt, type Form, type Term } from './link'
+import { afterBlanks, afterColour, arrowAt, termAt, wordAt, type Form, type Star, type Term } from './link'
 import { callAt, macroCalled } from './macroCall'
+import { STATE_WORD, stateSaid } from './stateLine'
 
 type Connector = Drawn['connectors'][number]
 type Shape = Drawn['shapes'][number]
@@ -23,6 +24,8 @@ interface Members {
   lines: string[]
   /** Whether the shape is counted as cut short: a shape counts once. */
   cut: boolean
+  /** The kind that the shape is counted as where it is cut short: the lines of a class, or the description of a state. */
+  of: 'members' | 'descriptions'
 }
 
 /** The body of a declared shape while its lines are read: the fields and methods of a class, the columns of an entity. */
@@ -61,6 +64,18 @@ interface Unbraced {
 
 /** The kind of shape that a name becomes where nothing declared it, by how it is written. */
 const KIND_OF_FORM: Readonly<Record<Form, ShapeKind>> = { bare: 'box', quoted: 'box', component: 'box', usecase: 'ellipse', actor: 'person', interface: 'ellipse' }
+
+/** Whether a name is written as a state is named: a bare word or words in quotes. */
+const namesAState = (term: Term): boolean => term.form === 'bare' || term.form === 'quoted'
+
+/** Whether an end of a link is a name, and not the star. */
+const isName = (end: Term | Star): end is Term => !('marker' in end)
+
+/** What a line answers to a reader that reads no state diagram, where the line tells that the block is one. */
+const STATE_DIAGRAM = 'stateDiagram'
+
+/** What a line answers: nothing where it is read, or why the block is not. */
+type Told = Refused | typeof STATE_DIAGRAM | undefined
 
 const DIRECTION_LINES: ReadonlyMap<string, Drawn['direction']> = new Map([
   ['left to right direction', 'right'],
@@ -163,8 +178,11 @@ export interface BlockReader {
   end(whole: boolean): Drawn | Refused
 }
 
-/** Reads the lines of a component, deployment, use case or class diagram. What a diagram does not carry is counted into `tally`. */
-export function blockReader(tally: Tally): BlockReader {
+/**
+ * Reads the lines of a component, deployment, use case or class diagram, and those of a state diagram where
+ * `states` says that the block is one. What a diagram does not carry is counted into `tally`.
+ */
+function linesReader(tally: Tally, states: boolean): { take(line: string): Told; drawn: BlockReader['drawn']; end: BlockReader['end'] } {
   const most = IMPORT_LIMITS.laidOfEach
   const shapes: Shape[] = []
   const zones: Array<Drawn['zones'][number]> = []
@@ -189,13 +207,35 @@ export function blockReader(tally: Tally): BlockReader {
   let labelCharacters = 0
   /** A line that reads another file, or a macro: what a block that draws nothing may have drawn with. */
   let drawsElsewhere = false
-  /** Whether anything but a plain arrow between two bare names drew: a block of those alone is a sequence diagram. */
-  let onlyMessages = true
+  /** Whether anything but a plain arrow between two bare names drew: a block of those alone is a sequence diagram. A line of a state diagram draws. */
+  let onlyMessages = !states
+  /** The start and the end of the top of a state diagram and of each of its zones, by the zone: -1 for the top. */
+  const starts = new Map<number, End>()
+  const ends = new Map<number, End>()
+  /** The shapes that became the zone of a state with braces, each with that zone: they are taken out where the block ends. */
+  const became = new Map<number, number>()
+  /** How many shapes became a zone so: such a state counts once. */
+  let gone = 0
+  /** The zones of states with braces, and those among them that are counted as cut short: their description is not carried. */
+  const stateZones = new Set<number>()
+  const shortZones = new Set<number>()
+  /** The forks and the joins: each is counted as another shape where the block ends. */
+  const bars = new Set<Shape>()
 
   const notRead = (): void => leaveOut(tally, 'notRead')
   const around = (): number => open.at(-1) ?? -1
   const inZone = (): { zone?: number } => (around() < 0 ? {} : { zone: around() })
-  const withinBound = (): boolean => count.shapes + count.zones <= most
+  const made = (): number => count.shapes + count.zones - gone
+  /** The most that `made` ever was. What is made past the bound is not laid, so a file that held more at any point is told by this, whatever the count is at its end. */
+  let peak = 0
+  const withinBound = (): boolean => (peak = Math.max(peak, made())) <= most
+
+  /** What a name names: the zone that its shape became, where a state was opened with braces after a line had named it. */
+  function named(key: string): End | undefined {
+    const end = names.get(key)
+    const zone = end !== undefined && 'shape' in end ? became.get(end.shape) : undefined
+    return zone === undefined ? end : { zone }
+  }
 
   /** Whether the labels of the file have room for that many characters more; they are counted where they have. */
   function roomFor(characters: number): boolean {
@@ -268,9 +308,9 @@ export function blockReader(tally: Tally): BlockReader {
     else notRead()
   }
 
-  /** Counts a shape that lost a line of its bodies, or signs of one: once. */
+  /** Counts a shape that lost a line of its bodies or of its description, or signs of one: once. */
   function cutShort(held: Members): void {
-    if (!held.cut) leaveOut(tally, 'members')
+    if (!held.cut) leaveOut(tally, held.of)
     held.cut = true
   }
 
@@ -324,7 +364,7 @@ export function blockReader(tally: Tally): BlockReader {
     body = null
     for (const [kind, lost] of open.leftOut) leaveOut(tally, kind, kind === 'styles' ? 1 : lost)
     if (open.shape === undefined) return
-    const held = members.get(open.shape) ?? { name: open.shape.label, lines: open.lines, cut: false }
+    const held: Members = members.get(open.shape) ?? { name: open.shape.label, lines: open.lines, cut: false, of: 'members' }
     members.set(open.shape, held)
     if (open.cut) cutShort(held)
     wear(open.shape, held)
@@ -335,7 +375,7 @@ export function blockReader(tally: Tally): BlockReader {
    * that stand in one another. `concept`: the zone of a pack that a new one is. `leftOut`: as `kept` takes it.
    */
   function openGroup(label: string, keys: readonly string[], concept?: string, leftOut: Tally | null = tally): void {
-    const known = keys.map((key) => names.get(key)).find((end) => end !== undefined && 'zone' in end)
+    const known = keys.map(named).find((end) => end !== undefined && 'zone' in end)
     if (known !== undefined && 'zone' in known) open.push(known.zone)
     else if (around() >= 0 && zoneDepth[around()] >= IMPORT_LIMITS.zonesDeep) {
       leaveOut(tally, 'merged')
@@ -347,6 +387,95 @@ export function blockReader(tally: Tally): BlockReader {
       open.push(zone)
     }
     for (const key of keys) name(key, { zone: open[open.length - 1] })
+  }
+
+  /** Counts a state with braces as cut short, once: the lines of its description are not carried. */
+  function withoutDescription(zone: number): void {
+    if (!shortZones.has(zone)) leaveOut(tally, 'descriptions')
+    shortZones.add(zone)
+  }
+
+  /**
+   * Opens a state with braces: one zone under its name, opened as a group is, and never a shape too. A shape that
+   * an earlier line made of the name becomes that zone: it is taken out where the block ends, and what ends on it
+   * ends on the zone.
+   */
+  function openState(label: string, keys: readonly string[]): void {
+    const known = keys.map(named).find((end) => end !== undefined && 'shape' in end)
+    if (known !== undefined) gone++
+    openGroup(label, keys)
+    stateZones.add(around())
+    if (known === undefined || !('shape' in known)) return
+    became.set(known.shape, around())
+    const shape: Shape | undefined = shapes[known.shape]
+    if (shape === undefined) return
+    labelCharacters -= shape.label.length
+    bars.delete(shape)
+    const held = members.get(shape)
+    if (held?.cut) shortZones.add(around())
+    else if (held !== undefined && held.lines.length > 0) withoutDescription(around())
+  }
+
+  /**
+   * A line of the description of a state: a line under its name, in the order of the file, cleaned as a label is,
+   * within the bounds of the lines of a class. A state that lost a line or signs of one is counted once.
+   */
+  function describe(shape: Shape, written: string): void {
+    const held: Members = members.get(shape) ?? { name: shape.label, lines: [], cut: false, of: 'descriptions' }
+    members.set(shape, held)
+    if (held.lines.length >= PLANTUML_LIMITS.memberLines) return cutShort(held)
+    if (written.length > PLANTUML_LIMITS.memberCharacters) cutShort(held)
+    for (const one of labelWords(firstSigns(written, PLANTUML_LIMITS.memberCharacters), tally).split('\n')) {
+      const words = one.trim()
+      if (words === '') continue
+      if (held.lines.length < PLANTUML_LIMITS.memberLines) held.lines.push(inLinesOfTheBox(words, () => cutShort(held)))
+      else cutShort(held)
+    }
+    wear(shape, held)
+  }
+
+  /** A line that says a line of the description of the state that it names: of a new state where no line named it before. */
+  function described(term: Term, written: string): void {
+    if (term.name.length > PLANTUML_LIMITS.name) return notRead()
+    const end = endOf(term)
+    if ('zone' in end) return withoutDescription(end.zone)
+    const shape: Shape | undefined = shapes[end.shape]
+    if (shape !== undefined) describe(shape, written)
+  }
+
+  /**
+   * A line that declares a state: a rounded box under its name, or what its mark says, with the line of a
+   * description that the line holds; a zone where the line opens the state with a brace. A state that is declared
+   * again is one state.
+   */
+  function state(line: string): void {
+    const said = stateSaid(line)
+    if (said === null) return notRead()
+    if (said.styled) leaveOut(tally, 'styles')
+    if (said.unread) notRead()
+    if (said.opens) return openState(said.name, said.keys)
+    const zone = said.keys.map(named).find((end) => end !== undefined && 'zone' in end)
+    if (zone !== undefined && 'zone' in zone) {
+      if (said.description !== undefined) withoutDescription(zone.zone)
+      return
+    }
+    const shape = declare(said.marked?.kind ?? 'roundedBox', said.marked ? '' : said.name, said.keys)
+    if (shape === undefined) return
+    if (said.marked?.other) bars.add(shape)
+    else bars.delete(shape)
+    if (said.description !== undefined) describe(shape, said.description)
+  }
+
+  /** The start or the end of the group that is open, or of the top: made where that place has none yet. A sign has no name. */
+  function signAt(start: boolean): End {
+    const signs = start ? starts : ends
+    const known = signs.get(around())
+    if (known !== undefined) return known
+    const end = newShape('ellipse', '', null)
+    const shape: Shape | undefined = shapes[end.shape]
+    if (shape !== undefined) shape.sign = start ? 'dot' : 'ringedDot'
+    signs.set(around(), end)
+    return end
   }
 
   /** Closes the innermost group at its `}`. A zone that was written with no brace between its braces ends with it, and holds nothing. */
@@ -503,16 +632,21 @@ export function blockReader(tally: Tally): BlockReader {
 
   /** The end of a link: the shape or the zone of that name, or a new shape in the group where the line stands. */
   function endOf(term: Term): End {
-    const known = names.get(term.name)
+    const known = named(term.name)
     if (known) return known
-    const end = newShape(KIND_OF_FORM[term.form], term.name)
+    const end = newShape(states && namesAState(term) ? 'roundedBox' : KIND_OF_FORM[term.form], term.name)
     name(term.name, end)
     return end
   }
 
-  /** A link: `A <arrow> B [: label]`, with a quoted figure beside either end, which is not carried. */
-  function link(left: Term, line: string): Refused | undefined {
+  /**
+   * A link: `A <arrow> B [: label]`, with a quoted figure beside either end, which is not carried. In a state
+   * diagram the star at an end is the start where the arrow leaves it and the end where the arrow arrives, and a
+   * name with a colon straight after it says a line of the description of its state.
+   */
+  function link(left: Term | Star, line: string): Told {
     let at = afterBlanks(line, left.next)
+    if (states && line[at] === ':' && isName(left) && namesAState(left)) return void described(left, line.slice(at + 1))
     if (line[at] === '"') {
       const figure = termAt(line, at)
       if (figure === null) return void notRead()
@@ -526,15 +660,20 @@ export function blockReader(tally: Tally): BlockReader {
       if (after < line.length && line[after] !== ':') right = termAt(line, after)
     }
     if (right === null) return void notRead()
-    if ('marker' in right) return own(right.marker)
+    if ('marker' in right) {
+      if (right.marker === 'activity') return own('activity')
+      if (!states) return STATE_DIAGRAM
+    }
     at = afterBlanks(line, right.next)
     if (at < line.length && line[at] !== ':') return void notRead()
-    if (left.name.length > PLANTUML_LIMITS.name || right.name.length > PLANTUML_LIMITS.name) return void notRead()
-    if ((left.form === 'bare' && notes.has(left.name)) || (right.form === 'bare' && notes.has(right.name))) return undefined
-    if (!arrow.plain || left.form !== 'bare' || right.form !== 'bare') onlyMessages = false
+    const both = [left, right]
+    if (both.some((end) => isName(end) && end.name.length > PLANTUML_LIMITS.name)) return void notRead()
+    if (both.some((end) => isName(end) && end.form === 'bare' && notes.has(end.name))) return undefined
+    if (!arrow.plain || both.some((end) => !isName(end) || end.form !== 'bare')) onlyMessages = false
     if (arrow.styled) leaveOut(tally, 'styles')
-    const from = endOf(left)
-    const to = endOf(right)
+    const backwards = arrow.arrowStart !== 'none' && arrow.arrowEnd === 'none'
+    const from = isName(left) ? endOf(left) : signAt(!backwards)
+    const to = isName(right) ? endOf(right) : signAt(backwards)
     if (arrow.hidden) return undefined
     const label = at < line.length ? kept(line.slice(at + 1).trim()) : ''
     if (++count.connectors <= most) {
@@ -650,7 +789,12 @@ export function blockReader(tally: Tally): BlockReader {
   }
 
   /** A line that begins with a word of the format. False where the word begins no such line here: it is then a name. */
-  function byWord(word: string, rest: string, line: string): boolean | Refused {
+  function byWord(word: string, rest: string, line: string): boolean | Refused | typeof STATE_DIAGRAM {
+    if (word === STATE_WORD) {
+      if (!states) return STATE_DIAGRAM
+      state(line)
+      return true
+    }
     const kind = KIND_WORDS.get(word)
     if (kind !== undefined) return own(kind)
     if ((word === 'start' || word === 'stop') && rest === '') return own('activity')
@@ -672,7 +816,7 @@ export function blockReader(tally: Tally): BlockReader {
     return true
   }
 
-  function take(written: string): Refused | undefined {
+  function take(written: string): Told {
     const line = body === null ? withDiamondWord(written.trim()) : written.trim()
     if (skipping !== null) {
       if (skipping.each !== undefined) leaveOut(tally, skipping.each)
@@ -707,7 +851,10 @@ export function blockReader(tally: Tally): BlockReader {
     }
     const left = termAt(line, 0)
     if (left === null) return void notRead()
-    if ('marker' in left) return own(left.marker)
+    if ('marker' in left) {
+      if (left.marker === 'activity') return own('activity')
+      return states ? link(left, line) : STATE_DIAGRAM
+    }
     const after = afterBlanks(line, left.next)
     const short = left.form !== 'bare' && left.form !== 'quoted'
     if (short) onlyMessages = false
@@ -721,12 +868,60 @@ export function blockReader(tally: Tally): BlockReader {
     if (skipping !== null || body !== null) notRead()
     leaveOut(tally, 'notRead', rows.length)
     if (body !== null) closeBody(body)
-    const made = count.shapes + count.zones
-    if (made > most || count.connectors > most) return { kind: 'tooMany', shapes: made, connectors: count.connectors, most }
-    if (made === 0) return drawsElsewhere ? own('macros') : { kind: whole ? 'notThis' : 'nothingDrawn' }
+    const held = Math.max(peak, made())
+    if (held > most || count.connectors > most) return { kind: 'tooMany', shapes: held, connectors: count.connectors, most }
+    if (made() === 0) return drawsElsewhere ? own('macros') : { kind: whole ? 'notThis' : 'nothingDrawn' }
     if (onlyMessages && count.connectors > 0) return own('sequence')
-    return { shapes, zones, connectors, direction }
+    leaveOut(tally, 'otherShapes', bars.size)
+    return { ...settled(), zones, direction }
   }
 
-  return { take, drawn: () => ({ shapes: count.shapes + count.zones, connectors: count.connectors }), end }
+  /**
+   * The shapes and the connectors once the last line is read. Of a state diagram, a shape that became the zone of
+   * a state with braces is taken out, what ended on it ends on that zone, and a transition of a state with braces
+   * to itself is left out and counted.
+   */
+  function settled(): Pick<Drawn, 'shapes' | 'connectors'> {
+    if (!states) return { shapes, connectors }
+    const stay: Shape[] = []
+    const place = shapes.map((shape, at) => (became.has(at) ? -1 : stay.push(shape) - 1))
+    const settledEnd = (end: End): End => ('zone' in end ? end : became.has(end.shape) ? { zone: became.get(end.shape) as number } : { shape: place[end.shape] })
+    const joined: Connector[] = []
+    for (const one of connectors) {
+      const [from, to] = [settledEnd(one.from), settledEnd(one.to)]
+      if ('zone' in from && 'zone' in to && from.zone === to.zone && stateZones.has(from.zone)) leaveOut(tally, 'looseConnectors')
+      else joined.push({ ...one, from, to })
+    }
+    return { shapes: stay, connectors: joined }
+  }
+
+  return { take, drawn: () => ({ shapes: made(), connectors: count.connectors }), end }
+}
+
+/**
+ * Reads the lines of a component, deployment, use case, class or state diagram. What a diagram does not carry is
+ * counted into `tally`. A state diagram is told by a line of it, wherever that line stands: the lines so far are
+ * then read once more as lines of a state diagram, so that the same lines draw the same in any order.
+ */
+export function blockReader(tally: Tally): BlockReader {
+  /** The lines so far, while no line has told a state diagram. */
+  const taken: string[] = []
+  let states = false
+  let reader = linesReader(tally, states)
+
+  function take(line: string): Refused | undefined {
+    if (!states) taken.push(line)
+    const told = reader.take(line)
+    if (told !== STATE_DIAGRAM) return told
+    states = true
+    tally.clear()
+    reader = linesReader(tally, states)
+    for (const one of taken.splice(0)) {
+      const refused = reader.take(one)
+      if (refused !== undefined && refused !== STATE_DIAGRAM) return refused
+    }
+    return undefined
+  }
+
+  return { take, drawn: () => reader.drawn(), end: (whole) => reader.end(whole) }
 }

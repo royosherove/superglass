@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A Mermaid architecture diagram opens as a new diagram: a `.mmd` or `.mermaid` file that begins with
+  `architecture` or `architecture-beta`. Each group is a zone, each service a shape (a `database` or a `disk`
+  is a cylinder, a `cloud` or the `internet` a cloud, any other a box), each junction a small dot, and each
+  edge a connector on the sides that the file names. Choose it in File, Open diagram, drop it on the drawing,
+  or hand it to `superglass new --from` or to an agent. Such a block in a Markdown file opens by Open diagram
+  or a drop.
+- A PlantUML state diagram opens as a new diagram: its states, the start and the end, the states inside a
+  state as a zone, and the transitions between them. See [PlantUML](import.md#plantuml).
 - A right-angled connector that ran straight through a shape, where a long row or a ring of shapes stood
   in its way, now goes round them where there is a clear way. Its corners stay out of the shapes too,
   unless three or more connectors join the same two shapes: those lie side by side, and a corner of one

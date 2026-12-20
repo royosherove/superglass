@@ -50,5 +50,12 @@ export const relationship = (from: string, to: string, words?: string, signs = '
 /** A class diagram of these statements, a line each, under its header. */
 export const classDiagram = (statements: readonly string[], header = 'classDiagram'): string => `${[header, ...statements].join('\n')}\n`
 
+/** An architecture diagram of these statements, a line each, under its header. */
+export const architecture = (statements: readonly string[], header = 'architecture-beta'): string => `${[header, ...statements].join('\n')}\n`
+
+/** A group, a service or a junction of an architecture diagram: its id, then an icon word, a title and the group that it stands in, each where one is given. */
+export const thing = (word: 'group' | 'service' | 'junction', id: string, { icon, title, around }: { icon?: string; title?: string; around?: string } = {}): string =>
+  `${word} ${id}${icon === undefined ? '' : `(${icon})`}${title === undefined ? '' : `[${title}]`}${around === undefined ? '' : ` in ${around}`}`
+
 /** A relation of two classes, with words or none: its line with the signs of its ends. */
 export const relation = (from: string, to: string, signs = '-->', words?: string): string => `${from} ${signs} ${to}${words === undefined ? '' : ` : ${words}`}`

@@ -367,11 +367,10 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
 })
 
 describe('a PlantUML file that is not opened', () => {
-  it('refuses a sequence, an activity and a state diagram by its name', () => {
+  it('refuses a sequence and an activity diagram by its name', () => {
     const sequences = [['participant Bob'], ['Bob -> Alice : hello', 'Alice --> Bob'], ['component a', '== later =='], ['autonumber'], ['activate Bob'], ['alt ok'], ['loop 3 times']]
     for (const lines of sequences) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'sequence' })
     for (const lines of [['start'], ['component a', ':read the order;'], ['(*) --> "First"'], ['stop']]) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'activity' })
-    for (const lines of [['[*] --> Idle'], ['state Idle'], ['Idle --> [*]']]) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'state' })
   })
 
   it('opens links between bare names where anything else is drawn: a declared shape, a short form, a group, another arrow', () => {

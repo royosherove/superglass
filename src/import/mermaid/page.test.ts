@@ -3,7 +3,7 @@ import { SANKEY_TABLE_LIMITS } from '../../model/sankeyTable'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { mermaid } from './format'
-import { CLASS_WORDS, ENTITY_WORDS, SANKEY_WORDS, STATE_WORDS } from './kinds'
+import { ARCHITECTURE_WORDS, CLASS_WORDS, ENTITY_WORDS, SANKEY_WORDS, STATE_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 
 const counted = (figure: number): string => figure.toLocaleString('en-US')
@@ -29,7 +29,7 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('A Mermaid flowchart opens: a file that begins with `flowchart` or `graph`.')
     expect(section).toContain('so Superglass lays the diagram out, in its own colours.')
     expect(section).toContain('Styles, classes, `click` links, icons and pictures are left out.')
-    expect(section).toContain('Other kinds of Mermaid diagram do not open. C4, architecture and block diagrams and mind maps do not open yet.')
+    expect(section).toContain('Other kinds of Mermaid diagram do not open. C4 and block diagrams and mind maps do not open yet.')
     expect(figuresIn(section.replaceAll('C4', ''))).toEqual([])
   })
 
@@ -52,6 +52,13 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('A `subgraph` of an entity diagram is not drawn as a group: its entities are boxes like the others.')
   })
 
+  it('docs/import.md says in its section that an architecture diagram opens, by each of its header words, what each thing becomes, and that the icon of a group is left out', () => {
+    expect(section).toContain(`A Mermaid architecture diagram opens too: a file that begins with ${ARCHITECTURE_WORDS.map((word) => `\`${word}\``).join(' or ')}.`)
+    expect(section).toContain('Each group becomes a zone, each service a shape and each junction a small dot: a `database` or a `disk` is a cylinder, a `cloud` or the `internet` a cloud, and any other service a box.')
+    expect(section).toContain('Each edge becomes a connector, on the sides of its shapes that the file names (`quay:R -- L:ledger`) where they fit the layout.')
+    expect(section).toContain('The icon of a group is left out, and the message after opening says how many.')
+  })
+
   it('docs/import.md says in its section that a Sankey opens, by each of its header words, and that a row that cannot be read is left out', () => {
     expect(section).toContain(`A Mermaid Sankey opens too: a file that begins with ${SANKEY_WORDS.map((word) => `\`${word}\``).join(' or ')}.`)
     expect(section).toContain('A row that cannot be read is left out, and the message after opening says how many.')
@@ -62,7 +69,7 @@ describe('what the pages say of a Mermaid file', () => {
     expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
     expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
     const [characters, rows] = [counted(SANKEY_TABLE_LIMITS.characters), counted(SANKEY_TABLE_LIMITS.rows)]
-    expect(said).toContain(`Only a flowchart, a state diagram, an entity relationship diagram, a class diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
+    expect(said).toContain(`Only a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
     expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach, characters, rows])
   })
 })

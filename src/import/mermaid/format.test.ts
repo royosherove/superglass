@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { timesAsked, unitsAsked } from '../../fromFile/testing/asked'
 import type { ImportFormat } from '../format'
 import { mermaid } from './format'
-import { OTHER_KINDS, SANKEY_WORDS } from './kinds'
+import { ARCHITECTURE_WORDS, OTHER_KINDS, SANKEY_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 import { sample } from './testing/sample'
 import { flowchart } from './testing/text'
@@ -74,8 +74,13 @@ describe('the row of Mermaid in the list of import formats', () => {
 
   it('leaves a header word that plain text may begin with to the ending of the name', () => {
     const plain = OTHER_KINDS.filter((kind) => !kind.sure).flatMap((kind) => kind.words)
-    expect(plain).toEqual(['architecture', 'architecture-beta', 'mindmap', 'block', 'gantt', 'pie'])
+    expect(plain).toEqual(['mindmap', 'block', 'gantt', 'pie'])
     for (const word of plain) expect(told(`${word}\n  title Pets\n`)).toBe(false)
+  })
+
+  it('leaves the header words of an architecture diagram, which plain text may begin with, to the ending of the name', () => {
+    expect(ARCHITECTURE_WORDS).toEqual(['architecture', 'architecture-beta'])
+    for (const word of ARCHITECTURE_WORDS) expect(told(`${word}\n  service quay(server)[Quay]\n`)).toBe(false)
   })
 
   it('leaves the header word of a Sankey, which plain text may begin with, to the ending of the name', () => {

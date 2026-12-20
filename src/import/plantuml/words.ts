@@ -13,7 +13,6 @@ const notOpened = (kind: string, yet = false): { why: string } => ({
 export const REFUSALS: Readonly<Record<OwnKey, { why: string }>> = {
   sequence: notOpened('sequence diagram'),
   activity: notOpened('activity diagram', true),
-  state: notOpened('state diagram', true),
   mindmap: notOpened('mind map', true),
   gantt: notOpened('Gantt chart'),
   otherKind: { why: `is ${SAID.article} ${SAID.name} diagram of a kind that ${NAME.display} does not open` },
@@ -26,4 +25,5 @@ export const LEFT_OUT: NonNullable<Importer['leftOut']> = {
   members: { one: 'the fields and methods of 1 class, cut short', several: (n) => `the fields and methods of ${n} classes, cut short` },
   preprocessor: { one: '1 line of the preprocessor, not run', several: (n) => `${n} lines of the preprocessor, not run` },
   notes: { one: '1 note', several: (n) => `${n} notes` },
+  descriptions: { one: 'the description of 1 state, cut short', several: (n) => `the descriptions of ${n} states, cut short` },
 }

@@ -57,13 +57,19 @@ message after opening says how many boxes were cut short. The numbers at the end
 (`"*"`, `"many"`) are not drawn, and the message says how many relations had them. A `subgraph` of an entity
 diagram is not drawn as a group: its entities are boxes like the others.
 
+A Mermaid architecture diagram opens too: a file that begins with `architecture` or `architecture-beta`.
+Each group becomes a zone, each service a shape and each junction a small dot: a `database` or a `disk` is a
+cylinder, a `cloud` or the `internet` a cloud, and any other service a box. Each edge becomes a connector, on
+the sides of its shapes that the file names (`quay:R -- L:ledger`) where they fit the layout. The icon of a
+group is left out, and the message after opening says how many.
+
 A Mermaid Sankey opens too: a file that begins with `sankey` or `sankey-beta`. Each name becomes a bar and
 each row a band with its amount. A row that cannot be read is left out, and the message after opening says
 how many.
 
-Other kinds of Mermaid diagram do not open. C4, architecture and block diagrams and mind maps do not open
-yet. Sequence diagrams, git graphs, Gantt charts and pie charts do not open. If you drop such a file on the
-drawing, it is kept as a file.
+Other kinds of Mermaid diagram do not open. C4 and block diagrams and mind maps do not open yet. Sequence
+diagrams, git graphs, Gantt charts and pie charts do not open. If you drop such a file on the drawing, it is
+kept as a file.
 
 ### DOT
 
@@ -86,7 +92,9 @@ If the file holds several diagrams, the first one that begins with `@startuml` o
 file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file opens only when it begins with
 `@startuml`, and an agent's tool takes only `.puml` and `.plantuml` files.
 
-State and activity diagrams are not opened yet.
+A state diagram opens too: each state becomes a rounded box with its description under its name, a state that
+holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.
+Activity diagrams are not opened yet.
 Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and
 `Rel`, opens with the C4 shapes of Superglass: the included library is not read, and a file that draws only
 with other macros is not opened. A C4 sequence file opens too, as a drawing of its shapes and relations: what

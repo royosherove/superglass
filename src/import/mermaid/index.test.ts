@@ -143,7 +143,7 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 5)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 6)
   })
 
   it('says each refusal of its own word for word', () => {
@@ -151,7 +151,6 @@ describe('a file that the Mermaid reader does not open', () => {
     const name = NAME.display
     expect(said).toEqual({
       c4: `is a Mermaid C4 diagram, which ${name} does not open yet`,
-      architecture: `is a Mermaid architecture diagram, which ${name} does not open yet`,
       mindmap: `is a Mermaid mind map, which ${name} does not open yet`,
       block: `is a Mermaid block diagram, which ${name} does not open yet`,
       sequence: `is a Mermaid sequence diagram, which ${name} does not open`,
@@ -163,6 +162,7 @@ describe('a file that the Mermaid reader does not open', () => {
       stateNoStatement: 'is a Mermaid state diagram that holds no transition between two states and no state with a description',
       entityNoStatement: 'is a Mermaid entity relationship diagram that holds no relationship between two entities and no entity with its attributes',
       classNoStatement: 'is a Mermaid class diagram that holds no class, no relation between two classes and no member of a class',
+      architectureNoStatement: 'is a Mermaid architecture diagram that holds no service, no group and no junction',
     })
   })
 
@@ -185,6 +185,8 @@ describe('a file that the Mermaid reader does not open', () => {
       inside: ['1 diagram inside the diagram, now a plain box', '3 diagrams inside the diagram, now plain boxes'],
       boxLines: ['the lines of 1 box, cut short', 'the lines of 3 boxes, cut short'],
       endFigures: ['the numbers at the ends of 1 relation', 'the numbers at the ends of 3 relations'],
+      groupIcons: ['the icon of 1 group', 'the icons of 3 groups'],
+      groupsMerged: ['1 group, merged into the one around it', '3 groups, merged into the one around them'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
     })
   })

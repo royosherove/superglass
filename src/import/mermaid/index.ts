@@ -8,10 +8,11 @@ import { BOXES_SAY } from './boxLines'
 import { OTHER_KINDS } from './kinds'
 import { drawnOf } from './read'
 import { SANKEY_SAYS, sankeyOfFile } from './sankey'
+import { SERVICES_SAY } from './services'
 import { STATES_SAY } from './states'
 
 /**
- * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram and a class diagram become a diagram that is laid out here, in the app's own colours, and
+ * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram, a class diagram and an architecture diagram become a diagram that is laid out here, in the app's own colours, and
  * a Sankey becomes a Sankey. It reads the bytes that it is handed and nothing else: it opens no file, asks no
  * address and runs nothing.
  */
@@ -42,6 +43,7 @@ export const importer: Importer = {
     statesMerged: { one: '1 state that holds states, merged into the one around it', several: (n) => `${n} states that hold states, merged into the one around them` },
     inside: { one: '1 diagram inside the diagram, now a plain box', several: (n) => `${n} diagrams inside the diagram, now plain boxes` },
     ...BOXES_SAY.leftOut,
+    ...SERVICES_SAY.leftOut,
     ...SANKEY_SAYS.leftOut,
   },
   refusals: {
@@ -49,5 +51,6 @@ export const importer: Importer = {
     ...SANKEY_SAYS.refusals,
     ...STATES_SAY.refusals,
     ...BOXES_SAY.refusals,
+    ...SERVICES_SAY.refusals,
   },
 }

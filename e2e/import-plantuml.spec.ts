@@ -142,6 +142,80 @@ const c4OnStage = (page: Page) =>
     }
   })
 
+/** A harbour as a state diagram: a start, a state with a description of two lines, a state with braces that a transition names before its braces, a choice, a transition written backwards, an end and one note. */
+const HARBOUR = file(
+  '[*] --> Moored',
+  'Moored : waits for the tide',
+  'Moored : takes on stores',
+  'Moored --> Underway : casts off',
+  'state Underway {',
+  '  [*] --> Rowing',
+  '  Rowing --> Drifting : oars shipped',
+  '}',
+  'state Weather <<choice>>',
+  'Underway --> Weather',
+  'Weather --> Beached : storm',
+  'Moored <-- Weather : calm',
+  'Beached --> Careened',
+  'Careened --> [*]',
+  'note right of Moored : at the north quay',
+)
+const HARBOUR_OPENED = 'Opened “harbour.puml” as a new diagram, laid out by Superglass in its own colours. Left out: 1 note. The PlantUML file stays as it is.'
+const GEOMETRY = '/src/model/geometry.ts'
+
+/**
+ * What the state diagram in front holds, as the page tells it: its name, its shapes by their kinds and words in
+ * the order of the letters, the states that stand inside the outline of the zone, whether each sign is smaller
+ * than every state, how many signs are a plain dot (no outline: a start) and how many a ringed dot (an outline
+ * wider than a state's: an end), the count of its connectors, and the heads of the one that is written backwards.
+ */
+const statesOnStage = (page: Page) =>
+  page.evaluate(async (geometry) => {
+    const { footprintBounds } = await import(geometry)
+    interface Shape {
+      label: string
+      kind: string
+      size: { width: number; depth: number }
+      style: { strokeWidth: number }
+    }
+    interface Bounds {
+      minX: number
+      maxX: number
+      minZ: number
+      maxZ: number
+    }
+    const { doc } = window.__app.useDoc.getState()
+    const shapes = Object.values(doc.nodes as Record<string, Shape>)
+    const edges = Object.values(doc.edges as Record<string, { label: string; style: { arrowStart: string; arrowEnd: string } }>)
+    const within = (inner: Bounds, outer: Bounds): boolean => inner.minX >= outer.minX && inner.maxX <= outer.maxX && inner.minZ >= outer.minZ && inner.maxZ <= outer.maxZ
+    const area = (one: Shape): number => one.size.width * one.size.depth
+    const states = shapes.filter((one) => one.kind === 'roundedBox')
+    const signs = shapes.filter((one) => one.kind === 'ellipse')
+    const zone: Bounds | undefined = shapes.filter((one) => one.kind === 'zone').map((one) => footprintBounds(one))[0]
+    const backwards = edges.find((edge) => edge.label === 'calm')
+    return {
+      name: doc.name as string,
+      shapes: shapes.map((one) => `${one.kind} ${one.label}`.trim()).sort(),
+      insideTheZone: states.filter((one) => zone !== undefined && within(footprintBounds(one), zone)).map((one) => one.label).sort(),
+      signsAreSmaller: signs.every((sign) => states.every((state) => area(sign) < area(state))),
+      plainDots: signs.filter((sign) => sign.style.strokeWidth === 0).length,
+      ringedDots: signs.filter((sign) => states.every((state) => sign.style.strokeWidth > state.style.strokeWidth)).length,
+      connectors: edges.length,
+      backwards: backwards && [backwards.style.arrowStart, backwards.style.arrowEnd],
+    }
+  }, GEOMETRY)
+
+const HARBOUR_ON_STAGE = {
+  name: 'harbour',
+  shapes: ['diamond', 'ellipse', 'ellipse', 'ellipse', 'roundedBox Beached', 'roundedBox Careened', 'roundedBox Drifting', 'roundedBox Moored\nwaits for the tide\ntakes on stores', 'roundedBox Rowing', 'zone Underway'],
+  insideTheZone: ['Drifting', 'Rowing'],
+  signsAreSmaller: true,
+  plainDots: 2,
+  ringedDots: 1,
+  connectors: 9,
+  backwards: ['arrow', 'none'],
+}
+
 const ON_STAGE = { name: 'orders', labels: ['Buyer', 'Checkout', 'Orders', 'Pay', 'Receipt\n+total', 'Shop'], connectors: 3, unsaved: true }
 
 /** What the stage holds, as the page tells it: the labels in the order of the alphabet. */
@@ -245,6 +319,26 @@ for (const [ui, shell] of [
     // Nothing was opened and nothing was kept: the diagram in front is as it was.
     expect(await onStage(page)).toEqual(ON_STAGE)
     expect(await tabs(page)).toEqual([first.name, 'orders*'])
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a PlantUML state diagram that is let go on the drawing opens with its states, a start and an end, and the states of a state inside its zone`, async ({ page }) => {
+    const asked: string[] = []
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await onStage(page)
+    page.on('request', (request) => void asked.push(request.url()))
+
+    await letGo(page, [{ name: 'harbour.puml', text: HARBOUR }])
+    await expect(said(page, shell, 'harbour.puml')).toContainText(HARBOUR_OPENED, { timeout: 60_000 })
+    await viewAtRest(page)
+    await expect.poll(() => statesOnStage(page), { timeout: 60_000 }).toEqual(HARBOUR_ON_STAGE)
+
+    // The tab is new, and the first drawing is as it was.
+    expect(await tabs(page)).toEqual([first.name, 'harbour*'])
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(first)
+    expect(asked.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([])
     expect(errors).toEqual([])
   })
 }

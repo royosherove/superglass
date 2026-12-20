@@ -2,6 +2,7 @@ import { walkClasses } from './classes'
 import { walkEntities } from './entities'
 import { headerOf } from './header'
 import { MERMAID_LIMITS } from './limits'
+import { walkServices } from './services'
 import { walkStates } from './states'
 import { walk } from './walk'
 import type { Walked } from './walk'
@@ -23,5 +24,6 @@ export function drawnOf(bytes: Uint8Array): Walked | { sankey: string } {
   if (header?.kind === 'state') return walkStates(text, header.body)
   if (header?.kind === 'entity') return walkEntities(text, header.body)
   if (header?.kind === 'class') return walkClasses(text, header.body)
+  if (header?.kind === 'architecture') return walkServices(text, header.body)
   return walk(text, header)
 }

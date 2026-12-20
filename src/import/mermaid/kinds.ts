@@ -15,7 +15,6 @@ export interface OtherKind {
 /** The kinds of Mermaid diagram that are known by their header word and not opened. A word that is not here names no kind. */
 export const OTHER_KINDS: readonly OtherKind[] = [
   { key: 'c4', words: ['C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'], phrase: 'a Mermaid C4 diagram', yet: true, sure: true },
-  { key: 'architecture', words: ['architecture', 'architecture-beta'], phrase: 'a Mermaid architecture diagram', yet: true, sure: false },
   { key: 'mindmap', words: ['mindmap'], phrase: 'a Mermaid mind map', yet: true, sure: false },
   { key: 'block', words: ['block'], phrase: 'a Mermaid block diagram', yet: true, sure: false },
   { key: 'sequence', words: ['sequenceDiagram'], phrase: 'a Mermaid sequence diagram', yet: false, sure: true },
@@ -32,6 +31,9 @@ export const ENTITY_WORDS: readonly string[] = ['erDiagram']
 
 /** The header words of a Mermaid class diagram, which opens. No plain text begins with one, so the word alone tells the file. */
 export const CLASS_WORDS: readonly string[] = ['classDiagram', 'classDiagram-v2']
+
+/** The header words of a Mermaid architecture diagram, which opens. Plain text may begin with one, so the ending of the name tells the file. */
+export const ARCHITECTURE_WORDS: readonly string[] = ['architecture', 'architecture-beta']
 
 /** The header words of a Mermaid Sankey, which opens: the same words that the reader of Sankey tables takes as its heading. */
 export const SANKEY_WORDS: readonly string[] = ['sankey', 'sankey-beta']

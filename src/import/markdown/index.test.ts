@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../../model/defaults'
 import type { ImportFormat } from '../format'
-import { flowchart, link, many, node } from '../mermaid/testing/text'
+import { architecture, flowchart, link, many, node, thing } from '../mermaid/testing/text'
 import type { Imported, Importer, ImportProgress } from '../result'
 import { formatRow } from '../testing/rows'
 import { openedSays, refusedSays } from '../words'
@@ -83,6 +83,14 @@ describe('the reader of Markdown files', () => {
     expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: 1 note. The Markdown file stays as it is.')
   })
 
+  it('opens a first block that is a Mermaid architecture diagram as zones and shapes, and says what was left out in the words of that reader', async () => {
+    const harbour = architecture([thing('group', 'yard', { icon: 'cloud', title: 'Yard' }), thing('service', 'ledger', { icon: 'database', title: 'Ledger', around: 'yard' }), thing('service', 'quay', { title: 'Quay' }), 'quay:R --> L:ledger'])
+    const made = await read(page(fenced('mermaid', harbour), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 1 }, part: 1, leftOut: [{ kind: 'mermaid.groupIcons', count: 1 }], laidOut: true })
+    expect(labels(made)).toEqual(['Ledger', 'Quay', 'Yard'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: the icon of 1 group. The Markdown file stays as it is.')
+  })
+
   it('says what the reader of the block left out in the words of that reader', async () => {
     const made = await read(page(fenced('mermaid', flowchart([link(node('A', 'Intake'), node('B', 'Review'), '--->')]))))
     expect('doc' in made && made.leftOut).toEqual([{ kind: 'mermaid.layoutHints', count: 1 }])
@@ -112,6 +120,12 @@ describe('the reader of Markdown files', () => {
     const made = await read(page(fenced('plantuml', '@startuml\n!include <C4/C4_Container>\nPerson(rider, "Rider")\nSystem_Boundary(share, "Bike share") {\nContainerDb(rides, "Rides", "MySQL")\n}\nRel(rider, rides, "asks")\n@enduml')))
     expect(labels(made)).toEqual(['Rider\n[Person]', 'Rides\n[Container: MySQL]', 'Bike share\n[Software system]'])
     expect(concepts(made)).toEqual(['c4-person', 'c4-database', 'c4-boundary'])
+  })
+
+  it('opens a PlantUML state diagram in a fenced block with its start, its states and the states of a state inside a zone', async () => {
+    const made = await read(page(fenced('plantuml', '@startuml\n[*] --> Idle\nIdle : waits for work\nIdle --> Open\nstate Open {\nstate Reading\n}\n@enduml')))
+    expect(labels(made)).toEqual(['', 'Idle\nwaits for work', 'Reading', 'Open'])
+    expect(made).toMatchObject({ counts: { shapes: 4, connectors: 2 } })
   })
 
   it('opens the next block where one holds more shapes than its reader opens', async () => {

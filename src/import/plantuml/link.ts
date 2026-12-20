@@ -6,8 +6,11 @@ export type Form = 'bare' | 'quoted' | 'component' | 'usecase' | 'actor' | 'inte
 /** A name as it is written at one place of a line, and where the line goes on after it. */
 export type Term = { name: string; form: Form; next: number }
 
-/** An end that only a diagram of another kind has: `[*]` of a state diagram, `(*)` of an activity diagram. */
-type Mark = { marker: 'state' | 'activity'; next: number }
+/** The star in brackets, `[*]`: the start or the end of a state diagram. It is no name. */
+export type Star = { marker: 'star'; next: number }
+
+/** An end that only a diagram of a kind that is not opened has: `(*)` of an activity diagram. */
+type Mark = { marker: 'activity'; next: number }
 
 const isBlank = (sign: string | undefined): boolean => sign === ' ' || sign === '\t'
 
@@ -58,9 +61,9 @@ function named(line: string, at: number, form: Form): Term | null {
 }
 
 /** The name that is written at `at`: `"words"`, `[A]`, `(B)`, `:C:`, `() D` or a bare word. */
-export function termAt(line: string, at: number): Term | Mark | null {
+export function termAt(line: string, at: number): Term | Star | Mark | null {
   const sign = line[at]
-  if (sign === '[') return line.startsWith('[*]', at) ? { marker: 'state', next: at + 3 } : enclosed(line, at, ']', 'component')
+  if (sign === '[') return line.startsWith('[*]', at) ? { marker: 'star', next: at + 3 } : enclosed(line, at, ']', 'component')
   if (sign === ':') return enclosed(line, at, ':', 'actor')
   if (sign !== '(') return named(line, at, sign === '"' ? 'quoted' : 'bare')
   if (line[at + 1] === ')') return named(line, afterBlanks(line, at + 2), 'interface')

@@ -33,9 +33,10 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
   })
 
   it('the section of docs/import.md says which diagrams open, and of each kind that is refused what its own sentence says: not yet, or not', () => {
-    for (const kind of ['component', 'deployment', 'use case', 'class', 'object', 'entity relationship']) expect(section).toContain(kind)
-    expect(section).toContain('State and activity diagrams are not opened yet.')
-    expect([REFUSALS.state.why, REFUSALS.activity.why].every((why) => why.endsWith('does not open yet'))).toBe(true)
+    for (const kind of ['component', 'deployment', 'use case', 'class', 'object', 'entity relationship', 'state']) expect(section).toContain(kind)
+    expect(section).toContain('A state diagram opens too: each state becomes a rounded box with its description under its name, a state that holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.')
+    expect(section).toContain('Activity diagrams are not opened yet.')
+    expect(REFUSALS.activity.why.endsWith('does not open yet')).toBe(true)
     expect(section).toContain('Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
     expect(REFUSALS.sequence.why.endsWith('does not open')).toBe(true)
     expect(REFUSALS.macros.why).toContain('included files or macros')
