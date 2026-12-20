@@ -26,6 +26,7 @@ import { StageCard } from './ui/factory/StageCard'
 import { FACTORY_VIEW_INFO, viewName } from './ui/factory/views'
 import { Welcome } from './ui/factory/Welcome'
 import { FlowBar } from './ui/FlowBar'
+import { isImeKey } from './ui/kit'
 import { LayerSign } from './ui/layerSign/LayerSign'
 import { FlagCount } from './ui/flags/FlagCount'
 import { AgentSign } from './ui/agentSign/AgentSign'
@@ -130,7 +131,7 @@ function SideEdge() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const from = drag.current
-      if (!from || e.key !== 'Escape' || e.isComposing) return
+      if (!from || e.key !== 'Escape' || isImeKey(e)) return
       e.preventDefault()
       e.stopPropagation()
       // First of all: giving the pointer up below must not end the drag the usual way, which keeps the width.

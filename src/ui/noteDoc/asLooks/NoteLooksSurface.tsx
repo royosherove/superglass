@@ -12,7 +12,7 @@ import type { Caret, LineKind, Mark, Range as Words, Stepped } from './noteDocSt
 import { OPEN_LINE, openLineOf, openWordsRead, pointOf, standOf, wordsRead } from './noteLooksPlaces'
 import type { Stand } from './noteLooksPlaces'
 import type { LookSteps, Stood } from './noteLooksTyping'
-import { AT_THE_CARET, composed, inputStep, pasted, pressed, REPLACES, rewrittenIn, sameBlocks, selected, shownOf, standOfPlace } from './noteLooksTyping'
+import { AT_THE_CARET, composed, inputStep, pasted, pressed, REPLACES, rewrittenIn, sameBlocks, selected, shownOf, SOFT_LINES, standOfPlace } from './noteLooksTyping'
 
 /**
  * THE LOOK OF A STICKY NOTE THAT IS TYPED INTO. The note is drawn by the one renderer of blocks and the page
@@ -60,6 +60,26 @@ function fieldKind(): 'plaintext-only' | 'true' {
 }
 
 const OPEN = { [OPEN_LINE]: '', dir: 'auto' }
+
+/** The room, in px, between the caret and the edge of the look that it was scrolled in from. */
+const ROOM_AT_THE_CARET = 8
+
+/**
+ * The look scrolled so far that the caret is seen in it: after a step the caret may stand in a line that is
+ * drawn under its lower edge or over its upper one. Where the browser lays nothing out, nothing is scrolled.
+ */
+function caretIntoView(host: HTMLElement, selection: Selection): void {
+  const node = selection.focusNode
+  if (!node) return
+  const caret = document.createRange()
+  caret.setStart(node, selection.focusOffset)
+  // A caret in a line with no words has no box of its own: the line's is taken.
+  const at = (typeof caret.getClientRects === 'function' ? caret.getClientRects()[0] : undefined) ?? (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect()
+  const frame = host.getBoundingClientRect()
+  if (!at || frame.height === 0) return
+  if (at.bottom > frame.bottom) host.scrollTop += at.bottom - frame.bottom + ROOM_AT_THE_CARET
+  else if (at.top < frame.top) host.scrollTop -= frame.top - at.top + ROOM_AT_THE_CARET
+}
 
 /** The line with no words yet, as the renderer would draw a line of its kind: the caret stands in it. */
 function OpenLine({ kind, number }: { kind: LineKind; number: number }) {
@@ -112,6 +132,7 @@ export function NoteLooksSurface({ text, blocks, onType, label, steps }: NoteLoo
       selection.selectAllChildren(host)
       selection.collapseToEnd()
     }
+    caretIntoView(host, selection)
   })
 
   /** A point of the page as the lines see it; in a note with no words every point of the look is its open line. */
@@ -179,15 +200,33 @@ export function NoteLooksSurface({ text, blocks, onType, label, steps }: NoteLoo
     return at && 'from' in at ? at : null
   }
 
+  /**
+   * The words from the caret to where the page ends its line that way: null where the caret stands at that end,
+   * undefined where the browser cannot say. The selection is put back where it was.
+   */
+  const toLineEnd = (way: 'backward' | 'forward'): Words | null | undefined => {
+    const selection = window.getSelection()
+    if (!selection?.focusNode || typeof selection.modify !== 'function') return undefined
+    const [node, offset] = [selection.focusNode, selection.focusOffset]
+    selection.modify('extend', way, 'lineboundary')
+    const at = standing()
+    selection.collapse(node, offset)
+    return at && 'from' in at ? at : null
+  }
+
   const beforeInput = (event: InputEvent): void => {
     if (event.isComposing || COMPOSES.has(event.inputType)) return
     event.preventDefault()
     const here = standing()
     const atACaret = here !== null && !('from' in here)
     const named = atACaret && !AT_THE_CARET.has(event.inputType) ? namedBy(event) : null
+    const soft = atACaret && !named ? SOFT_LINES.get(event.inputType) : undefined
+    const line = soft && toLineEnd(soft)
     // A word that replaces others is laid over words, named or selected: with a caret alone it is no step.
-    const at = named ?? (atACaret && event.inputType === REPLACES ? null : here)
-    if (at) step(inputStep(blocks, at, event.inputType, event.data ?? event.dataTransfer?.getData('text/plain') ?? ''))
+    const at = named ?? line ?? (atACaret && event.inputType === REPLACES ? null : here)
+    // Where the page has no words that way in its line, the chord of a line is Backspace or Delete, as in a field.
+    const inputType = line === null ? (soft === 'backward' ? 'deleteContentBackward' : 'deleteContentForward') : event.inputType
+    if (at) step(inputStep(blocks, at, inputType, event.data ?? event.dataTransfer?.getData('text/plain') ?? ''))
   }
 
   /** What an input method wrote into the page, laid as a step; the look is made anew whatever it wrote. */

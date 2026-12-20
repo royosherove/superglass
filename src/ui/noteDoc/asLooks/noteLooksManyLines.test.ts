@@ -83,6 +83,14 @@ const NOTES: ReadonlyArray<ExplanationBlock[]> = [
 const RUNS = 6_000
 const ROWS = 6
 
+/** Words of a long line: plain ones, and what a link, a list, a number or a picture would begin or end beside a pasted line. */
+const WORDS = ['plain', 'words', 'of', 'a', 'note', '(aside)', 'x)', '1.', '12)', '.', '-', '#', '[open', 'a.b', 'example.com/a)', '(picture', '3)', '!', '2', sign(0xa0), sign(0x1f600), sign(0x5e9, 0x5dc)]
+/** Lines that would join the words after them where no rule kept them apart. */
+const JOINING = ['12', '1', '[w](https://example.com/', '[w]', '](https://example.com/', '*a*', 'a *b*', '**b', 'a `', 'word(', '![s](picture', 'see [a](https://example.com/a)', '# h', '- p', '1. n', 'ends in a blank ']
+/** How a long line begins and ends: plain, an item, a heading, with marked words before it, with marked words in or after it. */
+const AROUND: ReadonlyArray<readonly [before: string, after: string]> = [['', ''], ['', ''], ['- ', ''], ['3. ', ''], ['## ', ''], ['**Strong** then ', ''], ['`code` ', ''], ['', ' and *leaning* words'], ['', ' `code`'], ['First row\n', '']]
+const LONG_RUNS = 3_000
+
 describe('a text of several lines laid into a note as it looks', () => {
   beforeEach(() => {
     ends.notKept = 0
@@ -101,6 +109,28 @@ describe('a text of several lines laid into a note as it looks', () => {
       expect(ends.notKept).toBe(0)
     },
     roomFor(20),
+  )
+
+  it.each(Array.from({ length: ROWS }, (_, row) => row))(
+    `is the same where it is laid into the middle of a long line, whose words after the caret are held aside: ${(LONG_RUNS / ROWS).toLocaleString('en-US')} texts drawn by chance, row %i`,
+    (row) => {
+      for (let run = 0; run < LONG_RUNS / ROWS; run += 1) {
+        const seed = 50_000 + row * (LONG_RUNS / ROWS) + run
+        const next = numbersOf(seed)
+        const pick: Picks = (of) => of[Math.floor(next() * of.length)]
+        const [before, after] = pick(AROUND)
+        const long = Array.from({ length: 30 + Math.floor(next() * 120) }, () => pick(WORDS)).join(' ')
+        const blocks = blocksOfNote(`A line before\n\n${before}${long}${after}\n\n- an item after\n- and one more`)
+        const words = blocks[1].block === 'picture' ? '' : (blocks[1].block === 'list' ? blocks[1].items[0] : blocks[1].runs).map((one) => one.text).join('')
+        const offset = Math.floor(next() * Math.min(words.length, 60))
+        const between = /[\ud800-\udbff]/.test(words.charAt(offset - 1)) && /[\udc00-\udfff]/.test(words.charAt(offset))
+        const lines = Array.from({ length: 2 + Math.floor(next() * 6) }, () => (next() < 0.4 ? pick(JOINING) : pick(LINES)))
+        const text = lines.map((line, at) => (at === 0 ? line : pick(LINE_ENDS) + line)).join('')
+        sameBothWays(blocks, { block: 1, item: 0, offset: between ? offset - 1 : offset }, text, `seed ${seed}`)
+      }
+      expect(ends.notKept).toBe(0)
+    },
+    roomFor(40),
   )
 
   /** A numbered list of that many items after a paragraph, then a list with dots, and a last paragraph that fills the note but for `room` characters. */

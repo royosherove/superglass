@@ -13,7 +13,7 @@ import type { Tone } from '../../../../model/factory'
 import type { ArchDocument, ID, Seconds, StationId, WorkKind } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
-import { ContextMenu, cx, Row, Tooltip } from '../../../kit'
+import { ContextMenu, cx, isImeKey, Row, Tooltip } from '../../../kit'
 import type { MenuItem, RowProps } from '../../../kit'
 import { runOr, workingChord } from '../../useShellCommand'
 import { openTrace, pick, showOnDiagram, showProperties, toggleRow } from '../actions'
@@ -633,7 +633,7 @@ export function Rows({ list, read, columns, marked, old }: RowsProps) {
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing) return
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isImeKey(e.nativeEvent)) return
     const line = lineOf(e.target)
     // The keyboard is on a row, or on the rows as a whole: a key pressed anywhere else in the list is not the rows'.
     const whole = e.target === scroller.current

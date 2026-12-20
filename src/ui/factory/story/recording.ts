@@ -12,6 +12,7 @@ import type { RecordingWay } from '../../../factory/story/path'
 import { BUILT_IN_SCENARIOS, factoryOf, scenariosOf } from '../../../model/factory'
 import type { ArchDocument, EdgeRef, ID, NodeRef, Scenario, ScenarioStep, StationId } from '../../../model/types'
 import { FACTORY_LIMITS } from '../../../model/validate'
+import { isImeKey } from '../../kit/chord'
 import { goInsideByPress } from '../../linked/goInside'
 import { onStageClick } from '../../../scene/interaction'
 import { connectShapes } from '../../../scene/interaction/create'
@@ -295,7 +296,7 @@ function tookCaption(): void {
  */
 function keyInCaption(e: globalThis.KeyboardEvent): void {
   const field = captionField
-  if (!field || e.defaultPrevented || e.isComposing || document.activeElement !== field) return
+  if (!field || e.defaultPrevented || isImeKey(e) || document.activeElement !== field) return
   if (useStory.getState().draft !== null) return
   if (!chordsFromEvent(e).some((chord) => commandsForChord(chord).some((command) => command.id === 'edit.undo'))) return
   const undo = getCommand('edit.undo')

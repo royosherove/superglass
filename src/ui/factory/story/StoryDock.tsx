@@ -7,7 +7,7 @@ import type { StepRow } from '../../../factory/story/facts'
 import { stopWords } from '../../../factory/words/stops'
 import { isTour } from '../../../model/factory'
 import { useDoc } from '../../../store/docStore'
-import { Button, cx, Progress } from '../../kit'
+import { Button, cx, isImeKey, Progress } from '../../kit'
 import { openView } from '../shell'
 import { useShellCommand } from '../useShellCommand'
 import { can, deleteStep, editCaption, goToStep, moveStep, recordFrom } from './actions'
@@ -182,7 +182,7 @@ export function StoryDock() {
   }
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey) return
+    if (isImeKey(e.nativeEvent) || e.metaKey || e.ctrlKey) return
     // Every key handled here is the list's alone: prevented, so that the command dispatcher never acts on it.
     if (e.altKey) {
       if (e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return

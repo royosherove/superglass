@@ -7,7 +7,7 @@ import { letterOpensSays } from '../commands/defs/help'
 import { digitsBehindShift, onDigitRowFound } from '../commands/digitRow'
 import { allCommands, canonicalChord, chordFromEvent, getCommand, letterDoes, onCommandsChanged, singleKeysEnabled } from '../commands/registry'
 import { useUI } from '../store/uiStore'
-import { cx, Dialog, EmptyState, Kbd, TextField } from './kit'
+import { cx, Dialog, EmptyState, isImeKey, Kbd, TextField } from './kit'
 import { SettingsDoor } from './settings/SettingsDoor'
 import '../commands/cheatsheet/cheatsheet.css'
 
@@ -165,7 +165,7 @@ function Sheet() {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const el = scroller.current
-    if (!el || e.nativeEvent.isComposing || e.altKey || e.metaKey || e.ctrlKey) return
+    if (!el || isImeKey(e.nativeEvent) || e.altKey || e.metaKey || e.ctrlKey) return
     const empty = query === ''
     if (empty && opensSheet(e.nativeEvent)) {
       // The key that opened the sheet closes it; it only becomes a character once something has been typed.

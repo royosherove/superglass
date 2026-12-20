@@ -24,6 +24,7 @@ import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
 import { playFirstOrInStory, playStartsNoRunHere, sayOfPicture, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
+import { isImeKey } from '../../ui/kit/chord'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import { VIDEO_ENDS_HERE, VIDEO_GOES_ON } from '../../factory/words/midClip'
@@ -1959,7 +1960,7 @@ export function installViewChords(target: Window = window): void {
   if (keepingViewChords) return
   keepingViewChords = true
   target.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.isComposing || !inFactory()) return
+    if (event.defaultPrevented || isImeKey(event) || !inFactory()) return
     const readings = chordsFromEvent(event).filter((chord) => commandsForChord(chord).length > 0)
     if (readings.length > 0 && SAYS_WHY.includes(readings[0])) {
       sayWhyOnPress(event, readings[0])

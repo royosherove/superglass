@@ -1,8 +1,8 @@
 import { wordsOfRuns } from '../../../model/explanation'
-import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
+import { blocksOfMarks, joined, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
-import type { ExplanationBlock } from '../../../model/types'
-import { blocksOf, homesOf, isEmpty, linesOf, sideOf, sideWith } from './noteDocSteps'
+import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
+import { blocksOf, EMPTY_ALREADY, homesOf, isEmpty, linesOf, NOTHING_ABOVE, sideOf, sideWith } from './noteDocSteps'
 import type { Around, Caret, Line, Side, Stepped } from './noteDocSteps'
 
 /**
@@ -13,6 +13,14 @@ import type { Around, Caret, Line, Side, Stepped } from './noteDocSteps'
  * aside as they were read. At the end the whole note is written and read once, and what is read must be the
  * lines that the steps left. So a line costs what its own words cost, however long the note is, and the look
  * still shows nothing that the Markdown does not say.
+ *
+ * WORDS HELD ASIDE. A text laid into the middle of a long line would pay for the words after the caret at every
+ * step: each of its lines is typed in front of them and parted from them again. While those words are plain (no
+ * mark begins or ends in them, and no line), all but their first few are held aside. The steps are the same
+ * steps in the same order, on a line that ends in those few: what the reader makes of a line, and where it puts
+ * the caret, is settled by the first sign after the first blank of plain words, whatever follows them. The words
+ * held are counted in the bound of the note. A step that touches the few is taken again with all of them in
+ * their line, and they stand there again at the end.
  */
 
 type Done = Extract<Stepped, { ok: true }>
@@ -33,6 +41,15 @@ interface Near {
   ahead: Side
   /** Whether a step was done since the note was taken apart. */
   stepped: boolean
+  /** The plain words at the end of the last of the lines near the caret, while most of them are held aside. */
+  held?: Held
+}
+
+interface Held {
+  /** The first of the plain words, which stay in the line: up to the first sign after their first blank. */
+  stays: string
+  /** The words after those, as they stood. */
+  rest: string
 }
 
 /**
@@ -78,6 +95,54 @@ function nearOf({ blocks, caret }: Done): Near | null {
   return { before, behind: sideOf(before, 'last'), blocks: blocksOf(lines.slice(from, to)), caret: withoutLinesBefore(caret), after, ahead: sideOf(after, 'first'), stepped: false }
 }
 
+/** What a mark or a line begins or ends with: a star, a backtick, a closing bracket, a line break. */
+const MARKS_AND_BREAKS = /[`*\]\n]/
+/** Words up to the first sign after their first blank. */
+const TO_THE_SECOND_WORD = /^\s*\S+\s+\S/u
+/** Fewer characters than these are not held aside: a step reads them as fast. */
+const WORTH_HOLDING = 64
+
+const isBare = (run: ExplanationRun | undefined): run is ExplanationRun => run !== undefined && !run.strong && !run.em && !run.code && run.link === undefined
+
+const withText = (side: Side, more: number): Side => ({ ...side, text: side.text + more })
+
+/** Holds aside the plain words after the caret in the last of the lines near it, where they are plain to the end of the line and enough of them. */
+function hold(near: Near): void {
+  const lines = linesOf(near.blocks)
+  const at = lines.length - 1
+  if (near.held || near.caret.opens !== undefined || at < 0 || lineAt(near.blocks, near.caret) !== at) return
+  const { runs } = lines[at]
+  const last = runs[runs.length - 1]
+  if (!isBare(last)) return
+  const plain = last.text.slice(Math.max(near.caret.offset - (wordsOfRuns(runs).length - last.text.length), 0))
+  const stays = MARKS_AND_BREAKS.test(plain) ? undefined : TO_THE_SECOND_WORD.exec(plain)?.[0]
+  if (stays === undefined || plain.length - stays.length < WORTH_HOLDING) return
+  const rest = plain.slice(stays.length)
+  lines[at] = { ...lines[at], runs: [...runs.slice(0, -1), { text: last.text.slice(0, last.text.length - rest.length) }] }
+  Object.assign(near, { blocks: blocksOf(lines), ahead: withText(near.ahead, rest.length), held: { stays, rest } })
+}
+
+/** Whether the few words that stayed still end the last line as plain words, with the caret before them: no step has touched them. */
+function standsIn(near: Near, { stays }: Held): boolean {
+  const lines = linesOf(near.blocks)
+  const at = lines.length - 1
+  const runs = at < 0 ? [] : lines[at].runs
+  const last = runs[runs.length - 1]
+  if (!isBare(last) || !last.text.endsWith(stays)) return false
+  const line = lineAt(near.blocks, near.caret)
+  return line < at || (near.caret.opens === undefined && near.caret.offset <= wordsOfRuns(runs).length - stays.length)
+}
+
+/** The words held aside stand at the end of their line again. */
+function letGo(near: Near): void {
+  const { held } = near
+  if (!held) return
+  const lines = linesOf(near.blocks)
+  const last: Line = lines.pop() ?? { kind: 'text', runs: [] }
+  lines.push({ ...last, runs: joined([...last.runs, { text: held.rest }]) })
+  Object.assign(near, { blocks: blocksOf(lines), ahead: withText(near.ahead, -held.rest.length), held: undefined })
+}
+
 /** One step on the lines near the caret, which are then what it left; the reason where it was not done, and nothing changes. */
 function stepNear(near: Near, step: Step): string | undefined {
   const lines = linesOf(near.blocks)
@@ -94,6 +159,22 @@ function stepNear(near: Near, step: Step): string | undefined {
   return undefined
 }
 
+/**
+ * One step while words are held aside. It is kept where it left the few that stayed as they were, and where it
+ * was refused for where the caret stands, before a line is written. Any other step is taken again with the words
+ * back in their line: where the reader takes some of the few for a mark, the caret is carried by all of them.
+ */
+function stepHolding(near: Near, held: Held, step: Step): string | undefined {
+  const { before, behind, blocks, caret, stepped } = near
+  const lines = before.length
+  const refused = stepNear(near, step)
+  if (refused === undefined ? standsIn(near, held) : refused === EMPTY_ALREADY || refused === NOTHING_ABOVE) return refused
+  before.length = lines
+  Object.assign(near, { behind, blocks, caret, stepped })
+  letGo(near)
+  return stepNear(near, step)
+}
+
 /** One step where the walk stands. */
 export function walked(walk: Walk, step: Step): Walked {
   if (walk.goes !== 'near') {
@@ -102,7 +183,8 @@ export function walked(walk: Walk, step: Step): Walked {
   }
   const near = walk.near ?? nearOf(walk.whole)
   if (!near) return walked({ whole: walk.whole, goes: 'whole' }, step)
-  const refused = stepNear(near, step)
+  hold(near)
+  const refused = near.held ? stepHolding(near, near.held, step) : stepNear(near, step)
   return refused === undefined ? { walk: { ...walk, near } } : { walk: { ...walk, near }, refused }
 }
 
@@ -121,6 +203,7 @@ function caretIn(blocks: readonly ExplanationBlock[], lines: readonly Line[], { 
  */
 export function ended({ whole, near }: Walk): Stepped | null {
   if (!near?.stepped) return whole
+  letGo(near)
   const lines = [...near.before, ...linesOf(near.blocks), ...near.after]
   const { blocks } = blocksOfMarks(marksOfBlocks(blocksOf(lines)), [], AS_NOTE)
   if (JSON.stringify(linesOf(blocks)) !== JSON.stringify(lines)) return null

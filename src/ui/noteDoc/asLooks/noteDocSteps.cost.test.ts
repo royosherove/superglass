@@ -78,6 +78,28 @@ const BLANK_SIGNS = [
   0x1b, 0xfffd, 0xe0001, 0xd800,
 ]
 const linesOf = (point: number, lines: number): string => `${sign(point)}\n`.repeat(lines)
+describe('a text of many lines laid into the middle of a long line', () => {
+  beforeEach(() => {
+    handed.characters = 0
+  })
+
+  /** A paragraph of about 8,000 characters of plain words. */
+  const LONG = blocksOfNote(`Lay ${'some words '.repeat(726)}here`)
+
+  // The lines of marks fill the note before the last of them: they are refused, at the same small cost.
+  it.each([
+    ['x', true],
+    ['**a**a**a', false],
+    [`${sign(0x5c)}*`, true],
+  ])('hands the reader the words after the caret a few times, not twice for every line: 190 lines of %s', (line, hasRoom) => {
+    const text = Array.from({ length: 190 }, () => line).join('\n')
+    const stepped = laid(LONG, { block: 0, item: 0, offset: 3 }, text)
+    expect(stepped.ok).toBe(hasRoom)
+    // The plain way hands them over twice a line and more: over 3,000,000 characters.
+    expect(handed.characters).toBeLessThan(12 * 8_000 + 190 * 400)
+  })
+})
+
 const MB5 = 5_000_000
 
 describe('the cost of a text laid into a note as it looks', () => {

@@ -184,6 +184,27 @@ test('a pasted and a dropped fragment of a web page leave no element in the look
   expect(errors).toEqual([])
 })
 
+test('a pasted mark of a picture stays in the look as its letters, and the note is still typed as it looks', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors, asked } = await noteOpen(page)
+  const look = await looksOf(page, dialog)
+  const MARK = '![what it shows](picture 1)'
+  await page.evaluate((text) => navigator.clipboard.writeText(text), `\nSee ${MARK} here\n${MARK}\nand on`)
+  await page.keyboard.press('ControlOrMeta+V')
+  await expect(look.locator('code')).toHaveText([MARK, MARK])
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  expect(KNOWN).toEqual(expect.arrayContaining(await tagsOf(look)))
+  // The look is still typed into.
+  await expect(look).toBeFocused()
+  await page.keyboard.type(' typed')
+  await expect(look.locator('p').last()).toHaveText('and on typed')
+  const tick = sign(0x60)
+  expect(await markdownOf(dialog)).toBe(`${BEGAN}\n\nSee ${tick}${MARK}${tick} here\n\n${tick}${MARK}${tick}\n\nand on typed`)
+  await expect(dialog.getByRole('textbox', { name: LOOKS_FIELD })).toBeVisible()
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})
+
 test('the chords that take a word away take one away in the look, before the caret and after it', async ({ page }) => {
   const { dialog, errors } = await noteOpen(page)
   await looksOf(page, dialog)
@@ -201,6 +222,42 @@ test('the chords that take a word away take one away in the look, before the car
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press(`${word}+Backspace`)
   expect(await markdownOf(dialog)).toBe('e night')
+  expect(errors).toEqual([])
+})
+
+test('the chord that takes a line away to its start takes the words of the line that the page draws, as one step', async ({ page }) => {
+  // A paragraph that the look wraps into several lines.
+  const long = `${BEGAN} ${'to count the open tickets '.repeat(14)}today`
+  const { dialog, errors } = await noteOpen(page, undefined, long)
+  const look = await looksOf(page, dialog)
+  const paragraph = look.locator('p')
+  await expect(paragraph).toHaveText(long)
+  // Command and Backspace on a Mac; Control, Shift and Backspace elsewhere.
+  const toLineStart = process.platform === 'darwin' ? 'Meta+Backspace' : 'Control+Shift+Backspace'
+  const words = async (): Promise<string> => ((await paragraph.textContent()) ?? '').trimEnd()
+  await page.keyboard.press(toLineStart)
+  const once = await words()
+  // The words of the last line of the page went, and no line before it.
+  expect(long.startsWith(once)).toBe(true)
+  expect(once.length).toBeLessThan(long.length)
+  expect(once.length).toBeGreaterThan(long.length / 2)
+  // The caret ends the line before now: the chord takes the words of that line, as a field does.
+  await page.keyboard.press(toLineStart)
+  const twice = await words()
+  expect(once.startsWith(twice)).toBe(true)
+  expect(twice.length).toBeLessThan(once.length)
+  expect(twice.length).toBeGreaterThan(0)
+  // Each was one step.
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(words).toBe(once)
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(words).toBe(long)
+  // At the start of a line of the page the chord is Backspace: one sign goes.
+  await page.keyboard.press('Home')
+  await page.keyboard.press(toLineStart)
+  await expect.poll(async () => (await words()).length).toBe(long.length - 1)
+  await page.keyboard.press('ControlOrMeta+Z')
+  expect(await markdownOf(dialog)).toBe(long)
   expect(errors).toEqual([])
 })
 
@@ -281,6 +338,47 @@ for (const [holds, markdown, fits] of NOTES_BY_ROOM) {
     expect(errors).toEqual([])
   })
 }
+
+test('after a paste of many lines the look scrolls so that the caret is seen, and again after a step back and forward', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors } = await noteOpen(page)
+  const look = await looksOf(page, dialog)
+  /** How far the caret stands outside the look, above it and below it (0 or less: inside), and how far the look is scrolled. */
+  const caretSeen = () =>
+    look.evaluate((el) => {
+      const selection = window.getSelection()
+      const node = selection?.focusNode
+      if (!selection || !node) return null
+      const caret = document.createRange()
+      caret.setStart(node, selection.focusOffset)
+      const at = caret.getClientRects()[0] ?? (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect()
+      const frame = el.getBoundingClientRect()
+      return at ? { above: Math.round(frame.top - at.top), below: Math.round(at.bottom - frame.bottom), scrolled: Math.round(el.scrollTop) } : null
+    })
+  const inside = { above: expect.any(Number), below: expect.any(Number), scrolled: expect.any(Number) }
+
+  await page.evaluate((text) => navigator.clipboard.writeText(text), `\n${Array.from({ length: 120 }, (_, line) => `line ${line}`).join('\n')}`)
+  await page.keyboard.press('ControlOrMeta+V')
+  await expect(look.locator('p')).toHaveCount(121)
+  const pasted = await caretSeen()
+  expect(pasted).toEqual(inside)
+  expect(pasted?.below).toBeLessThanOrEqual(0)
+  expect(pasted?.above).toBeLessThanOrEqual(0)
+  expect(pasted?.scrolled).toBeGreaterThan(0)
+
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect(look.locator('p')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect(look.locator('p')).toHaveCount(121)
+  const again = await caretSeen()
+  expect(again?.below).toBeLessThanOrEqual(0)
+  expect(again?.above).toBeLessThanOrEqual(0)
+  // A word typed there is seen where it is typed.
+  await page.keyboard.type(' and on')
+  await expect(look.locator('p').last()).toHaveText('line 119 and on')
+  await expect(look.locator('p').last()).toBeInViewport()
+  expect(errors).toEqual([])
+})
 
 test('the switch changes no letter of a note with Hebrew, a face and a long line, and what an input method composes in the look joins its Markdown', async ({ page, context }) => {
   const { dialog, errors } = await noteOpen(page)

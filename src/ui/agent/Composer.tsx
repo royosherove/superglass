@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { ArrowUp, CircleStop } from 'lucide-react'
-import { Button, TextArea } from '../kit'
+import { Button, isImeKey, TextArea } from '../kit'
 import { runCommand } from '../../commands/registry'
 import { focusAgentChat } from './actions'
 import { agent, useAgent } from './agent'
@@ -165,8 +165,8 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
           }
           if (e.key !== 'Escape' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return
           // While an input method is putting a word together, Esc is its key (it takes the word back): the
-          // agent works on and the cursor stays in the box. (229 is how Safari marks the key that ends one.)
-          if (e.nativeEvent.isComposing || e.keyCode === 229) {
+          // agent works on and the cursor stays in the box.
+          if (isImeKey(e.nativeEvent)) {
             e.preventDefault()
             e.stopPropagation()
             return

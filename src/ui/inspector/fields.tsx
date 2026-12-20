@@ -1,6 +1,6 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState } from 'react'
 import type { FocusEvent, HTMLAttributes, KeyboardEvent, ReactNode, Ref } from 'react'
-import { Field, Slider, TextArea, TextField, Tooltip } from '../kit'
+import { Field, isImeKey, Slider, TextArea, TextField, Tooltip } from '../kit'
 import { oneUndoStep } from './bind'
 import { LABEL_LIMIT } from './limits'
 import { isMixed } from './mixed'
@@ -152,7 +152,7 @@ export function LabelField({ value, onCommit, placeholder, rows = 2, label = 'Te
     // Shift+Enter is the line break; Alt+Enter is left to the browser; ⌘/Ctrl+Enter is the kit's own commit key.
     // While an input method is composing, Enter belongs to it.
     if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return
-    if (event.nativeEvent.isComposing) return
+    if (isImeKey(event.nativeEvent)) return
     event.preventDefault()
     draft.onCommit(event.currentTarget.value)
   }

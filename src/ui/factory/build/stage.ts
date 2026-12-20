@@ -6,6 +6,7 @@ import type { Finding } from '../../../factory/advice'
 import type { Tone } from '../../../model/factory'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { isImeKey } from '../../kit/chord'
 import { useShell } from '../shell'
 import { goToFinding, layerOf, leaveFinding } from './goTo'
 import { findings, useBuild } from './store'
@@ -126,7 +127,7 @@ function followSelection(): void {
  * selection.
  */
 function onEscape(e: KeyboardEvent): void {
-  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+  if (e.key !== 'Escape' || e.defaultPrevented || isImeKey(e) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
   if (useBuild.getState().openFinding === null) return
   const ui = useUI.getState()
   if (ui.dialog !== null || ui.gesture !== null || ui.tool !== 'select' || inputHeld()) return

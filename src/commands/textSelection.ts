@@ -1,5 +1,6 @@
 import { isOnStage } from '../scene/interaction/stage'
 import { useUI } from '../store/uiStore'
+import { isImeKey } from '../ui/kit/chord'
 
 /**
  * Text selected on the page is the person's to copy for as long as they are with it, and no longer.
@@ -141,7 +142,7 @@ export function installTextSelection(target: Window = window): () => void {
     pressed = false
   }
   const onEscape = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    if (e.key !== 'Escape' || e.defaultPrevented || isImeKey(e)) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || pressed) return
     const active = target.document.activeElement
     if (active && (inField(active) || active.closest(LAYER) !== null)) return

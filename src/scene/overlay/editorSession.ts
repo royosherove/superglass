@@ -6,6 +6,7 @@ import { connectorTextSize } from '../../model/textSize'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
+import { isImeKey } from '../../ui/kit/chord'
 import { bridge, worldToScreen } from '../bridge'
 import { stageContent } from '../diagramTransition'
 import { loopsStandArched } from '../homeLoops/arched'
@@ -255,7 +256,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.isComposing || e.keyCode === 229) {
+    if (isImeKey(e)) {
       // An input method is composing: Enter and Escape belong to it.
       e.stopPropagation()
       return

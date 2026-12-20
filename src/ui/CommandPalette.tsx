@@ -31,7 +31,7 @@ import { connectTo } from './connectTo/commands'
 import { goFromList, useRingOf } from './find/go'
 import { ItemRow } from './find/ItemRow'
 import { useItemsFound } from './find/useItemsFound'
-import { cx, Dialog, EmptyState, IconButton, Kbd, TextField } from './kit'
+import { cx, Dialog, EmptyState, IconButton, isImeKey, Kbd, TextField } from './kit'
 import { AwsRowSign } from './rail/AwsRowSign'
 import '../commands/palette/palette.css'
 
@@ -253,7 +253,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // Option goes with one key here: Enter, which picks with the connection taken off, or connects to the lit shape of the drawing.
-    if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || (e.altKey && e.key !== 'Enter')) return
+    if (isImeKey(e.nativeEvent) || e.metaKey || e.ctrlKey || (e.altKey && e.key !== 'Enter')) return
     switch (e.key) {
       case 'ArrowDown':
         move(1)

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { cx, TextField } from '../kit'
+import { cx, isImeKey, TextField } from '../kit'
 
 export interface NameFieldProps {
   /** The name as it stands: the field starts with it, selected. */
@@ -60,7 +60,7 @@ export function NameField({ name, label, onFinish, className }: NameFieldProps) 
         // file is not written under the old name (finding files-9).
         onCommit={(typed) => finish(true, true, typed)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (isImeKey(e.nativeEvent)) return
           if (e.key === 'Enter' || e.key === 'Escape') {
             // Handled here in full: the kit field's own Esc would blur, and blur keeps the text. Stopping the
             // event also keeps Esc from reaching the stage, where it would close the diagram being renamed.

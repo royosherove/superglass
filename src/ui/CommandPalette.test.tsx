@@ -181,12 +181,28 @@ describe('the command of a row that is chosen in the list of commands', () => {
     field.remove()
   })
 
-  /** The arrows down to a command's row, then Enter in the list's field. */
-  function chooseWithEnter(id: string): void {
+  /** The arrows down to a command's row. */
+  function light(id: string): void {
     const inHandNow = () => document.querySelector('.palette [role="option"][aria-selected="true"]')?.getAttribute('data-command')
     for (let presses = 0; presses < 12 && inHandNow() !== id; presses++) down(1)
-    act(() => void press('Enter', document.querySelector('.palette [role="combobox"]') ?? document.body))
   }
+
+  /** Enter in the list's field, as the keyboard sends it or as an input method marks it. */
+  const enterInTheField = (marked: KeyboardEventInit = {}): void => act(() => void press('Enter', document.querySelector('.palette [role="combobox"]') ?? document.body, marked))
+
+  /** The arrows down to a command's row, then Enter in the list's field. */
+  function chooseWithEnter(id: string): void {
+    light(id)
+    enterInTheField()
+  }
+
+  it('is not run by the Enter that ends a word of an input method, marked as composing or by key code 229; the Enter after it runs it', () => {
+    light('test.ask')
+    for (const ofInputMethod of [{ isComposing: true }, { keyCode: 229 }]) enterInTheField(ofInputMethod)
+    expect({ ran: found !== null, listOpen: document.querySelector('.palette') !== null }).toEqual({ ran: false, listOpen: true })
+    enterInTheField()
+    expect(found).not.toBeNull()
+  })
 
   it('runs within the Enter that chose it: a letter typed at once goes to the field the command opened and arms no tool of the stage', () => {
     chooseWithEnter('test.ask')

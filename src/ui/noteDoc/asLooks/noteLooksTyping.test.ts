@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { marksOfBlocks } from '../../../model/explanationMarks'
-import { deleted, NOTHING_SELECTED } from './noteDocSteps'
+import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
+import { AS_NOTE } from '../../../model/explanationRead'
+import { deleted, NOT_SAID, NOTHING_SELECTED } from './noteDocSteps'
 import type { Caret, Range, Stepped } from './noteDocSteps'
-import { heldAfter } from './noteDocStepsTestkit'
+import { endOf, heldAfter } from './noteDocStepsTestkit'
 import { blocksOfNote, FACE, HEBREW, sign } from './noteDocStepsTexts'
-import { AT_THE_CARET, composed, IN_NO_WORDS, inputStep, laid, parted, pasted, pressed, rewritten, rewrittenIn, selected, shownOf, standOfPlace, toggled } from './noteLooksTyping'
+import { AT_THE_CARET, composed, IN_NO_WORDS, inputStep, laid, parted, pasted, pressed, rewritten, rewrittenIn, selected, shownOf, SOFT_LINES, standOfPlace, toggled } from './noteLooksTyping'
 
 /** A paragraph, a list of two with dots, and a paragraph with a strong word. */
 const NOTE = 'Count the tickets\n\n- open ones\n- closed ones\n\nThen call **Dana**.'
@@ -53,6 +54,37 @@ describe('plain text laid into a note that is typed as it looks', () => {
       expect(pasted(blocks, at(0, 0, 17), blank.repeat(12_000)), `U+${blank.codePointAt(0)?.toString(16)}`).toMatchObject({ cut: false, stepped: { ok: true, blocks } })
       expect(pasted(blocks, at(0, 0, 17), `${blank.repeat(12_000)}seen`).cut).toBe(true)
     }
+  })
+
+  it('says that the rest was left out where it holds a sign that a note keeps as a word, though it is of no script', () => {
+    // An Arabic sign of a verse and one of a number, a Kaithi sign, two of a font's own, and one that no script has yet.
+    for (const kept of [0x6dd, 0x600, 0x110bd, 0xe000, 0xf8ff, 0x378].map((point) => sign(point))) {
+      const said = `U+${kept.codePointAt(0)?.toString(16)}`
+      expect(pasted([], IN_NO_WORDS, kept), said).toMatchObject({ cut: false, stepped: { ok: true, blocks: [{ block: 'text', runs: [{ text: kept }] }] } })
+      expect(pasted(blocks, at(0, 0, 17), `${'a'.repeat(6_000)}${'\n'.repeat(4_000)}${kept.repeat(3)}`).cut, said).toBe(true)
+    }
+  })
+
+  it('lays the mark of a picture in a pasted text as its letters, between backticks: the reader has no sentence for the note', () => {
+    const MARK = '![shown](picture 1)'
+    for (const [text, becomes] of [
+      [MARK, `\`${MARK}\``],
+      [`See ${MARK} and ![more](Picture 12).`, `See \`${MARK}\` and \`![more](Picture 12)\`.`],
+      ['the end of one alone](picture 3)', 'the end of one alone`](picture 3)`'],
+      [`First\r\n${MARK}\nLast`, `First\n\n\`${MARK}\`\n\nLast`],
+      // In code already: as it was pasted.
+      [`\`${MARK}\` is how a picture is written`, `\`${MARK}\` is how a picture is written`],
+    ]) {
+      const markdown = written(pasted([], IN_NO_WORDS, text).stepped)
+      expect(markdown, text).toBe(becomes)
+      expect(blocksOfMarks(markdown, [], AS_NOTE).notes, text).toEqual([])
+    }
+    expect(pasted(blocks, at(0, 0, 17), ` ${MARK}`).stepped).toMatchObject({ ok: true, blocks: [{ runs: [{ text: 'Count the tickets ' }, { text: MARK, code: true }] }, {}, {}] })
+  })
+
+  it('lays nothing of a pasted text that would leave a sentence of the reader in the note, and says that Markdown cannot say it', () => {
+    const open = blocksOfNote('See the end of a mark ](picture')
+    expect(pasted(open, endOf(open), ' 3) there')).toEqual({ stepped: { ok: false, why: NOT_SAID }, cut: false })
   })
 
   it('lays the text in place of the selected words', () => {
@@ -108,6 +140,21 @@ describe('what a change of the browser means as a step', () => {
     expect(written(inputStep(blocks, at(2, 0, 14), 'deleteWordBackward', ''))).toBe(NOTE.replace('**Dana**.', '.'))
   })
 
+  it('takes the words from the caret to the start or the end of its line away by the chords of a line, soft and hard', () => {
+    for (const kind of ['Soft', 'Hard']) {
+      expect(written(inputStep(blocks, at(0, 0, 9), `delete${kind}LineBackward`, '')), kind).toBe(NOTE.replace('Count the tickets', 'tickets'))
+      expect(written(inputStep(blocks, at(0, 0, 9), `delete${kind}LineForward`, '')), kind).toBe(NOTE.replace('Count the tickets', 'Count the'))
+      expect(written(inputStep(blocks, at(1, 1, 6), `delete${kind}LineBackward`, '')), kind).toBe(NOTE.replace('closed ones', 'ones'))
+      // At that end of the line already, the chord is Backspace or Delete: two lines are one.
+      expect(inputStep(blocks, at(1, 1, 0), `delete${kind}LineBackward`, ''), kind).toEqual(deleted(blocks, at(1, 1, 0), 'back'))
+      expect(inputStep(blocks, at(0, 0, 17), `delete${kind}LineForward`, ''), kind).toEqual(deleted(blocks, at(0, 0, 17), 'forward'))
+      // Over selected words it takes those away, as every deletion does.
+      expect(written(inputStep(blocks, over(at(0, 0, 6), at(0, 0, 10)), `delete${kind}LineBackward`, '')), kind).toBe(NOTE.replace('Count the tickets', 'Count tickets'))
+    }
+    expect(inputStep(blocks, { block: 0, item: 0, offset: 17, opens: 'text' }, 'deleteSoftLineBackward', '')).toEqual(deleted(blocks, { block: 0, item: 0, offset: 17, opens: 'text' }, 'back'))
+    expect([...SOFT_LINES]).toEqual([['deleteSoftLineBackward', 'backward'], ['deleteSoftLineForward', 'forward']])
+  })
+
   it('takes a word of Hebrew and a face away whole', () => {
     const note = blocksOfNote(`one ${HEBREW} ${FACE}`)
     const end = `one ${HEBREW} ${FACE}`.length
@@ -129,9 +176,9 @@ describe('what a change of the browser means as a step', () => {
     expect(written(inputStep(blocks, at(1, 1, 0), 'deleteWordBackward', ''))).toBe(NOTE.replace('open ones\n- closed', 'open onesclosed'))
   })
 
-  it('deletes the range that a word or a line names, and nothing for a line where only a caret is known', () => {
+  it('deletes the range that a word or a line names, and nothing for a deletion that it does not know', () => {
     expect(written(inputStep(blocks, over(at(0, 0, 0), at(0, 0, 6)), 'deleteWordBackward', ''))).toBe(NOTE.replace('Count the', 'the'))
-    expect(inputStep(blocks, at(0, 0, 5), 'deleteSoftLineForward', '')).toBeNull()
+    expect(inputStep(blocks, at(0, 0, 5), 'deleteEntireSoftLine', '')).toBeNull()
   })
 
   it('puts a mark on by the format changes of a browser', () => {

@@ -3,6 +3,7 @@ import type { ComponentType, KeyboardEvent as ReactKeyboardEvent, PointerEvent a
 import { isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
+import { isImeKey } from '../kit'
 import { clampDock, DOCK_STANDARD, dockKey, dockLimits } from './dockSize'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { useFactoryViewParts } from './slots'
@@ -54,7 +55,7 @@ function OpenDock({ view, height, Content }: { view: AnyView; height: number; Co
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const from = drag.current
-      if (!from || e.key !== 'Escape' || e.isComposing) return
+      if (!from || e.key !== 'Escape' || isImeKey(e)) return
       e.preventDefault()
       e.stopPropagation()
       drag.current = null

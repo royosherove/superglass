@@ -11,6 +11,7 @@ import type { Constraint, Waiting } from '../../../factory/waits'
 import type { ArchDocument, FactoryRun, ID, ScenarioChange, StationId, WhatIf } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { isImeKey } from '../../kit/chord'
 import { besideOnStage } from '../besideOnStage'
 import { handNow, onStage, wasBeside, whatIfOfPlay } from './session'
 import { useBottleneck } from './store'
@@ -281,7 +282,7 @@ function unlight(): void {
  * typed in or someone is presenting, whose Esc ends that.
  */
 function onEscape(e: KeyboardEvent): void {
-  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+  if (e.key !== 'Escape' || e.defaultPrevented || isImeKey(e) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
   if (useRun.getState().spotlight === null) return
   const ui = useUI.getState()
   if (ui.presenting || ui.dialog !== null || ui.gesture !== null || ui.tool !== 'select' || inputHeld()) return

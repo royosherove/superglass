@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- If you type with an input method (Japanese, Chinese, Korean) in Safari, Enter (Return on a Mac) that accepts
+  a candidate only accepts it, and Esc that takes one back only takes it back: in the name of a shape or of a
+  diagram, in the list of commands, in the keyboard shortcuts and wherever a key runs a command. The next
+  Enter keeps the name or runs the command, as in other browsers. We have not tried this in Safari itself;
+  the tests send the key the way Safari marks it.
 - The question about a linked diagram on the web takes a press of the pointer on "Download" and on "Link
   this shape to that address" only after the pointer has moved since the button appeared, and says so
   above its buttons. A key on the button needs no move of the pointer. Where the host names another
@@ -57,7 +62,8 @@
   rewrites the note's Markdown the way Superglass spells it: a numbered list counts from 1, a nested
   list becomes one flat list, a line break made with two spaces becomes a plain one, and extra blank
   lines and Windows line endings go; every word, link, heading and list is kept. A paste or a drop
-  goes in as text and the Markdown marks in it are read, so a pasted Markdown link becomes a link.
+  goes in as text and the Markdown marks in it are read, so a pasted Markdown link becomes a link; the
+  mark of a picture stays as its letters, shown as code.
   A pasted text longer than the 10,000 characters a note holds is cut there, and the editor says so
   when more than blank lines was left out.
 - A sticky note that is a document shows strong words in bold, emphasised words slanted and code in the

@@ -1,7 +1,8 @@
+import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
 import { withinBound } from '../noteDocBound'
-import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOTHING_ABOVE, NOTHING_SELECTED, saysNoWords, typed, wordsByLine } from './noteDocSteps'
+import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, saysNoWords, typed, wordsByLine } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { ended, walked } from './noteDocStepsNear'
 import type { Walk, Walked } from './noteDocStepsNear'
@@ -37,14 +38,23 @@ type Refused = Extract<Stepped, { ok: false }>
 const refused = (why: string): Refused => ({ ok: false, why })
 
 /**
+ * The most lines with words, after the first, of a text that is laid by a step on the whole note for each. Such
+ * a step writes and reads all of the note: many of them hold the page.
+ */
+export const LINES_BY_WHOLE_STEPS = 200
+export const TOO_MANY_LINES = `A text of more than ${LINES_BY_WHOLE_STEPS} lines cannot be laid here at once: paste it in parts, or under "Markdown".`
+
+/**
  * The steps of a text laid at a caret or in place of a range, line by line, and where they end: the first step
  * that is refused, or the walk after the last. A line with no words costs no step, however many there are: they
  * are counted, and only the line breaks that change anything are pressed before the next words, or at the end
  * of the text.
  *
  * `near`: the steps after the first that is done are taken on the lines near the caret (./noteDocStepsNear.ts).
+ * `most`: a text with more lines of words than these after its first is refused where a line of it would be laid
+ * by a step on the whole note.
  */
-function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string, near: boolean): Walk | Refused {
+function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string, near: boolean, most = Number.POSITIVE_INFINITY): Walk | Refused {
   if (text.length > AS_NOTE.bounds.text) return refused(NO_ROOM)
   const [first, ...rest] = text.replace(/\r\n?/g, '\n').split('\n')
   let stepped: Stepped
@@ -54,10 +64,13 @@ function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: st
   if (!stepped.ok) return stepped
   const aStepIsDone = first !== '' || 'from' in at
   let walk: Walk = { whole: stepped, goes: !near ? 'whole' : aStepIsDone ? 'near' : 'whole once' }
+  const says = rest.map((line) => !saysNoWords(line))
+  const tooMany = says.filter(Boolean).length > most
   let breaks = 0
-  for (const line of rest) {
+  for (const [index, line] of rest.entries()) {
     breaks += 1
-    if (saysNoWords(line)) continue
+    if (!says[index]) continue
+    if (tooMany && walk.goes === 'whole') return refused(TOO_MANY_LINES)
     const begun = linesBegun(walk, Math.min(breaks, BREAKS_THAT_COUNT))
     if (begun.refused !== undefined) return refused(begun.refused)
     const worded = walked(begun.walk, (some, caret, around) => typed(some, caret, line, around))
@@ -71,10 +84,10 @@ function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: st
 
 /**
  * A text laid with every step taken on the whole note: what `laid` gives, at the cost of the whole note for
- * every line.
+ * every line. `most`: the lines of words after the first that it lays so; a text of more is refused.
  */
-export function laidByWholeSteps(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): Stepped {
-  const walk = walkOf(blocks, at, text, false)
+export function laidByWholeSteps(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string, most?: number): Stepped {
+  const walk = walkOf(blocks, at, text, false, most)
   return 'whole' in walk ? walk.whole : walk
 }
 
@@ -85,20 +98,47 @@ export function laidByWholeSteps(blocks: readonly ExplanationBlock[], at: Caret 
  *
  * However many lines it has, the note is written as Markdown and read back a few times, not once a line: the
  * lines are laid near the caret and the whole note is read at the end. Where that reading is not the lines that
- * were laid, the text is laid by whole steps.
+ * were laid, and in a note that holds a picture, the text is laid by whole steps: up to a bound of lines
+ * (`LINES_BY_WHOLE_STEPS`), past which it is refused.
  */
 export function laid(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): Stepped {
-  const walk = walkOf(blocks, at, text, true)
-  return 'whole' in walk ? (ended(walk) ?? laidByWholeSteps(blocks, at, text)) : walk
+  const walk = walkOf(blocks, at, text, true, LINES_BY_WHOLE_STEPS)
+  return 'whole' in walk ? (ended(walk) ?? laidByWholeSteps(blocks, at, text, LINES_BY_WHOLE_STEPS)) : walk
 }
 
-/** What is seen of a text: anything but a blank, a line break and a sign that draws nothing. */
-const SEEN = /[^\s\p{C}]/u
+/** Blanks and line breaks of every kind: a note keeps none of them where no word stands beside them. */
+const BLANKS = /\s+/gu
 
-/** A text from the clipboard or from a drag, laid as far as a note holds: `cut` where something that is seen was left out of it. */
+/**
+ * The mark of a picture in a line, or the end of one. A note that is typed as it looks has no picture in hand, and
+ * the reader has a sentence for a line that holds such a mark outside code: with a sentence of the reader a note
+ * is no longer typed as it looks.
+ */
+const PICTURE_MARK = /(?:!?\[[^\]\n]*)?\]\(picture \d+\)/gi
+
+/**
+ * A text with the marks of pictures as their letters: between backticks, the one spelling in which the Markdown
+ * of a note keeps a mark as words. A line with a backtick before its first mark is as it was: the reader takes
+ * such a line as words already.
+ */
+const picturesAsLetters = (text: string): string =>
+  text.replace(/[^\r\n]+/g, (line) => {
+    const first = line.search(PICTURE_MARK)
+    return first < 0 || line.lastIndexOf('`', first) >= 0 ? line : line.replace(PICTURE_MARK, '`$&`')
+  })
+
+/**
+ * A text from the clipboard or from a drag, laid as far as a note holds: `cut` where what was left out of it,
+ * its blanks aside, says words as the note itself reads words. The mark of a picture is laid as its letters, and
+ * a text after which the reader would still have a sentence for the note is not laid: the look stays.
+ */
 export function pasted(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): { stepped: Stepped; cut: boolean } {
   const fits = withinBound(text)
-  return { stepped: laid(blocks, at, fits.text), cut: fits.cut && SEEN.test(text.slice(fits.text.length)) }
+  const cut = fits.cut && !saysNoWords(text.slice(fits.text.length).replace(BLANKS, ''))
+  const stepped = laid(blocks, at, picturesAsLetters(fits.text))
+  // A text that changed no block left the note as it was read before.
+  const readsWhole = !stepped.ok || sameBlocks(stepped.blocks, blocks) || blocksOfMarks(marksOfBlocks(stepped.blocks), [], AS_NOTE).notes.length === 0
+  return { stepped: readsWhole ? stepped : refused(NOT_SAID), cut }
 }
 
 /** True where a step left the blocks that it was handed: it moved the caret or opened a line, and changed no word. */
@@ -132,6 +172,16 @@ const MARKS = new Map<string, Mark>([
 export const AT_THE_CARET = new Set(['insertText', ...BREAKS, 'deleteContentBackward', 'deleteContentForward'])
 /** The changes that take a word away. A browser may name no range for them: the step then finds the word beside the caret. */
 const WORDS_AWAY = new Set(['deleteWordBackward', 'deleteWordForward'])
+/**
+ * The changes that take away the words from the caret to where the page wraps its line, and the way each goes.
+ * Only the page knows where that is: the look asks it and hands the step those words (./NoteLooksSurface.tsx).
+ */
+export const SOFT_LINES = new Map<string, 'backward' | 'forward'>([
+  ['deleteSoftLineBackward', 'backward'],
+  ['deleteSoftLineForward', 'forward'],
+])
+/** The changes that take away the words from the caret to an end of its line: with a caret alone, the line of the note. */
+const LINES_AWAY = new Set([...SOFT_LINES.keys(), 'deleteHardLineBackward', 'deleteHardLineForward'])
 
 /** The Markdown and the caret before a step of the look. */
 export interface Stood {
@@ -186,6 +236,15 @@ function wordBeside(blocks: readonly ExplanationBlock[], at: Caret, toward: 'bac
   return back ? { from: { ...place, offset: at.offset - length }, to: place } : { from: place, to: { ...place, offset: at.offset + length } }
 }
 
+/** The words from a caret to the start or the end of its line, as a range; null where it stands at that end, or in a line with no words yet. */
+function lineBeside(blocks: readonly ExplanationBlock[], at: Caret, toward: 'back' | 'forward'): Range | null {
+  const words = at.opens === undefined ? wordsByLine(blocks)[lineOf(blocks, at)] : null
+  if (words === null || words === undefined) return null
+  const place: Place = { block: at.block, item: at.item, offset: at.offset }
+  const end = toward === 'back' ? 0 : words.length
+  return end === at.offset ? null : { from: place, to: { ...place, offset: end } }
+}
+
 /**
  * What a change that a browser is about to make to the page means as a step: `inputType` and `data` are those of
  * its `beforeinput`. Null where it means none: the page stays as it is, since the change itself is cancelled.
@@ -199,10 +258,11 @@ export function inputStep(blocks: readonly ExplanationBlock[], at: Caret | Range
   if ('from' in at) return deleted(blocks, at, 'back')
   const toward = inputType.endsWith('Forward') ? 'forward' : 'back'
   if (AT_THE_CARET.has(inputType)) return deleted(blocks, at, toward)
-  if (!WORDS_AWAY.has(inputType)) return null
-  // At an end of a line there is no word that way: the chord is Backspace or Delete there, and joins two lines.
-  const word = wordBeside(blocks, at, toward)
-  return word ? deleted(blocks, word, 'back') : deleted(blocks, at, toward)
+  const beside = WORDS_AWAY.has(inputType) ? wordBeside : LINES_AWAY.has(inputType) ? lineBeside : null
+  if (!beside) return null
+  // At an end of a line there are no words that way: the chord is Backspace or Delete there, and joins two lines.
+  const away = beside(blocks, at, toward)
+  return away ? deleted(blocks, away, 'back') : deleted(blocks, at, toward)
 }
 
 /** The place of a point of the page: never past the words of its line, where a space that waits is drawn. */

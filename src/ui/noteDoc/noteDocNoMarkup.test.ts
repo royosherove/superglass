@@ -15,7 +15,8 @@ const MAKES_MARKUP = /\b(?:dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|
 
 /**
  * Four spellings more that hand a text to the browser as something to run or to fetch, each with lines that it
- * refuses. A bracket names a property where it stands against a name, a bracket or a parenthesis: a list is none.
+ * refuses. A bracket names a property where it stands against a name, a bracket or a parenthesis, with or without
+ * the mark that says "it is there" or the two that say "if it is there": a list is none.
  * An address is set on an element of the page, whose name begins with a small letter: a component of the app is
  * none. WHAT THIS ROW CANNOT SEE: a name that is put together in another statement and handed on (`el[name]`),
  * a bracket set apart from its name by a space, an element whose name is held in a name of the code,
@@ -26,8 +27,8 @@ const MAKES_MARKUP = /\b(?:dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|
 const SPELLINGS: ReadonlyArray<readonly [name: string, refused: RegExp, lines: readonly string[]]> = [
   [
     'a property named by a bracket with a text that is put together',
-    /(?<=[\w$\])])\[(?:[^\]\n]*['"`]\s*\+|[^\]\n]*\+\s*['"`]|\s*`[^`\n]*\$\{)/,
-    ["el['inner' + 'HTML'] = text", 'el[prefix + "HTML"] = text', "el['outer' +\n 'HTML']", 'el[`inner${kind}`] = text', "items[0]['inner' + 'HTML'] = text", "look()['src' + 'doc'] = text", "this.$el['on' + name] = text"],
+    /(?<=[\w$\])]!?|\?\.)\[(?:[^\]\n]*['"`]\s*\+|[^\]\n]*\+\s*['"`]|\s*`[^`\n]*\$\{)/,
+    ["el['inner' + 'HTML'] = text", 'el[prefix + "HTML"] = text', "el['outer' +\n 'HTML']", 'el[`inner${kind}`] = text', "items[0]['inner' + 'HTML'] = text", "look()['src' + 'doc'] = text", "this.$el['on' + name] = text", "el?.['insertAdjacent' + 'HTML']('beforeend', text)", "el!['inner' + 'HTML'] = text", "look()!['src' + 'doc'] = text"],
   ],
   ['an attribute that begins with on, set by its name', /setAttribute(?:NS)?\(\s*(?:null\s*,\s*)?['"`]on/i, ["el.setAttribute('onclick', text)", 'el.setAttributeNS(null, "onLoad", text)']],
   [
@@ -67,6 +68,8 @@ describe('the files that draw a sticky note', () => {
       'for (const name of [`quiet:${chatId}`, `stop:${chatId}`]) clearTimer(name)',
       "const said = [name, count + ' more']",
       "say(['one' + more, 'two'])",
+      "if (!['one' + more, 'two'].includes(name)) return",
+      "const said = many ? ['one' + more] : []",
       // A picture drawn through a component of the app, which holds the rule of what is fetched.
       '<Picture src={block.src} alt={block.alt} />',
       '<Explanation\n  blocks={blocks}\n  src={source}\n/>',

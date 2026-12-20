@@ -923,7 +923,7 @@ export function installHotkeys(target: Window = window): () => void {
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing) return
+    if (e.defaultPrevented || isImeKey(e)) return
     const inInput = isTextInput(e.target)
     if (inInput && typedWithAltGr(e)) return
     // Typing: a character, Enter, or a correction, with nothing held that makes it a command. Tab, Escape and
