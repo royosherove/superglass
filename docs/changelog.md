@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A right-angled connector that ran straight through a shape, where a long row or a ring of shapes stood
+  in its way, now goes round them where there is a clear way. Its corners stay out of the shapes too,
+  unless three or more connectors join the same two shapes: those lie side by side, and a corner of one
+  may touch a shape beside it. While you drag a shape, such a connector keeps its way and takes the new
+  one when you let go. A connector whose end you carry goes round once you put the end down. This is for
+  connectors whose ends choose their own sides.
 - In SVG, PDF and PowerPoint exports, the line of a connector stops at its label and continues after it, as
   it does in the app.
 - In the 3D view, a long layer name on a round, diamond or hexagon sheet ends with three dots where the

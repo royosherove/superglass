@@ -17,6 +17,7 @@ import type { CableHands, NoCable } from './bundles'
 import { clampOffset, outlineExit, pointInOutline, sideAnchor, standingOutline } from './outline'
 import {
   add,
+  countSearchSteps,
   densify,
   distance,
   finite,
@@ -41,10 +42,13 @@ import {
   vec,
 } from './path'
 import type { Obstacles, OrthogonalOptions, PlanEnd } from './path'
+import { Lanes, runOf } from './lanes'
 import type { RoutedEdge } from './routeTypes'
 import { bandBetween, bandCuts, thinBandBow } from './sankeyBand'
 import { bandHeightAt, sankeyLaid } from './sankeyLaid'
 import { textsApart } from './textsApart'
+import { wayOverSides } from './wayRound'
+import type { AskedOfLanes, SideAsked, WayOverSides } from './wayRound'
 
 /**
  * The connector router: how every connector runs through space.
@@ -758,6 +762,58 @@ function roomsOf(layer: readonly Shape[]): Rooms {
   return rooms
 }
 
+/** How near to a shape a way round may pass where the distance of a first bend leaves it no way. */
+const TIGHT_BERTH = 2
+
+/**
+ * The lanes of each list of shapes that connectors go round, for the walk (`wayRound.ts`): at the distance of a
+ * first bend and at the tight one, in the order that a way is asked of them. Made when a connector first asks,
+ * gone with the list.
+ */
+const lanesOfLayers = new WeakMap<readonly Shape[], readonly Lanes[]>()
+
+/** The list whose lanes were made last: the list of the next document differs from it by a shape or two in a drag. */
+let lanesMadeLast: readonly Shape[] | null = null
+
+/** Made from the lanes of the list before, where that list is known and few shapes differ (`Lanes.after`). */
+function lanesOf(layer: readonly Shape[]): readonly Lanes[] {
+  let lanes = lanesOfLayers.get(layer)
+  if (!lanes) {
+    const rooms = layer.map(keepOut)
+    const before = lanesMadeLast && lanesOfLayers.get(lanesMadeLast)
+    lanes = [ORTHOGONAL.minStub, TIGHT_BERTH].map((berth, distance) => (before && before[distance].after(rooms)) ?? new Lanes(rooms, { stub: ORTHOGONAL.stub, berth }))
+    lanesOfLayers.set(layer, lanes)
+    lanesMadeLast = layer
+  }
+  return lanes
+}
+
+/** The most steps of its own that the walk of one connector may take, over both distances. Past it the walk says nothing. */
+const MOST_OF_A_WALK = 1_650_000
+
+/**
+ * What a connector asked the walk (the sides that each end may take, the pair that a tie falls to) and the answer:
+ * the sides and the way taken, or null. With it, what the walk asked of the lanes: a shape that changes none
+ * of that leaves the answer what it is (`walkUntouched`).
+ */
+interface WalkAsked {
+  from: readonly SideAsked[]
+  to: readonly SideAsked[]
+  facing: readonly [number, number]
+  way: WayOverSides | null
+  asked: AskedOfLanes
+  /**
+   * True where the search had run before the walk was asked: the way is then taken only where its rounded corners
+   * lie in no shape (`Field.roundsClear`), and with none the sides of the search stand, with no search more.
+   */
+  afterSearch: boolean
+  /** True where a shape touched what the walk asked in a step of a drag, and the walk was not asked: it is asked when the drag is over. */
+  owed: boolean
+}
+
+/** True where the walk answered the same twice: the same sides and the same corner points to the number, or no way both times. */
+const sameWay = (p: WayOverSides | null, q: WayOverSides | null): boolean => JSON.stringify(p) === JSON.stringify(q)
+
 /**
  * What a route asked about the shapes around it: the bounds of every piece of path it wanted to know about
  * (minX, minZ, maxX, maxZ, four numbers apiece), and the bounds of all of them together. The route depends
@@ -810,6 +866,14 @@ class Field implements Obstacles {
   private round: readonly Shape[] | null = null
   private readonly named: Shape[]
   private readonly trace: Trace
+  /** What the walk was asked for the connector and what it answered (`walked`): null while it was not asked. */
+  walk: WalkAsked | null = null
+  /**
+   * True for a connector that is laid where a connector took the way of the walk (`routesOf`): a step that such
+   * a line is laid by (into the lane of its group, along a side, off another's line) is taken only where the
+   * line stays clear of every shape as it is drawn, when it is clear without the step.
+   */
+  holds = false
 
   constructor(layer: readonly Shape[], a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null, paths = new Map<string, Vec2[]>()) {
     this.paths = paths
@@ -819,6 +883,15 @@ class Field implements Obstacles {
     this.b = b
     this.named = (a === b ? [a] : [a, b]).filter((shape) => shape.caption !== null)
     this.trace = trace
+  }
+
+  /**
+   * True for the field of a list that is kept from one document to the next. A list made for one question (an
+   * end carried to the pointer: another list at every place of the pointer) is not walked: the walk would be
+   * taken anew at every place. Such a line is routed by the search until its end is put down.
+   */
+  get mayWalk(): boolean {
+    return this.rooms !== null
   }
 
   /** The shapes the route could go round, in the order of the list: listed when first asked for. */
@@ -854,6 +927,89 @@ class Field implements Obstacles {
   /** Writes down a part of the plan that the route depends on nothing standing in. */
   noteBox(minX: number, minZ: number, maxX: number, maxZ: number): void {
     noteBox(this.trace, minX, minZ, maxX, maxZ)
+  }
+
+  /**
+   * The sides that the walk takes for the two shapes of those that each may take, with its way between them
+   * (`wayOverSides`): null where it finds no way that is clear of every shape, and where it stops at its bound.
+   *
+   * The walk goes over the lanes of the whole list, and a line of a far shape can give it a way of fewer bends:
+   * the boxes of the trace do not say what it asked. The question and the answer are kept (`walk`) with what
+   * the walk asked of the lanes, for holding the shapes that change against it and for asking again.
+   */
+  walked(from: readonly SideAsked[], to: readonly SideAsked[], facing: readonly [number, number], afterSearch: boolean): WayOverSides | null {
+    const apart = new Set(this.layer.filter((shape) => !this.goesRound(shape)).map(keepOut))
+    const names = this.named.map((shape) => shape.caption!.block)
+    const asked: AskedOfLanes = { lanes: [], narrowed: 0, spare: 0 }
+    const { way } = wayOverSides(lanesOf(this.layer), { from, to, facing, apart, names }, ORTHOGONAL, MOST_OF_A_WALK, asked)
+    const clear = way !== null && !this.crosses(way.way) && (!afterSearch || this.roundsClear(way.way))
+    this.walk = { from, to, facing, way: clear ? way : null, asked, afterSearch, owed: false }
+    return this.walk.way
+  }
+
+  /**
+   * True where the right-angled line through these corner points passes through no shape as it is drawn, with its
+   * corners rounded: a corner point on the corner of a box is in no shape, and its rounding is. `noted`: written
+   * down like `crosses`, for an answer that is kept; not for one that is worked out anew for every document.
+   */
+  clearAsDrawn(corners: readonly Vec2[], noted: boolean): boolean {
+    return !(noted ? this.crosses(corners) : this.blocks(corners)) && this.roundsClear(corners)
+  }
+
+  /**
+   * True where no rounded corner of the line through these corner points lies in a shape: for a line whose
+   * straight pieces pass through none. A rounding lies between its corner point and the two places a radius
+   * back and on along the line, so the line is drawn only where a shape reaches in there, and every piece of a
+   * rounding that is held against such a shape counts as work (`searchSteps`).
+   */
+  roundsClear(corners: readonly Vec2[]): boolean {
+    const reach = ROUTE_METRICS.cornerRadius
+    let line: Vec3[] | null = null
+    let held = 0
+    try {
+      for (let i = 1; i + 1 < corners.length; i++) {
+        const at = corners[i]
+        let minX = at.x
+        let maxX = at.x
+        let minZ = at.z
+        let maxZ = at.z
+        for (const next of [corners[i - 1], corners[i + 1]]) {
+          const x = at.x + Math.max(-reach, Math.min(reach, next.x - at.x))
+          const z = at.z + Math.max(-reach, Math.min(reach, next.z - at.z))
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (z < minZ) minZ = z
+          if (z > maxZ) maxZ = z
+        }
+        // A straight run and a line that doubles back have no rounding.
+        if (maxX - minX < 1e-9 || maxZ - minZ < 1e-9) continue
+        const near = this.reachingInto(minX, minZ, maxX, maxZ)
+        if (near.length === 0) continue
+        line ??= rounded(corners.map((corner) => raise(corner, 0)))
+        const inBox = (p: Vec3): boolean => p.x >= minX - 1e-6 && p.x <= maxX + 1e-6 && p.z >= minZ - 1e-6 && p.z <= maxZ + 1e-6
+        for (let piece = 0; piece + 1 < line.length; piece++) {
+          const ends = [line[piece], line[piece + 1]]
+          if (!inBox(ends[0]) || !inBox(ends[1])) continue
+          held += near.length
+          if (near.some((rect) => planPathNear(ends, rect))) return false
+        }
+      }
+      return true
+    } finally {
+      countSearchSteps(held)
+    }
+  }
+
+  /** The rooms of the shapes the route could go round that reach into the box. */
+  private reachingInto(minX: number, minZ: number, maxX: number, maxZ: number): Rect2[] {
+    const found: Rect2[] = []
+    for (const shape of this.rooms ? this.rooms.near(minX, minZ, maxX, maxZ) : this.shapes) {
+      const rect = keepOut(shape)
+      if (rect.minX >= maxX || rect.maxX <= minX || rect.minZ >= maxZ || rect.maxZ <= minZ) continue
+      if (this.rooms && !this.goesRound(shape)) continue
+      found.push(rect)
+    }
+    return found
   }
 
   private note(points: readonly Vec2[]): void {
@@ -1014,11 +1170,14 @@ function bendsWithin(cost: number, from: PlanEnd, to: PlanEnd): number {
   return bends
 }
 
+/** What passing through a shape adds to the cost of a route: no route that is clear costs as much. */
+const THROUGH_A_SHAPE = 1e9
+
 /** What a route costs: every bend more than any detour is long, and passing through a shape more than any number of bends. */
 function routeCost(corners: readonly Vec2[], field: Field | null): number {
   let length = 0
   for (let i = 0; i + 1 < corners.length; i++) length += planDistance(corners[i], corners[i + 1])
-  return (corners.length - 2) * 1e6 + length + (field?.crosses(corners) ? 1e9 : 0)
+  return (corners.length - 2) * 1e6 + length + (field?.crosses(corners) ? THROUGH_A_SHAPE : 0)
 }
 
 /* --------------------------------------------------------------------------------- sides */
@@ -1169,6 +1328,17 @@ interface SidePair {
 const ALLOWANCES = 8
 
 /**
+ * A kind of connector that asks the walk (`wayRound.ts`) which way round.
+ * `through`: right-angled, both ends automatic, and the sides that the search ends with leave it through a shape.
+ * `pastTheGate`: right-angled, both ends automatic, and no pair of sides is the cheapest with nothing in its way:
+ * the walk is asked before the search, and the search only where the walk has no clear way.
+ */
+type AsksTheWalk = 'through' | 'pastTheGate'
+
+/** The kinds of connector that ask the walk. A kind whose word is taken out is routed by the search alone. */
+export const ASKS_THE_WALK = new Set<AsksTheWalk>(['through'])
+
+/**
  * Sides for two free ends whose facing sides are no good: the route between them would pass through another
  * shape. The pair of sides that goes round with the fewest bends wins (a loop under a row of shapes rather
  * than a bracket over the one in the middle). Null when the facing sides are fine.
@@ -1178,22 +1348,24 @@ const ALLOWANCES = 8
  * if they found a way round are then looked into with an allowance of bends that rises one at a time, all
  * of them at each allowance: the first way round that is found is then the cheapest, or nearly, and no pair
  * is searched deeper than the one that wins.
+ *
+ * Where the search ends with sides that leave the connector through a shape, a right-angled one asks the walk
+ * once, over all the sides of both shapes: a way of the walk that is clear is taken with its sides, and is the
+ * way that the connector is built from. With no such way the sides of the search stand. An end carried to the
+ * pointer does not ask (`Field.mayWalk`).
  */
-function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Field): [PlanSide, PlanSide] | null {
+function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Field, rightAngled: boolean): [PlanSide, PlanSide] | null {
   // A shape close under a name leaves the side below it no room: the other sides are looked at then too.
   const noRoomA = cramped(a, b)
   const noRoomB = cramped(b, a)
+  /** What an end pays, in bends, for a side under the name of its shape. */
+  const pays = (shape: Shape, side: PlanSide, noRoom: boolean): number => (underCaption(shape, side) ? RELUCTANCE + (noRoom ? NO_ROOM : 0) : 0)
   const pairs: SidePair[] = []
   const add = (source: PlanSide, target: PlanSide): SidePair => {
     const from = orthogonalEnd(a, source, null, b)
     const to = orthogonalEnd(b, target, null, a)
     const path = orthogonalPath(from, to, ORTHOGONAL)
-    const extra =
-      ((underCaption(a, source) ? RELUCTANCE : 0) +
-        (underCaption(b, target) ? RELUCTANCE : 0) +
-        (underCaption(a, source) && noRoomA ? NO_ROOM : 0) +
-        (underCaption(b, target) && noRoomB ? NO_ROOM : 0)) *
-      1e6
+    const extra = (pays(a, source, noRoomA) + pays(b, target, noRoomB)) * 1e6
     const pair: SidePair = {
       sides: [source, target],
       order: pairs.length,
@@ -1249,6 +1421,23 @@ function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Fie
     field.paths.set(pathKey(pair.sides[0], null, pair.sides[1], null, ORTHOGONAL), corners)
     take(pair, routeCost(corners, field) + pair.extra)
   }
+  /** The sides of the walk's way over all the sides of both shapes, the way kept as theirs: null where the walk has no clear way. */
+  const sidesOfTheWalk = (afterSearch: boolean): [PlanSide, PlanSide] | null => {
+    const walked = field.walked(
+      PLAN_SIDES.map((side) => ({ end: orthogonalEnd(a, side, null, b), pays: pays(a, side, noRoomA) })),
+      PLAN_SIDES.map((side) => ({ end: orthogonalEnd(b, side, null, a), pays: pays(b, side, noRoomB) })),
+      [PLAN_SIDES.indexOf(facing[0]), PLAN_SIDES.indexOf(facing[1])],
+      afterSearch,
+    )
+    if (!walked) return null
+    const sides: [PlanSide, PlanSide] = [PLAN_SIDES[walked.from], PLAN_SIDES[walked.to]]
+    field.paths.set(pathKey(sides[0], null, sides[1], null, ORTHOGONAL), walked.way)
+    return sides
+  }
+  const mayWalk = rightAngled && field.mayWalk
+  const walkFirst = mayWalk && ASKS_THE_WALK.has('pastTheGate')
+  const walked = walkFirst ? sidesOfTheWalk(false) : null
+  if (walked) return walked
   // An allowance of n bends is a cost of just under n + 1 million: any length goes.
   let allowance = (Math.floor(blocked[0].least / 1e6) + 1) * 1e6 - 1
   for (let raised = 0; ; raised++) {
@@ -1261,7 +1450,9 @@ function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Fie
     if (within >= bestCost) break
     allowance += 1e6
   }
-  return ((best as SidePair | null) ?? pairs[0]).sides
+  const chosen = (best as SidePair | null) ?? pairs[0]
+  if (walkFirst || !mayWalk || !ASKS_THE_WALK.has('through') || (best && bestCost < THROUGH_A_SHAPE)) return chosen.sides
+  return sidesOfTheWalk(true) ?? chosen.sides
 }
 
 /** The side for a free end whose other end attaches to a top or bottom face. */
@@ -1347,7 +1538,7 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
       }
     }
     const facing = facingSides(a.shape, b.shape)
-    const [sourceSide, targetSide] = (via.length === 0 ? sidesRound(a.shape, b.shape, facing, field) : null) ?? facing
+    const [sourceSide, targetSide] = (via.length === 0 ? sidesRound(a.shape, b.shape, facing, field, edge.routing === 'orthogonal') : null) ?? facing
     return fixed(sourceSide, targetSide)
   }
 
@@ -1401,13 +1592,72 @@ interface Lane {
 const SOLO: Lane = { index: 0, count: 1, sign: 1 }
 /** The lane of a connector that has its two sides to itself, as an entry remembers it. */
 const SOLO_KEY = '0/1'
+/** What the key of a lane ends with where the connector is laid held (`Field.holds`). */
+const HELD_LANE = ' held'
+
+/** How far the lanes of a group lie from one another, fitted into `room`. */
+function laneSpacing(lane: Lane, room: number): number {
+  return lane.count < 2 ? 0 : Math.min(ROUTE_METRICS.laneSpacing, Math.max(0, room) / ((lane.count - 1) / 2))
+}
 
 /** Sideways offset of a lane (positive = to the right of the direction of travel), fitted into `room`. */
 function laneOffset(lane: Lane, room: number): number {
   if (lane.count < 2) return 0
   const half = (lane.count - 1) / 2
-  const spacing = Math.min(ROUTE_METRICS.laneSpacing, Math.max(0, room) / half)
-  return (lane.index - half) * spacing * lane.sign
+  return (lane.index - half) * laneSpacing(lane, room) * lane.sign
+}
+
+/** The lesser shares of its lane that a held line may take in place of the whole, the widest first. */
+const LESSER_SHARES = [0.5, 0.25]
+/** Two lines are told apart, and each can be picked, where they lie at least this far from one another: a little over the width of a line. */
+const LINES_APART = 3
+
+/** The places of other connectors that `sharesApart` has looked at since this module was loaded: a count of its work that reads no clock. */
+let placesLookedAt = 0
+
+/** How many places the askings of the shares of a lane have looked at so far. */
+export const placesOfSharesLookedAt = (): number => placesLookedAt
+
+/**
+ * The lesser shares of its lane that lie apart from every place where another connector of the group may lie:
+ * the whole lane of that one, the lesser shares found apart for it, and its lane at this same share. Two of a pair lie
+ * apart where a person tells them apart (`LINES_APART`). In a group of three or more they lie half a lane apart:
+ * nearer, one counts as lying on the line of the other (`onAnothersLine`) and is stepped a lane aside, where a
+ * third of the group may run. So a pair takes half from a spacing of six and a quarter from twelve, and a group
+ * of three or more takes half only at the whole spacing, which it has where the footprints of its two shapes
+ * overlap: there the lanes whose half would fall on the whole lane of another get none. Half is asked before a
+ * quarter, and the answer follows from the count, the spacing and the lane alone.
+ *
+ * Only lanes close by are looked at, so an asking costs the same in a group of any size. At the same share the
+ * two lanes beside this one lie nearest. Where those lie apart, the wider places of the others (their whole
+ * lanes, their halves) lie at least as far from one another, and only the four lanes about this place can lie
+ * nearer than asked.
+ */
+export function sharesApart(lane: { index: number; count: number }, spacing: number): number[] {
+  const half = (lane.count - 1) / 2
+  const least = (lane.count === 2 ? LINES_APART : ROUTE_METRICS.laneSpacing / 2) - 1e-6
+  const place = (index: number, share: number): number => (index - half) * spacing * share
+  /** Whether the lane `other` at `share`, if the group has such a lane, lies nearer to the place `mine` than asked. */
+  const near = (mine: number, other: number, share: number): boolean => {
+    if (other < 0 || other >= lane.count) return false
+    placesLookedAt++
+    return !(Math.abs(place(other, share) - mine) >= least)
+  }
+  /** Whether the lane `index` at the share `nth` lies apart from every place of the others. */
+  const apart = (index: number, nth: number): boolean => {
+    const share = LESSER_SHARES[nth]
+    const mine = place(index, share)
+    if (near(mine, index - 1, share) || near(mine, index + 1, share)) return false
+    for (let wider = -1; wider < nth; wider++) {
+      const theirs = wider < 0 ? 1 : LESSER_SHARES[wider]
+      const about = Math.floor(half + ((index - half) * share) / theirs)
+      for (let other = about - 1; other <= about + 2; other++) {
+        if (other !== index && near(mine, other, theirs) && (wider < 0 || apart(other, wider))) return false
+      }
+    }
+    return true
+  }
+  return LESSER_SHARES.filter((_, nth) => apart(lane.index, nth))
 }
 
 /* ------------------------------------------------------------------------------ building */
@@ -1679,14 +1929,22 @@ function orthogonalCorners(
       clearance > 0 ? clearance * 0.8 : Infinity,
     )
     const offset = laneOffset(lane, room)
-    for (const share of [1, 0.5, 0.25]) {
+    // A held line takes the widest share of its lane that keeps it clear as drawn, a lesser one only where that lies apart from the others of its group. With none it is laid like a line that is not held: unstepped it would lie on the line beside it.
+    const held = offset !== 0 && field.holds && options === ORTHOGONAL && field.clearAsDrawn(corners, true)
+    let apart: number[] | null = null
+    let notHeld: Vec2[] | null = null
+    for (const share of [1, ...LESSER_SHARES]) {
       if (offset === 0) break
       const moved = intoLane(corners, offset * share, a.shape, sourceSide, b.shape, targetSide)
-      if (moved) {
+      if (!moved) continue
+      if (!held || ((share === 1 || (apart ??= sharesApart(lane, laneSpacing(lane, room))).includes(share)) && field.clearAsDrawn(moved, true))) {
         corners = moved
+        notHeld = null
         break
       }
+      notHeld ??= moved
     }
+    if (notHeld) corners = notHeld
   }
   return { corners, leave: from.dir }
 }
@@ -2093,6 +2351,8 @@ function offLines(runs: Runs, plan: Plan, level: number, a: Shape, b: Shape, fie
   const idA = a.node.id
   const idB = b.node.id
   const step = ROUTE_METRICS.laneSpacing
+  /** True where the line is held clear as drawn (`Field.holds`) and is clear before a leg moves: asked at the first leg that would move. */
+  let held: boolean | null = null
   const span = (p: Vec2, q: Vec2) => {
     const alongX = Math.abs(q.x - p.x) >= Math.abs(q.z - p.z)
     const from = alongX ? Math.min(p.x, q.x) : Math.min(p.z, q.z)
@@ -2128,6 +2388,9 @@ function offLines(runs: Runs, plan: Plan, level: number, a: Shape, b: Shape, fie
       moved[i + 1] = leg.alongX ? { x: q.x, z: q.z + shift } : { x: q.x + shift, z: q.z }
       if (planPathCrosses([moved[i], moved[i + 1]], [a.rect, b.rect])) continue
       if (field().blocks(moved.slice(i - 1, i + 3))) continue
+      // A held line that is clear as drawn steps only to where it stays so: a step that keeps it clear stays clear for the legs after it.
+      held ??= field().holds && field().clearAsDrawn(corners, false)
+      if (held && !field().roundsClear(moved)) continue
       corners = moved
       break
     }
@@ -2335,6 +2598,7 @@ function movedAside(plan: Plan, aside: Aside, a: Shape, sourceSide: PlanSide, b:
   if (last < 2) return was
   const leave = planDirection(was[0], was[1], plan.leave)
   const back = planDirection(was[last], was[last - 1], { x: -plan.leave.x, z: -plan.leave.z })
+  let held: boolean | null = null
   const attempts: Aside[] =
     aside.source !== 0 && aside.target !== 0 ? [aside, { source: aside.source, target: 0 }, { source: 0, target: aside.target }] : [aside]
   for (const { source, target } of attempts) {
@@ -2364,7 +2628,10 @@ function movedAside(plan: Plan, aside: Aside, a: Shape, sourceSide: PlanSide, b:
         before.x * after.x + before.z * after.z > 1e-6 &&
         length >= Math.min(ROUTE_METRICS.minStub, Math.hypot(before.x, before.z)) - 1e-6
     }
-    if (fits && !field().crosses(moved)) return moved
+    if (!fits || field().crosses(moved)) continue
+    // A held line that is clear as drawn where it stands moves along its side only to where it stays so.
+    held ??= field().holds && field().clearAsDrawn(was, true)
+    if (!held || field().roundsClear(moved)) return moved
   }
   return was
 }
@@ -2399,6 +2666,8 @@ interface Entry {
   paths: Map<string, Vec2[]>
   /** The sides of its shapes that are taken (see `Surroundings`). */
   taken: string
+  /** What it asked the walk and was answered (`Field.walked`): null for a connector that did not ask. */
+  walk: WalkAsked | null
   resolved: Resolved
   /** Edges with the same group share their sides and so need lanes. Null for an edge that never shares. */
   group: string | null
@@ -2408,8 +2677,8 @@ interface Entry {
    */
   sourceOn: string | null
   targetOn: string | null
-  /** The plan with its ends moved along their sides (see `movedAside`), and the plan and the moves it was made from. */
-  apart: { from: Plan; source: number; target: number; plan: Plan } | null
+  /** The plan with its ends moved along their sides (see `movedAside`), and the plan and the moves it was made from, held or not (`Field.holds`). */
+  apart: { from: Plan; source: number; target: number; plan: Plan; held: boolean } | null
   /** The lane the stored route was built for. */
   lane: string
   /** An orthogonal route on one level, as laid out for `lane` before it is moved off other connectors' lines. */
@@ -2619,6 +2888,122 @@ function undisturbed(entry: Entry, layer: readonly Shape[], by: Vec2 | null = nu
   return true
 }
 
+/** The steps that a new line across a run written down narrowly, and a new line that the walk reckons for itself, can add to a walk: for each room that changed, by the count of such runs and once. */
+const STEPS_A_NARROWED_RUN = 8
+const STEPS_OF_OWN_LINES = 32
+
+/** How many numbers of what a walk asked are held against a room for one search step. */
+const HELD_A_STEP = 16
+
+const ACROSS_AXIS = { x: 'z', z: 'x' } as const
+
+/** The rooms of the shapes of a list that a connector between two shapes does not go round: those two, and the shapes that overlap one of them. */
+function setApart(layer: readonly Shape[], ends: readonly [Shape, Shape]): Set<Rect2> {
+  const rooms = roomsOf(layer)
+  const apart = new Set(ends.map(keepOut))
+  for (const { rect } of ends) {
+    for (const shape of rooms.near(rect.minX, rect.minZ, rect.maxX, rect.maxZ)) {
+      if (ends.some((end) => overlap(shape.rect, end.rect))) apart.add(keepOut(shape))
+    }
+  }
+  return apart
+}
+
+/**
+ * True where the walk would answer among the shapes of `layer` what it answered for the entry, with nothing
+ * asked: no room that changed touches what it asked of the lanes. A room touches it where it overlaps one of
+ * the two shapes (it is set apart then, or was); where a line of its own that comes or goes stands in a stretch
+ * in which the walk asked for the lines; where a line of its own makes a line of the shapes set apart one that
+ * the walk has, or no more; where a line that comes or goes stands across a
+ * run one bend before the last ones and its own run there reaches the stretch of a goal; and where its wall
+ * stands on a run that the walk was answered, or ends it. Lines that stand within a merge of another are not
+ * told apart: the walk is asked. So it is where the lines that changed could take the same walk past its bound.
+ */
+function walkUntouched(walk: WalkAsked, entry: Entry, layer: readonly Shape[], rooms: readonly Rect2[]): boolean {
+  const { asked } = walk
+  asked.spare -= rooms.length * (STEPS_A_NARROWED_RUN * asked.narrowed + STEPS_OF_OWN_LINES)
+  if (asked.spare < 0) return false
+  const ends: [Shape, Shape] = [entry.source.shape, entry.target.shape]
+  if (rooms.some((room) => ends.some((end) => overlap(room, end.rect)))) return false
+  const [before, now] = [lanesOf(entry.layer), lanesOf(layer)]
+  const apartOf = new Map<readonly Shape[], Set<Rect2>>()
+  const apart = (among: readonly Shape[]): Set<Rect2> => apartOf.get(among) ?? apartOf.set(among, setApart(among, ends)).get(among)!
+  const aloneOf = new Map<Lanes, Partial<Record<'x' | 'z', Set<number>>>>()
+  /** True where the shapes set apart alone lay that line among the shapes of a list: the walk does not have such a line. */
+  const notTheWalks = (lanes: Lanes, among: readonly Shape[], axis: 'x' | 'z', line: number): boolean => {
+    const known = aloneOf.get(lanes) ?? aloneOf.set(lanes, {}).get(lanes)!
+    return (known[axis] ??= lanes.linesOfAlone(axis, apart(among))).has(line)
+  }
+  let held = 0
+  try {
+    for (const [distance, onAxes] of asked.lanes.entries()) {
+      const lanes = now[distance]
+      for (const axis of ['x', 'z'] as const) {
+        const { across, runs, reaching, goals } = onAxes[axis]
+        for (const room of rooms) {
+          for (const line of lanes.linesOf(room, axis)) {
+            const [was, is] = [before[distance].lineAt(axis, line), lanes.lineAt(axis, line)]
+            if (was === 'close' || is === 'close') return false
+            if (was === is) {
+              // A line that stood and stands: the walk has it anew, or no more, only where the shapes set apart lay it alone before or after.
+              if (was === 'apart' && notTheWalks(before[distance], entry.layer, axis, line) !== notTheWalks(lanes, layer, axis, line)) return false
+              continue
+            }
+            held += across.length + reaching.length
+            for (let i = 0; i < across.length; i += 2) if (across[i] <= line && line <= across[i + 1]) return false
+            for (let i = 0; i < reaching.length; i += 3) {
+              if (line < reaching[i + 1] || line > reaching[i + 2]) continue
+              // The run of the line as far as it can go for this connector, among the shapes that hold the line.
+              const [holds, among] = is === 'apart' ? [lanes, layer] : [before[distance], entry.layer]
+              const run = runOf(holds.runsWithout(axis, line, apart(among)), reaching[i])
+              if (!run) continue
+              for (let j = 0; j < goals.length; j += 2) if (run.from <= goals[j + 1] && run.to >= goals[j]) return false
+              if (is !== 'apart') continue
+              // A new run that leads nowhere is taken up all the same, and stays written down: a wall that leaves it may let it reach.
+              asked.spare -= 1 + 2 * lanes.lines(ACROSS_AXIS[axis]).length
+              if (asked.spare < 0) return false
+              runs.push(line, run.from, run.to)
+            }
+          }
+          const wall = lanes.wallOf(room, axis)
+          held += runs.length
+          for (let i = 0; i < runs.length; i += 3) {
+            if (wall.lo < runs[i] && runs[i] < wall.hi && wall.from <= runs[i + 2] && wall.to >= runs[i + 1]) return false
+          }
+        }
+      }
+    }
+    return true
+  } finally {
+    countSearchSteps(Math.ceil(held / HELD_A_STEP))
+  }
+}
+
+/**
+ * True where the walk answers among the shapes of `layer` what the entry was built from. The walk asked about
+ * the lanes of the entry's whole list, which the boxes of the trace do not say. Where a shape came, went or
+ * changed, what the walk asked is held against it (`walkUntouched`); where that is touched the walk is asked
+ * again, and the search is not. With another answer the entry is made anew.
+ *
+ * `inDrag`: in a step of a drag of shapes the walk is not asked. An entry that a shape touched stands as it is,
+ * its own trace standing, and owes the asking (`WalkAsked.owed`): it is asked when the drag is over.
+ */
+function walkStands(entry: Entry, around: Surroundings, layer: readonly Shape[], inDrag: boolean): boolean {
+  const asked = entry.walk
+  if (!asked) return true
+  if (!asked.owed) {
+    if (entry.layer === layer) return true
+    const rooms = changedRooms(entry.layer, layer, null)
+    if (rooms.length === 0 || walkUntouched(asked, entry, layer, rooms)) return true
+  }
+  asked.owed = inDrag
+  if (inDrag) return true
+  const field = fieldOf(around, entry.source.shape, entry.target.shape, newTrace())
+  if (!sameWay(field.walked(asked.from, asked.to, asked.facing, asked.afterSearch), asked.way)) return false
+  entry.walk = field.walk
+  return true
+}
+
 function groupOf(edge: EdgeItem, resolved: Resolved): string | null {
   const a = edge.source.nodeId
   const b = edge.target.nodeId
@@ -2701,7 +3086,8 @@ function movedWith(
   // A connector whose bend points travel is a new object at every step: it is known by the one it was in the document before.
   const knownEdge = entries.has(edge) ? edge : from.edges[edge.id]
   const known = knownEdge && entries.get(knownEdge)
-  if (!known?.route || known.elevationA !== kept.elevationA || known.elevationB !== kept.elevationB || known.taken !== kept.taken) return null
+  // What the walk answered among shapes that did not make the move is not moved with the two that did.
+  if (!known?.route || known.walk || known.elevationA !== kept.elevationA || known.elevationB !== kept.elevationB || known.taken !== kept.taken) return null
   const was = known.moved ?? { a: known.a, b: known.b, edge: knownEdge, route: known.route }
   const by = moveOf(was.a, a)
   const byOther = moveOf(was.b, b)
@@ -2773,7 +3159,7 @@ function entryFor(
     const atItsHeights = known.elevationA === elevationA && known.elevationB === elevationB
     const raised = atItsHeights ? null : endsAtNewHeight(known, edge, baseOf)
     // Outside the steps of a drag no route stands that was only moved.
-    if ((atItsHeights ? !known.moved || from : raised) && undisturbed(known, layer)) {
+    if ((atItsHeights ? !known.moved || from : raised) && undisturbed(known, layer) && walkStands(known, around, layer, from !== null)) {
       // The route alone is built again, from the kept plan, between the ends where they stand now.
       if (raised) Object.assign(known, raised, { elevationA, elevationB, route: null })
       // Whatever it asks from here on, it asks of this document's shapes.
@@ -2802,6 +3188,7 @@ function entryFor(
     field,
     paths: field.paths,
     taken,
+    walk: field.walk,
     resolved,
     group: groupOf(edge, resolved),
     sourceOn: sideKey(edge, a, resolved.sourceSide, resolved.sourceAlong),
@@ -2902,7 +3289,7 @@ export interface MovedRoute {
 
 const NONE_MOVED: ReadonlyMap<ID, MovedRoute> = new Map()
 
-/** The maps of routes that hold a route moved with its shapes: answered only while the drag holds their document. */
+/** The maps of routes that hold a route moved with its shapes, or one that owes the walk an asking: answered only while the drag holds their document. */
 const withMovedRoutes = new WeakSet<Map<ID, RoutedEdge>>()
 
 /**
@@ -3124,6 +3511,8 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       }
     })
   const groupSizes = new Map<string, number>()
+  /** The levels of the ends of every connector that took the way of the walk. */
+  const walkedLevels = new Set<number>()
   /** The bands of Sankeys: each lies where its Sankey is laid out, so it asks about no shape, shares no side and lays no line for the others to keep off. */
   const bands = new Map<ID, RoutedEdge>()
   for (const edge of Object.values(doc.edges)) {
@@ -3139,10 +3528,17 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
     const movedNow = before && entry !== before && entry.moved !== null && routesBefore?.get(edge.id) === before.route
     routed.push({ edge, entry, step: movedNow ? { x: entry.a.position.x - before.a.position.x, z: entry.a.position.z - before.a.position.z } : null })
     if (entry.group) groupSizes.set(entry.group, (groupSizes.get(entry.group) ?? 0) + 1)
+    if (entry.walk?.way) walkedLevels.add(Math.round(entry.source.base)).add(Math.round(entry.target.base))
   }
+  /** True for a connector with an end on a level where a connector took the way of the walk: it is laid held (`Field.holds`). */
+  const holds = (entry: Entry): boolean => walkedLevels.has(Math.round(entry.source.base)) || walkedLevels.has(Math.round(entry.target.base))
 
   // The shapes of this document, for whatever is still to be worked out about a connector: asked for only then.
-  const fieldFor = (entry: Entry) => () => (entry.field ??= fieldOf(around, entry.source.shape, entry.target.shape, entry.trace, entry.paths))
+  const fieldFor = (entry: Entry) => (): Field => {
+    const field = (entry.field ??= fieldOf(around, entry.source.shape, entry.target.shape, entry.trace, entry.paths))
+    field.holds = holds(entry)
+    return field
+  }
 
   // Lanes first, and with them the plan of every orthogonal route on one level.
   const taken = new Map<string, number>()
@@ -3164,7 +3560,8 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       if (count > 1) lane = { index, count, sign: edge.source.nodeId < edge.target.nodeId ? 1 : -1 }
     }
     lanes.push(lane)
-    const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}`
+    // A lane that is laid held is another laying of the same lane: the plan and the route are made for the one or the other.
+    const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}${holds(entry) ? HELD_LANE : ''}`
     laneKeys.push(laneKey)
     const laneKept = entry.lane === laneKey
     if (!laneKept) entry.plan = null
@@ -3201,13 +3598,14 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       let apart = entry.plan
       if (aside) {
         const known = entry.apart
-        if (known && known.from === entry.plan && Math.abs(known.source - aside.source) <= within && Math.abs(known.target - aside.target) <= within) {
+        const held = holds(entry)
+        if (known && known.from === entry.plan && known.held === held && Math.abs(known.source - aside.source) <= within && Math.abs(known.target - aside.target) <= within) {
           apart = known.plan
         } else {
           const { sourceSide, targetSide } = entry.resolved
           const moved = movedAside(entry.plan, aside, a, sourceSide as PlanSide, b, targetSide as PlanSide, field)
           apart = moved === entry.plan.corners ? entry.plan : { corners: moved, leave: entry.plan.leave }
-          entry.apart = { from: entry.plan, source: aside.source, target: aside.target, plan: apart }
+          entry.apart = { from: entry.plan, source: aside.source, target: aside.target, plan: apart, held }
         }
       }
       const corners = offLines(runs, apart, base, a, b, field, waypointsOf(edge).length === 0)
@@ -3222,7 +3620,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
       if (entry.moved) entry.moved = { a: entry.a, b: entry.b, edge, route: entry.route }
     }
     entry.field = null
-    if (entry.moved) withMovedRoutes.add(routes)
+    if (entry.moved || entry.walk?.owed) withMovedRoutes.add(routes)
     routes.set(edge.id, entry.route)
     routedNow(entry.a, edge)
   })

@@ -302,3 +302,74 @@ describe('the lanes with shapes set apart', () => {
     expect(runOf(runs, 60 + REACH)).toBe(runs[1])
   })
 })
+
+describe('the lanes of a list made from the lanes of the list before', () => {
+  /** Every run of every line of both axes, as text. */
+  const everyRunOf = (lanes: Lanes): string => JSON.stringify(AXES.map((axis) => lanes.lines(axis).map((at) => lanes.runs(axis, at))))
+
+  /** A seeded change of a list of rooms: one room moves, goes or comes. Every room that stays is the same object. */
+  function changedList(rooms: readonly Rect2[], random: () => number): Rect2[] {
+    const at = Math.floor(random() * rooms.length)
+    const room = rooms[at]
+    const come = box(Math.round(random() * 2000), Math.round(random() * 1500), 60 + Math.round(random() * 120), 40 + Math.round(random() * 100))
+    const pick = random()
+    if (pick < 0.5) return rooms.map((other) => (other === room ? box(room.minX + 7, room.minZ + 5, room.maxX - room.minX, room.maxZ - room.minZ) : other))
+    return pick < 0.75 ? rooms.filter((other) => other !== room) : [...rooms, come]
+  }
+
+  it('give the runs of lanes made anew on every line, after each of 60 seeded moves, goings and comings of a room', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    let rooms: readonly Rect2[] = strewn(60, 3)
+    let lanes = new Lanes(rooms, DISTANCES)
+    everyRunOf(lanes)
+    for (let change = 1; change <= 60; change++) {
+      rooms = changedList(rooms, random)
+      const made = lanes.after(rooms)
+      expect(made, `change ${change}`).not.toBeNull()
+      lanes = made!
+      expect(everyRunOf(lanes), `change ${change}`).toBe(everyRunOf(new Lanes(rooms, DISTANCES)))
+    }
+  })
+
+  it('make anew only the runs of the lines that a room which came or went stands across', () => {
+    const rooms = rowsOfShapes(200, 20)
+    const lanes = new Lanes(rooms, DISTANCES)
+    everyRun(lanes)
+    const moved = rooms.map((room, i) => (i === 105 ? box(room.minX + 7, room.minZ + 5, 100, 60) : room))
+    // The lines of an axis are laid again for every list: the runs are what is taken over.
+    const laid = (made: Lanes): Lanes => (AXES.forEach((axis) => made.lines(axis)), made)
+    const [after, anew] = [laid(lanes.after(moved)!), laid(new Lanes(moved, DISTANCES))]
+    const made = stepsOf(() => everyRun(anew))
+    expect(stepsOf(() => everyRun(after)) * 5).toBeLessThan(made)
+    expect(everyRun(after)).toBe(everyRun(anew))
+  })
+
+  it('are not made where more than a few rooms differ, and know a room by its object', () => {
+    const rooms = rowsOfShapes(40, 8)
+    const lanes = new Lanes(rooms, DISTANCES)
+    expect(lanes.after(rooms.map((room, i) => (i < 9 ? { ...room } : room)))).toBeNull()
+    expect(lanes.after(rooms.slice(9))).toBeNull()
+    expect(lanes.after(rooms.slice(1))).not.toBeNull()
+  })
+})
+
+describe('a line among the lines of an axis', () => {
+  const rooms = [box(0, 0, 100, 60), box(300, 0, 100, 60), box(300 + 5e-7, 200, 100, 60)]
+  const lanes = new Lanes(rooms, DISTANCES)
+
+  it('is laid by a room a stub away from both faces and as near to both as a path may pass, and its wall reaches as far as the lanes file it', () => {
+    expect(lanes.linesOf(rooms[0], 'x')).toEqual([-DISTANCES.stub, 100 + DISTANCES.stub, -DISTANCES.berth, 100 + DISTANCES.berth])
+    expect(lanes.wallOf(rooms[0], 'z')).toMatchObject({ lo: -REACH, hi: 60 + REACH, from: -REACH, to: 100 + REACH })
+  })
+
+  it('stands apart where it is a line and no other stands within two merges, is none where no line stands near, and is close where another does', () => {
+    expect(lanes.lineAt('x', -DISTANCES.stub)).toBe('apart')
+    expect(lanes.lineAt('x', 50)).toBe('none')
+    // The second and the third room lay lines half a millionth apart: they are one line, where the first of them stands.
+    expect(lanes.lineAt('x', 300 - DISTANCES.stub)).toBe('apart')
+    expect(lanes.lineAt('x', 300 - DISTANCES.stub + 5e-7)).toBe('close')
+    expect(lanes.lineAt('x', 300 - DISTANCES.stub - 1.5e-6)).toBe('close')
+    expect(lanes.lineAt('x', 300 - DISTANCES.stub - 3e-6)).toBe('none')
+  })
+})

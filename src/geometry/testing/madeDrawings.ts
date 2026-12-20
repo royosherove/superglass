@@ -114,6 +114,41 @@ function twoLayers(seed: number): ArchDocument {
   return makeDoc(nodes, [...onLayer(0), ...onLayer(1), ...between], 2)
 }
 
+/**
+ * Sixty boxes edge to edge round a yard, with one gate in the east wall: two shapes in the yard, five outside it,
+ * and connectors into the yard, out of it, round it and inside it. Most leave both ends free; one is curved, one
+ * says a side, and two join the same two shapes.
+ */
+function yardWithOneGate(): ArchDocument {
+  const [across, side, gate] = [16, 60, 40]
+  const last = across - 1
+  const wall: NodeSpec[] = []
+  for (let column = 0; column <= last; column++) {
+    for (let row = 0; row <= last; row++) {
+      if (column > 0 && column < last && row > 0 && row < last) continue
+      // The box at the gate is shorter by the gate, which stays open at its south end.
+      const open = column === last && row === across / 2 ? gate : 0
+      wall.push({ id: `w${wall.length}`, kind: 'roundedBox', label: `Wall ${wall.length}`, x: column * side, z: row * side - open / 2, size: { width: side, depth: side - open } })
+    }
+  }
+  const shape = (id: string, x: number, z: number): NodeSpec => ({ id, kind: 'roundedBox', label: id, x, z, size: { width: 100, depth: 60 } })
+  const nodes = [...wall, shape('in0', 250, 300), shape('in1', 600, 560), shape('west', -300, 400), shape('west2', -300, 700), shape('north', 450, -250), shape('east', 1250, 300), shape('south', 450, 1200)]
+  const edges: EdgeSpec[] = [
+    { id: 'c0', source: 'west', target: 'in0' },
+    { id: 'c1', source: 'west2', target: 'in1' },
+    { id: 'c2', source: 'in1', target: 'west' },
+    { id: 'c3', source: 'north', target: 'in1' },
+    { id: 'c4', source: 'in0', target: 'east' },
+    { id: 'c5', source: 'west', target: 'east' },
+    { id: 'c6', source: 'west', target: 'in0' },
+    { id: 'c7', source: 'west2', target: 'in0', routing: 'curved' },
+    { id: 'c8', source: 'west', target: 'in1', sourceSide: 'n' },
+    { id: 'c9', source: 'in0', target: 'in1' },
+    { id: 'c10', source: 'north', target: 'south' },
+  ]
+  return makeDoc(nodes, edges)
+}
+
 /** The made drawings that the row of the router's work routes, in the order of its file. */
 export const MADE_DRAWINGS: readonly MadeDrawing[] = [
   { name: 'open-rows', make: () => rowsOfBoxes(3) },
@@ -121,4 +156,5 @@ export const MADE_DRAWINGS: readonly MadeDrawing[] = [
   { name: 'strewn-close', make: () => strewnClose(11) },
   { name: 'persons-in-close-rows', make: () => personsInCloseRows(5) },
   { name: 'two-layers', make: () => twoLayers(7) },
+  { name: 'yard-with-one-gate', make: yardWithOneGate },
 ]

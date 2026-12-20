@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import type { ArchDocument } from '../model/types'
-import { parseDocument, serializeDocument } from '../model/validate'
-import { searchSteps } from './path'
-import { getRoutes } from './routing'
-import { lengthInside } from './testing/insideShape'
+import type { ArchDocument, ID } from '../model/types'
+import type { RoutedEdge } from './routeTypes'
+import { ROUTE_METRICS } from './routing'
+import { bySearchAlone } from './testing/bySearchAlone'
 import { MADE_DRAWINGS } from './testing/madeDrawings'
+import { routingOf } from './testing/routedOnce'
 
 /**
  * The work of the router, counted. Each made drawing (./testing/madeDrawings.ts) is routed once, on a copy read
@@ -33,9 +33,6 @@ interface Work {
   mark: string
 }
 
-/** The drawing as a person opens it: written to the text of a file and read again, so that nothing of it was routed before. */
-const asOpened = (drawing: ArchDocument): ArchDocument => parseDocument(JSON.parse(serializeDocument(drawing))).doc
-
 /** A text as sixteen letters: two sums that each mix every letter of it in. */
 function sixteenLetters(text: string): string {
   let [first, second] = [0x811c9dc5, 0x9747b28c]
@@ -47,22 +44,10 @@ function sixteenLetters(text: string): string {
   return [first, second].map((sum) => (sum >>> 0).toString(16).padStart(8, '0')).join('')
 }
 
-/**
- * Routes the drawing once and says what that took. A route passes through a shape when some of its drawn line
- * lies inside the box of a shape that is neither of its ends and stands on the layer of one of them.
- */
+/** Routes the drawing once and says what that took. */
 function workOf(drawing: ArchDocument): Work {
-  const doc = asOpened(drawing)
-  const before = searchSteps()
-  const routes = getRoutes(doc)
-  const steps = searchSteps() - before
-  const shapes = Object.values(doc.nodes)
-  const through = Object.values(doc.edges).filter((edge) => {
-    const route = routes.get(edge.id)
-    const [from, to] = [doc.nodes[edge.source.nodeId], doc.nodes[edge.target.nodeId]]
-    return route !== undefined && shapes.some((shape) => shape !== from && shape !== to && (shape.layerId === from.layerId || shape.layerId === to.layerId) && lengthInside(route, shape) > 0)
-  }).length
-  return { shapes: shapes.length, connectors: routes.size, steps, through, mark: sixteenLetters(JSON.stringify([...routes.entries()])) }
+  const { doc, routes, steps, through } = routingOf(drawing)
+  return { shapes: Object.keys(doc.nodes).length, connectors: routes.size, steps, through: through.size, mark: sixteenLetters(JSON.stringify([...routes.entries()])) }
 }
 
 const lineOf = (name: string, work: Work): string =>
@@ -99,5 +84,55 @@ describe('the work of the router on the made drawings', () => {
 
   it.each(MADE_DRAWINGS)('takes the same search steps and gives the same routes when $name is opened and routed a second time', ({ make }) => {
     expect(workOf(make())).toEqual(workOf(make()))
+  })
+})
+
+/**
+ * What the walk (./wayRound.ts) changes on a made drawing, held against the same drawing routed by the search
+ * alone. `through`: the routes through a shape by the search alone, and with the walk. `steps`: the search steps
+ * that the walk takes on top: the search still runs whole for the connectors that ask it. `stepped`: the
+ * connectors that are clear either way and lie a lane aside of where the search alone lays them, because a line
+ * that now goes round runs beside them.
+ */
+interface WithTheWalk {
+  through: [alone: number, walked: number]
+  steps: number
+  stepped: ID[]
+}
+
+const WITH_THE_WALK: Record<string, WithTheWalk> = {
+  'open-rows': { through: [4, 4], steps: 0, stepped: [] },
+  'rows-with-fat-shapes': { through: [11, 11], steps: 0, stepped: [] },
+  'strewn-close': { through: [55, 55], steps: 0, stepped: [] },
+  'persons-in-close-rows': { through: [1, 1], steps: 0, stepped: [] },
+  // Five connectors between the layers ask; the walk finds no way for any, and the routes of the search stand.
+  'two-layers': { through: [13, 13], steps: 22_302, stepped: [] },
+  // Three lines from the closed side of the yard go round to its gate; a curved one and one with a side said do not ask.
+  'yard-with-one-gate': { through: [5, 2], steps: 35_781, stepped: ['c4', 'c9'] },
+}
+
+/** True where the second route has the sides of the first and every corner within a lane of the first's. */
+function aLaneAside(alone: RoutedEdge, walked: RoutedEdge): boolean {
+  const lane = ROUTE_METRICS.laneSpacing
+  return (
+    alone.sourceSide === walked.sourceSide &&
+    alone.targetSide === walked.targetSide &&
+    alone.points.length === walked.points.length &&
+    alone.points.every((point, at) => Math.abs(point.x - walked.points[at].x) <= lane && Math.abs(point.z - walked.points[at].z) <= lane)
+  )
+}
+
+describe('the made drawings with the walk, connector by connector against the search alone', () => {
+  it.each(MADE_DRAWINGS)('$name: no route is newly through a shape, every clear route keeps its way to the number or steps a lane aside, and the walk costs the steps that this row says', ({ name, make }) => {
+    const alone = bySearchAlone(() => routingOf(make()))
+    const walked = routingOf(make())
+    const ids = [...alone.routes.keys()]
+
+    expect(ids.filter((id) => walked.through.has(id) && !alone.through.has(id))).toEqual([])
+    const clearEitherWay = ids.filter((id) => !alone.through.has(id) && !walked.through.has(id))
+    const elsewhere = clearEitherWay.filter((id) => JSON.stringify(alone.routes.get(id)) !== JSON.stringify(walked.routes.get(id)))
+    expect(elsewhere.filter((id) => !aLaneAside(alone.routes.get(id)!, walked.routes.get(id)!))).toEqual([])
+
+    expect({ through: [alone.through.size, walked.through.size], steps: walked.steps - alone.steps, stepped: elsewhere }).toEqual(WITH_THE_WALK[name])
   })
 })

@@ -79,6 +79,12 @@ const NARROWEST_SLAB = 1
 
 const NO_WALLS: readonly Wall[] = []
 
+/** Lanes are made from kept ones where no more rooms than this came and no more went: past it they are made anew. */
+const FEW_ROOMS = 8
+
+/** Telling which rooms of two lists differ costs a search step for this many rooms. */
+const ROOMS_A_STEP = 16
+
 /** The wall of a shape as the lines of `axis` meet it: its room grown by `reach` on every side. */
 export function wallOf(room: Rect2, axis: LaneAxis, reach: number): Wall {
   return axis === 'x'
@@ -151,16 +157,83 @@ export class Lanes {
     this.distances = distances
   }
 
+  /**
+   * The lanes of another list of rooms at the same distances, made from these: the walls that are filed and
+   * the runs that are made stay for the rooms that both lists hold, so that only the lines across a room that
+   * came or went are worked out anew. A room is known by its object. Null where more than a few rooms differ.
+   * The runs are those of lanes made anew, to the number; the lines of an axis are laid again when first asked.
+   */
+  after(rooms: readonly Rect2[]): Lanes | null {
+    const was = new Set(this.rooms)
+    const come = rooms.filter((room) => !was.has(room))
+    if (come.length > FEW_ROOMS || this.rooms.length - (rooms.length - come.length) > FEW_ROOMS) return null
+    const stay = new Set(rooms)
+    const gone = this.rooms.filter((room) => !stay.has(room))
+    countSearchSteps(Math.ceil((this.rooms.length + rooms.length) / ROOMS_A_STEP))
+    const lanes = new Lanes(rooms, this.distances)
+    for (const axis of ['x', 'z'] as const) {
+      const { walls, runs } = this.kept[axis]
+      if (!walls) continue
+      const bySlab = new Map(walls.bySlab)
+      const differ = [...gone, ...come].map((room) => this.wallOf(room, axis))
+      for (const [index, wall] of differ.entries()) {
+        const last = Math.floor(wall.hi / walls.slab)
+        for (let at = Math.floor(wall.lo / walls.slab); at <= last; at++) {
+          const here = bySlab.get(at) ?? NO_WALLS
+          bySlab.set(at, index < gone.length ? here.filter((other) => other.room !== wall.room) : [...here, wall])
+        }
+      }
+      countSearchSteps(differ.length)
+      const kept = lanes.kept[axis]
+      kept.walls = { slab: walls.slab, bySlab }
+      // The runs of a line that none of those walls stands across are what they were.
+      for (const [at, onLine] of runs) {
+        if (!differ.some((wall) => wall.lo < at && at < wall.hi)) kept.runs.set(at, onLine)
+      }
+    }
+    return lanes
+  }
+
+  /** Where a shape that takes `room` lays its four lines of an axis: a stub away from both faces, and as near to both as a path may pass. */
+  linesOf(room: Rect2, axis: LaneAxis): [number, number, number, number] {
+    const { stub, berth } = this.distances
+    const [min, max] = axis === 'x' ? [room.minX, room.maxX] : [room.minZ, room.maxZ]
+    return [min - stub, max + stub, min - berth, max + berth]
+  }
+
+  /** The wall that a shape which takes `room` is to the lines of an axis. */
+  wallOf(room: Rect2, axis: LaneAxis): Wall {
+    return wallOf(room, axis, Math.max(0, this.distances.berth - BERTH_SLACK))
+  }
+
+  /**
+   * How a line at `value` stands among the lines of an axis: `'apart'` where it is one of them, `'none'` where
+   * it is not, each only where no other line stands within two merges of it; `'close'` where one does. A line
+   * that stands apart comes and goes alone: every other line stays what it is.
+   */
+  lineAt(axis: LaneAxis, value: number): 'apart' | 'none' | 'close' {
+    const lines = this.lines(axis)
+    let low = 0
+    let high = lines.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (lines[middle] < value - 2 * SAME_LINE) low = middle + 1
+      else high = middle
+    }
+    let stands = false
+    for (let i = low; i < lines.length && lines[i] <= value + 2 * SAME_LINE; i++) {
+      if (lines[i] !== value) return 'close'
+      stands = true
+    }
+    return stands ? 'apart' : 'none'
+  }
+
   /** Where the lines of an axis stand, sorted, each once: four for a shape, fewer where shapes stand in line. */
   lines(axis: LaneAxis): readonly number[] {
     const kept = this.kept[axis]
     if (!kept.lines) {
-      const { stub, berth } = this.distances
       const laid: number[] = []
-      for (const room of this.rooms) {
-        const [min, max] = axis === 'x' ? [room.minX, room.maxX] : [room.minZ, room.maxZ]
-        laid.push(min - stub, max + stub, min - berth, max + berth)
-      }
+      for (const room of this.rooms) laid.push(...this.linesOf(room, axis))
       countSearchSteps(laid.length)
       laid.sort((p, q) => p - q)
       const lines: number[] = []
@@ -185,11 +258,9 @@ export class Lanes {
   linesOfAlone(axis: LaneAxis, apart: ReadonlySet<Rect2>): Set<number> {
     const lines = this.lines(axis)
     const { laid } = this.kept[axis]
-    const { stub, berth } = this.distances
     const theirs = new Map<number, number>()
     for (const room of apart) {
-      const [min, max] = axis === 'x' ? [room.minX, room.maxX] : [room.minZ, room.maxZ]
-      for (const value of [min - stub, max + stub, min - berth, max + berth]) {
+      for (const value of this.linesOf(room, axis)) {
         // The line of a value is the last that does not stand after it.
         let low = 0
         let high = lines.length
@@ -236,8 +307,7 @@ export class Lanes {
   private walls(axis: LaneAxis): FiledWalls {
     const kept = this.kept[axis]
     if (!kept.walls) {
-      const reach = Math.max(0, this.distances.berth - BERTH_SLACK)
-      kept.walls = fileWalls(this.rooms.map((room) => wallOf(room, axis, reach)))
+      kept.walls = fileWalls(this.rooms.map((room) => this.wallOf(room, axis)))
     }
     return kept.walls
   }

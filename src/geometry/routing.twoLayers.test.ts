@@ -210,6 +210,8 @@ describe('a change of the spacing of the layers', () => {
     const opened = throughFile(made)
     const between = throughFile(withConnectors(made, (id) => !onOneLayer(made, id)))
     getRoutes(opened)
+    // Routed once before the spread, as `opened` is: what is kept with the shapes is kept in both.
+    getRoutes(between)
     const spread = spreadTo(opened, opened.settings.layerSpacing + 80)
     expect(stepsToRoute(spread)).toBe(stepsToRoute(spreadTo(between, spread.settings.layerSpacing)))
     expect(routesAsText(spread)).toEqual(routesAsText(readAnew(spread)))

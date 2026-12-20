@@ -49,6 +49,19 @@ import type { OrthogonalOptions, PlanEnd } from './path'
  * a reckoned line looks at: the same for the same question whatever was asked of the lanes before, and never
  * more than the most that the walk is given. Past that it stops and knows nothing. What the lanes count for
  * making what they keep comes on top, once.
+ *
+ * One who keeps an answer can have what the walk asked of the lanes written down (`AskedOfLanes`): the
+ * stretches in which it asked which lines stand, and the runs that it was answered. Among shapes that change
+ * none of those answers the walk takes up the same runs and answers the same. Two kinds of run are written
+ * down more narrowly, by the fewest bends that the walk ended with. A run whose runs across it are never taken
+ * up: a run across it counts only where it arrives, on a line in the stretch of a goal, or where the walk from
+ * the goals knows its line; a line anywhere else across it gives a run that neither arrives nor leads on. And,
+ * in a walk from the starts alone, a run one bend before those: a new line across it counts where it arrives
+ * or where its own run reaches the stretch of a goal, for only there can a run across it arrive (`reaching`).
+ * Of a run that leads no further than to a goal, and of the first stretch of a side, only the part counts
+ * that lies between the place it was asked at and the goals: a wall on the rest of it changes nothing.
+ * Where the goals are walled in at every distance there is no way whatever the walk from the starts meets:
+ * only the stretches of the sides and what the walk from the goals asked are written down.
  */
 
 /** What one connector asks between two ends on sides that are said. */
@@ -101,6 +114,104 @@ export interface Walked<Way> {
   steps: number
 }
 
+/** What a walk asked of the lanes of one distance about the lines of one axis. */
+export interface AskedOnAxis {
+  /** The stretches across the axis in which it asked which lines stand: the low end and the high one, two numbers apiece. */
+  across: number[]
+  /**
+   * The runs that it was answered, each as far as it counts: where the line stands and the two ends along it,
+   * three numbers apiece. Where a wall stood at the place asked, that place twice.
+   */
+  runs: number[]
+  /**
+   * The stretches across the axis in which a line that comes or goes counts only where its run reaches the
+   * stretch of a goal: the place along the line at which its run is asked, then the low end and the high one,
+   * three numbers apiece.
+   */
+  reaching: number[]
+  /** The stretches of the goals that lie on lines of the axis, along those lines: two numbers apiece. */
+  goals: number[]
+}
+
+/** What a walk asked of the lanes, for one who keeps its answer: the walk fills it. */
+export interface AskedOfLanes {
+  /** For the lanes of each distance that the walk came to, in their order. */
+  lanes: Array<Record<LaneAxis, AskedOnAxis>>
+  /** How many runs are written down narrowly: a line that comes to stand across one of them adds a step or two to the same walk. */
+  narrowed: number
+  /** The steps that the same walk could take more before its bound, however the lines across those runs fall: negative where it stopped. */
+  spare: number
+}
+
+const ACROSS: Record<LaneAxis, LaneAxis> = { x: 'z', z: 'x' }
+
+/** What a walk over the lanes of one distance writes down of what it asked. */
+class Notes {
+  readonly asked: Record<LaneAxis, AskedOnAxis> = {
+    x: { across: [], runs: [], reaching: [], goals: [] },
+    z: { across: [], runs: [], reaching: [], goals: [] },
+  }
+  /** The stretches of the sides, and what the walk from the goals asked: all that counts where the goals are walled in. */
+  readonly ofGoals: Record<LaneAxis, AskedOnAxis> = {
+    x: { across: [], runs: [], reaching: [], goals: [] },
+    z: { across: [], runs: [], reaching: [], goals: [] },
+  }
+  /** True where the walk from the goals took up every run that leads to a goal and met no run of the walk from the starts. */
+  walledIn = false
+  narrowed = 0
+  /** The lines across the narrowly written runs that gave no corner: each may give one among other shapes. */
+  loose = 0
+  private readonly written = new Set<Run>()
+  /** Along the lines of each axis, from where to where the goals lie: the ends of their stretches on such lines, and the lines of those that stand across. */
+  private readonly goalsAlong: Record<LaneAxis, [number, number]> = { x: [Infinity, -Infinity], z: [Infinity, -Infinity] }
+
+  /** The stretch of a side that the walk may arrive at. */
+  goal({ axis, at, from, to }: Stretch): void {
+    this.asked[axis].goals.push(from, to)
+    const [along, across] = [this.goalsAlong[axis], this.goalsAlong[ACROSS[axis]]]
+    this.goalsAlong[axis] = [Math.min(along[0], from), Math.max(along[1], to)]
+    this.goalsAlong[ACROSS[axis]] = [Math.min(across[0], at), Math.max(across[1], at)]
+  }
+
+  /** The same for a run that leads no further than to a goal: written from the place asked as far as the goals lie. */
+  runToGoals(axis: LaneAxis, at: number, along: number, run: Run | null): void {
+    const [low, high] = this.goalsAlong[axis]
+    const [from, to] = run ? [Math.max(run.from, Math.min(along, low)), Math.min(run.to, Math.max(along, high))] : [along, along]
+    if (!run || (from === run.from && to === run.to)) this.run(axis, at, along, run)
+    else this.asked[axis].runs.push(at, from, to)
+  }
+
+  /** The walk asked which lines of `axis` stand from `from` to `to`. */
+  lines(axis: LaneAxis, from: number, to: number): void {
+    if (from <= to) this.asked[axis].across.push(from, to)
+  }
+
+  /** What the walk from the goals asked, and of a side: the lines of a stretch where it asked for them, and a run that it was answered. */
+  ofGoalsToo(axis: LaneAxis, at: number, along: number, run: Run | null, across: Stretch | null = null): void {
+    if (across) {
+      this.lines(axis, across.from, across.to)
+      this.ofGoals[axis].across.push(across.from, across.to)
+      return
+    }
+    this.run(axis, at, along, run)
+    this.ofGoals[axis].runs.push(at, run ? run.from : along, run ? run.to : along)
+  }
+
+  /** Lines of `axis` from `from` to `to` count only where their run at the place `along` them reaches the stretch of a goal. */
+  reaching(axis: LaneAxis, along: number, from: number, to: number): void {
+    this.asked[axis].reaching.push(along, from, to)
+  }
+
+  /** The walk asked the run of the line of `axis` at `at` at the place `along` it, and was answered `run`: a run is written once. */
+  run(axis: LaneAxis, at: number, along: number, run: Run | null): void {
+    if (!run) this.asked[axis].runs.push(at, along, along)
+    else if (!this.written.has(run)) {
+      this.written.add(run)
+      this.asked[axis].runs.push(at, run.from, run.to)
+    }
+  }
+}
+
 /** Thrown where a walk would take a step past the most that it may. */
 class PastItsBound extends Error {}
 
@@ -128,8 +239,6 @@ const SAME_COST = 1e-6
 
 /** Counts of bends closer together than this are one count. */
 const SAME_BENDS = 1e-9
-
-const ACROSS: Record<LaneAxis, LaneAxis> = { x: 'z', z: 'x' }
 
 /** The straight piece ahead of an end: the line that it lies on, where the end stands along it, and which way it looks. */
 interface Stub {
@@ -260,11 +369,14 @@ class OwnLanes {
   private readonly middle: Record<LaneAxis, number | null> = { x: null, z: null }
   private readonly runs: Record<LaneAxis, Map<number, Run[]>> = { x: new Map(), z: new Map() }
   private readonly steps: Steps
+  /** Where the walk writes down what it asks: null for a walk whose answer nobody keeps. */
+  readonly notes: Notes | null
 
   /** `leave` and `arrive`: the ends that the way may leave by, all of one shape, and those that it may arrive at, all of one shape. */
-  constructor(lanes: Lanes, leave: readonly PlanEnd[], arrive: readonly PlanEnd[], asked: Pick<WayAsked, 'apart' | 'names'>, options: OrthogonalOptions, steps: Steps) {
+  constructor(lanes: Lanes, leave: readonly PlanEnd[], arrive: readonly PlanEnd[], asked: Pick<WayAsked, 'apart' | 'names'>, options: OrthogonalOptions, steps: Steps, notes: Notes | null) {
     this.lanes = lanes
     this.steps = steps
+    this.notes = notes
     this.apart = asked.apart
     this.notLaid = { x: lanes.linesOfAlone('x', asked.apart), z: lanes.linesOfAlone('z', asked.apart) }
     const { names } = asked
@@ -306,8 +418,12 @@ class OwnLanes {
   side(asked: SideAsked, place: number): Side | null {
     const stub = stubOf(asked.end)
     const run = this.runAt(stub.axis, stub.at, stub.along)
-    if (!run) return null
+    if (!run) {
+      this.notes?.ofGoalsToo(stub.axis, stub.at, stub.along, null)
+      return null
+    }
     const [from, to] = stub.ahead > 0 ? [stub.along, run.to] : [run.from, stub.along]
+    this.notes?.ofGoalsToo(stub.axis, stub.at, stub.along, { from, to })
     return { place, point: asked.end.point, stub, pays: asked.pays, stretch: this.leg(stub.axis, stub.at, { from, to }, asked.pays) }
   }
 
@@ -435,6 +551,13 @@ class Waiting<T extends { bends: number }> {
   }
 }
 
+/** A leg of the walk from the starts that was held against every line across it: what each line answered at the leg, and how many of them gave no corner. */
+interface HeldWhole {
+  leg: Leg
+  answered: Array<[number, Run | null]>
+  loose: number
+}
+
 /** The stretches of one kind that are known, by their axis, their line and where their run begins. */
 type Known<T> = Record<LaneAxis, Map<number, Map<number, T>>>
 
@@ -468,6 +591,11 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
   const back = new Waiting<Back>()
   const known: Known<Leg> = { x: new Map(), z: new Map() }
   const knownBack: Known<Back> = { x: new Map(), z: new Map() }
+  const { notes } = own
+  // The legs that were held against every line across them, with the runs that they were answered: written down once the fewest bends are known.
+  const heldWhole: HeldWhole[] = []
+  // What the legs that were held against the lines of the goals' stretches alone were answered: no run across such a leg is taken up.
+  const heldClosing: Array<[LaneAxis, number, number, Run | null]> = []
   // The lines that the runs of the walk from the goals stand on, sorted: laid once the two have met, when that walk is over.
   const linesBack: Partial<Record<LaneAxis, number[]>> = {}
   for (const start of starts) {
@@ -480,9 +608,11 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
   const takeUpBack = (leg: Back): void => {
     const axis = ACROSS[leg.axis]
     const lines = own.linesIn(axis, leg.from, leg.to)
+    notes?.ofGoalsToo(axis, leg.at, leg.at, null, leg)
     steps.take(1 + lines.length)
     for (const at of lines) {
       const run = own.runAt(axis, at, leg.at)
+      notes?.ofGoalsToo(axis, at, leg.at, run)
       if (!run) continue
       const onLine = knownAt(knownBack, axis, at)
       if (onLine.has(run.from)) continue
@@ -519,15 +649,23 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
     // Once the two walks have met and the other knows every run with few enough bends after it, only such a run leads on.
     const joined = (): boolean => met - 1 - bends < backLowest + 1 - SAME_BENDS
     let wanted = closing()
+    const byBack = !wanted && joined()
     const lines = wanted
       ? wanted.flatMap(({ stretch }) => own.linesIn(axis, Math.max(leg.from, stretch.from), Math.min(leg.to, stretch.to)))
-      : joined()
+      : byBack
         ? linesOfBack(axis, leg.from, leg.to)
         : own.linesIn(axis, leg.from, leg.to)
+    const whole: HeldWhole | null = notes && !wanted && !byBack ? { leg, answered: [], loose: lines.length } : null
+    if (whole) heldWhole.push(whole)
+    const closingIn = notes && wanted ? heldClosing : null
+    if (notes && wanted) for (const { stretch } of wanted) notes.lines(axis, Math.max(leg.from, stretch.from), Math.min(leg.to, stretch.to))
     const reach = reachOn(leg, options)
     steps.take(1 + lines.length)
     for (const at of lines) {
       const run = own.runAt(axis, at, leg.at)
+      if (whole) whole.answered.push([at, run])
+      else if (closingIn) closingIn.push([axis, at, leg.at, run])
+      else notes?.run(axis, at, leg.at, run)
       wanted ??= closing()
       if (!run || (wanted && !wanted.some((goal) => crosses({ axis, at, from: run.from, to: run.to }, goal.stretch)))) continue
       const behind = knownBack[axis].get(at)?.get(run.from)
@@ -539,6 +677,7 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
       const reached = reach(at)
       if (reached.cost === Infinity) continue
       steps.take(1)
+      if (whole) whole.loose--
       if (behind) met = Math.min(met, bends + 1 + behind.bends)
       if (!next) {
         next = own.leg(axis, at, run, bends + 1)
@@ -561,7 +700,10 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
     // The walk from the goals has its turns once no way of three bends is left to find, until the two meet.
     if (fromBothEnds && met === Infinity && bends >= cheapestStart + 2 - SAME_BENDS) {
       // Every run that leads to a goal is known and none is one that leads from a start: the goals are walled in.
-      if (backLowest === Infinity) break
+      if (backLowest === Infinity) {
+        if (notes) notes.walledIn = true
+        break
+      }
       if (spentBack < spent) {
         takeUpBack(back.next())
         spentBack += steps.taken - before
@@ -570,6 +712,37 @@ function arrivals(own: OwnLanes, starts: readonly Side[], goals: readonly Side[]
     }
     takeUp(forward.next(), backLowest)
     spent += steps.taken - before
+  }
+  if (notes) {
+    const alone = knownBack.x.size + knownBack.z.size === 0
+    // A run that is not taken up counts as far as the goals lie, unless the walk from the goals knows its line: that walk knows a run by where it begins.
+    const leadsToGoals = (axis: LaneAxis, at: number, along: number, run: Run | null): void =>
+      knownBack[axis].has(at) ? notes.run(axis, at, along, run) : notes.runToGoals(axis, at, along, run)
+    for (const [axis, at, along, run] of heldClosing) leadsToGoals(axis, at, along, run)
+    for (const { leg, answered, loose } of heldWhole) {
+      const axis = ACROSS[leg.axis]
+      // A run across this leg, and a run across that one, is taken up in its turn where a way by it could still have the fewest bends.
+      const [ledOn, twice] = [3, 4].map((bends) => leg.bends + bends + cheapestGoal <= fewest + SAME_BENDS)
+      if (twice || (ledOn && !alone)) {
+        notes.lines(axis, leg.from, leg.to)
+        for (const [at, run] of answered) notes.run(axis, at, leg.at, run)
+        continue
+      }
+      const arriving = goals
+        .filter((goal) => goal.stretch.axis === leg.axis)
+        .map(({ stretch }): [number, number] => [Math.max(leg.from, stretch.from), Math.min(leg.to, stretch.to)])
+      for (const [from, to] of arriving) notes.lines(axis, from, to)
+      if (ledOn) {
+        notes.reaching(axis, leg.at, leg.from, leg.to)
+        for (const [at, run] of answered) notes.runToGoals(axis, at, leg.at, run)
+        continue
+      }
+      for (const [at, run] of answered) {
+        if (knownBack[axis].has(at) || arriving.some(([from, to]) => from <= at && at <= to)) leadsToGoals(axis, at, leg.at, run)
+      }
+      notes.narrowed++
+      notes.loose += loose
+    }
   }
   // The walk from the goals does not know a way that turns back along its own first stretch for what it is. Where the
   // two met on such a way they promised fewer bends than any way has, and the walk from the starts goes again, alone.
@@ -592,7 +765,7 @@ interface Found {
 }
 
 /** The sides and the way of `asked` over the lanes of one distance, or null where they leave none. */
-function overLanes(lanes: Lanes, asked: SidesAsked, options: OrthogonalOptions, steps: Steps): WayOverSides | null {
+function overLanes(lanes: Lanes, asked: SidesAsked, options: OrthogonalOptions, steps: Steps, notes: Notes | null): WayOverSides | null {
   const order = (start: Side, goal: Side): number =>
     asked.facing && asked.facing[0] === start.place && asked.facing[1] === goal.place ? -1 : start.place * asked.to.length + goal.place
   let best: Found | null = null
@@ -618,10 +791,11 @@ function overLanes(lanes: Lanes, asked: SidesAsked, options: OrthogonalOptions, 
     return { from: found.start.place, to: found.goal.place, way }
   }
 
-  const own = new OwnLanes(lanes, asked.from.map((side) => side.end), asked.to.map((side) => side.end), asked, options, steps)
+  const own = new OwnLanes(lanes, asked.from.map((side) => side.end), asked.to.map((side) => side.end), asked, options, steps, notes)
   const sidesOf = (sides: readonly SideAsked[]): Side[] => sides.flatMap((side, place) => own.side(side, place) ?? [])
   const [starts, goals] = [sidesOf(asked.from), sidesOf(asked.to)]
   if (starts.length === 0 || goals.length === 0) return null
+  if (notes) for (const goal of goals) notes.goal(goal.stretch)
   for (const start of starts) start.stretch.start = start
   // Two ends that look at each other along one line with nothing between them: no bend at all.
   for (const start of starts) {
@@ -665,29 +839,43 @@ function overLanes(lanes: Lanes, asked: SidesAsked, options: OrthogonalOptions, 
  * `lanes`: the lanes of the list of shapes at each distance that the way may keep from them, the widest
  * first. The way keeps the berth of the lanes that it was found on from every shape of the list that is not
  * set apart, and from its own two shapes the distance that a path of `options` keeps. `most`: the steps of
- * its own that the walk may take, over all the distances together.
+ * its own that the walk may take, over all the distances together. `into`: where the walk writes down what it
+ * asked of the lanes; the way and the steps are the same with it and without.
  */
-export function wayOverSides(lanes: readonly Lanes[], asked: SidesAsked, options: OrthogonalOptions, most: number): Walked<WayOverSides> {
+export function wayOverSides(lanes: readonly Lanes[], asked: SidesAsked, options: OrthogonalOptions, most: number, into?: AskedOfLanes): Walked<WayOverSides> {
   // Two ends that are one point: nothing lies between them. No pair of sides that pays as little has a better way.
   const least = Math.min(...asked.from.map((side) => side.pays)) + Math.min(...asked.to.map((side) => side.pays))
   for (const [i, from] of asked.from.entries()) {
     for (const [j, to] of asked.to.entries()) {
       if (!samePlanPoint(from.end.point, to.end.point) || from.pays + to.pays > least + SAME_BENDS) continue
+      if (into) Object.assign(into, { lanes: [], narrowed: 0, spare: most })
       return { way: { from: i, to: j, way: [from.end.point, to.end.point] }, stopped: false, on: 0, steps: 0 }
     }
   }
   const steps = new Steps(most)
+  const written: Notes[] = []
+  let stopped = false
   try {
     for (const [on, kept] of lanes.entries()) {
-      const way = overLanes(kept, asked, options, steps)
-      if (way) return { way, stopped: false, on, steps: steps.taken }
+      const notes = into ? new Notes() : null
+      if (notes) written.push(notes)
+      const way = overLanes(kept, asked, options, steps, notes)
+      if (way) return { way, stopped, on, steps: steps.taken }
     }
-    return { way: null, stopped: false, on: -1, steps: steps.taken }
+    return { way: null, stopped, on: -1, steps: steps.taken }
   } catch (thrown) {
     if (!(thrown instanceof PastItsBound)) throw thrown
-    return { way: null, stopped: true, on: -1, steps: steps.taken }
+    stopped = true
+    return { way: null, stopped, on: -1, steps: steps.taken }
   } finally {
     countSearchSteps(steps.taken)
+    if (into) {
+      // No way at any distance, the goals walled in at each: a walk that stops at its bound answers the same.
+      const noWayIn = !stopped && written.length === lanes.length && written.every((notes) => notes.walledIn)
+      into.lanes = written.map((notes) => (noWayIn ? notes.ofGoals : notes.asked))
+      into.narrowed = noWayIn ? 0 : written.reduce((sum, notes) => sum + notes.narrowed, 0)
+      into.spare = stopped ? -1 : noWayIn ? Infinity : most - steps.taken - written.reduce((sum, notes) => sum + notes.loose, 0)
+    }
   }
 }
 

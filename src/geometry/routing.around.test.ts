@@ -5,8 +5,9 @@ import type { ArchDocument, EdgeRouting, Vec3 } from '../model/types'
 import { captionBlock } from '../scene/nodes/labelLayout'
 import { searchSteps } from './path'
 import type { RoutedEdge } from './routeTypes'
-import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
+import { dragOfShapes, getRoutes, ROUTE_METRICS, routeEdge } from './routing'
 import { lengthInside } from './testing/insideShape'
+import { withTheWalkFirst } from './testing/theWalkFirst'
 import { itByTheClock } from '../testing/time'
 
 /**
@@ -450,6 +451,76 @@ describe('a layer of many shapes', () => {
     // and what is kept is what a fresh routing of the same drawing gives.
     const fresh = getRoutes(structuredClone(next))
     for (const [edgeId, r] of getRoutes(next)) expect(sameRoute(r, fresh.get(edgeId)!), edgeId).toBe(true)
+  })
+
+  it('is re-routed while one of its shapes is dragged and every connector past the gate asks the walk: nearly every connector is kept, as a fresh routing gives it', () => {
+    withTheWalkFirst(() => {
+      const doc = sheet(15, 10)
+      const routes = getRoutes(doc)
+      const { next, kept, steps } = draggedOverFortyFrames(doc)
+      expect(kept / (40 * routes.size)).toBeGreaterThan(0.9)
+      const fresh = getRoutes(structuredClone(next))
+      for (const [edgeId, r] of getRoutes(next)) expect(sameRoute(r, fresh.get(edgeId)!), edgeId).toBe(true)
+      // What the forty frames take now: the walks of the connectors of the dragged shape, and those asked again.
+      expect(steps).toBeLessThanOrEqual(5_652_449)
+    })
+  })
+
+  it('keeps what a fresh routing gives through 60 seeded edits and drags while every connector past the gate asks the walk', () => {
+    let seed = 17
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    const whole = (most: number): number => Math.floor(random() * most)
+    const at = (doc: ArchDocument, id: string, x: number, z: number): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], position: { ...doc.nodes[id].position, x, z } } } })
+    const textOf = (doc: ArchDocument): string => JSON.stringify([...getRoutes(doc)])
+    withTheWalkFirst(() => {
+      let doc = sheet(8, 6)
+      getRoutes(doc)
+      const earlier = [doc]
+      for (let edit = 1; edit <= 60; edit++) {
+        const ids = Object.keys(doc.nodes)
+        const id = ids[whole(ids.length)]
+        const node = doc.nodes[id]
+        const pick = random()
+        const places = Object.values(doc.nodes).map((other) => other.position)
+        const [x0, x1] = [Math.min(...places.map((p) => p.x)), Math.max(...places.map((p) => p.x))]
+        const [z0, z1] = [Math.min(...places.map((p) => p.z)), Math.max(...places.map((p) => p.z))]
+        if (pick < 0.25) {
+          // A small step, then a jump to anywhere on the sheet or a little off it.
+          const x = node.position.x + (whole(9) - 4) * 7
+          doc = at(doc, id, x, node.position.z + (whole(9) - 4) * 5)
+        } else if (pick < 0.4) {
+          const x = x0 + whole(x1 - x0 + 400) - 200
+          doc = at(doc, id, x, z0 + whole(z1 - z0 + 400) - 200)
+        } else if (pick < 0.5) {
+          doc = { ...doc, nodes: Object.fromEntries(Object.entries(doc.nodes).filter(([other]) => other !== id)) }
+        } else if (pick < 0.62) {
+          // A shape comes: on the sheet, far to the east in line with another, or far to the south-east.
+          const far = whole(3) === 0
+          const x = far ? x1 + 3000 + whole(500) : x0 + whole(x1 - x0)
+          const z = far ? (whole(2) ? node.position.z : z1 + 2000) : z0 + whole(z1 - z0)
+          doc = { ...doc, nodes: { ...doc.nodes, [`come${edit}`]: { ...node, id: `come${edit}`, label: `come${edit}`, position: { ...node.position, x, z } } } }
+        } else if (pick < 0.72) {
+          const width = 50 + whole(9) * 25
+          doc = { ...doc, nodes: { ...doc.nodes, [id]: { ...node, size: { ...node.size, width, depth: 40 + whole(7) * 25 } } } }
+        } else if (pick < 0.8) {
+          doc = earlier[whole(earlier.length)]
+        } else {
+          // A drag of one to six steps: what stands while it holds is not held against a fresh routing, what stands after its end is.
+          const byX = (whole(9) - 4) * 9
+          const byZ = (whole(9) - 4) * 6
+          const steps = 1 + whole(6)
+          for (let step = 1; step <= steps; step++) {
+            const next = at(doc, id, doc.nodes[id].position.x + byX, doc.nodes[id].position.z + byZ)
+            dragOfShapes.step(next, doc)
+            getRoutes(next)
+            doc = next
+          }
+          dragOfShapes.end()
+        }
+        expect(textOf(doc) === textOf(structuredClone(doc)), `edit ${edit}`).toBe(true)
+        earlier.push(doc)
+      }
+    })
   })
 
   itByTheClock('is routed in a moment, and re-routed in less while one of its shapes is dragged', () => {

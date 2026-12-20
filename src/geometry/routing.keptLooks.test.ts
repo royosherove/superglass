@@ -169,7 +169,10 @@ describe('a connector that changes what its way is worked out from', () => {
     getRoutes(opened)
     const onOneLayer = (id: ID): boolean => opened.nodes[opened.edges[id].source.nodeId].layerId === opened.nodes[opened.edges[id].target.nodeId].layerId
     const spread: ArchDocument = { ...everyConnector(opened, recoloured), settings: { ...opened.settings, layerSpacing: opened.settings.layerSpacing + 80 } }
-    const between = withConnectors(throughFile(spread), (id) => !onOneLayer(id))
+    // The connectors between the layers alone, routed once before the spread as `opened` was: what is kept with the shapes is kept in both.
+    const alone = withConnectors(throughFile(opened), (id) => !onOneLayer(id))
+    getRoutes(alone)
+    const between: ArchDocument = { ...everyConnector(alone, recoloured), settings: spread.settings }
     expect(stepsToRoute(spread)).toBe(stepsToRoute(between))
     expect(routesAsText(spread)).not.toEqual(routesAsText(opened))
     expect(routesAsText(spread)).toEqual(routesAsText(throughFile(spread)))

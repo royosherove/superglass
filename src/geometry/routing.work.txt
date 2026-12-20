@@ -2,4 +2,5 @@ open-rows: 120 shapes, 150 connectors, 429136 search steps, 4 routes through a s
 rows-with-fat-shapes: 120 shapes, 150 connectors, 3953368 search steps, 11 routes through a shape, all routes 914053ec8d61a1e9
 strewn-close: 48 shapes, 60 connectors, 4336109 search steps, 55 routes through a shape, all routes a51c2c2ac15d391a
 persons-in-close-rows: 96 shapes, 120 connectors, 1215863 search steps, 1 routes through a shape, all routes 0017aa035637970a
-two-layers: 60 shapes, 60 connectors, 4846241 search steps, 13 routes through a shape, all routes cc963b3d9005870e
+two-layers: 60 shapes, 60 connectors, 4868543 search steps, 13 routes through a shape, all routes cc963b3d9005870e
+yard-with-one-gate: 67 shapes, 11 connectors, 4784513 search steps, 2 routes through a shape, all routes c1b8d681d0a84fa4

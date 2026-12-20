@@ -8,7 +8,7 @@ import { seeded } from './testing/sankeysByHand'
 import { bare, box, inRows, named, overlap, stepsOf, strewnApart, strewnOver } from './testing/strewnFields'
 import type { FieldShape as Shape } from './testing/strewnFields'
 import { wayOfFewestBends, wayOverSides } from './wayRound'
-import type { SidesAsked, Walked, WayAsked, WayOverSides } from './wayRound'
+import type { AskedOfLanes, SidesAsked, Walked, WayAsked, WayOverSides } from './wayRound'
 
 const OPTIONS = { stub: 28, minStub: 14 }
 /** The two distances that a path of today keeps from the shapes that it goes round: the usual one, and the squeeze. */
@@ -598,6 +598,25 @@ describe('the walk from both ends, at two distances, under a bound', () => {
     expect(walk(later, asked)).toEqual(first)
     // The sum of all the steps is another thing: what the lanes keep is made at the first asking alone.
     expect(kept).toBeLessThan(made)
+  })
+
+  it('writes down what it asked of the lanes where it is told to, and answers the same way in the same steps', () => {
+    for (const gap of [0, 12, 40]) {
+      const { shapes } = ringed(gap, start)
+      const { asked } = freeEnds(shapes, start, goal)
+      const plain = wayOverSides(lanesAtBoth(shapes), asked, OPTIONS, UNBOUNDED)
+      const written: AskedOfLanes = { lanes: [], narrowed: 0, spare: 0 }
+      expect(wayOverSides(lanesAtBoth(shapes), asked, OPTIONS, UNBOUNDED, written), `a gap of ${gap}`).toEqual(plain)
+      // The lanes of each distance that the walk came to, with the runs that it was answered on both axes.
+      expect(written.lanes.length).toBe(plain.way ? plain.on + 1 : BERTHS.length)
+      for (const onAxes of written.lanes) expect(onAxes.x.runs.length + onAxes.z.runs.length).toBeGreaterThan(0)
+      expect(written.spare).toBeLessThanOrEqual(UNBOUNDED - plain.steps)
+    }
+    // A walk that stops at its bound says so: nothing of what it wrote counts.
+    const { shapes } = ringed(40, start)
+    const stopped: AskedOfLanes = { lanes: [], narrowed: 0, spare: 0 }
+    expect(wayOverSides(lanesAtBoth(shapes), freeEnds(shapes, start, goal).asked, OPTIONS, 100, stopped).stopped).toBe(true)
+    expect(stopped.spare).toBeLessThan(0)
   })
 
   it('crosses an open sheet of 750 shapes to a far goal for a pinned count of steps', () => {
