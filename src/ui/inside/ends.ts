@@ -6,7 +6,7 @@ import { subDiagramsOf, trailOf } from '../../model/diagrams'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
 import { labelWords } from '../../model/noteDocPlain'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, LinkRole, NodeItem, ShapeKind } from '../../model/types'
-import { FIELD_WORDS, NO_PART, nothingSaidWords, otherEnd, wayWords } from './words'
+import { FIELD_WORDS, NO_PART, nothingSaidWords, otherEnd, relatedWords, wayWords } from './words'
 import type { EndName } from './words'
 
 /**
@@ -239,8 +239,10 @@ export function sayOf(content: DiagramContent, edge: EdgeItem, lines: Lines = 'a
 export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName, lines: Lines = 'all'): string {
   const other = content.nodes[edge[otherEnd(end)].nodeId]
   const role = resolveEdgeFactory(content, edge).role
-  const words = wayWords(end, role, other ? nameBy(other, lines) : 'a shape that is gone')
+  const name = other ? nameBy(other, lines) : 'a shape that is gone'
   const say = sayOf(content, edge, lines)
+  // A relation whose flow is on still carries what its words say, and keeps "from" and "to"; so does one with words of its own.
+  const words = role === 'link' && edge.flow?.enabled === false && !say ? relatedWords(name) : wayWords(end, role, name)
   return say ? `${words} · ${say}` : words
 }
 

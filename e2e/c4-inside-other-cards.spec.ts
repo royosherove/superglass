@@ -35,7 +35,10 @@ test('in “Where a bike share runs” the payments service wears the mark of a 
   const errors = await openCard(page, DEPLOYMENT)
   await expect.poll(async () => (await marksOfShapesThatOpen(page)).map((mark) => mark.on)).toContain('Payments')
 
-  const onPayments = (await marksOfShapesThatOpen(page)).find((mark) => mark.on === 'Payments')!
+  // The payments server round the service wears a mark that is named for the same shape: the service's own is the nearer one.
+  const [service, marks] = [await shapeOnPage(page, 'n_payments'), await marksOfShapesThatOpen(page)]
+  const far = (mark: { x: number; y: number }): number => Math.hypot(mark.x - service.x, mark.y - service.y)
+  const onPayments = marks.filter((mark) => mark.on === 'Payments').reduce((best, one) => (far(one) < far(best) ? one : best))
   await page.mouse.click(onPayments.x, onPayments.y)
   await expect.poll(() => path(page)).toEqual([DEPLOYMENT, 'Components of Payments'])
   await viewAtRest(page)

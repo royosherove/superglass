@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { readFactory } from '../../factory/engine/graph'
 import { inReadingOrder } from '../../factory/engine/readingOrder'
 import { simulate } from '../../factory/engine/simulate'
-import { scenariosOf } from '../../model/factory'
+import { resolveEdgeFactory, scenariosOf } from '../../model/factory'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { stickyNote } from '../../model/testing/documentNote'
-import { canBeLedTo, holdsWords, markWords, nameBy, nameOf, readEnd, readEnds, valueWords, waysOf } from './ends'
+import { canBeLedTo, holdsWords, markWords, nameBy, nameOf, readEnd, readEnds, sayOf, valueWords, wayName, waysOf } from './ends'
 import { setEndInside } from './setEndInside'
 
 const s = () => useDoc.getState()
@@ -150,6 +150,41 @@ describe('the reading of an end', () => {
     expect(ways.map((way) => way.name)).toEqual(['from Source control', 'to Unit tests', 'to Coding agent · failed'])
     expect(ways.map((way) => way.end)).toEqual(['target', 'source', 'source'])
     expect(waysOf(doc, shape(doc, 'Source control').id)).toEqual([])
+  })
+
+  it('says of a relation whose flow is off that the two shapes are related, the same from either end; a relation that carries data keeps "from" and "to"', () => {
+    const layers = loadSample('c4-in-layers')!
+    const app = Object.values(layers.nodes).find((node) => node.explodesTo && nameBy(node, 'first') === "Rider's app")!
+    const dotted = Object.values(layers.edges).find((edge) => edge.source.nodeId === app.id && edge.flow?.enabled === false)!
+    expect([wayName(layers, dotted, 'source'), wayName(layers, dotted, 'target')]).toEqual(["related to Rider's app [Container: Flutter]", "related to Rider's app [Container: Flutter]"])
+    expect(waysOf(layers, app.id).map((way) => way.name)).toContain("related to Rider's app [Container: Flutter]")
+
+    const flows = loadSample('data-flows')!
+    const relations = Object.values(flows.nodes)
+      .filter((node) => node.explodesTo)
+      .flatMap((node) => waysOf(flows, node.id))
+      .filter((way) => resolveEdgeFactory(flows, way.edge).role === 'link')
+    expect(relations.map((way) => way.name).sort()).toEqual([
+      'from Dock events · events in order',
+      'from Gateway · checked requests',
+      'to Audit log · who did what TLS',
+      'to Payments · amount, card token',
+      'to Rentals database · rides, riders SQL over TLS',
+    ])
+  })
+
+  it('keeps "from" and "to" on a relation whose flow is off where the line has words of its own', () => {
+    const worded = (id: string): string[] => {
+      const sample = loadSample(id)!
+      return Object.values(sample.nodes)
+        .filter((node) => node.explodesTo)
+        .flatMap((node) => waysOf(sample, node.id))
+        .filter((way) => resolveEdgeFactory(sample, way.edge).role === 'link' && way.edge.flow?.enabled === false && sayOf(sample, way.edge) !== '')
+        .map((way) => way.name)
+        .sort()
+    }
+    expect(worded('built-the-old-way')).toEqual(['to Lead · asks, waits'])
+    expect(worded('ai-software-factory')).toEqual(['to Loaded on demand · loads'])
   })
 
   it('reads the engine’s order: the first shape of the list that starts work is the entry the app chooses', () => {

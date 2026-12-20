@@ -22,7 +22,7 @@ import { TAB, tabGrowth } from './tabSlide'
  * it glides along the rim to the next corner (`GLIDE`). Each of these is a matter of the angle alone, so a slow
  * hand sees a slow move and a still hand a still name.
  *
- * On a sheet whose outline turns at every place where a name hangs (a rounded sheet, a circle: sheetBox.ts,
+ * On a sheet with an outline of its own (every one but the square: sheetBox.ts,
  * `nameRim`) the plate hangs from the rim, not from the box around it: its place is where the line from the middle of the sheet through its place on the box leaves the rim,
  * and it hangs under that place by as much as the rim falls, on the screen, over the stretch of the name and of
  * the button at its end (`rimFall`). So its head touches the rim, or lies a little under it where the button

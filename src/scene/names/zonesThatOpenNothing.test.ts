@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeItem } from '../../model/types'
-import { c4Deployment } from '../../samples/bikeShare/c4Deployment'
+import { loadSample } from '../../samples'
 import { cornerLabelWidth } from '../nodes/labelLayout'
 import { wrapLines } from '../nodes/labelText'
 import { fontVariant } from '../nodes/textFit'
@@ -8,11 +8,11 @@ import { lineWidth, nameBlock, namePlaces, readableSize } from './nameRules'
 
 /*
  * A zone that opens no diagram wears no mark, and its title is what it was: the width at which it wraps, its
- * lines, and the four places of its readable title, held to the number for the four such zones of the example
- * "Where a bike share runs", each seen from above at one pixel a unit.
+ * lines, and the four places of its readable title, held to the number for four such zones of four sizes in
+ * the example "One server to two regions", each seen from above at one pixel a unit.
  */
 
-const zones = c4Deployment().nodes
+const zones = loadSample('one-server-to-two-regions')!.nodes
 
 /** What the title of a zone is laid out by: its wrapping width, its lines, and the box of each place of its readable title. */
 function titleOf(node: NodeItem) {
@@ -41,40 +41,40 @@ function titleOf(node: NodeItem) {
   return { opens: node.explodesTo !== undefined, wrapsAt, lines, places: Object.fromEntries(places.map(({ place, box }) => [place, [box.x, box.y, box.width, box.height]])) }
 }
 
-describe('the title of a zone that opens nothing, in “Where a bike share runs”', () => {
-  it('the cloud region: wraps where it wrapped, and its readable title has its four places', () => {
-    expect(titleOf(zones.n_region)).toEqual({
+describe('the title of a zone that opens nothing, in “One server to two regions”', () => {
+  it('the cloud account: wraps where it wrapped, and its readable title has its four places', () => {
+    expect(titleOf(zones.n_account)).toEqual({
       opens: false,
-      wrapsAt: 1176,
-      lines: ['Cloud region', '[Deployment node]'],
-      places: { corner: [-456, -377, 88, 29], above: [-504, -412, 88, 29], 'north-east': [648, -377, 88, 29], 'south-west': [-456, 303, 88, 29] },
+      wrapsAt: 2416,
+      lines: ['Cloud account: Bike share'],
+      places: { corner: [-1096, -517, 118, 16], above: [-1159, -539, 118, 16], 'north-east': [1218, -517, 118, 16], 'south-west': [-1096, 523, 118, 16] },
     })
   })
 
-  it('the service cluster: wraps where it wrapped, and its readable title has its four places', () => {
-    expect(titleOf(zones.n_cluster)).toEqual({
+  it('the region in the west: wraps where it wrapped, and its readable title has its four places', () => {
+    expect(titleOf(zones.n_west_region)).toEqual({
       opens: false,
-      wrapsAt: 576,
-      lines: ['Service cluster', '[Deployment node: Kubernetes]'],
-      places: { corner: [-156, -117, 145, 29], above: [-232, -152, 145, 29], 'north-east': [291, -117, 145, 29], 'south-west': [-156, 283, 145, 29] },
+      wrapsAt: 956,
+      lines: ['Region: West'],
+      places: { corner: [-726, -447, 61, 16], above: [-760, -469, 61, 16], 'north-east': [185, -447, 61, 16], 'south-west': [-726, 293, 61, 16] },
     })
   })
 
-  it('the database server: wraps where it wrapped, and its readable title has its four places', () => {
-    expect(titleOf(zones.n_database_server)).toEqual({
+  it('its public subnet: wraps where it wrapped, and its readable title has its four places', () => {
+    expect(titleOf(zones.n_west_public)).toEqual({
       opens: false,
-      wrapsAt: 196,
-      lines: ['Database server', '[Deployment node: Linux]'],
-      places: { corner: [494, -132, 118, 29], above: [431, -167, 118, 29], 'north-east': [588, -132, 118, 29], 'south-west': [494, 98, 118, 29] },
+      wrapsAt: 236,
+      lines: ['Public subnet: West'],
+      places: { corner: [-666, -307, 91, 16], above: [-715, -329, 91, 16], 'north-east': [-505, -307, 91, 16], 'south-west': [-666, 233, 91, 16] },
     })
   })
 
-  it('the payments server: wraps where it wrapped, and its readable title has its four places', () => {
-    expect(titleOf(zones.n_payments_server)).toEqual({
+  it('its private subnet: wraps where it wrapped, and its readable title has its four places', () => {
+    expect(titleOf(zones.n_west_private)).toEqual({
       opens: false,
-      wrapsAt: 216,
-      lines: ['Payments server', '[Deployment node: Linux]'],
-      places: { corner: [184, -337, 118, 29], above: [121, -372, 118, 29], 'north-east': [298, -337, 118, 29], 'south-west': [184, -137, 118, 29] },
+      wrapsAt: 556,
+      lines: ['Private subnet: West'],
+      places: { corner: [-386, -307, 96, 16], above: [-438, -329, 96, 16], 'north-east': [90, -307, 96, 16], 'south-west': [-386, 233, 96, 16] },
     })
   })
 })

@@ -3,6 +3,7 @@ import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import type { ArchDocument, EdgeRouting, Vec3 } from '../model/types'
 import { captionBlock } from '../scene/nodes/labelLayout'
+import { searchSteps } from './path'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
 import { lengthInside } from './testing/insideShape'
@@ -271,8 +272,8 @@ describe('a shape that stands in the way', () => {
     expect(getRoutes(freed).get('e')!.points).toEqual(clear.points)
   })
 
-  it('keeps a drawing of some thirty shapes free of connectors through shapes, quickly', () => {
-    // Three rows of nine, every shape joined to the next in its row, to the one below, and each row looped back.
+  /** Three rows of nine, every shape joined to the next in its row, to the one below, and each row looped back. */
+  function someThirtyShapes(): ArchDocument {
     const nodes: NodeSpec[] = []
     const edges: EdgeSpec[] = []
     for (let rowIndex = 0; rowIndex < 3; rowIndex++) {
@@ -287,11 +288,18 @@ describe('a shape that stands in the way', () => {
     }
     edges.push({ id: 'corner', source: 'n0_0', target: 'n2_8' })
     edges.push({ id: 'column', source: 'n0_4', target: 'n2_4' })
-    const doc = makeDoc(nodes, edges)
-    const started = performance.now()
+    return makeDoc(nodes, edges)
+  }
+
+  /** The same drawing after one of its shapes moved a little. */
+  const oneShapeMoved = (doc: ArchDocument): ArchDocument => moved(doc, { n1_4: { x: 4 * 260 + 6, z: 220 } })
+
+  it('keeps a drawing of some thirty shapes free of connectors through shapes, in the search steps of a router that has not gone wrong', () => {
+    const doc = someThirtyShapes()
+    const before = searchSteps()
     const routes = getRoutes(doc)
-    const took = performance.now() - started
-    expect(routes.size).toBe(edges.length)
+    const first = searchSteps() - before
+    expect(routes.size).toBe(Object.keys(doc.edges).length)
     for (const edge of Object.values(doc.edges)) {
       const r = routes.get(edge.id)!
       expectFinite(r)
@@ -300,14 +308,24 @@ describe('a shape that stands in the way', () => {
         expect(lengthInside(r, node), `${edge.id} through ${node.id}`).toBe(0)
       }
     }
-    // About a tenth of a second on a quiet machine; the bound only has to catch a router that has gone wrong.
-    expect(took).toBeLessThan(5000)
-    // Asked again after one shape moved a little, nearly everything is kept.
-    const next = moved(doc, { n1_4: { x: 4 * 260 + 6, z: 220 } })
-    const again = performance.now()
-    const rerouted = getRoutes(next)
-    expect(performance.now() - again).toBeLessThan(2500)
+    // What the searches of this drawing take as it is routed now: a change lowers the number or leaves it.
+    expect(first).toBeLessThanOrEqual(17_918)
+    // Asked again after one shape moved a little, nearly everything is kept, and what is routed anew takes fewer steps.
+    const rerouted = getRoutes(oneShapeMoved(doc))
+    expect(searchSteps() - before - first).toBeLessThanOrEqual(11_838)
     expect(rerouted.get('r0_1')).toBe(routes.get('r0_1'))
+  })
+
+  itByTheClock('routes a drawing of some thirty shapes quickly, and again after one shape moved a little', () => {
+    const doc = someThirtyShapes()
+    const started = performance.now()
+    getRoutes(doc)
+    // About a tenth of a second on a quiet machine; the bound only has to catch a router that has gone wrong.
+    expect(performance.now() - started).toBeLessThan(5000)
+    const next = oneShapeMoved(doc)
+    const again = performance.now()
+    getRoutes(next)
+    expect(performance.now() - again).toBeLessThan(2500)
   })
 })
 
@@ -404,11 +422,12 @@ describe('a layer of many shapes', () => {
     expect(getRoutes(freed).get('long')!.points).toEqual(long.points)
   })
 
-  /** One shape of the sheet dragged over forty frames: the drawing it ends as, how many routes each frame kept, and the ms a frame took. */
+  /** One shape of the sheet dragged over forty frames: the drawing it ends as, how many routes each frame kept, the ms a frame took, and the search steps of them all. */
   const draggedOverFortyFrames = (doc: ArchDocument) => {
     let next = doc
     const id = 'n5_7'
     const dragStarted = performance.now()
+    const stepsBefore = searchSteps()
     let kept = 0
     for (let frame = 0; frame < 40; frame++) {
       const { x, z } = next.nodes[id].position
@@ -417,7 +436,7 @@ describe('a layer of many shapes', () => {
       const after = getRoutes(next)
       for (const [edgeId, r] of after) if (before.get(edgeId) === r) kept++
     }
-    return { next, kept, perFrame: (performance.now() - dragStarted) / 40 }
+    return { next, kept, perFrame: (performance.now() - dragStarted) / 40, steps: searchSteps() - stepsBefore }
   }
 
   it('is re-routed while one of its shapes is dragged: nearly every connector is kept, as a fresh routing gives it', () => {
@@ -441,6 +460,18 @@ describe('a layer of many shapes', () => {
     expect(performance.now() - started).toBeLessThan(1500)
     // A millisecond or two; it was a second.
     expect(draggedOverFortyFrames(doc).perFrame).toBeLessThan(60)
+  })
+
+  it('is routed in the search steps that it takes now, and re-routed in fewer a frame while one of its shapes is dragged', () => {
+    const doc = sheet(15, 10)
+    const before = searchSteps()
+    getRoutes(doc)
+    const whole = searchSteps() - before
+    // What the searches take now, first for the whole sheet and then for all forty frames of the drag: a change lowers a number or leaves it.
+    expect(whole).toBeLessThanOrEqual(329_051)
+    const { steps } = draggedOverFortyFrames(doc)
+    expect(steps).toBeLessThanOrEqual(4_433_731)
+    expect(steps / 40).toBeLessThan(whole)
   })
 
   it('keeps every route when a shape only changes its looks', () => {

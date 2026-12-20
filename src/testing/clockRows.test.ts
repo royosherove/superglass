@@ -103,9 +103,6 @@ const ROWS_THAT_STAY: Record<string, Record<string, number | string>> = {
   'src/geometry/homeLoopLayout.test.ts': {
     'the third shape of a loop among ten loops at one home is dragged: no move takes over 8 ms of layout': 96.6,
   },
-  'src/geometry/routing.around.test.ts': {
-    'keeps a drawing of some thirty shapes free of connectors through shapes, quickly': 99.5,
-  },
   'src/model/factory.test.ts': {
     'looks at a hub with a connector each way to every shape around it once, not once for each of them': 95.8,
     'ten thousand shapes and as many connectors resolve in a moment, and again in no time': 94.9,

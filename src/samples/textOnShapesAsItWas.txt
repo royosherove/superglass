@@ -23,7 +23,7 @@ release-in-steps/file 17202 b44a4905b94e68c6
 threats-and-fixes/file 17239 857fe0a916d841b0
 threats-in-layers/file 17564 14b39302720dd2ce
 c4-three-levels/file 103087 c48ce4b7c3d3968a
-c4-deployment/file 90625 51d8109d07100e8d
+c4-deployment/file 115686 53ec8324452933e8
 c4-in-layers/file 120020 b9571ad159508b01
 five-loops/file 13359 33d1489b8a43ebb9
 inner-loop/file 13584 4ddb20ad0c09897b

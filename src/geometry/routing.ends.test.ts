@@ -7,6 +7,7 @@ import type { ArchDocument, EdgeRouting, NodeItem, ShapeKind, Vec2, Vec3 } from 
 import { captionBlock, intoName, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { nodeFootprint, sideAnchor, standingOutline } from './outline'
 import type { CompassSide } from './outline'
+import { searchSteps } from './path'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
 import { itByTheClock } from '../testing/time'
@@ -289,16 +290,32 @@ describe('ends put at a point of a side', () => {
     expectAt(last(alone), to, 'alone, far end')
   })
 
-  itByTheClock('are cheap enough to route on every frame of a drag', () => {
-    const { doc } = route({ x: 0, z: 0, kind: 'cloud', rotation: 15 }, { x: 420, z: 260, artSvg: ROBOT })
-    const started = performance.now()
+  /** A turned cloud and a drawn robot with one connector between them. */
+  const cloudAndRobot = (): ArchDocument => route({ x: 0, z: 0, kind: 'cloud', rotation: 15 }, { x: 420, z: 260, artSvg: ROBOT }).doc
+
+  /** The connector routed live 400 times, as a drag of its ends asks: each time at another place of another side, each route checked. */
+  function routedLive(doc: ArchDocument): void {
     for (let i = 0; i < 400; i++) {
       const offset = (i % 201) / 100 - 1
       const edge = { ...doc.edges.e, source: { nodeId: 'a', side: SIDES[i % 4], offset }, target: { nodeId: 'b', side: SIDES[(i + 1) % 4], offset: -offset } }
       expectFinite(routeEdge(doc, edge)!)
     }
+  }
+
+  itByTheClock('are cheap enough to route on every frame of a drag', () => {
+    const doc = cloudAndRobot()
+    const started = performance.now()
+    routedLive(doc)
     // 400 live re-routes, checks included, take about 0.2 s on a quiet machine; a frame's worth each would be 6400 ms.
     expect(performance.now() - started).toBeLessThan(5000)
+  })
+
+  it('are routed on every frame of a drag in the search steps that 400 live re-routes take now', () => {
+    const doc = cloudAndRobot()
+    const before = searchSteps()
+    routedLive(doc)
+    // A change lowers the number or leaves it.
+    expect(searchSteps() - before).toBeLessThanOrEqual(62_281)
   })
 })
 

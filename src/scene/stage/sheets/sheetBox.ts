@@ -9,7 +9,7 @@ import { sheetsFitOwnShapes } from './sheetFit'
 
 /**
  * Where the layer sheets of a drawing lie in plan. Three questions, answered here and nowhere else: the box of the
- * sheet of one layer, the rim of a sheet that has an outline of its own in that box (and whether its name hangs from
+ * sheet of one layer, the rim of a sheet that has an outline of its own in that box (the name of its layer hangs from
  * that rim), and the box that holds the sheets of the whole stack. Whoever draws, hides or frames by a sheet asks one of them and works out no box of its own. Where a sheet lies is the model's to say
  * (model/sheetPlace.ts); here it is asked with what a person chose a sheet to fit (./sheetFit.ts), which no reader
  * asks itself, and reckoned once for an (immutable) document.
@@ -82,16 +82,11 @@ export function layerRim(doc: ArchDocument, layerId: ID): readonly Vec2[] | null
 }
 
 /**
- * The outlines whose rim the name of a layer hangs from (./namePlate.ts): those that turn at every place where a
- * name hangs. Along a straight slanting side, as a diamond and a hexagon have them, a plate that keeps off its
- * sheet would hop as the camera turns past the side: such a sheet keeps its name at the corner of its box.
+ * The rim that the name of a layer hangs from (./namePlate.ts): that of its sheet where the sheet has an outline
+ * of its own, whichever it is. Null for a square sheet, whose name hangs from its box.
  */
-const NAME_ON_RIM: readonly SheetShape[] = ['rounded', 'circle']
-
-/** The rim that the name of a layer hangs from, or null where it hangs from the box of its sheet. */
 export function nameRim(doc: ArchDocument, layerId: ID): readonly Vec2[] | null {
-  const layer = layerById(doc, layerId)
-  return layer && NAME_ON_RIM.includes(sheetShapeOf(layer)) ? layerRim(doc, layerId) : null
+  return layerRim(doc, layerId)
 }
 
 /**

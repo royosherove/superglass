@@ -24,7 +24,13 @@ export function machine(key: string, theme: string = CLASSIC_THEME): { drawing: 
 export const openedBy = (drawing: ArchDocument, id: string): string[] => Object.values(drawing.nodes).filter((node) => node.explodesTo === id).map(called)
 
 /** The nodes and the parts of a diagram that are worded as the nodes of the sheet are: each as its two lines and the pattern of its second. */
-export const nodesAndParts = (diagram: DiagramContent): NodeItem[] => Object.values(diagram.nodes).filter((node) => node.concept !== 'c4-container')
+export const nodesAndParts = (diagram: DiagramContent): NodeItem[] => Object.values(diagram.nodes).filter((node) => node.concept === 'c4-deployment-node' || node.concept === 'c4-infrastructure-node')
+
+/** What a shape is drawn as: its words, its shape and its size, to hold a shape that is drawn again against the one of the sheet. */
+export const drawnAs = ({ label, concept, size }: NodeItem): unknown[] => [label, concept, size]
+
+/** The lines of a diagram by the keys of the shapes at their ends, where two shapes of a diagram bear one name. */
+export const endsOf = (diagram: DiagramContent, key: string): string[] => Object.values(diagram.edges).map((edge) => `${edge.source.nodeId} -> ${edge.target.nodeId}`.replaceAll(`n_${key}_`, ''))
 
 /** The data flow of a diagram inside: where it starts, where it ends, how many shapes take part, and the shapes it reaches that pass nothing on. */
 export function flowOf(drawing: ArchDocument, diagram: DiagramContent): { starts: string[]; ends: string[]; takePart: number; stranded: string[] } {

@@ -165,6 +165,10 @@ describe('every route of every example', () => {
       c4-deployment/inside/g_n_laptop 2 f2f0ff1ed6a7d435
       c4-deployment/inside/g_n_street 4 d0bf12cc51b90fa9
       c4-deployment/inside/g_n_balancer 3 82d7a8ec0eef9fa0
+      c4-deployment/inside/g_n_region 4 142cd06a5ba34863
+      c4-deployment/inside/g_n_cluster 4 ca45a7320b4ee8d1
+      c4-deployment/inside/g_n_database_server 2 4f50aed2defdda81
+      c4-deployment/inside/g_n_payments_server 2 d2aa037f060d1a6f
       c4-in-layers 24 2fd62dd86bf40d17
       c4-in-layers/inside/g_components 4 b51141efc42b9af5
       c4-in-layers/inside/g_c_gateway 3 1267323bb05c0975

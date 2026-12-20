@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The name of a diamond or hexagon layer sheet hangs at its edge, as on a round or rounded sheet.
+- In the example "Where a bike share runs" under "C4", the cloud region, the service cluster, the database
+  server and the payments server each open a diagram of what is inside them.
+- Beside an open diagram, the small label of a connector that carries nothing and has no text of its own
+  now says "related to" and the name of the shape at its other end.
 - A PlantUML C4 file opens with the C4 shapes of Superglass: persons, systems, containers, components,
   boundaries and deployment nodes, with the relations between them. See [PlantUML](import.md#plantuml).
 - An agent that has only the Superglass tools can read how to extend Superglass: the MCP server now lists

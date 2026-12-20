@@ -18,6 +18,10 @@ import { addInsidePhone } from './inside/ridersPhone'
 import { addInsideLaptop } from './inside/mechanicsLaptop'
 import { addInsideDock } from './inside/dockInStreet'
 import { addInsideBalancer } from './inside/loadBalancer'
+import { addRegionByZone } from './inside/cloudRegion'
+import { addInsideCluster } from './inside/serviceCluster'
+import { addInsideDatabaseServer } from './inside/databaseServer'
+import { addInsidePaymentsServer } from './inside/paymentsServer'
 
 /**
  * The diagrams inside the boxes of the bike share, one row a diagram. A row names the shapes that open its
@@ -297,6 +301,10 @@ export const NODES_INSIDE: readonly NodeInside[] = [
   { key: 'n_laptop', name: "Inside the mechanic's laptop", opens: ['laptop'], add: addInsideLaptop },
   { key: 'n_street', name: 'Inside a dock', opens: ['street'], add: addInsideDock },
   { key: 'n_balancer', name: 'Inside the load balancer', opens: ['balancer'], add: addInsideBalancer },
+  { key: 'n_region', name: 'The region, zone by zone', opens: ['region'], add: addRegionByZone },
+  { key: 'n_cluster', name: 'Inside the service cluster', opens: ['cluster'], add: addInsideCluster },
+  { key: 'n_database_server', name: 'Inside the database server', opens: ['database_server'], add: addInsideDatabaseServer },
+  { key: 'n_payments_server', name: 'Inside the payments server', opens: ['payments_server'], add: addInsidePaymentsServer },
 ]
 
 /** Draws the diagram of each row and makes the shapes that the row names open it. */

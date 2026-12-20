@@ -1,6 +1,6 @@
 import type { ContentBuilder, LayerSpec, LinkSpec, Point, ShapeSpec } from '../../builder'
 import { layerTint } from '../../palette'
-import { boxed, CAST } from '../cast'
+import { BALANCER, boxed, CAST } from '../cast'
 import type { ContainerKey } from '../cast'
 
 /**
@@ -34,9 +34,19 @@ export function addPart(d: ContentBuilder, key: string, name: string, at: Point)
   d.shape(LAYER, key, { concept: 'c4-infrastructure-node', label: boxed(name, 'Infrastructure node'), at })
 }
 
-/** Draws a container with the shape and the words that the cast gives it. */
-export function addContainer(d: ContentBuilder, key: ContainerKey, at: Point): void {
-  d.shape(LAYER, key, { concept: CAST[key].concept, label: CAST[key].label, at })
+/** Draws the load balancer as the cast has it. */
+export function addBalancer(d: ContentBuilder, at: Point): void {
+  d.shape(LAYER, 'balancer', { ...BALANCER, at })
+}
+
+/** Draws a deployment node round what stands between these edges. */
+export function addNode(d: ContentBuilder, key: string, ...round: Parameters<typeof nodeBetween>): void {
+  d.shape(LAYER, key, nodeBetween(...round))
+}
+
+/** Draws a container with the shape and the words that the cast gives it: under its key in the cast or, where a diagram draws it twice, under a key of its own. */
+export function addContainer(d: ContentBuilder, key: ContainerKey, at: Point, as: string = key): void {
+  d.shape(LAYER, as, { concept: CAST[key].concept, label: CAST[key].label, at })
 }
 
 /** Draws a container in the deployment node that runs it: the node by its key, its name and what it is made of. */

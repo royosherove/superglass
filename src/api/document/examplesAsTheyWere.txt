@@ -48,8 +48,8 @@ threats-in-layers/markdown 4980 9c1a19a0d7e94632
 threats-in-layers/html 8630 b7add569512691f5
 c4-three-levels/markdown 10456 2bf0d13892655746
 c4-three-levels/html 15310 1ffa42483c00ecff
-c4-deployment/markdown 9455 4b61413b02b96124
-c4-deployment/html 14119 90eedd915ff102cc
+c4-deployment/markdown 11213 03410e37ade43715
+c4-deployment/html 16227 a1d5e2cfd7e5abc8
 c4-in-layers/markdown 14304 9c158630d823540f
 c4-in-layers/html 20189 bd430bd47e18f9e3
 five-loops/markdown 2743 21c2f34b12f5da9d

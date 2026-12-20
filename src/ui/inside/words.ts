@@ -58,6 +58,9 @@ export function wayWords(end: EndName, role: LinkRole, other: string): string {
   return role === 'call' ? `calls ${other}` : role === 'uses' ? `uses ${other}` : `to ${other}`
 }
 
+/** A connector that carries nothing, named for the shape at its other end, the same from either end: "related to Rider's app". */
+export const relatedWords = (other: string): string => `related to ${other}`
+
 /** The first row of a rim arrow's list, and what the command's list says of each shape: the going, by the outside shape's name. */
 export function goToWords(outside: string): string {
   return `Go to ${outside}`
