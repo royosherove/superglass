@@ -25,6 +25,10 @@ const WIDE = 'e-Salary-Budget'
 const BAND = 'e-Budget-Food'
 /** The id of the dot among the handles of the page. */
 const DOT = 'bandBow'
+/** What the plate of the dot in hand says after the bend, and of a straight band; and the row of the right click on a bent band. */
+const KEYS_OF_A_BEND = 'Arrow keys move it, Delete straightens it.'
+const KEYS_OF_STRAIGHT = 'Straight. Arrow keys bend it.'
+const STRAIGHTEN_ROW = 'Straighten this band'
 
 interface Place {
   x: number
@@ -108,8 +112,8 @@ async function dot(page: Page): Promise<OnPage> {
   return (await handle(page, DOT)) as OnPage
 }
 
-/** The plate beside the dot: the one thing on the stage that begins with the word of a bend, or says that the band is straight. */
-const plate = (page: Page) => page.getByTestId('stage').getByText(/^(Bend -?[\d,]+|Straight$)/)
+/** The plate beside the dot: the one thing on the stage that begins with the word of a bend, or with the word of a straight band. */
+const plate = (page: Page) => page.getByTestId('stage').getByText(/^(Bend -?[\d,]+|Straight($|\.))/)
 const bendOnPlate = async (page: Page): Promise<number> => Number(((await plate(page).textContent()) as string).match(/-?[\d,]+/)?.[0].replaceAll(',', ''))
 
 async function clickOn(page: Page, place: Place): Promise<void> {
@@ -176,9 +180,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await expect(status).not.toContainText('Drag its dot')
     const bentDot = await dot(page)
     expect(apart(bentDot, { x: rest.x, y: rest.y + held * unit })).toBeLessThan(2)
-    // At rest on the dot of a bent band the plate says what two clicks do.
+    // Let go after a pull the dot is in hand: wherever the pointer is, the plate says the bend and what the keys do.
+    await expect(plate(page)).toHaveText(`Bend ${held}. ${KEYS_OF_A_BEND}`)
     await page.mouse.move(bentDot.x, bentDot.y)
-    await expect(plate(page)).toHaveText(`Bend ${held}. Double-click to straighten.`)
+    await expect(plate(page)).toHaveText(`Bend ${held}. ${KEYS_OF_A_BEND}`)
 
     // Far past the bars: the band stops where it keeps its width, and the number stands still while the pointer goes on.
     await pull(600, 6)
@@ -284,3 +289,116 @@ test('on a locked layer a picked band wears no dot and the status line teaches n
 
   expect(errors).toEqual([])
 })
+
+/** What the row "Bend" says in the Look of the picked band. */
+const bendRow = (page: Page) => page.locator('.k-field', { has: page.locator('.k-field__label', { hasText: /^Bend$/ }) }).locator('.k-field__control')
+
+/** A right click on the picked band, whether its menu has the row that straightens, and the menu closed again unless the row is pressed. */
+async function straightenRow(page: Page, press: boolean): Promise<boolean> {
+  const spot = await onPageOf(page, await onBand(page, BAND, 0.25, 0.5))
+  await page.mouse.click(spot.x, spot.y, { button: 'right' })
+  const menu = page.getByRole('menu').first()
+  await menu.waitFor()
+  const row = menu.getByRole('menuitem', { name: STRAIGHTEN_ROW, exact: true })
+  const there = (await row.count()) === 1
+  if (there && press) await row.click()
+  else await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await settled(page)
+  return there
+}
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`${name} UI: after a pull the dot of a band is in hand: the arrow keys move the bend and the plate says it, Delete straightens the band and does not delete it, and Delete again deletes it; Straighten this band on the right click of a bent band straightens it in one step of Undo, and Look says the bend`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await layBudget(page, 0)
+    const undo = async (): Promise<void> => {
+      await page.keyboard.press('ControlOrMeta+z')
+      await settled(page)
+    }
+    const there = (): Promise<boolean> => page.evaluate((id) => id in window.__app.useDoc.getState().doc.edges, BAND)
+    const origin = (): Promise<OnPage> => onPageOf(page, { x: 0, y: 0, z: 0 })
+
+    await clickOn(page, await onBand(page, BAND, 0.25, 0.5))
+    const rest = await dot(page)
+    const unit = apart(await onPageOf(page, { x: 0, y: 0, z: 100 }), await origin()) / 100
+    await page.mouse.move(rest.x, rest.y)
+    await page.mouse.down()
+    await page.mouse.move(rest.x, rest.y + 40 * unit, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(() => steps(page)).toBe(1)
+    const held = (await bowOf(page)) as number
+    await page.mouse.move(rest.x + 60, rest.y - 60)
+    await expect(plate(page)).toHaveText(`Bend ${held}. ${KEYS_OF_A_BEND}`)
+
+    // ArrowDown: one step of the grid more, or as far as the band keeps its width; the plate says it.
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => bowOf(page)).not.toBe(held)
+    const more = (await bowOf(page)) as number
+    expect(more).toBeGreaterThan(held)
+    expect(more).toBeLessThanOrEqual(held + 20)
+    await expect(plate(page)).toHaveText(`Bend ${more}. ${KEYS_OF_A_BEND}`)
+    // ArrowUp: one step back; with Shift five steps: past nought the band is straight first, and then it bends the other way.
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => bowOf(page)).toBe(more - 20)
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect.poll(() => bowOf(page)).toBe('none')
+    await expect(plate(page)).toHaveText(KEYS_OF_STRAIGHT)
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => bowOf(page)).toBe(-20)
+    await expect(plate(page)).toHaveText(`Bend -20. ${KEYS_OF_A_BEND}`)
+
+    // An arrow along the flow: the bend, the selection and the view stand.
+    const view = await origin()
+    const before = await steps(page)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    await settled(page)
+    expect([await bowOf(page), await selection(page), await origin(), await steps(page)]).toEqual([-20, { nodeIds: [], edgeIds: [BAND] }, view, before])
+
+    // Three presses with no reading between them are one step of Undo.
+    await page.waitForTimeout(700)
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(key)
+    await expect.poll(() => bowOf(page)).toBe(40)
+    expect(await steps(page)).toBe(before + 1)
+
+    // Delete: the connector says no bend, the band is there and picked, one step more. Delete again: the band is gone.
+    await page.keyboard.press('Delete')
+    await expect.poll(() => bowOf(page)).toBe('none')
+    expect([await there(), await selection(page), await steps(page)]).toEqual([true, { nodeIds: [], edgeIds: [BAND] }, before + 2])
+    await expect(plate(page)).toHaveText(KEYS_OF_STRAIGHT)
+    await page.keyboard.press('Delete')
+    await expect.poll(there).toBe(false)
+
+    // One Undo: it is back and straight, and its right click has no row that straightens.
+    await undo()
+    expect([await there(), await bowOf(page)]).toEqual([true, 'none'])
+    await clickOn(page, await onBand(page, BAND, 0.25, 0.5))
+    expect(await straightenRow(page, false)).toBe(false)
+    // One Undo more: it is bent again, and no dot is in hand: the plate is gone.
+    await undo()
+    expect(await bowOf(page)).toBe(40)
+    await clickOn(page, await onBand(page, BAND, 0.25, 0.5))
+    await page.mouse.move(rest.x + 60, rest.y - 60)
+    await expect(plate(page)).toHaveCount(0)
+    // Picked by a click, its Look says the bend.
+    await expect(bendRow(page)).toHaveText('40')
+
+    // The right click on the bent band and its row: straight in one step, and Look says so.
+    const bent = await steps(page)
+    expect(await straightenRow(page, true)).toBe(true)
+    await expect.poll(() => bowOf(page)).toBe('none')
+    expect(await steps(page)).toBe(bent + 1)
+    await expect(bendRow(page)).toHaveText('Straight')
+
+    // Picked by a click with no pull, Delete deletes the band, and Undo brings it back.
+    await undo()
+    await clickOn(page, await onBand(page, BAND, 0.25, 0.5))
+    await page.keyboard.press('Delete')
+    await expect.poll(there).toBe(false)
+    await undo()
+    expect([await there(), await bowOf(page)]).toEqual([true, 40])
+
+    expect(errors).toEqual([])
+  })
+}

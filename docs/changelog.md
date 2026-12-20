@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A new page, `docs/sankey.md`, shows how to make a Sankey diagram from a table, change its amounts, move a
+  bar, bend a band, play it and save it. The README links it.
+- After you drag the dot of a Sankey band, the arrow keys move the bend and Delete straightens the band.
+  A bent band also has "Straighten this band" in its right-click menu and in the list of commands, and
+  its Look shows the bend.
 - A Mermaid architecture diagram opens as a new diagram: a `.mmd` or `.mermaid` file that begins with
   `architecture` or `architecture-beta`. Each group is a zone, each service a shape (a `database` or a `disk`
   is a cylinder, a `cloud` or the `internet` a cloud, any other a box), each junction a small dot, and each

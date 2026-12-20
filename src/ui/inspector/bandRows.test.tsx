@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
-import { SEVERAL_BARS, THICKNESS, THICKNESS_HINT } from '../../commands/defs/sankeyWords'
+import { BAND_STRAIGHT, BEND_ROW, SEVERAL_BARS, THICKNESS, THICKNESS_HINT } from '../../commands/defs/sankeyWords'
 import { createEdge, createNode } from '../../model/defaults'
 import { withSankey } from '../../model/sankey'
 import { budget, sankeyRecord } from '../../model/testing/sankeys'
@@ -28,6 +28,7 @@ import { forgetFolds } from './folds'
 const BAND = 'e-Salary-Budget'
 const OTHER = 'e-Other-Budget'
 const OUT = 'e-Budget-Rent'
+const FOOD = 'e-Budget-Food'
 const PLAIN = 'plain'
 
 function drawing(): ArchDocument {
@@ -81,6 +82,17 @@ function shown(view: View, part: ConnectorPartId, edgeIds: ID[]): Shown {
 
 let stopSync: () => void
 
+/** Writes a bend on these connectors, as a pull of their dots leaves it. */
+const bend = (bows: Record<ID, number>): void => act(() => useDoc.getState().apply((draft) => void Object.entries(bows).forEach(([id, bow]) => (draft.edges[id].bow = bow))))
+
+/** What the row "Bend" of Look says of these bands, shown anew: a row of words between its name and the next row, with no control and no button of its own. */
+function bendRow(view: View, edgeIds: ID[]): string {
+  unmountAll()
+  const look = shown(view, CONNECTOR_PART.line, edgeIds)
+  expect([look.fields, look.controls, look.buttons]).toEqual([[BEND_ROW, THICKNESS], [], [REVERSE_TITLE]])
+  return look.text.slice(BEND_ROW.length).split(THICKNESS)[0]
+}
+
 beforeEach(() => {
   prepare()
   forgetFolds()
@@ -120,12 +132,19 @@ const PARTS = [
 ] as const
 
 describe.each(VIEWS)('the options of a band of a Sankey in %s', (view) => {
-  it('say under Look that its thickness is its amount, with the amount in its unit and how to change it, and offer its direction and nothing of a line', () => {
+  it('say under Look that it is straight and that its thickness is its amount, with the amount in its unit and how to change it, and offer its direction and nothing of a line', () => {
     const look = shown(view, CONNECTOR_PART.line, [BAND])
-    expect(look.fields).toEqual([THICKNESS])
-    expect(look.text).toBe(`${THICKNESS}Its amount, $80.${THICKNESS_HINT}${REVERSE_TITLE}`)
+    expect(look.fields).toEqual([BEND_ROW, THICKNESS])
+    expect(look.text).toBe(`${BEND_ROW}${BAND_STRAIGHT}${THICKNESS}Its amount, $80.${THICKNESS_HINT}${REVERSE_TITLE}`)
     expect(look.controls).toEqual([])
     expect(look.buttons).toEqual([REVERSE_TITLE])
+  })
+
+  it('say under Look the bend that its connector says, in a row that takes no typing and has no button, with whether the picture shows it', () => {
+    bend({ [FOOD]: 30, [BAND]: -30 })
+    expect(bendRow(view, [FOOD])).toBe('30')
+    // The widest band is too wide for its run to bend: its connector says a bend that the picture does not show.
+    expect(bendRow(view, [BAND])).toBe('-30, not drawn now')
   })
 
   it('name under Ends the bar at each end, with no side, no place along it and no automatic attaching to choose', () => {
@@ -151,10 +170,17 @@ describe.each(VIEWS)('the options of a band of a Sankey in %s', (view) => {
 describe('the options of several bands in the right bar', () => {
   const view = 'the right bar'
 
+  it('say the bend that the bands share, and Mixed where they differ', () => {
+    bend({ [FOOD]: 30 })
+    expect(bendRow(view, [FOOD, OUT])).toBe('Mixed')
+    bend({ [OUT]: 30 })
+    expect(bendRow(view, [FOOD, OUT])).toBe('30')
+  })
+
   it('say the amount that the bands share, and none where their amounts differ', () => {
     expect(shown(view, CONNECTOR_PART.line, ['e-Budget-Travel', 'e-Budget-Fun']).text).toContain('Its amount, $15.')
     unmountAll()
-    expect(shown(view, CONNECTOR_PART.line, [BAND, OTHER]).text).toBe(`${THICKNESS}Its amount.${THICKNESS_HINT}${REVERSE_TITLE}`)
+    expect(shown(view, CONNECTOR_PART.line, [BAND, OTHER]).text).toBe(`${BEND_ROW}${BAND_STRAIGHT}${THICKNESS}Its amount.${THICKNESS_HINT}${REVERSE_TITLE}`)
   })
 
   it('name the bar that the bands share at an end, and say where they are on several', () => {

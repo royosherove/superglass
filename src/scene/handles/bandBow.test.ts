@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { RootState, ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { endBurst } from '../../commands/burst'
 import { routeEdge } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { THIN_ROOM, bandBetween, bandBowHeld } from '../../geometry/sankeyBand'
@@ -14,7 +15,7 @@ import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
-import { BAND_BOW, bandBowByDoubleClick, bandBowByHand, bandCourse, bandDotDrawnNow, bandDotInSight, bandDotLook, bandDotStageNow, bandPlateSays, bandStopSaid, bandWithDot, noteBandDotInSight, setBandBow, startBandBowDrag, useBandBowInHand, useBandDotInSight } from './bandBow'
+import { BAND_BOW, bandBowByDoubleClick, bandBowByHand, bandCourse, bandDotDrawnNow, bandDotInSight, bandDotLook, bandDotStageNow, bandPlateSays, bandSaysBend, bandStopSaid, bandWithDot, bendBandInHand, noteBandDotInSight, setBandBow, startBandBowDrag, straightenBandInHand, straightenBands, useBandBowInHand, useBandDotInSight, watchBandDotInHand } from './bandBow'
 import type { BandDotStage } from './bandBow'
 import { cancelHandleDrag } from './drag'
 import { IDLE, useHandleState } from './handleStore'
@@ -609,5 +610,135 @@ describe('where a camera shows the dot of a band', () => {
       stop()
       useBandDotInSight.setState({ seen: true })
     }
+  })
+})
+
+describe('the dot of a band in hand after a pull', () => {
+  let endWatch = (): void => {}
+  const inHand = (): ID | null => useHandleState.getState().bandDotInHand
+  /** What the plate says of the dot as it stands, with nothing pulled and no pointer on it. */
+  const plateInHand = (): string | null => bandPlateSays(null, false, dot().drawn, inHand() === SLIM)
+  /** Pulls the dot of the slim band to this bend and lets go. */
+  function pulledTo(bow: number): void {
+    const hand = hold()
+    hand.to(bow - dot().drawn)
+    hand.letGo()
+  }
+
+  beforeEach(() => {
+    cancelHandleDrag()
+    endBurst()
+    open(drawing())
+    useHandleState.setState({ ...IDLE })
+    useBandBowInHand.setState({ said: null })
+    endWatch = watchBandDotInHand(SLIM)
+  })
+  afterEach(() => endWatch())
+
+  it('a pull that travelled and was let go takes the dot in hand, whatever bend it left, and the plate says the bend and the keys', () => {
+    pulledTo(40)
+    expect([inHand(), plateInHand()]).toEqual([SLIM, 'Bend 40. Arrow keys move it, Delete straightens it.'])
+    pulledTo(0)
+    expect([saysBow(), inHand(), plateInHand()]).toEqual([false, SLIM, 'Straight. Arrow keys bend it.'])
+    // Out and back to where the press found it: no step is laid, and the dot is in hand all the same.
+    const steps0 = steps()
+    const hand = hold()
+    hand.to(30)
+    hand.to(0)
+    hand.letGo()
+    expect([steps() - steps0, inHand()]).toEqual([0, SLIM])
+  })
+
+  it('a click on the dot and a pull that Escape puts back take nothing in hand', () => {
+    hold().letGo()
+    expect(inHand()).toBeNull()
+    hold().to(40)
+    cancelHandleDrag()
+    expect([saysBow(), inHand(), plateInHand()]).toEqual([false, null, null])
+  })
+
+  it('a step of the keys writes the bend that a hand may have and keeps the dot in hand; at the bound it writes nothing and lays no step', () => {
+    pulledTo(40)
+    const { most, least } = dot()
+    expect(bendBandInHand(-20)).toBe(true)
+    expect([bowNow(), inHand(), plateInHand()]).toEqual([20, SLIM, 'Bend 20. Arrow keys move it, Delete straightens it.'])
+    expect(bendBandInHand(SANKEY_LIMITS.frameMost * 2)).toBe(true)
+    expect([bowNow(), dot().drawn]).toEqual([most, most])
+    const atBound = held()
+    expect(bendBandInHand(20)).toBe(false)
+    expect(sameAs(held(), atBound)).toBe(true)
+    expect(bendBandInHand(-SANKEY_LIMITS.frameMost * 4)).toBe(true)
+    // Past nought in one step the band is straight first.
+    expect([saysBow(), inHand()]).toEqual([false, SLIM])
+    expect(bendBandInHand(-SANKEY_LIMITS.frameMost * 4)).toBe(true)
+    expect(bowNow()).toBe(least)
+  })
+
+  it('a step that reaches nought or would carry the bend past it leaves no bend, and the next one bends the other way', () => {
+    pulledTo(41)
+    for (const expected of [21, 1, undefined, -20]) {
+      bendBandInHand(-20)
+      expect([bowNow(), inHand()]).toEqual([expected, SLIM])
+    }
+    expect(saysBow()).toBe(true)
+    bendBandInHand(20)
+    expect([saysBow(), plateInHand()]).toEqual([false, 'Straight. Arrow keys bend it.'])
+  })
+
+  it('no travel across the flow, and no dot in hand, write nothing', () => {
+    pulledTo(40)
+    const before = held()
+    expect(bendBandInHand(0)).toBe(false)
+    useHandleState.setState({ bandDotInHand: null })
+    expect(bendBandInHand(20)).toBe(false)
+    straightenBandInHand()
+    expect(sameAs(held(), before)).toBe(true)
+  })
+
+  it('steps in quick succession are one step of Undo, and one Undo puts the bend back and lets the dot go', () => {
+    pulledTo(40)
+    const before = steps()
+    for (const by of [-10, -10, -10]) bendBandInHand(by)
+    expect([bowNow(), steps() - before]).toEqual([10, 1])
+    useDoc.getState().undo()
+    expect([bowNow(), inHand()]).toEqual([40, null])
+  })
+
+  it('Delete straightens the band in one step, and the band stays picked with its dot in hand', () => {
+    pulledTo(40)
+    const before = steps()
+    straightenBandInHand()
+    expect([saysBow(), steps() - before, inHand(), useUI.getState().selection.edgeIds]).toEqual([false, 1, SLIM, [SLIM]])
+  })
+
+  it('whether a connector says a bend is asked of what it says, drawn or not; and one function takes the bend off several in one step', () => {
+    open(bent(bent(drawing(), SLIM, 40), WIDE, SANKEY_LIMITS.frameMost))
+    expect([SLIM, WIDE, LINE, 'no such'].map((id) => bandSaysBend(now(), id))).toEqual([true, true, false, false])
+    const before = steps()
+    straightenBands([SLIM, WIDE, LINE])
+    expect([saysBow(SLIM), saysBow(WIDE), steps() - before]).toEqual([false, false, 1])
+  })
+
+  it.each([
+    ['another hand changes the bend of the band', () => useDoc.getState().apply((draft) => void setBandBow(draft, SLIM, 12))],
+    ['the bend is taken off by another door', () => straightenBands([SLIM])],
+    ['a step back', () => useDoc.getState().undo()],
+    ['another handle is pressed', () => useHandleState.setState({ pressed: 'end:source' })],
+    ['the dot goes', () => endWatch()],
+  ])('it is let go when %s', (_when, act) => {
+    pulledTo(40)
+    expect(inHand()).toBe(SLIM)
+    act()
+    expect(inHand()).toBeNull()
+  })
+
+  it('it stays in hand through a change of something else, and a step forward lets it go', () => {
+    pulledTo(40)
+    useDoc.getState().apply((draft) => void (draft.edges[WIDE].label = 'Pay'))
+    expect(inHand()).toBe(SLIM)
+    useDoc.getState().undo()
+    useHandleState.setState({ bandDotInHand: SLIM })
+    useDoc.getState().redo()
+    expect(inHand()).toBeNull()
   })
 })

@@ -49,6 +49,7 @@ npx superglass start
   [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes).
   Install one with `superglass pack install royosherove/superglass-extra-shapes/uml`.
 - **Diagrams that run**: click "AI factory" to tell a story step by step, simulate a day of load and find the bottleneck.
+- **Sankey diagrams**: copy three columns of a spreadsheet (from, to, amount), paste them onto the drawing, and a Sankey diagram appears. Change its amounts, move its bars, bend its bands and play it: [Sankey diagrams](docs/sankey.md).
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
 - **Files from other diagram tools**: draw.io, Mermaid, DOT, PlantUML, D2, Excalidraw and Gliffy files open as a new diagram, and so does a diagram in a Markdown file: choose "Open diagram" in the File menu or drop the file on the drawing.
@@ -59,8 +60,7 @@ npx superglass start
 
 - To look around, open "Browse examples" in the File menu. To learn the app, open "Tutorials" in the Help
   menu. In the simple UI both menus are under "Menu".
-- Type a shape's name on the drawing to add it. In the advanced UI, press `/` first. Ctrl+K (Cmd+K on a Mac)
-  finds any command.
+- Type a shape's name on the drawing to add it. In the advanced UI, press `/` first. Ctrl+K (Cmd+K on a Mac) finds any command.
 - The app saves your drawing in your browser as you work. "Save diagram" in the File menu writes it to a file.
 - Superglass has two interfaces. A new install opens in the simple UI, which the animation above shows and
   which is still being built. "Change to advanced UI" in the status bar switches to the advanced UI, and

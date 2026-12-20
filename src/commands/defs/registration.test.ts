@@ -824,25 +824,27 @@ describe('default keys', () => {
       Escape: ['factory.present.end', 'tool.cancel'],
       // Arrows move the selection; with nothing selected they move the view instead. While presenting with
       // nothing selected they are a clicker's keys first, and so are Enter and Backspace (2.8): the hidden
-      // commands that stand at the head of the list. With a point of a picked loop in hand they move that point
+      // commands that stand at the head of the list. With the dot of a band of a Sankey in hand they move its
+      // bend, and with a point of a picked loop in hand that point
       // (hidden commands that can run only then), and with Shift five steps. Where a run is watched in the simple UI
       // they move the view also with a shape selected, and with Shift nothing (hidden commands that can run only there).
-      ArrowLeft: ['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'],
-      ArrowRight: ['run.stepForward.present', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'],
-      ArrowUp: ['run.stepBack.present', 'edit.homeLoop.point.nudge.up', 'view.panPressed.up', 'edit.nudge.up', 'view.pan.up'],
-      ArrowDown: ['run.stepForward.present', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'],
-      'Shift+ArrowLeft': ['edit.homeLoop.point.nudgeBig.left', 'view.panPressed.shift', 'edit.nudgeBig.left'],
-      'Shift+ArrowRight': ['edit.homeLoop.point.nudgeBig.right', 'view.panPressed.shift', 'edit.nudgeBig.right'],
-      'Shift+ArrowUp': ['edit.homeLoop.point.nudgeBig.up', 'view.panPressed.shift', 'edit.nudgeBig.up'],
-      'Shift+ArrowDown': ['edit.homeLoop.point.nudgeBig.down', 'view.panPressed.shift', 'edit.nudgeBig.down'],
+      ArrowLeft: ['run.stepBack.present', 'sankey.bend.nudge.left', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'],
+      ArrowRight: ['run.stepForward.present', 'sankey.bend.nudge.right', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'],
+      ArrowUp: ['run.stepBack.present', 'sankey.bend.nudge.up', 'edit.homeLoop.point.nudge.up', 'view.panPressed.up', 'edit.nudge.up', 'view.pan.up'],
+      ArrowDown: ['run.stepForward.present', 'sankey.bend.nudge.down', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'],
+      'Shift+ArrowLeft': ['sankey.bend.nudgeBig.left', 'edit.homeLoop.point.nudgeBig.left', 'view.panPressed.shift', 'edit.nudgeBig.left'],
+      'Shift+ArrowRight': ['sankey.bend.nudgeBig.right', 'edit.homeLoop.point.nudgeBig.right', 'view.panPressed.shift', 'edit.nudgeBig.right'],
+      'Shift+ArrowUp': ['sankey.bend.nudgeBig.up', 'edit.homeLoop.point.nudgeBig.up', 'view.panPressed.shift', 'edit.nudgeBig.up'],
+      'Shift+ArrowDown': ['sankey.bend.nudgeBig.down', 'edit.homeLoop.point.nudgeBig.down', 'view.panPressed.shift', 'edit.nudgeBig.down'],
       // Enter drops the shape in the hand (a hidden command of its own); else, in the simple UI where a drawing is made, it
       // opens the name of the one selected thing in place (another); else it opens the options of what is selected.
       Enter: ['run.stepForward.present', 'edit.drop', 'edit.amount', 'edit.name', 'edit.options', 'edit.options.several'],
-      // Delete and Backspace remove the bend point in hand while there is one (it is the first that can run),
+      // Delete and Backspace straighten the band of a Sankey whose dot is in hand while it is bent; they remove the
+      // bend point in hand while there is one,
       // or the point of a picked loop in hand, and the selection otherwise; with nothing selected, the layer that
       // a click on its tab or its row has just put in hand (the hidden twin of `layer.delete`: ui/layers/keyTakes.ts).
-      Backspace: ['run.stepBack.present', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
-      Delete: ['edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
+      Backspace: ['run.stepBack.present', 'sankey.bend.remove', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
+      Delete: ['sankey.bend.remove', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
       // Tab and Shift+Tab go from point to point of a picked loop while the stage draws one (hidden commands that
       // can run only then), and walk the shapes otherwise.
       Tab: ['edit.homeLoop.point.next', 'select.next'],
@@ -901,7 +903,7 @@ describe('default keys', () => {
   })
 
   it('put the more specific command first where a chord is shared', () => {
-    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
+    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'sankey.bend.nudge.left', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
     expect(commandsForChord('Mod+K')[0].id).toBe('help.palette')
   })
 
@@ -951,6 +953,8 @@ describe('default keys', () => {
         'layer.raise',
         'layer.spreadLess',
         'layer.spreadMore',
+        'sankey.bend.nudge',
+        'sankey.bend.nudgeBig',
         // Holding the apostrophe or the semicolon walks through a scenario. Their Page Down and Page Up twins
         // step once for each press: those keys are a clicker's, and so are the arrows, Enter and Backspace of
         // presenting (`run.stepForward.present`, `run.stepBack.present`).

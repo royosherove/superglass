@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { create } from 'zustand'
-import { BAND_STRAIGHT, bendSaid } from '../../commands/defs/sankeyWords'
+import { applyBurst } from '../../commands/burst'
+import { BAND_STRAIGHT, BAND_STRAIGHT_IN_HAND, bendSaid } from '../../commands/defs/sankeyWords'
 import { routeEdge } from '../../geometry/routing'
 import { THIN_ROOM, bandBetween, bandBowHeld } from '../../geometry/sankeyBand'
 import { SANKEY_LIMITS, isBandBow, readSankeys } from '../../model/sankey'
@@ -13,7 +14,7 @@ import { useUI } from '../../store/uiStore'
 import { bridge, worldToScreen } from '../bridge'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { beginHandleDrag } from './drag'
-import { useHandleState } from './handleStore'
+import { letGoOfBandDot, useHandleState } from './handleStore'
 import { GIVE_BACK_PX, MID_SIZE, MIN_LEG_FOR_BEND, PLANE_BLIND_SINE, PRIORITY, WAYPOINT_SIZE } from './metrics'
 import { heldAt, pixelScale, planePoint } from './pointer'
 import { cursorForScreenDirection, screenLength, sightLine } from './screenSpace'
@@ -27,7 +28,10 @@ import type { HandleContext } from './targets'
  * the flow, in units of the page: above nought toward +z.
  *
  * The dot is pulled across the flow on the level plane at its own height (`startBandBowDrag`): the band bends
- * under the hand in whole units as far as it keeps its width, and a plate beside the dot says how far.
+ * under the hand in whole units as far as it keeps its width, and a plate beside the dot says how far. Let go
+ * after a pull, the dot is in hand (`bandDotInHand` of handleStore.ts): the arrow keys move the bend
+ * (`bendBandInHand`) and Delete straightens the band (`straightenBandInHand`) until `watchBandDotInHand` lets
+ * it go.
  */
 
 /** The family, and the id, of the dot at the middle of a picked band (handleStore.ts). */
@@ -199,6 +203,18 @@ export function setBandBow(draft: ArchDocument, edgeId: ID, bow: unknown): boole
   return true
 }
 
+/** Whether this connector says a bend, drawn or not: asked by the keys of the dot, the command, the row of the menu and the row of Look. */
+export function bandSaysBend(doc: ArchDocument, edgeId: ID): boolean {
+  return doc.edges[edgeId]?.bow !== undefined
+}
+
+/** Takes the bend off these connectors in one undo step: each says no bend at all. */
+export function straightenBands(edgeIds: readonly ID[]): void {
+  useDoc.getState().apply((draft) => {
+    for (const edgeId of edgeIds) setBandBow(draft, edgeId, null)
+  })
+}
+
 /** How the dot is drawn: the faint dot that says pull here on a band that is drawn straight, the solid dot of a bend point on a bent one. */
 export function bandDotLook(drawn: number): { size: number; tone: 'solid' | 'ghost'; priority: number } {
   return drawn !== 0 ? { size: WAYPOINT_SIZE, tone: 'solid', priority: PRIORITY.point } : { size: MID_SIZE, tone: 'ghost', priority: PRIORITY.ghost }
@@ -215,15 +231,17 @@ export interface BandBowSaid extends BowInHand {
   edgeId: ID
 }
 
-/** The dot that is pulled and what it last heard; nothing while none is. */
+/** The dot WHILE IT IS PULLED and what it last heard; nothing while none is. Let go, it is in hand: `bandDotInHand` of handleStore.ts. */
 export const useBandBowInHand = create<{ said: BandBowSaid | null }>(() => ({ said: null }))
 
 /**
- * What the plate beside the dot says: of the dot in hand the bend and what stopped it, and of the dot of a bent
- * band under a pointer at rest the bend and what two clicks do. Null where it says nothing.
+ * What the plate beside the dot says: of the dot that is pulled the bend and what stopped it; of the dot in
+ * hand after a pull the bend, or that the band is straight, and what the keys do, wherever the pointer is; and
+ * of the dot of a bent band under a pointer at rest the bend and what two clicks do. Null where it says nothing.
  */
-export function bandPlateSays(said: BowInHand | null, restsOn: boolean, drawn: number): string | null {
+export function bandPlateSays(said: BowInHand | null, restsOn: boolean, drawn: number, inHand = false): string | null {
   if (said) return said.bow === null ? BAND_STRAIGHT : bendSaid(said.bow, said.stopped ?? 'pulled')
+  if (inHand) return drawn !== 0 ? bendSaid(drawn, 'inHand') : BAND_STRAIGHT_IN_HAND
   return restsOn && drawn !== 0 ? bendSaid(drawn, 'atRest') : null
 }
 
@@ -250,7 +268,7 @@ function differsByBowAlone(doc: ArchDocument, from: ArchDocument, edgeId: ID): b
  * says it. Travel along the flow does nothing, and where that plane cannot be followed the band stays as the
  * last move left it.
  *
- * Let go, it is one undo step with the band still picked; a window that loses focus ends the pull as letting
+ * Let go, it is one undo step with the band still picked and its dot in hand, whatever bend the pull left; a window that loses focus ends the pull as letting
  * go there does. Where the connector then says the bend that it said at the press it lays no step. On Escape
  * the document is the one of before. A press that does not travel changes nothing. A band that is gone
  * meanwhile, or that takes no bend as the drawing then stands, is written no more.
@@ -264,6 +282,7 @@ export function startBandBowDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, picked
   const saidBefore = before.edges[edgeId]?.bow
   const straightWithin = GIVE_BACK_PX * pixelScale(pickedUpAt)
   const { put } = heldAt(e, pickedUpAt)
+  let letGo = false
 
   return beginHandleDrag(e, {
     handleId: BAND_BOW,
@@ -282,6 +301,7 @@ export function startBandBowDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, picked
       if ((Object.hasOwn(edge, 'bow') ? edge.bow : null) !== bow) useDoc.getState().apply((draft) => void setBandBow(draft, edgeId, bow))
     },
     release: () => {
+      letGo = true
       const doc = getDoc()
       const edge = doc.edges[edgeId]
       if (!edge || edge.bow !== saidBefore) return 'commit'
@@ -292,8 +312,74 @@ export function startBandBowDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, picked
       return 'commit'
     },
     releasesAtLostWindow: true,
-    done: () => useBandBowInHand.setState({ said: null }),
+    done: () => {
+      useBandBowInHand.setState({ said: null })
+      // After the step is closed: the watch reads a step that is laid as another hand's.
+      if (letGo && getDoc().edges[edgeId]) useHandleState.setState({ bandDotInHand: edgeId })
+    },
   })
+}
+
+/** While the keys of the dot in hand write: the watch keeps the dot in hand through what they write. */
+let keysWrite = false
+
+function byItsKeys<T>(write: () => T): T {
+  keysWrite = true
+  try {
+    return write()
+  } finally {
+    keysWrite = false
+  }
+}
+
+/**
+ * Moves the bend of the band whose dot is in hand this far across the flow, from the bend that is drawn: the
+ * bend that a hand may have of it (`bandBowByHand`), so that it stops where the band keeps its width and at
+ * the bound of the file. A step that reaches nought or would carry the bend past it leaves the connector with
+ * no bend: the next one bends the other way. Steps in quick succession are one undo step, as the nudges of a
+ * shape are. The dot stays in hand. False where nothing was written: no dot in hand, no travel across the flow,
+ * a bend at its bound.
+ */
+export function bendBandInHand(by: number): boolean {
+  const edgeId = useHandleState.getState().bandDotInHand
+  if (edgeId === null || by === 0) return false
+  const doc = getDoc()
+  const course = bandCourse(doc, edgeId)
+  const drawn = bandBowByHand(doc, edgeId, course)?.drawn
+  if (drawn === undefined) return false
+  const asked = drawn + by
+  const hand: BowInHand | undefined = drawn !== 0 && asked * drawn <= 0 ? { bow: null, stopped: null } : bandBowByHand(doc, edgeId, course, asked)?.hand
+  // A bend that would not be drawn as it is set is not written, and the band stays as it is.
+  if (!hand || (hand.bow === null && hand.stopped !== null)) return false
+  return byItsKeys(() => applyBurst(`${BAND_BOW}:${edgeId}`, (draft) => void setBandBow(draft, edgeId, hand.bow)))
+}
+
+/** Straightens the band whose dot is in hand, in one undo step; the dot stays in hand. */
+export function straightenBandInHand(): void {
+  const edgeId = useHandleState.getState().bandDotInHand
+  if (edgeId !== null) byItsKeys(() => straightenBands([edgeId]))
+}
+
+/**
+ * Lets the dot in hand of this band go when it is no longer the one that a person pulled: another hand changes
+ * the bend of the band (an agent, the two clicks, a command, a new pull), a step back or forward, a press on
+ * another handle. A bend that its own keys write keeps it in hand. Returns what ends the watch and lets the dot
+ * go: the dot of the band calls it when it goes (the band is picked no more, a text is typed).
+ */
+export function watchBandDotInHand(edgeId: ID): () => void {
+  const offHandles = useHandleState.subscribe((s, prev) => {
+    if (s.pressed !== null && s.pressed !== prev.pressed && s.pressed !== BAND_BOW) letGoOfBandDot()
+  })
+  const offDoc = useDoc.subscribe((s, prev) => {
+    if (keysWrite || useHandleState.getState().bandDotInHand === null) return
+    const stepped = s.future.length > prev.future.length || (s.future.length < prev.future.length && s.past.length > prev.past.length)
+    if (stepped || s.doc.edges[edgeId]?.bow !== prev.doc.edges[edgeId]?.bow) letGoOfBandDot()
+  })
+  return () => {
+    offHandles()
+    offDoc()
+    letGoOfBandDot()
+  }
 }
 
 /**
@@ -306,7 +392,7 @@ export function bandBowByDoubleClick(e: ThreeEvent<MouseEvent>, edgeId: ID): voi
   const doc = getDoc()
   const band = bandBowByHand(doc, edgeId, bandCourse(doc, edgeId))
   if (!band) return
-  if (band.drawn !== 0) return useDoc.getState().apply((draft) => void setBandBow(draft, edgeId, null))
+  if (band.drawn !== 0) return straightenBands([edgeId])
   const ui = useUI.getState()
   ui.select({ edgeIds: [edgeId] })
   ui.setEditing({ type: 'amount', id: edgeId })

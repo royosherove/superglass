@@ -1709,6 +1709,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       'sankey.selectWhole',
       'sankey.plain',
       'sankey.back',
+      'sankey.bend.straighten',
     ],
     words: ['sankey', 'sankeys'],
     alsoWhileItCannotRun: true,

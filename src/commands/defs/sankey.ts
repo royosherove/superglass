@@ -6,6 +6,7 @@ import { SANKEY_STYLES, SANKEY_THEMES, sankeyStyleDrawn, sankeyThemeDrawn } from
 import type { SankeyStyleWord, SankeyThemeWord } from '../../model/sankeyStyle'
 import { writeSankeyTable } from '../../model/sankeyTable'
 import type { ArchDocument, ID, Sankey } from '../../model/types'
+import { bandSaysBend, straightenBands } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import type { SankeyLook } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -25,6 +26,7 @@ import {
   COPY_TABLE_HINT,
   COPY_TABLE_KEYWORDS,
   COPY_TABLE_TITLE,
+  NO_BAND_BENT,
   NO_BAND_PICKED,
   NO_ONE_BAND_PICKED,
   NO_RING,
@@ -36,6 +38,8 @@ import {
   STEPS_HINT,
   STEPS_KEYWORDS,
   STEPS_TITLE,
+  STRAIGHTEN_KEYWORDS,
+  STRAIGHTEN_TITLE,
   STYLE_KEYWORDS,
   STYLE_NAMES,
   styleTitle,
@@ -50,7 +54,8 @@ import {
  * commands: the style, the colours, and whether the columns step down in the 3D view. A pick changes every
  * picked Sankey whole, in one undo step; a tick stands only where all of them agree. And the rest of what the
  * menu offers: the order of the bars tidied, the amounts copied as a table, the whole Sankey selected, a band
- * made a plain connector, and which band of a ring goes back.
+ * made a plain connector, which band of a ring goes back, and a bent band made straight (the keys of its dot
+ * in hand are in sankeyBendKeys.ts).
  */
 
 /** The Sankeys that the picked shapes are bars of and the picked connectors are bands of, each once, in the order made. */
@@ -313,6 +318,21 @@ function sendBack(): void {
   })
 }
 
+/* ------------------------------------------------------------------ a bent band made straight */
+
+export const SANKEY_STRAIGHTEN = 'sankey.bend.straighten'
+
+/** The picked bands whose connectors say a bend, drawn or not. */
+function pickedBentBands(): Band[] {
+  const doc = currentDoc()
+  return pickedBands().filter((band) => bandSaysBend(doc, band.id))
+}
+
+function whyNotStraighten(): string | undefined {
+  if (pickedBands().length === 0) return NO_BAND_PICKED
+  return pickedBentBands().length > 0 ? undefined : NO_BAND_BENT
+}
+
 /** The commands of a picked Sankey, for the app's list (`commandDefs`). */
 export function sankeyCommands(): CommandDef[] {
   return [
@@ -343,6 +363,15 @@ export function sankeyCommands(): CommandDef[] {
       enabled: () => backOf().whyNot === undefined,
       run: sendBack,
       meta: { unavailable: () => backOf().whyNot, hint: BACK_HINT },
+    },
+    {
+      group: OF_PICKED.group,
+      id: SANKEY_STRAIGHTEN,
+      title: STRAIGHTEN_TITLE,
+      keywords: STRAIGHTEN_KEYWORDS,
+      enabled: () => whyNotStraighten() === undefined,
+      run: () => straightenBands(pickedBentBands().map((band) => band.id)),
+      meta: { unavailable: whyNotStraighten },
     },
   ]
 }

@@ -63,12 +63,12 @@ describe('the commands that are heard first while presenting', () => {
 
   it('stand before every other command on their chords', () => {
     expect(commandsForChord('Escape').map((c) => c.id)).toEqual(['factory.present.end', 'tool.cancel'])
-    expect(commandsForChord('ArrowRight').map((c) => c.id)).toEqual(['run.stepForward.present', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'])
-    expect(commandsForChord('ArrowDown').map((c) => c.id)).toEqual(['run.stepForward.present', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'])
+    expect(commandsForChord('ArrowRight').map((c) => c.id)).toEqual(['run.stepForward.present', 'sankey.bend.nudge.right', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'])
+    expect(commandsForChord('ArrowDown').map((c) => c.id)).toEqual(['run.stepForward.present', 'sankey.bend.nudge.down', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'])
     expect(commandsForChord('Enter').map((c) => c.id)).toEqual(['run.stepForward.present', 'edit.drop', 'edit.amount', 'edit.name', 'edit.options', 'edit.options.several'])
-    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
-    expect(commandsForChord('ArrowUp').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.up', 'view.panPressed.up', 'edit.nudge.up', 'view.pan.up'])
-    expect(commandsForChord('Backspace').map((c) => c.id)).toEqual(['run.stepBack.present', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'])
+    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'sankey.bend.nudge.left', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
+    expect(commandsForChord('ArrowUp').map((c) => c.id)).toEqual(['run.stepBack.present', 'sankey.bend.nudge.up', 'edit.homeLoop.point.nudge.up', 'view.panPressed.up', 'edit.nudge.up', 'view.pan.up'])
+    expect(commandsForChord('Backspace').map((c) => c.id)).toEqual(['run.stepBack.present', 'sankey.bend.remove', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'])
     expect(commandsForChord('Home').map((c) => c.id)).toEqual(['run.restart.present'])
   })
 

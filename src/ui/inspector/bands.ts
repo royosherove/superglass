@@ -1,7 +1,10 @@
+import { bendRowSaid } from '../../commands/defs/sankeyWords'
 import { amountSaid, readSankeys, sankeysHeld } from '../../model/sankey'
 import type { ArchDocument, EdgeItem } from '../../model/types'
+import { bandBowByHand, bandCourse } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import { common, unmix } from './mixed'
+import type { MaybeMixed } from './mixed'
 
 /**
  * A band of a Sankey is a connector that is drawn by its amount, between two bars, in the colours of its
@@ -26,4 +29,17 @@ export function useAmountOfBands(edges: readonly EdgeItem[]): string | null {
     const read = readSankeys(s.doc)
     return unmix(common(edges, (edge) => (read.isBand(edge) ? amountSaid(edge.value, read.sankeyOf(edge.id)?.unit) : null)), null)
   })
+}
+
+/**
+ * What the row "Bend" says of these bands: the bend that their connectors say, with whether the picture shows
+ * it now, or that they are straight; mixed where they do not say the same.
+ */
+export function useBendOfBands(edges: readonly EdgeItem[]): MaybeMixed<string> {
+  return useDoc((s) =>
+    common(edges, ({ id }) => {
+      const bow = s.doc.edges[id]?.bow
+      return bendRowSaid(bow, bow === undefined || bandBowByHand(s.doc, id, bandCourse(s.doc, id))?.drawn === bow)
+    }),
+  )
 }

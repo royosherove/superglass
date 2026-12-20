@@ -35,6 +35,13 @@ export interface HandleState {
    */
   loopPointInHand: LoopPointInHand | null
   /**
+   * The band of a Sankey whose dot is in hand: the one a person last pulled and let go. The arrow keys move its
+   * bend, and Delete and Backspace straighten it and do not delete it. View state, as the point of a loop in
+   * hand is: it is let go when the band wears no dot any more, when another hand changes its bend, at a step
+   * back or forward and when another handle is pressed (bandBow.ts).
+   */
+  bandDotInHand: ID | null
+  /**
    * While what a drag is placing would lie on the line anyway and is not written: where the hollow handle
    * stands (under the pointer, on the line), with "Let go to remove it" beside it. A bend point of a connector
    * and a point of a side of a loop are given back alike.
@@ -91,7 +98,7 @@ export interface EndPreview {
   anchor: Vec3 | null
 }
 
-export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, loopPointInHand: null, givenBack: null, atLeast: false }
+export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, loopPointInHand: null, bandDotInHand: null, givenBack: null, atLeast: false }
 
 export const useHandleState = create<HandleState>()(() => ({ ...IDLE }))
 
@@ -99,6 +106,13 @@ export const useHandleState = create<HandleState>()(() => ({ ...IDLE }))
 export function letGoOfLoopPoint(): boolean {
   const had = useHandleState.getState().loopPointInHand !== null
   if (had) useHandleState.setState({ loopPointInHand: null })
+  return had
+}
+
+/** Lets the dot of a band in hand go; false where none was in hand. */
+export function letGoOfBandDot(): boolean {
+  const had = useHandleState.getState().bandDotInHand !== null
+  if (had) useHandleState.setState({ bandDotInHand: null })
   return had
 }
 

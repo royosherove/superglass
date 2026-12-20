@@ -110,9 +110,9 @@ describe('the keys of a point of a picked loop in hand', () => {
   })
 
   it('the keys are the point’s before they are the selection’s, and while presenting none of them changes the drawing', () => {
-    expect(commandsForChord('Delete').map((command) => command.id).slice(0, 3)).toEqual(['edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete'])
-    expect(commandsForChord('ArrowLeft').map((command) => command.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
-    expect(commandsForChord('Shift+ArrowLeft').map((command) => command.id).slice(0, 3)).toEqual(['edit.homeLoop.point.nudgeBig.left', 'view.panPressed.shift', 'edit.nudgeBig.left'])
+    expect(commandsForChord('Delete').map((command) => command.id).slice(0, 4)).toEqual(['sankey.bend.remove', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete'])
+    expect(commandsForChord('ArrowLeft').map((command) => command.id)).toEqual(['run.stepBack.present', 'sankey.bend.nudge.left', 'edit.homeLoop.point.nudge.left', 'view.panPressed.left', 'edit.nudge.left', 'view.pan.left'])
+    expect(commandsForChord('Shift+ArrowLeft').map((command) => command.id).slice(0, 4)).toEqual(['sankey.bend.nudgeBig.left', 'edit.homeLoop.point.nudgeBig.left', 'view.panPressed.shift', 'edit.nudgeBig.left'])
     take('out', 0)
     ui().setPresenting(true)
     const still = doc()

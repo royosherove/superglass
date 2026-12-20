@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Eraser, Route } from 'lucide-react'
 import { useEffect } from 'react'
-import { SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from '../../commands/defs/sankeyWords'
+import { BEND_ROW, SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from '../../commands/defs/sankeyWords'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
 import { edgeTextColors, resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
@@ -19,7 +19,7 @@ import { InsideField } from '../inside/InsideField'
 import { RingPicture } from '../lineSigns/SignPicture'
 import { Button, ColorField, cx, Field, NumberField, Row, Segmented, Select, Slider, Switch } from '../kit'
 import type { SegmentedOption, SelectOption } from '../kit'
-import { useAllBands, useAmountOfBands } from './bands'
+import { useAllBands, useAmountOfBands, useBendOfBands } from './bands'
 import {
   clearBends,
   endGesture,
@@ -185,14 +185,19 @@ function ReverseRowButton() {
 }
 
 /**
- * The look of bands of a Sankey. A band is as thick as its amount and wears the colours of its Sankey: where
- * the width of a line would stand it says so, with the amount and how to change it, and it offers nothing of a
- * line that a band does not draw.
+ * The look of bands of a Sankey. Where the path of a line would stand it says the bend of the band, which is
+ * changed on the stage and takes no typing here. A band is as thick as its amount and wears the colours of its
+ * Sankey: where the width of a line would stand it says so, with the amount and how to change it, and it
+ * offers nothing of a line that a band does not draw.
  */
 function BandLook({ edges, essentials }: Pick<GroupProps, 'edges'> & { essentials: boolean }) {
   const amount = useAmountOfBands(edges)
+  const bend = useBendOfBands(edges)
   return (
     <>
+      <Field label={BEND_ROW}>
+        <span className="insp-end__shape">{isMixed(bend) ? 'Mixed' : bend}</span>
+      </Field>
       <Field label={THICKNESS} hint={THICKNESS_HINT}>
         <span className="insp-end__shape">{thicknessSaid(amount)}</span>
       </Field>

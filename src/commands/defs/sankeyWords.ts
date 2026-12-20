@@ -189,31 +189,61 @@ export function pickedBand(from: string | null, to: string | null, amount: strin
 }
 
 /** After the amounts of a picked band whose connector says a bend: `Bend 40.`; and where the picture does not show that bend, `Bend 40, not drawn now.` */
-export const bendOfBand = (bow: number, drawn: boolean): string => `${bendSaid(bow)}${drawn ? '' : ', not drawn now'}.`
+export const bendOfBand = (bow: number, drawn: boolean): string => `${bendSaid(bow)}${notDrawn(drawn)}.`
+
+const notDrawn = (drawn: boolean): string => (drawn ? '' : ', not drawn now')
+
+/** The row of Look that says the bend of the picked bands, where "Path" stands for a connector. */
+export const BEND_ROW = 'Bend'
+
+/** What that row says: the number of the plate, `40` or `40, not drawn now`, and the word of the plate for a band whose connector says no bend. */
+export const bendRowSaid = (bow: number | undefined, drawn: boolean): string => (bow === undefined ? BAND_STRAIGHT : `${bowSaid(bow)}${notDrawn(drawn)}`)
 
 /** Said last of a picked straight band that wears the dot at its middle. */
 export const BAND_BENDS_BY_ITS_DOT = 'Drag its dot to bend it.'
 
 /** What the plate beside the dot of a band says after its bend. */
-export type BendSays = 'pulled' | 'width' | 'file' | 'atRest'
+export type BendSays = 'pulled' | 'width' | 'file' | 'atRest' | 'inHand'
 
 const BEND_ENDS: Record<BendSays, string> = {
   pulled: '',
   width: ', as far as it goes: more room between the bars gives more',
   file: ', as far as it goes',
   atRest: '. Double-click to straighten.',
+  inHand: '. Arrow keys move it, Delete straightens it.',
 }
 
 /**
  * The plate beside the dot at the middle of a picked band: `Bend 40` while the dot is pulled; held where the
  * band would no longer keep its width, and at the largest bend that a file takes; and on a bent band under a
- * pointer at rest, what two clicks do. The number is the bend as the file says it, in units of the page: one
+ * pointer at rest, what two clicks do; and of the dot in hand after a pull, what the keys do. The number is the bend as the file says it, in units of the page: one
  * below nought is a bend toward the top of the page.
  */
-export const bendSaid = (bow: number, says: BendSays = 'pulled'): string => `Bend ${bow.toLocaleString('en')}${BEND_ENDS[says]}`
+export const bendSaid = (bow: number, says: BendSays = 'pulled'): string => `Bend ${bowSaid(bow)}${BEND_ENDS[says]}`
+
+/** A bend as its number is written wherever it is said. */
+const bowSaid = (bow: number): string => bow.toLocaleString('en')
 
 /** The plate while the dot of a band is pulled back to where the band is straight. */
 export const BAND_STRAIGHT = 'Straight'
+
+/** The plate of the dot in hand on a band that is drawn straight. */
+export const BAND_STRAIGHT_IN_HAND = `${BAND_STRAIGHT}. Arrow keys bend it.`
+
+/* ------------------------------------------------------------------ the bend of a band by its commands */
+
+export const STRAIGHTEN_TITLE = 'Sankey: straighten this band'
+export const STRAIGHTEN_KEYWORDS = 'bend bent bow curve straight flow'
+/** The row of the right-click menu of a bent band. */
+export const STRAIGHTEN_ROW = 'Straighten this band'
+/** Why the command cannot run while a band is picked and none says a bend. */
+export const NO_BAND_BENT = 'No picked band is bent'
+
+/** The hidden commands of the keys of the dot in hand, as the list of shortcuts names them. */
+export const BEND_REMOVE_TITLE = 'Straighten the band whose dot is in hand'
+export const bendMoveTitle = (direction: string, big: boolean): string => `Move the bend of the band whose dot is in hand ${direction}${big ? ', five steps' : ''}`
+/** Why the keys of the dot cannot run. */
+export const DRAG_DOT_FIRST = 'Drag the dot of a band first'
 
 /**
  * A picked bar in the status line: `“Budget”: takes in $100, sends on $80. $20 goes no further.` A first bar

@@ -29,6 +29,7 @@ import { readArrowCommands } from './readArrows'
 import { withReasons } from './reasons'
 import { roomLightCommands } from './roomLight'
 import { sankeyCommands } from './sankey'
+import { sankeyBendKeyCommands } from './sankeyBendKeys'
 import { sankeyAddCommands } from './sankeyAdd'
 import { selectCommands } from './select'
 import { styleCommands } from './style'
@@ -106,6 +107,8 @@ export function commandDefs(): CommandDef[] {
     ...sankeyAddCommands(),
     // What is changed of a picked Sankey: its style, and whether its columns step down in 3D.
     ...sankeyCommands(),
+    // Before the keys of a connector and the edit commands: with the dot of a band in hand the arrow keys move its bend and Delete straightens it.
+    ...sankeyBendKeyCommands(),
     // Before the edit commands: Delete removes the bend point in hand while there is one, and not the selection.
     ...connectorKeyCommands(),
     // And so with the point of a loop in hand: Delete removes it and the arrow keys move it, and not the selection.

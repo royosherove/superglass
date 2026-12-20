@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -861,6 +861,8 @@ const OWED: AgentWayTable['owed'] = {
   'edit.homeLoop.point.nudgeBig.right': 'points',
   'edit.homeLoop.point.nudgeBig.up': 'points',
   'edit.homeLoop.point.nudgeBig.down': 'points',
+  // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
+  'sankey.bend.': 'bandBend',
   // The action of the data flow plays, pauses and stops it, and sends no burst.
   'flow.burst': 'unplanned',
   // No action opens a window of the app on the page of the person: the shortcuts, the tutorials. A family: one command for each tutorial.
@@ -928,7 +930,7 @@ const OWED: AgentWayTable['owed'] = {
   'tabs.duplicate': 'newFrom',
 }
 
-const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.']
+const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']
 
 export const AGENT_WAYS: AgentWayTable = { ways: WAYS, owed: OWED, families: FAMILIES }
 

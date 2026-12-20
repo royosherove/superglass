@@ -8,13 +8,14 @@ import { budget, withSankeyOf } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { CommandDef } from '../meta'
-import { SANKEY_BACK, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_TIDY, sankeyCommands } from './sankey'
-import { BACK_ALREADY, COPY_REFUSED, copiedAsTable, NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_RING, NO_SANKEY_PICKED, TIDY_NOTHING } from './sankeyWords'
+import { SANKEY_BACK, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STRAIGHTEN, SANKEY_TIDY, sankeyCommands } from './sankey'
+import { BACK_ALREADY, COPY_REFUSED, copiedAsTable, NO_BAND_BENT, NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_RING, NO_SANKEY_PICKED, TIDY_NOTHING } from './sankeyWords'
 import { doc, edge, resetApp, select, toasts, ui } from './testkit'
 
 /**
  * The rest of what a person does with the Sankeys they picked: tidy the order of the bars, copy the amounts as
- * a table, select the whole Sankey, make a band a plain connector, and say which band of a ring goes back.
+ * a table, select the whole Sankey, make a band a plain connector, say which band of a ring goes back, and
+ * straighten a bent band.
  * What changes the drawing is one undo step; the clipboard is written only when the command runs.
  */
 
@@ -215,5 +216,27 @@ describe('the rest of the commands of a Sankey', () => {
     expect(agentWayOf(SANKEY_SELECT_WHOLE)).toEqual({ view: 'select' })
     expect(agentWayOf(SANKEY_PLAIN)).toEqual({ op: 'updateConnector' })
     expect(agentWayOf(SANKEY_BACK)).toEqual({ op: 'updateConnector' })
+    expect(agentWayOf(SANKEY_STRAIGHTEN)).toEqual({ owed: 'bandBend' })
+  })
+})
+
+describe('“Sankey: straighten this band”', () => {
+  const bend = (bows: Record<ID, number>): void => useDoc.setState((s) => ({ doc: { ...s.doc, edges: { ...s.doc.edges, ...Object.fromEntries(Object.entries(bows).map(([id, bow]) => [id, { ...s.doc.edges[id], bow }])) } } }))
+
+  it('takes the bend off every picked band that says one, in one step, and leaves the others as they are', () => {
+    bend({ 'e-Well A-Tank A': 30, 'e-Well B-Tank B': -12, 'e-Wash-Rinse': 9 })
+    select([], ['e-Well A-Tank A', 'e-Well B-Tank B', 'e-Rinse-Dry'])
+    const before = steps()
+    expect([command(SANKEY_STRAIGHTEN).title, command(SANKEY_STRAIGHTEN).keys, command(SANKEY_STRAIGHTEN).enabled?.()]).toEqual(['Sankey: straighten this band', undefined, true])
+    command(SANKEY_STRAIGHTEN).run()
+    expect(['e-Well A-Tank A', 'e-Well B-Tank B', 'e-Rinse-Dry'].map((id) => Object.hasOwn(edge(id), 'bow'))).toEqual([false, false, false])
+    expect([edge('e-Wash-Rinse').bow, steps() - before]).toEqual([9, 1])
+  })
+
+  it('is greyed with its reason while no picked band says a bend, and with the reason of a band while none is picked', () => {
+    select([], ['e-Rinse-Dry'])
+    expect([command(SANKEY_STRAIGHTEN).enabled?.(), whyNot(SANKEY_STRAIGHTEN)]).toEqual([false, NO_BAND_BENT])
+    select(['Wash'])
+    expect([command(SANKEY_STRAIGHTEN).enabled?.(), whyNot(SANKEY_STRAIGHTEN)]).toEqual([false, NO_BAND_PICKED])
   })
 })

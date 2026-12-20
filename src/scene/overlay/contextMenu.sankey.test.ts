@@ -2,9 +2,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { shortcutLabel } from '../../commands/registry'
-import { SANKEY_BACK, SANKEY_PLAIN, SANKEY_STEPS } from '../../commands/defs/sankey'
+import { SANKEY_BACK, SANKEY_PLAIN, SANKEY_STEPS, SANKEY_STRAIGHTEN } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
-import { AMOUNT_ROW, BACK_ROW, COLOUR_NAMES, COLOURS_ROW, copiedAsTable, COPY_TABLE_ROW, fromNewer, NO_RING, PLAIN_CONNECTOR_ROW, SANKEY, SELECT_WHOLE, STEPS_ROW, STYLE_NAMES, STYLE_ROW, TIDY_ROW } from '../../commands/defs/sankeyWords'
+import { AMOUNT_ROW, BACK_ROW, COLOUR_NAMES, COLOURS_ROW, copiedAsTable, COPY_TABLE_ROW, fromNewer, NO_RING, PLAIN_CONNECTOR_ROW, SANKEY, SELECT_WHOLE, STEPS_ROW, STRAIGHTEN_ROW, STYLE_NAMES, STYLE_ROW, TIDY_ROW } from '../../commands/defs/sankeyWords'
 import { doc, edge, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { BASIC_KINDS, createEdge, createNode, KINDS, swatch } from '../../model/defaults'
 import { barsOf, sankeyOf, sankeysOf } from '../../model/sankey'
@@ -241,6 +241,19 @@ describe('the two rows of a band above “Reverse”', () => {
     expect(steps()).toBe(1)
     useDoc.getState().undo()
     expect(doc()).toBe(before)
+  })
+
+  it('a band that says a bend has “Straighten this band” before them, which straightens it in one step; a straight band has no such row', () => {
+    expect(idOutline(picked([], ['e-Mill-Bran']))).not.toContain(SANKEY_STRAIGHTEN)
+    useDoc.setState((s) => ({ doc: { ...s.doc, edges: { ...s.doc.edges, 'e-Mill-Bran': { ...s.doc.edges['e-Mill-Bran'], bow: 30 } } } }))
+    const menu = picked([], ['e-Mill-Bran'])
+    const ids = idOutline(menu)
+    expect(ids.slice(ids.indexOf(SANKEY_STRAIGHTEN) - 1, ids.indexOf('style.reverse') + 1)).toEqual(['-', SANKEY_STRAIGHTEN, SANKEY_BACK, SANKEY_PLAIN, 'style.reverse'])
+    expect(told(entry(menu, STRAIGHTEN_ROW))).toEqual({ label: 'Straighten this band', checked: undefined, disabled: false, description: undefined })
+    const before = steps()
+    entry(menu, STRAIGHTEN_ROW).onSelect?.()
+    expect([Object.hasOwn(edge('e-Mill-Bran'), 'bow'), steps() - before]).toEqual([false, 1])
+    expect(idOutline(picked([], ['e-Mill-Bran']))).not.toContain(SANKEY_STRAIGHTEN)
   })
 
   it('are not in the menu of a bar, nor of a connector that is no band', () => {

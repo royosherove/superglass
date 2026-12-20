@@ -191,6 +191,24 @@ describe.each(['2d', '3d'] as const)('what the stage mounts for a picked band of
     }
   })
 
+  it('keeps the dot in hand while it stands, and lets it go when the stage is shown to a room and when the band is picked no more', () => {
+    const inHand = (): ID | null => useHandleState.getState().bandDotInHand
+    const take = (): void => act(() => useHandleState.setState({ bandDotInHand: SLIM }))
+    handlesAlong(SLIM, viewMode, true, bentBy(40))
+    take()
+    frame()
+    expect(inHand()).toBe(SLIM)
+    try {
+      act(() => useUI.setState({ presenting: true }))
+      expect(inHand()).toBeNull()
+    } finally {
+      act(() => useUI.setState({ presenting: false }))
+    }
+    take()
+    act(() => useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+    expect(inHand()).toBeNull()
+  })
+
   it('gives the dot up far out and wears it again nearer, and tells who follows it once each way: not at every step of the zoom', () => {
     handlesAlong(SLIM, viewMode, true)
     const { at } = bandBowByHand(doc(), SLIM, 'curve')!
