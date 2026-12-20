@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TECH } from '../name.mjs'
 import { commandLine, connectSteps, entryForms, mcpEntry } from './connect'
+import { connectPrompt } from './connectPrompt'
 import { ADDRESS, connectFacts, SCRIPT } from './testing/connectFacts'
 
 /**
@@ -100,6 +101,39 @@ describe.skipIf(process.platform === 'win32' || SHELLS.length === 0)('the line o
       expect(wordsOf(shell, line), part).toEqual(['claude', 'mcp', 'add', TECH.mcpKey.written, '--', 'node', script, 'mcp', '--dir', dir, '--server', server])
     }
     expect(await readdir(standing)).toEqual([])
+  })
+
+  /** A made-up installation in a shared folder of Windows. */
+  const onShare = (...folders: string[]): string => `${BACKSLASH.repeat(2)}${[...folders, 'superglass', 'cli', 'bin.js'].join(BACKSLASH)}`
+
+  it.each(SHELLS)('%s runs no part of a line that is written for Windows: a shared folder, one with a dollar sign, one with a mark that is read there', async (shell) => {
+    const scripts = [onShare('fileserver', 'tools'), onShare(`wsl${DOLLAR}`, 'Ubuntu', 'home', 'ada'), onShare('fileserver', `c${DOLLAR}`, `${DOLLAR}(touch ${RAN})`), onShare('fileserver', `a${AMPERSAND}touch ${RAN}`)]
+    for (const script of scripts) {
+      const facts = connectFacts({ command: { script, built: true }, entry: mcpEntry(script, { server: ADDRESS }) })
+      for (const step of connectSteps(facts, 'claude').filter((one) => one.id !== 'api')) expect(wordsOf(shell, step.line).at(-1), step.line).toBe(ADDRESS)
+    }
+    expect(await readdir(standing)).toEqual([])
+  })
+
+  it.each(SHELLS)('%s reads the example command of the prompt with no diagram open as words alone: it takes nothing in from a file and writes none', async (shell) => {
+    const example = connectPrompt(connectFacts(), null).split('\n').find((line) => line.includes(' add-shape '))?.trim() ?? ''
+    const folder = await mkdtemp(path.join(standing, 'example-'))
+    await writeFile(path.join(folder, 'id'), '')
+    const said = execFileSync(shell, ['-c', `printf '%s\\0' ${example}`], { cwd: folder, env: { HOME: folder, PATH: '/usr/bin:/bin' }, timeout: 10_000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] })
+    const words = said.toString('utf8').split('\0').slice(0, -1)
+    expect(words.slice(0, 3)).toEqual(['node', SCRIPT, 'add-shape'])
+    expect(words.slice(4)).toEqual(['--concept', 'service', '--label', 'Drawn from outside', '--server', ADDRESS])
+    expect(words[3]).toMatch(/^[A-Z-]+$/)
+    expect(await readdir(folder)).toEqual(['id'])
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  it('node itself finds the shared folder by the word that a terminal of Windows hands on: read by its own reader of paths, with no such terminal run', () => {
+    for (const script of [onShare('fileserver', 'tools'), onShare(`wsl${DOLLAR}`, 'Ubuntu', 'home', 'ada')]) {
+      const line = commandLine(script)
+      expect(line.startsWith('node "') && line.endsWith('"')).toBe(true)
+      expect(path.win32.resolve(line.slice('node "'.length, -1))).toBe(script)
+    }
   })
 
   it('a path that a shell would run a part of leaves its file where it stands unquoted: the rows above can fail', async () => {

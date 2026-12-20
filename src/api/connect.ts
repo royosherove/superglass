@@ -10,7 +10,7 @@
  */
 
 import { NAME, TECH } from '../name.mjs'
-import { isClean, isSaid, onWindows, pathInLine, quoted } from './lineWord.ts'
+import { isClean, isSaid, onWindows, pathInLine, quoted, readInPath, readInWord } from './lineWord.ts'
 
 /** The kinds of agent the steps are written for, in the order they are offered; `folder` is under the home folder. */
 export const AGENT_KINDS = {
@@ -144,9 +144,12 @@ function entryServer<Server>(servers: Record<string, Server>): Server | undefine
   return key === undefined ? undefined : servers[key]
 }
 
+/** The most words that an entry holds after its command: the app's own has six, and a line is made of each. */
+export const MOST_ENTRY_WORDS = 64
+
 function isEntry(value: unknown): value is McpEntry {
   const server = isRecord(value) && isRecord(value.mcpServers) ? entryServer(value.mcpServers) : undefined
-  return isRecord(server) && isWord(server.command) && Array.isArray(server.args) && server.args.every(isWord)
+  return isRecord(server) && isWord(server.command) && Array.isArray(server.args) && server.args.length <= MOST_ENTRY_WORDS && server.args.every(isWord)
 }
 
 function isOpenDiagram(value: unknown): value is OpenDiagram {
@@ -171,7 +174,8 @@ const withFound = (part: Record<string, unknown>): Record<string, unknown> => ('
  * The route's answer as `ConnectFacts`, or null where it is something else (an older server, another program's
  * page) or where a word of it is not said (`isWord`): its address, its folders, the path of its command, the
  * words of its entry and where its skill is. Whoever reads the facts gets those words as clean text, or no
- * facts. The home alone may be empty: no line is made of it.
+ * facts. The home alone may be empty: no line is made of it. An entry of more than `MOST_ENTRY_WORDS` words
+ * after its command is no facts either.
  */
 export function readConnectFacts(value: unknown): ConnectFacts | null {
   if (!isRecord(value) || !isWord(value.address) || !isWord(value.workspace) || !isText(value.home) || !isClean(value.home)) return null
@@ -194,11 +198,20 @@ export const LINE_PLACE = {
   entry: { word: 'THIS-WORD-OF-THE-ENTRY', is: 'the word that the settings file of the entry has there' },
 } as const
 
-/** Said with a line that names a place: what to type there, one sentence for each place; nothing where the line names none. */
-export function placesSaid(line: string): string | undefined {
+/**
+ * Said with a line that names a place: what to type there and why, one sentence for each place; nothing where
+ * the line names none. `of` is the server whose words the line was made of: where the path of its command or,
+ * on Windows, its address holds a mark that is read there (`readInPath`, `readInWord`), the sentence of that
+ * place says which mark and who reads it.
+ */
+export function placesSaid(line: string, of?: Pick<ConnectFacts, 'address' | 'command'>): string | undefined {
   const named = Object.values(LINE_PLACE).filter((place) => line.includes(place.word))
   if (named.length === 0) return undefined
-  return named.map((place) => `Type ${place.is} in the place of ${place.word}: it holds a mark that a terminal does not take as written.`).join(' ')
+  const read: Record<string, string | undefined> = {
+    [LINE_PLACE.script.word]: of && readInPath(of.command.script),
+    [LINE_PLACE.address.word]: of && onWindows(of.command.script) ? readInWord(of.address) : undefined,
+  }
+  return named.map((place) => `Type ${place.is} in the place of ${place.word}: it holds ${read[place.word] ?? 'a mark that a terminal does not take as written'}.`).join(' ')
 }
 
 /** The command of this installation as a shell takes it from any folder: `node "/…/cli/bin.js"`. */
@@ -428,8 +441,8 @@ function toolsLine(entry: McpEntry, kind: AgentKind): { line: string; tried: boo
 export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : `Put this entry in ${hasMcpFile(kind) ? `~/${MCP_FILES[kind].file.join('/')}` : "your agent's MCP settings"}. `)
 
 /** A step with what belongs in a place that its line names, said before the step's own sentence. */
-function withPlacesSaid(step: ConnectStep): ConnectStep {
-  const said = placesSaid(step.line)
+function withPlacesSaid(step: ConnectStep, facts: ConnectFacts): ConnectStep {
+  const said = placesSaid(step.line, facts)
   return said === undefined ? step : { ...step, note: step.note === undefined ? said : `${said} ${step.note}` }
 }
 
@@ -451,7 +464,7 @@ export function connectSteps(facts: ConnectFacts, kind: AgentKind): ConnectStep[
     // An address that answers when it is asked as it is copied: `/api` alone is no endpoint.
     { id: 'api', title: 'The API', line: `${address}/api/diagrams`, note: `This address lists the diagrams. Every endpoint: ${apiPage(facts.command.script)}`, tried: true },
   ]
-  return steps.map(withPlacesSaid)
+  return steps.map((step) => withPlacesSaid(step, facts))
 }
 
 /** Said first where the command line of the installation has not been built. */

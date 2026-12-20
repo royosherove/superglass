@@ -42,6 +42,28 @@ describe('a word that is said', () => {
     }
   })
 
+  it('holds a joiner after a letter or an accent of the scripts that write one alone: after any other letter beyond ASCII two names that read alike would differ by it', () => {
+    for (const joiner of [0x200c, 0x200d]) {
+      expect(isSaid(text(0x9b0, 0x9cd, joiner, 0x9af))).toBe(true)
+      expect(isSaid(text(0xdc1, 0xdca, joiner, 0xdbb))).toBe(true)
+      expect(isSaid(text(0xd28, 0xd4d, joiner, 0xd28))).toBe(true)
+      expect(isSaid(text(0x63, 0x61, 0x66, 0xe9, joiner, 0x62))).toBe(false)
+      expect(isSaid(text(0x63, 0x61, 0x66, 0x65, 0x301, joiner, 0x62))).toBe(false)
+      expect(isSaid(text(0x3b1, joiner, 0x3b2))).toBe(false)
+      expect(isSaid(text(0x436, joiner, 0x436))).toBe(false)
+      expect(isSaid(text(0x5d0, joiner, 0x5d1))).toBe(false)
+      expect(isSaid(text(0x65e5, joiner, 0x672c))).toBe(false)
+      expect(isSaid(text(0x661, joiner, 0x662))).toBe(false)
+    }
+  })
+
+  it('holds the selector of a key cap: a digit, a hash or a star, the selector, the cap', () => {
+    for (const key of [0x31, 0x23, 0x2a]) expect(isSaid(text(key, 0xfe0f, 0x20e3))).toBe(true)
+    expect(isSaid(text(0x61, 0xfe0f, 0x20e3))).toBe(false)
+    expect(isSaid(text(0x31, 0xfe0f))).toBe(false)
+    expect(isSaid(text(0x31, 0xfe0f, 0x61))).toBe(false)
+  })
+
   it('holds the selector that draws a mark as a picture after a picture mark alone', () => {
     expect(isSaid(text(0x2764, 0xfe0f))).toBe(true)
     expect(isSaid(text(0x61, 0xfe0f))).toBe(false)

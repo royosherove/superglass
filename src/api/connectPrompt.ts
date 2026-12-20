@@ -27,8 +27,11 @@ function quotedName(name: string): string {
 /** The diagram a prompt is about: the one the tab has open, or null where it has none of the workspace. */
 export type PromptDiagram = Pick<OpenDiagram, 'id' | 'name'> | null
 
-/** What a command and an address show where the id of a diagram belongs and none can stand. */
-const ID_PLACE = '<id>'
+/**
+ * What a command and an address show where the id of a diagram belongs and none can stand: a word that every
+ * shell hands on bare, so that a command which is copied with it does nothing but ask for a diagram of no such id.
+ */
+const ID_PLACE = 'THE-ID-OF-THE-DIAGRAM'
 
 /**
  * A diagram's id as one word of a command, for the shell of the system that the installation stands on

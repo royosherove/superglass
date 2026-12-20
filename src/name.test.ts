@@ -217,6 +217,8 @@ describe('the forms of the technical word', () => {
       pageHandle: { written: 'kit', read: ['kit'] },
       packFile: { written: 'kit-pack.json', read: ['kit-pack.json'] },
       temporary: { written: 'kit', read: ['kit'] },
+      embedClass: { written: 'kit', read: ['kit'] },
+      embedAttribute: { written: 'data-kit', read: ['data-kit'] },
     })
   })
 
@@ -365,6 +367,15 @@ describe('the forms of the technical word', () => {
     expect(TECH.temporary).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
+  it('spells the class of the element of an embedded diagram as the word itself and its attribute as data- and the word: read with every word, today’s first', () => {
+    const made = techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] })
+    expect(made.embedClass).toEqual({ written: 'kit', read: ['kit', 'quib2', 'zed'] })
+    expect(made.embedAttribute).toEqual({ written: 'data-kit', read: ['data-kit', 'data-quib2', 'data-zed'] })
+    // Today's declaration: a block is written with today's word, and one of an earlier word is still a block.
+    expect(TECH.embedClass).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
+    expect(TECH.embedAttribute).toEqual({ written: `data-${TECH.word}`, read: [TECH.word, ...TECH.earlier].map((word) => `data-${word}`) })
+  })
+
   it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, a form that waits while there is no earlier word, and a word of the waiting forms that is none of the earlier ones', () => {
     const made = (words: Partial<TechWords>) => () => techForms({ word: 'kit', earlier: ['quib'], notYet: [], ...words })
     const NO_WORD = 'is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.'
@@ -372,7 +383,7 @@ describe('the forms of the technical word', () => {
     expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
-    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, homeSettings, extension, traceWord, pageHandle, packFile and temporary.')
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, homeSettings, extension, traceWord, pageHandle, packFile, temporary, embedClass and embedAttribute.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
     expect(made({ earlier: ['quib', 'zed'], notYet: ['homeFolder'], notYetWord: 'nib' })).toThrow('`notYetWord` is "nib", which is not one of the earlier words: the forms that `notYet` names are written with an earlier technical word.')
   })

@@ -1,0 +1,38 @@
+import { VIEWER_ADDRESS } from './blockAddress.mjs'
+import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS, DIAGRAM_KEY } from './blockForm'
+import { optionsSet } from './blockOptions'
+import type { BlockOptions } from './blockOptions'
+import { asciiJson, sentenceOf } from './blockText'
+
+/** The script line of every block: it names the viewer, and is the same for every diagram. It is async: the page goes on being read while the viewer comes. */
+export const SCRIPT_LINE = `<script async src="${VIEWER_ADDRESS}"></script>`
+
+/** A block as text: whole, and its two parts apart. `length` is the length of the attribute's text, which is what the bound is held against. */
+export interface BlockMade {
+  block: string
+  div: string
+  scriptLine: string
+  length: number
+}
+
+/** Why no block was made: the attribute would be longer than a block may be. */
+export interface BlockRefused {
+  refused: 'too long'
+  length: number
+  bound: number
+}
+
+/**
+ * The block of a diagram: the element that holds the diagram, as a diagram's file holds it, with the options
+ * that are set, then the script line. The attribute is one JSON object in single quotation marks and plain
+ * ASCII, and the element's own text is one sentence with the diagram's name, so the block is plain ASCII whole
+ * and nothing in the diagram can end the attribute or the element or begin another, nor be read by a shell or
+ * a template that the block passes through on its way into a page. An option that is not set, or that the
+ * table of options does not know, is not written.
+ */
+export function makeBlock(diagram: object, options: BlockOptions = {}): BlockMade | BlockRefused {
+  const attribute = asciiJson({ [DIAGRAM_KEY]: diagram, ...optionsSet(options) })
+  if (attribute.length > BLOCK_BOUND) return { refused: 'too long', length: attribute.length, bound: BLOCK_BOUND }
+  const div = `<div class="${BLOCK_CLASS.written}" ${BLOCK_ATTRIBUTE.written}='${attribute}'>${sentenceOf(diagram)}</div>`
+  return { block: `${div}\n${SCRIPT_LINE}`, div, scriptLine: SCRIPT_LINE, length: attribute.length }
+}

@@ -1,4 +1,4 @@
-import { addressWord, AGENT_KINDS, agentReach, commandLine, connectSteps, LIKE_THE_CHAT, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../../src/api/connect'
+import { addressWord, AGENT_KINDS, agentReach, commandLine, connectSteps, LIKE_THE_CHAT, MOST_ENTRY_WORDS, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../../src/api/connect'
 import { connectPrompt, idAsWord, openHere } from '../../src/api/connectPrompt'
 import { show } from '../../src/api/fields'
 import { LONGEST_WORD } from '../../src/api/lineWord'
@@ -46,7 +46,7 @@ function runningAt(status: Outcome | null): string | null {
 function noFactsSaid(address: string, status: number): string {
   const server = `The ${PRODUCT_NAME.display} server at ${address}`
   if (status === 200) {
-    return `${server} answered GET /api/connect, and no line to copy is made of its answer: a word that a line needs (its address, the path of its workspace, its home or its installation, a word of its MCP entry) is missing, empty, longer than ${LONGEST_WORD} characters or holds a mark that no person sees. Where a folder has such a mark in its name, start the server from one that has none.`
+    return `${server} answered GET /api/connect, and no line to copy is made of its answer: a word that a line needs (its address, the path of its workspace, its home or its installation, a word of its MCP entry) is missing, empty, longer than ${LONGEST_WORD} characters or holds a mark that no person sees, or its MCP entry has more than ${MOST_ENTRY_WORDS} words after its command. Where a folder has such a mark in its name, start the server from one that has none.`
   }
   return `${server} does not say how an agent connects (GET /api/connect answered ${status}): it runs an older build. Stop it and start it again: ${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with.`
 }

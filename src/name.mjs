@@ -21,7 +21,8 @@
  *
  * The word inside the spellings that files on a person's disk and other programs know by their letters is
  * declared here too, under the name, as `TECH`: a file's ending, a mark inside a file, a key of the browser's
- * storage, a variable, a header, the MCP server's key, the skill's folder, the folder in a person's home. It is
+ * storage, a variable, a header, the MCP server's key, the skill's folder, the folder in a person's home, the
+ * class and the attribute of an embedded diagram. It is
  * a word of its own, and no form of the name: it changes only when it is given a new one, by
  * `npm run name -- --word <word>`, and the words that it had before are kept, because what was made with them is
  * still read. `techForms` makes the forms of that word.
@@ -195,6 +196,10 @@ const TECH_SPELLINGS = {
   packFile: (word) => `${word}-pack.json`,
   /** The word that begins each name the app makes in the system's temporary folder, with a hyphen and the name's own part behind it. */
   temporary: (word) => word,
+  /** The class of the element that holds an embedded diagram in a page of a person's own. */
+  embedClass: (word) => word,
+  /** The attribute of that element which holds the diagram and its options. */
+  embedAttribute: (word) => `data-${word}`,
 }
 
 /** Why words may not be the technical words, or nothing. */

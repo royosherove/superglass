@@ -17,17 +17,21 @@ export const LONGEST_WORD = 4096
  */
 const NEVER_SEEN = String.raw`\p{C}\p{Zl}\p{Zp}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\ufffc\u{e0100}-\u{e01ef}`
 
-/** What a joiner may follow: a letter beyond plain ASCII, an accent, or a picture mark and what colours it. */
-const JOINED = String.raw`(?![A-Za-z])[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}]`
+/** The scripts that write a joiner between their letters: those whose letters join, and those that stack a letter under an accent. */
+const WRITES_A_JOINER = ['Arabic', 'Syriac', 'Mongolian', 'Nko', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Khmer', 'Myanmar', 'Tibetan']
+
+/** What a joiner may follow: a letter or an accent of such a script, or a picture mark, what colours it and its selector. */
+const JOINED = String.raw`(?:(?=[\p{L}\p{M}])[${WRITES_A_JOINER.map((script) => String.raw`\p{Script=${script}}`).join('')}]|[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])`
 
 /**
  * A mark that no person sees. The two joiners (U+200C, U+200D) are seen only where a script writes them:
  * Persian and Hindi between two letters, an emoji of several parts between its pictures. A joiner that begins
- * a word, follows a plain letter of ASCII or follows another joiner is unseen, so two names that read alike in
- * plain letters are never told apart by one, and no word is made of joiners alone. The selector that draws a
- * mark as a picture (U+FE0F) is seen after a picture mark alone.
+ * a word, follows a letter of any other script, with an accent or without, or follows another joiner is
+ * unseen, so two names that read alike are never told apart by one, and no word is made of joiners alone. The
+ * selector that draws a mark as a picture (U+FE0F) is seen after a picture mark, and in a key cap: between a
+ * digit, a hash or a star and the cap (U+20E3).
  */
-const UNSEEN = new RegExp(String.raw`(?<!${JOINED})[\u200c\u200d]|(?<!\p{Extended_Pictographic})\ufe0f|(?![\u200c\u200d\ufe0f])[${NEVER_SEEN}]`, 'u')
+const UNSEEN = new RegExp(String.raw`(?<!${JOINED})[\u200c\u200d]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f|(?![\u200c\u200d\ufe0f])[${NEVER_SEEN}]`, 'u')
 
 /** Whether a text is clean: no longer than `LONGEST_WORD`, with no mark of `UNSEEN`. The empty text is clean. */
 export const isClean = (text: string): boolean => text.length <= LONGEST_WORD && !UNSEEN.test(text)
@@ -89,29 +93,78 @@ const ORDINARY_ON_UNIX = /^[\p{L}\p{M}\p{N} _./:\\~@+=,-]+$/u
 
 /**
  * The marks of a path of Windows that are read although the path stands between double quotes and is handed
- * to a program. By the command prompt (its own help, `cmd /?` and `set /?`): a percent sign opens the name of
- * a variable inside quotes too, an exclamation mark does where delayed expansion is on, with a caret before
- * it, and a double quote ends the quotes. By PowerShell (about_Quoting_Rules, about_Special_Characters): a
- * dollar sign opens a variable or a command, a backtick takes the next mark for something else, and the
- * curly double quotes end the quotes as the plain one does. An ampersand, a bar and the two angle marks are
- * read by the command prompt where PowerShell hands a word with no blank on to a `.cmd` file without its
- * quotes (about_Parsing). The last five look like a double quote, and a program that reads its arguments in
- * a code page gets one for them. Every other mark is inert there: a blank, round brackets, an apostrophe,
- * a letter of any script.
+ * to a program, each with the words that say it to a person. By the command prompt (its own help, `cmd /?`
+ * and `set /?`): a percent sign opens the name of a variable inside quotes too, an exclamation mark does where
+ * delayed expansion is on, with a caret before it, and a double quote ends the quotes. By PowerShell
+ * (about_Quoting_Rules, about_Special_Characters): a dollar sign opens a variable or a command, a backtick
+ * takes the next mark for something else, and the curly double quotes end the quotes as the plain one does.
+ * A dollar sign that a backslash follows opens nothing, there and in a shell that came from Unix: the shared
+ * folders of a drive and of WSL are named with one. An ampersand, a bar and the two angle marks are read by the
+ * command prompt where PowerShell hands a word with no blank on to a `.cmd` file without its quotes
+ * (about_Parsing). The last five of the last row look like a double quote, and a program that reads its
+ * arguments in a code page gets one for them. Every other mark is inert there: a blank, round brackets, an
+ * apostrophe, a letter of any script.
  */
-const READ_IN_A_PATH_OF_WINDOWS = /[%!^"$`&|<>\u00ab\u00bb\u201c-\u201f\u2033\uff02]/
+const READ_IN_A_PATH_OF_WINDOWS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/%/, 'a percent sign, which the command prompt reads as the start of a variable'],
+  [/!/, 'an exclamation mark, which the command prompt can read as the start of a variable'],
+  [/\^/, 'a caret, which the command prompt can take out of a word'],
+  [/&/, 'an ampersand, which a terminal of Windows can read as the end of a command'],
+  [/[|<>]/, 'a bar or an angle mark, which a terminal of Windows can read as the end of a command'],
+  [/\$(?!\\)/, 'a dollar sign, which PowerShell reads as the start of a variable'],
+  [/`/, 'a backtick, which PowerShell reads together with the mark after it'],
+  [/["\u00ab\u00bb\u201c-\u201f\u2033\uff02]/, 'a double quote or a mark that is read as one, which ends the quotes around the path'],
+]
+
+/**
+ * The square brackets that an address of IPv6 is written in. The command prompt's own help lists them with the
+ * marks that need quotes, and PowerShell hands a word with no blank on without its quotes: `quoted` writes no
+ * word of Windows with one.
+ */
+const BRACKETS_IN_A_WORD_OF_WINDOWS: readonly [RegExp, string] = [/[[\]]/, 'a square bracket, which a terminal of Windows does not always hand on as written']
+
+const firstRead = (text: string, marks: ReadonlyArray<readonly [RegExp, string]>): string | undefined => marks.find(([mark]) => mark.test(text))?.[1]
+
+/**
+ * The first mark of a path of Windows that is read between double quotes (`READ_IN_A_PATH_OF_WINDOWS`), in
+ * words: what the mark is and who reads it. Nothing for a path of Unix, and for one of Windows with no such mark.
+ */
+export function readInPath(path: string): string | undefined {
+  return onWindows(path) ? firstRead(path, READ_IN_A_PATH_OF_WINDOWS) : undefined
+}
+
+/** The same for a word of a line on Windows that is no path, as an address is: the marks of a path, and the square brackets. */
+export function readInWord(word: string): string | undefined {
+  return firstRead(word, [...READ_IN_A_PATH_OF_WINDOWS, BRACKETS_IN_A_WORD_OF_WINDOWS])
+}
+
+/** The two backslashes that a path of a shared folder of Windows begins with. */
+const SHARED = '\\\\'
+
+/**
+ * A path of Windows with no mark that is read there, between double quotes. On a drive as JSON writes it (a
+ * backslash twice): Windows folds the pair inside a path, and a shell that came from Unix reads it as one. In a
+ * shared folder as it is written: Windows folds no pair at the head of a path, so the two backslashes that
+ * name the folder as shared stay two for the command prompt and PowerShell, which take a backslash between
+ * quotes as it stands. `place` for a shared path that ends with a backslash, which the reader of a program's
+ * arguments takes together with the closing quote.
+ */
+function betweenQuotesOnWindows(path: string, place: string): string {
+  if (!path.startsWith(SHARED)) return JSON.stringify(path)
+  return path.endsWith('\\') ? place : `"${path}"`
+}
 
 /**
  * The path of a file as one word of a line that hands it to a program, as `node` is. An ordinary path stands
- * between double quotes as JSON writes it (a backslash twice): on Windows every path with no mark of
- * `READ_IN_A_PATH_OF_WINDOWS`, on Unix one of `ORDINARY_ON_UNIX`; any other path of Unix stands as `quoted`
- * writes it. `place` stands for a path that cannot be said (`isSaid`), for one of Windows with such a mark,
- * and for one that is not whole from its root: a program reads a word that begins with a hyphen as an option
- * of its own.
+ * between double quotes: on Windows every path with no mark that `readInPath` names
+ * (`betweenQuotesOnWindows`), on Unix one of `ORDINARY_ON_UNIX`, as JSON writes it; any other path of Unix
+ * stands as `quoted` writes it. `place` stands for a path that cannot be said (`isSaid`), for one of Windows
+ * with such a mark, and for one that is not whole from its root: a program reads a word that begins with a
+ * hyphen as an option of its own.
  */
 export function pathInLine(path: string, place: string): string {
   if (!isSaid(path)) return place
-  if (onWindows(path)) return READ_IN_A_PATH_OF_WINDOWS.test(path) ? place : JSON.stringify(path)
+  if (onWindows(path)) return readInPath(path) === undefined ? betweenQuotesOnWindows(path, place) : place
   if (!path.startsWith('/')) return place
   return ORDINARY_ON_UNIX.test(path) ? JSON.stringify(path) : quoted(path, false, place)
 }

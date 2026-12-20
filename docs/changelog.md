@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The command lines that Connect your own agent gives you to copy keep an installation in a shared network
+  folder on Windows, a path that begins with two backslashes, and the shared folders of WSL and of a drive.
+  Where a line shows a placeholder in capital letters, the sentence under it names the mark that keeps the
+  folder or the address out of the line, such as an ampersand or a percent sign. With no diagram open, the
+  example command in the prompt shows THE-ID-OF-THE-DIAGRAM where the id goes, so the line can be pasted into
+  a terminal as it is and only asks for a diagram that does not exist.
 - A draw.io page that opens as a Sankey from its wide connectors is now drawn in the style Paper: flat bands
   with a fine edge, as in draw.io. For curved bands, right-click a bar or a band and choose Sankey, Style,
   Ribbons.

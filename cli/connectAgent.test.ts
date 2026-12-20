@@ -13,7 +13,7 @@ import { Backend } from '../mcp/backend'
 import { createMcpServer } from '../mcp/server'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
-import { agentReach, commandLine, connectSteps, entryForms, LIKE_THE_CHAT, mcpEntry, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../src/api/connect'
+import { agentReach, commandLine, connectSteps, entryForms, LIKE_THE_CHAT, mcpEntry, MOST_ENTRY_WORDS, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts, OpenDiagram } from '../src/api/connect'
 import { connectPrompt, idAsWord, liveWords, openHere } from '../src/api/connectPrompt'
 import { follow } from '../server/testing/follow'
@@ -290,7 +290,7 @@ describe('superglass connect-agent', () => {
     expect((await connectAgent('My Orders', '--prompt')).out).toBe(connectPrompt(facts, mine))
     // A word that begins with a hyphen is read as an option: the place of the id stands in the line.
     serverSays([{ id: '-rf', name: 'Second', tabs: 1 }])
-    expect((await connectAgent()).lines.at(-1)).toBe(promptLine('<id>'))
+    expect((await connectAgent()).lines.at(-1)).toBe(promptLine('THE-ID-OF-THE-DIAGRAM'))
   })
 
   it.skipIf(process.platform === 'win32')('writes an id as a word that a shell reads back as the id', () => {
@@ -351,6 +351,15 @@ describe('superglass connect-agent', () => {
     expect(ran.out).toBe('')
     expect(ran.err).toContain(`The Superglass server at ${address} answered GET /api/connect, and no line to copy is made of its answer`)
     expect(ran.err).not.toContain('older build')
+  })
+
+  it('a server whose MCP entry has more words than a line is made of is told so in the same sentence: exit 5', async () => {
+    const [key] = Object.keys(mcpEntry(SCRIPT).mcpServers)
+    serverSays([CHECKOUT], { entry: { mcpServers: { [key]: { command: 'node', args: [SCRIPT, ...Array.from({ length: MOST_ENTRY_WORDS }, () => 'mcp')] } } } })
+    const ran = await connectAgent()
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.out).toBe('')
+    expect(ran.err).toContain(`or holds a mark that no person sees, or its MCP entry has more than ${MOST_ENTRY_WORDS} words after its command. Where a folder`)
   })
 
   it('names the address of the older server in the command that stops it', async () => {
