@@ -7,6 +7,9 @@ import { packageRoot } from '../paths'
 import { RELEASE_FACTS } from '../release/plan'
 import { chromiumLine, commandLine, installedAs, isRelease, webAppWords } from './installed'
 import { quoted } from './shellWord'
+// The sentences' module reaches several hundred files. They are loaded here, while this file is read, so that a row
+// that asks for the module again under another answer of `./installed` only runs it anew.
+import './words'
 
 let folder: string
 

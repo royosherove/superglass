@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
-import type { ArchDocument, EdgeRouting } from '../model/types'
+import { stageGapsOf, withStageGaps } from '../model/stageGaps'
+import type { ArchDocument, EdgeRouting, ID } from '../model/types'
+import { searchSteps } from './path'
 import type { RoutedEdge } from './routeTypes'
-import { getRoutes, routeEdge } from './routing'
+import { dragOfShapes, getRoutes, routeEdge } from './routing'
+import { makeDoc as drawingOf } from './testing/drawing'
+import type { EdgeSpec as ConnectorSpec, NodeSpec as ShapeSpec } from './testing/drawing'
 import { lengthInside } from './testing/insideShape'
+import { MADE_DRAWINGS } from './testing/madeDrawings'
+import { seeded, throughFile } from './testing/sankeysByHand'
 
 /**
  * A connector between two layers and the shapes of those two layers: on the plan it goes round a shape of
@@ -120,5 +126,141 @@ describe('a route between two layers that was kept from one document to the next
   it('is the very same route while a shape moves where it never asked', () => {
     const clear = makeDoc([A, B, wall(UPPER, ASIDE)])
     expect(routeOf(moved(clear, 'wall', { x: 240, z: 1200 }))).toBe(routeOf(clear))
+  })
+})
+
+/**
+ * The layers of a drawing stand further apart or nearer (a Spread: `settings.layerSpacing`), or one of them is
+ * raised (the room under a layer on the stage). A connector whose two shapes stand on one layer at one height
+ * keeps what was worked out for it and is built at the new height: nothing is searched for it, and its route is
+ * the route of the same drawing read from a file at that spacing.
+ */
+
+const spreadTo = (doc: ArchDocument, layerSpacing: number): ArchDocument => ({ ...doc, settings: { ...doc.settings, layerSpacing } })
+
+/** The drawing read from the text of its file, with the room under its layers that the stage holds: nothing of it was routed before. */
+const readAnew = (doc: ArchDocument): ArchDocument => withStageGaps(spreadTo(throughFile(doc), doc.settings.layerSpacing), stageGapsOf(doc))
+
+/** Every route of the drawing as text, by its connector: every number of it to the last digit. */
+const routesAsText = (doc: ArchDocument): Record<ID, string> => Object.fromEntries([...getRoutes(doc)].map(([id, route]) => [id, JSON.stringify(route)]))
+
+/** The search steps that routing the drawing takes now. */
+function stepsToRoute(doc: ArchDocument): number {
+  const before = searchSteps()
+  getRoutes(doc)
+  return searchSteps() - before
+}
+
+const onOneLayer = (doc: ArchDocument, id: ID): boolean => doc.nodes[doc.edges[id].source.nodeId].layerId === doc.nodes[doc.edges[id].target.nodeId].layerId
+
+/** The drawing with those of its connectors alone that `keeps` says. */
+const withConnectors = (doc: ArchDocument, keeps: (id: ID) => boolean): ArchDocument => ({ ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([id]) => keeps(id))) })
+
+/** The made drawing of two layers (./testing/madeDrawings.ts): connectors on each layer and connectors between the two. */
+const twoLayers = (): ArchDocument => MADE_DRAWINGS.find(({ name }) => name === 'two-layers')!.make()
+
+const SIDES_SAID = ['n', 'e', 's', 'w', 'up', 'down'] as const
+const LINES: EdgeRouting[] = ['orthogonal', 'orthogonal', 'curved', 'orthogonal', 'straight']
+const SHAPES = 12
+const LAYERS = 3
+
+/**
+ * A small drawing of three layers by a seeded rule: shapes of several sizes and heights, every fifth lifted off
+ * its layer, and connectors of every kind of line, most on one layer and some between two, with a side said at
+ * some ends, a bend point in some, a loop and two connectors between the same two shapes.
+ */
+function seededDrawing(random: () => number): ArchDocument {
+  const whole = (most: number): number => Math.floor(random() * most)
+  const shapes: ShapeSpec[] = Array.from({ length: SHAPES }, (_, index) => ({
+    id: `s${index}`,
+    kind: 'roundedBox',
+    label: `Box ${index}`,
+    layer: index % LAYERS,
+    x: whole(7) * 150,
+    z: whole(5) * 130,
+    size: { width: 80 + whole(5) * 20, depth: 60 + whole(4) * 20, height: 10 + whole(6) * 10 },
+    lift: index % 5 === 4 ? 12.5 * (1 + whole(4)) : 0,
+  }))
+  const connectors: ConnectorSpec[] = Array.from({ length: 16 }, (_, index) => {
+    const from = whole(SHAPES)
+    const to = index === 9 ? from : index % 3 === 2 ? whole(SHAPES) : (from + LAYERS * (1 + whole(3))) % SHAPES
+    return {
+      id: `c${index}`,
+      source: `s${from}`,
+      target: `s${to}`,
+      routing: LINES[index % LINES.length],
+      ...(index % 5 === 1 ? { sourceSide: SIDES_SAID[whole(SIDES_SAID.length)] } : {}),
+      ...(index % 7 === 2 ? { targetSide: SIDES_SAID[whole(SIDES_SAID.length)], targetRise: random() } : {}),
+      ...(index % 6 === 4 ? { waypoints: [{ x: whole(900), z: whole(520) }] } : {}),
+    }
+  })
+  return drawingOf(shapes, [...connectors, { ...connectors[0], id: 'twin' }], LAYERS)
+}
+
+/** One seeded change of the spacing: a Spread to a round or an odd number, or a layer raised, lowered or put back; before every third, a shape is moved. */
+function spacingChanged(doc: ArchDocument, random: () => number): ArchDocument {
+  let next = doc
+  if (random() < 1 / 3) {
+    const id = `s${Math.floor(random() * SHAPES)}`
+    next = moved(next, id, { x: Math.floor(random() * 7) * 150, z: Math.floor(random() * 5) * 130 })
+  }
+  const pick = random()
+  if (pick < 0.25) return spreadTo(next, [0, 60, 120, 240][Math.floor(random() * 4)])
+  if (pick < 0.5) return spreadTo(next, random() * 400)
+  const layer = next.layers[Math.floor(random() * next.layers.length)].id
+  return withStageGaps(next, { ...stageGapsOf(next), [layer]: pick < 0.9 ? random() * 300 : 0 })
+}
+
+describe('a change of the spacing of the layers', () => {
+  it('searches nothing for the connectors of one layer, at a Spread and at a raise of the upper layer', () => {
+    const made = twoLayers()
+    const opened = throughFile(withConnectors(made, (id) => onOneLayer(made, id)))
+    expect(stepsToRoute(opened)).toBeGreaterThan(0)
+    const spread = spreadTo(opened, opened.settings.layerSpacing + 80)
+    expect(stepsToRoute(spread)).toBe(0)
+    const raised = withStageGaps(spread, { [spread.layers[1].id]: 150 })
+    expect(stepsToRoute(raised)).toBe(0)
+    expect(routesAsText(raised)).toEqual(routesAsText(readAnew(raised)))
+  })
+
+  it('searches for the connectors between layers what they take alone, and gives every route of the drawing as a file read at that spacing', () => {
+    const made = twoLayers()
+    const opened = throughFile(made)
+    const between = throughFile(withConnectors(made, (id) => !onOneLayer(made, id)))
+    getRoutes(opened)
+    const spread = spreadTo(opened, opened.settings.layerSpacing + 80)
+    expect(stepsToRoute(spread)).toBe(stepsToRoute(spreadTo(between, spread.settings.layerSpacing)))
+    expect(routesAsText(spread)).toEqual(routesAsText(readAnew(spread)))
+  })
+
+  it('works a route out anew that a drag moved with its two shapes', () => {
+    const doc = throughFile(drawingOf([{ id: 'a', x: 0, z: 0, layer: 1 }, { id: 'b', x: 480, z: 130, layer: 1 }], [{}], 2))
+    getRoutes(doc)
+    const by = { x: 33.333, z: 7.77 }
+    const dragged = ['a', 'b'].reduce((next, id) => moved(next, id, { x: doc.nodes[id].position.x + by.x, z: doc.nodes[id].position.z + by.z }), doc)
+    dragOfShapes.step(dragged, doc)
+    try {
+      getRoutes(dragged)
+      expect(dragOfShapes.moved(dragged).size).toBe(1)
+      const spread = spreadTo(dragged, dragged.settings.layerSpacing + 80)
+      const routes = getRoutes(spread)
+      // No route of it stands moved: its routes are kept by the document, as those of any drawing outside a drag.
+      expect(getRoutes(spread)).toBe(routes)
+      expect(routesAsText(spread)).toEqual(routesAsText(readAnew(spread)))
+    } finally {
+      dragOfShapes.end()
+    }
+  })
+
+  it('leaves every route what a file read at the new spacing gives, over 200 seeded changes of 50 seeded drawings', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const random = seeded(seed)
+      let doc = throughFile(seededDrawing(random))
+      getRoutes(doc)
+      for (let change = 1; change <= 4; change++) {
+        doc = spacingChanged(doc, random)
+        expect(routesAsText(doc), `drawing ${seed}, change ${change}`).toEqual(routesAsText(readAnew(doc)))
+      }
+    }
   })
 })

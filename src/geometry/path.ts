@@ -485,15 +485,15 @@ const REVERSE = [1, 0, 3, 2]
 /** A bend costs more than any detour is long: the search wants the fewest bends first, then the shortest path. */
 const BEND_COST = 1e6
 /** Tie-breakers, far too small to outweigh a real difference in length. */
-const STUB_WEIGHT = 0.02
-const MIDDLE_BONUS = 1e-3
+export const STUB_WEIGHT = 0.02
+export const MIDDLE_BONUS = 1e-3
 
 function axisIndex(d: Vec2): number {
   if (Math.abs(d.x) >= Math.abs(d.z)) return d.x >= 0 ? 0 : 1
   return d.z >= 0 ? 2 : 3
 }
 
-function samePlanPoint(a: Vec2, b: Vec2): boolean {
+export function samePlanPoint(a: Vec2, b: Vec2): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6
 }
 
@@ -601,7 +601,7 @@ function grow(rect: Rect2, by: number): Rect2 {
 }
 
 /** A path that keeps a distance from a shape may run exactly at that distance: the grid line there is not inside the wall. */
-const BERTH_SLACK = 1e-4
+export const BERTH_SLACK = 1e-4
 
 /** True when the segment p–q, whichever way it runs, passes through the inside of `zone` (touching its edge does not count). */
 function segmentCrosses(zone: Rect2, p: Vec2, q: Vec2): boolean {
@@ -662,7 +662,7 @@ export interface Obstacles {
 }
 
 /** How far inside such bounds a path may run: it starts on their very edge. */
-const TIGHT_SLACK = 1e-3
+export const TIGHT_SLACK = 1e-3
 
 /** True when `p` lies on the ray an end's stub runs along. */
 function onStubRay(end: PlanEnd, p: Vec2): boolean {
@@ -770,6 +770,11 @@ let stepsTaken = 0
  * what the paths that it asks for cost reads it before and after, and the same search always costs the same.
  */
 export const searchSteps = (): number => stepsTaken
+
+/** Adds work that another module of the router did for a search to the same count, at the worth of a step here. */
+export const countSearchSteps = (steps: number): void => {
+  stepsTaken += steps
+}
 
 /** One leg of a search: where it starts and how it is heading, where it must end, and what it must keep clear of. */
 interface SearchJob {

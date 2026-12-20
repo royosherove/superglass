@@ -796,8 +796,11 @@ function noteBox(trace: Trace, minX: number, minZ: number, maxX: number, maxZ: n
  * lower edge, on the south side), so it is in the way only of a path that passes through it.
  */
 class Field implements Obstacles {
-  /** Routes between sides of the two shapes that were worked out already: the one that wins is wanted again when the connector is built. */
-  readonly paths = new Map<string, Vec2[]>()
+  /**
+   * Routes between sides of the two shapes that were worked out already (see `pathBetween`): the one that wins is
+   * wanted again when the connector is built, and again when it is laid into another lane (see `Entry.paths`).
+   */
+  readonly paths: Map<string, Vec2[]>
   private readonly layer: readonly Shape[]
   /** The squares of the list's rooms. Null for a list made for one question: every shape of it is then looked at. */
   private readonly rooms: Rooms | null
@@ -807,7 +810,8 @@ class Field implements Obstacles {
   private readonly named: Shape[]
   private readonly trace: Trace
 
-  constructor(layer: readonly Shape[], a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null) {
+  constructor(layer: readonly Shape[], a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null, paths = new Map<string, Vec2[]>()) {
+    this.paths = paths
     this.layer = layer
     this.rooms = rooms
     this.a = a
@@ -959,10 +963,10 @@ function throughName(shape: Shape, points: readonly Vec2[]): boolean {
   return planPathNear(local, zone)
 }
 
-/** The field of a connector between two shapes, of one layer or of two. */
-function fieldOf(around: Surroundings, a: Shape, b: Shape, trace: Trace): Field {
+/** The field of a connector between two shapes, of one layer or of two. With `paths`, the routes between their sides that were worked out among these shapes before. */
+function fieldOf(around: Surroundings, a: Shape, b: Shape, trace: Trace, paths?: Map<string, Vec2[]>): Field {
   const layer = inTheWayOf(around, a.node, b.node)
-  return new Field(layer, a, b, trace, roomsOf(layer))
+  return new Field(layer, a, b, trace, roomsOf(layer), paths)
 }
 
 /**
@@ -2386,6 +2390,12 @@ interface Entry {
   trace: Trace
   /** The field the entry is being worked out in: kept only while one document is routed. */
   field: Field | null
+  /**
+   * The routes between sides of its two shapes that its fields worked out (`Field.paths`). Each asked the shapes
+   * through the trace, so it is the route a search would find for as long as the entry stands: a plan that is
+   * made again (another lane) and a route that is built again take it from here, with nothing searched.
+   */
+  paths: Map<string, Vec2[]>
   /** The sides of its shapes that are taken (see `Surroundings`). */
   taken: string
   resolved: Resolved
@@ -2433,6 +2443,9 @@ function keepsOffLines(edge: EdgeItem, entry: Entry): boolean {
  * taken off) a side one of its automatic ends might use. Dragging one shape therefore re-routes only the
  * connectors attached to it and those it is dragged into the way of, or out of it, however many there are.
  * In a step of a drag of shapes (`dragOfShapes`) a route also stays, moved, while its two shapes move together.
+ * Where the heights of the layers change, a route on one layer is built again from all that was worked out
+ * for it, with nothing searched (`endsAtNewHeight`). Where a second connector comes or goes between its two
+ * shapes, a route is laid into its new lane from the way round it has (`Entry.paths`), with nothing searched.
  */
 const entries = new WeakMap<EdgeItem, Entry>()
 
@@ -2620,6 +2633,8 @@ function movedWith(
       reach: { minX: trace.reach.minX + step.x, maxX: trace.reach.maxX + step.x, minZ: trace.reach.minZ + step.z, maxZ: trace.reach.maxZ + step.z },
     },
     field: null,
+    // Its ways round are of the place it left: whatever is asked again is searched for where it stands now.
+    paths: new Map(),
     resolved: resolved.stackAt ? { ...resolved, stackAt: movedBy(resolved.stackAt, step) } : resolved,
     plan,
     apart: apart && plan && apart.from === known.plan ? { ...apart, from: plan, plan: apart.plan === known.plan ? plan : movedPlan(apart.plan, step) } : null,
@@ -2629,6 +2644,21 @@ function movedWith(
   }
   entries.set(edge, entry)
   return entry
+}
+
+/**
+ * The ends of a kept entry at the heights of this document, where the entry holds through a change of heights:
+ * its two shapes stand on one layer at one height, before and after, and its route is built from its plan. Its
+ * sides, its trace and its plan asked no height (two shapes at two heights are joined upright or by their sides
+ * as the heights say: `stackOf`), so only its ends and its route are of the old height. Null for every other
+ * entry: for a route with no plan, which its build would search for again and write into the trace a second
+ * time, and for one that a drag moved with its shapes.
+ */
+function endsAtNewHeight(known: Entry, edge: EdgeItem, baseOf: BaseOf): Pick<Entry, 'source' | 'target'> | null {
+  if (known.a.layerId !== known.b.layerId || !known.plan || known.moved || known.source.base !== known.target.base) return null
+  const source = endOf(baseOf, known.a, edge.source)
+  const target = endOf(baseOf, known.b, edge.target)
+  return source.base === target.base ? { source, target } : null
 }
 
 /** The entry of a connector for this document: the one it has where that still holds, in a step of a drag (`from`) the one moved with its shapes, else a new one. */
@@ -2648,21 +2678,18 @@ function entryFor(
   const layer = inTheWayOf(around, a, b)
   const taken = takenFor(edge, around)
   const known = entries.get(edge)
-  if (
-    known &&
-    known.a === a &&
-    known.b === b &&
-    known.elevationA === elevationA &&
-    known.elevationB === elevationB &&
-    known.taken === taken &&
+  if (known && known.a === a && known.b === b && known.taken === taken) {
+    const atItsHeights = known.elevationA === elevationA && known.elevationB === elevationB
+    const raised = atItsHeights ? null : endsAtNewHeight(known, edge, baseOf)
     // Outside the steps of a drag no route stands that was only moved.
-    (!known.moved || from) &&
-    undisturbed(known, layer)
-  ) {
-    // Whatever it asks from here on, it asks of this document's shapes.
-    if (known.layer !== layer) known.field = null
-    known.layer = layer
-    return known
+    if ((atItsHeights ? !known.moved || from : raised) && undisturbed(known, layer)) {
+      // The route alone is built again, from the kept plan, between the ends where they stand now.
+      if (raised) Object.assign(known, raised, { elevationA, elevationB, route: null })
+      // Whatever it asks from here on, it asks of this document's shapes.
+      if (known.layer !== layer) known.field = null
+      known.layer = layer
+      return known
+    }
   }
   const moved = from && movedWith(from, baseOf, edge, a, b, { elevationA, elevationB, taken, layer })
   if (moved) return moved
@@ -2681,6 +2708,7 @@ function entryFor(
     layer,
     trace,
     field,
+    paths: field.paths,
     taken,
     resolved,
     group: groupOf(edge, resolved),
@@ -3022,7 +3050,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
   }
 
   // The shapes of this document, for whatever is still to be worked out about a connector: asked for only then.
-  const fieldFor = (entry: Entry) => () => (entry.field ??= fieldOf(around, entry.source.shape, entry.target.shape, entry.trace))
+  const fieldFor = (entry: Entry) => () => (entry.field ??= fieldOf(around, entry.source.shape, entry.target.shape, entry.trace, entry.paths))
 
   // Lanes first, and with them the plan of every orthogonal route on one level.
   const taken = new Map<string, number>()

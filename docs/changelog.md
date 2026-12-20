@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Raising a layer, or spreading the layers apart, is faster in a large drawing: a right-angled connector
+  between two shapes on the same layer keeps its path and only moves to the new height.
 - The command that Live events gives you to copy works as you copy it, whatever the shapes are called, and
   is short enough for a terminal to take in one line: 1,000 bytes at the most. On macOS and Linux it
   carries its event: a quote, an accented letter or an emoji in a name is written as a \u escape, and
