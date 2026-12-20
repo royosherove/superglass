@@ -23,10 +23,10 @@ import type { FactoryAsked } from './asked'
 import { closest, isRecord, show, showSome } from './fields'
 import { phaseMeant } from './phases'
 import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
-import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines, withBlock } from './factoryText'
+import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines, withUnreached } from './factoryText'
 import { readDown, readOf, recordOf } from './readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from './readDown'
-import { cutShort, notChecked, notCompared, notTried, outgrewItsSize, whyApart, whyCut, whyUnchecked } from './runCut'
+import { cutShort, outgrewItsSize, whyApart, whyCut, whyUnchecked } from './runCut'
 import { quoted, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import type { LucksReport } from './lucks'
 import { moviesNamed, moviesTold } from './movieTold'
@@ -1031,8 +1031,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
     ...(read && wants.prove ? { prove: true } : {}),
   })
   const unchecked = whyUnchecked(run)
-  const unreached = [...(comparison?.why === undefined ? [] : [notCompared(comparison.why)]), ...(untried === null ? [] : [notTried(untried)]), ...(unchecked === null ? [] : [notChecked(unchecked)])]
-  if (unreached.length > 0) text = withBlock(text, unreached.join('\n'))
+  text = withUnreached(text, { compared: comparison?.why, tried: untried, checked: unchecked })
   text += aboutScenario(findings)
   if (tooLarge) text = `${textSaid(tooLarge.say)}\n\n${text}`
   const report: RunReport = {

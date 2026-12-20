@@ -2,15 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
 import type { LinkAddressRule } from '../../model/linkAddress'
 import type { LinkedRefusal } from '../../remote/linked'
-import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, FORGET, FORGET_SAYS, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, LINK_CHANGED_TO_COPY, linkChangedSays, notChangedSays, notCheckedSays, notForgottenSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, FORGET, FORGET_SAYS, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, linkChangedSays, linkChangedToCopySays, notChangedSays, notCheckedSays, notForgottenSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
 
 describe('what the app says where a press linked a shape and no question follows', () => {
-  it('says that the link changed and that Undo brings the old one back, in its own words first, and the host last', () => {
-    expect(linkChangedSays('raw.example')).toBe('The shape’s link was changed, and Undo brings the old link back. It now links to raw.example.')
+  it('says which shape’s link changed and that Undo brings the old one back, in its own words first, and the host last', () => {
+    expect(linkChangedSays('Payments', 'raw.example')).toBe('The link of “Payments” was changed, and Undo brings the old link back. It now links to raw.example.')
   })
 
-  it('names no host before the line of a copy that opens in a tab of its own, which names it, and says where Undo is', () => {
-    expect(LINK_CHANGED_TO_COPY).toBe('The shape’s link was changed to this address, and Undo in its tab brings the old link back.')
+  it('calls a shape with no name the shape', () => {
+    expect(linkChangedSays('', 'raw.example')).toBe('The link of the shape was changed, and Undo brings the old link back. It now links to raw.example.')
+    expect(linkChangedSays(' \n ', 'raw.example')).toBe('The link of the shape was changed, and Undo brings the old link back. It now links to raw.example.')
+  })
+
+  it('says 48 letters of a long name and never half a letter, on one line, with no quotation mark of the name’s own', () => {
+    const long = `${'n'.repeat(47)}${String.fromCodePoint(0x1f600)} and more`
+    expect(linkChangedSays(long, 'raw.example')).toBe(`The link of “${'n'.repeat(47)}…” was changed, and Undo brings the old link back. It now links to raw.example.`)
+    const marks = `Pay${String.fromCodePoint(0x201d)} ments\nof ${String.fromCodePoint(0x202e)}May`
+    expect(linkChangedSays(marks, 'raw.example')).toBe('The link of “Pay\' ments of May” was changed, and Undo brings the old link back. It now links to raw.example.')
+  })
+
+  it('names no host before the line of a copy that opens in a tab of its own, which names it, and says in which drawing Undo is', () => {
+    expect(linkChangedToCopySays('Payments', 'Orders of May')).toBe('The link of “Payments” in “Orders of May” was changed to this address, and Undo there brings the old link back.')
   })
 })
 

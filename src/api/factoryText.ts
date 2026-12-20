@@ -48,6 +48,7 @@ import { idSaid } from '../factory/advice/askedCall'
 import { MOST_IDS_SHOWN, showSome } from './fields'
 import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSaid'
 import type { ReadDown } from './readDown'
+import { notChecked, notCompared, notTried } from './runCut'
 import { statesOfLooks } from './lookStates'
 import { logicNoted } from './loopSaid'
 import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
@@ -925,6 +926,24 @@ export function withBlock(text: string, block: string): string {
   if (at < 0) return `${text.trimEnd()}\n\n${block}\n`
   lines.splice(at, 0, ...block.split('\n'), '')
   return lines.join('\n')
+}
+
+/** The sentence of each thing that an answer may not reach, in the order in which an answer says them. */
+const UNREACHED_SAID = [['compared', notCompared], ['tried', notTried], ['checked', notChecked]] as const
+
+/** Why an answer did not reach the run beside, what would be tried, or the checks: nothing of one that it reached. */
+type Unreached = Partial<Record<(typeof UNREACHED_SAID)[number][0], string | null | undefined>>
+
+/**
+ * `text` with what its answer did not reach said, each once on a line of its own, laid in as `withBlock` lays a
+ * block: said, not left out in silence. Where the answer reached everything it is the text as it is.
+ */
+export function withUnreached(text: string, why: Unreached): string {
+  const said = UNREACHED_SAID.flatMap(([which, say]) => {
+    const reason = why[which] ?? null
+    return reason === null ? [] : [say(reason)]
+  })
+  return said.length > 0 ? withBlock(text, said.join('\n')) : text
 }
 
 /** The heading of what is worth a look, as the results head their own list: said here where no results stand to say it (a lead), and what their list is found by. */

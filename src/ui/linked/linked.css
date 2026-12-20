@@ -35,6 +35,18 @@
   cursor: default;
 }
 
+/* Why a button did not take a press: a line of its own over the buttons, which stays in view while the body scrolls. */
+.linked-ask .k-dialog__foot {
+  flex-wrap: wrap;
+}
+
+.linked-ask__waits {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
 /* The list of the copies that the workspace keeps (KeptList.tsx): the rows scroll inside the window, the title stands still. */
 .kept-list {
   display: flex;

@@ -1,0 +1,1 @@
+a name that begins with a dot: a star does not take it

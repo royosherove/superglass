@@ -249,13 +249,13 @@ describe('what else may come of asking for the kept copy', () => {
     await goKept(ASKED, false, 'sheet', true)
     expect(tabNames()).toEqual([`${cameFrom}*`])
     expect(useLinkedQuestion.getState().asked).toBeNull()
-    expect(toasts.messages()).toEqual(['The shape’s link was changed, and Undo brings the old link back. It now links to diagrams.example.'])
+    expect(toasts.messages()).toEqual(['The link of the shape was changed, and Undo brings the old link back. It now links to diagrams.example.'])
   })
 
   it('says that the link changed before the sentence of a page that no Superglass server serves, where the press just linked the shape', async () => {
     vi.mocked(mayAskServer).mockReturnValue(false)
     await goKept(ASKED, false, 'sheet', true)
-    expect(toasts.messages()).toEqual(['The shape’s link was changed, and Undo brings the old link back. It now links to diagrams.example. No Superglass server that downloads linked diagrams answers here.'])
+    expect(toasts.messages()).toEqual(['The link of the shape was changed, and Undo brings the old link back. It now links to diagrams.example. No Superglass server that downloads linked diagrams answers here.'])
   })
 
   it('says of an address that a host named, where no copy is kept of it, that the host named it', async () => {

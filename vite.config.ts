@@ -6,6 +6,7 @@ import net from 'node:net'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { variableValue, variableWritten } from './src/api/variables.mjs'
+import { artworkAsOneTable, isArtworkFile } from './src/packs/artworkTable.ts'
 import { isCarriedWithoutSpaces, withoutSpaces } from './src/packs/carried.ts'
 
 // Automation (docs/api.md): where `npm run serve` listens, so that `npm run dev` can be used next to it.
@@ -27,21 +28,20 @@ function arch3dServerIsUp(): Promise<boolean> {
 
 /**
  * The worker that counts a run with many lucks (src/factory/lucks) needs the engine, and every way into the engine
- * passes the model, which imports the shapes' artwork: the files named here glob pictures eagerly as their
+ * passes the model, which imports the shapes' artwork: the files named in src/packs/artworkTable.ts glob pictures eagerly as their
  * module loads. A worker's build is one file, so it would hold even the pictures that the page fetches only when
  * one is asked for. The engine never asks for a picture, so in the WORKER's build alone those globs read as empty
  * and the worker's file is 0.3 MB in place of 2.1 MB. The page's build and the tests are untouched. A new module
- * under src/art that globs pictures is named here; if a glob of a named file is ever written otherwise, the build
+ * under src/art that globs pictures is named there; if a glob of a named file is ever written otherwise, the build
  * stops here rather than ship the artwork twice.
  */
 function workerWithoutArtwork(): Plugin {
-  const artwork = ['/src/art/registry.ts', '/src/art/official/loader.ts', '/src/art/official/rest.ts', '/src/art/official/resources.ts']
   return {
     name: 'arch3d-worker-without-artwork',
     enforce: 'pre',
     transform(code, id) {
       const file = id.split('?')[0]
-      if (!artwork.some((path) => file.endsWith(path))) return null
+      if (!isArtworkFile(file)) return null
       const cut = code.replace(/import\.meta\.glob\(\s*'[^']*\.(svg|json)'[^)]*\)/g, (found) => (/\.svg'|index\.json'/.test(found) ? '({})' : found))
       if (cut === code) this.error(`${file}: no glob of pictures was found to leave out of the worker's build (see workerWithoutArtwork in vite.config.ts)`)
       return { code: cut, map: null }
@@ -81,7 +81,8 @@ const APP_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', im
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), packsWithoutSpaces()],
+  // A test run alone takes the artwork as one table: the runner sets VITEST before it reads this file.
+  plugins: [react(), packsWithoutSpaces(), ...(process.env.VITEST ? [artworkAsOneTable()] : [])],
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   worker: { plugins: () => [workerWithoutArtwork(), packsWithoutSpaces()] },
   // Lets several dev servers run side by side without sharing a dependency cache (see scripts/lib/harness.mjs).

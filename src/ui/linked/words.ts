@@ -1,8 +1,10 @@
 import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
-import { oneLine } from '../../model/line'
+import { shortLabel } from '../../model/labelCut'
+import { oneLine, withoutLoneHalves } from '../../model/line'
 import { dayWithYear, whenSaid } from '../../model/whenSaid'
 import { NAME } from '../../name.mjs'
 import type { LinkedFinding, LinkedRefusal, LinkedWhy } from '../../remote/linked'
+import type { HostEnd } from './hostEnd'
 import type { MetCopy, WhichCopy } from './opened'
 
 /**
@@ -37,6 +39,7 @@ export const QUESTION = {
   linkStays: `“${NOT_NOW}” downloads nothing and keeps the new link. Undo brings the old link back.`,
   hostNamedByHost: 'The host of the linked address names this one instead, at this host:',
   address: 'The whole address:',
+  addressBelow: 'The whole address is below what is in view. Scroll down to read it.',
   lookAlike: "This host's name has letters that can look like others. It is shown as the computer reads it.",
   does: `${NAME.possessive} server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.`,
   later: `After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “${COPY_COMMANDS.itself}” in the list of commands or in the shape's menu.`,
@@ -51,16 +54,33 @@ export const QUESTION = {
   keptUnopened: 'The copy is kept in this workspace. Go inside the shape again to open it.',
 } as const
 
+/** Why a button of the question did not take a press: the question says it beside its buttons. */
+export const WAITS = {
+  pointer: 'This button came up where the pointer already was, so the press was not taken. Move the pointer, or press another part of the button.',
+  brought: 'The end of the other host’s name was out of view, so the press was not taken. It is in view now: read it, then press again.',
+  'no-room': 'The end of the other host’s name does not fit in view, so the button takes no press. Make the window taller or zoom out, then press again.',
+  covered: 'A message lies over the end of the other host’s name, so the button takes no press. Close the message, then press again.',
+} as const satisfies Record<'pointer' | Exclude<HostEnd, 'shown'>, string>
+
 /**
  * What the app says where a press linked a shape to the address a host named and no question follows to say so.
- * The app's own words stand first and the host last: a line that is cut short loses the host, never those words.
+ * It names the shape. The app's own words stand first and the host last: a line that is cut short loses the
+ * host, never those words.
  */
-export function linkChangedSays(host: string): string {
-  return `The shape’s link was changed, and Undo brings the old link back. It now links to ${host}.`
+export function linkChangedSays(shape: string, host: string): string {
+  return `The link of ${shapeSaid(shape)} was changed, and Undo brings the old link back. It now links to ${host}.`
 }
 
-/** The same where a kept copy of that address opens in a tab of its own: it stands before the copy's line, which names the host. */
-export const LINK_CHANGED_TO_COPY = 'The shape’s link was changed to this address, and Undo in its tab brings the old link back.'
+/** What the app says where its own server has not answered the look for a kept copy in the time the look has. */
+export const SERVER_SILENT = `${NAME.possessive} server on this computer has not answered, so nothing was opened and nothing was downloaded.`
+
+/**
+ * The same where a kept copy of that address opens in a tab of its own: it stands before the copy's line, which
+ * names the host. The copy is on the stage by then, so it names the drawing that the shape is in: Undo is there.
+ */
+export function linkChangedToCopySays(shape: string, drawing: string): string {
+  return `The link of ${shapeSaid(shape)} in ${quoted(shortLabel(drawing))} was changed to this address, and Undo there brings the old link back.`
+}
 
 /** Whether a host is shown with letters written out (`xn--…`): its name has letters that are not plain ASCII. */
 export function hasLookAlikeLetters(host: string): boolean {
@@ -104,6 +124,12 @@ const UNSEEN = /[\p{Cc}\p{Cf}]/gu
  */
 function quoted(name: string): string {
   return `“${oneLine(name).replace(UNSEEN, '').replace(QUOTATION_MARKS, "'").replace(/\p{Z}+/gu, ' ').trim()}”`
+}
+
+/** A shape as a sentence of the app names it: by its name, as much of it as a sentence says back, or as "the shape" where it has none. */
+function shapeSaid(name: string): string {
+  const said = quoted(withoutLoneHalves(shortLabel(name)))
+  return said === '“”' ? 'the shape' : said
 }
 
 /**

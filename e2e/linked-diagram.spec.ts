@@ -751,7 +751,7 @@ test('a shape whose address sends on is linked to the address the host names by 
     ])
     // No question follows to say that the link changed: the app's one line says it before it speaks of the copy.
     await expect(
-      page.getByText(`The shape’s link was changed to this address, and Undo in its tab brings the old link back. Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first(),
+      page.getByText(`The link of “Elsewhere” in “${home.name}” was changed to this address, and Undo there brings the old link back. Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first(),
     ).toBeVisible()
     expect(await page.evaluate(() => window.localStorage.getItem('superglass.linked.yes.v1'))).toBeNull()
 
@@ -873,6 +873,81 @@ for (const { width, height, larger } of [
     }
   })
 }
+
+test('three presses of a pointer at one place download once: the button that comes up under the pointer links nothing and says why; the pointer that moved links the shape, and a key on a button is taken', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+  const first = 'https://first.example/team/payments.superglass.json'
+  const RESTS = 'This button came up where the pointer already was, so the press was not taken. Move the pointer, or press another part of the button.'
+  try {
+    // The case answers the route itself: no copy is kept of anything, and the first host sends on to another.
+    const sent: Array<{ address: string; do: string }> = []
+    await page.route('**/api/linked', async (route) => {
+      const asked = route.request().postDataJSON() as { address: string; do: string }
+      sent.push(asked)
+      const next = asked.do === 'fetch' && asked.address === first ? { status: 502, body: { error: '…', code: 'sends-on', to: ELSEWHERE } } : { status: 404, body: { error: '…', code: 'no-copy' } }
+      await route.fulfill({ status: next.status, contentType: 'application/json', body: JSON.stringify(next.body) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    const id = await linkTheShape(page, first)
+    const steps = (): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
+    const before = await steps()
+    const pressWhereItRests = async (): Promise<void> => {
+      await page.mouse.down()
+      await page.mouse.up()
+    }
+    const inside = (box: { x: number; y: number; width: number; height: number }, x: number, y: number): boolean =>
+      x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
+
+    await askByKey(page, id)
+    await question(page).locator('[data-takes-presses="true"]').waitFor()
+    // The pointer comes to "Download", presses, and rests there.
+    const download = (await question(page).locator('[data-linked-yes]').boundingBox())!
+    const x = Math.round(download.x + download.width / 2)
+    const y = Math.round(download.y + download.height / 2)
+    await page.mouse.move(x - 200, y - 150)
+    await page.mouse.move(x, y, { steps: 4 })
+    await pressWhereItRests()
+    const link = question(page).getByRole('button', { name: 'Link this shape to that address' })
+    await expect(link).not.toHaveAttribute('aria-disabled', 'true')
+    expect(inside((await link.boundingBox())!, x, y)).toBe(true)
+    // Two more presses where it rests, each after the button has stood its first moment.
+    await pressWhereItRests()
+    await page.waitForTimeout(900)
+    await pressWhereItRests()
+    await page.waitForTimeout(900)
+    expect(sent).toEqual([
+      { address: first, do: 'open' },
+      { address: first, do: 'fetch' },
+    ])
+    expect([await linkOf(page, id), await steps()]).toEqual([first, before])
+    await expect(question(page).locator('[data-linked-waits]')).toHaveText(RESTS)
+
+    // The sentence took room over the buttons. The pointer moves to where the button stands now, and its press links the shape.
+    const now = (await link.boundingBox())!
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2, { steps: 2 })
+    await pressWhereItRests()
+    await expect(followed(page)).toBeVisible()
+    expect([await linkOf(page, id), await steps()]).toEqual([ELSEWHERE, before + 1])
+    await followed(page).locator('[data-takes-presses="true"]').waitFor()
+    await expect(followed(page).locator('[data-linked-waits]')).toHaveCount(0)
+    expect(sent).toEqual([
+      { address: first, do: 'open' },
+      { address: first, do: 'fetch' },
+      { address: ELSEWHERE, do: 'open' },
+    ])
+
+    // A key on a button has no pointer behind it: it is taken wherever the pointer rests.
+    await followed(page).locator('[data-linked-yes]').focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => sent.at(-1)).toEqual({ address: ELSEWHERE, do: 'fetch' })
+    expect(errors).toEqual([])
+  } finally {
+    await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+  }
+})
 
 test('a copy that lies in the workspace’s folder opens at once through the server’s own route: no question, no download, and the app says that it is not checked against the address', async ({ page, request }) => {
   test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the copy of this case is laid into its workspace.')

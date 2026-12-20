@@ -17,9 +17,10 @@ import { freshPage, keyOf, open, tabNames } from '../docTabs/testkit'
 import { mount, prepare, unmountAll } from '../factory/build/panel/testkit'
 import { askAbout, useLinkedQuestion } from './ask'
 import { DAY_MS } from './checkDue'
+import { LOOK_BOUND_MS } from './kept'
 import { LinkedQuestion, TAKES_NO_PRESS_MS } from './LinkedQuestion'
 import { setYes } from './standingYes'
-import { ANSWER_IS_NO_DIAGRAM, COPY_COMMANDS, QUESTION } from './words'
+import { ANSWER_IS_NO_DIAGRAM, COPY_COMMANDS, QUESTION, SERVER_SILENT, WAITS } from './words'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
@@ -57,11 +58,23 @@ const yes = (): HTMLButtonElement | null => document.querySelector<HTMLButtonEle
 const no = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('[data-linked-no]')!
 const isOpen = (): boolean => useLinkedQuestion.getState().asked !== null && dialog() !== null
 
-/** A press of the pointer, as a browser tells of one: a click with a press behind it. */
-function press(el: Element): void {
+/** The pointer is heard at a place of the window. Every element of this page lies at 0, 0. */
+function pointerAt(clientX: number, clientY: number): void {
+  window.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY }))
+}
+
+/** A press of the pointer where it rests, as a browser tells of one: a click with a press behind it. */
+function pressAgain(el: Element): void {
   act(() => {
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
   })
+}
+
+/** A press of a pointer that came to the element from somewhere else. */
+function press(el: Element): void {
+  pointerAt(400, 300)
+  pointerAt(0, 0)
+  pressAgain(el)
 }
 
 /** Enter on the button that has the focus, as a browser tells of it: a click with no press behind it. */
@@ -324,6 +337,34 @@ describe('the question before a linked diagram is downloaded', () => {
     press(yes()!)
     expect(sent).toHaveLength(1)
     expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('Downloading…')
+  })
+
+  it('takes no press on "Download" of a pointer that has not moved since the question came up under it, and says why over its buttons; the pointer that moved is taken, and the sentence goes', () => {
+    pointerAt(0, 0)
+    ask()
+    wait()
+    pressAgain(yes()!)
+    pressAgain(yes()!)
+    expect(sent).toHaveLength(0)
+    expect(part('waits')!.textContent).toBe(WAITS.pointer)
+    expect(part('waits')!.parentElement!.className).toBe('k-dialog__foot')
+    // Less than a hand at rest moves it.
+    pointerAt(3, 3)
+    pressAgain(yes()!)
+    expect(sent).toHaveLength(0)
+    pointerAt(6, 0)
+    pressAgain(yes()!)
+    expect(sent).toHaveLength(1)
+    expect(part('waits')).toBeNull()
+  })
+
+  it('takes a key on "Download" while the pointer rests where the question came up', () => {
+    pointerAt(0, 0)
+    ask()
+    wait()
+    enterOn(yes()!)
+    expect(sent).toHaveLength(1)
+    expect(part('waits')).toBeNull()
   })
 
   it('ends the request at "Stop" and opens nothing', async () => {
@@ -642,7 +683,7 @@ describe('the question about a shape whose host names another address', () => {
   const NAMED = { address: 'https://raw.example/team/payments.superglass.json', host: 'raw.example' }
   const THIRD = { address: 'https://files.example/payments.superglass.json', host: 'files.example' }
   const LINKS = 'Link this shape to that address'
-  const CHANGED = 'The shape’s link was changed, and Undo brings the old link back. It now links to raw.example.'
+  const CHANGED = 'The link of “Shape sheet” was changed, and Undo brings the old link back. It now links to raw.example.'
   const ASKS = 'Ask about that address instead'
   const sendsOnTo = (to: string) => (): Response => answered(502, { code: 'sends-on', to })
   const noCopy = (): Response => answered(404, { error: '…', code: 'no-copy' })
@@ -663,7 +704,7 @@ describe('the question about a shape whose host names another address', () => {
   function draw(id: string, linkedDiagram: string): void {
     act(() =>
       useDoc.getState().apply((draft) => {
-        draft.nodes[id] = { ...createNode({ layerId: draft.layers[0].id, id, concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram }
+        draft.nodes[id] = { ...createNode({ layerId: draft.layers[0].id, id, concept: LINKED_DIAGRAM_CONCEPT }), label: `Shape ${id}`, linkedDiagram }
       }),
     )
   }
@@ -730,6 +771,47 @@ describe('the question about a shape whose host names another address', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('takes no press of a pointer that rests where it pressed "Download": three presses at one place download once, link nothing and never ask about the named address; the question says why', async () => {
+    await sentOn()
+    const before = steps()
+    answer = noCopy
+    wait(760)
+    pressAgain(part('instead')!)
+    await settle()
+    wait(760)
+    pressAgain(part('instead')!)
+    await settle()
+    expect([linkOf('sheet'), steps()]).toEqual([ASKED.address, before])
+    expect(said()).toEqual([`fetch ${ASKED.address}`])
+    expect(part('waits')!.textContent).toBe(WAITS.pointer)
+  })
+
+  it('links at the press of a pointer that moved, and the question that follows takes no press of that pointer while it rests there: nothing is downloaded from the named address', async () => {
+    await sentOn()
+    await pressUnderNamed(noCopy)
+    expect(useLinkedQuestion.getState().asked).toEqual(NAMED)
+    expect(part('waits')).toBeNull()
+    wait(760)
+    pressAgain(yes()!)
+    wait(760)
+    pressAgain(yes()!)
+    expect(said()).toEqual([`fetch ${ASKED.address}`, `open ${NAMED.address}`])
+    expect(part('waits')!.textContent).toBe(WAITS.pointer)
+    press(yes()!)
+    expect(said()).toEqual([`fetch ${ASKED.address}`, `open ${NAMED.address}`, `fetch ${NAMED.address}`])
+  })
+
+  it('takes a key on the button under the named address while the pointer rests there', async () => {
+    await sentOn()
+    answer = noCopy
+    wait()
+    pressAgain(part('instead')!)
+    expect(part('waits')!.textContent).toBe(WAITS.pointer)
+    enterOn(part('instead')!)
+    await settle()
+    expect(linkOf('sheet')).toBe(NAMED.address)
+  })
+
   it('opens the copy that is kept of that address at once, in a tab of its own, with one request to the app’s own server: no download, no check where this browser keeps no yes for the address, and no yes is given; the tab that it leaves keeps the link and its step of Undo', async () => {
     const cameFrom = useDoc.getState().doc.name
     await sentOn()
@@ -743,8 +825,9 @@ describe('the question about a shape whose host names another address', () => {
     expect([left.doc.nodes.sheet.linkedDiagram, left.past.length]).toEqual([NAMED.address, before + 1])
     // No question follows to say that the link changed, so the app's one line says it before it speaks of the copy.
     expect(toasts.messages()).toEqual([
-      'The shape’s link was changed to this address, and Undo in its tab brings the old link back. Kept in this workspace, not checked against the address, from raw.example: “Payments”.',
+      `The link of “Shape sheet” in “${cameFrom}” was changed to this address, and Undo there brings the old link back. Kept in this workspace, not checked against the address, from raw.example: “Payments”.`,
     ])
+    expect(useUI.getState().toasts.at(-1)!.tone).toBe('success')
     expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
   })
 
@@ -856,6 +939,66 @@ describe('the question about a shape whose host names another address', () => {
     await settle()
     expect([tabNames(), isOpen(), linkOf('sheet')]).toEqual([before, false, NAMED.address])
     expect(toasts.messages()).toEqual([CHANGED])
+    expect(useUI.getState().toasts.at(-1)!.tone).toBe('info')
+  })
+
+  it.each<[string, number, string]>([
+    ['four lines of the app already wait to be closed: the line waits too, so that it is shown', 4, 'error'],
+    ['three do: the line goes by itself', 3, 'info'],
+  ])('says that the link changed where %s', async (_where, lines, tone) => {
+    const standing = Array.from({ length: lines }, () => {
+      const line = document.body.appendChild(document.createElement('button'))
+      line.className = 'chrome-toast'
+      line.dataset.sticky = ''
+      return line
+    })
+    // One more that is on its way out counts for nothing.
+    const leaving = document.body.appendChild(document.createElement('button'))
+    leaving.className = 'chrome-toast'
+    leaving.dataset.sticky = ''
+    leaving.dataset.leaving = ''
+    try {
+      await sentOn()
+      wait()
+      vi.mocked(fetch).mockImplementationOnce((url, init) => {
+        sent.push({ url: String(url), init: init ?? {} })
+        return new Promise<Response>((resolve) => waiting.push(resolve))
+      })
+      press(part('instead')!)
+      await settle()
+      escape()
+      await act(async () => waiting[0](noCopy()))
+      await settle()
+      expect(toasts.messages()).toEqual([CHANGED])
+      expect(useUI.getState().toasts.at(-1)!.tone).toBe(tone)
+    } finally {
+      for (const line of [...standing, leaving]) line.remove()
+    }
+  })
+
+  it('ends the look for the kept copy after ten seconds of a server that stays silent: until then the question stands with its button dim, then it goes and the app says that the link changed and that the server has not answered; what the server answers after that opens nothing', async () => {
+    const cameFrom = useDoc.getState().doc.name
+    await sentOn()
+    wait()
+    const before = steps()
+    // A request waits while nothing is set.
+    answer = undefined
+    press(part('instead')!)
+    await settle()
+    wait(LOOK_BOUND_MS - 1)
+    await settle()
+    expect([isOpen(), part('instead')!.getAttribute('aria-disabled')]).toEqual([true, 'true'])
+    expect(toasts.messages()).toEqual([])
+    wait(1)
+    await settle()
+    expect(LOOK_BOUND_MS).toBe(10_000)
+    expect(isOpen()).toBe(false)
+    expect(toasts.messages()).toEqual([`${CHANGED} ${SERVER_SILENT}`])
+    expect(useUI.getState().toasts.at(-1)!.tone).toBe('error')
+    expect([linkOf('sheet'), steps()]).toEqual([NAMED.address, before + 1])
+    await act(async () => waiting.at(-1)!(keptOfNamed(true)()))
+    await settle()
+    expect([useDoc.getState().doc.name, toasts.messages().length]).toEqual([cameFrom, 1])
   })
 
   it('stands as the button of today where no shape stands behind the question, and writes nothing', async () => {
@@ -935,13 +1078,14 @@ describe('the question about a shape whose host names another address', () => {
      * The dialog's body scrolls, and shows what lies from 100 to 300. The named host's line ends at `end` while
      * the body has not scrolled; a sentence under the host, where one is said, ends 40 lower.
      */
-    function layOut(end: number): void {
-      const from = (top: number, bottom: number): DOMRect => ({ top, bottom, height: bottom - top }) as DOMRect
+    function layOut(end: number, foot = 300, addressEnds?: number): void {
+      const from = (top: number, bottom: number): DOMRect => ({ left: 400, right: 800, top, bottom, height: bottom - top }) as DOMRect
       vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => ({ overflowY: el === view() ? 'auto' : 'visible', fontSize: '13px' }) as CSSStyleDeclaration)
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-        if (this === view()) return from(100, 300)
+        if (this === view()) return from(100, foot)
         const scrolled = view().scrollTop
         if (this.matches('[data-linked-to-host]')) return from(end - 130 - scrolled, end - scrolled)
+        if (addressEnds !== undefined && this.matches('[data-linked-to]')) return from(addressEnds - 40 - scrolled, addressEnds - scrolled)
         return from(end - 130 - scrolled, end + (part('to-look-alike') ? 40 : 0) - scrolled)
       })
     }
@@ -983,6 +1127,32 @@ describe('the question about a shape whose host names another address', () => {
       expect(view().scrollTop).toBe(120)
     })
 
+    it('says under the host that the whole address is below what is in view, where it lies under the foot of the body once the end of the host stands in view', async () => {
+      // The body scrolls by 80 to the end of the host; the whole address then ends at 380, under the body's foot at 300.
+      layOut(380, 300, 460)
+      await sentOn(`https://${LONG_HOST}/x.superglass.json`)
+      expect(part('to-below')!.textContent).toBe('The whole address is below what is in view. Scroll down to read it.')
+      expect(part('to-below')!.parentElement).toBe(part('to-host')!.parentElement)
+      expect(part('to-below')!.compareDocumentPosition(part('to')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('says nothing of where the whole address is while it is in view', async () => {
+      layOut(250, 300, 290)
+      await sentOn()
+      expect(part('to-below')).toBeNull()
+    })
+
+    it('brings the end of the host into view again as the question says why a press was not taken: the sentence takes room from the body', async () => {
+      layOut(380)
+      await sentOn(`https://${LONG_HOST}/x.superglass.json`)
+      wait()
+      // The room that the sentence takes moves the end of the host out of view.
+      view().scrollTop = 0
+      pressAgain(part('instead')!)
+      expect(part('waits')!.textContent).toBe(WAITS.pointer)
+      expect(view().scrollTop).toBe(80)
+    })
+
     it('leaves the body where it is while the end of the host is in view', async () => {
       layOut(290)
       await sentOn()
@@ -1002,11 +1172,81 @@ describe('the question about a shape whose host names another address', () => {
       press(part('instead')!)
       expect([linkOf('sheet'), steps(), sent.length]).toEqual([ASKED.address, before, 1])
       expect(view().scrollTop).toBe(back)
+      expect(part('waits')!.textContent).toBe(WAITS.brought)
       expect(part('instead')!.getAttribute('aria-disabled')).toBe('true')
       press(part('instead')!)
       expect([linkOf('sheet'), sent.length]).toEqual([ASKED.address, 1])
       await pressUnderNamed(noCopy)
       expect([linkOf('sheet'), steps()]).toEqual([`https://${LONG_HOST}/x.superglass.json`, before + 1])
+    })
+
+    it('says from the moment the answer comes that the button takes no press, where the body is too low for the end of the host and the sentence under it; a press writes nothing and says it again', async () => {
+      // The last row of the name and the sentence under it are 66 high; the body shows 50.
+      layOut(380, 150)
+      await sentOn('https://xn--rw-jia.example/a.json')
+      expect(part('waits')!.textContent).toBe(WAITS['no-room'])
+      const before = steps()
+      wait()
+      press(part('instead')!)
+      expect([linkOf('sheet'), steps(), sent.length]).toEqual([ASKED.address, before, 1])
+      expect(part('waits')!.textContent).toBe(WAITS['no-room'])
+    })
+
+    it('takes no press while something of the page lies over the end of the host, and says so; with nothing over it the press links the shape', async () => {
+      layOut(290)
+      await sentOn()
+      const before = steps()
+      const over = document.createElement('div')
+      Object.assign(document, { elementFromPoint: () => over })
+      try {
+        wait()
+        press(part('instead')!)
+        expect([linkOf('sheet'), steps(), sent.length]).toEqual([ASKED.address, before, 1])
+        expect(part('waits')!.textContent).toBe(WAITS.covered)
+        Object.assign(document, { elementFromPoint: () => part('to-host') })
+        await pressUnderNamed(noCopy)
+        expect([linkOf('sheet'), steps()]).toEqual([NAMED.address, before + 1])
+      } finally {
+        Reflect.deleteProperty(document, 'elementFromPoint')
+      }
+    })
+
+    it('takes no press while a line of the app lies over the end of the host, though a pointer goes through such a line, and says so; once the line is gone the press links the shape', async () => {
+      layOut(290)
+      await sentOn()
+      const before = steps()
+      // Every element of this page but the host lies where the end of the host lies.
+      const line = document.body.appendChild(document.createElement('button'))
+      line.className = 'chrome-toast'
+      wait()
+      press(part('instead')!)
+      expect([linkOf('sheet'), steps(), sent.length]).toEqual([ASKED.address, before, 1])
+      expect(part('waits')!.textContent).toBe(WAITS.covered)
+      line.remove()
+      await pressUnderNamed(noCopy)
+      expect([linkOf('sheet'), steps()]).toEqual([NAMED.address, before + 1])
+    })
+
+    it('takes no press while a pinch shows a part of the window that the end of the host is not in: the page is asked to move there, and the question says why', async () => {
+      layOut(290)
+      await sentOn()
+      const before = steps()
+      const moved = vi.fn()
+      Object.assign(Element.prototype, { scrollIntoView: moved })
+      // The end of the host lies from 264 to 290; the pinch shows the window's first 200 px.
+      vi.stubGlobal('visualViewport', { offsetLeft: 0, offsetTop: 0, width: 1280, height: 200 })
+      try {
+        wait()
+        press(part('instead')!)
+        expect([linkOf('sheet'), steps(), sent.length]).toEqual([ASKED.address, before, 1])
+        expect(moved).toHaveBeenCalled()
+        expect(part('waits')!.textContent).toBe(WAITS['no-room'])
+        vi.stubGlobal('visualViewport', { offsetLeft: 0, offsetTop: 100, width: 1280, height: 200 })
+        await pressUnderNamed(noCopy)
+        expect([linkOf('sheet'), steps()]).toEqual([NAMED.address, before + 1])
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+      }
     })
   })
 })

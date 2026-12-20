@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The question about a linked diagram on the web takes a press of the pointer on "Download" and on "Link
+  this shape to that address" only after the pointer has moved since the button appeared, and says so
+  above its buttons. A key on the button needs no move of the pointer. Where the host names another
+  address, the question says when the whole address is below what you see, and why its button waits: the
+  end of the host's name is out of view, does not fit, or a message lies over it. The line that says a
+  link changed names the shape. If Superglass's server does not answer within ten seconds, the question
+  closes and the line says so.
 - `superglass pack install` and "Install packs from GitHub" now write each picture of a pack as Superglass
   writes pictures out: its shapes and their colours. A picture that is not in the artwork format is written
   as it is when it is a drawing and nothing more. Any other picture is left out, and the card names it and

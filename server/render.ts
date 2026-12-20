@@ -1,11 +1,11 @@
 import type { Browser } from 'playwright-core'
 import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTriedAsking, workAsked, workedOutInSlices, workToFollow } from '../src/api'
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
-import { withBlock } from '../src/api/factoryText'
+import { withUnreached } from '../src/api/factoryText'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
-import { cutBeforeAnyArrived, cutShort, notChecked, notCompared, notTried, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
+import { cutBeforeAnyArrived, cutShort, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
 import type { Place } from '../src/api/inTurn'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
@@ -781,6 +781,17 @@ function* besideAsking(graph: FactoryGraph, scenario: Scenario, part: 'lead' | '
 }
 
 /**
+ * What a text of `run` made with a what-if sets beside it: the run with no what-if read down to `down`, or why
+ * the two are not compared. A run that ended too big is no figure to set beside another, and beside such a run
+ * nothing is worked out: the text says so instead.
+ */
+function* besideNoWhatIf(run: FactoryRun, graph: FactoryGraph, { scenario, part, whatIf }: Pick<TextAsked, 'scenario' | 'part' | 'whatIf'>, down: AskedOfRecord): Generator<RunWanted, { was: ReadDown | null; apart: string | null }, RunWorked> {
+  const beside = whatIf && !cutShort(run) ? yield* besideAsking(graph, scenario, part, down) : null
+  const apart = whatIf ? whyApart(run, beside) : null
+  return { was: apart === null ? beside : null, apart }
+}
+
+/**
  * The piece of work a stage follows once it is asked to follow one (12.3, `work`), found in the run by the rule
  * a tab finds it by (`workToFollow`); undefined when nothing is followed then: the run has no such piece of
  * work, or the stage is Story's. A told story is its own follow: Story puts back any piece of work of a
@@ -899,14 +910,9 @@ function* textOf(run: FactoryRun, graph: FactoryGraph, { doc, what, scenario, op
     // (the one rule, with the verdict of the run alone), so that the results, the trace, a run's text and the
     // bottleneck's document list the same findings. Never of one piece of work: no bottleneck is read from it (T4.3).
     const constraint = hasLoad(scenario) && run.part === 'load' && run.totals.started > 0 ? constraintOf(run, graph, reader, verdict(run, graph, reader)) : null
-    // A run that ended too big is no figure to set beside another, and beside such a run nothing is worked out: the text says so instead.
-    const beside = whatIf && !cutShort(run) ? yield* besideAsking(graph, scenario, part, NOTHING_ASKED) : null
-    const apart = whatIf ? whyApart(run, beside) : null
-    const results = resultsText(run, graph, reader, { was: apart === null ? beside : null, whatIf, doc, ...(constraint ? { constraint } : {}) })
-    // What was not compared and what was not checked is said, each once, not left out in silence.
-    const unchecked = whyUnchecked(run)
-    const unreached = [...(apart === null ? [] : [notCompared(apart)]), ...(unchecked === null ? [] : [notChecked(unchecked)])]
-    return unreached.length > 0 ? withBlock(results, unreached.join('\n')) : results
+    const { was, apart } = yield* besideNoWhatIf(run, graph, { scenario, part, whatIf }, NOTHING_ASKED)
+    const results = resultsText(run, graph, reader, { was, whatIf, doc, ...(constraint ? { constraint } : {}) })
+    return withUnreached(results, { compared: apart, checked: whyUnchecked(run) })
   }
   if (what === 'bottleneck') {
     // The one writer of the export (T8.2), for a person: the verdict as the results say it, beside the run with no what-if.
@@ -916,17 +922,13 @@ function* textOf(run: FactoryRun, graph: FactoryGraph, { doc, what, scenario, op
     // down to that count and its bottleneck, and its record is let go before what was tried is worked out.
     const longest = run.totals.bottleneck
     const load = run.part === 'load'
-    const asked = whatIf && !cutShort(run) ? yield* besideAsking(graph, scenario, part, { constraint: load, lineAt: load && run.whatIf ? longest : null }) : null
-    const apart = whatIf ? whyApart(run, asked) : null
-    const was = apart === null ? asked : null
+    const { was, apart } = yield* besideNoWhatIf(run, graph, { scenario, part, whatIf }, { constraint: load, lineAt: load && run.whatIf ? longest : null })
     const lines = was && was.inLine !== null && longest !== null ? { now: inLineAt(run, graph, reader, longest, run.ended), was: was.inLine } : null
     const { rows: trials, why } = yield* whatWasTriedAsking(doc, scenario, run, { whatIf, was })
     const words = bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc, scenario, trials, ...(lines ? { lines } : {}) })
     // A run of which its writer says nothing has no file: an empty one would say so to nobody.
     if (words.trim() === '') throw new ExportError(`There is nothing to say about the bottleneck of ${show(scenario.name)} in this run, so there is no file to make.`)
-    // What ended too big or was not reached is said, not left out in silence.
-    const unreached = [...(apart === null ? [] : [notCompared(apart)]), ...(why === null ? [] : [notTried(why)])]
-    return unreached.length > 0 ? withBlock(words, unreached.join('\n')) : words
+    return withUnreached(words, { compared: apart, tried: why })
   }
   const work = workOf(options.work)
   // The bottleneck of a load's record is handed in, as the app's own trace has it (the
