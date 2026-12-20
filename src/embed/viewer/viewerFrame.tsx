@@ -1,22 +1,29 @@
 import { createRoot } from 'react-dom/client'
 import { setConsoleFunction } from 'three'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { parseDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
+import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
-import { PORT_WORD } from '../loader/loaderStates.ts'
+import { GRAPHICS_LOST, STAGE_MOUNTED } from '../loader/loaderStates.ts'
 import type { FrameWord } from '../loader/loaderStates.ts'
+import { takeTheBlock } from './frameHandover.ts'
 import { holdStill } from './holdStill'
 import { StageBoundary } from './stageBoundary'
 import { overTheBound } from './stillBound'
+import { routesPastTheBound } from './stillRoutes'
 import { StillStage } from './StillStage'
+import type { StillStageTells } from './StillStage'
 
 /**
- * Where the frame of an embedded diagram begins: the one script of the frame's page. It takes its port from
- * the page that holds it, and over the port the text of the block, as a text. The text is read as a block,
- * the diagram passes the validator, and only then is it put on the still stage, once, read only. The frame
- * says over its port that it is here, then that its first picture is drawn or why there is none. A stage
- * that throws while it draws is said the same way, with one sentence in its place.
+ * Where the frame of an embedded diagram begins: the one script of the frame's page. The page that holds the
+ * frame hands it the text of its block (./frameHandover.ts). The text is read as a block, the diagram passes
+ * the validator and the bound of the still stage (./stillBound.ts), and only then is it put on the still
+ * stage, once, read only. The frame says over its port
+ * that it is here, that its stage is mounted, then that its first picture is drawn or why there is none. A
+ * stage that throws while it draws is said the same way, with one sentence in its place. Where the browser
+ * takes the graphics of the stage away the frame says that too, and the page that holds it lays the block anew.
  */
 
 // The line about THREE.Clock is about the code of react-three-fiber, as the start of the app says (main.tsx).
@@ -46,50 +53,35 @@ function atFirstPicture(drawn: () => void): void {
 }
 
 /**
- * Why a text is not shown, in the reader's word, or nothing where its diagram was put on the stage. Nothing
- * that a text holds makes it throw; where the stage throws later, `failed` is called.
+ * Why a text is not shown, in the reader's word, or nothing where its diagram was put on the stage. The answer
+ * comes when the routes of the diagram are worked out, which hands the thread back to the page on the way
+ * (./stillRoutes.ts). Nothing that a text holds makes it throw; where the stage throws later, `failed` is called. The stage itself tells
+ * when it is mounted and when the browser takes its graphics away.
  */
-function shows(text: string, failed: () => void): FrameWord | undefined {
+async function shows(text: string, { failed, ...tells }: StillStageTells & { failed: () => void }): Promise<FrameWord | undefined> {
   try {
     const read = readBlock(text)
     if ('refused' in read) return read.refused
     const { doc } = parseDocument(read.diagram)
-    // The six words of a block are a fixed list: a diagram of too many shapes is said with the word of a block that is too long.
-    if (overTheBound(doc)) return 'too long'
+    // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
+    if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
     holdStill(doc)
+    // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
+    if (await routesPastTheBound(useDoc.getState().doc)) return 'too long'
   } catch {
     return 'no diagram'
   }
   createRoot(boxOfTheFrame()).render(
     <StageBoundary failed={failed}>
-      <StillStage />
+      <StillStage {...tells} />
     </StageBoundary>,
   )
   return undefined
 }
 
-/**
- * The token of this frame, where its loader laid one into the page beside the script. The frame says it as
- * its first word, and such a loader hands the diagram over only then. Where no token is laid the loader sends
- * the diagram at once: the first text over the port is the diagram either way.
- */
-const tokenOfTheFrame = (): string | null => document.querySelector('meta[name="frame-token"]')?.getAttribute('content') ?? null
-
-let port: MessagePort | undefined
-
-addEventListener('message', (event) => {
-  if (port || event.source !== parent || event.data !== PORT_WORD || !event.ports[0]) return
-  port = event.ports[0]
-  const say = (word: FrameWord): void => port?.postMessage(word)
-  let handed = false
-  port.onmessage = ({ data }) => {
-    if (handed || typeof data !== 'string') return
-    handed = true
-    const refusal = shows(data, () => say('no diagram'))
+takeTheBlock(window, (text, say) => {
+  void shows(text, { failed: () => say('no diagram'), mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((refusal) => {
     if (refusal) say(refusal)
     else atFirstPicture(() => say('first picture'))
-  }
-  const token = tokenOfTheFrame()
-  if (token !== null) port.postMessage(`token:${token}`)
-  say('here')
+  })
 })

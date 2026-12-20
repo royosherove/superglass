@@ -24,8 +24,8 @@ const LOOK = '/src/embed/viewer/look/still.html?sample=layered-system'
 
 interface Still {
   useDoc: { getState: () => { doc: object; revision: number; past: unknown[]; future: unknown[]; dirty: boolean } }
-  useUI: { getState: () => { viewMode: string; setPresenting: (on: boolean) => void } }
-  bridge: { camera: { getPose: () => Pose } | null; store: { getState: () => { scene: SceneObject; camera: object; gl: { domElement: HTMLCanvasElement } } } | null }
+  useUI: { getState: () => { viewMode: string; setPresenting: (on: boolean) => void; selection: { nodeIds: string[]; edgeIds: string[] } } }
+  bridge: { camera: { getPose: () => Pose } | null; store: { getState: () => { scene: SceneObject; camera: object; gl: { domElement: HTMLCanvasElement }; internal: { hovered: Map<string, { eventObject: SceneObject }> } } } | null }
   holdReadOnly: (held: boolean) => void
 }
 
@@ -260,6 +260,47 @@ test('a left drag on a shape or beside it moves the flat view and turns the 3D o
   expect(apart(turned.side, spatial.side), 'the 3D view turned').toBeGreaterThan(0.05)
   expect(apart(turned.target, spatial.target), 'about the place it looks at').toBeLessThan(1)
 })
+
+/** What the stage holds as selected. */
+const selected = (page: Page) =>
+  page.evaluate(() => {
+    const { nodeIds, edgeIds } = (window as unknown as StillWindow).__still.useUI.getState().selection
+    return { shapes: nodeIds.length, connectors: edgeIds.length }
+  })
+
+/** A place where the pointer stands on a shape or a connector: a thing of the scene that takes a press and a double press hears the pointer there. */
+async function onAThing(page: Page): Promise<{ x: number; y: number }> {
+  for (const at of [640, 560, 720, 480, 800, 400, 880, 320, 960].flatMap((x) => [360, 280, 440, 200, 520].map((y) => ({ x, y })))) {
+    await page.mouse.move(at.x, at.y)
+    const hears = await page.evaluate(() =>
+      [...((window as unknown as StillWindow).__still.bridge.store?.getState().internal.hovered.values() ?? [])].some(({ eventObject }) => {
+        const handlers = eventObject.__r3f?.handlers
+        return !!handlers?.onPointerDown && !!handlers.onDoubleClick
+      }),
+    )
+    if (hears) return at
+  }
+  throw new Error('No thing of the drawing stands under any of the places.')
+}
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`in the ${mode === '2d' ? 'flat' : '3D'} view a press on a thing of the drawing selects nothing, and a drag that begins on it ${mode === '2d' ? 'moves' : 'turns'} the view`, async ({ page }) => {
+    await open(page, mode)
+    const at = await onAThing(page)
+    await page.mouse.down()
+    expect(await selected(page), 'while the button is down').toEqual({ shapes: 0, connectors: 0 })
+    await page.mouse.up()
+    await page.mouse.dblclick(at.x, at.y)
+    expect(await selected(page), 'after a press and a double press').toEqual({ shapes: 0, connectors: 0 })
+    const before = await view(page)
+    await drag(page, at)
+    const after = await view(page)
+    if (mode === '2d') expect(apart(after.target, before.target), 'the flat view moved').toBeGreaterThan(10)
+    else expect(apart(after.side, before.side), 'the 3D view turned').toBeGreaterThan(0.05)
+    expect(await selected(page), 'after the drag').toEqual({ shapes: 0, connectors: 0 })
+    expect(await held(page)).toEqual({ revision: expect.any(Number), sameDocument: true, stepsBack: 0, stepsForward: 0, dirty: false })
+  })
+}
 
 test('with the name tabs of the layers awake the drawing still does not change', async ({ page }) => {
   await open(page, '3d')

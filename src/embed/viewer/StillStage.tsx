@@ -22,11 +22,14 @@ import { RoomPass } from '../../scene/stageRoom/RoomPass'
 import { StartEndFlags } from '../../scene/startEnd/StartEndFlags'
 import { stageName, stagePixelRatio } from '../../scene/stageSurface'
 import { useDoc } from '../../store/docStore'
+import { tellWhenGraphicsGo } from './graphicsTold'
+import { leftDragIsTheCameras, pressIsTheReaders } from './readerPress'
 
 /**
  * The still stage: the app's own stage with the parts that a drawing is made of and none that edits, plays or
  * runs (./viewerParts.ts says each part once). It shows the drawing that `holdStill` put into the store, which
- * is read only from then on. The left drag is the camera's: it moves the flat view and turns the 3D one.
+ * is read only from then on. A press is the reader's and no thing of the drawing takes it (./readerPress.ts);
+ * the left drag is the camera's: it moves the flat view and turns the 3D one, wherever it begins.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */
@@ -65,11 +68,6 @@ function trackPointer(e: PointerEvent<HTMLDivElement>, overStage: boolean): void
   pointerIsOverStage(overStage)
 }
 
-/** Hands the left drag of a press to the camera. An orbit asked of the flat view moves it: that view never turns. */
-function leftDragIsTheCameras(e: PointerEvent<HTMLDivElement>): void {
-  if (e.button === 0) bridge.camera?.leftDragMoves?.('orbit')
-}
-
 // The same drawing surface and the same first camera as the app's stage (scene/SceneCanvas.tsx; held by a row).
 const GL_OPTIONS = { antialias: true, alpha: true, powerPreference: 'high-performance' } as const
 const CAMERA = { position: [520, 640, 860] as [number, number, number], fov: 35, near: 1, far: 100000 }
@@ -77,10 +75,20 @@ const CAMERA = { position: [520, 640, 860] as [number, number, number], fov: 35,
 /** The stage fills the box it is put in. */
 const FILLS_ITS_BOX: CSSProperties = { position: 'relative', width: '100%', height: '100%' }
 
-export function StillStage() {
+/** What the still stage tells whoever mounted it. */
+export interface StillStageTells {
+  /** The stage is mounted: what is left is its first picture. */
+  mounted?: () => void
+  /** The browser took the graphics of the stage away: its picture is gone. */
+  graphicsLost?: () => void
+}
+
+export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
   const stage = useRef<HTMLDivElement>(null)
   const pixelRatio = usePixelRatio(stage)
   const name = useDoc((s) => stageName(s.doc))
+  useLayoutEffect(() => (stage.current && graphicsLost ? tellWhenGraphicsGo(stage.current, graphicsLost) : undefined), [graphicsLost])
+  useLayoutEffect(() => mounted?.(), [mounted])
   // One element for the life of the stage: a new pixel ratio must not draw the whole scene again.
   const scene = useMemo(
     () => (
@@ -110,6 +118,8 @@ export function StillStage() {
       data-testid="still-stage"
       role="application"
       aria-label={name}
+      onPointerDownCapture={(e) => pressIsTheReaders(e.nativeEvent)}
+      onDoubleClickCapture={(e) => pressIsTheReaders(e.nativeEvent)}
       onPointerDown={leftDragIsTheCameras}
       onPointerMove={(e) => trackPointer(e, true)}
       onPointerEnter={(e) => trackPointer(e, true)}

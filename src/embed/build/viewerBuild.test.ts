@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import { parseDocument } from '../../model/validate'
-import { VIEWER_FILE } from '../block/blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_FILE } from '../block/blockAddress.mjs'
 import { marks } from '../block/blockTestkit'
 import { readBlock } from '../block/readBlock'
 import { SCRIPT_LINE } from '../block/makeBlock'
 import { bytesOfData } from './dataRequests.ts'
-import { firstPage, SCRIPT_LINE_BESIDE } from './firstPage'
+import { FIRST_PAGE_FILE, FIRST_PAGE_FOLDER, firstPage, SCRIPT_LINE_BESIDE } from './firstPage'
 import diagram from './firstPageDiagram.json'
 import { defineWorkerModule } from './pageThreadModules.ts'
-import { asciiWhole, refusedIn, writtenForAScript } from './stageText.ts'
+import { asciiWhole, notForHandingOut, refusedIn, writtenForAScript } from './stageText.ts'
 import { styleModule } from './styleText.ts'
 import { LATE_PARTS, latePart, SWAPPED_OUT } from './viewerCuts.ts'
 
@@ -128,6 +128,28 @@ describe('the text of the stage', () => {
   })
 })
 
+describe('a file for the pages of others', () => {
+  const pathOf = (...parts: string[]): string => ['', ...parts].join('/')
+
+  it.each([
+    ['the development form of the interface library', 'n.jsxDEV(a,{},void 0,!1,{fileName:f},this)'],
+    ['the development form of the interface library', 'console.info("Download the React DevTools")'],
+    ['a folder of a person', `var f="${pathOf('home', 'someone', 'app', 'a.tsx')}"`],
+    ['a folder of a person', `var f="${pathOf('Users', 'someone', 'app', 'a.tsx')}"`],
+    ['a folder of a person', `var f="${pathOf('root', 'app', 'a.tsx')}"`],
+    ['a folder of a person', String.raw`var f="C:\\Users\\someone\\a.tsx"`],
+    ['a letter that is not plain ASCII', `var a="${marks(0xe9)}"`],
+    ['a letter that is not plain ASCII', `var a=1;${marks(0x0d)}`],
+    ['the folder that it was built in', 'var f="/srv/checkout/src/a.tsx"'],
+  ])('finds %s in a built file', (what, built) => {
+    expect(notForHandingOut(built, '/srv/checkout')).toEqual([what])
+  })
+
+  it('finds nothing in a file that may go out', () => {
+    expect(notForHandingOut('var jsx=n.jsx,home="home/",users="Users",at="/srv/elsewhere";\n', '/srv/checkout')).toEqual([])
+  })
+})
+
 describe('the first page', () => {
   const page = firstPage(diagram)
   const body = new JSDOM(page).window.document.body
@@ -147,6 +169,17 @@ describe('the first page', () => {
     const scripts = body.querySelectorAll('script')
     expect(scripts).toHaveLength(1)
     expect([scripts[0].getAttribute('src'), scripts[0].async, scripts[0].textContent]).toEqual([VIEWER_FILE, true, ''])
+  })
+
+  it('stands in a folder that the package does not carry and the server of the app does not answer from, while the package carries the file of the viewer', () => {
+    const within = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`)
+    const carried: string[] = JSON.parse(sourceOf('package.json')).files
+    const answered = /const appDir = path\.resolve\(options\.appDir \?\? path\.join\([^']*'\.\.', '([^']+)'\)\)/.exec(sourceOf('server/app.ts'))?.[1]
+    expect(answered).toBe('dist')
+    const page = `${FIRST_PAGE_FOLDER}/${FIRST_PAGE_FILE}`
+    expect([...carried, answered!].filter((folder) => within(page, folder) || within(folder, FIRST_PAGE_FOLDER))).toEqual([])
+    expect(carried.some((folder) => within(`dist/${BLOCK_CONTRACT}/${VIEWER_FILE}`, folder))).toBe(true)
+    expect(sourceOf('scripts/build-viewer.mjs')).not.toContain('report.html')
   })
 
   it('says in one line what is not built yet, and asks for nothing but the file beside it', () => {

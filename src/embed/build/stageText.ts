@@ -31,9 +31,27 @@ const REFUSED: readonly (readonly [what: string, found: RegExp])[] = [
 /** What a built text holds that the viewer's file may not hold; empty for a text that may stand. */
 export const refusedIn = (built: string): string[] => REFUSED.filter(([, found]) => found.test(built)).map(([what]) => what)
 
+/** What says of a built text that it is not one to hand out, each with the pattern that finds it. */
+const NOT_FOR_HANDING_OUT: readonly (readonly [what: string, found: RegExp])[] = [
+  ['the development form of the interface library', /jsxDEV|React DevTools/],
+  ['a folder of a person', /\/(?:home|Users|root)\/|\b[A-Za-z]:\\+Users\b/],
+  ['a letter that is not plain ASCII', /[^\n\x20-\x7e]/],
+]
+
+/**
+ * What the viewer's file holds that a file for the pages of others may not hold: it is a production build, it
+ * names neither the folder that it was built in nor the home folder of anyone, so that it is the same bytes
+ * wherever it is built, and it is plain ASCII, so that a page of any charset reads it the same. Empty for a
+ * file that may go out.
+ */
+export const notForHandingOut = (viewer: string, builtIn: string): string[] => [
+  ...NOT_FOR_HANDING_OUT.filter(([, found]) => found.test(viewer)).map(([what]) => what),
+  ...(viewer.includes(builtIn) ? ['the folder that it was built in'] : []),
+]
+
 /**
  * The most that the viewer's file may weigh, as written and as gzip packs it. The build fails past either.
- * They stand a little over what the first build measured; a cut of weight lowers them, and nothing raises
- * them without a word.
+ * They stand a little over what the build for production measured (10,228,737 and 3,316,722); a cut of weight
+ * lowers them, and nothing raises them without a word.
  */
-export const VIEWER_BUDGET = { written: 10_900_000, packed: 3_500_000 } as const
+export const VIEWER_BUDGET = { written: 10_500_000, packed: 3_400_000 } as const

@@ -36,6 +36,22 @@ const BRINGS: Readonly<Record<FrameWord, BlockState>> = {
 /** The state that a word of a frame brings; none for anything that is not one of the frame's words. */
 export const stateSaid = (word: unknown): BlockState | undefined => (typeof word === 'string' && Object.hasOwn(BRINGS, word) ? BRINGS[word as FrameWord] : undefined)
 
+/**
+ * What a frame says over its port, after its token, when the browser has taken the graphics of its stage away.
+ * It is no state of the block: the frame goes, and its block waits to be laid anew.
+ */
+export const GRAPHICS_LOST = 'graphics lost'
+
+/**
+ * What a frame says over its port, after its token, when its diagram has passed the validator and its stage is
+ * mounted. It is no state of the block, which says loading until the first picture: the frame's turn among
+ * those that load is free, so a frame that is out of sight, where a browser draws nothing, holds no other up.
+ */
+export const STAGE_MOUNTED = 'stage mounted'
+
+/** What a frame may say over its port after its token that is no state of its block. */
+export type FrameNote = typeof GRAPHICS_LOST | typeof STAGE_MOUNTED
+
 /** The word under which the page hands the frame its one port, and nothing with it. */
 export const PORT_WORD = 'port'
 

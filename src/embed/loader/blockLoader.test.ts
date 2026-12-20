@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadedWith, sourcesOf } from '../../testing/imports'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../block/blockForm'
 import { blockOf, bodyOf, diagramWith, HOSTILE, marks } from '../block/blockTestkit'
-import { loadBlocks, SILENCE_BOUND } from './blockLoader'
-import { LOADING_AT_ONCE, TURN_BOUND } from './frameTurns'
+import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND } from './blockLoader'
+import { LIVE_AT_ONCE, LOADING_AT_ONCE, TURN_BOUND } from './frameTurns'
 import { FRAME_TITLE, framePage } from './framePage'
 import type { StageLaid } from './framePage'
-import { FRAME_ATTRIBUTE, PORT_WORD, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
+import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
 
 const STAGE: StageLaid = { script: 'void 0', hash: `sha256-${'A'.repeat(43)}=`, version: '0.0.0-row' }
 const DIAGRAM = { format: 'made-up', name: 'Orders' }
@@ -426,10 +426,13 @@ describe('which blocks get their frames, and when', () => {
     expect([states(), frames(), [...watchers[0].watched]]).toEqual([['waiting', 'loading'], [0, 1], [blocks[0]]])
   })
 
-  it('watches one screen around the seen part of the page, with one watcher for all its blocks', () => {
+  it('watches one screen around the seen part of the page and the seen part itself, with one watcher of each for all its blocks', () => {
     watchNearness()
     taken(3)
-    expect(watchers.map((watcher) => [watcher.options, watcher.watched.size])).toEqual([[{ rootMargin: '100% 0px' }, 3]])
+    expect(watchers.map((watcher) => [watcher.options, watcher.watched.size])).toEqual([
+      [{ rootMargin: '100% 0px' }, 3],
+      [undefined, 3],
+    ])
   })
 
   it('of 500 blocks, the three that are near get frames', () => {
@@ -452,7 +455,17 @@ describe('which blocks get their frames, and when', () => {
     expect(frames()).toEqual([1, 1, 1, 1, 1, 1, 0])
     loaded(third)
     vi.advanceTimersByTime(SILENCE_BOUND)
-    expect([stateOf(third), frames()]).toEqual(['refused', [1, 1, 1, 1, 1, 1, 1]])
+    expect([stateOf(third), frames().slice(0, LIVE_AT_ONCE)]).toEqual(['refused', times(LIVE_AT_ONCE, 1)])
+  })
+
+  it('a frame that says that its stage is mounted gives its turn back, once: the next block is laid, and its own block says loading still', () => {
+    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 2)
+    const { says } = proven(blocks[0])
+    says(STAGE_MOUNTED)
+    says(STAGE_MOUNTED)
+    expect([states(), frames(), blocks[0].textContent]).toEqual([[...times(5, 'loading'), 'waiting'], [1, 1, 1, 1, 1, 0], 'A sentence.'])
+    says('first picture')
+    expect([states(), frames()]).toEqual([['shown', ...times(4, 'loading'), 'waiting'], [1, 1, 1, 1, 1, 0]])
   })
 
   it('a turn is given back once: a block that says its state twice frees one place', () => {
@@ -498,6 +511,220 @@ describe('which blocks get their frames, and when', () => {
     })
     loadBlocks(body.ownerDocument, STAGE)
     expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['refused', ...times(LOADING_AT_ONCE, 'loading')])
+  })
+})
+
+/** From here on a block stands so far below the top of the seen part of its page, in pixels (above it where the number is below nought). */
+const standsAt = (block: Element, top: number): void => void (block.getBoundingClientRect = () => ({ top, bottom: top + 100, left: 0, right: 100 }) as DOMRect)
+
+describe('how many frames of a page stand at one time', () => {
+  /** A page of seven blocks with a watcher of nearness: the first six came near and are shown, the seventh is far. */
+  function sixShownOfSeven() {
+    watchNearness()
+    const page = taken(LIVE_AT_ONCE + 1)
+    const six = page.blocks.slice(0, LIVE_AT_ONCE)
+    watchers[0].says(true, ...six)
+    const frames = six.map((block) => {
+      const frame = proven(block)
+      frame.says('first picture')
+      return frame
+    })
+    return { ...page, six, seventh: page.blocks[LIVE_AT_ONCE], shownFrames: frames, near: (...blocks: Element[]) => watchers[0].says(true, ...blocks) }
+  }
+
+  it('six at the most: a seventh block that is no nearer to the seen part than any of the six waits with its sentence and no frame', () => {
+    const { states, frames, seventh, near } = sixShownOfSeven()
+    near(seventh)
+    expect([LIVE_AT_ONCE, states(), frames(), seventh.textContent]).toEqual([6, [...times(6, 'shown'), 'waiting'], [...times(6, 1), 0], 'A sentence.'])
+  })
+
+  it('where a seventh comes near, the frame that stands farthest from the seen part goes: its block says waiting and shows its sentence again', () => {
+    const { blocks, states, frames, seventh, near } = sixShownOfSeven()
+    expect(blocks[1].textContent).toBe('')
+    standsAt(blocks[0], -1500)
+    standsAt(blocks[1], -3000)
+    near(seventh)
+    expect([states(), frames(), blocks[1].textContent, [...watchers[0].watched]]).toEqual([['shown', 'waiting', ...times(4, 'shown'), 'loading'], [1, 0, 1, 1, 1, 1, 1], 'A sentence.', [blocks[1]]])
+  })
+
+  it('a frame that went hears no more: its port is closed, and a word that still comes over it changes nothing', () => {
+    const { blocks, states, seventh, shownFrames, near } = sixShownOfSeven()
+    standsAt(blocks[0], -3000)
+    near(seventh)
+    shownFrames[0].says('first picture')
+    expect([states()[0], blocks[0].textContent, shownFrames[0].pair.port1.closed]).toEqual(['waiting', 'A sentence.', true])
+  })
+
+  it('a block whose frame went is laid anew when it comes near again, in the place of the frame that then stands farthest', () => {
+    const { blocks, states, frames, seventh, near } = sixShownOfSeven()
+    standsAt(blocks[0], -3000)
+    near(seventh)
+    proven(seventh).says('first picture')
+    standsAt(blocks[0], 0)
+    standsAt(seventh, 4000)
+    near(blocks[0])
+    expect([states(), frames()]).toEqual([['loading', ...times(5, 'shown'), 'waiting'], [...times(6, 1), 0]])
+    proven(blocks[0]).says('first picture')
+    expect([states()[0], blocks[0].textContent, seventh.textContent]).toEqual(['shown', '', 'A sentence.'])
+  })
+
+  it('a frame that goes while it loads gives its turn back', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(LIVE_AT_ONCE + LOADING_AT_ONCE + 1)
+    const six = blocks.slice(0, LIVE_AT_ONCE)
+    watchers[0].says(true, ...six)
+    for (const block of six.slice(0, 3)) proven(block).says('first picture')
+    expect(states().slice(0, LIVE_AT_ONCE)).toEqual([...times(3, 'shown'), ...times(3, 'loading')])
+    // Three turns are held and one is free. The later a block of the six, the farther it stands: the three that load go first, each giving its turn to the block that took its place.
+    six.forEach((block, index) => standsAt(block, -1000 * (index + 1)))
+    watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))
+    expect([states(), frames()]).toEqual([
+      [...times(2, 'shown'), ...times(4, 'waiting'), ...times(4, 'loading'), 'waiting'],
+      [...times(2, 1), ...times(4, 0), ...times(4, 1), 0],
+    ])
+  })
+
+  it('the blocks that the page took away give the places of their frames back: each says waiting with its sentence, and the blocks that waited are laid', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(LIVE_AT_ONCE + 2)
+    const six = blocks.slice(0, LIVE_AT_ONCE)
+    watchers[0].says(true, ...six)
+    for (const block of six) proven(block).says('first picture')
+    for (const block of six) block.remove()
+    watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))
+    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), ...times(2, 'loading')], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
+  })
+
+  it('a block that the page took away while its frame loads gives its turn back', () => {
+    watchNearness()
+    const { blocks, states } = taken(LOADING_AT_ONCE + 1)
+    watchers[0].says(true, ...blocks)
+    expect(states()).toEqual([...times(LOADING_AT_ONCE, 'loading'), 'waiting'])
+    blocks[0].remove()
+    // The watcher of the seen part says that the block left it, which is a walk.
+    watchers[1].says(false, blocks[0])
+    expect(states()).toEqual(['waiting', ...times(LOADING_AT_ONCE, 'loading')])
+  })
+
+  it('a block that the page took away and put back is laid anew when it comes near again', () => {
+    const { blocks, states, frames, seventh, near } = sixShownOfSeven()
+    const [first] = blocks
+    const page = first.parentElement
+    first.remove()
+    near(seventh)
+    proven(seventh).says('first picture')
+    page?.prepend(first)
+    standsAt(seventh, 4000)
+    near(first)
+    expect([states(), frames()]).toEqual([['loading', ...times(5, 'shown'), 'waiting'], [...times(6, 1), 0]])
+  })
+
+  it('the blocks that the page emptied and then took away give the places of their frames back and nothing is thrown: the blocks that waited are laid', () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(LIVE_AT_ONCE + 2)
+    const six = blocks.slice(0, LIVE_AT_ONCE)
+    watchers[0].says(true, ...six)
+    for (const block of six) proven(block).says('first picture')
+    for (const block of six) {
+      block.replaceChildren()
+      block.remove()
+    }
+    expect(() => watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))).not.toThrow()
+    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), ...times(2, 'loading')], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
+  })
+})
+
+describe('a block out of which the page took its frame', () => {
+  /** The page takes the frame of a block out of it, and the watcher of the children of the block has said so. */
+  async function frameTakenOutOf(block: Element): Promise<void> {
+    framesOf(block)[0].remove()
+    await Promise.resolve()
+  }
+
+  it('never says shown over nothing: its sentence is back, the frame that left hears no more, and the block is laid anew with a frame and a token of its own', async () => {
+    const { blocks, states, frames } = taken(1)
+    const [block] = blocks
+    const first = proven(block)
+    first.says('first picture')
+    await frameTakenOutOf(block)
+    const [anew] = framesOf(block)
+    expect([states(), frames(), block.textContent, anew === first.frame, tokenOf(anew) === first.token, first.pair.port1.closed]).toEqual([['loading'], [1], 'A sentence.', false, false, true])
+    proven(block).says('first picture')
+    expect([states(), block.textContent]).toEqual([['shown'], ''])
+  })
+
+  it('a block whose text the page wrote anew is laid anew under that text', async () => {
+    const { blocks, states, frames } = taken(1)
+    const [block] = blocks
+    proven(block).says('first picture')
+    block.textContent = 'Written by the page.'
+    await Promise.resolve()
+    expect([states(), frames(), block.textContent]).toEqual([['loading'], [1], 'Written by the page.A sentence.'])
+  })
+
+  it('a frame that the page took out while it loaded gives its turn back: the block waits and the next is laid', async () => {
+    watchNearness()
+    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
+    watchers[0].says(true, ...blocks)
+    expect(states()).toEqual([...times(LOADING_AT_ONCE, 'loading'), 'waiting'])
+    await frameTakenOutOf(blocks[0])
+    expect([states(), frames()]).toEqual([['waiting', ...times(LOADING_AT_ONCE, 'loading')], [0, ...times(LOADING_AT_ONCE, 1)]])
+  })
+
+  it('is laid anew so many times and no more, as a block whose graphics were taken: then it says refused and keeps its sentence', async () => {
+    const { blocks, states, frames } = taken(1)
+    const [block] = blocks
+    for (let loss = 0; loss < LOSSES_BOUND; loss++) {
+      await frameTakenOutOf(block)
+      expect([states(), frames()]).toEqual([['loading'], [1]])
+    }
+    await frameTakenOutOf(block)
+    expect([states(), frames(), block.textContent]).toEqual([['refused'], [0], 'A sentence.'])
+  })
+})
+
+describe('a frame whose graphics the browser took away', () => {
+  /** A page of one block whose frame has drawn. */
+  function oneShown() {
+    const page = taken(1)
+    const [block] = page.blocks
+    const frame = proven(block)
+    frame.says('first picture')
+    return { ...page, block, frame }
+  }
+
+  it('says so and goes: its block shows its sentence again and is laid anew with a frame and a token of its own', () => {
+    const { block, frame, states, frames } = oneShown()
+    expect([states(), block.textContent]).toEqual([['shown'], ''])
+    frame.says(GRAPHICS_LOST)
+    const [anew] = framesOf(block)
+    expect([states(), frames(), block.textContent, anew === frame.frame, tokenOf(anew) === frame.token, frame.pair.port1.closed]).toEqual([['loading'], [1], 'A sentence.', false, false, true])
+    proven(block).says('first picture')
+    expect([states(), block.textContent]).toEqual([['shown'], ''])
+  })
+
+  it('a frame that has not said its token is not heard: the word is its one word, and its block says refused', () => {
+    const { blocks, states, frames } = taken(1)
+    loaded(blocks[0]).says(GRAPHICS_LOST)
+    expect([states(), frames()]).toEqual([['refused'], [1]])
+  })
+
+  it('a block is laid anew so many times and no more: then its frame goes for good, it says refused and keeps its sentence', () => {
+    const { block, states, frames } = oneShown()
+    for (let loss = 0; loss < LOSSES_BOUND; loss++) {
+      proven(block).says(GRAPHICS_LOST)
+      expect([states(), frames()]).toEqual([['loading'], [1]])
+    }
+    proven(block).says(GRAPHICS_LOST)
+    expect([LOSSES_BOUND, states(), frames(), block.textContent]).toEqual([2, ['refused'], [0], 'A sentence.'])
+  })
+
+  it('the place of a frame that went is free for a block that waited before: the block that lost its graphics waits behind it, with its sentence', () => {
+    const { blocks, states, frames } = taken(LIVE_AT_ONCE + 1)
+    for (const block of blocks.slice(0, LIVE_AT_ONCE)) proven(block).says('first picture')
+    expect(frames()).toEqual([...times(LIVE_AT_ONCE, 1), 0])
+    proven(blocks[0]).says(GRAPHICS_LOST)
+    expect([states(), frames(), blocks[0].textContent]).toEqual([['waiting', ...times(LIVE_AT_ONCE - 1, 'shown'), 'loading'], [0, ...times(LIVE_AT_ONCE, 1)], 'A sentence.'])
   })
 })
 

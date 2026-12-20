@@ -2,9 +2,18 @@ import { VIEWER_FILE } from '../block/blockAddress.mjs'
 import { makeBlock } from '../block/makeBlock'
 
 /**
- * The first page that shows a diagram without the app: a short report with one block, written beside the
- * viewer's file. Opened by a double click it needs nothing but the two files.
+ * The first page that shows a diagram without the app: a short report with one block, written beside a copy
+ * of the viewer's file. Opened by a double click it needs nothing but the two files.
  */
+
+/**
+ * The folder of the build that holds the first page and its copy of the file. It stands beside dist/ and not
+ * in it: the package and the server of the app hand out what dist/ holds, and the page is for neither.
+ */
+export const FIRST_PAGE_FOLDER = 'dist-first-page'
+
+/** The name of the first page in its folder. */
+export const FIRST_PAGE_FILE = 'report.html'
 
 /** The script line of a page that has the viewer's file beside it: the line of every block, with the file's name alone as its address. */
 export const SCRIPT_LINE_BESIDE = `<script async src="${VIEWER_FILE}"></script>`

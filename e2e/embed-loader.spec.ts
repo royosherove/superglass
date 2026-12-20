@@ -10,7 +10,10 @@ import type { Locator, Page } from '@playwright/test'
 import { build } from 'vite'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { SILENCE_BOUND } from '../src/embed/loader/blockLoader.ts'
+import { LIVE_AT_ONCE } from '../src/embed/loader/frameTurns.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
+import type { Race } from './strangerPages.ts'
 
 // The loader in pages of a person, as a browser runs it: small pages of this file's own, each with the loader
 // built from the tree, a block of a made-up diagram and a stand-in for the stage in the frame. The app is not
@@ -107,12 +110,11 @@ async function routed(page: Page, ...under: string[]): Promise<string[]> {
   return stopped
 }
 
-/** Walks down the page until no block waits: a block gets its frame when the seen part of the page comes near it. */
-async function walked(page: Page): Promise<void> {
-  const waits = page.locator(`[${STATE_ATTRIBUTE}="waiting"]`)
+/** Brings the page to a block until the block is shown: a block gets its frame when the seen part of the page comes near it, and a few frames stand at one time. */
+async function walkedTo(block: Locator): Promise<void> {
   await expect(async () => {
-    if ((await waits.count()) > 0) await waits.first().scrollIntoViewIfNeeded()
-    expect(await waits.count()).toBe(0)
+    await block.scrollIntoViewIfNeeded()
+    await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 500 })
   }).toPass()
 }
 
@@ -206,15 +208,14 @@ for (const from of ['file', 'host'] as const) {
       const setsAMark = [`${less}img src=x onerror="top.document.title=1;document.title=1;alert(1)"${greater}`, `${less}script${greater}top.document.title=1;document.title=1;alert(1)${less}/script${greater}`]
       const texts = [...kit.HOSTILE.map(([, text]) => text), ...setsAMark]
       const { asked, may, dialogs } = await opened(page, () => ({ body: texts.map((text) => kit.blockOf(kit.diagramWith(text)).div).join('') + SCRIPT_LINE }))
-      await walked(page)
-      await expect(page.locator(`[${STATE_ATTRIBUTE}="shown"]`)).toHaveCount(texts.length)
-      for (const [index, text] of setsAMark.entries()) await expect(drawnIn(blocks(page).nth(kit.HOSTILE.length + index))).toHaveText(`${DREW}${text}`)
-      const inFrames = await Promise.all(
-        page
-          .frames()
-          .filter((frame) => frame !== page.mainFrame())
-          .map((frame) => frame.evaluate(() => [document.title, document.scripts.length, document.images.length, document.body.children.length])),
-      )
+      // The page shows a few frames at one time: each block is read when the page has come to it.
+      const inFrames: unknown[] = []
+      for (const [index, text] of texts.entries()) {
+        const block = blocks(page).nth(index)
+        await walkedTo(block)
+        if (index >= kit.HOSTILE.length) await expect(drawnIn(block)).toHaveText(`${DREW}${text}`)
+        inFrames.push(await drawnIn(block).evaluate(() => [document.title, document.scripts.length, document.images.length, document.body.children.length]))
+      }
       expect(inFrames).toEqual(texts.map(() => ['Diagram', 1, 0, 0]))
       expect(await page.evaluate(() => [document.title, document.scripts.length, document.images.length, Array.from(document.body.children, (child) => child.tagName).join(' ')])).toEqual([
         'A report',
@@ -310,70 +311,53 @@ for (const from of ['file', 'host'] as const) {
       expect([most > 0, most <= 4]).toEqual([true, true])
       expect([asked(), stopped]).toEqual([may, []])
     })
+
+    test('a page that takes away the blocks whose frames stand shows its other blocks as it is walked', async ({ page }) => {
+      const names = Array.from({ length: 20 }, (_, index) => `Diagram ${index + 1}`)
+      await opened(page, () => ({ body: `${names.map((name) => `<section style="width: 400px">${blockNamed(name)}</section>`).join('')}${SCRIPT_LINE}` }))
+      await expect(page.locator(`[${STATE_ATTRIBUTE}="shown"]`)).toHaveCount(LIVE_AT_ONCE)
+      const gone = await page.evaluate((mark) => {
+        const standing = [...document.querySelectorAll(`iframe[${mark}]`)].map((frame) => frame.parentElement)
+        for (const block of standing) block?.remove()
+        return standing.length
+      }, FRAME_ATTRIBUTE)
+      expect([LIVE_AT_ONCE, gone, await blocks(page).count()]).toEqual([6, 6, 14])
+      for (const block of await blocks(page).all()) {
+        await walkedTo(block)
+        expect(await framesIn(page).count()).toBeLessThanOrEqual(LIVE_AT_ONCE)
+      }
+      await expect(drawnIn(blocks(page).last())).toHaveText(`${DREW}Diagram 20`)
+    })
+
+    test('a page that empties blocks whose frames stand before it takes them away, and takes the frame alone out of one more, throws nothing: that block is drawn anew and the other blocks show as the page is walked', async ({ page }) => {
+      const thrown: string[] = []
+      page.on('pageerror', (error) => void thrown.push(String(error)))
+      const names = Array.from({ length: 20 }, (_, index) => `Diagram ${index + 1}`)
+      await opened(page, () => ({ body: `${names.map((name) => `<section style="width: 400px">${blockNamed(name)}</section>`).join('')}${SCRIPT_LINE}` }))
+      await expect(page.locator(`[${STATE_ATTRIBUTE}="shown"]`)).toHaveCount(LIVE_AT_ONCE)
+      const emptied = await page.evaluate((mark) => {
+        const [stays, ...leave] = [...document.querySelectorAll(`iframe[${mark}]`)].map((frame) => frame.parentElement)
+        for (const block of leave) {
+          block?.replaceChildren()
+          block?.remove()
+        }
+        stays?.setAttribute('id', 'frame-taken-out')
+        stays?.querySelector(`iframe[${mark}]`)?.remove()
+        return leave.length
+      }, FRAME_ATTRIBUTE)
+      expect([LIVE_AT_ONCE, emptied, await blocks(page).count()]).toEqual([6, 5, 15])
+      const anew = page.locator('#frame-taken-out')
+      await walkedTo(anew)
+      await expect(drawnIn(anew)).toContainText(DREW)
+      for (const block of await blocks(page).all()) {
+        await walkedTo(block)
+        expect(await framesIn(page).count()).toBeLessThanOrEqual(LIVE_AT_ONCE)
+      }
+      await expect(drawnIn(blocks(page).last())).toHaveText(`${DREW}Diagram 20`)
+      expect(thrown).toEqual([])
+    })
   })
 }
-
-/** What the page of a stranger knows of its tries. */
-interface Race {
-  tries: number
-  steered: number
-  ports: number
-  texts: string[]
-  done: boolean
-}
-
-/**
- * The page of a stranger. It frames the page of a person so many times, and each time sends every frame that
- * appears in that page to a page of its own, as a page may do with the frames under it.
- */
-const strangerPage = (person: string, tries: number): string => `<!doctype html><title>A stranger</title><body><iframe id="held" width="600" height="400"></iframe><script>
-const race = (window.race = { tries: 0, steered: 0, ports: 0, texts: [], done: false })
-addEventListener('message', (event) => {
-  if (event.data === 'a port') race.ports += 1
-  else if (typeof event.data === 'string' && event.data.startsWith('a text ')) race.texts.push(event.data)
-})
-const held = document.getElementById('held')
-let armed = false
-let seen = 0
-const steer = () => {
-  const inner = held.contentWindow
-  if (inner.length === 0) {
-    armed = true
-    seen = 0
-    return
-  }
-  if (!armed) return
-  for (; seen < inner.length; seen += 1) {
-    inner[seen].location = new URL('catch.html', location.href).href
-    race.steered += 1
-  }
-}
-const spin = new MessageChannel()
-spin.port1.onmessage = () => {
-  steer()
-  if (!race.done) spin.port2.postMessage(0)
-}
-spin.port2.postMessage(0)
-const again = () => {
-  if (race.tries >= ${tries}) return void (race.done = true)
-  race.tries += 1
-  armed = false
-  held.src = ${JSON.stringify(`${person}page.html?`)} + race.tries
-  setTimeout(again, 350)
-}
-again()
-</script>`
-
-/** The stranger's own page for a frame that it steered: it tells the top page of a port that it is handed and of every word that comes over it, and says all it can say. */
-const CATCH_PAGE = `<!doctype html><title>A stranger's frame</title><script>
-addEventListener('message', (event) => {
-  const [port] = event.ports
-  if (!port) return
-  top.postMessage('a port', '*')
-  port.onmessage = (word) => top.postMessage('a text ' + String(word.data).slice(0, 80), '*')
-  for (const word of ['here', 'first picture', 'port', 'token:', '', event.data]) port.postMessage(word)
-})
-</script>`
 
 test.describe('a page of another origin that frames the page of a person', () => {
   test('is handed the ports of the frames that it steers and never the text of a diagram', async ({ page }) => {

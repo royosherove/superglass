@@ -3,7 +3,7 @@ import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
 import type { Turns } from './frameTurns.ts'
-import { FRAME_ATTRIBUTE, PORT_WORD, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
+import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
 import type { BlockState } from './loaderStates.ts'
 
 /**
@@ -12,6 +12,13 @@ import type { BlockState } from './loaderStates.ts'
  * puts the state right.
  */
 export const SILENCE_BOUND = 3000
+
+/**
+ * How many times a block is laid anew after its frame was lost: the browser took the graphics of the frame
+ * away, or the page took the frame out of its block. A page whose frames are lost again and again must not
+ * load frames without end: past this the block says refused and keeps its sentence.
+ */
+export const LOSSES_BOUND = 2
 
 /**
  * The box of a frame: as wide as its block and five eighths as tall, from 240 to 720 pixels. It is set as
@@ -56,16 +63,18 @@ function blocksOf(page: Document): { block: Element; text: string | null }[] {
 
 const say = (block: Element, state: BlockState): void => block.setAttribute(STATE_ATTRIBUTE, state)
 
-/** What stood in the block before its frame (the sentence of whoever made the block) leaves it. The frame is not moved: a frame that is moved loads anew. */
-function standAlone(block: Element, frame: Element): void {
-  for (const node of [...block.childNodes]) if (node !== frame) block.removeChild(node)
+/** What stood in the block before its frame (the sentence of whoever made the block) leaves it, and is answered. The frame is not moved: a frame that is moved loads anew. */
+function standAlone(block: Element, frame: Element): Node[] {
+  const sentence = [...block.childNodes].filter((node) => node !== frame)
+  for (const node of sentence) block.removeChild(node)
+  return sentence
 }
 
 /** The turns of each page that this copy of the loader has taken blocks of. */
 const turnsOf = new WeakMap<Document, Turns>()
 
 function turnsIn(page: Document): Turns {
-  const turns = turnsOf.get(page) ?? frameTurns()
+  const turns = turnsOf.get(page) ?? frameTurns(ofItsKind(page, 'defaultView'))
   turnsOf.set(page, turns)
   return turns
 }
@@ -79,9 +88,15 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * stands in it is handed a new port and nothing more, and the port of the load before is closed. The text of the block goes over the port once the first word
  * that comes back is that token; a document that says anything else first has had its one word. The block
  * then says what the frame says, and nothing that the frame says becomes more than one of six words. Any
- * state but loading ends the frame's turn among those that load.
+ * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted.
+ *
+ * It answers with the way to take the frame away again: the frame goes where it still stands in its block, its
+ * port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
+ * waits. A frame that says, after its token, that the browser took its graphics away is not left standing over
+ * a dead picture, and a block out of which the page took the frame is not left saying shown over nothing:
+ * `frameLost` is called.
  */
-function layFrame(page: Document, block: Element, text: string, stage: StageLaid, giveBack: () => void): void {
+function layFrame(page: Document, block: Element, text: string, stage: StageLaid, giveBack: () => void, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
     if (state !== 'loading') giveBack()
@@ -95,6 +110,8 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   frame.title = FRAME_TITLE
   frame.style.cssText = FRAME_BOX
   let endEarlier = (): void => {}
+  /** What the frame stood in for since its block said shown. */
+  const sentence: Node[] = []
   const hears = (): void => {
     endEarlier()
     let heard: 'nothing' | 'its token' | 'no more' = 'nothing'
@@ -105,10 +122,13 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
     }
     endEarlier = hearNoMore
     const afterItsToken = (word: unknown): void => {
+      if (word === GRAPHICS_LOST) return frameLost()
+      // The stage is mounted: what is left is the picture, which a browser draws only where the frame is seen. The turn is free.
+      if (word === STAGE_MOUNTED) return giveBack()
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
-      if (state === 'shown') standAlone(block, frame)
+      if (state === 'shown') sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
       if (heard === 'its token') return afterItsToken(event.data)
@@ -133,6 +153,18 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   frame.addEventListener('load', hears)
   frame.srcdoc = framePage(stage, token)
   block.appendChild(frame)
+  // A page may take the frame out of its block, as one that writes the text of the block anew does: a watcher of the block's children says so.
+  const Watcher = ofItsKind(page, 'defaultView')?.MutationObserver
+  const children = Watcher && new Watcher(() => void (frame.parentNode !== block && frameLost()))
+  children?.observe(block, { childList: true })
+  return () => {
+    children?.disconnect()
+    frame.removeEventListener('load', hears)
+    endEarlier()
+    if (frame.parentNode === block) block.removeChild(frame)
+    for (const node of sentence) block.appendChild(node)
+    says('waiting')
+  }
 }
 
 /** A frame of the loader's mark that came with the text of the page (a page saved while it showed) has no port: it goes. */
@@ -148,14 +180,24 @@ function take(page: Document, block: Element, text: string | null, stage: StageL
   if (text === null) return say(block, 'no JSON')
   if (text.length > BLOCK_BOUND) return say(block, 'too long')
   say(block, 'waiting')
-  turnsIn(page).wait(block, (giveBack) => {
+  const turns = turnsIn(page)
+  let losses = 0
+  /** The frame of the block is lost and goes, and the block is laid anew when its turn comes: so many times, then it says refused for good. */
+  const frameLost = (): void => {
+    losses += 1
+    const forGood = losses > LOSSES_BOUND
+    turns.frameGoes(block, forGood)
+    if (forGood) say(block, 'refused')
+  }
+  turns.wait(block, (giveBack) => {
     say(block, 'loading')
     try {
-      layFrame(page, block, text, stage, giveBack)
+      return layFrame(page, block, text, stage, giveBack, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
       say(block, 'refused')
       giveBack()
+      return undefined
     }
   })
 }
