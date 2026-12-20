@@ -19,6 +19,9 @@ import type { Laid } from './testing/laid'
 
 /** A shape's file that the app's reader takes, under any id. */
 const SHAPE = fs.readFileSync(path.join(HELLO, 'shapes', 'router.json'), 'utf8')
+/** A picture of as many bytes as a picture may have: a group, so that it is written as it came, and blanks. */
+const FULL_ENDS = '<rect width="8" height="8"/></g></svg>'
+const FULL = `${'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><g>'.padEnd(PACK_LIMITS.svgBytes - FULL_ENDS.length)}${FULL_ENDS}`
 const [SMALL, OLD_SMALL] = PACK_FILES_READ
 /** A mark that no person sees, and one that breaks a line: each made from its number. */
 const UNSEEN = String.fromCharCode(0x200b)
@@ -124,7 +127,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
   it('a file one byte over its bound is left by its size and never opened', () => {
     const folder = folderOf('heavy', {
       [SMALL]: smallFile('Heavy', 'icons', 'shapes'),
-      icons: { 'full.svg': PACK_LIMITS.svgBytes, 'heavy.svg': PACK_LIMITS.svgBytes + 1, 'ok.svg': SVG },
+      icons: { 'full.svg': FULL, 'heavy.svg': PACK_LIMITS.svgBytes + 1, 'ok.svg': SVG },
       shapes: { 'heavy.json': PACK_LIMITS.shapeBytes + 1, 'router.json': SHAPE, 'router.svg': PACK_LIMITS.svgBytes + 1 },
     })
     let pack: LookedPack | undefined

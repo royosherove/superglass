@@ -9,7 +9,7 @@ import { planInstall, removePack, startInstall, writePack } from '../../server/p
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
 import { packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
-import { copiedPackPage } from '../../src/api/copiedPackPage'
+import { copiedPackPage, setThemeSaid } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
 import { capProblems, describe } from '../../src/extend/format'
@@ -277,11 +277,22 @@ function packsAsked<P extends ShownPack>({ packs, said }: Pick<Looked<P>, 'packs
   return packs.filter((pack) => ids.includes(pack.row.id))
 }
 
-/** What the list says under a pack's card of what an install does with it; nothing for a pack that is installed as it is, and for one whose card says its fault. */
-function planSaid(pack: ShownPack, planned: Planned, replace: boolean): string | null {
-  if (planned.does === 'same') return INSTALL_SAYS.same
-  if (planned.does === 'replace') return replace ? INSTALL_SAYS.replaces(planned.replaces) : `Not installed. ${INSTALL_SAYS.stands(planned.replaces)}`
-  return planned.does === 'left-out' && pack.row.faults.length === 0 ? `Not installed. ${planned.why}` : null
+/** What a remove says of a pack whose icon set the app takes, and a replace by a pack that brings none: a drawing keeps the id of the set, and the app's own tiles stand in for its pictures. */
+const SET_GOES_TOO = 'Its icon set goes with it: a drawing that uses the set is drawn with Icon tiles until the pack is back.'
+
+/** Whether a replace takes an icon set away: the pack that stands brings one that the app takes, and the pack that replaces it brings none. */
+const setGoes = (workspace: string, pack: ShownPack, stands: string): boolean => pack.row.iconSet === undefined && packNamed(workspace, stands)?.row.iconSet !== undefined
+
+/**
+ * What the list says under a pack's card of what an install into this workspace does with it, a line each;
+ * nothing for a pack that is installed as it is, and for one whose card says its fault. A replace that takes an
+ * icon set away says so in the words of a remove.
+ */
+function planSaid(workspace: string, pack: ShownPack, planned: Planned, replace: boolean): string[] {
+  if (planned.does === 'same') return [INSTALL_SAYS.same]
+  if (planned.does === 'replace' && !replace) return [`Not installed. ${INSTALL_SAYS.stands(planned.replaces)}`]
+  if (planned.does === 'replace') return [INSTALL_SAYS.replaces(planned.replaces), ...(setGoes(workspace, pack, planned.replaces) ? [SET_GOES_TOO] : [])]
+  return planned.does === 'left-out' && pack.row.faults.length === 0 ? [`Not installed. ${planned.why}`] : []
 }
 
 /** Where the packs of one install come from. */
@@ -418,13 +429,13 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   })
   // The list stands on the screen before the question: it is printed here, and what the command says after the answer is its result.
   const listed = (pack: ShownPack): string[] => {
-    const planned = planSaid(pack, plan[packs.indexOf(pack)], replace)
+    const planned = planSaid(workspace, pack, plan[packs.indexOf(pack)], replace)
     const files = written.get(pack)
     // The packs that come with the app are read only where a pack is written.
     const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
     const [head, ...under] = cardLinesToInstall(pack.card)
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
-    return [`${number}${head}`, ...under, ...(planned === null ? [] : [`  ${planned}`]), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
+    return [`${number}${head}`, ...under, ...planned.map((line) => `  ${line}`), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
   // Each folder's packs with its sentences under them; a folder of which nothing is shown gets no line of its own.
   const listOf = ({ look, under }: Source['parts'][number]): string[] => {
@@ -486,14 +497,16 @@ const LIST_SAYS = {
 
 /**
  * A pack of a workspace as the list says it: the first line of its card with what it brings. Under it: where
- * it came from, for a pack that was installed from an address; then, as its card says them, what was left out
- * of it; of a pack that the app does not read, why.
+ * it came from, for a pack that was installed from an address; the shape theme that its icon set is, as the
+ * catalogue of packs says it; then, as its card says them, what was left out of it; of a pack that the app does
+ * not read, why.
  */
 function listed(card: PackCard, from: PackRow['from']): string[] {
   const [head, ...under] = cardLines(card)
   if (card.faults.length > 0) return [head, ...under]
+  const set = setThemeSaid(card)
   // A card ends with what was left out, a line each.
-  return [`${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}`, ...(from === null ? [] : [`  ${originSaid(from)}`]), ...under.slice(under.length - card.left.length)]
+  return [`${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}`, ...(from === null ? [] : [`  ${originSaid(from)}`]), ...(set === null ? [] : [`  ${set}.`]), ...under.slice(under.length - card.left.length)]
 }
 
 /** The packs of the workspace, read as `GET /api/packs` reads them: its rows are the JSON, and their cards the lines. */
@@ -507,9 +520,6 @@ async function list(ctx: Context, typed: string | undefined): Promise<Outcome> {
   const lines = read.length === 0 ? [LIST_SAYS.none(folder)] : [LIST_SAYS.in(folder), ...read.flatMap((pack) => listed(cardOf(pack), pack.row.from))]
   return { json, text: [...lines, ...left, ...(beyond > 0 ? [LIST_SAYS.beyond(beyond)] : [])].join('\n'), exit: EXIT.ok }
 }
-
-/** What a remove says of a pack whose icon set the app takes: a drawing keeps the id of the set, and the app's own tiles stand in for its pictures. */
-const SET_GOES_TOO = 'Its icon set goes with it: a drawing that uses the set is drawn with Icon tiles until the pack is back.'
 
 const REMOVE_SAYS = {
   /** `set`: the pack brings an icon set that the app takes. */

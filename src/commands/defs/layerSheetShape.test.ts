@@ -56,7 +56,7 @@ describe('the five commands that give a sheet its outline', () => {
     expect(shapes()).toEqual(['diamond', 'square', 'diamond'])
   })
 
-  it('are commands that an agent cannot do yet: each waits for the operation that sets the outline', () => {
-    for (const shape of SHEET_SHAPES) expect(agentWayOf(sheetShapeCommand(shape))).toEqual({ owed: 'sheetShape' })
+  it('are commands that an agent does by the operation that sets the outline of a sheet', () => {
+    for (const shape of SHEET_SHAPES) expect(agentWayOf(sheetShapeCommand(shape))).toEqual({ op: 'updateLayer' })
   })
 })

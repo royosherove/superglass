@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'sheetShape' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -315,6 +315,11 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.sheetSolid': { op: 'updateLayer' },
   'layer.sheetOutline': { op: 'updateLayer' },
   'layer.sheetsSeeThrough': { op: 'updateLayer' },
+  'layer.sheetShape.square': { op: 'updateLayer' },
+  'layer.sheetShape.rounded': { op: 'updateLayer' },
+  'layer.sheetShape.circle': { op: 'updateLayer' },
+  'layer.sheetShape.diamond': { op: 'updateLayer' },
+  'layer.sheetShape.hexagon': { op: 'updateLayer' },
   'layer.spreadMore': { op: 'setSettings' },
   'layer.spreadLess': { op: 'setSettings' },
   // A family: one command for each icon set. The icon set is a setting of the drawing: "shapeTheme".
@@ -840,12 +845,6 @@ const OWED: AgentWayTable['owed'] = {
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
-  // The outline of a sheet is kept by the layer in the file: no operation sets it yet.
-  'layer.sheetShape.square': 'sheetShape',
-  'layer.sheetShape.rounded': 'sheetShape',
-  'layer.sheetShape.circle': 'sheetShape',
-  'layer.sheetShape.diamond': 'sheetShape',
-  'layer.sheetShape.hexagon': 'sheetShape',
   // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
   'edit.homeLoop.addPoint': 'points',
   'edit.homeLoop.point.remove': 'points',

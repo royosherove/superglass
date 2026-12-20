@@ -24,7 +24,7 @@ import { cutShort } from '../testing/cutShort'
 import { lookAt } from './look'
 import { packInstallRoute } from './planRoute'
 import { HELLO, SVG, lay, smallFile } from './testing/laid'
-import { treeOf, withoutPage } from './testing/trees'
+import { holdsWritten, treeOf, withoutPage } from './testing/trees'
 
 /**
  * `POST /api/pack-install`, end to end: a real server on a free port and a throwaway workspace, with a stand-in
@@ -759,7 +759,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [], originNotKept: [] }])
     expect(headers).toMatchObject(BROWSER_SAFE)
     expect(requests()).toEqual({ lookedUp: [HOST, HOST], dialled: 2, got: [ZIP_PATH, AT_COMMIT] })
-    expect(holds(path.join(packs, 'uml'))).toEqual(withoutPage(holds(HELLO)))
+    expect(holds(path.join(packs, 'uml'))).toEqual(withoutPage(holdsWritten(HELLO)))
     expect(logged).toEqual([`Pack install: ${HOST}: a plan for 1 pack.`, `Pack install: ${HOST}: wrote 1 of 1 pack.`])
   })
 
@@ -813,7 +813,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     const { status, body } = await write(word, ticks)
     const [{ id, to }] = body.replaced as { id: string; to: string }[]
     expect([status, body.installed, id, path.dirname(path.dirname(to)), path.basename(to)]).toEqual([200, ['uml'], 'uml', path.join(packs, '.removed'), 'uml'])
-    expect([holds(to), holds(path.join(packs, 'uml'))]).toEqual([stood, withoutPage(holds(HELLO))])
+    expect([holds(to), holds(path.join(packs, 'uml'))]).toEqual([stood, withoutPage(holdsWritten(HELLO))])
   })
 
   it('stops at the pack that the writer refuses: what was written stays, the packs after it are not tried, and the answer says which', async () => {

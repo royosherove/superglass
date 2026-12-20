@@ -32,6 +32,7 @@ import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
+import { sheetKeptSaid } from './sheetSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 import { sankeysSaid } from './sankeyRead'
 import { ADD_A_PHASE } from './phases'
@@ -512,7 +513,8 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     // Its sheet in the 3D view, where it is not the see-through one, in the pane's words and rounding.
     const sheet = sheetMark(layer)
     if (sheet) marks.push(sheet)
-    lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty', layerColour(layer, i)].filter(Boolean).join(', ')}`)
+    // The outline and the size of its sheet, only where the layer keeps one.
+    lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), sheetKeptSaid(layer, { nodes: content.nodes, settings: doc.settings }), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty', layerColour(layer, i)].filter(Boolean).join(', ')}`)
     for (const node of nodes) {
       lines.push(`${indent}  ${shapeLine(doc, content, node, groupOf.get(node.id), ofSankeys.bar(node.id))}`)
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)

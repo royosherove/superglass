@@ -791,10 +791,17 @@ the outline says `solid` or `60% solid` of such a layer), `outlineOnly: true` (n
 but a striped outer edge and its name tag, the far left of the pane's slider; it takes the place of a number, and
 `false`, or a number in `solid`, brings the sheet back; the outline says `outline only` of such a layer),
 `moveBy` (`{ "x": 40, "z": -20 }`: moves the layer across its plane by that distance, as a drag of its name does;
-one of the two left out is 0).
+one of the two left out is 0), `sheet` (`{ "x": 0, "z": 0, "width": 800, "depth": 600 }`: the middle and the size
+of the layer's sheet in the 3D view, the four together; `null` gives the sheet the size that fits its shapes
+again), `sheetShape` (the outline of the sheet: `square`, `rounded`, `circle`, `diamond` or `hexagon`; `null`
+takes the outline off, as `square` does).
 
 ```json
 { "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
+```
+
+```json
+{ "op": "updateLayer", "layer": "Data", "sheetShape": "circle", "sheet": { "x": 0, "z": 0, "width": 800, "depth": 600 } }
 ```
 
 `moveBy` moves the shapes of the layer that are not locked, in every phase, with the bend points between them
@@ -816,12 +823,30 @@ drawing that a file holds.
 In the file of a drawing a layer may also say where its sheet lies and how large it is: `sheetX` and `sheetZ`
 (the middle of the sheet) with `sheetWidth` and `sheetDepth`, all four together. The 3D view then draws that
 sheet, and makes it larger on a side where a shape of the layer would stand outside it. A layer that says none
-of the four has the sheet that fits its shapes. No operation sets the four yet.
+of the four has the sheet that fits its shapes.
+
+`sheet` sets the four, and `"sheet": null` takes them off. A box is taken only where the sheet then holds every
+shape of the layer, with one step of the grid to spare, inside the outline that the layer has after the
+operation. A box that would leave a shape out is refused, with nothing written, and the refusal says a box
+that holds the shapes and is taken when it is sent: send that one, or a larger one about the same middle. It
+is not always the smallest box that is taken. A layer with no shape takes any box. The sheet of a locked
+layer is not sized: unlock the layer in the same operation or before it. `sheet` is done before `moveBy`,
+which then carries the box with the shapes. Each box counts fifty for every shape and connector of its
+diagram towards the arranging that one batch may do, as a move of the layer does.
 
 A layer may also say the outline of its sheet in the file: `sheetShape` is `rounded`, `circle`, `diamond` or
 `hexagon`, and a layer that says none has a square sheet. The 3D view makes such a sheet large enough to keep the
-shapes of the layer inside its outline. A word that this version does not know stays in the file and its sheet is
-drawn square. No operation sets it yet.
+shapes of the layer inside its outline, so `sheetShape` alone is never refused for the size of a sheet: a box
+that the layer keeps is drawn larger where the new outline needs it. A locked layer takes `sheetShape` too.
+`"sheetShape": null` takes the word off, as `square` does: the layer has the square sheet again. The operation
+takes these five words in small letters and refuses any other. A file is read differently: a short word that
+this version does not know stays in the file and its sheet is drawn square.
+
+The outline says `circle sheet`, `sheet of 800 x 600 around 0,0`, or both in one, on the line of a layer that
+keeps them, and `sheet with an outline this version does not draw` for a word of a file that it does not know.
+The list of changes says where the outline or the box of a sheet changed. Both say the size of a sheet as the
+3D view draws it, which is larger than the box that the layer keeps where a shape or the outline needs the
+room, with three decimals at the most. The file keeps every digit of the box.
 
 ### removeLayer
 
@@ -3483,7 +3508,8 @@ simulate, observe, bottleneck, movie, phases; added: x-costs ("Costs").`
 A pack is a folder in `packs/` of the workspace, one that a person copies in or installs with
 `superglass pack install` ([cli.md](cli.md)): pictures to place as shapes, and shapes written as small files.
 It is data, never a program: nothing of a pack is run. The server reads packs, and writes one only for
-`POST /api/pack-install` ([below](#what-an-install-from-github-would-do)). The folder
+`POST /api/pack-install` ([below](#what-an-install-from-github-would-do)). An install writes each picture
+as Superglass writes pictures out, or leaves it out ([cli.md](cli.md), `superglass pack install`). The folder
 is looked at again at every question, so a pack is there at the next one after the copy, with no restart.
 `examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
 folder `packs/` when it starts, where nothing stands under that name.
@@ -3542,7 +3568,8 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   of icons`.
 - **An icon set.** A pack can also bring one icon set: `"brings": { "iconSet": { "contract": 1 } }`, with the
   set's files in its folder `iconSet/`: `<concept id>.svg`, a picture for a concept, and `grammar.json`, the
-  set's grammar. A set has pictures, a grammar, or both. They say what an icon set that you add as an extension
+  set's grammar. A picture's name may end in `.SVG`: an install writes it as `.svg`. A set has pictures, a
+  grammar, or both. They say what an icon set that you add as an extension
   says in one file ([extensions.md](extensions.md), "An icon set"), and they pass the same check.
   `superglass pack check <folder>` reads the set. Its card then says `Brings 2 shapes, 3 pictures and an icon
   set.` and what the set holds: `Icon set: 12 pictures of its own, 342 from its grammar.` A pack with an icon
@@ -3557,7 +3584,7 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   is: it must be written in the artwork format. In `brings.iconSet`, `order` and `lines` are for the sets that
   come with Superglass: in your pack they are left out with a note.
   `superglass pack install` and "Install packs from GitHub" install the set with the pack, after the one
-  question. The card names the set and says `It changes no drawing until you choose it.` A set that is
+  question, and write its files as Superglass writes them out. The card names the set and says `It changes no drawing until you choose it.` A set that is
   left out is not written, the card says why, and the rest of the pack is installed. A set is also left out
   when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot share an
   id. A pack that a Superglass before this one installed has no `iconSet/`, and its row says so: install it

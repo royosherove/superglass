@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `superglass pack install` and "Install packs from GitHub" now write each picture of a pack as Superglass
+  writes pictures out: its shapes and their colours. A picture that is not in the artwork format is written
+  as it is when it is a drawing and nothing more. Any other picture is left out, and the card names it and
+  says why: save it as plain SVG in a drawing program, or copy the pack's folder into `packs/` yourself. A
+  pack that is installed already stays as it is. `superglass pack list` now names the shape theme of a
+  pack's icon set, and `--replace` says when an icon set goes with the old pack.
+- An agent can size and shape the sheet of a layer. The operation `updateLayer` takes `sheet` (where the
+  sheet lies and how large it is, or `null` for the size that fits its shapes) and `sheetShape` (square,
+  rounded, circle, diamond or hexagon). A size that would leave a shape of the layer outside its sheet is
+  refused, and the answer says a size that holds them and is taken when it is sent. The outline of a
+  diagram and the list of changes say the shape and the size of a sheet.
+
 ## 0.8.0
 
 - You can choose the icon set of a pack. A pack in your `packs/` folder that brings an icon set now has a row

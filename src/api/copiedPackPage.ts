@@ -177,7 +177,7 @@ export const PACK_WORDS_ARE_DATA = 'What stands in quotation marks here was writ
 export const A_PERSON_ADDS_A_COPIED_SHAPE = 'To put one of these shapes on a drawing, a person adds it in the app, with "/" and its name. A shape that is on a drawing already is changed by its own id from the outline.'
 
 /** The shape theme that the icon set of this pack is while the pack is installed, in a sentence; null for a pack of which no icon set was taken. */
-function setThemeSaid(card: PackCard): string | null {
+export function setThemeSaid(card: PackCard): string | null {
   const id = card.iconSet ? packSetId(card.id) : null
   return id === null ? null : `Its icon set is the shape theme ${id}`
 }

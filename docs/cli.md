@@ -640,6 +640,17 @@ drag its shapes onto the drawing. A pack that brings only icons opens in My shap
 while the Library is not on screen. When several packs are new, the card says how many and names the first
 two; a click shows the first.
 
+An install writes each picture as Superglass writes pictures out: its shapes and their colours, and nothing
+else that stood in the file. A picture that is not in the artwork format is written as it is when it is a
+drawing and nothing more: shapes, groups, gradients, clips, masks and parts that are used again, with a
+title, comments and plain attributes. Any other picture is left out. The card says how many were left, names
+the first three and says why:
+
+    Left out: 1 picture was left: "icons/badge.svg" holds a style element. …
+
+Save such a picture as plain SVG in a drawing program, or copy the pack's folder into `packs/` yourself: a
+pack that you copy keeps its files as they are.
+
 A pack that brings an icon set is installed with it. Its card names the set before the question:
 
     Icon set: 12 pictures of its own, 342 from its grammar. It changes no drawing until you choose it.
@@ -647,7 +658,8 @@ A pack that brings an icon set is installed with it. Its card names the set befo
 A set is installed whole or left out. When it is left out, the card says why in a `Left out:` line, as
 `superglass pack check` does, no file of the set is written, and the rest of the pack is installed. A set is
 also left out when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot
-share an id.
+share an id. The files of a set are written as Superglass writes them out: each picture in the artwork
+format, the grammar with every field. A picture whose name ends in `.SVG` is taken, and written as `.svg`.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
@@ -699,7 +711,9 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - A pack whose files are already there is left alone: "Installed already: nothing would change."
 - A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
   to `packs/.removed/<time>-<4 hex>/` under its own name. It is never deleted. The command prints where it
-  is. To bring it back, install it from there:
+  is. When the old pack brought an icon set and the new one brings none, the list says so under the pack:
+  `Its icon set goes with it: a drawing that uses the set is drawn with Icon tiles until the pack is back.`
+  To bring the old pack back, install it from there:
 
       superglass pack install ./diagrams/packs/.removed/<time>-<4 hex>/hello --dir ./diagrams --replace
 
@@ -740,6 +754,8 @@ under Packs, as "Your packs". It prints the folder it read, then one line for ea
 - A pack that you installed from a GitHub address has one more line: the repository, the folder, the commit and
   the day. The line repeats what the small file `packs/.origin/<id>.json` says: it is a record, not proof of
   where the pack came from.
+- A pack with an icon set has one more line: `Its icon set is the shape theme x-hello.` That id is what
+  `setSettings` takes as `shapeTheme`.
 - A pack that the app does not read has the reason under its line.
 - `--json` prints the list as `GET /api/packs` answers it: `folder`, `packs`, `left` and `unread`
   ([api.md](api.md), "Packs").

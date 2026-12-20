@@ -75,10 +75,10 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'updateLayer',
-    does: 'rename, recolour, hide, lock or move a layer, or make its sheet solid or outline only',
-    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy'],
+    does: 'rename, recolour, hide, lock or move a layer, or set how solid, how large and of which outline its sheet is',
+    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy', 'sheet', 'sheetShape'],
     signature:
-      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does)',
+      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does), sheet: { x, z, width, depth } (the middle and the size of its sheet; refused where a shape of the layer would be left out, with a box that holds them and is taken when it is sent; refused on a locked layer; null: the size that fits its shapes again), sheetShape: square|rounded|circle|diamond|hexagon (the outline of its sheet; a locked layer takes it too; null: the square again)',
     example: { op: 'updateLayer', layer: 'Layer 1', name: 'Clients', color: 'teal' },
   },
   {

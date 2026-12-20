@@ -10,7 +10,7 @@ import {
 } from '../model/defaults'
 import { arriveUpright, becomeConcept, changeKind } from '../model/become'
 import { brokenAddress, notRead } from '../art/imageText'
-import { hasOfficialArt, isShapeTheme, shapeThemes } from '../art/registry'
+import { hasOfficialArt, isOutsideSet, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
 import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
@@ -74,7 +74,9 @@ import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, dis
 import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
-import { keepSheet } from '../model/layerSheet'
+import { keepSheet, keepSheetBox, keepSheetShape, SHEET_SHAPES, sheetShapeOf } from '../model/layerSheet'
+import type { SheetBox, SheetShape } from '../model/layerSheet'
+import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
@@ -180,6 +182,7 @@ import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
+import { sheetBoxWritten, sheetDrawnOf } from './sheetSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
@@ -422,6 +425,19 @@ export interface UpdateLayerOp extends Targeted {
    * Done after the other fields of the operation. Refused where it would take a place past the end of the world.
    */
   moveBy?: { x?: number; z?: number }
+  /**
+   * The box of the layer's sheet in the 3D view: its middle (`x`, `z`) and its size, the four together. Refused
+   * where it would leave a shape of the layer outside the sheet or nearer to its rim than a kept sheet lies, in
+   * the outline that the layer has after this operation: the refusal says a box that holds the shapes and is
+   * taken when it is sent.
+   * Null: the sheet has the size that is worked out from its shapes again. Done before `moveBy`.
+   */
+  sheet?: SheetBox | null
+  /**
+   * The outline of the layer's sheet in the 3D view. "square" is the sheet that every layer starts with; null
+   * takes the word off the layer, which then has that sheet again.
+   */
+  sheetShape?: SheetShape | null
 }
 
 export interface RemoveLayerOp extends Targeted {
@@ -3139,6 +3155,10 @@ const updateLayer: Handler = (c, f, scope) => {
   const moveBy = f.object('moveBy')
   const by = moveBy && { x: moveBy.number('x', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST), z: moveBy.number('z', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST) }
   moveBy?.finish()
+  const sheetShapeOff = f.isNull('sheetShape')
+  const sheetShape = f.oneOf('sheetShape', SHEET_SHAPES)
+  const sheetOff = f.isNull('sheet')
+  const sheet = sheetAsked(c, f.object('sheet'))
   f.finish()
   if (by && by.x === undefined && by.z === undefined) c.fail(`"moveBy" needs "x" or "z": how far the layer goes across its plane, in units of the drawing, like ${MOVE_BY_EXAMPLE}.`)
   if (ground === false) c.fail('"ground" can only be true: to move the ground, make another layer the ground layer.')
@@ -3159,6 +3179,8 @@ const updateLayer: Handler = (c, f, scope) => {
     moveLayerAt(layers, layers.indexOf(layer), index)
   }
   if (ground) scope.content.groundLayerId = layer.id
+  if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(layer, sheetShape)
+  if (sheet || sheetOff) sheetSized(c, scope.content, layer, sheet ?? null)
   const result: OpResult = { op: 'updateLayer', id: layer.id }
   return by ? { ...result, ...layerMovedBy(c, scope.content, layer, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
 }
@@ -3172,6 +3194,79 @@ const MOVE_BY_EXAMPLE = '{ "x": 40, "z": -20 }'
  * server makes: a layer with no shape that keeps no box is moved by that sheet.
  */
 const SHEETS_FIT_OWN_SHAPES = true
+
+/** "sheet" as it is written: the four numbers of a box, each within what a file can say. Undefined where the field is absent. */
+function sheetAsked(c: Context, sheet: Fields | undefined): SheetBox | undefined {
+  if (!sheet) return undefined
+  const [x, z] = [sheet.number('x', -WORLD, WORLD), sheet.number('z', -WORLD, WORLD)]
+  const [width, depth] = [sheet.number('width', 1, EXTENT), sheet.number('depth', 1, EXTENT)]
+  sheet.finish()
+  if (x === undefined || z === undefined || width === undefined || depth === undefined) {
+    return c.fail(`"sheet" needs "x", "z", "width" and "depth" together, the middle of the sheet and its size, like ${SHEET_EXAMPLE}; null gives the sheet the size that is worked out from its shapes.`)
+  }
+  return { x, z, width, depth }
+}
+
+const SHEET_EXAMPLE = sheetBoxWritten({ x: 0, z: 0, width: 400, depth: 300 })
+
+/** The sheet that the model draws for a layer that keeps that box, in the outline that the layer has. */
+function sheetDrawnFor(c: Context, content: DiagramContent, layer: Layer, box: SheetBox): Rect2 {
+  const kept = { ...layer }
+  keepSheetBox(kept, box)
+  return sheetDrawnOf(kept, box, { nodes: content.nodes, settings: c.doc.settings })
+}
+
+/** Whether the model draws the sheet of a layer that keeps that box as the box itself, to the last digit of its four sides. */
+function sheetDrawnAsKept(c: Context, content: DiagramContent, layer: Layer, box: SheetBox): boolean {
+  const [asked, drawn] = [sheetBoxRect(box), sheetDrawnFor(c, content, layer, box)]
+  return drawn.minX === asked.minX && drawn.maxX === asked.maxX && drawn.minZ === asked.minZ && drawn.maxZ === asked.maxZ
+}
+
+/**
+ * `updateLayer` with "sheet": the layer keeps that box of its sheet, or none (null). The sheet of a locked layer
+ * is sized by no way, as under a hand. A box is taken where the model draws the sheet as the box itself: the
+ * sheet then holds every shape of its layer with the margin of a kept sheet, inside the outline of the layer.
+ * A box that the model would draw larger is refused with a box that holds those shapes and is taken.
+ * Each box tells the budget of arranging of its batch what a move of the layer tells it (`LAYER_MOVE_READINGS`):
+ * a box costs about what a move costs, so a batch of boxes is stopped where a batch of moves is.
+ */
+function sheetSized(c: Context, content: DiagramContent, layer: Layer, box: SheetBox | null): void {
+  if (layer.locked) c.fail(`layer ${nameLayer(layer)} is locked, so "sheet" cannot size its sheet: unlock it in this operation or before it with { "op": "updateLayer", "layer": ${JSON.stringify(layer.id)}, "locked": false }.`)
+  if (box) {
+    tellSankeyWork(c, content, LAYER_MOVE_READINGS)
+    if (!sheetDrawnAsKept(c, content, layer, box)) c.fail(sheetLeavesOut(c, content, layer))
+  }
+  keepSheetBox(layer, box)
+}
+
+/**
+ * A box that holds the shapes of a layer and that `sheetSized` takes as it is written: the sheet that the model
+ * draws around those shapes, or that sheet with one more margin on every side. A box is said by its middle and
+ * its size, and so said the model's own sheet does not always reckon back to the lines of the grid that it lies
+ * on (a grid of 13.37): a side that comes out a last digit inside its line is drawn a step further out. The
+ * roomier box lies clear of every line that a shape holds. Undefined where no such box is one that a file can say.
+ */
+function sheetBoxTaken(c: Context, content: DiagramContent, layer: Layer): SheetBox | undefined {
+  const shapes = footprintUnion(Object.values(content.nodes).filter((node) => node.layerId === layer.id))
+  if (!shapes) return undefined
+  // A box of no size in the middle of the shapes: the model grows it to a sheet that holds them.
+  const own = rectSheetBox(sheetDrawnFor(c, content, layer, { x: (shapes.minX + shapes.maxX) / 2, z: (shapes.minZ + shapes.maxZ) / 2, width: 0, depth: 0 }))
+  const margin = keptSheetMargin(c.doc.settings.gridSize)
+  const roomier = { ...own, width: own.width + 2 * margin, depth: own.depth + 2 * margin }
+  const kept = (box: SheetBox): boolean => box.width <= EXTENT && box.depth <= EXTENT && Math.abs(box.x) <= WORLD && Math.abs(box.z) <= WORLD
+  return [own, roomier].find((box) => kept(box) && sheetDrawnAsKept(c, content, layer, box))
+}
+
+/** The refusal of a box that leaves a shape of the layer out: a box that holds them and is taken, or that no box which a file can say does. */
+function sheetLeavesOut(c: Context, content: DiagramContent, layer: Layer): string {
+  const outline = sheetShapeOf(layer)
+  const leaves = `"sheet" would leave a shape of layer ${nameLayer(layer)} outside its sheet, or nearer to its rim than ${keptSheetMargin(c.doc.settings.gridSize)}`
+  const taken = sheetBoxTaken(c, content, layer)
+  if (!taken) {
+    return `${leaves}: its shapes lie further apart, or further out, than a sheet can be kept (a side of ${EXTENT} at the most, its middle within ${WORLD}), so bring them closer together or leave the size to be worked out.`
+  }
+  return `${leaves}: a box that holds them all${outline === 'square' ? '' : ` in a ${outline} sheet`} and is taken when it is sent is ${sheetBoxWritten(taken)}.`
+}
 
 /**
  * `updateLayer` with "moveBy": the layer moved across its plane as a drag of its name moves it, by the model's
@@ -3212,10 +3307,11 @@ function layerMovedBy(c: Context, content: DiagramContent, layer: Layer, by: Vec
 }
 
 /**
- * What one "moveBy" tells the budget of arranging of its batch, in readings of the shapes and the connectors of
- * its diagram (`tellSankeyWork`): a move reads them all several times, whichever layer it moves. On the largest
- * drawing that a file holds (20,000 shapes and 40,000 connectors) a batch is carried out for 33 moves and
- * refused at the 34th; 10,000 moves on a drawing of 200 shapes and connectors are carried out.
+ * What one "moveBy", and one box of "sheet", tells the budget of arranging of its batch, in readings of the
+ * shapes and the connectors of its diagram (`tellSankeyWork`): a move reads them all several times, whichever
+ * layer it moves. On the largest drawing that a file holds (20,000 shapes and 40,000 connectors) a batch is
+ * carried out for 33 moves and refused at the 34th; 10,000 moves on a drawing of 200 shapes and connectors are
+ * carried out.
  */
 const LAYER_MOVE_READINGS = 5
 
@@ -5947,7 +6043,8 @@ const setSettings: Handler = (c, f, scope) => {
     if (waits !== null) c.fail(waits)
     const themes = shapeThemes()
     const ofAPack = packSetNotHere(shapeTheme)
-    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
+    // The name of a set from outside is a stranger's text: it stands in marks that it cannot close.
+    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${isOutsideSet(t.id) ? show(t.name) : t.name})`).join(', ')}.`)
   }
   const palette = f.oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)

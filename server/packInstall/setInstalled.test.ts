@@ -144,14 +144,20 @@ describe('a look at a pack that brings an icon set', () => {
 })
 
 describe('an install of a pack that brings an icon set', () => {
-  it('writes the set whole, byte for byte, and the pack that stands says what the look said', async () => {
+  it('writes the set whole as the app writes it out, and the pack that stands says what the look said', async () => {
     const folder = laid({ 'agent.svg': agent, 'grammar.json': GRAMMAR })
     const pack = looked(folder)
     const workspace = fresh()
 
     expect(planInstall(workspace, [pack])).toEqual([{ does: 'install' }])
     expect(await write(workspace, pack)).toEqual({ ok: true, moved: null })
-    expect(lies(path.join(standing(workspace), 'iconSet'))).toEqual(lies(path.join(folder, 'iconSet')))
+    // The picture is one of the app's own, which is the written-out form already; the grammar is written with every field.
+    const grammar = fs.readFileSync(path.join(standing(workspace), 'iconSet', 'grammar.json'), 'utf8')
+    expect(lies(path.join(standing(workspace), 'iconSet'))).toEqual([`agent.svg ${agent.length}`, `grammar.json ${grammar.length}`])
+    expect(fs.readFileSync(path.join(standing(workspace), 'iconSet', 'agent.svg'), 'utf8')).toBe(agent)
+    expect(grammar).toBe(JSON.stringify(JSON.parse(grammar)))
+    expect(JSON.parse(grammar)).toMatchObject(JSON.parse(GRAMMAR))
+    expect(Object.keys(JSON.parse(grammar)).length).toBeGreaterThan(Object.keys(JSON.parse(GRAMMAR)).length)
     expect(readPack(standing(workspace), 'mine').row).toMatchObject({ iconSet: pack.row.iconSet, icons: ['crate'], left: [], faults: [] })
     expect(planInstall(workspace, [looked(folder)])).toEqual([{ does: 'same' }])
   })

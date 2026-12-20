@@ -769,6 +769,13 @@ updateLayer moveBy: refused
 updateLayer name: kept
 updateLayer op: refused
 updateLayer outlineOnly: refused
+updateLayer sheet (a name): refused
+updateLayer sheet.depth: refused
+updateLayer sheet.width: refused
+updateLayer sheet.x: refused
+updateLayer sheet.z: refused
+updateLayer sheet: refused
+updateLayer sheetShape: refused
 updateLayer solid: refused
 updateLayer visible: refused
 updateLoop back: refused

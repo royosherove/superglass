@@ -51,10 +51,10 @@ beforeEach(async () => {
 })
 
 /** Lays a pack that brings pictures and an icon set into the workspace; `set` is its grammar, or a text that no set takes. */
-async function pack(id: string, set = GRAMMAR): Promise<string> {
+async function pack(id: string, set = GRAMMAR, name = `Pack ${id}`): Promise<string> {
   const folder = path.join(dir, 'packs', id)
   const files = {
-    'superglass-pack.json': JSON.stringify({ format: 'superglass-pack', version: 1, name: `Pack ${id}`, about: 'Made up for a row.', brings: { icons: { contract: 1 }, iconSet: { contract: 1 } } }),
+    'superglass-pack.json': JSON.stringify({ format: 'superglass-pack', version: 1, name, about: 'Made up for a row.', brings: { icons: { contract: 1 }, iconSet: { contract: 1 } } }),
     'icons/crate.svg': PICTURE,
     'iconSet/grammar.json': set,
   }
@@ -98,6 +98,14 @@ describe('the icon set of a pack in the server\'s process', () => {
   it('takes the set at the first operation after the pack was copied in, with no question before it', async () => {
     await pack('quay')
     expect((await ops({ op: 'setSettings', shapeTheme: packSetId('quay') })).status).toBe(200)
+  })
+
+  it('names the set of a pack between quotation marks that the name cannot close, in the list of a refusal', async () => {
+    await pack('quay', GRAMMAR, 'Quay"), "x-pier" (Pier')
+    const refused = await ops({ op: 'setSettings', shapeTheme: 'slatee' })
+    expect(refused.body.error).toContain(String.raw`"x-quay" ("Quay\"), \"x-pier\" (Pier")`)
+    // A set of the app's own is named as before.
+    expect(refused.body.error).toContain('"classic" (Classic shapes)')
   })
 
   it('refuses the id of a set whose pack is not installed, in one sentence that names the pack', async () => {

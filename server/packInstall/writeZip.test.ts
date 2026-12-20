@@ -10,7 +10,7 @@ import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
 import { lookAtZip } from './lookZip'
 import { HELLO } from './testing/laid'
-import { lies, treeOf, withoutPage } from './testing/trees'
+import { asWritten, lies, liesWritten, treeOf, withoutPage } from './testing/trees'
 import { planInstall, startInstall, WRITE_SAYS, writePack } from './write'
 
 /** The writer of packs takes a pack that the look of a repository zip showed as it takes one of a folder. */
@@ -51,7 +51,7 @@ const write = (workspace: string, pack: MemoryPack, replaces: string | null = nu
 const standing = (workspace: string, id = 'hello'): string => path.join(workspace, 'packs', id)
 
 describe('a pack that was looked at in a repository zip is written into packs/ of a workspace', () => {
-  it('lands whole: every file under the name the app made, a plain file of its user alone, and the app lists the row that the look showed', async () => {
+  it('lands whole: every file under the name the app made, a plain file of its user alone, a picture as the app writes it out, and the app lists the row that the look showed', async () => {
     const pack = await fromZip()
     const workspace = fresh()
 
@@ -59,13 +59,14 @@ describe('a pack that was looked at in a repository zip is written into packs/ o
     expect(lies(workspace)).toEqual([])
     expect(await write(workspace, pack)).toEqual({ ok: true, moved: null })
 
-    expect(lies(workspace)).toEqual(['packs/', 'packs/hello/', 'packs/hello/icons/', 'packs/hello/shapes/', ...pack.files.map(({ as, entry }) => `packs/hello/${as} ${entry.data?.length}`)].sort())
-    for (const { as, entry } of pack.files) {
+    const meant = Object.fromEntries(pack.files.map(({ as, entry }) => [as, asWritten(as, Buffer.from(entry.data ?? []))]))
+    expect(lies(workspace)).toEqual(['packs/', 'packs/hello/', 'packs/hello/icons/', 'packs/hello/shapes/', ...pack.files.map(({ as }) => `packs/hello/${as} ${meant[as].length}`)].sort())
+    for (const { as } of pack.files) {
       const written = path.join(standing(workspace), ...as.split('/'))
-      expect([as, fs.readFileSync(written).equals(Buffer.from(entry.data ?? [])), fs.statSync(written).mode & 0o777]).toEqual([as, true, 0o600])
+      expect([as, fs.readFileSync(written).equals(meant[as]), fs.statSync(written).mode & 0o777]).toEqual([as, true, 0o600])
     }
     expect(shown(readPack(standing(workspace), 'hello').row)).toEqual(shown(pack.row))
-    expect(lies(standing(workspace))).toEqual(withoutPage(lies(HELLO)))
+    expect(lies(standing(workspace))).toEqual(withoutPage(liesWritten(HELLO)))
   })
 
   it('leaves alone a pack whose files stand there byte for byte, and replaces one that differs in a byte: the pack that stood lies whole in packs/.removed', async () => {

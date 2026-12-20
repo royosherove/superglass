@@ -2,6 +2,7 @@ import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
 import { ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
+import type { PictureLeft } from './writtenByInstall'
 
 /**
  * What is said of the files a reader of a pack leaves, where two readers leave the same thing: the server,
@@ -25,6 +26,36 @@ const MB = 1024 * 1024
 /** What a folder's name is not, where a drawing cannot keep a thing of the pack under it (`canNameShapes`). */
 const NOT_A_NAME_TO_KEEP = 'this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.'
 const A_LINK_POINTS_AWAY = 'a pack brings its own files, and a link points at another place.'
+
+/** How many of the pictures that an install leaves are named. */
+const NAMED_OF_LEFT = 3
+
+/** Why an install writes nothing of a picture, as the words after the picture's file: one for each thing that the walk of a picture names (./writtenByInstall.ts). */
+const PICTURE_LEFT: Readonly<Record<PictureLeft, string>> = {
+  script: 'holds a script',
+  style: 'holds a style element',
+  foreign: 'holds a foreign object',
+  frame: 'holds a frame',
+  image: 'holds an image',
+  anchor: 'holds a link',
+  text: 'holds text outside a title',
+  animation: 'holds an animation',
+  second: 'holds a second svg element',
+  event: 'holds an attribute that begins with "on"',
+  reference: 'refers to something outside its own file',
+  prefix: 'says xlink:href where its svg element has no xmlns:xlink',
+  namespace: 'holds an element or an attribute of a drawing program\'s own',
+  unknown: 'holds an element or an attribute that an install does not write',
+  value: 'holds a value that is more than numbers, words and colours',
+  entity: 'holds a reference between "&" and ";" where an install takes none',
+  doctype: 'holds a DOCTYPE',
+  instruction: 'holds an instruction other than the XML declaration',
+  comment: 'holds a comment that is more than plain words',
+  deep: 'refers to its own parts more deeply than an install follows',
+  unread: 'cannot be read to its end as plain SVG',
+  bare: 'has no xmlns="http://www.w3.org/2000/svg" on its svg element',
+  heavy: `is more than ${formatCount(PACK_LIMITS.svgBytes)} bytes as it is written`,
+}
 
 export const LEFT_SAYS = {
   links: (many: number): string => `${counted(many, 'link')} ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
@@ -52,6 +83,12 @@ export const LEFT_SAYS = {
   pastBound: (bound: string): string => `The app does not read it: ${bound}.`,
   /** Of a picture that the app redraws in a browser, so that only a look in the app shows what comes of it: `where` as above. */
   redrawn: (where: string): string => `${where} is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`,
+  /**
+   * Of the pictures that an install does not write (./writtenByInstall.ts): `files` are their files, each said in
+   * quotation marks, with why. The first three are named, and what a person can do is said once.
+   */
+  notWritten: (files: readonly { file: string; why: PictureLeft }[]): string =>
+    `${counted(files.length, 'picture')} ${was(files.length)} left: ${files.slice(0, NAMED_OF_LEFT).map(({ file, why }) => `${file} ${PICTURE_LEFT[why]}`).join(', ')}${files.length > NAMED_OF_LEFT ? `, and ${formatCount(files.length - NAMED_OF_LEFT)} more` : ''}. An install writes a picture of the artwork format as the app writes it out, and any other picture only where it is a drawing and nothing more. Save a picture that was left as plain SVG in a drawing program, or copy the folder of the pack into the folder "packs" of the workspace by hand.`,
   /** Of a pack that brings shapes in a folder whose name a drawing cannot keep them under (`canNameShapes`). */
   nameKeepsNoShape: `The shapes of this pack were left: a drawing keeps a shape under its pack's folder's name, and ${NOT_A_NAME_TO_KEEP}`,
   loose: (many: number, file: string = PACK_FILE): string => `${counted(many, '.svg file')} beside ${file} ${was(many)} passed over: a pack with the small file keeps its pictures in its folder "${ICONS}".`,

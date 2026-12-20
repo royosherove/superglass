@@ -27,6 +27,11 @@ import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
  *   toward the bytes of one look. The written folder is then read as the app reads a pack that stands in this
  *   workspace, its icon set through the check of an icon set once more, and where its row or its card is not
  *   the one that was shown, nothing moves.
+ * - A PICTURE IS WRITTEN AS THE APP KEEPS IT. Of a picture, and of a file of an icon set, the look says the text
+ *   that is written (`LookedFile.writes`): the form that the app writes out, never a text of the file that is
+ *   no part of a drawing. The file itself is still opened again and held to the bytes that the look read. The
+ *   small file and a shape's file are written as they were read. A note of where a pack came from says each
+ *   file as it was written.
  * - A PACK OF MEMORY IS WRITTEN AS A PACK OF A FOLDER. Its bytes are asked again of the one place that the look
  *   asked (`listedBytes`) and held to the same bound and the same SHA-256. It has no folder, so nothing of a
  *   disk is asked where it lies; every path that is made for it is one of this workspace.
@@ -150,14 +155,21 @@ function again(file: LookedFile<LookEntry>): Buffer | null {
   return bytes !== null && sha256Of(bytes) === file.sha256 ? bytes : null
 }
 
-/** Whether the pack that stands under the id is the pack of the look: every file that would be written, byte for byte, and the same row. */
+/** What an install writes of a file of the look, whose bytes were read again: the text that the look said for it, or those bytes where it said none. */
+const meant = (file: LookedFile<LookEntry>, bytes: Buffer): Buffer => (file.writes === undefined ? bytes : Buffer.from(file.writes))
+
+/**
+ * Whether the pack that stands under the id is the pack of the look: the same row, and every file byte for byte
+ * as it would be written, or as the look read it: a pack that stands with its files as they came is not written
+ * again.
+ */
 function standsAlready(packs: string, pack: ShownPack): boolean {
   const folder = path.join(packs, pack.row.id)
   const files: readonly LookedFile<LookEntry>[] = pack.files
   const sameBytes = files.every((file) => {
     const there = bytesOf(inside(folder, file.as), BYTES_MOST[file.kind])
     const here = again(file)
-    return there !== null && here !== null && there.equals(here)
+    return there !== null && here !== null && (there.equals(meant(file, here)) || there.equals(here))
   })
   return sameBytes && shown(readPack(folder, pack.row.id, bytesOf, path.dirname(packs)).row) === shown(pack.row)
 }
@@ -248,15 +260,16 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
   made.push(incoming)
   for (const file of files) {
-    const bytes = again(file)
-    if (bytes === null || into.bytes + bytes.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
-    into.bytes += bytes.length
+    const read = again(file)
+    if (read === null || into.bytes + read.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
+    into.bytes += read.length
+    const bytes = meant(file, read)
     const to = inside(incoming, file.as)
     if (!made.includes(path.dirname(to))) made.push(make(path.dirname(to)))
     // Noted before it is written: a write that the system refuses in the middle has made the file.
     made.push(to)
     writeFileSync(to, bytes, { flag: 'wx', mode: 0o600 })
-    rows.push({ path: file.as, bytes: bytes.length, sha256: file.sha256 })
+    rows.push({ path: file.as, bytes: bytes.length, sha256: sha256Of(bytes) })
   }
   const written = readPack(incoming, pack.row.id, bytesOf, into.workspace)
   if (shown(written.row) !== shown(pack.row) || said(cardOf(written)) !== said(pack.card)) throw new Stopped(WRITE_SAYS.changed)

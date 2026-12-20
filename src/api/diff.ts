@@ -28,6 +28,7 @@ import { decisionOutline } from './decisions'
 import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
+import { sheetKeptChanges } from './sheetSaid'
 import { farEndSaid } from './loopSaid'
 import { amountChanged, bandListed, bandsCounted, barByHandListed, barsByHandCounted, handOfBar, laidAnew, MOST_BARS_NOTED, nowBand, nowPlain, sankeyAdded, sankeyRemoved, sankeysSaid, turnedCounted } from './sankeyRead'
 import type { SankeysSaid } from './sankeyRead'
@@ -355,7 +356,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   return lines
 }
 
-function layerLines(before: DiagramContent, after: DiagramContent): string[] {
+function layerLines(before: DiagramContent, after: DiagramContent, doc: ArchDocument): string[] {
   const lines: string[] = []
   const was = new Map(before.layers.map((l) => [l.id, l]))
   const is = new Map(after.layers.map((l) => [l.id, l]))
@@ -370,6 +371,7 @@ function layerLines(before: DiagramContent, after: DiagramContent): string[] {
     if (!same(old.color, layer.color)) lines.push(`changed the colour of layer ${layerName(layer)} to ${layer.color}`)
     // Its sheet in the 3D view, in the pane's words: "outline only", "solid", "60% solid".
     if (sheetMark(old) !== sheetMark(layer)) lines.push(`made the sheet of layer ${layerName(layer)} ${sheetMark(layer) ?? 'see-through again'}`)
+    lines.push(...sheetKeptChanges(old, layer, layerName(layer), { nodes: after.nodes, settings: doc.settings }))
   }
   // The order of the layers both versions have, bottom to top.
   const keptBefore = before.layers.filter((l) => is.has(l.id)).map((l) => l.id)
@@ -1000,9 +1002,9 @@ function byHandLines(laid: SankeyLaid, bars: readonly NodeItem[]): string[] {
   return [...listed(set, 'set'), ...listed(back, 'put back')]
 }
 
-function contentLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
+function contentLines(before: DiagramContent, after: DiagramContent, doc: ArchDocument): string[] {
   const sankeys: SankeysCompared = { was: sankeysSaid(before), is: sankeysSaid(after) }
-  return [...layerLines(before, after), ...shapeLines(before, after, sankeys), ...connectorLines(before, after, sankeys, doc), ...sankeyLines(before, sankeys), ...homeLoopLines(before, after), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
+  return [...layerLines(before, after, doc), ...shapeLines(before, after, sankeys), ...connectorLines(before, after, sankeys, doc), ...sankeyLines(before, sankeys), ...homeLoopLines(before, after), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
 }
 
 /**

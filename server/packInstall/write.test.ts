@@ -13,7 +13,7 @@ import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
-import { lies } from './testing/trees'
+import { asWritten, lies } from './testing/trees'
 import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
 import type { CameFrom, Written } from './write'
 
@@ -88,7 +88,7 @@ const busy = (): never => {
 }
 
 describe('a pack is written into packs/ of a workspace', () => {
-  it('lands whole: every file under the name the app made, a plain file of its user alone, and the app lists the row that the look showed', async () => {
+  it('lands whole: every file under the name the app made, a plain file of its user alone, a picture as the app writes it out, and the app lists the row that the look showed', async () => {
     const from = copyOfHello()
     fs.writeFileSync(path.join(from, 'README.md'), '# Hello')
     fs.writeFileSync(path.join(from, 'example.superglass.json'), '{}')
@@ -100,13 +100,14 @@ describe('a pack is written into packs/ of a workspace', () => {
     expect(lies(workspace)).toEqual([])
     expect(await write(workspace, pack)).toEqual({ ok: true, moved: null })
 
-    const sizes = Object.fromEntries(pack.files.map(({ as, entry }) => [as, entry.bytes]))
-    expect(lies(workspace)).toEqual(['packs/', 'packs/hello/', 'packs/hello/icons/', 'packs/hello/shapes/', ...pack.files.map(({ as }) => `packs/hello/${as} ${sizes[as]}`)].sort())
+    const meant = Object.fromEntries(pack.files.map(({ as, entry }) => [as, asWritten(as, fs.readFileSync(entry.file))]))
+    expect(lies(workspace)).toEqual(['packs/', 'packs/hello/', 'packs/hello/icons/', 'packs/hello/shapes/', ...pack.files.map(({ as }) => `packs/hello/${as} ${meant[as].length}`)].sort())
     expect(lies(workspace).join('\n')).toContain('packs/hello/icons/crate.svg ')
     expect(lies(workspace).join('\n')).not.toMatch(/README|example/)
     for (const { as, entry } of pack.files) {
       const written = path.join(workspace, 'packs', 'hello', ...as.split('/'))
-      expect(fs.readFileSync(written).equals(fs.readFileSync(entry.file))).toBe(true)
+      // The example's pictures are written by hand: none is the form that the app writes out, so each differs from its file.
+      expect([as, fs.readFileSync(written).equals(meant[as]), fs.readFileSync(written).equals(fs.readFileSync(entry.file))]).toEqual([as, true, !as.endsWith('.svg')])
       expect(fs.statSync(written).mode & 0o777).toBe(0o600)
     }
     expect(shown(readPack(path.join(workspace, 'packs', 'hello'), 'hello').row)).toEqual(shown(pack.row))
@@ -300,13 +301,24 @@ describe('a pack is written into packs/ of a workspace', () => {
     expect(lies(elsewhere)).toEqual([])
   })
 
-  it('leaves alone a pack whose files stand there byte for byte under the same name, and replaces one that differs in a byte', async () => {
+  it('leaves alone a pack whose files stand there under the same name as an install writes them, and replaces one that differs in what is written', async () => {
     const from = copyOfHello()
     const workspace = fresh('ws')
     expect((await write(workspace, looked(from))).ok).toBe(true)
     expect(planOf(workspace, looked(from))).toEqual([{ does: 'same' }])
-    fs.appendFileSync(path.join(from, 'icons', 'crate.svg'), '\n')
+    // A line feed after a picture changes nothing of what the app writes out of it.
+    const crate = path.join(from, 'icons', 'crate.svg')
+    fs.appendFileSync(crate, '\n')
+    expect(planOf(workspace, looked(from))).toEqual([{ does: 'same' }])
+    fs.writeFileSync(crate, fs.readFileSync(crate, 'utf8').replace('<rect x="10"', '<rect x="11"'))
     expect(planOf(workspace, looked(from))).toEqual([{ does: 'replace', replaces: 'hello' }])
+  })
+
+  it('leaves alone a pack that was copied in by hand: its files stand as they came and are not written again', () => {
+    const from = copyOfHello()
+    const workspace = fresh('ws')
+    fs.cpSync(from, path.join(workspace, 'packs', 'hello'), { recursive: true })
+    expect(planOf(workspace, looked(from))).toEqual([{ does: 'same' }])
   })
 
   it('holds a pack against every name in packs/ that a disk may keep as its own: another spelling is the pack it replaces, two of them or a link or a file are not written over', async () => {

@@ -79,6 +79,14 @@ async function ran(args: string[], typed?: string): Promise<Ran> {
   return { code, out: of('out').split('\n'), err: of('err'), said }
 }
 
+/** Runs another command of the app with nobody at a terminal: the lines that it printed. */
+async function ranCommand(args: string[]): Promise<string[]> {
+  const out: string[] = []
+  const io: Io = { out: (text) => out.push(text), err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: root }
+  await run(args, io)
+  return out.join('\n').split('\n')
+}
+
 /** The lines that a card says of an icon set: what it holds, or why it was left. */
 const ofTheSet = (lines: readonly string[]): string[] => lines.filter((line) => line.startsWith('  Icon set: ') || line.startsWith('  Left out: ')).map((line) => line.trim())
 
@@ -162,6 +170,59 @@ describe('superglass pack remove of a pack that brings an icon set', () => {
 
       expect([asked.code, again.code, unasked.code]).toEqual([EXIT.ok, EXIT.ok, EXIT.ok])
       expect([...asked.said, ...unasked.said].join('\n')).not.toContain('icon set goes')
+    }
+  })
+})
+
+describe('superglass pack install --replace over a pack that brings an icon set', () => {
+  const REPLACES = '  Replaces the pack "mine" in packs/. That one is moved to packs/.removed.'
+
+  it('says under the line of the replace that the icon set goes, where the new pack brings none or its set is left', async () => {
+    for (const set of [null, { 'agent.svg': SVG }]) {
+      const workspace = fresh('ws')
+      await ran(['install', pack({ 'grammar.json': GRAMMAR }), '--dir', workspace, '--yes'])
+      const replaced = await ran(['install', pack(set), '--dir', workspace, '--yes', '--replace'])
+
+      expect(replaced.code).toBe(EXIT.ok)
+      expect(replaced.out.slice(replaced.out.indexOf(REPLACES)).slice(0, 2)).toEqual([REPLACES, `  ${GOES_TOO}`])
+      expect(fs.existsSync(path.join(workspace, 'packs', 'mine', 'iconSet'))).toBe(false)
+    }
+  })
+
+  it('says no word of a set that goes where the new pack brings one too, where the pack that stood had none, and where nothing is replaced', async () => {
+    const withSet = fresh('ws')
+    await ran(['install', pack({ 'grammar.json': GRAMMAR }), '--dir', withSet, '--yes'])
+    const another = await ran(['install', pack({ 'agent.svg': AGENT, 'grammar.json': GRAMMAR }), '--dir', withSet, '--yes', '--replace'])
+    const notReplaced = await ran(['install', pack(null), '--dir', withSet, '--yes'])
+    const without = fresh('ws')
+    await ran(['install', pack(null), '--dir', without, '--yes'])
+    const plain = await ran(['install', pack({ 'grammar.json': GRAMMAR }), '--dir', without, '--yes', '--replace'])
+
+    expect([another.code, plain.code, notReplaced.code]).toEqual([EXIT.ok, EXIT.ok, EXIT.refused])
+    expect([another.out, plain.out].map((out) => out.includes(REPLACES))).toEqual([true, true])
+    expect([...another.said, ...plain.said, ...notReplaced.said].join('\n')).not.toContain('icon set goes')
+  })
+})
+
+describe('superglass pack list of a pack that brings an icon set', () => {
+  const THEME = '  Its icon set is the shape theme x-mine.'
+
+  it('names the shape theme that the set is in a line under the pack, as the catalogue of packs names it', async () => {
+    const workspace = fresh('ws')
+    await ran(['install', pack({ 'agent.svg': AGENT, 'grammar.json': GRAMMAR }), '--dir', workspace, '--yes'])
+    const listed = await ran(['list', '--dir', workspace])
+    const catalogue = await ranCommand(['catalogue', '--packs', '--dir', workspace])
+
+    expect(listed.code).toBe(EXIT.ok)
+    expect(listed.out.slice(1)).toEqual(['"mine": "Mine", 0 shapes and 1 picture', THEME])
+    expect(catalogue.join('\n')).toContain(`${THEME.trim()}`)
+  })
+
+  it('says no such line of a pack that brings no set, and of one whose set was left', async () => {
+    for (const set of [null, { 'agent.svg': SVG }]) {
+      const workspace = fresh('ws')
+      await ran(['install', pack(set), '--dir', workspace, '--yes'])
+      expect((await ran(['list', '--dir', workspace])).out.join('\n')).not.toContain('shape theme')
     }
   })
 })

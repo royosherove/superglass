@@ -21,7 +21,7 @@ import type { RunningServer } from './app'
 import { lookAt } from './packInstall/look'
 import { startInstall, writePack } from './packInstall/write'
 import type { CameFrom } from './packInstall/write'
-import { withoutPage } from './packInstall/testing/trees'
+import { asWritten, withoutPage } from './packInstall/testing/trees'
 import { itByTheClock, quickestOf } from '../src/testing/time'
 import { bytesOf, makePacksFolder, pageOf, picturesNotDrawn, readPack } from './packs'
 
@@ -1018,10 +1018,12 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     const rows = (await listing()).packs
     expect(rows.map(shown)).toEqual([shown(pack.row)])
     expect(rows[0]).toMatchObject({ id: 'hello', icons: ['crate', 'lighthouse', 'router'], shapes: ['crate', 'router'], faults: [] })
-    for (const { name, svg } of await icons('hello', ...rows[0].icons)) expect(svg).toBe(await readFile(path.join(HELLO, 'icons', `${name}.svg`), 'utf8'))
+    // An install writes a picture as the app writes it out, and the route hands what stands.
+    const written = async (file: string): Promise<string> => asWritten(file, await readFile(path.join(HELLO, file))).toString()
+    for (const { name, svg } of await icons('hello', ...rows[0].icons)) expect(svg).toBe(await written(`icons/${name}.svg`))
     const handed = await shapes('hello', ...rows[0].shapes)
     expect(handed.map(({ id, picture }) => ({ id, picture }))).toEqual([{ id: 'crate', picture: false }, { id: 'router', picture: true }])
-    expect(handed[1].svg).toBe(await readFile(path.join(HELLO, 'shapes', 'router.svg'), 'utf8'))
+    expect(handed[1].svg).toBe(await written('shapes/router.svg'))
   })
 
   it('keeps what the small file said beside the row of a pack that is read: its author, its license and its samples too', () => {

@@ -11,6 +11,7 @@ import { setChecked, setLeftSaid, setListed } from '../../src/extend/packs/packI
 import { BYTES_MOST, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
 import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
 import type { JudgedFile } from '../../src/extend/packs/tree'
+import { pictureToWrite } from '../../src/extend/packs/writtenByInstall'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
@@ -36,6 +37,9 @@ import type { FolderEntry, FolderHeld } from './folder'
  * - EVERY FILE THAT WOULD BE WRITTEN IS READ ONCE, and the SHA-256 of those bytes is kept with it: what the card
  *   says is made from the very bytes that the writer holds a file to. A picture is read only as the listing said
  *   it, so no more of it than was counted; one that cannot be read so is left out and said.
+ * - A PICTURE IS WRITTEN AS THE APP KEEPS IT, NEVER AS A TEXT OF ITS FILE THAT IS NO PART OF A DRAWING: the
+ *   look says what an install writes of each picture (`pictureToWrite`) and of each file of an icon set (the
+ *   set as its check keeps it). A picture of which there is no such form is left out and said.
  * - ONE JUDGE: which files are a pack's is the judge's word (`judgeEntries`), and what a file says is read by
  *   the reader of a pack that stands (`readManifest`, `shapeOf`, `packOf`). So a pack that is written as it was
  *   looked at is listed by the app as the look said.
@@ -66,7 +70,11 @@ export const LOOK_LIMITS = {
 export type LookEntry = FolderEntry | ArchiveEntry
 
 /** A file that would be written, with where it was listed and the SHA-256 of the bytes that the look read of it. */
-export type LookedFile<E extends LookEntry = FolderEntry> = JudgedFile<E> & { sha256: string }
+export type LookedFile<E extends LookEntry = FolderEntry> = JudgedFile<E> & {
+  sha256: string
+  /** The text that an install writes of the file: of a picture, and of a file of an icon set, the form that the app keeps of it. Not there for a file that is written as the look read it. */
+  writes?: string
+}
 
 /**
  * The bytes of one name of a look, no more of them than `most`; null where there are none to take.
@@ -243,6 +251,7 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
     }
   }
   let stray = 0
+  const unwritten: Parameters<typeof LEFT_SAYS.notWritten>[0][number][] = []
   for (const file of files.filter(({ kind }) => kind !== 'shape')) {
     const shape = file.kind === 'shapePicture' ? shapes.get(file.name) : undefined
     if (file.kind === 'shapePicture' && !shape) {
@@ -254,10 +263,16 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
       notes.push(LEFT_SAYS.unread(describe(file.as)))
       continue
     }
+    const form = pictureToWrite(textIn(bytes), BYTES_MOST[file.kind])
+    if ('left' in form) {
+      unwritten.push({ file: describe(file.as), why: form.left })
+      continue
+    }
     if (shape) shape.picture = pictureOf(file)
     else pictures.set(file.name, pictureOf(file))
-    written.push({ ...file, sha256: hashOf(bytes) })
+    written.push({ ...file, sha256: hashOf(bytes), writes: form.writes })
   }
+  if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]
   const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
@@ -292,14 +307,18 @@ function setListedOf<E extends LookEntry>(id: string, name: string, names: reado
 /**
  * The set of the files that their listing found good, each read once as it was listed and all of them through
  * the one check of an icon set: what the reader of a pack keeps of the set, and its files with the SHA-256 of
- * the bytes that were checked. Or what the pack's row says of a set that the check leaves.
+ * the bytes that were checked and the text that the check keeps of it, which is what an install writes. Or what
+ * the pack's row says of a set that the check leaves.
  */
 function setReadOf<E extends LookEntry>(files: readonly JudgedFile<E>[]): { set: NonNullable<ReadPack['iconSet']>; files: LookedFile<E>[] } | { left: string[] } {
   const read = files.map((file) => ({ file, bytes: listedBytes(file) }))
   const checked = setChecked(read.map(({ file, bytes }) => ({ file: file.entry.name, text: bytes === null ? null : textIn(bytes) })))
   if ('why' in checked) return { left: setLeftSaid(checked) }
   const seen = files.map(({ entry }) => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: infoOf(entry)?.mtimeMs ?? 0 }))
-  return { set: { ...checked, seen }, files: read.map(({ file, bytes }) => ({ ...file, sha256: hashOf(bytes) })) }
+  const kept = new Map(checked.files.pictures.map(({ name, svg }) => [name, svg]))
+  // A file of which the check kept nothing would be written empty: the writer then finds another pack than the one that was shown, and stops.
+  const writes = ({ kind, name }: JudgedFile<E>): string => (kind === 'setGrammar' ? checked.files.grammar : kept.get(name)) ?? ''
+  return { set: { ...checked, seen }, files: read.map(({ file, bytes }) => ({ ...file, sha256: hashOf(bytes), writes: writes(file) })) }
 }
 
 /**
