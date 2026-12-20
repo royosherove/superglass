@@ -74,13 +74,34 @@ describe('superglass pack check of a pack with an icon set', () => {
     const lines = said.out.split('\n')
     expect(lines).toContain('  Brings 2 shapes, 1 with its own picture, and 3 more pictures.')
     const leftOut = lines.filter((line) => line.startsWith('  Left out: '))
-    expect(leftOut[0]).toBe(`  Left out: The icon set of this pack was left: a set is taken whole or not at all, and no picture of it is redrawn: each must be written in the artwork format. The check of an icon set found ${leftOut.length - 1} faults.`)
-    expect(leftOut.slice(1).every((line) => line.startsWith('  Left out: Icon set: The picture for "agent" '))).toBe(true)
+    expect(leftOut[0]).toBe(`  Left out: The icon set of this pack was left: a set is taken whole or not at all, and no picture of it is redrawn: each must be written in the artwork format. The check of an icon set found 1 fault.`)
+    expect(leftOut.slice(1)).toEqual([expect.stringMatching(/^ {2}Left out: Icon set: "iconSet\/agent\.svg" is not written as a set keeps a picture: /)])
     expect(lines.join('\n')).not.toMatch(/ {2}Icon set:|and an icon set/)
     expect(lines.at(-1)).toBe(`Superglass takes this pack, but not everything in it: see the ${leftOut.length} lines that begin with Left out.`)
     expect(said.code).toBe(EXIT.failed)
     const json = JSON.parse((await check(folder, '--json')).out) as { packs: Record<string, unknown>[] }
     expect(Object.hasOwn(json.packs[0], 'iconSet')).toBe(false)
     expect(json).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3 }] })
+  })
+
+  it('writes a mark that is drawn as nothing in the name of a file of a set by its number, on the card and in --json', async () => {
+    // The joiner, the blank of braille and the selector of an emoji.
+    const marks = [0x200d, 0x2800, 0xfe0f].map((mark) => String.fromCodePoint(mark))
+    const folder = await helloWithSet('set-marks', { [`a${marks.join('b')}c.svg`]: agent })
+    const sentence = 'Icon set: There is no concept "a\\u200db\\u2800b\\ufe0fc".'
+    const plain = await check(folder)
+    const json = await check(folder, '--json')
+    expect(plain.out.split('\n')).toContain(`  Left out: ${sentence}`)
+    expect((JSON.parse(json.out) as { packs: { left: string[] }[] }).packs[0].left).toContain(sentence)
+    for (const mark of marks) expect(plain.out + json.out).not.toContain(mark)
+  })
+
+  it('counts the keys of grammar.json that no grammar has, and names none of them on the card or in --json', async () => {
+    const folder = await helloWithSet('set-keys', { 'grammar.json': JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a', madeupone: 1, madeuptwo: 2, madeupthree: 3 }) })
+    const plain = await check(folder)
+    const json = await check(folder, '--json')
+    expect(plain.out.split('\n')).toContain('  Left out: Icon set: The grammar says 3 fields that a grammar does not have. Its fields: paper, ink, pen, dash, corner, frames, sign.')
+    expect((JSON.parse(json.out) as { packs: { left: string[] }[] }).packs[0].left.at(-1)).toBe('Icon set: The grammar says 3 fields that a grammar does not have. Its fields: paper, ink, pen, dash, corner, frames, sign.')
+    expect([plain.out, plain.err, json.out, json.err].join('\n')).not.toContain('madeup')
   })
 })

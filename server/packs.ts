@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readSync } from 'node:fs'
 import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -9,16 +9,17 @@ import { parseArtwork } from '../src/art/parse'
 import type { ArtTag } from '../src/art/parse'
 import { BOUND_BROKEN, brokenBound } from '../src/art/textCount'
 import { breaksALine, capProblems, describe, EXTENSION_LIMITS, inMarks } from '../src/extend/format'
+import { iconsKind } from '../src/extend/icons/kind'
 import { sheetSaid } from '../src/extend/icons/work'
 import type { InstalledPack } from '../src/api/copiedPackPage'
-import { CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
+import { byNumber, CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, SET_LEFT, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, seenLine, STANDING_KINDS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackIconSet, PackListing, PackRow, PackSaid, PackSetFiles, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
-import { packIconSet, setFilesMost, setNameTaken } from '../src/extend/packs/packIconSet'
+import { packIconSet, packOfSetId, packSetId, setFilesMost, setNameTaken } from '../src/extend/packs/packIconSet'
 import { ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from '../src/extend/packs/packPath'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
@@ -26,9 +27,9 @@ import { jsonOf } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
-import { EXTENSIONS_FOLDER } from './extensions'
 import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
+import { EXTENSIONS_FOLDER, shelfHoldsAs } from './shelfFiles'
 
 /**
  * Packs: the folders a person copies into `<workspace>/packs/`, and the five routes under `/api/packs` that say
@@ -54,6 +55,11 @@ import { fromOwnPage } from './ownPage'
  *   is held on what the listing says before a file is opened, and the set passes the one check of an icon set
  *   (src/art/check.ts). What is handed is a set that passed, as the app writes it out: no text of a file itself.
  *   The reading of a set is kept while the listing says that none of its files moved.
+ * - TWO ICON SETS NEVER SHARE AN ID. The set of a pack goes by `x-` and its folder's name, which an icon set
+ *   among the workspace's extensions can have too. Of a pack that stands in a workspace the set is left, with
+ *   what to do, where that shelf holds the id as an icon set in any state (`shelfHoldsAs`): asked at every
+ *   reading, before the set's folder is looked at. The shelf holds the other half: it keeps no icon set under
+ *   the id of a set that stands (`packWithSet`).
  * - EVERYTHING HAS A BOUND (`PACK_LIMITS`), held while the folder is listed: what is over it is left and said,
  *   and a folder is not listed past `PACK_LIMITS.names` names, so that a question has an end whatever it holds.
  *   A sentence has one too, where a row is made: a file can make it long, never longer than that; and the
@@ -104,6 +110,12 @@ interface SetKept {
   files: PackSetFiles
   seen: PictureFile[]
   says: string
+}
+
+/** A file of a set as its listing saw it. */
+interface SetFile {
+  file: string
+  info: Stats
 }
 
 /** What a pack's reader keeps of one shape: the text of its file as the app's reader took it, and its own picture where it has one. */
@@ -206,8 +218,8 @@ export function bytesOf(file: string, most: number, seen?: Stats): Buffer | null
   }
 }
 
-/** How the bytes of a file are asked for: `bytesOf`, or a reader that also keeps what it read. */
-type BytesAt = (file: string, most: number) => Buffer | null
+/** How the bytes of a file are asked for: `bytesOf`, or a reader that also keeps what it read. `seen` is what a listing said of the file, where only that file may be read. */
+type BytesAt = (file: string, most: number, seen?: Stats) => Buffer | null
 
 /** The text that a file's bytes are. */
 export function textIn(bytes: Buffer): string {
@@ -216,9 +228,9 @@ export function textIn(bytes: Buffer): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
 }
 
-/** The text of a plain file of `most` bytes at the most; null for anything else. */
-export function textOf(file: string, most: number, bytesAt: BytesAt = bytesOf): string | null {
-  const bytes = bytesAt(file, most)
+/** The text of a plain file of `most` bytes at the most; null for anything else, and with `seen` for any file but the one that a listing saw (`bytesOf`). */
+export function textOf(file: string, most: number, bytesAt: BytesAt = bytesOf, seen?: Stats): string | null {
+  const bytes = bytesAt(file, most, seen)
   return bytes === null ? null : textIn(bytes)
 }
 
@@ -317,19 +329,21 @@ function judged(bytes: Buffer | null): { not: string } | 'redrawn' | null {
 
 /**
  * A look at every picture that was taken of a pack: each is opened once, within the bound of a pack's picture.
- * The list of packs does not do this: a check of a folder does. A picture is said by its file's name whole.
+ * The list of packs does not do this: a check of a folder does. A picture is said by its file's name whole, a
+ * mark of it that is drawn as nothing by its number.
  */
 export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadPack, 'small' | 'folder' | 'pictures' | 'shapes'>, bytesAt: BytesAt = bytesOf): NotDrawn {
   const found: NotDrawn = { icons: [], shapes: [], left: [], redrawn: [] }
   const look = (kind: 'icons' | 'shapes', name: string, file: string, shown: string): void => {
     const picture = judged(bytesAt(file, PACK_LIMITS.svgBytes))
     if (picture === null) return
+    const where = byNumber(inMarks(shown))
     if (picture === 'redrawn') {
-      found.redrawn.push(LEFT_SAYS.redrawn(inMarks(shown)))
+      found.redrawn.push(LEFT_SAYS.redrawn(where))
       return
     }
     found[kind].push(name)
-    found.left.push(LEFT_SAYS.notDrawn(inMarks(shown), picture.not))
+    found.left.push(LEFT_SAYS.notDrawn(where, picture.not))
   }
   // A folder with no small file keeps its pictures in itself; a pack with one, in its folder of pictures.
   for (const [name, { file }] of pictures) look('icons', name, path.join(folder, file), small ? `${ICONS}/${file}` : file)
@@ -346,8 +360,11 @@ function markOf(small: Stats | null, { pictures, shapes, iconSet }: Taken): stri
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16)
 }
 
-/** A sentence of a row, as long as a row's sentence may be. */
-const withAnEnd = (sentence: string): string => boundedTo(sentence, PACK_LIMITS.sentence)
+/**
+ * A sentence of a row, as long as a row's sentence may be. A sentence may say the name of a stranger's file: a
+ * mark of it that is drawn as nothing stands by its number, in every answer as on the plain card.
+ */
+const withAnEnd = (sentence: string): string => boundedTo(byNumber(sentence), PACK_LIMITS.sentence)
 
 /**
  * A pack as it is answered: what it says of itself, and what of it is taken. A pack with a fault brings nothing,
@@ -452,18 +469,65 @@ function shapesIn(folder: string, held: Held, bytesAt: BytesAt): { files: Map<st
 }
 
 /**
- * The folder of a kind in a pack with the small file, as it was listed; null, with the reason in `left`, where
- * the pack has no such folder of its own. `holds` says what lies in one.
+ * Where a system names what a program holds open (Linux): a name that is asked through it is asked of the
+ * opened folder itself, whatever is laid under the folder's own name meanwhile. Null on a system with no such place.
  */
-function kindFolder(folder: string, kind: string, holds: string, left: string[]): Held | null {
+const HELD_OPEN = existsSync('/proc/self/fd') ? '/proc/self/fd' : null
+
+/**
+ * Whether two looks saw one folder that stayed as it was between them: a folder itself, no link to one, of which
+ * the system says what it says of one file (`sameFile`). Its times move when the folder is moved, and when a
+ * name is laid in it or taken out of it.
+ */
+const sameFolder = (a: Stats, b: Stats): boolean => a.isDirectory() && b.isDirectory() && sameFile(a, b)
+
+/** A folder opened under its own name, no link followed; null where none can be opened so. */
+function folderOpened(folder: string): number | null {
+  try {
+    return openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What `read` makes of a folder that stayed the one that `looked` saw; null where it did not. `read` is handed
+ * the name to list the folder by and to look at its files through: where the system has one, the folder as this
+ * process opened and holds it, so that neither goes through a link that is laid under the folder's name
+ * afterwards. On every system the name is looked at again when `read` is done: on one that reaches a folder by
+ * its name alone, a swap that is undone between the two looks is seen by the folder's times alone.
+ */
+function inFolder<T>(folder: string, looked: Stats, read: (through: string) => T): T | null {
+  const opened = HELD_OPEN === null ? undefined : folderOpened(folder)
+  if (opened === null) return null
+  try {
+    if (opened !== undefined && !sameFolder(fstatSync(opened), looked)) return null
+    const made = read(opened === undefined ? folder : `${HELD_OPEN}/${opened}`)
+    const after = standingAt(folder)
+    return after !== null && sameFolder(after, looked) ? made : null
+  } finally {
+    if (opened !== undefined) closeSync(opened)
+  }
+}
+
+/**
+ * What `read` makes of the folder of a kind in a pack with the small file: of how it was listed, and of the name
+ * to look at its files through (`inFolder`). Null, with the reason in `left`, where the pack has no such folder
+ * of its own, or the folder did not stay the one that was looked at. `holds` says what lies in one.
+ */
+function kindFolder<T>(folder: string, kind: string, holds: string, left: string[], read: (held: Held, through: string) => T): T | null {
   const inside = standingAt(folder)
-  if (inside?.isDirectory()) return entriesOf(folder)
-  left.push(
-    inside
-      ? `"${kind}" of this pack is ${inside.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own: it was passed over.`
-      : `This pack says it brings ${kind} and has no folder "${kind}" of its own: ${holds}.`,
-  )
-  return null
+  if (!inside?.isDirectory()) {
+    left.push(
+      inside
+        ? `"${kind}" of this pack is ${inside.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own: it was passed over.`
+        : `This pack says it brings ${kind} and has no folder "${kind}" of its own: ${holds}.`,
+    )
+    return null
+  }
+  const made = inFolder(folder, inside, (through) => read(entriesOf(through), through))
+  if (made === null) left.push(`"${kind}" of this pack did not stay the folder that was looked at while it was read: it was passed over.`)
+  return made
 }
 
 /** The bytes that a text of so many characters has at the most, as a file holds it. */
@@ -484,16 +548,15 @@ const setsRead = new Map<string, { listed: string; read: SetRead }>()
  * The icon set in a pack's folder `iconSet`, or why it is left. A set is whole or left: the folder holds plain
  * files `<concept id>.svg` and the grammar and nothing else, no more of them than a set can have, each within
  * its bound and all of them no heavier than a set that passes can be. All of that is held on what the listing
- * says, before a file is opened.
+ * says, before a file is opened; the files are looked at through `through` (`inFolder`).
  */
-function setIn(folder: string, { entries, cut, unlisted }: Held, bytesAt: BytesAt): SetRead {
+function setIn(folder: string, through: string, { entries, cut, unlisted }: Held, bytesAt: BytesAt): SetRead {
   if (unlisted) return { why: LEFT_SAYS.unlisted }
   if (cut) return { why: LEFT_SAYS.cut }
   const listed = entries.filter((entry) => !hidden(entry.name))
   const most = setFilesMost()
   if (listed.length > most) return { why: SET_LEFT.many(listed.length, most) }
-  const seen: PictureFile[] = []
-  const stood: unknown[] = []
+  const seen: SetFile[] = []
   let links = 0
   let others = 0
   let heavy = 0
@@ -502,15 +565,14 @@ function setIn(folder: string, { entries, cut, unlisted }: Held, bytesAt: BytesA
   for (const entry of listed) {
     const isGrammar = entry.name === SET_GRAMMAR
     const name = entry.name.replace(SVG, '')
-    const info = entry.isFile() ? standingAt(path.join(folder, entry.name)) : null
+    const info = entry.isFile() ? standingAt(path.join(through, entry.name)) : null
     if (entry.isSymbolicLink()) links += 1
     else if (!info?.isFile() || (!isGrammar && (name === entry.name || name.length > PACK_LIMITS.fileName || breaksALine(name)))) others += 1
     else if (isGrammar && info.size > SET_BYTES_MOST.grammar) grammarHeavy = info.size
     else if (!isGrammar && info.size > SET_BYTES_MOST.picture) heavy += 1
     else {
       bytes += info.size
-      seen.push({ file: entry.name, bytes: info.size, changed: info.mtimeMs })
-      stood.push([entry.name, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs])
+      seen.push({ file: entry.name, info })
     }
   }
   if (links > 0) return { why: SET_LEFT.links(links) }
@@ -519,26 +581,27 @@ function setIn(folder: string, { entries, cut, unlisted }: Held, bytesAt: BytesA
   if (heavy > 0) return { why: SET_LEFT.heavy(heavy) }
   if (bytes > BYTES_A_CHARACTER * SET_RULES.set) return { why: SET_LEFT.full(bytes, SET_RULES.set) }
 
-  const listedAs = JSON.stringify(stood)
+  const listedAs = JSON.stringify(seen.map(({ file, info }) => [file, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs]))
   const kept = setsRead.get(folder)
   if (kept?.listed === listedAs) return kept.read
   const read = setOpened(folder, seen, bytesAt)
-  // No more readings are kept than a workspace has packs.
-  if (setsRead.size >= PACK_LIMITS.packs) setsRead.clear()
+  // No more readings are kept than a workspace has packs: a set that is kept already takes the place it has.
+  if (!setsRead.has(folder) && setsRead.size >= PACK_LIMITS.packs) setsRead.clear()
   setsRead.set(folder, { listed: listedAs, read })
   return read
 }
 
 /**
  * The set of the files that a listing found good, each opened once within its bound, as the one check of an icon
- * set reads it (`packIconSet`). What is kept is the set as the app writes it out.
+ * set reads it (`packIconSet`). A file is read only where what is opened under its name is the file that the
+ * listing saw, not written since. What is kept is the set as the app writes it out.
  */
-function setOpened(folder: string, seen: PictureFile[], bytesAt: BytesAt): SetRead {
+function setOpened(folder: string, seen: SetFile[], bytesAt: BytesAt): SetRead {
   const files: PackSetFiles = { grammar: null, pictures: [] }
   let unread = 0
-  for (const { file } of seen) {
+  for (const { file, info } of seen) {
     const isGrammar = file === SET_GRAMMAR
-    const text = textOf(path.join(folder, file), isGrammar ? SET_BYTES_MOST.grammar : SET_BYTES_MOST.picture, bytesAt)
+    const text = textOf(path.join(folder, file), isGrammar ? SET_BYTES_MOST.grammar : SET_BYTES_MOST.picture, bytesAt, info)
     if (text === null) unread += 1
     else if (isGrammar) files.grammar = text
     else files.pictures.push({ name: file.replace(SVG, ''), svg: text })
@@ -549,22 +612,29 @@ function setOpened(folder: string, seen: PictureFile[], bytesAt: BytesAt): SetRe
   const said = problems.slice(0, EXTENSION_LIMITS.problems)
   if (content === null) return { why: SET_LEFT.checked(problems.length, said.length), faults: said }
   const written: PackSetFiles = { grammar: content.grammar ? JSON.stringify(content.grammar) : null, pictures: Object.entries(content.pictures).map(([name, svg]) => ({ name, svg })) }
-  return { files: written, seen, says: sheetSaid(content) }
+  return { files: written, seen: seen.map(({ file, info }) => ({ file, bytes: info.size, changed: info.mtimeMs })), says: sheetSaid(content) }
+}
+
+/** Why a set is left for what it goes by, before its folder is looked at: null where nothing of that leaves it. `workspace` is the one that the pack stands in. */
+function leftByName(id: string, name: string, workspace: string | undefined): string | null {
+  const setId = packSetId(id)
+  if (setId === null) return SET_LEFT.name
+  if (setNameTaken(name)) return SET_LEFT.nameTaken
+  return workspace !== undefined && shelfHoldsAs(workspace, setId, iconsKind.id) ? SET_LEFT.shared(setId) : null
 }
 
 /**
- * The icon set that a pack says it brings, where it is taken; else what is said of it, a line each. The pack's
- * two names are asked before its folder is looked at: a set goes by the folder's name as a pack's shapes do, and
- * a chooser lists it by the pack's own.
+ * The icon set that a pack says it brings, where it is taken; else what is said of it, a line each. What the set
+ * goes by is asked before its folder is looked at: its id is made of the folder's name as the ids of a pack's
+ * shapes are, a chooser lists it by the pack's own name, and in a workspace no other icon set has its id.
  */
-function setOf(folder: string, id: string, name: string, bytesAt: BytesAt): SetKept | { left: string[] } {
-  const named = !canNameShapes(id) ? SET_LEFT.name : setNameTaken(name) ? SET_LEFT.nameTaken : null
+function setOf(folder: string, id: string, name: string, bytesAt: BytesAt, workspace: string | undefined): SetKept | { left: string[] } {
+  const named = leftByName(id, name, workspace)
   if (named !== null) return { left: [SET_LEFT.said(named)] }
   const setFolder = path.join(folder, ICON_SET)
   const left: string[] = []
-  const held = kindFolder(setFolder, ICON_SET, SET_LEFT.holds, left)
-  if (!held) return { left }
-  const set = setIn(setFolder, held, bytesAt)
+  const set = kindFolder(setFolder, ICON_SET, SET_LEFT.holds, left, (held, through) => setIn(setFolder, through, held, bytesAt))
+  if (!set) return { left }
   return 'why' in set ? { left: [SET_LEFT.said(set.why), ...(set.faults ?? []).map(SET_LEFT.fault)] } : set
 }
 
@@ -572,9 +642,10 @@ function setOf(folder: string, id: string, name: string, bytesAt: BytesAt): SetK
  * Reads one pack: `folder` is `packs/<id>`, a name this server listed. The small file and the folder of a kind
  * are asked for by their own names, so that they are found whatever else the folder holds. The small file is the
  * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
- * The small file and the shapes' files are read through `bytesAt`.
+ * The small file and the shapes' files are read through `bytesAt`. `workspace` is the workspace that the pack
+ * stands in: a folder that is read by itself (a check, a look before an install) has none, and no shelf is asked.
  */
-export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf): ReadPack {
+export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf, workspace?: string): ReadPack {
   let small: { name: string; info: Stats } | undefined
   for (const name of PACK_FILES_READ) {
     const info = standingAt(path.join(folder, name))
@@ -601,9 +672,8 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf)
   const taken = nothingOf(folder)
   if (said.brings.includes('icons')) {
     taken.folder = path.join(folder, ICONS)
-    const held = kindFolder(taken.folder, ICONS, 'its pictures are the .svg files in that folder', left)
-    if (held) {
-      const icons = picturesIn(taken.folder, held)
+    const icons = kindFolder(taken.folder, ICONS, 'its pictures are the .svg files in that folder', left, (held, through) => picturesIn(through, held))
+    if (icons) {
       taken.pictures = icons.pictures
       left.push(...icons.left)
     }
@@ -615,15 +685,15 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf)
     left.push(LEFT_SAYS.nameKeepsNoShape)
   } else if (said.brings.includes('shapes')) {
     const shapesFolder = path.join(folder, SHAPES)
-    const held = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left)
-    if (held) {
-      const shapes = shapesIn(shapesFolder, held, bytesAt)
+    // The files of the shapes are opened under the folder's own name: a list sums them by their paths (`asInstalled`).
+    const shapes = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left, (held) => shapesIn(shapesFolder, held, bytesAt))
+    if (shapes) {
       taken.shapes = { folder: shapesFolder, files: shapes.files }
       left.push(...shapes.left)
     }
   }
   if (said.brings.includes('iconSet')) {
-    const set = setOf(folder, id, nameOf(said, id), bytesAt)
+    const set = setOf(folder, id, nameOf(said, id), bytesAt, workspace)
     if ('left' in set) taken.setLeft = set.left
     else taken.iconSet = set
   }
@@ -703,10 +773,13 @@ export function standingIn(packsFolder: string): Stands {
   return { packs, read, left: left.filter((sentence): sentence is string => sentence !== false), unread: null, loose, passed: folders.length - named.length, beyond: named.length - packs.length }
 }
 
-/** A pack that stands in `packs/`, read anew: nothing of it is taken where it stands with a fault. */
-export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf): ReadPack {
+/**
+ * A pack that stands in a folder of packs, read anew: nothing of it is taken where it stands with a fault.
+ * `workspace` is the workspace whose `packs/` the folder is; a folder of packs that lies anywhere else has none.
+ */
+export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf, workspace?: string): ReadPack {
   const folder = path.join(packsFolder, id)
-  return fault === null ? readPack(folder, id, bytesAt) : leftWhole(id, folder, null, fault)
+  return fault === null ? readPack(folder, id, bytesAt, workspace) : leftWhole(id, folder, null, fault)
 }
 
 /**
@@ -820,17 +893,20 @@ function asInstalled(pack: ReadPack, folder: string, files: readonly OriginFile[
  * packs (`packs/.origin/<id>.json`) only while the pack is the one that was installed (`asInstalled`: the note,
  * the names in its folder, the small file and the shapes are asked anew at every list), else null. Only a
  * folder that is read as a pack is asked for its note, and only a list asks: a pack that is asked for its
- * pictures or its shapes, and a folder that is looked at for an install, are read without one.
+ * pictures or its shapes, and a folder that is looked at for an install, are read without one. The folder is
+ * `packs/` of a workspace, and the pack is read as one that stands in it.
  */
 export function readListed(packsFolder: string, standing: Standing): ReadPack {
+  const workspace = path.dirname(packsFolder)
   const note = standing.fault === null ? noteOf(packsFolder, standing.id) : null
-  if (note === null) return readStanding(packsFolder, standing)
+  if (note === null) return readStanding(packsFolder, standing, bytesOf, workspace)
   const read = new Map<string, Buffer | null>()
-  const pack = readStanding(packsFolder, standing, (file, most) => {
-    const bytes = bytesOf(file, most)
+  const bytesAt: BytesAt = (file, most, seen) => {
+    const bytes = bytesOf(file, most, seen)
     read.set(file, bytes)
     return bytes
-  })
+  }
+  const pack = readStanding(packsFolder, standing, bytesAt, workspace)
   const believed = asInstalled(pack, path.join(packsFolder, standing.id), note.files, read)
   return believed ? { ...pack, row: { ...pack.row, from: partsOf(note) } } : pack
 }
@@ -853,7 +929,13 @@ export function listPacks(dir: string): PackListing {
 export function packNamed(dir: string, id: string): ReadPack | null {
   const folder = path.join(dir, PACKS_FOLDER)
   const found = standingIn(folder).packs.find((pack) => pack.id === id)
-  return found ? readStanding(folder, found) : null
+  return found ? readStanding(folder, found, bytesOf, dir) : null
+}
+
+/** The folder's name of the pack of a workspace whose icon set stands under this id; null where none does: no such pack, a pack that brings no set, or one whose set was left. */
+export function packWithSet(dir: string, setId: string): string | null {
+  const folder = packOfSetId(setId)
+  return folder !== null && packNamed(dir, folder)?.iconSet ? folder : null
 }
 
 /**

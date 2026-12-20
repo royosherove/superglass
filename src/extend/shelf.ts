@@ -109,6 +109,11 @@ function refusal(status: number, error: string, problems?: string[]): ShelfAnswe
   return problems ? { ok: false, status, error, problems } : { ok: false, status, error }
 }
 
+/** The refusal of something that passed the door and has one fault where it would be kept: the sentence says what to send in its place. */
+function refusedFor(problem: string): ShelfAnswer {
+  return refusal(422, faultsSaid([problem]), [problem])
+}
+
 /** The sentence over the faults of something that did not pass the door. */
 export function faultsSaid(problems: readonly string[]): string {
   const faults = faultsIn(problems)
@@ -169,17 +174,30 @@ function asSent(extension: Extension, content: unknown): unknown {
   return { format, version, id, kind, contract, name, about, content }
 }
 
+export interface ShelfOptions {
+  now?: () => string
+  /**
+   * What else, where the shelf is kept, goes by the id of this extension already: one sentence that says what to
+   * do, or null. Asked before a state that was sent or switched becomes the present one of its id: one that
+   * shares its id with something outside the shelf is not kept. A state that comes back off a pile of its id is
+   * not asked about: the shelf held the id for it all the while it lay there.
+   */
+  elsewhere?: (next: Extension) => string | null
+}
+
 /** The rules of a shelf, over whatever keeps its states. Every method answers at once. */
 export class Shelf {
   private readonly keeper: ShelfKeeper
   private readonly where: 'workspace' | 'page'
   private readonly now: () => string
+  private readonly elsewhere: (next: Extension) => string | null
   private readonly listeners = new Set<(news: News) => void>()
 
-  constructor(keeper: ShelfKeeper, where: 'workspace' | 'page', options: { now?: () => string } = {}) {
+  constructor(keeper: ShelfKeeper, where: 'workspace' | 'page', options: ShelfOptions = {}) {
     this.keeper = keeper
     this.where = where
     this.now = options.now ?? (() => new Date().toISOString())
+    this.elsewhere = options.elsewhere ?? (() => null)
   }
 
   /** Everything on the shelf, in the order it came, each with the ways that are open; what does not pass the door is listed with its fault. */
@@ -233,8 +251,7 @@ export class Shelf {
     const before = this.keeper.read(id)
     if (before && before.kind !== sent.extension.kind) {
       const was = kindOf(before.kind)?.name.toLowerCase() ?? before.kind
-      const problem = `"${id}" is a ${was} on this shelf, and an extension keeps its kind. Take it out first, or give this one another id.`
-      return refusal(422, faultsSaid([problem]), [problem])
+      return refusedFor(`"${id}" is a ${was} on this shelf, and an extension keeps its kind. Take it out first, or give this one another id.`)
     }
     if (!before && this.isFull(entries)) return refusal(409, shelfFull(this.where))
     const read = opts.merge && before ? this.merged(before, sent.extension) : sent
@@ -300,7 +317,8 @@ export class Shelf {
     const kept = this.keeper.recall(from, id)
     if (!kept) return nothing
     const { next, what } = afterStep(kept, now, by, from)
-    const answer = this.keep(next, what, by, () => {
+    // The id was this shelf's while the state lay on its pile: nothing outside the shelf is asked.
+    const answer = this.settle(next, what, by, () => {
       if (now) this.lay(ACROSS[from], now)
     })
     // Nothing was done: the state goes back on the pile it came from.
@@ -309,10 +327,24 @@ export class Shelf {
   }
 
   /**
-   * Keeps `next` as the present state of its id and tells of it. `piles` lays the id's piles as they are after
+   * The refusal that a put of this extension meets where its id is taken outside the shelf
+   * (`ShelfOptions.elsewhere`), or null. Keeps nothing: a try asks it too, and so says of the id what the put says.
+   */
+  refusedElsewhere(sent: Extension): ShelfAnswer | null {
+    const shared = this.elsewhere(sent)
+    return shared ? refusedFor(shared) : null
+  }
+
+  /** Keeps `next` as `settle` does, unless its id is taken outside the shelf (`refusedElsewhere`). */
+  private keep(next: Extension, what: NewsWhat, by: Asker, piles: () => void = () => {}, notes: string[] = []): ShelfAnswer {
+    return this.refusedElsewhere(next) ?? this.settle(next, what, by, piles, notes)
+  }
+
+  /**
+   * Writes `next` as the present state of its id and tells of it. `piles` lays the id's piles as they are after
    * it: once the state is kept, before anybody is told, so that whoever hears reads which ways are open.
    */
-  private keep(next: Extension, what: NewsWhat, by: Asker, piles: () => void = () => {}, notes: string[] = []): ShelfAnswer {
+  private settle(next: Extension, what: NewsWhat, by: Asker, piles: () => void, notes: string[] = []): ShelfAnswer {
     const inTheWay = this.keeper.write(next)
     if (inTheWay) return refusal(409, inTheWay)
     piles()
@@ -420,7 +452,7 @@ class MemoryKeeper implements ShelfKeeper {
  * tests of a kind are run on. Where it is full it says "this page", since no workspace is there.
  */
 export class MemoryShelf extends Shelf {
-  constructor(options: { now?: () => string } = {}) {
+  constructor(options: ShelfOptions = {}) {
     super(new MemoryKeeper(), 'page', options)
   }
 }

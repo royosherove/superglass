@@ -194,28 +194,35 @@ function refusedByLength(...problems: string[]): ParsedExtension {
 }
 
 /**
+ * What a text says as JSON, as the door reads every text: a byte order mark in front is no part of it, and a
+ * text longer than the door reads is not parsed. Whoever asks a kept file what it says without the door reads
+ * its text through this too, so that one text is one thing to both.
+ */
+export function textAsJson(text: string): { value: unknown } | { problem: string; tooLong?: true } {
+  // A file saved with a byte order mark is the same file.
+  const said = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const unread = tooLongToRead(said.length)
+  if (unread) return { problem: unread, tooLong: true }
+  try {
+    return { value: JSON.parse(said) as unknown }
+  } catch {
+    return { problem: 'This is not an extension: the text is not JSON.' }
+  }
+}
+
+/**
  * Makes plain data of whatever came: a text is read as JSON, anything else is written as JSON and read back, so
  * that what is looked at afterwards holds no getter, no class and nothing shared with the caller.
  */
 function plain(input: unknown): { value: unknown } | { problem: string; tooLong?: true } {
+  if (typeof input === 'string') return textAsJson(input)
   let text: string | undefined
-  // A file saved with a byte order mark is the same file.
-  if (typeof input === 'string') text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input
-  else {
-    try {
-      text = JSON.stringify(input)
-    } catch {
-      text = undefined
-    }
-    if (text === undefined) return { problem: 'This is not an extension: it is not plain data that can be written as JSON.' }
-  }
-  const unread = tooLongToRead(text.length)
-  if (unread) return { problem: unread, tooLong: true }
   try {
-    return { value: JSON.parse(text) as unknown }
+    text = JSON.stringify(input)
   } catch {
-    return { problem: 'This is not an extension: the text is not JSON.' }
+    text = undefined
   }
+  return text === undefined ? { problem: 'This is not an extension: it is not plain data that can be written as JSON.' } : textAsJson(text)
 }
 
 /**

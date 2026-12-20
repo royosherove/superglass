@@ -65,6 +65,8 @@ export const SET_LEFT = {
   holds: `an icon set is the files <concept id>.svg and ${SET_GRAMMAR} in that folder`,
   name: `an icon set goes by its pack's folder's name, and ${NOT_A_NAME_TO_KEEP}`,
   nameTaken: `this pack is named as an icon set that comes with ${NAME.display} is. Give the pack another name.`,
+  /** Of a set whose id an icon set of the workspace's own extensions has, in whatever state: `id` is that id. */
+  shared: (id: string): string => `File, Extensions keeps an icon set under the id "${id}" (added, offered or taken out), and two icon sets cannot share an id. Give this pack's folder another name to use its icon set.`,
   links: (many: number): string => `"${ICON_SET}" holds ${counted(many, 'link')}: ${A_LINK_POINTS_AWAY}`,
   others: (many: number): string => `"${ICON_SET}" holds ${counted(many, 'name')} that ${many === 1 ? 'is' : 'are'} no file of a set: a set is the plain files <concept id>.svg and ${SET_GRAMMAR}, and nothing else.`,
   /** `most` is how many files a set has at the most: a picture a concept, and the grammar. */
@@ -84,3 +86,9 @@ export const SET_LEFT = {
   /** One sentence of the check of an icon set, as a line of its own under the sentence that the set was left. */
   fault: (sentence: string): string => `Icon set: ${sentence}`,
 } as const
+
+/**
+ * The other half of `SET_LEFT.shared`: what an icon set that is sent to be kept as an extension is told where
+ * the icon set of a pack of the workspace stands under its id. `pack` is the pack's folder's name.
+ */
+export const SET_ID_TAKEN = (id: string, pack: string): string => `The pack "${pack}" of this workspace brings an icon set, and it goes by the id "${id}". Choose another id for this icon set.`

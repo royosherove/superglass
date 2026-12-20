@@ -6,6 +6,7 @@ import { startServer, Workspace } from '../server'
 import type { RunningServer } from '../server'
 import { contractOf, EXTENSION_TOOLS } from '../src/api/extensions'
 import { EXTENSION_FORMAT, EXTENSION_LIMITS, EXTENSION_VERSION } from '../src/extend/format'
+import grammarSet from '../src/extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import { kinds } from '../src/extend/kinds'
 import type { Shelf } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
@@ -394,5 +395,36 @@ describe('superglass view … --view with a view that was added', () => {
     const refused = await view('costs')
     expect(refused.code).toBe(EXIT.usage)
     expect(refused.err).toContain('--view must be one of build, story, simulate, observe, bottleneck, movie, phases, not "costs".')
+  })
+})
+
+describe('superglass extension undo of an icon set beside a pack of its name', () => {
+  const ICON_SET = { ...grammarSet, id: 'x-crates', name: 'Crates' }
+  let set: string
+
+  /** Lays a pack that brings an icon set into a workspace folder: its set would go by the id `x-crates`. */
+  async function pack(workspace: string): Promise<void> {
+    const folder = path.join(workspace, 'packs', 'crates')
+    await mkdir(path.join(folder, 'iconSet'), { recursive: true })
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Crates', brings: { iconSet: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'iconSet', 'grammar.json'), JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' }))
+  }
+
+  beforeAll(async () => {
+    set = path.join(root, 'crates.superglass-ext.json')
+    await writeFile(set, JSON.stringify(ICON_SET))
+  })
+
+  it.each([
+    ['on a workspace folder with no server', (): string[] => ['--dir', path.join(root, 'beside-a-pack')], (): string => path.join(root, 'beside-a-pack')],
+    ['on a server', (): string[] => ['--server', running.url], (): string => path.join(root, 'diagrams')],
+  ])('puts back what the person took out, %s', async (_where, at, workspace) => {
+    const extension = (...args: string[]): Promise<Ran> => arch3d(['extension', ...args, ...at()])
+    await mkdir(workspace(), { recursive: true })
+    expect((await extension('add', set, '--accept')).code).toBe(EXIT.ok)
+    await pack(workspace())
+    expect((await extension('remove', 'x-crates')).code).toBe(EXIT.ok)
+    expect(await extension('undo', 'x-crates')).toMatchObject({ code: EXIT.ok, out: 'Put back Crates as it was before the last change.', err: '' })
+    await rm(path.join(workspace(), 'packs'), { recursive: true })
   })
 })

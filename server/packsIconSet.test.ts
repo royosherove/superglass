@@ -147,9 +147,8 @@ describe('the icon set of a pack in a workspace', () => {
     const { row } = read(await pack('grouped', ['icons', 'iconSet'], { 'icons/crate.svg': PICTURE, 'iconSet/agent.svg': grouped, 'iconSet/queue.svg': tool }))
     expect(row).toMatchObject({ icons: ['crate'], faults: [] })
     expect(row.iconSet).toBeUndefined()
-    expect(row.left[0]).toBe(`${LEFT}a set is taken whole or not at all, and no picture of it is redrawn: each must be written in the artwork format. The check of an icon set found ${row.left.length - 1} faults.`)
-    expect(row.left.length).toBeGreaterThan(1)
-    expect(row.left.slice(1).every((line) => line.startsWith('Icon set: The picture for "agent" '))).toBe(true)
+    expect(row.left[0]).toBe(`${LEFT}a set is taken whole or not at all, and no picture of it is redrawn: each must be written in the artwork format. The check of an icon set found 1 fault.`)
+    expect(row.left.slice(1)).toEqual([expect.stringMatching(/^Icon set: "iconSet\/agent\.svg" is not written as a set keeps a picture: /)])
   })
 
   it('says the first twelve sentences of the check and how many more there were', async () => {

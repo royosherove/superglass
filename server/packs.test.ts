@@ -103,11 +103,12 @@ async function pack(id: string): Promise<PackRow> {
   return found
 }
 
-/** The files that are opened while `run` runs, by their paths: the server of these cases runs in this process. */
+/** The files that are opened while `run` runs, by their paths: the server of these cases runs in this process. A folder that is opened as a folder is no file. */
 async function opened(run: () => Promise<unknown>): Promise<string[]> {
   const real = fs.openSync
   const files: string[] = []
-  fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => (files.push(String(asked[0])), real(...asked))) as typeof fs.openSync
+  const asFolder = (flags: unknown): boolean => typeof flags === 'number' && (flags & fs.constants.O_DIRECTORY) !== 0
+  fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => (asFolder(asked[1]) || files.push(String(asked[0])), real(...asked))) as typeof fs.openSync
   syncBuiltinESMExports()
   try {
     await run()

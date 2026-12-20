@@ -202,7 +202,8 @@ export function asideLines({ left, redrawn = [] }: Pick<PackCard, 'left' | 'redr
   return [...left.map((sentence) => `Left out: ${sentence}`), ...redrawn.map((sentence) => `To look at: ${sentence}`)].map(byNumber)
 }
 
-const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
+/** A line with each mark that is drawn as nothing written by its number: the one writer, for a card and for every sentence that says a name of a stranger's file. */
+export const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
  * The joiner, the blank of braille and the selector of an emoji, each by its number: a command line lets them

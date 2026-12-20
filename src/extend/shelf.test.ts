@@ -246,3 +246,45 @@ describe('over a keeper that lists something the door does not read', () => {
     expect(keeper.mosts).toEqual([3, 3, 3])
   })
 })
+
+describe('an id that is taken outside the shelf', () => {
+  it('is asked before a state becomes the present one by a put or a switch, and what is refused leaves the state and both piles as they were; a put back and a newer are not asked', () => {
+    let taken: string | null = null
+    const asked: string[] = []
+    const shelf = new MemoryShelf({
+      elsewhere: (next) => {
+        asked.push(wordsOf(next) ?? '')
+        return taken
+      },
+    })
+    shelf.put(note('x-a', 'A', 'one'), 'person', { accept: true })
+    shelf.put(note('x-a', 'A', 'two'), 'person')
+    taken = 'Something else goes by "x-a". Choose another id.'
+    const refused = { ok: false, status: 422, error: 'This extension was not taken: it has 1 fault.', problems: [taken] }
+    expect(shelf.put(note('x-a', 'A', 'three'), 'agent')).toEqual(refused)
+    expect(shelf.put(note('x-a', 'A', 'three'), 'agent', { merge: true })).toEqual(refused)
+    expect(shelf.setState('x-a', { on: false }, 'person')).toEqual(refused)
+    expect(shelf.read('x-a')).toMatchObject({ on: true, content: { words: 'two' } })
+    // The id was the shelf's own while the states lay on its piles.
+    expect(shelf.putBack('x-a')).toMatchObject({ ok: true, what: 'back' })
+    expect(wordsOf(shelf.read('x-a'))).toBe('one')
+    expect(shelf.putNewer('x-a')).toMatchObject({ ok: true, what: 'newer' })
+    expect(wordsOf(shelf.read('x-a'))).toBe('two')
+    expect(asked).toEqual(['one', 'two', 'three', 'three', 'two'])
+  })
+
+  it('is not asked of a new id that the shelf has no room for, nor of what does not pass the door', () => {
+    const asked: string[] = []
+    const shelf = new MemoryShelf({
+      elsewhere: (next) => {
+        asked.push(next.id)
+        return null
+      },
+    })
+    for (let i = 0; i < EXTENSION_LIMITS.extensions; i += 1) shelf.put(note(`x-n${i}`, `N${i}`, 'w'), 'agent')
+    asked.length = 0
+    expect(shelf.put(note('x-one-more', 'More', 'w'), 'agent')).toMatchObject({ ok: false, status: 409 })
+    expect(shelf.put({ ...note('x-n0', 'N0', 'w'), kind: 'no such kind' }, 'agent')).toMatchObject({ ok: false, status: 422 })
+    expect(asked).toEqual([])
+  })
+})
