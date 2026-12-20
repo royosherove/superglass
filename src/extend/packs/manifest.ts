@@ -8,7 +8,8 @@ import type { PackSource } from './source'
 /**
  * A pack: a folder a person copies into `packs/` of their workspace (docs/api.md, "Packs"). Its one small
  * file, `superglass-pack.json`, says what the pack is called and which kinds of things it brings; the things
- * themselves lie in the folder of their kind's name (`icons/*.svg`, `shapes/*.json`).
+ * themselves lie in the folder of their kind's name (`icons/*.svg`, `shapes/*.json`, `iconSet/*.svg` with
+ * `iconSet/grammar.json`).
  *
  * - The file holds NO PATH AND NO ID: the folder's name is the pack's id, so no pack can take another's.
  * - A pack is data, never code: a kind this app does not know is left and said, and the rest is taken.
@@ -80,10 +81,11 @@ export type PackKind = keyof typeof BRINGS
 export const COPIED_KINDS: readonly PackKind[] = ['icons']
 
 /**
- * The kinds the server reads of a pack in a workspace: what it lists, and hands to the page as text. The loader
- * (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
+ * The kinds that an install writes into a workspace, that are read of a pack that stands in a folder (in `packs/`
+ * of a workspace, and where a check is pointed at), and that the server hands to the page as text for it to lay.
+ * The loader (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
  */
-export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes']
+export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes', 'iconSet']
 
 function isPackKind(kind: string, kinds: readonly PackKind[]): kind is PackKind {
   return kinds.some((known) => known === kind)
@@ -153,6 +155,8 @@ export interface PackRow {
   icons: string[]
   /** The ids of its shapes, each read and taken by the app's reader of a shape's file: `GET /api/packs/<id>/shapes?name=` hands their text. */
   shapes: string[]
+  /** What its icon set holds, in a sentence: `GET /api/packs/<id>/iconSet` hands the set. Not there where the pack brings none, or its set was left. */
+  iconSet?: string
   /** What was left, and why. */
   left: string[]
   /** Why nothing of it was taken: a pack with a fault brings nothing. */
@@ -175,6 +179,23 @@ export interface PackListing {
 
 export interface PackIcons {
   icons: { name: string; svg: string }[]
+}
+
+/**
+ * The files of a pack's icon set, as text: what `packIconSet` (./packIconSet.ts) reads as the set's content. The
+ * server reads them from the pack's folder; what it hands of a set that passed is each as the app writes it out,
+ * which reads as the same content.
+ */
+export interface PackSetFiles {
+  /** The text of `iconSet/grammar.json`; null where the set has none. */
+  grammar: string | null
+  /** Each picture by its file's name without ".svg", which is the id of the concept that it draws. */
+  pictures: { name: string; svg: string }[]
+}
+
+export interface PackIconSet {
+  /** The pack's icon set that passed the check of an icon set, as the app writes its files out; null where the pack brings none, or its set was left. */
+  iconSet: PackSetFiles | null
 }
 
 export interface PackShapes {
@@ -264,8 +285,11 @@ function staysOffBar(raw: Record<string, unknown>, left: string[]): boolean {
   return raw.bar === false
 }
 
+/** What the small file of a set that comes with the app says of the set beside its contract: its place in a chooser, and how its lines are drawn. */
+const SAID_OF_SHIPPED_SET: readonly string[] = ['order', 'lines']
+
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
-function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], left: string[]): PackKind[] {
+function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, faults: string[], left: string[]): PackKind[] {
   if (!isRecord(raw)) {
     faults.push(`"brings" must say what the pack brings, like "brings": ${bringsLike(kinds)}; it is ${describe(raw)}.`)
     return []
@@ -285,7 +309,12 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], le
       faults.push(`"brings.${kind}" must name the contract its files were written for, like { "contract": ${BRINGS[kind]} }; it is ${describe(said)}.`)
     } else if (contract > BRINGS[kind]) {
       left.push(`The ${kind} of this pack were written for contract ${contract}; this app reads contract ${BRINGS[kind]} of a pack's ${kind}: they were left. Update ${NAME.display} to take them.`)
-    } else taken.push(kind)
+    } else {
+      taken.push(kind)
+      if (kind === 'iconSet' && !shipped && isRecord(said)) {
+        for (const key of SAID_OF_SHIPPED_SET.filter((key) => Object.hasOwn(said, key))) left.push(`"brings.${kind}" says "${key}": only an icon set that comes with ${NAME.display} says it. It was left.`)
+      }
+    }
   }
   return taken
 }
@@ -320,7 +349,7 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   const author = lineOrLeft(raw, 'author', PACK_LIMITS.author, left)
   const license = lineOrLeft(raw, 'license', PACK_LIMITS.license, left)
   const samples = samplesOrLeft(raw.samples, left)
-  const brings = bringsOf(raw.brings, kinds, faults, left)
+  const brings = bringsOf(raw.brings, kinds, shipped, faults, left)
   const offBar = shipped && staysOffBar(raw, left)
   const notice = shipped ? lineOrLeft(raw, 'notice', PACK_LIMITS.notice, left) : ''
   const known = shipped ? [...SAID, ...SAID_HERE_ONLY] : SAID

@@ -8,6 +8,7 @@ import { useUI } from '../../../../store/uiStore'
 import { useLiveChord } from '../../../chrome/useCommand'
 import { IconButton, Segmented } from '../../../kit'
 import type { SegmentedOption } from '../../../kit'
+import { besideOnStage } from '../../besideOnStage'
 import { focusDock } from '../../shell'
 import { PANEL_UNDER_DRAWING } from '../../../../factory/words/shellNames'
 import { HIDE_DOCK } from '../../shellWords'
@@ -46,15 +47,17 @@ function tabOptions(chord: string | undefined): Array<SegmentedOption<ResultsTab
 
 /**
  * The names of the two runs: the what-if on the stage ("No what-if" when there is none) and what it is compared
- * with, as the runtime calls it (`comparing.name`; null when it is compared with nothing). Read again when a
- * what-if is put on the stage, renamed or compared, and never because the clock moved.
+ * with, as the runtime calls it (`comparing.name`; null when it is compared with nothing). `was` is that name
+ * where the rows of the table say what each shape was in the other run: not beside a run that ended too big.
+ * Read again when a what-if is put on the stage, renamed or compared, and never because the clock moved.
  */
-function useRunNames(): { staged: string; compared: string | null } {
+function useRunNames(): { staged: string; compared: string | null; was: string | null } {
   useDoc((s) => s.doc.factory)
   useUI((s) => s.scenarioId)
   useRun((s) => s.whatIf)
   const compared = useRun((s) => s.comparing?.name ?? null)
-  return { staged: onStage()?.name ?? 'No what-if', compared }
+  const was = useRun((s) => besideOnStage(s.run, s.comparing).compared?.name ?? null)
+  return { staged: onStage()?.name ?? 'No what-if', compared, was }
 }
 
 /**
@@ -67,7 +70,7 @@ let answered: SimulateState['asked'] = null
 export function Dock() {
   const wanted = useSimulate((s) => s.tab)
   const asked = useSimulate((s) => s.asked)
-  const { staged, compared } = useRunNames()
+  const { staged, compared, was } = useRunNames()
   // A tab this build does not know reads as the table.
   const tab = TABS.find((t) => t.value === wanted) ?? TABS[0]
   const Body = tab.Body
@@ -91,9 +94,9 @@ export function Dock() {
         <div className="sim-dock-key" data-testid="sim-dock-key">
           {tab.value === 'shapes' ? (
             // The table has the other run's numbers under each row: the header says which run that is.
-            compared !== null && (
+            was !== null && (
               <span className="sim-dock-key__run">
-                <span className="sim-dock-key__name">was: {compared}</span>
+                <span className="sim-dock-key__name">was: {was}</span>
               </span>
             )
           ) : (

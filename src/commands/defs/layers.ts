@@ -1,6 +1,8 @@
 import { LAYER_COLORS } from '../../model/defaults'
 import { clamp } from '../../model/geometry'
 import { layerById, layerIndex, nodesOnLayer } from '../../model/layers'
+import { SHEET_SHAPES } from '../../model/layerSheet'
+import type { SheetShape } from '../../model/layerSheet'
 import type { ID, Layer } from '../../model/types'
 import { moveSet } from '../../scene/interaction/zones'
 import { clearCut, cutNow, isAboveCut, toggleCut } from '../../scene/stage/sheets/layerCut'
@@ -52,6 +54,7 @@ import {
   turnSheets,
   turnTargets,
 } from '../../ui/layers/sheetSolid'
+import { shapeOfAll, shapeSheets, sheetShapeCommand, sheetShapeSaid, sheetShapeTitle } from '../../ui/layers/sheetShapes'
 import { isTicked, noteShownAlone, tickAll, tickedIds, tickNone, toggleTick } from '../../ui/layers/ticks'
 
 const SPREAD_STEP = 40
@@ -83,6 +86,14 @@ function turnOutline(): void {
   const toSeeThrough = allOutline(ids)
   turnOutlines(ids)
   saySheets(ids, toSeeThrough ? 'see-through' : OUTLINE_ONLY)
+}
+
+/** Gives the active layer's sheet (or the ticked layers' sheets) that outline. One undo step. */
+function shapeSheet(shape: SheetShape): void {
+  const ids = turnTargets()
+  if (ids.length === 0) return
+  shapeSheets(ids, shape)
+  saySheets(ids, sheetShapeSaid(shape, ids.length))
 }
 
 /** Says what the sheets of these layers are now: "The sheet of “Agents” is solid", "The sheets of 3 layers are outline only". */
@@ -668,6 +679,18 @@ export function layerCommands(): CommandDef[] {
             : 'Leaves a striped line round the layer, and its name, in the 3D view. Again to bring the see-through sheet back',
       },
     },
+    // The outline of the active layer's sheet, or of the ticked layers' sheets, in the 3D view: one command for each.
+    ...SHEET_SHAPES.map(
+      (shape): CommandDef => ({
+        id: sheetShapeCommand(shape),
+        title: sheetShapeTitle(shape),
+        group: 'Layers',
+        keywords: 'outline form round corners oval ellipse rhombus six sides rectangle box plane surface ticked',
+        run: () => shapeSheet(shape),
+        checked: () => shapeOfAll(turnTargets()) === shape,
+        meta: { hint: () => (tickedIds().length > 0 ? 'Works on the ticked layers' : 'The outline of the layer’s sheet in the 3D view. Its shapes stay inside') },
+      }),
+    ),
     {
       id: 'layer.sheetsSeeThrough',
       title: COMMAND_ALL_SEE_THROUGH,

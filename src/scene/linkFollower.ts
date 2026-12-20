@@ -1,5 +1,5 @@
 import type { LinkAddress } from '../model/linkAddress'
-import type { NodeItem } from '../model/types'
+import type { ID, NodeItem } from '../model/types'
 
 /**
  * Who follows the link of a Diagram shape (src/model/linkedDiagram.ts), and who asks a person about a link
@@ -26,7 +26,7 @@ export async function followLinkOf(node: Pick<NodeItem, 'linkedDiagram'>): Promi
   await follower?.(node)
 }
 
-type AsksAboutAddress = (address: LinkAddress) => void
+type AsksAboutAddress = (address: LinkAddress, shape: ID) => void
 
 let asker: AsksAboutAddress | undefined
 
@@ -36,9 +36,10 @@ export function addressesAreAskedBy(asks: AsksAboutAddress): void {
 }
 
 /**
- * Has a person asked whether the diagram at an address is to be downloaded. For a person's own press alone: its
- * one caller is `goInsideByPress` (src/ui/linked/goInside.ts). Nothing happens while nobody has been said to ask.
+ * Has a person asked whether the diagram at an address is to be downloaded, and says which shape they pressed
+ * that links to it. For a person's own press alone: its one caller is `goInsideByPress`
+ * (src/ui/linked/goInside.ts). Nothing happens while nobody has been said to ask.
  */
-export function askAboutAddress(address: LinkAddress): void {
-  asker?.(address)
+export function askAboutAddress(address: LinkAddress, shape: ID): void {
+  asker?.(address, shape)
 }

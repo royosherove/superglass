@@ -340,6 +340,13 @@ describe('the connectors of the shape (U5)', () => {
 })
 
 describe('layers (U2)', () => {
+  it('gives the layer that it adds the outline that its sheet had inside', () => {
+    const doc = drawn()
+    doc.diagrams!.g.layers[0] = { ...doc.diagrams!.g.layers[0], sheetShape: 'hexagon' }
+    const { plan } = unwrapped(doc, 'w', { id: (prefix) => `${prefix}-new` })
+    expect(plan.layersAdded.map(({ layer }) => layer)).toEqual([{ id: 'l-new', name: 'Checks', visible: true, locked: false, color: doc.diagrams!.g.layers[0].color, solid: 0.5, sheetShape: 'hexagon' }])
+  })
+
   it('adds a layer the diagram does not have right above the layer the shape stands on, with its name, colour and solidness, shown and unlocked', () => {
     const doc = drawn()
     const top = createLayer('Top', 3, 'top')

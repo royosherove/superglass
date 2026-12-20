@@ -1,3 +1,4 @@
+import { notChecked, whyUnchecked } from '../../../../api/runCut'
 import { compareTotals, finalItem, MEASURES, recordEnd, totalMeasure } from '../../../../factory/engine/measures'
 import type { CaseSummary, FactoryGraph, MeasureInfo, RunReader, StationNow } from '../../../../factory/engine/types'
 import { callsWords, countOf, HELD, JOINED, kindAt, LOOKS, sayWork, timesWords, tookOf, visitsAt } from '../../../../factory/observe'
@@ -545,17 +546,25 @@ export interface Expectations {
   unmet: string[]
 }
 
+/** Of a run that ended too big no expectation is judged: the one sentence that says so and why (src/api/runCut). */
+export interface NotJudged {
+  notChecked: string
+}
+
 /**
  * The scenario's expectations against the run: how many are met, and the others in words. Null when it has
- * none. An expectation that is not met is a finding about the run (10.5, `notMet`), and a finding is said by
+ * none. Of a run that ended too big none is judged and none is counted: the sentence of that stands in their
+ * place. An expectation that is not met is a finding about the run (10.5, `notMet`), and a finding is said by
  * the shared module alone: `shared` is what `findingsOf` of src/factory/findings says of the whole run, and where
  * it has the sentence of an expectation that sentence is the line ("Expected: a computer is not held while
  * people decide. Cost at Cloud computers was $31.82, over $1."). The module says nothing of an expectation the
  * run could not answer: that one is said here.
  */
-export function expectations(run: FactoryRun, graph: FactoryGraph, shared: ReadonlyArray<{ id: string; code: string; say: string }> = []): Expectations | null {
+export function expectations(run: FactoryRun, graph: FactoryGraph, shared: ReadonlyArray<{ id: string; code: string; say: string }> = []): Expectations | NotJudged | null {
   const checks = run.checks ?? []
   if (checks.length === 0) return null
+  const unjudged = whyUnchecked({ stopped: run.stopped, outgrew: run.outgrew, checks })
+  if (unjudged !== null) return { notChecked: notChecked(unjudged) }
   const unmet: string[] = []
   let met = 0
   checks.forEach(({ check, value, passed }, index) => {

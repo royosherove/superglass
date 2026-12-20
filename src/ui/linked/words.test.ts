@@ -2,11 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
 import type { LinkAddressRule } from '../../model/linkAddress'
 import type { LinkedRefusal } from '../../remote/linked'
-import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, FORGET, FORGET_SAYS, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, notForgottenSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, FORGET, FORGET_SAYS, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, LINK_CHANGED_TO_COPY, linkChangedSays, notChangedSays, notCheckedSays, notForgottenSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+
+describe('what the app says where a press linked a shape and no question follows', () => {
+  it('says that the link changed and that Undo brings the old one back, in its own words first, and the host last', () => {
+    expect(linkChangedSays('raw.example')).toBe('The shape’s link was changed, and Undo brings the old link back. It now links to raw.example.')
+  })
+
+  it('names no host before the line of a copy that opens in a tab of its own, which names it, and says where Undo is', () => {
+    expect(LINK_CHANGED_TO_COPY).toBe('The shape’s link was changed to this address, and Undo in its tab brings the old link back.')
+  })
+})
 
 describe('the words of the question', () => {
   it('has a title of fixed words, with no host in it', () => {
     expect(QUESTION.title).toBe('Download a linked diagram?')
+  })
+
+  it('has words of its own for the question that follows a press which just linked the shape: its title, its first line, and what “Not now” leaves', () => {
+    expect(QUESTION.titleJustLinked).toBe('Download from the address you just linked?')
+    expect(QUESTION.hostJustLinked).toBe('This shape now links to a diagram on the web, at this host:')
+    expect(QUESTION.linkStays).toBe(`“${QUESTION.no}” downloads nothing and keeps the new link. Undo brings the old link back.`)
   })
 
   it('says what a yes does: the host is asked now and a copy is kept, and no word of a later check', () => {
@@ -18,6 +34,11 @@ describe('the words of the question', () => {
       "After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “Check the linked diagram when I go inside” in the list of commands or in the shape's menu.",
     )
     expect(QUESTION.later).toContain(`“${COPY_COMMANDS.itself}”`)
+  })
+
+  it('names the one button under an address that a host named: the press that links the shape, and the press that only asks', () => {
+    expect(QUESTION.linkInstead).toBe('Link this shape to that address')
+    expect(QUESTION.askInstead).toBe('Ask about that address instead')
   })
 
   it('says of an address that a host named that the host names it, not the shape', () => {

@@ -1,5 +1,7 @@
+import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
+import { SET_WAITS } from '../icons/kind'
 import { counted } from './leftSays'
 import { NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
@@ -41,9 +43,15 @@ export interface PackCard {
   /** How many shapes and how many pictures were taken. */
   shapes: number
   icons: number
+  /** What its icon set holds, in a sentence; not there where it brings none that was taken. */
+  iconSet?: string
+  /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
+  ownPictures?: number
   samples: CardSample[]
   /** What was left out, and why: a sentence each. */
   left: string[]
+  /** The pictures that the app redraws, so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
+  redrawn?: string[]
   /** What a person should know before they trust the card: a sentence each. */
   notes: string[]
   /** Why the pack is not taken: a sentence each; none where it is taken. */
@@ -128,7 +136,7 @@ export function notWrittenAs(id: string): string | null {
  * A name as its letters and digits alone, in their plain form and in lower case: a mark that nobody sees, a sign
  * between two letters and a letter of a wide or a mathematical form do not make it another name.
  */
-function lettersAlone(name: string): string {
+export function lettersAlone(name: string): string {
   return name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
@@ -146,7 +154,7 @@ function samplesOf(named: readonly string[], shapes: readonly CardShape[], icons
 }
 
 /** The card of a pack that was read: its row of the list, what its small file says beyond the row, and its shapes that were taken. */
-export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
+export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'iconSet' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
   const { samples, unknown } = samplesOf(words.samples ?? [], shapes, row.icons)
   const { author, license, use, together } = words
   return {
@@ -160,6 +168,7 @@ export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' 
     ...(together && { together }),
     shapes: shapes.length,
     icons: row.icons.length,
+    ...(row.iconSet && { iconSet: row.iconSet }),
     samples,
     left: unknown > 0 && row.faults.length === 0 ? [...row.left, CARD_SAYS.noSuchSample(unknown)] : [...row.left],
     notes: looksAlike(row.name) || looksAlike(author ?? '') ? [CARD_SAYS.lookAlike] : [],
@@ -174,7 +183,12 @@ const labelled = (label: string, words: string | undefined): string[] => (words 
  * line. Of a pack with a fault: its faults and what was left out, which may be why it brings nothing.
  */
 export function cardLines(card: PackCard): string[] {
-  return linesOf(card).map(byNumber)
+  return linesOf(card, false).map(byNumber)
+}
+
+/** The card as it stands over the question of an install: the line of an icon set says besides that the set waits to be chosen. */
+export function cardLinesToInstall(card: PackCard): string[] {
+  return linesOf(card, true).map(byNumber)
 }
 
 /**
@@ -186,7 +200,16 @@ export function idSaid(id: string, under = ''): string {
   return byNumber(`"${under}${describe(id).slice(1)}`)
 }
 
-const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
+/**
+ * What a card says beside the pack's own facts, each as a line that begins with what it is: what was left out,
+ * then what is to be looked at in the app. A mark that a terminal draws as nothing stands by its number.
+ */
+export function asideLines({ left, redrawn = [] }: Pick<PackCard, 'left' | 'redrawn'>): string[] {
+  return [...left.map((sentence) => `Left out: ${sentence}`), ...redrawn.map((sentence) => `To look at: ${sentence}`)].map(byNumber)
+}
+
+/** A line with each mark that is drawn as nothing written by its number: the one writer, for a card and for every sentence that says a name of a stranger's file. */
+export const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
  * The joiner, the blank of braille and the selector of an emoji, each by its number: a command line lets them
@@ -194,10 +217,18 @@ const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark)
  */
 const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
 
-function linesOf(card: PackCard): string[] {
+/** "Brings 2 shapes and 3 pictures.", and with an icon set "Brings 2 shapes, 3 pictures and an icon set.". */
+function bringsLine(card: PackCard): string {
+  const pictures = card.ownPictures ? [`${formatCount(card.ownPictures)} with ${card.ownPictures === 1 ? 'its' : 'their'} own picture`, counted(card.icons, 'more picture')] : [counted(card.icons, 'picture')]
+  const shapes = counted(card.shapes, 'shape')
+  if (card.iconSet) return `Brings ${[shapes, ...pictures].join(', ')} and an icon set.`
+  return `Brings ${shapes}${card.ownPictures ? `, ${pictures.join(', and ')}` : ` and ${pictures[0]}`}.`
+}
+
+function linesOf(card: PackCard, toInstall: boolean): string[] {
   const head = `${idSaid(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
-  const left = card.left.map((sentence) => `  Left out: ${sentence}`)
-  if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...left]
+  const asides = asideLines(card).map((line) => `  ${line}`)
+  if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...asides]
   return [
     head,
     // Of a folder with no small file the reader's row has the app's own words where a pack's would stand: they are said as the app's.
@@ -206,9 +237,10 @@ function linesOf(card: PackCard): string[] {
     ...(card.license ? [`  Says its license is ${inMarks(card.license)}.`] : []),
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
-    `  Brings ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.`,
+    `  ${bringsLine(card)}`,
+    ...(card.iconSet ? [`  Icon set: ${card.iconSet}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
-    ...left,
+    ...asides,
   ]
 }

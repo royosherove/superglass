@@ -417,6 +417,20 @@ describe('the playbook of the tab', () => {
     expect(vi.mocked(gained).mock.calls.map((call) => call[3])).toEqual([moved, AT_REVIEWER])
   })
 
+  it('sets no figure and no triangle beside a run that ended too big, the tried one or the ground: the row says why', () => {
+    const ctx = context()
+    const totals = ctx.run.totals
+    const other: WhatIf = { id: 'w7', name: 'A slower model', changes: [TWO_AT_ONCE] }
+    const scenario = { ...ctx.scenario, whatIfs: [other] }
+    const whole = triedRow({ whatIf: 'w7', name: other.name, totals: withDone(totals, totals.done - 5), constraint: AT_REVIEWER })
+    const base = triedRow({ totals, constraint: AT_REVIEWER })
+    const stopped = 'stopped at its limit of 125,000 pieces of work and calls under way at once.'
+    const cut = tabOf({ ...ctx, scenario, tried: [base, { ...whole, outgrew: 'alive' }] }, [], inHand(2, null))
+    expect(cut.others[0].result).toEqual({ say: `This run ${stopped}`, gain: null, went: null })
+    const onCutGround = tabOf({ ...ctx, scenario, tried: [{ ...base, outgrew: 'alive' }, whole] }, [], inHand(2, null))
+    expect(onCutGround.others[0].result).toEqual({ say: `The run it would be set beside ${stopped}`, gain: null, went: null })
+  })
+
   it('says on a row’s button what a press puts on the stage: an example’s own what-if by its name where it holds another change than the thing offers (T5.2, T5.4)', () => {
     const ctx = context()
     const three: ScenarioChange = { target: AT, set: { workers: 3 } }

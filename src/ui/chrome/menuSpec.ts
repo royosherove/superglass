@@ -847,6 +847,8 @@ const HELP: MenuSpec = {
     extra('help.singleKeys', 'Use single-key shortcuts'),
     sep,
     cmd('file.examples', 'Browse examples'),
+    // What a person can add of their own, and where: the last row, titled by its command.
+    titled('help.extend'),
   ],
 }
 

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { ArchClient } from '../cli/client'
 import { diagramIdOn, extensionsOn } from '../cli/commands/extend'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
-import { getExtensions, removeExtension, setExtension, tryOutExtension } from '../src/api/extensions'
+import { getExtensions, notMadeByTools, removeExtension, setExtension, tryOutExtension } from '../src/api/extensions'
 import type { ExtensionsPort, Said } from '../src/api/extensions'
 import { quotedName } from '../src/api/traces'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
@@ -55,7 +55,7 @@ export function registerExtensionTools(server: McpServer, backend: Backend): voi
     {
       title: 'What can be added to the app',
       description:
-        'Read what the app itself can be extended with. With nothing: the kinds that can be added (each with the sentence a person would say for one), what is built in, what is added and what is offered. With "kind": that kind\'s contract in full, with an example; read it before you write an extension. With "id": one extension as it is kept, as JSON.',
+        `Read what the app itself can be extended with. With nothing: the kinds that can be added (each with the sentence a person would say for one), what is built in, what is added and what is offered; the list ends with what no tool makes (${notMadeByTools().map((row) => row.name.toLowerCase()).join(', ')}) and where its steps are. With "kind": that kind's contract in full, with an example; read it before you write an extension. With "id": one extension as it is kept, as JSON.`,
       inputSchema: z.strictObject({
         kind: z.string().min(1).max(40).optional().describe('A kind, such as "view": answers its contract in full with an example.'),
         id: extensionId.optional(),

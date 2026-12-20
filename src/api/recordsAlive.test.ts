@@ -1,51 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SimulateOptions } from '../factory/engine'
 import { factoryDoc, scenario } from '../factory/engine/testkit'
-import type { ArchDocument, FactoryRun } from '../model/types'
+import type { ArchDocument } from '../model/types'
 import type { RunReport, RunRequest } from './factory'
 import { runScenarioInSlices } from './runInSlices'
+import { seeAnew } from './testing/recordsCounted'
+import type { RecordsSeen } from './testing/recordsCounted'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 
-/** The records of the runs that were worked out, each as long as something holds it, and how many were held as each run began. */
-const seen = vi.hoisted(() => ({ records: [] as WeakRef<object>[], alive: [] as number[], first: undefined as object | undefined }))
+const seen = vi.hoisted((): RecordsSeen => ({ records: [], alive: [], first: undefined }))
 
-// Every run of a request begins here: the records worked out before it are counted then, after collections asked
-// for by name, so that what nothing holds any more is gone. The first run takes the bounds of `seen.first`.
-vi.mock('../factory/engine', async (actual) => {
-  const engine = await actual<typeof import('../factory/engine')>()
-  const v8 = await import('node:v8')
-  const vm = await import('node:vm')
-  v8.setFlagsFromString('--expose-gc')
-  const collect = vm.runInNewContext('gc') as () => void
-  const held = (): number => {
-    // Twice: a collection that was under way already keeps what it had marked while that was still held.
-    collect()
-    collect()
-    return seen.records.filter((record) => record.deref() !== undefined).length
-  }
-  const startSimulation: typeof engine.startSimulation = (graph, of, options) => {
-    seen.alive.push(held())
-    const limits = seen.alive.length === 1 ? (seen.first as SimulateOptions['limits']) : undefined
-    const made = engine.startSimulation(graph, of, limits ? { ...options, limits } : options)
-    let told = false
-    return {
-      get computedTo() {
-        return made.computedTo
-      },
-      get done() {
-        return made.done
-      },
-      advance: (until, most) => made.advance(until, most),
-      get run(): FactoryRun {
-        if (made.done && !told) seen.records.push(new WeakRef(made.run))
-        told ||= made.done
-        return made.run
-      },
-    }
-  }
-  return { ...engine, startSimulation }
-})
+vi.mock('../factory/engine', async (actual) => (await import('./testing/recordsCounted')).withRecordsCounted(await actual<typeof import('../factory/engine')>(), seen))
 
 /** Two hours of a line that falls somewhat behind, with two what-ifs. */
 function line(): ArchDocument {
@@ -68,9 +34,7 @@ function line(): ArchDocument {
 
 /** A request answered at the door of a server, the first of its runs under `first` where that is given: how many records were held as each of its runs began. */
 async function heldAsEachRunBegan(asked: RunRequest, first?: SimulateOptions['limits']): Promise<{ held: number[]; answer: RunReport }> {
-  seen.records.length = 0
-  seen.alive.length = 0
-  seen.first = first
+  seeAnew(seen, first)
   const answer = await runScenarioInSlices(line(), asked, {}, NOW)
   return { held: [...seen.alive], answer: answer! }
 }

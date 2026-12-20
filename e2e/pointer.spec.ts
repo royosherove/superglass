@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
+import { RESET } from '../src/ui/settings/words.ts'
 import { nodeCount, openApp, openSettingsHeading, shapeOnPage } from './helpers.ts'
 
 /**
@@ -551,7 +552,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     return () => page.evaluate(() => (window as unknown as { commaHeard: boolean[] }).commaHeard)
   }
 
-  test('Ctrl+, opens it with the rows of the mouse behind their heading; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset to defaults" brings the three back', async ({ page }) => {
+  test('Ctrl+, opens it with the rows of the mouse behind their heading; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset this tab to defaults" brings the three back', async ({ page }) => {
     // `openApp` keeps the start and end flags and the marker off the stage and a shape's card beside its shape, which
     // are not their defaults, and this case holds what the foot shows with every part at its defaults: it keeps each
     // of those parts' own default first.
@@ -565,7 +566,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     await expect(dialog(page)).toBeVisible()
     await expect(dialog(page).getByRole('heading', { name: MOUSE })).toBeVisible()
     expect(await rows(page)).toEqual(DEFAULTS)
-    await expect(dialog(page).getByRole('button', { name: 'Reset to defaults' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(dialog(page).getByRole('button', { name: RESET })).toHaveAttribute('aria-disabled', 'true')
     await expect(dialog(page).locator('.settings__defaults')).toHaveText('')
     // A plain opening shows the part closed: its rows and what never changes come by one press on its heading.
     await expect(mouseLine(page)).toHaveAttribute('aria-expanded', 'false')
@@ -602,7 +603,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     const again = await openReference(page)
     await page.keyboard.press('ControlOrMeta+,')
     expect(await rows(page)).toEqual(BOX_ON_DRAG)
-    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    await dialog(page).getByRole('button', { name: RESET }).press('Enter')
     expect(await rows(page)).toEqual(DEFAULTS)
     await expect(dialog(page).getByText('The defaults are back.')).toBeVisible()
     expect(await keptTable(page)).toBeNull()

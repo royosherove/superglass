@@ -5,6 +5,7 @@
   "about": "Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for someone, and screens.",
   "use": "When you want to show where people and agents meet: where a person writes or talks and where the work is checked. A message that starts a run is in Triggers.",
   "together": "An app container is a zone that holds apps. A conversation is the thread that people see, in whichever channel it runs. What waits for a person collects in the inbox, and an agent console shows every running session.",
+  "notice": "Slack, Microsoft Teams, Telegram, WhatsApp and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; in the Icon tiles set the pictures of Slack, Microsoft Teams, Telegram and WhatsApp recall the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -16,7 +16,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { endsAsListed, endsSaid, notMadeSays, roadOf } from './door'
 import { FORMATS } from './formats'
-import { BLANKS, compound, DIAGRAMS_UNDER_UNREAD, NOTES, textBytes, UNREAD, UNREAD_ENDINGS, unreadSays, VDX, zipped } from './testing/unread'
+import { BLANKS, compound, DIAGRAMS_UNDER_UNREAD, NOTES, textBytes, UNREAD, UNREAD_ENDINGS, unreadSays, VDX, wayAfter, zipped } from './testing/unread'
 
 /*
  * The files that are told and never read, at the doors of the page, with the lists of the app: what the one
@@ -188,11 +188,11 @@ describe('the one teller, of a file that is told and never read', () => {
 })
 
 describe('a file that is told and never read, let go on the drawing', () => {
-  it.each(UNREAD)('"$name" is kept as a file, what it is is said before its name, and nothing is unpacked', async ({ name, bytes, shape, why }) => {
+  it.each(UNREAD)('"$name" is kept as a file, what it is is said before its name, and nothing is unpacked', async ({ name, bytes, shape, why, way }) => {
     expect(await dropped([carried(name, bytes)])).toEqual({
       opened: false,
       kept: [name],
-      said: [`This file ${why}, so it was kept as a file. “${name}” was added as the file “${shape}”, kept inside this drawing.`],
+      said: [`This file ${why}, so it was kept as a file${wayAfter(way)}. “${name}” was added as the file “${shape}”, kept inside this drawing.`],
     })
     expect(unpacked()).toBe(0)
   })
@@ -209,18 +209,18 @@ describe('a file that is told and never read, let go on the drawing', () => {
     expect(unpacked()).toBe(0)
   })
 
-  it.each(UNREAD)('"$name" larger than a drawing keeps inside itself is said as what it is before its size, in one message, and only its head is read', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" larger than a drawing keeps inside itself is said as what it is before its size, in one message, and only its head is read', async ({ name, bytes, why, way }) => {
     const file = past(FILE_LIMITS.inside, name, bytes)
     const { left, read } = await droppedAndRead(file)
-    expect(left).toEqual({ opened: false, kept: [], said: [`This file ${why}, so nothing was opened. ${fileWords.tooLargeInside(name, file.size)}`] })
+    expect(left).toEqual({ opened: false, kept: [], said: [`This file ${why}, so nothing was opened${wayAfter(way)}. ${fileWords.tooLargeInside(name, file.size)}`] })
     expect(read).toEqual(HEAD_ALONE)
     expect(unpacked()).toBe(0)
   })
 
-  it.each(UNREAD)('"$name" larger than any store takes is said as what it is before its size, in one message, and only its head is read', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" larger than any store takes is said as what it is before its size, in one message, and only its head is read', async ({ name, bytes, why, way }) => {
     const file = past(FILE_LIMITS.file, name, bytes)
     const { left, read } = await droppedAndRead(file)
-    expect(left).toEqual({ opened: false, kept: [], said: [`This file ${why}, so nothing was opened. ${fileWords.tooLarge(name, file.size)}`] })
+    expect(left).toEqual({ opened: false, kept: [], said: [`This file ${why}, so nothing was opened${wayAfter(way)}. ${fileWords.tooLarge(name, file.size)}`] })
     expect(read).toEqual(HEAD_ALONE)
     expect(unpacked()).toBe(0)
   })
@@ -250,11 +250,11 @@ describe('a file that is told and never read, let go on the drawing', () => {
 })
 
 describe('a file that is told and never read, chosen in File, Open diagram', () => {
-  it.each(UNREAD)('"$name" is said what it is, nothing opens, and only its head is read', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" is said what it is, nothing opens, and only its head is read', async ({ name, bytes, why, way }) => {
     const file = carried(name, bytes)
     const slices = vi.spyOn(file, 'slice')
     const whole = [vi.spyOn(file, 'arrayBuffer'), vi.spyOn(file, 'text')]
-    expect(await picked(file)).toEqual({ opened: false, stays: true, said: [unreadSays(name, why, 'opened')] })
+    expect(await picked(file)).toEqual({ opened: false, stays: true, said: [unreadSays(name, why, 'opened', way)] })
     expect(slices.mock.calls).toEqual([[0, TELL_BYTES]])
     expect(whole.map((read) => read.mock.calls.length)).toEqual([0, 0])
     expect(unpacked()).toBe(0)
@@ -288,11 +288,11 @@ describe('a file that is told and never read, chosen in File, Open diagram', () 
 })
 
 describe('a file that is told and never read, at a door that is handed a path', () => {
-  it.each(UNREAD)('"$name" goes to no reader, and its sentence ends "so nothing was made"', ({ name, bytes, word, why }) => {
+  it.each(UNREAD)('"$name" goes to no reader, and its sentence ends "so nothing was made"', ({ name, bytes, word, why, way }) => {
     const road = roadOf(bytes, bytes.length, name)
     expect(road).toMatchObject({ to: 'neverRead', row: { word } })
     if (road.to !== 'neverRead') return
-    expect(notMadeSays(road, { name, bytes: bytes.length })).toBe(unreadSays(name, why, 'made'))
+    expect(notMadeSays(road, { name, bytes: bytes.length })).toBe(unreadSays(name, why, 'made', way))
     expect(endsAsListed(`/srv/in/${name.toLowerCase()}`)).toBe(true)
     expect(endsAsListed(`/srv/in/${name.toLowerCase()}`, BEFORE)).toBe(false)
   })

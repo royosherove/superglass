@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -7,8 +7,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
-import { contractOf, EXTENSION_TOOLS } from '../src/api/extensions'
+import { contractOf, EXTENSION_TOOLS, notMadeByTools } from '../src/api/extensions'
+import grammarSet from '../src/extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import { kinds } from '../src/extend/kinds'
+import { SET_ID_TAKEN } from '../src/extend/packs/leftSays'
 import { ONLY_THE_PERSON, shelfFull } from '../src/extend/shelf'
 import type { Shelf } from '../src/extend/shelf'
 import { loadSample } from '../src/samples'
@@ -84,9 +86,25 @@ beforeEach(() => {
 describe('get_extensions', () => {
   it('lists the kinds, the five views as built in, and nothing added', async () => {
     const { text } = await call('get_extensions')
-    expect(text).toContain('A person would say: "add a view that ...". Its contract (number 1) in full: get_extensions with "kind": "view".')
+    expect(text).toContain('A person would say: "make me a view that ...". Its contract (number 1) in full: get_extensions with "kind": "view".')
     expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
     expect(text).toContain('Nothing is added and nothing is offered.')
+  })
+
+  it('ends the list with what no tool makes and where its steps are, and the server answers the address that it names', async () => {
+    const [what, where] = (await call('get_extensions')).text.split('\n').slice(-2)
+    const [row] = notMadeByTools()
+    expect(what.startsWith(`${row.name}: `)).toBe(true)
+    const address = /GET (\/api\/skill\/\S+)\.$/.exec(where)?.[1]
+    const page = await fetch(`${running.url}${address}`)
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain(`## ${row.page.heading}`)
+  })
+
+  it('says in its description what no tool makes, by the names of the table', async () => {
+    const { tools } = await client.listTools()
+    const description = tools.find((tool) => tool.name === 'get_extensions')?.description ?? ''
+    for (const row of notMadeByTools()) expect(description).toContain(row.name.toLowerCase())
   })
 
   it('answers a kind\'s contract in full, with its example', async () => {
@@ -123,6 +141,20 @@ describe('try_extension', () => {
     expect(tried.failed).toBe(true)
     expect(tried.text.split('\n')[0]).toBe('This extension was not taken: it has 3 faults.')
     for (const field of ['"id"', '"name"', 'money']) expect(tried.text).toContain(field)
+    expect(shelf.list()).toEqual([])
+  })
+
+  it('says of an icon set under the id of the set of a pack that stands what set_extension says of it', async () => {
+    const folder = path.join(dir, 'packs', 'crates')
+    await mkdir(path.join(folder, 'iconSet'), { recursive: true })
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Crates', brings: { iconSet: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'iconSet', 'grammar.json'), JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' }))
+    const extension = { ...grammarSet, id: 'x-crates', name: 'Crates' }
+    const tried = await call('try_extension', { extension })
+    const set = await call('set_extension', { extension })
+    await rm(path.join(dir, 'packs'), { recursive: true })
+    expect(set).toEqual({ failed: true, text: `This extension was not taken: it has 1 fault.\n- ${SET_ID_TAKEN('x-crates', 'crates')}` })
+    expect(tried).toEqual(set)
     expect(shelf.list()).toEqual([])
   })
 
@@ -171,6 +203,20 @@ describe('set_extension and remove_extension', () => {
     for (let index = 0; index < 40; index++) shelf.put({ ...example, id: `x-view-${index}` }, 'agent')
     const refused = await call('set_extension', { extension: example })
     expect(refused).toEqual({ failed: true, text: shelfFull('workspace') })
+  })
+
+  it('refuses an icon set under the id that the icon set of a pack of the workspace goes by, in the shelf\'s sentence, and takes it under another id', async () => {
+    const folder = path.join(dir, 'packs', 'hello')
+    await mkdir(path.join(folder, 'iconSet'), { recursive: true })
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Hello', brings: { iconSet: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'iconSet', 'grammar.json'), JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' }))
+    const sentence = 'The pack "hello" of this workspace brings an icon set, and it goes by the id "x-hello". Choose another id for this icon set.'
+    for (const merge of [false, true]) {
+      expect(await call('set_extension', { extension: { ...grammarSet, id: 'x-hello' }, merge })).toEqual({ failed: true, text: `This extension was not taken: it has 1 fault.\n- ${sentence}` })
+    }
+    expect(shelf.read('x-hello')).toBeUndefined()
+    expect((await call('get_extensions', { id: 'x-hello' })).failed).toBe(true)
+    expect((await call('set_extension', { extension: { ...grammarSet, id: 'x-hello-2' } })).failed).toBe(false)
   })
 })
 

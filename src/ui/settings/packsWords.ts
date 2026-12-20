@@ -2,7 +2,7 @@ import type { Pack } from '../../extend/packs/client'
 import { counted } from '../../extend/packs/leftSays'
 import { NAME } from '../../name.mjs'
 
-/** The words of the tab "Icon packs" of the dialog "Settings" (./PacksTab.tsx). */
+/** The words of the tab "Packs" of the dialog "Settings" (./PacksTab.tsx). */
 
 /** The heading over what the app brings by itself. */
 export const COMES_WITH = `Comes with ${NAME.display}`
@@ -38,7 +38,7 @@ export const NOT_ANSWERED = 'The packs of this workspace could not be read: the 
 export const serverSays = (pack: Pick<Pack, 'faults' | 'left'>): string[] => (pack.faults.length > 0 ? pack.faults.slice(0, 1) : pack.left)
 
 /** The line that ends in the button "My shapes…", while a pack is listed. */
-export const PLACE_FROM = 'Place their icons from'
+export const PLACE_FROM = 'Place their pictures from'
 
 /** The heading over the icon sets that a person added, and what the row of one that is switched off says. */
 export const YOUR_SETS = 'Your icon sets'
@@ -48,9 +48,12 @@ export const SWITCHED_OFF = 'switched off'
 export const ADD_MORE = 'Add more'
 export const INSTALL_FROM = 'Packs from a folder on GitHub:'
 export const INSTALL_FROM_ADDRESS = 'Install from an address…'
-export const ADD_A_PACK = 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then'
+export const ADD_A_PACK = 'A folder of pictures: copy it into the folder of your packs, then'
 export const ADD_A_SET = 'An icon set: ask the agent “make me a set of icons like ...”, or'
 export const ADD_FROM_FILE = 'Add from a file…'
+
+/** The last line: it ends in the button that opens the dialog which says how a pack or an icon set is made. The words of File, Extensions. */
+export { MAKE_YOUR_OWN } from '../extend/words'
 
 /** The button that asks the server for the packs again, and what it reads while the server is asked. */
 export const LOOK_AGAIN = 'Look again'

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCommand } from '../../commands/registry'
 import { endCard, useNewPacks } from '../packs/raised'
 import { listedFolders } from './packsListed'
-import { layCopiedPacksAtStart, lookAtOnce } from './start'
+import { isShapeTheme } from '../../art/registry'
+import { layCopiedPacksAtStart, lookAtOnce, packsFirstLooked } from './start'
 
 /** The look for the workspace's packs when the page starts and whenever its window comes forward, with the server stood in. */
 
@@ -80,7 +81,8 @@ beforeEach(() => {
     if (answers === 'fail') return Promise.reject(new TypeError('Failed to fetch'))
     // A server that never answers: the request ends only where its own signal ends it.
     if (answers === 'never' || (answers === 'no shapes' && address !== '/api/packs')) return new Promise((_, refuse) => init?.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
-    const body = address === '/api/packs' ? { folder: '/w/packs', packs: listed, left: [], unread: null } : { shapes: [{ id: 'router', text: ROUTER, svg: null }] }
+    const file = address.endsWith('/iconSet') ? { iconSet: { grammar: '{"paper":"#ffffff","ink":"#1b2a4a"}', pictures: [] } } : { shapes: [{ id: 'router', text: ROUTER, svg: null }] }
+    const body = address === '/api/packs' ? { folder: '/w/packs', packs: listed, left: [], unread: null } : file
     const answer = { ok: true, json: async () => body }
     return answers === 'held' ? new Promise((resolve) => letGo.push(() => resolve(answer))) : Promise.resolve(answer)
   })
@@ -379,5 +381,44 @@ describe('the look for the packs of the workspace', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(asked).toEqual([])
     expect(heard).toEqual([])
+  })
+})
+
+describe('the icon sets of the packs', () => {
+  it('are laid by the look, and the first look of the page is over only when they are: until then a set may be on its way', async () => {
+    listed = [{ ...pack('harbor'), iconSet: 'Icon set: 190 from its grammar.' }]
+    answers = 'held'
+    mark()
+    layCopiedPacksAtStart()
+    let over = false
+    const first = packsFirstLooked().then(() => {
+      over = true
+    })
+    // The list, then the files of the set: each answer is let go by the row.
+    for (const address of ['/api/packs', '/api/packs/harbor/iconSet']) {
+      await vi.waitFor(() => expect(letGo).toHaveLength(1), WAIT)
+      expect(asked.at(-1)).toBe(address)
+      expect(over).toBe(false)
+      expect(isShapeTheme('x-harbor')).toBe(false)
+      letGo.shift()?.()
+    }
+    await first
+    expect(isShapeTheme('x-harbor')).toBe(true)
+    ;(await import('./setsOfPacks')).forgetSetsOfPacks()
+  })
+
+  it('do not hold the card of a new pack: it is raised while the files of the set are still on their way', async () => {
+    await started()
+    listed = [pack('one'), { ...pack('harbor'), iconSet: 'Icon set: 190 from its grammar.' }]
+    answers = 'held'
+    takesTheKeyboard()
+    await vi.waitFor(() => expect(letGo).toHaveLength(1), WAIT)
+    letGo.shift()?.()
+    await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/packs/harbor/iconSet'), WAIT)
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toMatchObject({ heading: 'New pack installed', names: 'Pack “harbor pack”' }))
+    expect(isShapeTheme('x-harbor')).toBe(false)
+    letGo.shift()?.()
+    await vi.waitFor(() => expect(isShapeTheme('x-harbor')).toBe(true))
+    ;(await import('./setsOfPacks')).forgetSetsOfPacks()
   })
 })

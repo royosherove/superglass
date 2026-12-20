@@ -9,7 +9,7 @@ import { NAME } from '../src/name.mjs'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
- * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace and the
+ * The tab "Packs" of the dialog "Settings": what comes with the app, the packs of the workspace and the
  * icon sets that a person added, each by name and where it lies, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
  * classic and in the simple interface, and reaches, reads and uses the tab by real keys alone. The server that
  * reads packs is stood in: the page's mark and the list it answers, and its own facts where a case reads the
@@ -19,7 +19,7 @@ import { openApp, toSettingsTab } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
-const PACKS = 'Icon packs'
+const PACKS = 'Packs'
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 /** The tab's rows: the panel that shows, which is the list that scrolls. */
@@ -116,7 +116,7 @@ async function openSettings(page: Page, query: string): Promise<void> {
   await showSettings(page)
 }
 
-/** Settings open at "Icon packs" on a page with a server that reads packs behind it, once the tab has its answer. `asked` holds the requests so far. */
+/** Settings open at "Packs" on a page with a server that reads packs behind it, once the tab has its answer. `asked` holds the requests so far. */
 async function openPacksOf(page: Page, query: string, listed: Listed): Promise<string[]> {
   await pageMarked(page, true)
   await packsAnswered(page, listed)
@@ -189,7 +189,7 @@ const FOUR = [planned('new', 'New pack', 'install'), planned('old', 'Old pack', 
 const inWorkspace = (id: string, name: string) => ({ ...HELLO, id, name })
 
 /**
- * Settings at "Icon packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in
+ * Settings at "Packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in
  * its field and the dialog has ended opening. While it opens it is scaled, and so is every box that a case reads inside it.
  */
 async function openInstaller(page: Page, query: string, listed: Listed, installs: Installs): Promise<void> {
@@ -212,7 +212,7 @@ async function lookAt(page: Page, address: string): Promise<void> {
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('by keys alone to “Icon packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
+    test('by keys alone to “Packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
       await pageMarked(page, false)
       const asked = packRequests(page)
       await openSettings(page, query)
@@ -230,6 +230,17 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         'Hand-drawn hand-drawn/',
       ])
       await expect(dialog(page).locator('.k-dialog__foot button')).toHaveText(['Done'])
+      expect(asked).toEqual([])
+
+      // Its button is named as its command, read and never typed. By keys: that dialog stands in place of Settings, and Escape leaves none.
+      const guide = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'help.extend')!.title)
+      await expect(list(page).locator('.settings-packs__step').last()).toHaveText(`Make your own:${guide}`)
+      await list(page).getByRole('button', { name: guide, exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('[data-extend-guide]')).toBeVisible()
+      await expect(dialog(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       expect(asked).toEqual([])
     })
 
@@ -273,7 +284,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       await openPacksOf(page, query, { packs: [HELLO] })
-      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 pictures hello/'])
 
       // Tab: the list, the fold, then the button that copies the folder.
       for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
@@ -340,7 +351,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       answerNow()
       await expect(look).toHaveText('Look again')
       await expect(look).not.toHaveAttribute('aria-disabled')
-      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 pictures hello/'])
       await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toBeVisible()
       await expect(look).toBeFocused()
       expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs'])
@@ -391,7 +402,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(list(page).locator('.k-copyline')).toHaveCount(0)
       await expect(list(page).getByRole('button', { name: 'Look again', exact: true })).toHaveCount(0)
 
-      // Tab: the list, the fold, then the one button of “Add more”.
+      // Tab: the list, the fold, then the first button of “Add more”.
       for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
       await expect(list(page).getByRole('button', { name: 'Add from a file…', exact: true })).toBeFocused()
       const chooser = page.waitForEvent('filechooser')
@@ -400,7 +411,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(dialog(page)).toBeHidden()
     })
 
-    test('“icon pack” typed into the list of commands leads with “Icon packs…”; Enter opens Settings at that tab, with what comes with the app in sight and the keyboard on the list; Esc closes', async ({ page }) => {
+    test('“icon pack” typed into the list of commands leads with “Packs…”; Enter opens Settings at that tab, with what comes with the app in sight and the keyboard on the list; Esc closes', async ({ page }) => {
       await openApp(page, query)
       await page.keyboard.press('ControlOrMeta+k')
       await page.keyboard.type('icon pack')
@@ -432,10 +443,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(installs.sent).toEqual([{ address: 'octo/shapes/sets@main' }])
 
       expect(await planRows(page)).toEqual([
-        '“New pack” | 3 icons',
-        '“Old pack” | 3 icons | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
-        'Pack “Here pack” | 3 icons | Installed already: nothing would change.',
-        `Pack “C4 model” | 3 icons | ${OWN_C4}`,
+        '“New pack” | 3 pictures',
+        '“Old pack” | 3 pictures | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
+        'Pack “Here pack” | 3 pictures | Installed already: nothing would change.',
+        `Pack “C4 model” | 3 pictures | ${OWN_C4}`,
       ])
       expect(await ticks(page).evaluateAll((all) => all.map((tick) => [tick.closest('label')?.textContent, (tick as HTMLInputElement).checked]))).toEqual([['“New pack”', true], ['“Old pack”', false]])
       await page.keyboard.press('Tab')
@@ -632,6 +643,17 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       listed.packs = [inWorkspace('aws', 'AWS'), inWorkspace('er', 'ER')]
       await footButton(page, 'Install').press('Enter')
       await expect.poll(() => installs.sent).toEqual([{ address: 'octo/shapes@main' }, { word: WORD, write: [{ id: 'aws', does: 'install' }, { id: 'er', does: 'install' }] }])
+    })
+
+    test('the row of a pack that brings an icon set says under its count what the set holds and that it changes no drawing until it is chosen, whole inside the dialog', async ({ page }) => {
+      const SET = '12 pictures of its own, 342 from its grammar.'
+      const plan = [planned('look', 'Look pack', 'install', { iconSet: SET }), planned('plain', 'Plain pack', 'install'), planned('here', 'Here pack', 'same', { iconSet: SET })]
+      await openInstaller(page, query, { packs: [] }, installsOf(planOf(plan)))
+      await lookAt(page, 'octo/shapes/sets')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(await planRows(page)).toEqual([`“Look pack” | 3 pictures | Icon set: ${SET} It changes no drawing until you choose it.`, '“Plain pack” | 3 pictures', 'Pack “Here pack” | 3 pictures | Installed already: nothing would change.'])
+      const [line, dialog] = await Promise.all([installer(page).locator('.pack-install__row').first().locator('.pack-install__why').boundingBox(), installer(page).boundingBox()])
+      expect(line && dialog && line.x >= dialog.x && line.x + line.width <= dialog.x + dialog.width).toBe(true)
     })
 
     test('each refusal is the server’s own sentence under the field, and the field keeps what was typed', async ({ page }) => {

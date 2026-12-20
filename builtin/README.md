@@ -8,7 +8,9 @@ fetched while the app runs. A pack's small file, `superglass-pack.json`, has the
 person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `examples/packs/hello/` is one to
 copy). What a pack brings differs: a pack in a workspace brings pictures to place (`icons/`) and shapes
 (`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
-own shapes, each kept in a drawing as `x-<folder>.<file>`); an icon set is not read from a workspace.
+own shapes, each kept in a drawing as `x-<folder>.<file>`). A pack in a workspace can also bring an icon set
+(`iconSet/`): `superglass pack check` reads it, with `iconSet/grammar.json` where it has one, and a drawing wears
+it once a person or an operation chooses it. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
 
 A pack here brings one of two kinds:
 
@@ -104,13 +106,33 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings,
 not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
 
+Slack, Microsoft Teams, Telegram, WhatsApp and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings,
+not the makers' logo files; in the Icon tiles set the pictures of Slack, Microsoft Teams, Telegram and WhatsApp recall the logo so that you can tell the
+product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
 Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit®, Cloudflare Network Firewall®,
 Workers AI®, WARP® and Page Shield® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in
 this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
 
+Notion and the other product names and logos belong to their owners. Apart from AWS's icon on AWS context, the shapes in this pack are Superglass's own
+drawings, not the makers' logo files; the picture of Notion recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or
+endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.
+
+Claude Code and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the
+pictures of Claude Code, Gemini CLI, ChatGPT Desktop and VS Code with Copilot recall the logos so that you can tell the products. Superglass is not affiliated
+with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
+Claude Platform and the other product names and logos belong to their owners. The picture of Claude Platform is Superglass's own drawing, not the maker's logo
+file; it recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the
+right to use: Insert, From a file.
+
+E2B and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the picture
+of E2B recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the
+right to use: Insert, From a file.
 
 Jira, Linear and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files;
 the pictures of Jira and Linear recall the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a
@@ -297,7 +319,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 82 more: for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 84 more: for shapes that wear another's picture in a set that has not
    drawn them, and for shapes of a product whose one picture every set takes from that file.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

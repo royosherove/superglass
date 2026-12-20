@@ -85,7 +85,7 @@ describe('the part "Layer names when sheets are hidden" of Settings', () => {
     expect([on(), layerNamesShown(), localStorage.getItem(KEY)]).toEqual([true, 'always', null])
   })
 
-  it('follows a choice made elsewhere, and "Reset to defaults" on "Look" switches it on again and keeps nothing', () => {
+  it('follows a choice made elsewhere, and "Reset this tab to defaults" on "Look" switches it on again and keeps nothing', () => {
     expect(greyed()).toBe(true)
     act(() => chooseLayerNames('never'))
     expect([on(), greyed()]).toEqual([false, false])

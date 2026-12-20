@@ -13,10 +13,11 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LINK_HELP, LOOK_EMPTY, TOOLS } from '../explain/words'
 import { ariaKeyShortcut } from '../kit'
+import { FACE, HEBREW } from './asLooks/noteDocStepsTexts'
 import { CUT, NO_ROOM } from './noteDocBound'
 import { NOTE_DOC } from './noteDocCommands'
 import { NoteDocDialog } from './NoteDocDialog'
-import { linksGoTo, LOOK, TITLE } from './noteDocWords'
+import { linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, TITLE } from './noteDocWords'
 
 /*
  * The dialog of a sticky note in a DOM without layout: what it opens with, what the look shows after a key, what
@@ -419,5 +420,96 @@ describe('the six buttons over the field of a sticky note', () => {
       key(document.body, { key: 'b', ctrlKey: true })
       expect(bold()).toBe(true)
     })
+  })
+})
+
+describe('the switch of two at the head of the dialog', () => {
+  const modes = () => dialog()!.querySelector<HTMLElement>(`[aria-label="${MODE}"]`)!
+  const choose = (words: string) => act(() => [...modes().querySelectorAll('button')].find((one) => one.textContent === words)!.click())
+  const typedInto = () => dialog()!.querySelector<HTMLElement>('[data-testid="note-looks"]')
+  /** A change that a browser is about to make in the look that is typed into. */
+  const about = (inputType: string, data: string | null = null) =>
+    act(() => void typedInto()!.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data })))
+  /** Spelled as the app would not spell it: a star for a dot, three blank lines, a long line, Hebrew and a face. */
+  const ODD = `* ${HEBREW} first\n* second ${FACE}\n\n\n\n${'A long line of words. '.repeat(40).trim()}`
+
+  it('says its two ways in the words of the page, and opens with the note as Markdown', async () => {
+    await open()
+    expect([...modes().querySelectorAll('button')].map((one) => one.textContent)).toEqual(['As it looks', 'Markdown'])
+    expect(MODES.map((one) => one.label)).toEqual(['As it looks', 'Markdown'])
+    expect(document.activeElement).toBe(field())
+    expect(typedInto()).toBeNull()
+  })
+
+  it('shows the look alone to be typed into, and changes no letter of the Markdown by itself', async () => {
+    await open()
+    type(ODD)
+    choose('As it looks')
+    expect(dialog()!.querySelector('textarea')).toBeNull()
+    expect(typedInto()!.getAttribute('aria-label')).toBe(LOOKS_FIELD)
+    expect([...typedInto()!.querySelectorAll('li')].map((item) => item.textContent)).toEqual([`${HEBREW} first`, `second ${FACE}`])
+    choose('Markdown')
+    expect(field().value).toBe(ODD)
+    expect(typedInto()).toBeNull()
+  })
+
+  it('writes a letter typed into the look into the one Markdown, which Done keeps in the note as one step of Undo', async () => {
+    await open()
+    const before = steps()
+    choose('As it looks')
+    const words = typedInto()!.querySelector('p')!.firstChild!
+    act(() => window.getSelection()!.collapse(words, BEGAN.length))
+    about('insertText', '!')
+    about('insertParagraph')
+    about('insertText', `${HEBREW} ${FACE}`)
+    choose('Markdown')
+    expect(field().value).toBe(`${BEGAN}!\n\n${HEBREW} ${FACE}`)
+    choose('As it looks')
+    act(() => button('Done').click())
+    expect([label(), steps() - before]).toEqual([`${BEGAN}!\n\n${HEBREW} ${FACE}`, 1])
+  })
+
+  /** The look chosen and a mark typed at the end of the words of the note. */
+  const markTyped = (): void => {
+    choose('As it looks')
+    act(() => window.getSelection()!.collapse(typedInto()!.querySelector('p')!.firstChild!, BEGAN.length))
+    about('insertText', '!')
+  }
+
+  it('keeps the steps of the look while the way is switched there and back: a step back still takes the letter away', async () => {
+    await open()
+    markTyped()
+    choose('Markdown')
+    choose('As it looks')
+    key(typedInto()!, { key: 'z', ctrlKey: true })
+    choose('Markdown')
+    expect(field().value).toBe(BEGAN)
+    choose('As it looks')
+    key(typedInto()!, { key: 'z', ctrlKey: true, shiftKey: true })
+    choose('Markdown')
+    expect(field().value).toBe(`${BEGAN}!`)
+  })
+
+  it('lets the steps of the look go where the Markdown is typed into meanwhile: a step back in the look changes nothing then', async () => {
+    await open()
+    markTyped()
+    choose('Markdown')
+    type(`${BEGAN}! And more`)
+    choose('As it looks')
+    key(typedInto()!, { key: 'z', ctrlKey: true })
+    choose('Markdown')
+    expect(field().value).toBe(`${BEGAN}! And more`)
+  })
+
+  it('does not type into a look that does not show the whole note, and says so', async () => {
+    await open()
+    const long = Array.from({ length: 201 }, (_, i) => `Line ${i + 1}`).join('\n\n')
+    type(long)
+    choose('As it looks')
+    expect(typedInto()).toBeNull()
+    expect(sentences()).toEqual([NOT_AS_IT_LOOKS])
+    expect(look().querySelectorAll('p').length).toBe(200)
+    choose('Markdown')
+    expect(field().value).toBe(long)
   })
 })

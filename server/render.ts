@@ -3,15 +3,16 @@ import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, sce
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withBlock } from '../src/api/factoryText'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
-import { readOf, recordOf } from '../src/api/readDown'
+import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
-import { cutShort, notChecked, notCompared, notTried, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
+import { cutBeforeAnyArrived, cutShort, notChecked, notCompared, notTried, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
 import type { Place } from '../src/api/inTurn'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { NO_LOAD_SHOWN, partWhileMarked } from '../src/factory/picture'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
+import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
 import { readFactory, readRun } from '../src/factory/engine'
 import type { CaseSummary, FactoryGraph, RunReader, SimulateOptions } from '../src/factory/engine'
@@ -741,32 +742,42 @@ export interface StagedRun {
  * The run a tab has on its stage for a scenario (2.3): one part of it, and one of its what-ifs laid in for the
  * whole run, as the app asks for a run of one. Worked out here with the engine alone, so that what is asked of
  * a picture or of a tab (a step, a piece of work) can be held against the same record before a browser is
- * asked. A record that outgrew the engine's limits is worked out again in less detail, as the stage does.
+ * asked. A run that ended too big at a bound of its size is worked out again in less detail, as the stage does,
+ * and that record stands: the first is handed in read down to what it came to, so that one record is in hand at a time. A run that
+ * the working time of the request cut stands as it is: no run comes further in that time.
  * Each run it needs is handed out to whoever works them out, a slice at a time against the working time of a
- * request. Where the run in less detail comes less far than the first (the working time was spent on the
- * first), the first record stands.
+ * request.
  */
 function* stagedRunAsking(document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null = null): Generator<RunWanted, StagedRun, RunWorked> {
   const graph = readFactory(flattenToRoot(document))
-  const options: SimulateOptions = whatIf ? { part, whatIf: whatIf.id, extra: { changes: whatIf.changes.map(({ from: _from, until: _until, ...change }) => change) } } : { part }
-  const { run, light } = yield* furthest({ graph, scenario, options }, recordOf)
+  const wanted = onStage(graph, scenario, part, whatIf)
+  const first = yield { ...wanted, down: { outgrown: (record) => readDown(record, graph, NOTHING_ASKED) } }
+  const light = !('spans' in first)
+  const run = light ? recordOf(yield inLessDetail(wanted)) : first
   return { graph, run, reader: readRun(run, graph), light }
 }
 
-/**
- * A run worked out, and where it ended too big worked out again in less detail: of the two the one that came
- * further, the first where the second came less far. `got` takes what the door hands in: the record, or the
- * record read down where the run was wanted so.
- */
-function* furthest<Got extends Pick<FactoryRun, 'stopped' | 'ended'>>(wanted: RunWanted, got: (worked: RunWorked) => Got): Generator<RunWanted, { run: Got; light: boolean }, RunWorked> {
-  const full = got(yield wanted)
-  const less = full.stopped === 'tooBig' ? got(yield { ...wanted, options: { ...wanted.options, detail: 'light' } }) : null
-  return less !== null && less.ended >= full.ended ? { run: less, light: true } : { run: full, light: false }
+/** The run of one part of a scenario as a stage has it, with one of its what-ifs laid in for the whole run: what is asked of whoever works it out. */
+function onStage(graph: FactoryGraph, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null): RunWanted {
+  const options: SimulateOptions = whatIf ? { part, whatIf: whatIf.id, extra: { changes: whatIf.changes.map(({ from: _from, until: _until, ...change }) => change) } } : { part }
+  return { graph, scenario, options }
 }
 
-/** The run with no what-if that a text sets beside its own, as a stage has it, read down to what the text says of it. */
+/** The same run, wanted in less detail. */
+function inLessDetail(wanted: RunWanted): RunWanted {
+  return { ...wanted, options: { ...wanted.options, detail: 'light' } }
+}
+
+/**
+ * The run with no what-if that a text sets beside its own, as a stage has it, read down to what the text says of
+ * it. Where it ended too big it is worked out again in less detail: of the two the one that came further, the
+ * first where the second came less far.
+ */
 function* besideAsking(graph: FactoryGraph, scenario: Scenario, part: 'lead' | 'load', down: AskedOfRecord): Generator<RunWanted, ReadDown, RunWorked> {
-  return (yield* furthest({ graph, scenario, options: { part }, down }, readOf)).run
+  const wanted: RunWanted = { graph, scenario, options: { part }, down }
+  const full = readOf(yield wanted)
+  const less = cutShort(full) ? readOf(yield inLessDetail(wanted)) : null
+  return less !== null && less.ended >= full.ended ? less : full
 }
 
 /**
@@ -814,14 +825,73 @@ export function noStepThere(field: string, beat: number, scenario: Scenario, ste
  * was tried: every what-if of the scenario, each a run handed out too (`whatWasTriedAsking`). A run that ended too
  * big, whatever it outgrew, is set beside no other and is no row of what was tried: the text says in its place
  * that the two were not compared, or what was not tried, and why (src/api/runCut).
+ *
+ * A run that ended too big at a bound of its size is worked out again in less detail, as the stage does, and the
+ * text is of the one that came further, the first where the second came less far. One record is in hand at a
+ * time: the door hands the first in read down with its finished text, which is what is kept of it meanwhile.
  */
-export function* factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'document' | 'factory'>, scenario: Scenario, options: ExportRequestOptions): Generator<RunWanted, string, RunWorked> {
+export function* factoryText(doc: ArchDocument, what: TextOfARun, scenario: Scenario, options: ExportRequestOptions): Generator<RunWanted, string, RunWorked> {
   const whatIf = whatIfOf(scenario, options.whatIf)
   // The bottleneck is of the part the Bottleneck view plays, as the browser's export takes it: the load where the
   // scenario has one, else its one piece of work, of which the export says what the card and the run's text
   // say. A tour has no lead: nothing arrives in it, and its text stays the verdict's own sentence (T4.1, row 2).
   const part = partOf(doc, options.part) ?? (what === 'story' ? 'lead' : what === 'results' || hasLoad(scenario) || (what === 'bottleneck' && isTour(scenario)) ? 'load' : 'lead')
-  const { graph, run, reader } = yield* stagedRunAsking(doc, scenario, part, whatIf)
+  const graph = readFactory(flattenToRoot(doc))
+  const wanted = onStage(graph, scenario, part, whatIf)
+  const write: Writer = (run) => textOf(run, graph, { doc, what, scenario, options, part, whatIf })
+  const first = yield { ...wanted, down: { outgrown: (record) => keptWithText(record, graph, write) } }
+  if ('spans' in first) return yield* write(first)
+  const less = recordOf(yield inLessDetail(wanted))
+  if (less.ended >= first.ended) return yield* write(less)
+  if (!hasText(first)) throw new TypeError('The first run of a text was handed in read down without its text.')
+  if (typeof first.said === 'string') return first.said
+  throw first.said
+}
+
+/** The texts that are written of a run. */
+type TextOfARun = Exclude<ExportWhat, 'diagram' | 'document' | 'factory'>
+
+/** Writes the text of a run, handing out the runs that it sets beside it. */
+type Writer = (run: FactoryRun) => Generator<RunWanted, string, RunWorked>
+
+/**
+ * What a text keeps of a run that ended too big at a bound of its size while that run is worked out again in less
+ * detail: what the run came to, and its whole text or the refusal that it gave in place of one.
+ */
+interface KeptWithText extends ReadDown {
+  said: string | ExportError
+}
+
+const hasText = (kept: ReadDown): kept is KeptWithText => 'said' in kept
+
+/** `run` read down with its text. Beside a run that ended too big the writer asks for no other, so the text is whole at once. */
+function keptWithText(run: FactoryRun, graph: FactoryGraph, write: Writer): KeptWithText {
+  const came = readDown(run, graph, NOTHING_ASKED)
+  try {
+    const written = write(run).next()
+    if (!written.done) throw new TypeError('The text of a run that ended too big asked for another run.')
+    return { ...came, said: written.value }
+  } catch (refused) {
+    if (!(refused instanceof ExportError)) throw refused
+    return { ...came, said: refused }
+  }
+}
+
+/** What a text of a run is asked with: the drawing, which text, and the run that it is of. */
+interface TextAsked {
+  doc: ArchDocument
+  what: TextOfARun
+  scenario: Scenario
+  options: ExportRequestOptions
+  part: 'lead' | 'load'
+  whatIf: WhatIf | null
+}
+
+/** The text of `run`, by the one function that writes each for the app too. @throws ExportError where the run gives no such text */
+function* textOf(run: FactoryRun, graph: FactoryGraph, { doc, what, scenario, options, part, whatIf }: TextAsked): Generator<RunWanted, string, RunWorked> {
+  // Of a run that the working time cut before anything arrived there is nothing to tell but that.
+  if (cutBeforeAnyArrived(run)) return `${whyCut(run.outgrew, 'this')}\n`
+  const reader = readRun(run, graph)
   if (what === 'story') return storyScript(buildStoryboard(doc, graph, run, reader, reader.beats()))
   if (what === 'results') {
     // What is worth a look is one list wherever it is shown whole (ai-factory-toc.md, T6.2):
@@ -830,7 +900,7 @@ export function* factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagr
     // bottleneck's document list the same findings. Never of one piece of work: no bottleneck is read from it (T4.3).
     const constraint = hasLoad(scenario) && run.part === 'load' && run.totals.started > 0 ? constraintOf(run, graph, reader, verdict(run, graph, reader)) : null
     // A run that ended too big is no figure to set beside another, and beside such a run nothing is worked out: the text says so instead.
-    const beside = whatIf && !cutShort(run) ? yield* besideAsking(graph, scenario, part, { constraint: false, lineAt: null }) : null
+    const beside = whatIf && !cutShort(run) ? yield* besideAsking(graph, scenario, part, NOTHING_ASKED) : null
     const apart = whatIf ? whyApart(run, beside) : null
     const results = resultsText(run, graph, reader, { was: apart === null ? beside : null, whatIf, doc, ...(constraint ? { constraint } : {}) })
     // What was not compared and what was not checked is said, each once, not left out in silence.
@@ -1401,6 +1471,8 @@ export class Exporter {
     // A file names a shape as the stage draws it: a Diagram shape with what it links to, an account zone with its id.
     // No list of the workspace's diagrams is at hand here, so a link to one of them is said by its file.
     const named = documentAsDrawn(doc, null)
+    // A drawing that wears the icon set of a pack of the workspace is drawn in it for as long as the pack stands.
+    lookAtPackSets()
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     // The sets that a shape or the sign of a zone of this drawing is drawn with, and no other: a set that does not load
     // fails this file alone, and a drawing that needs none of it is made.

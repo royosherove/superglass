@@ -43,8 +43,6 @@ export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string; frame
  */
 export const TILE_NOT_DRAWN_YET: readonly string[] = [
   'github-issues',
-  'notion',
-  'e2b',
   'docker-sandboxes',
   'ollama',
   'octopus-deploy',

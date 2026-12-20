@@ -1,3 +1,4 @@
+import { ENGINE_LIMITS } from './engine/simulate'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_FACTORY_DOC, DEFAULT_NODE_FACTORY, WORK_KINDS } from '../model/factory'
 import type { ArchDocument, DiagramContent, FactoryRun, ID, RunItem, RunSpan, RunSummary, RunTotals, Scenario, StationId, StationTotals } from '../model/types'
 import { ENGINE_VERSION } from './engine/types'
@@ -467,4 +468,6 @@ export const fakeEngine = {
   readRun,
   summarize,
   PROBLEM_TITLES: { unreached: 'No work can get here' },
+  // The words of a run that stopped at a limit name the limits: the real ones, read where they stand.
+  ENGINE_LIMITS,
 }

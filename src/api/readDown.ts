@@ -28,6 +28,9 @@ export interface AskedOfRecord {
   lineAt: StationId | null
 }
 
+/** Nothing is asked of the record beyond what the run came to. */
+export const NOTHING_ASKED: AskedOfRecord = { constraint: false, lineAt: null }
+
 /** What a door hands in for a run that was wanted: its record, or the record read down where the asker said what it keeps of it. */
 export type RunWorked = FactoryRun | ReadDown
 

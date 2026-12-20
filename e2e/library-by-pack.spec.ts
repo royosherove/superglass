@@ -529,3 +529,28 @@ test('a pack’s page opens from the pack’s title in the Library alone: a name
   await expect(page.locator('.rail-flyout .picks__title button')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('a word that finds no shape: under the sentence the Library says that shapes of one’s own can be added, with one button that opens the dialog of its name; Tab reaches the button from the search field and Enter presses it; a word that finds a shape shows no such line', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await openLibrary(page)
+  const door = library(page).locator('[data-own-shapes-door]')
+  await field(page).fill('merge')
+  await expect(lit(page)).toHaveAttribute('data-pick', 'merge-queue')
+  await expect(door).toHaveCount(0)
+
+  await field(page).fill('zzqx')
+  await expect(library(page).locator('[data-pick]')).toHaveCount(0)
+  await expect(door).toBeVisible()
+  const button = door.getByRole('button')
+  await expect(button).toHaveCount(1)
+  await expect(button).toBeInViewport({ ratio: 1 })
+  const title = await button.innerText()
+
+  // By keys alone, from the search field.
+  for (let tabs = 0; tabs < 40 && !(await button.evaluate((el) => el === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(button).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog').getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await expect(library(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})

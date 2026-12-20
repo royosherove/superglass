@@ -50,7 +50,7 @@ export interface SettingsPart {
    * hear says one of the three, and only a part that changes nothing to see or hear says none.
    */
   preview?: 'picture' | 'sound' | 'stage'
-  /** Whether every choice of the part that this browser keeps is its default: "Reset to defaults" has nothing to bring back then. */
+  /** Whether every choice of the part that this browser keeps is its default: "Reset this tab to defaults" has nothing to bring back then. */
   atDefaults: () => boolean
   /** Brings back the defaults of the choices that this browser keeps, and keeps nothing of them there. It never writes a drawing. */
   reset: () => void
@@ -65,7 +65,7 @@ export interface SettingsPart {
 }
 
 /**
- * What a part answers "Reset to defaults" where its choice is kept in the drawing and not in this browser. The
+ * What a part answers "Reset this tab to defaults" where its choice is kept in the drawing and not in this browser. The
  * reset brings back what the browser keeps and leaves every drawing as it is: such a part is always at its
  * defaults, has nothing to bring back, and so has no change to tell.
  */

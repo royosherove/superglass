@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
+import { NOT_RESET, RESET } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 
 /**
@@ -24,9 +25,9 @@ const LARGEST = TEXT_STEPS[TEXT_STEPS.length - 1].step
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 /** The line of a heading: its button, by its exact name, which is the heading alone. */
 const line = (page: Page, name: string): Locator => dialog(page).getByRole('button', { name, exact: true })
-/** What a line says of the values behind it: the words that its button is described by; null while it says none. */
-const says = (page: Page, name: string): Promise<string | null> => line(page, name).evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent ?? null)
-const reset = (page: Page): Locator => dialog(page).getByRole('button', { name: 'Reset to defaults' })
+/** What a line says of the values behind it: the last words that its button is described by; null while it says none. */
+const says = (page: Page, name: string): Promise<string | null> => line(page, name).evaluate((button) => document.querySelector(`.settings-fold__says[id="${(button.getAttribute('aria-describedby') ?? '').split(' ').pop()}"]`)?.textContent ?? null)
+const reset = (page: Page): Locator => dialog(page).getByRole('button', { name: RESET })
 
 async function openSettings(page: Page, query?: string): Promise<void> {
   if (query) await openApp(page, query)
@@ -81,7 +82,7 @@ async function setTheLongest(page: Page): Promise<void> {
  */
 const stands = (page: Page, name: string, withControl: string) =>
   line(page, name).evaluate((button, part) => {
-    const words = document.getElementById(button.getAttribute('aria-describedby') ?? '')!
+    const words = document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ').pop()!)!
     const heading = document.createRange()
     // The words of the heading, without the mark before them.
     heading.selectNodeContents(button.lastChild!)
@@ -122,7 +123,7 @@ const LONGEST: Record<string, string> = { [MOUSE]: 'Drag rotates, track pad pans
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('each of the four folded lines of Settings says its values while it is closed and its heading alone while it is open; the words follow a choice behind the line, Reset to defaults and Undo; a press on the words opens the line', async ({ page }) => {
+    test('each of the four folded lines of Settings says its values while it is closed and its heading alone while it is open; the words follow a choice behind the line, Reset this tab to defaults and Undo; a press on the words opens the line', async ({ page }) => {
       await openSettings(page, query)
       // Every browser case opens with the card beside its shape (./helpers.ts): the one value that differs comes first.
       const opensWith: Record<string, string> = { [MOUSE]: USUAL[MOUSE], [CARD]: 'Beside the shape, 1 second' }
@@ -155,7 +156,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await toSettingsTab(page, 'Look')
       for (const one of [THE_3D, DRAWING]) {
         await expect.poll(() => says(page, one)).toBe(USUAL[one])
-        await expect(line(page, one)).toHaveAccessibleDescription(USUAL[one])
+        // “This drawing” is described first by the words of its own that stay on its line.
+        await expect(line(page, one)).toHaveAccessibleDescription(one === DRAWING ? `${NOT_RESET} ${USUAL[one]}` : USUAL[one])
       }
 
       // The look of the drawing, chosen behind its line; then Undo with Settings closed.

@@ -1,0 +1,167 @@
+import * as fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openExtensionShelf } from '../../server/extensions'
+import grammarSet from '../../src/extend/icons/examples/blueprint-grammar.superglass-ext.json'
+import { typedLine } from '../ask'
+import { EXIT } from '../errors'
+import type { Io } from '../io'
+import { run } from '../run'
+
+/**
+ * `superglass pack install` and `pack remove` of a pack that brings an icon set: the card over the question names
+ * the set, a set that is left is said there in the words of `pack check`, and a remove says that the set goes too.
+ */
+
+vi.mock('../ask', () => ({ typedLine: vi.fn(async () => '') }))
+
+const SMALL = 'superglass-pack.json'
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
+const GRAMMAR = JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' })
+const AGENT = fs.readFileSync(path.resolve(__dirname, '../../builtin/slate/iconSet/agent.svg'), 'utf8')
+const WAITS = 'It changes no drawing until you choose it.'
+const GOES_TOO = 'Its icon set goes with it: a drawing that uses the set is drawn with Icon tiles until the pack is back.'
+const SHARED = '  Left out: The icon set of this pack was left: File, Extensions keeps an icon set under the id "x-mine" (added, offered or taken out), and two icon sets cannot share an id. Give this pack\'s folder another name to use its icon set.'
+
+let root: string
+let made = 0
+
+beforeAll(() => {
+  root = fs.mkdtempSync(path.join(tmpdir(), 'pack-install-set-'))
+})
+
+afterAll(() => {
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+beforeEach(() => {
+  vi.mocked(typedLine).mockReset()
+  vi.mocked(typedLine).mockResolvedValue('')
+})
+
+function fresh(name: string): string {
+  made += 1
+  const folder = path.join(root, `${name}-${made}`)
+  fs.mkdirSync(folder)
+  return folder
+}
+
+/** A pack "mine" with one picture to place and these files in its folder of an icon set; with `set` null it says no set. */
+function pack(set: Record<string, string> | null): string {
+  const folder = path.join(fresh('from'), 'mine')
+  const brings = { icons: { contract: 1 }, ...(set && { iconSet: { contract: 1 } }) }
+  fs.mkdirSync(path.join(folder, 'icons'), { recursive: true })
+  fs.writeFileSync(path.join(folder, SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings }))
+  fs.writeFileSync(path.join(folder, 'icons', 'crate.svg'), SVG)
+  for (const [file, text] of Object.entries(set ?? {})) {
+    fs.mkdirSync(path.join(folder, 'iconSet'), { recursive: true })
+    fs.writeFileSync(path.join(folder, 'iconSet', file), text)
+  }
+  return folder
+}
+
+interface Ran {
+  code: number
+  out: string[]
+  err: string
+  /** What was said, in the order it was said: `out` or `err` before each text. */
+  said: string[]
+}
+
+/** Runs `pack` with these arguments; `typed` is the line of a person at a terminal, and without it nobody is there to ask. */
+async function ran(args: string[], typed?: string): Promise<Ran> {
+  const said: string[] = []
+  if (typed !== undefined) vi.mocked(typedLine).mockResolvedValueOnce(typed)
+  const io: Io = { out: (text) => said.push(`out ${text}`), err: (text) => said.push(`err ${text}`), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: root, ...(typed !== undefined && { inIsTerminal: true, errIsTerminal: true }) }
+  const code = await run(['pack', ...args], io)
+  const of = (stream: string): string => said.filter((text) => text.startsWith(stream)).map((text) => text.slice(4)).join('\n')
+  return { code, out: of('out').split('\n'), err: of('err'), said }
+}
+
+/** The lines that a card says of an icon set: what it holds, or why it was left. */
+const ofTheSet = (lines: readonly string[]): string[] => lines.filter((line) => line.startsWith('  Icon set: ') || line.startsWith('  Left out: ')).map((line) => line.trim())
+
+describe('superglass pack install of a pack that brings an icon set', () => {
+  it('names the set on the card over the question and says that it changes no drawing, then writes the set', async () => {
+    const folder = pack({ 'agent.svg': AGENT, 'grammar.json': GRAMMAR })
+    const workspace = fresh('ws')
+    const asked = await ran(['install', folder, '--dir', workspace], 'y')
+    const [set] = ofTheSet(asked.out)
+
+    expect(asked.code).toBe(EXIT.ok)
+    expect(asked.out).toContain('  Brings 0 shapes, 1 picture and an icon set.')
+    expect(set).toMatch(new RegExp(`^Icon set: 1 picture of its own, [0-9]+ from its grammar\\. ${WAITS.replace(/\./g, '\\.')}$`))
+    expect(asked.out).toContain('  Writes 4 files into "packs/mine".')
+    // The card stands before the question.
+    expect(asked.said.findIndex((text) => text.includes(WAITS))).toBeLessThan(asked.said.findIndex((text) => text.startsWith('err Install this pack into')))
+    expect(fs.readdirSync(path.join(workspace, 'packs', 'mine', 'iconSet')).sort()).toEqual(['agent.svg', 'grammar.json'])
+  })
+
+  it('says of a pack what pack check says of it: the same sentence of a set that is taken, and the same lines of one that is left', async () => {
+    const sets: Record<string, string>[] = [{ 'agent.svg': AGENT, 'grammar.json': GRAMMAR }, { 'agent.svg': SVG }, { 'grammar.json': '{ not a grammar' }]
+    for (const set of sets) {
+      const folder = pack(set)
+      const checked = ofTheSet((await ran(['check', folder, '--dir', fresh('ws')])).out)
+      const installed = ofTheSet((await ran(['install', folder, '--dir', fresh('ws'), '--dry-run'])).out)
+
+      expect(checked.length).toBeGreaterThan(0)
+      expect(installed.map((line) => line.replace(` ${WAITS}`, ''))).toEqual(checked)
+    }
+  })
+
+  it('writes no file of a set that was left, says why on the card, and installs the rest', async () => {
+    const workspace = fresh('ws')
+    const done = await ran(['install', pack({ 'agent.svg': SVG }), '--dir', workspace, '--yes'])
+
+    expect(done.code).toBe(EXIT.ok)
+    expect(done.out.join('\n')).toContain('  Left out: The icon set of this pack was left: a set is taken whole or not at all')
+    expect(done.out.join('\n')).not.toContain(WAITS)
+    expect(done.out).toContain('  Writes 2 files into "packs/mine".')
+    expect(fs.readdirSync(path.join(workspace, 'packs', 'mine')).sort()).toEqual(['icons', SMALL])
+  })
+
+  it('says before the question that the set is left where the shelf of the workspace holds its id, and installs the rest', async () => {
+    const workspace = fresh('ws')
+    expect((await openExtensionShelf(workspace)).put({ ...grammarSet, id: 'x-mine', name: 'Set of the shelf' }, 'person', { accept: true })).toMatchObject({ ok: true })
+    const asked = await ran(['install', pack({ 'agent.svg': AGENT, 'grammar.json': GRAMMAR }), '--dir', workspace], 'y')
+
+    expect(asked.code).toBe(EXIT.ok)
+    expect(asked.out).toContain(SHARED)
+    expect(asked.out.join('\n')).not.toContain(WAITS)
+    expect(asked.said.findIndex((text) => text.includes(SHARED))).toBeLessThan(asked.said.findIndex((text) => text.startsWith('err Install this pack into')))
+    expect(asked.out).toContain('  Writes 2 files into "packs/mine".')
+    expect(fs.readdirSync(path.join(workspace, 'packs', 'mine')).sort()).toEqual(['icons', SMALL])
+  })
+})
+
+describe('superglass pack remove of a pack that brings an icon set', () => {
+  it('says in the question that the set goes with the pack; where nobody is asked, with what was removed', async () => {
+    const workspace = fresh('ws')
+    const folder = pack({ 'grammar.json': GRAMMAR })
+    await ran(['install', folder, '--dir', workspace, '--yes'])
+    const asked = await ran(['remove', 'mine', '--dir', workspace], 'y')
+
+    expect(asked.code).toBe(EXIT.ok)
+    expect(asked.err.split('\n')).toContain(GOES_TOO)
+    expect(asked.out).not.toContain(GOES_TOO)
+
+    await ran(['install', folder, '--dir', workspace, '--yes'])
+    const unasked = await ran(['remove', 'mine', '--dir', workspace, '--yes'])
+    expect(unasked.code).toBe(EXIT.ok)
+    expect(unasked.out).toContain(GOES_TOO)
+  })
+
+  it('says no word of a set of a pack that brings none, and of one whose set was left', async () => {
+    for (const set of [null, { 'agent.svg': SVG }]) {
+      const workspace = fresh('ws')
+      await ran(['install', pack(set), '--dir', workspace, '--yes'])
+      const asked = await ran(['remove', 'mine', '--dir', workspace], 'y')
+      const again = await ran(['install', pack(set), '--dir', workspace, '--yes'])
+      const unasked = await ran(['remove', 'mine', '--dir', workspace, '--yes'])
+
+      expect([asked.code, again.code, unasked.code]).toEqual([EXIT.ok, EXIT.ok, EXIT.ok])
+      expect([...asked.said, ...unasked.said].join('\n')).not.toContain('icon set goes')
+    }
+  })
+})

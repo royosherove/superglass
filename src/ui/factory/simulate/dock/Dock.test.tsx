@@ -230,6 +230,17 @@ describe('the header (10.2, 10.4)', () => {
     expect(all('[data-testid="sim-dock-key"] .sim-dock-key__name').map(words)).toEqual(['No what-if'])
   })
 
+  it('names no other run over the table beside a run that ended too big: no row says what it was there', () => {
+    stage({ changes: [SECOND_REVIEWER] })
+    show()
+    act(() => useRun.getState().compare('asDrawn'))
+    act(() => useSimulate.getState().setTab('shapes'))
+    expect(all('[data-testid="sim-dock-key"] .sim-dock-key__name').map(words)).toEqual(['was: As drawn'])
+    act(() => useRun.setState({ run: { ...useRun.getState().run!, stopped: 'tooBig', outgrew: 'alive' } }))
+    expect(all('[data-testid="sim-dock-key"] .sim-dock-key__name')).toHaveLength(0)
+    expect(all('tbody tr[data-was-of]')).toHaveLength(0)
+  })
+
   it('has the table\'s row, or the first chart, as its first stop for Tab: the tabs and the button that closes it come after', () => {
     useSimulate.setState({ tab: 'shapes' })
     stage()

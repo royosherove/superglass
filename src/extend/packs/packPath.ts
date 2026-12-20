@@ -10,6 +10,8 @@ import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
  *     icons/<name>.svg        a picture
  *     shapes/<id>.json        a shape
  *     shapes/<name>.svg       a shape's own picture
+ *     iconSet/<name>.svg      a picture of the pack's icon set
+ *     iconSet/grammar.json    the grammar of the pack's icon set
  *     <name>.svg              a picture of a folder that has no small file
  *
  * A path is a stranger's text: the name of a file in somebody's repository, or a row of a note that came with a
@@ -21,7 +23,7 @@ import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
  * Pure: nothing is listed, read or written here.
  */
 
-export type PackFileKind = 'manifest' | 'icon' | 'shape' | 'shapePicture' | 'loosePicture'
+export type PackFileKind = 'manifest' | 'icon' | 'shape' | 'shapePicture' | 'setPicture' | 'setGrammar' | 'loosePicture'
 
 /** Why a path is no file that the app writes into a pack, in the order the rules are asked. */
 export type PathLeft = 'elsewhere' | 'deeper' | 'hidden' | 'long' | 'unseen' | 'signs' | 'ending' | 'device' | 'shape-id'
@@ -33,6 +35,8 @@ export const BYTES_MOST: Record<PackFileKind, number> = {
   loosePicture: PACK_LIMITS.svgBytes,
   shape: PACK_LIMITS.shapeBytes,
   shapePicture: PACK_LIMITS.svgBytes,
+  setPicture: PACK_LIMITS.svgBytes,
+  setGrammar: PACK_LIMITS.shapeBytes,
 }
 
 export interface PackPath {
@@ -46,10 +50,18 @@ export interface PackPath {
 /** A kind's own word: its folder in a pack with the small file, and its place in an address of the server. */
 export const ICONS = 'icons'
 export const SHAPES = 'shapes'
+/** The folder of a pack's icon set: a picture `<concept id>.svg` for each concept that the set draws, and its grammar. Which names are concepts is the word of the check of an icon set: a path names a file that can be written. */
+export const ICON_SET = 'iconSet'
+export const SET_GRAMMAR = 'grammar.json'
+/** The bytes a file of an icon set has at the most: a picture as any picture of a pack, the grammar as a shape's file. */
+export const SET_BYTES_MOST = { picture: BYTES_MOST.setPicture, grammar: BYTES_MOST.setGrammar } as const
 const SVG = '.svg'
 const JSON_FILE = '.json'
 const DOT = 0x2e
 const BLANK = 0x20
+
+/** What a picture is by the folder of the pack that it lies in. */
+const PICTURE_IN: Record<string, 'icon' | 'shapePicture' | 'setPicture'> = { [ICONS]: 'icon', [SHAPES]: 'shapePicture', [ICON_SET]: 'setPicture' }
 
 /** The signs that a disk of Windows refuses in a name, or that part a path on some disk. */
 export const UNWRITABLE = '<>:"/\\|?*'
@@ -89,9 +101,10 @@ export function nameLeft(name: string): PathLeft | null {
 /** The kind of a file by the folder it lies in and its ending; null where the folder holds no such file. */
 function kindOf(folder: string, file: string): { kind: Exclude<PackFileKind, 'manifest'>; ending: string } | null {
   if (folder === SHAPES && endsIn(file, JSON_FILE)) return { kind: 'shape', ending: JSON_FILE }
+  if (folder === ICON_SET && file === SET_GRAMMAR) return { kind: 'setGrammar', ending: JSON_FILE }
   if (!endsIn(file, SVG)) return null
   if (folder === '') return { kind: 'loosePicture', ending: SVG }
-  return { kind: folder === ICONS ? 'icon' : 'shapePicture', ending: SVG }
+  return { kind: PICTURE_IN[folder], ending: SVG }
 }
 
 /**
@@ -102,7 +115,7 @@ export function readPackPath(path: string): PackPath | { left: PathLeft } {
   if (PACK_FILES_READ.includes(path)) return { kind: 'manifest', name: '', as: path }
   const slash = path.indexOf('/')
   const folder = slash < 0 ? '' : path.slice(0, slash)
-  if (folder !== '' && folder !== ICONS && folder !== SHAPES) return { left: 'elsewhere' }
+  if (folder !== '' && !Object.hasOwn(PICTURE_IN, folder)) return { left: 'elsewhere' }
   const file = path.slice(slash + 1)
   if (file.indexOf('/') >= 0) return { left: 'deeper' }
   if (file.charCodeAt(0) === DOT) return { left: 'hidden' }

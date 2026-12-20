@@ -97,13 +97,13 @@ export function packTitle(pack: Pack, listed: readonly Pack[]): string {
   return packNameAmong(pack, listed)
 }
 
-/** "1 icon", "2,000 shapes". */
+/** "1 picture", "2,000 shapes". */
 const counted = (count: number, one: string): string => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`
 
-export const iconCount = (count: number): string => counted(count, 'icon')
+export const pictureCount = (count: number): string => counted(count, 'picture')
 
-/** What a pack brings, by its counts: "3 icons", "2 shapes", "3 icons, 2 shapes". A pack that brings no shape says its icons alone. */
-export const bringsOf = (icons: number, shapes: number): string => (shapes === 0 ? iconCount(icons) : icons > 0 ? `${iconCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape'))
+/** What a pack brings, by its counts: "3 pictures", "2 shapes", "3 pictures, 2 shapes". A pack that brings no shape says its pictures alone. */
+export const bringsOf = (icons: number, shapes: number): string => (shapes === 0 ? pictureCount(icons) : icons > 0 ? `${pictureCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape'))
 
 /** How many characters of a reason a pack's row shows. */
 const WHY_MOST = 80
@@ -115,7 +115,7 @@ const FIRST_CLAUSE = /^(?:"[^"]*"|[^",;:.]|[,;:.](?=\S))+/
 const clauseOf = (sentence: string): string => boundedTo(FIRST_CLAUSE.exec(sentence)?.[0] ?? sentence, WHY_MOST)
 
 /**
- * What a pack's row says after its name, open or closed: how many icons and shapes it brings, or in one short
+ * What a pack's row says after its name, open or closed: how many pictures and shapes it brings, or in one short
  * clause why nothing of it is read, or why it brings nothing where the server left something of it. The clause
  * is the head of the server's own first sentence, which the open group says whole.
  */
@@ -133,13 +133,13 @@ export function packBrings(pack: Pack): string {
 export const PACKS_NOT_ANSWERED = 'The packs of this workspace could not be read: the server did not answer. Close this list and open it again.'
 
 /** Said in place of the packs while the workspace has none: `folder` is where the server reads them. */
-export const noPackYet = (folder: string): string => `No pack of icons here yet. Copy a folder of SVG pictures into ${folder} and open this list again: its icons stand here.`
+export const noPackYet = (folder: string): string => `No pack here yet. Copy a folder of SVG pictures into ${folder} and open this list again: its pictures stand here.`
 
 /** Said under the packs while the workspace has some, so that where the next one goes stays in sight. */
 export const packsAreReadFrom = (folder: string): string => `Packs are read from ${folder}: copy a folder of SVG pictures there and open this list again.`
 
-/** Said in an open group of a pack that brings no icon, where the server says no reason of its own. */
-const NO_ICONS = 'This pack has no icons.'
+/** Said in an open group of a pack that brings no picture, where the server says no reason of its own. */
+const NO_PICTURES = 'This pack has no pictures to place.'
 
 /** Said in an open group of a pack that brings shapes: where they are found, by the key that adds a shape by its name. */
 const shapesAreListed = (count: number): string =>
@@ -149,14 +149,14 @@ const shapesAreListed = (count: number): string =>
 
 /**
  * What an open group says of the pack itself, a sentence each: why nothing of it is read; else where its shapes
- * are found, and what of it the server left; else that it has no icons. Nothing where it brings icons alone and
+ * are found, and what of it the server left; else that it has no pictures. Nothing where it brings pictures alone and
  * all of it was taken.
  */
 export function packSays(pack: Pack): string[] {
   if (pack.faults.length > 0) return pack.faults.slice(0, 1)
   if (pack.shapes.length > 0) return [shapesAreListed(pack.shapes.length), ...pack.left]
   if (pack.left.length > 0) return pack.left
-  return pack.icons.length === 0 ? [NO_ICONS] : []
+  return pack.icons.length === 0 ? [NO_PICTURES] : []
 }
 
 /** What a pack's open group has read so far. */

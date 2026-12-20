@@ -21,6 +21,6 @@ import { useDoc } from '../../store/docStore'
 export function goInsideByPress(...asked: Parameters<typeof openDiagramOf>): Promise<boolean> {
   const address = addressLinkedBy(useDoc.getState().doc.nodes[asked[0]])
   if (!address) return openDiagramOf(asked[0], { ...asked[1], fromStart: true })
-  askAboutAddress(address)
+  askAboutAddress(address, asked[0])
   return Promise.resolve(false)
 }

@@ -540,6 +540,11 @@ const KEPT_SHAPES = [
   { form: "the skill's name", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?:^|\n|\\n|\^)name: $/.test(before) && !/^[\w.-]/.test(after) },
   // The page's handle for a person's script: the word behind `window.`, and where a line of script begins with it, before `.flow` and a dot or a bracket.
   { form: "the page's handle", tech: 'pageHandle', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (before.endsWith('window.') || (!/[\w.-]$/.test(before) && /^\.flow[.(]/.test(after))) },
+  // The element that holds an embedded diagram in a page of a person's own: its class, by itself or among the
+  // person's own classes, between the quotation marks of `class=`, as a string in a string writes them too; and
+  // its attribute, the word behind `data-` where nothing longer is named.
+  { form: "the block's class", tech: 'embedClass', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?<![\w-])class=\\?["'](?:[\w-]+ )*$/.test(before) && /^(?: [\w-]+)*\\?["']/.test(after) },
+  { form: "the block's attribute", tech: 'embedAttribute', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?<![\w-])data-$/.test(before) && !/^[\w-]/.test(after) },
   // The key as an entry spells it: behind `mcpServers.` and `mcp_servers.`, behind Gemini's option and `mcp add `, and
   // where `mcpServers` opens its entry, on one line or over a line's end, in JSON and in code.
   { form: "the MCP server's key", tech: 'mcpKey', is: ({ word, before }, tech) => isTechWord(word, tech) && /(?:\bmcp_?[sS]ervers\.|--allowed-mcp-server-names |\bmcp add |\bmcpServers["']?:\s*\{\s*["']?)$/.test(before) },
@@ -733,6 +738,7 @@ const ALLOWED = [
     spellings: [spelled('howArch3dIsBuilt…', { word: 'Arch3d', before: /(?<![\w$])how$/, after: /^IsBuilt/ }), spelled('how-superglass-is-built.md', { word: 'superglass', before: /how-$/, after: /^-is-built\.md/ })],
   },
   { row: "the repository's address", why: 'A repository is renamed by hand, and src/publicRepository.test.ts holds the pages to package.json.', spellings: [spelled('royosherove/superglass', { word: 'superglass', before: /royosherove\/$/, after: /^(?:\.git|#readme|\/issues)(?![\w-])/ }), spelled('cd superglass', { word: 'superglass', before: /\.git\ncd $/, after: /^\n/ }), spelled('superglass-extra-shapes', { word: 'superglass', after: /^-extra-shapes(?![\w-])/ })] },
+  { row: "the viewer's address", why: 'The address that serves the viewer of an embedded diagram is moved by hand, and src/embed/block holds it to package.json.', spellings: [spelled('royosherove.github.io/superglass', { word: 'superglass', before: /royosherove\.github\.io\/$/, after: /^(?![\w.-])/ })] },
   { row: "the website's address", why: 'A website is moved by hand: its address is no spelling of the name that the command turns.', spellings: [spelled('https://superglass.dev', { word: 'superglass', before: /https:\/\/$/, after: /^\.dev(?![\w.-])/ })] },
   {
     row: 'a made-up value',

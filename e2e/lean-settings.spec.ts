@@ -45,7 +45,7 @@ const partsShown = (page: Page): Promise<Array<string | null>> => dialog(page).l
 /** The key of the list of commands as the foot's button “Find” prints it, its caps joined as a sentence joins them. */
 const findKey = async (page: Page): Promise<string> => (await page.locator('.lean-foot__find .k-kbd__key').allTextContents()).join(process.platform === 'darwin' ? '' : '+')
 
-/** Before `openApp`: the card of a shape appears where it does in a browser that kept nothing, so that “Reset to defaults” on “General” is greyed as Settings opens. */
+/** Before `openApp`: the card of a shape appears where it does in a browser that kept nothing, so that “Reset this tab to defaults” on “General” is greyed as Settings opens. */
 async function cardWhereItUsuallyAppears(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}'))
 }
@@ -76,7 +76,7 @@ const stands = (page: Page) =>
   })
 const footTop = (page: Page): Promise<number> => dialog(page).locator('.k-dialog__foot').evaluate((foot) => Math.round(foot.getBoundingClientRect().top))
 
-test('in the simple UI Settings opens on “General” with the line “Typing on the drawing” second, under “Interface text size” and over the mouse, in sight, “Adds a shape” chosen and the sentence of the command under it; “Finds a shape” holds at once, is kept as its own word and leaves the command unticked; “Runs shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
+test('in the simple UI Settings opens on “General” with the line “Typing on the drawing” second, under “Interface text size” and over the mouse, in sight, “Adds a shape” chosen and the sentence of the command under it; “Finds a shape” holds at once, is kept as its own word and leaves the command unticked; “Runs shortcuts” holds at once, is the one word the browser keeps, ticks the command and stays after a reload; the command turns the line back; “Reset this tab to defaults” brings “Find a shape” back and forgets nothing else', async ({ page }) => {
   await page.addInitScript((said) => window.localStorage.setItem(said, 'on'), KEPT.said)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, SIMPLE)
@@ -133,7 +133,7 @@ test('in the simple UI Settings opens on “General” with the line “Typing o
   expect([await kept(page, KEPT.letters), await kept(page, KEPT.said)]).toEqual([null, 'on'])
 })
 
-test('with single-key shortcuts off all three choices are greyed with the one that was made still shown, a press changes nothing, Tab passes them by and the sentence says how to turn the shortcuts on; “Reset to defaults” brings the mouse back and leaves single-key shortcuts off', async ({ page }) => {
+test('with single-key shortcuts off all three choices are greyed with the one that was made still shown, a press changes nothing, Tab passes them by and the sentence says how to turn the shortcuts on; “Reset this tab to defaults” brings the mouse back and leaves single-key shortcuts off', async ({ page }) => {
   await cardWhereItUsuallyAppears(page)
   await openApp(page, SIMPLE)
   const find = await findKey(page)
@@ -172,7 +172,7 @@ test('with single-key shortcuts off all three choices are greyed with the one th
   expect([await ticked(page, SINGLE_KEYS), await kept(page, KEPT.singleKeys)]).toEqual([false, 'off'])
 })
 
-test('in the advanced UI “General” has the interface text size, the mouse and the card of a shape, and no “Typing on the drawing”; in a browser that keeps “Runs shortcuts” its “Reset to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
+test('in the advanced UI “General” has the interface text size, the mouse and the card of a shape, and no “Typing on the drawing”; in a browser that keeps “Runs shortcuts” its “Reset this tab to defaults” is greyed and the kept word is still kept after the dialog closes', async ({ page }) => {
   await page.addInitScript((letters) => window.localStorage.setItem(letters, 'shortcuts'), KEPT.letters)
   await cardWhereItUsuallyAppears(page)
   await openApp(page, ADVANCED)

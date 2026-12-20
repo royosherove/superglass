@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { sheetShapeOf } from '../model/layerSheet'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { usePartOnStage } from '../store/shapeOnStage'
@@ -20,12 +21,13 @@ import { TravelMarks } from './layerMotion/TravelMarks'
 import { pageIsFilm } from './stage/cubeShown'
 import { followFloors } from './stage/sheets/floorSelection'
 import { GridPlane } from './stage/sheets/GridPlane'
+import { rimOfGrid } from './stage/sheets/gridRim'
 import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
 import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
 import { sheetTone } from './stage/sheets/palette'
-import { layerSheet } from './stage/sheets/sheetBox'
+import { layerRim, layerSheet, nameRim } from './stage/sheets/sheetBox'
 import { sheetsEdited } from './stage/sheets/surface'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
 import { stageView } from './stage/viewState'
@@ -39,7 +41,7 @@ import { stageView } from './stage/viewState'
 const SHEETS_FRAME_PRIORITY = -0.25
 
 /** What a sheet is handed of its layer, whether the layer is in the document or has just left it. */
-const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true })
+const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true, shape: sheetShapeOf(layer) })
 
 /** A sheet that has left has no name tab, and so no width to report. */
 const noTab = { tabColumn: null, onTabWidth: () => {} }
@@ -82,6 +84,10 @@ export function LayerSheets() {
   useSheetFit()
   // The boxes by the drawing as the stage draws it: under a later phase a sheet reaches under each shape where that phase has it.
   const rects = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => layerSheet(drawn, l.id))))
+  // The rim of each sheet that has an outline of its own: the grid on such a sheet ends there.
+  const rims = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => layerRim(drawn, l.id))))
+  // The rim that the name of each layer hangs from, where it hangs from one.
+  const nameRims = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => nameRim(drawn, l.id))))
   const { background, showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle } = usePartOnStage((drawn) => drawn.settings)
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
   const showTabs = useNameTabsOnStage()
@@ -181,7 +187,7 @@ export function LayerSheets() {
 
   // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
   // instead (stage/sheets/namePlate.ts).
-  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0 }] : []))
+  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index] }] : []))
   const laid = nameColumns(tabbed)
   const tabColumns = new Map(tabbed.map(({ index }, place) => [index, laid[place]]))
 
@@ -233,6 +239,7 @@ export function LayerSheets() {
           <GridPlane
             layerId={active.id}
             rect={(inHandOnGround && ground) || rects[activeIndex]}
+            rim={rimOfGrid((inHandOnGround && ground) || rects[activeIndex], rects[activeIndex], rims[activeIndex])}
             step={gridSize}
             background={background}
             gridColor={gridColor}
@@ -245,7 +252,7 @@ export function LayerSheets() {
         )}
       </group>
       {showGrid && lowest && ground && !inHandOnGround && !film && (
-        <GridPlane ground layerId={lowest.id} rect={ground} step={gridSize} background={background} gridColor={gridColor} gridStyle={gridStyle} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
+        <GridPlane ground layerId={lowest.id} rect={ground} rim={rimOfGrid(ground, rects[layers.indexOf(lowest)], rims[layers.indexOf(lowest)])} step={gridSize} background={background} gridColor={gridColor} gridStyle={gridStyle} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
       )}
       <TravelMarks />
     </group>

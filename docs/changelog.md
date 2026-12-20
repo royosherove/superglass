@@ -2,6 +2,150 @@
 
 ## 0.8.0
 
+- You can choose the icon set of a pack. A pack in your `packs/` folder that brings an icon set now has a row
+  wherever you choose an icon set: the Library, the Design tab, the View menu and the list of commands. The
+  row shows the pack's name and its folder, such as "Harbour (pack harbour)". A drawing changes only when you
+  choose the set. If you copied a pack with an `iconSet/` folder into `packs/` before, its row appears with
+  this update. If the pack is removed, the drawing keeps its set, Icon tiles stand in, and a message says
+  how to bring the set back.
+- A script or an agent can put a diagram in the icon set of a pack in your workspace's `packs/` folder:
+  the operation `setSettings` with `"shapeTheme": "x-harbour"` takes the set of the pack `packs/harbour`,
+  and `GET /api/catalogue` lists the set among its themes. `get_catalogue` and `superglass catalogue --packs`
+  name that id on the pack's line. When the pack is gone, the id is refused in a sentence that names the
+  pack, and a diagram that wears the set keeps it.
+- `superglass pack install` and "Install packs from GitHub" now install the icon set of a pack with the
+  pack, after the same one question. The card over the question names the set. A set that does not pass
+  its check is left out: the card says why, no file of the set is written, and the pack's shapes and
+  pictures are installed. `superglass pack remove` says in its question when a pack's icon set goes with
+  it. If you installed such a pack before, its folder has no `iconSet/`: install it again with `--replace`.
+- The command lines that Connect your own agent gives you to copy keep an installation in a shared network
+  folder on Windows, a path that begins with two backslashes, and the shared folders of WSL and of a drive.
+  Where a line shows a placeholder in capital letters, the sentence under it names the mark that keeps the
+  folder or the address out of the line, such as an ampersand or a percent sign. With no diagram open, the
+  example command in the prompt shows THE-ID-OF-THE-DIAGRAM where the id goes, so the line can be pasted into
+  a terminal as it is and only asks for a diagram that does not exist.
+- In Settings, the button at the foot of General and of Look reads Reset this tab to defaults. It brings
+  back the choices on the tab you are on, also the ones behind a closed heading, and leaves the other tabs
+  as they are. On Look, the line of This drawing says Not reset: its three choices are saved with the
+  drawing and the button leaves them. After a press, the foot says Back, except this drawing. while one of
+  the three is not the usual one.
+- A sticky note can be typed as it looks. Double-click the note and choose "As it looks" at the top of
+  its editor: type words, press Enter for a new line, and make words strong (Ctrl+B or Cmd+B) or
+  emphasised (Ctrl+I or Cmd+I). "Markdown" shows the same text with its marks, and you can switch at any
+  time. Lists, headings and links are still typed in Markdown. The first change you make in "As it looks"
+  rewrites the note's Markdown the way Superglass spells it: a numbered list counts from 1, a nested
+  list becomes one flat list, a line break made with two spaces becomes a plain one, and extra blank
+  lines and Windows line endings go; every word, link, heading and list is kept. A paste or a drop
+  goes in as text and the Markdown marks in it are read, so a pasted Markdown link becomes a link.
+  A pasted text longer than the 10,000 characters a note holds is cut there, and the editor says so
+  when more than blank lines was left out.
+- A sticky note that is a document shows strong words in bold, emphasised words slanted and code in the
+  monospace font inside a line on the canvas, as the preview in its editor does, in 2D and in 3D. You see
+  it on the notes nearest to you and on the selected note. Notes far away, and a line with an emoji or
+  with letters that are not Latin, show their words plain.
+- A pack that you make can bring an icon set: a folder `iconSet/` with a picture for a concept
+  (`<concept id>.svg`), a `grammar.json`, or both, and `"iconSet": { "contract": 1 }` under `brings`.
+  `superglass pack check` reads and checks the set. Its card says that the pack brings an icon set and
+  what the set holds, or says under `Left out:` why the set was left; the pack's shapes and pictures are
+  taken either way.
+- The command lines that Connect your own agent and Extend Superglass give you to copy work in a terminal
+  when a folder or the address in them has a dollar sign, a backtick, a quote or a semicolon. On Windows a
+  folder such as Program Files (x86), or one with an apostrophe or an accented letter, keeps its line. Where
+  a folder has a mark that Windows still reads between quotes, such as a percent sign, the line shows a
+  placeholder in capital letters and a sentence under it says what to type there.
+- When the web address of a linked diagram sends on to another address (the address behind the Raw button
+  of GitHub does), the question now shows the host of that address on a line of its own, with its end in
+  view, and offers "Link this shape to that address". One press changes the link of the shape, Superglass
+  says that it changed and asks before it downloads from the new address, and Undo brings the old link back.
+- Packs: the pictures that a pack brings are called pictures in My shapes, in the Packs tab of Settings,
+  in the dialog that installs packs and on the card of a new pack: "3 pictures, 2 shapes" where they said
+  "3 icons, 2 shapes". The word icon is kept for icon sets. Typing "icons" in the list of commands still
+  finds My shapes, and the folder of a pack that holds its pictures is still named `icons`.
+- A 3D model file (GLB) shows the sheet of each layer in its shape: a rounded, circle, diamond or hexagon
+  sheet is exported with that outline, a square sheet as a flat box.
+- A layer sheet that has a shape now acts by that shape. Its grid ends at its edge, a solid sheet hides only
+  what is under it, and you can drag any point of its edge to size it. The name of a round or rounded sheet
+  hangs at its edge. A layer that goes into another diagram keeps the shape of its sheet.
+- `superglass pack check` now opens each picture of a pack. It says `Left out:` of a picture that has
+  nothing the app draws, with why, and `To look at:` of one that the app redraws if it can: open the pack
+  in My shapes to see that one. It also says when a shape's name, hint or label is longer than the app
+  keeps. When something was left out, the last line says so and the exit code is 1: an exit code of 0
+  means that the app takes everything of the pack that the check can judge. With no terminal to ask at,
+  `pack install` and `pack remove` say that their question needs a person at a terminal.
+- Settings: the tab that lists what is installed is now named Packs. It was named Icon packs, and it lists
+  packs of shapes as well as icon sets. Its command in the list of commands is "Packs…", and the Pack row
+  of Extend Superglass opens it by that name. Typing "icon pack" or "icon packs" still finds it.
+- Gemini CLI, ChatGPT Desktop and VS Code with Copilot show a drawing of ours that recalls their logo in
+  the Icon tiles set: a white star of four points, a ring of six bars, and an angle held by a bar. The
+  other icon sets keep their own pictures. Your saved drawings are not changed: a drawing saved before
+  opens with the new picture. Where you gave one of the three a mark colour, the drawing takes it and
+  the keys, or the line and dots at the top of the window, follow the fill.
+- Extend Superglass, in Help, tells a pack from an icon set. The first row is now called Pack: new shapes,
+  and pictures to place, in a folder that you install. An icon set is a new look for the shapes that
+  Superglass already has, and adds no shape. `superglass extend`, the tools and the pages of the skill say
+  the same. A prompt that you copied from the Pack row before this update names the part "A pack of shapes
+  and icons" of `extend.md`: that part is now headed "A pack".
+- The sheet of a layer can be square, rounded, a circle, a diamond or a hexagon. Right-click the name of a
+  layer, or its row in Layers, and choose Sheet shape. The sheet is made large enough to keep the shapes of
+  the layer inside it, and the shape is saved with the drawing. The list of commands has the same five, such
+  as "Sheet shape: Circle".
+- Extend Superglass, in Help, says what each thing is for: a view is a tab of your own that shows the
+  numbers of a run, an icon set is icons of your own for the shapes the app already has, and a rule is a
+  check of your own that marks the shapes that break it. To ask for a view, say "make me a view that ..."
+  in the chat.
+- The pages of the Superglass skill on extending say more of what the app does. `extensions.md` now covers
+  an icon set and a rule as well as a view. `reference.md` lists the commands `pack`, `extension` and
+  `example`, and the four tools for extensions. `extend.md` says where the starter pack is on your computer,
+  how a pack of shapes alone and a shape with no picture are written, and that you draw every picture
+  yourself. To get the pages into a skill you installed before: `superglass skill install --force`.
+- In Extend Superglass, in Help, press the name of a row to open it. It lists the examples that come with
+  Superglass, each with what it shows and where to find it, and says in one line what that kind of thing
+  cannot be. Press the name again to close it. Nothing is started from there.
+- Extend Superglass, in Help, has a Copy the prompt button in each row. It copies three lines to paste to
+  your own agent: what to make, the page of the Superglass skill to read first, and where to stop. The
+  agent stops at an offer or at a checked folder: you add or install it yourself.
+- When a search in the Library finds no shape, a line under it says that you can add your own shapes, with
+  a button that opens Extend Superglass. The list of shapes in the simple interface has the same button
+  where a word finds no shape.
+- File, Extensions and Settings, Icon packs each have a new line, "Make your own", with a button that
+  opens Extend Superglass: what you can add of your own and who makes each.
+- `superglass extend` lists at a terminal what you can add of your own: a pack of shapes and icons, an icon
+  set, a view, a rule. For each it says who makes it, the command that checks it and where the steps are.
+  `superglass extend --page` prints the skill's page with the steps, and `--json` gives the list as data.
+  It needs no server and writes nothing.
+- `get_extensions`, the tool that tells an agent what can be added to the app, now ends its list with two
+  lines about a pack of shapes and icons: no tool makes one, an agent that has a terminal does, or you by
+  hand; and the steps are in `extend.md` of the skill, which the server also answers at
+  `GET /api/skill/extend.md`. The agent in the chat reads the same list.
+- The Superglass skill has a page of examples, `extend-examples.md`: the starter pack, every icon set that
+  comes with Superglass, and the example view, rule and icon sets. Each row says what it shows, where its
+  files are and how to get it. `extend.md` names the page. To get it into a skill you installed before:
+  `superglass skill install --force`.
+- Ask your own agent to extend Superglass. The Superglass skill has a new page, `extend.md`: what you can
+  add (a pack of shapes and icons, an icon set, a view, a rule), who makes each, and the steps to make a
+  pack, with a starter pack to copy. The agent stops when `superglass pack check` takes the folder and gives
+  you the one line that installs it: you install. The starter, `examples/packs/hello`, now comes with the
+  npm package. To get the page into a skill you installed before: `superglass skill install --force`.
+- Help has a new last row, Extend Superglass. It lists what you can add of your own: a pack of shapes and
+  icons, a view, an icon set, a rule. Each row says who makes it and has a button to the place where you
+  add it. You can also type "extend" in the list of commands.
+- When you drop or open a Visio drawing, Superglass says that it does not open it and names a way that
+  works: draw.io opens `.vsdx` files, and a `.drawio` file saved there opens in Superglass. The command line
+  and an agent's tool say the same.
+- ClickHouse shows a drawing of ours that recalls its logo in the Icon tiles set: four upright bars and
+  one short bar on its yellow can. The other icon sets keep their own pictures. Your saved drawings are
+  not changed: a drawing saved before opens with the new picture.
+- Claude Code and Claude Platform show a drawing of ours that recalls their logo, in the Icon tiles set: a
+  burst of ten white rays on the screen; the colour of the screen tells the two apart. Your saved drawings
+  are not changed: a drawing saved before opens with the new picture. Where you gave one of the two a mark
+  colour, the burst takes it and the keys under the screen follow the fill.
+- Slack, Microsoft Teams, Telegram and WhatsApp show a drawing of ours that recalls their logo in the Icon
+  tiles set, the one a new diagram starts with: a pinwheel of four pills and dots, a tile with a T and a
+  person behind it, a paper plane, a speech bubble with a receiver. The other icon sets keep their own
+  pictures. Your saved drawings are not changed: a drawing saved before opens with the new pictures.
+- Notion and E2B show a drawing of ours that recalls their logo, in every icon set: a box with an N on its
+  face for Notion, the three signs E, 2 and B for E2B. Your saved drawings are not changed: a drawing saved
+  before opens with the new pictures.
 - Jira and Linear show a drawing of ours that recalls their logo, in every icon set: three stepped corners
   for Jira, a disc with a striped half for Linear. Your saved drawings are not changed: a drawing saved
   before opens with the new pictures. The pictures are our own drawings, not the makers' logo files; to use
@@ -52,10 +196,13 @@
   in an answer of the API, the command line and the tools each says "not checked", the answer says why once
   (`notChecked`, "Not checked: ..."), and `superglass run` exits with 4. Its headline, in the strip, in a picture and in the first line of its text, says the stop
   ("Stopped on day 1, too big to work out whole"). The cards of Simulate and of the Bottleneck view show no
-  "was" and no arrow beside such a run, kept or worked out, and say why; a kept run that ended so stays in
-  "Compared with", with how it stopped after its name. The business case takes no figure of today from it.
-  Beside such a run no compared run, no what-if and no trial is worked out, and a request for a run holds
-  its own record and one more at a time. A run that was kept before the file said `outgrew` is compared as its figures stand. `superglass
+  "was" and no arrow beside such a run, kept or worked out, and say why; so do the rows of what was tried in
+  the panel of the Bottleneck view and the compared totals of the Observe view, and the table of shapes in
+  Simulate, the plates of the Bottleneck view and the Observe card say nothing of the other run. The Observe
+  view says "Not checked: ..." once in place of a count of expectations met. A kept run that ended so stays in "Compared
+  with" and in the chooser of the business case, with how it stopped after its name. The business case takes
+  no figure of today from it. Beside such a run no compared run, no what-if and no trial is worked out, and a
+  request for a run or for an exported text holds its own record and one more at a time. A run that was kept before the file said `outgrew` is compared as its figures stand. `superglass
   run` names `--part load` in the first line of a drawing that says nothing of how work runs.
 - A run that ended as too big, whatever limit it stopped at, is set beside no other run and is no trial, in
   every answer of the API, the command line and the tools: in place of its figures the answer says "Not
@@ -239,7 +386,7 @@
   least table of each form.
 - The tab Look of Settings is five lines: the marker, the zone walls, the flags, 3D view and This drawing.
   Press This drawing for Drawing look, Text size on shapes and Text size on lines. These three are saved
-  with the drawing: Undo takes a change back, and Reset to defaults leaves them. Press 3D view for the
+  with the drawing: Undo takes a change back, and Reset this tab to defaults leaves them. Press 3D view for the
   layer names, what a layer sheet fits and the arch of a loop.
 - A connector that means `trusts` is drawn as a double line, in the flat view and in 3D, and in pictures and
   movies of the stage. Its arrowhead points at the shape that is trusted. Zoomed far out it is one line. In AI

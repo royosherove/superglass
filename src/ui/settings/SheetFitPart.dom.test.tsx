@@ -90,7 +90,7 @@ describe('the part "A layer sheet fits" of Settings', () => {
     expect([chosen(), sheetsFitOwnShapes(), localStorage.getItem(KEY)]).toEqual(['Its own shapes', true, null])
   })
 
-  it('follows a choice made elsewhere, and "Reset to defaults" on "Look" brings "Its own shapes" back and keeps nothing', () => {
+  it('follows a choice made elsewhere, and "Reset this tab to defaults" on "Look" brings "Its own shapes" back and keeps nothing', () => {
     expect(greyed()).toBe(true)
     act(() => chooseSheetFit('whole'))
     expect([chosen(), greyed()]).toEqual(['The whole drawing', false])

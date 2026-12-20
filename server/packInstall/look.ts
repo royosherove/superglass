@@ -3,18 +3,19 @@ import { describe } from '../../src/extend/format'
 import { CARD_SAYS, notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
 import type { ArchiveEntry } from '../../src/extend/packs/archive'
 import type { CardShape, PackCard } from '../../src/extend/packs/card'
-import { foldersPassedSaid, LEFT_SAYS } from '../../src/extend/packs/leftSays'
+import { foldersPassedSaid, LEFT_SAYS, SET_LEFT } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
-import { NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
+import { nameOf, NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
-import { BYTES_MOST, onADisk, SHAPES } from '../../src/extend/packs/packPath'
+import { setChecked, setLeftSaid, setListed } from '../../src/extend/packs/packIconSet'
+import { BYTES_MOST, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
 import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
 import type { JudgedFile } from '../../src/extend/packs/tree'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
 import { sha256Of } from '../linkedCopies'
-import { bytesOf, leftWhole, packOf, shapeIn, standingAt, textIn } from '../packs'
+import { bytesOf, leftWhole, packOf, setGoesBy, shapeIn, standingAt, textIn } from '../packs'
 import type { ReadPack } from '../packs'
 import { entriesOfFolder } from './folder'
 import type { FolderEntry, FolderHeld } from './folder'
@@ -44,6 +45,10 @@ import type { FolderEntry, FolderHeld } from './folder'
  *   passes over has no row here either. One that has no name, whose name holds a sign that a disk refuses or
  *   ends in a dot or a blank, is a row with that fault (`notWrittenAs`), and no file of it is read. So no pack
  *   is written under such a name, whether its folder was typed or found in a folder of packs.
+ * - AN ICON SET IS WHOLE OR LEFT, BY THE JUDGE AND THE CHECK OF A PACK THAT STANDS. The names of its folder are
+ *   held to the bounds of a set by their listing (`setListed`) before a file of the set is read, and the files
+ *   pass the one check of an icon set (`setChecked`). A set that is left hands no file to the writer, and the
+ *   pack's row says why in the sentence of the list of packs.
  * - EVERY BOUND IS ASKED BEFORE THE WORK: the names of a folder before they are kept, the packs of a look
  *   before one is entered, the bytes of a file and of the whole look before a file is read. A folder with more
  *   names at its top than are looked at is refused whole, as one pack: the order in which a disk lists its
@@ -89,6 +94,11 @@ interface LookedOf<E extends LookEntry, F extends string | null> {
   small: boolean
   /** The files that would be written; none where the pack has a fault. */
   files: LookedFile<E>[]
+  /**
+   * Of a pack whose icon set is taken: its row, its card and its files where the set is left because the shelf
+   * of a workspace's extensions holds the id of the set (`inWorkspace`). A look knows no workspace.
+   */
+  ifSetHeld?: Pick<LookedOf<E, F>, 'row' | 'card' | 'files'>
 }
 
 /** A pack of a folder of this computer. */
@@ -210,7 +220,10 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
   // A drawing keeps a shape under its pack's id: where the id cannot stand in one, no shape is read, as in the app's list.
   const nameless = brings.includes('shapes') && !canNameShapes(id)
   const files = judged.files.filter((file) => file.kind !== 'manifest' && !(nameless && (file.kind === 'shape' || file.kind === 'shapePicture'))).sort(byWrittenName)
-  if (!within(taken, files.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
+  // A folder with no small file says nothing of a set: it is a folder of icons.
+  const set = small !== null && brings.includes('iconSet') ? setListedOf(id, nameOf(said, id), judged.set, held.cut) : null
+  const read = [...files, ...(set && 'files' in set ? set.files : [])]
+  if (!within(taken, read.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
 
   const lies = folder ?? NO_FOLDER
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
@@ -247,7 +260,55 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
   }
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]
-  return made(packOf(id, { ...said, left: about }, infoOf(small), { folder: lies, pictures, shapes: { folder: lies, files: shapes } }), written)
+  const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
+  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: about }, infoOf(small), { ...taking, ...ofSet }), files)
+  if (set === null) return packWith({}, written)
+  if ('left' in set) return packWith({ setLeft: set.left }, written)
+  const kept = setReadOf(set.files)
+  if ('left' in kept) return packWith({ setLeft: kept.left }, written)
+  // The id of a set that is taken is made of the pack's folder's name: the shelf of a workspace may hold it.
+  const { row, card, files: withoutSet } = packWith({ setLeft: setLeftSaid({ why: SET_LEFT.shared(set.id) }) }, written)
+  return { ...packWith({ iconSet: kept.set }, [...written, ...kept.files]), ifSetHeld: { row, card, files: withoutSet } }
+}
+
+/**
+ * The files of the icon set that a pack says it brings, by what the set goes by and by the listing of its folder
+ * alone: no file is read. Or what the pack's row says of a set that is left, as the reader of a standing pack
+ * says it. A file of a set is written under the name that the judge of a path makes of it (`readPackPath`).
+ */
+function setListedOf<E extends LookEntry>(id: string, name: string, names: readonly E[], cut: boolean): { id: string; files: JudgedFile<E>[] } | { left: string[] } {
+  const goesBy = setGoesBy(id, name, undefined)
+  if ('why' in goesBy) return { left: setLeftSaid(goesBy) }
+  if (names.length === 0) return { left: [LEFT_SAYS.noFolder(ICON_SET, SET_LEFT.holds)] }
+  const listed = setListed(names, { cut, unlisted: false }, ({ bytes }) => bytes)
+  if ('why' in listed) return { left: setLeftSaid(listed) }
+  const files = listed.flatMap((entry) => {
+    const file = readPackPath(entry.path)
+    return 'left' in file ? [] : [{ ...file, entry }]
+  })
+  return files.length === listed.length ? { id: goesBy.id, files } : { left: setLeftSaid({ why: SET_LEFT.others(listed.length - files.length) }) }
+}
+
+/**
+ * The set of the files that their listing found good, each read once as it was listed and all of them through
+ * the one check of an icon set: what the reader of a pack keeps of the set, and its files with the SHA-256 of
+ * the bytes that were checked. Or what the pack's row says of a set that the check leaves.
+ */
+function setReadOf<E extends LookEntry>(files: readonly JudgedFile<E>[]): { set: NonNullable<ReadPack['iconSet']>; files: LookedFile<E>[] } | { left: string[] } {
+  const read = files.map((file) => ({ file, bytes: listedBytes(file) }))
+  const checked = setChecked(read.map(({ file, bytes }) => ({ file: file.entry.name, text: bytes === null ? null : textIn(bytes) })))
+  if ('why' in checked) return { left: setLeftSaid(checked) }
+  const seen = files.map(({ entry }) => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: infoOf(entry)?.mtimeMs ?? 0 }))
+  return { set: { ...checked, seen }, files: read.map(({ file, bytes }) => ({ ...file, sha256: hashOf(bytes) })) }
+}
+
+/**
+ * A pack of a look as it is shown and written in this workspace. Where the shelf of the workspace's extensions
+ * holds the id of the pack's icon set as an icon set, the set is left and said in the sentence of the list of
+ * packs, and the rest of the pack is taken: two icon sets never share an id.
+ */
+export function inWorkspace<P extends LookedOf<LookEntry, string | null>>(workspace: string, pack: P): P {
+  return pack.ifSetHeld && 'why' in setGoesBy(pack.row.id, pack.row.name, workspace) ? Object.assign({}, pack, pack.ifSetHeld) : pack
 }
 
 /**

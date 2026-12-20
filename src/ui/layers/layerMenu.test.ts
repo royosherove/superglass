@@ -88,7 +88,7 @@ describe('the focus items of a layer menu', () => {
   it('keeps the focus items between the solo item and the delete item', () => {
     ui().setFocusLayers(['base', 'mid'])
     const ids = actions(layerMenuItems('mid')).map((entry) => entry.id)
-    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'select-all', 'solo', 'cut', 'hide-here', 'sheet-solid', 'sheet-outline', 'focus', 'focus-toggle', 'delete'])
+    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'select-all', 'solo', 'cut', 'hide-here', 'sheet-solid', 'sheet-outline', 'shape-of-sheet', 'focus', 'focus-toggle', 'delete'])
   })
 
   it('hides a layer in this window alone with “Hide here”; while it is hidden here the same row reads “Bring back” and brings that layer back alone', () => {

@@ -3,7 +3,7 @@ import { readFactory, simulate, summarize } from '../../factory/engine'
 import { factoryDoc, scenario } from '../../factory/engine/testkit'
 import type { RunState } from '../../factory'
 import type { FactoryRun } from '../../model/types'
-import { besideOnStage } from './besideOnStage'
+import { besideOnStage, whyNoFigure } from './besideOnStage'
 import { scorecard } from './simulate/model/score'
 
 const NOW = '2026-01-01T00:00:00.000Z'
@@ -51,6 +51,11 @@ describe('what a card sets beside the run on the stage', () => {
     const card = cardWith(run, comparing)
     expect(card.rows.filter((row) => row.was !== undefined || row.better !== undefined)).toEqual([])
     expect(card.changed).toBe(why)
+  })
+
+  it('says of a run known by what is kept of it what it outgrew, and nothing of one that outgrew nothing', () => {
+    expect(whyNoFigure('items', 'kept')).toBe(KEPT_ITEMS)
+    expect(whyNoFigure(undefined, 'kept')).toBeNull()
   })
 
   it('is nothing, and nothing is said, where no run is compared or none is on the stage', () => {

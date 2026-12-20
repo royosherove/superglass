@@ -1,3 +1,4 @@
+import { takeLayerAt } from './layerList'
 import type { ID, Layer, NodeItem } from './types'
 
 /** What the rule reads and writes of a diagram: its stack of layers and what stands on them. */
@@ -49,7 +50,7 @@ export function dropEmptyLayers(diagram: Stack, ids: readonly ID[]): void {
   for (const id of ids) {
     const index = diagram.layers.findIndex((layer) => layer.id === id)
     if (index < 0 || diagram.layers.length <= 1) continue
-    diagram.layers.splice(index, 1)
+    takeLayerAt(diagram.layers, index)
     if (diagram.groundLayerId === id) diagram.groundLayerId = diagram.layers[Math.min(index, diagram.layers.length - 1)].id
   }
 }

@@ -20,6 +20,20 @@ export const FIELD = 'The note as Markdown'
 /** Over the look: the stage shows the text as it is typed, and this is how its marks read. */
 export const LOOK = 'How it reads as Markdown'
 
+/** The switch of two at the head of the dialog: the field with the look beside it, or the look alone, typed into. */
+export type Mode = 'looks' | 'markdown'
+export const MODE = 'How the note is typed'
+export const MODES: Array<{ value: Mode; label: string }> = [
+  { value: 'looks', label: 'As it looks' },
+  { value: 'markdown', label: 'Markdown' },
+]
+/** What the look says after a paste or a drop of more than a note holds, after the count of what it holds (./noteDocBound.ts). */
+export const TEXT_WAS_LONGER = 'the text was longer, and what came after them was left out.'
+/** The look that is typed into, as a screen reader says it. */
+export const LOOKS_FIELD = 'The note as it looks'
+/** Over a look that cannot be typed into: a key there would write the note anew without what the look does not show. */
+export const NOT_AS_IT_LOOKS = 'Some of this note does not show as it is written, so it is typed as Markdown.'
+
 const SAID_SHOWN = 3
 /**
  * Under the field where the look does not show a part of the text as it is written: the reader's own sentences

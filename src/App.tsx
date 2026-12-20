@@ -60,6 +60,7 @@ import { PutInMenu } from './ui/putIn/PutInMenu'
 import { MyShapesDialog } from './ui/myShapes/MyShapesDialog'
 import { TraceDialog } from './ui/factory/traces/TraceDialog'
 import { ExtensionsDialog } from './ui/extend/ExtensionsDialog'
+import { ExtendGuideDialog } from './ui/extendGuide/ExtendGuideDialog'
 import { ExplainDialog } from './ui/explain/ExplainDialog'
 import { ExplainViewer } from './ui/explain/Viewer'
 import { NoteDocDialog } from './ui/noteDoc/NoteDocDialog'
@@ -428,6 +429,7 @@ export default function App() {
         <TraceDialog />
         <TutorialsDialog />
         <ExtensionsDialog />
+        <ExtendGuideDialog />
         <ExplainDialog />
         <NoteDocDialog />
         <ConnectToDialog />

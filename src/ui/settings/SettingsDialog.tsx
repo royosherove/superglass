@@ -15,24 +15,26 @@ import { FoldLine, FoldRows, FoldSays } from './Fold'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
 import type { SettingsPart } from './part'
-import { onPartsChange, partsAtDefaults, partsThere, resetParts } from './parts'
-import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
+import { onPartsChange, partsAtDefaults, partsSayUnusual, partsThere, resetParts } from './parts'
+import { PACKS_TAB, resetLeaves, resetReaches, SETTINGS_TABS } from './tabs'
 import type { PartsBehindHeading, SettingsTabId } from './tabs'
-import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, KEEPING, RESET, SETTINGS } from './words'
+import { BACK_EXCEPT_DRAWING, DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, KEEPING, NOT_RESET, RESET, SETTINGS } from './words'
 import './settings.css'
 
 /**
  * The dialog's foot: the reset of the tab that shows, greyed while none of that tab's parts differs from its
  * defaults, and the way out. `resets` names the parts that the reset brings back (./tabs.ts): where it names
  * none, the reset and its line are not drawn. The line is empty until a press on the reset has brought the
- * defaults back. The dialog draws a foot anew for each tab, so what one tab's foot says never stands on another.
+ * defaults back; while a choice that the reset leaves (`leaves`) is not the usual one, the line says that too,
+ * and follows the drawing that keeps the choice. The dialog draws a foot anew for each tab, so what one tab's foot says never stands on another.
  * Above the buttons, on a line of its own, stands what a closing waits for or asks (./closingKept.ts): that
  * the typed text is being kept, or the question over a field that does not take its words, with its two
  * answers. The line is in the page only while it says something.
  */
-function Foot({ resets, closing: { leave, question, keeping, goBack }, onCloseWithout }: { resets: readonly string[]; closing: ClosingKept; onCloseWithout: () => void }) {
+function Foot({ resets, leaves, closing: { leave, question, keeping, goBack }, onCloseWithout }: { resets: readonly string[]; leaves: readonly string[]; closing: ClosingKept; onCloseWithout: () => void }) {
   const onChange = useCallback((reader: () => void) => onPartsChange(resets, reader), [resets])
   const atDefaults = useSyncExternalStore(onChange, () => partsAtDefaults(resets))
+  const leftUnusual = useSyncExternalStore(useDoc.subscribe, () => partsSayUnusual(leaves))
   /** True from a press on the reset until the next choice: what the greyed button's line says to who cannot see it. */
   const [wasReset, setWasReset] = useState(false)
   // A choice made after the reset ends its sentence: defaults a person then picks by hand were not brought back by it.
@@ -67,7 +69,7 @@ function Foot({ resets, closing: { leave, question, keeping, goBack }, onCloseWi
       {resets.length > 0 && (
         <>
           <span className="settings__defaults" role="status" aria-live="polite">
-            {atDefaults && wasReset && DEFAULTS_ARE_BACK}
+            {atDefaults && wasReset && (leftUnusual ? BACK_EXCEPT_DRAWING : DEFAULTS_ARE_BACK)}
           </span>
           {/* Greyed and not switched off: a button that is switched off under the hand drops the keyboard to the page. */}
           <Button aria-disabled={atDefaults || undefined} onClick={reset}>
@@ -178,21 +180,28 @@ const partsDrawn = (ids: readonly string[], strip: string) => partsBy(ids).map((
 
 /**
  * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
- * that opens and closes them, with what its parts say of their values beside it while it is closed. The parts are closed as the dialog is drawn, unless
+ * that opens and closes them, with what its parts say of their values beside it while it is closed. Where the
+ * reset of the tab leaves its parts, the line says so right after the heading, closed and open. The parts are closed as the dialog is drawn, unless
  * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden. The
  * sentence of the heading, where it has one, is the first line behind it.
  */
-function PartsBehind({ line: { heading, says, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
+function PartsBehind({ line: { heading, says, notReset, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
   const rows = useId()
+  const noteId = `${rows}-note`
   const { open, section, press, line, closedSays, saysId } = useBehindHeading(rows, parts.includes(askedPart() ?? ''), parts)
   return (
     <section ref={section} className="settings__part" aria-label={heading}>
       <div className="settings__part-line">
         <h3 className="settings__part-head">
-          <FoldLine ref={line} open={open} rows={rows} says={closedSays ? saysId : undefined} onPress={press}>
+          <FoldLine ref={line} open={open} rows={rows} says={[notReset && noteId, closedSays && saysId].filter(Boolean).join(' ') || undefined} onPress={press}>
             {heading}
           </FoldLine>
         </h3>
+        {notReset && (
+          <FoldSays id={noteId} line={line} note>
+            {NOT_RESET}
+          </FoldSays>
+        )}
         {closedSays && (
           <FoldSays id={saysId} line={line}>
             {closedSays}
@@ -216,7 +225,7 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
  * the part that was (./openAt.ts), else the first. Every part that is there in the interface in use stays in the
  * page while another tab shows, so that it keeps what was typed into it and what it has read; a tab that does not
  * show takes no room and no key. The tab
- * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
+ * of the packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
  * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
  * that shows and no other. No sentence stands under the title: the one line that is no part's own ends a tab, in
  * the words of the interface in use. Every door of the dialog leaves by one way, which keeps what was typed
@@ -236,7 +245,7 @@ function Opened({ onClose }: { onClose: () => void }) {
       title={SETTINGS}
       width={600}
       className={cx('settings', closing.question && 'settings--asks')}
-      footer={<Foot key={`${shown} ${lean}`} resets={resetReaches(shown)} closing={closing} onCloseWithout={onClose} />}
+      footer={<Foot key={`${shown} ${lean}`} resets={resetReaches(shown)} leaves={resetLeaves(shown)} closing={closing} onCloseWithout={onClose} />}
     >
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
@@ -253,8 +262,8 @@ function Opened({ onClose }: { onClose: () => void }) {
 /**
  * The dialog "Settings" (opened by Cmd+, as in other apps): the app's one place for a
  * person's own choices, which this browser keeps and no drawing carries. Its parts (./parts.ts) stand on three
- * tabs and a fourth shows the icon packs; the dialog is as tall on each. A choice holds at once, so the foot has
- * no "Save": "Reset to defaults" brings back the defaults of the tab that shows, where that tab has choices to
+ * tabs and a fourth shows the packs; the dialog is as tall on each. A choice holds at once, so the foot has
+ * no "Save": "Reset this tab to defaults" brings back the defaults of the tab that shows, where that tab has choices to
  * bring back, and "Done" closes.
  */
 export function SettingsDialog() {

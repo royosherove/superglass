@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sankeysOf } from '../model/sankey'
+import { SANKEY_USUAL, sankeysOf } from '../model/sankey'
 import { answerOf } from './answer'
 import { leftOutInAll, openedSays, readDrawio, sankeysAmong } from './index'
 import type { DrawioAsked, DrawioRead } from './index'
@@ -103,6 +103,11 @@ describe('a draw.io file of which a Sankey is asked', () => {
   ])('opens a page with %s as a Sankey of its bands', async (_what, fixture, bands, bars) => {
     const [{ sankey, turnedDown, noSankey, counts, doc }] = (await read(drawn(...fixture), 'sankey')).pages
     expect({ sankey, turnedDown, noSankey, counts, sankeys: sankeysOf(doc).length }).toEqual({ sankey: { bands, barsMade: 0 }, turnedDown: undefined, noSankey: undefined, counts: { shapes: bars, connectors: bands }, sankeys: 1 })
+  })
+
+  it('makes the Sankey that is asked in the usual style, as every page of wide connectors', async () => {
+    const [{ doc }] = (await read(drawn(...NO_THROUGH), 'sankey')).pages
+    expect(sankeysOf(doc).map(({ style }) => style)).toEqual([SANKEY_USUAL.style])
   })
 
   it('lays a ring as the maker of a Sankey of rows lays one: a band of it goes back', async () => {

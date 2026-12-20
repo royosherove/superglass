@@ -1,7 +1,8 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { NAME, TECH } from '../../name.mjs'
-import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest } from './manifest'
+import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
@@ -226,5 +227,44 @@ describe('the small file of a pack', () => {
   it('has one name that is written, and a folder without it says so of itself with that name', () => {
     expect(PACK_FILE).toBe('superglass-pack.json')
     expect(NO_MANIFEST).toBe('no superglass-pack.json: taken as a folder of icons')
+  })
+})
+
+describe('the icon set that a pack says it brings', () => {
+  const small = (iconSet: unknown): string => JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings: { iconSet } })
+
+  it('is taken by an install and by the reader of a pack that stands in a workspace alike: they read one list of kinds', () => {
+    expect(SERVED_KINDS).toEqual(['icons', 'shapes', 'iconSet'])
+    expect(readManifest(small({ contract: 1 }), SERVED_KINDS)).toMatchObject({ ok: true, said: { brings: ['iconSet'], left: [] } })
+    // A reader that is not handed the kind leaves it, as one that this app does not know.
+    expect(readManifest(small({ contract: 1 }), ['icons', 'shapes'])).toMatchObject({ ok: true, said: { brings: [], left: [expect.stringContaining('"iconSet", which this')] } })
+  })
+
+  it('names in the example of a fault every kind that the reader takes, the icon set among them', () => {
+    for (const broken of ['{', '[]', JSON.stringify({ format: 'superglass-pack', version: 1, brings: 7 })]) {
+      const read = readManifest(broken, SERVED_KINDS)
+      expect(!read.ok && read.faults.join(' ')).toContain('"brings": { "icons": { "contract": 1 }, "shapes": { "contract": 1 }, "iconSet": { "contract": 1 } }')
+    }
+  })
+
+  it('leaves "order" and "lines" of a pack that a person installs, each with a sentence, and takes the set', () => {
+    const read = readManifest(small({ contract: 1, order: 3, lines: 'freehand' }), SERVED_KINDS)
+    expect(read).toMatchObject({ ok: true, said: { brings: ['iconSet'] } })
+    expect(read.ok && read.said.left).toEqual([
+      `"brings.iconSet" says "order": only an icon set that comes with ${NAME.display} says it. It was left.`,
+      `"brings.iconSet" says "lines": only an icon set that comes with ${NAME.display} says it. It was left.`,
+    ])
+  })
+
+  it('reads the small file of each of the eight sets that ship as before: the set is taken and nothing is left', () => {
+    const builtin = new URL('../../../builtin/', import.meta.url)
+    const sets = readdirSync(builtin).flatMap((folder) => {
+      const file = new URL(`${folder}/${PACK_FILE}`, builtin)
+      if (!existsSync(file)) return []
+      const text = readFileSync(file, 'utf8')
+      return Object.hasOwn((JSON.parse(text) as { brings: object }).brings, 'iconSet') ? [[folder, readManifest(text, ['shapes', 'iconSet'], PACK_FILE, true)] as const] : []
+    })
+    expect(sets.map(([folder]) => folder).sort()).toEqual(['factory-floor', 'hand-drawn', 'notation', 'pictograms', 'schematic', 'silhouettes', 'slate', 'tiles'])
+    for (const [, read] of sets) expect(read).toMatchObject({ ok: true, said: { brings: expect.arrayContaining(['iconSet']), left: [] } })
   })
 })

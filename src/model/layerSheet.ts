@@ -1,4 +1,4 @@
-import type { Layer } from './types'
+import type { ID, Layer } from './types'
 
 /**
  * What a layer keeps of its sheet in the 3D view, and how that is said. A layer keeps a number (`Layer.solid`,
@@ -7,7 +7,11 @@ import type { Layer } from './types'
  * an operation, the outline and the diff a script reads, and the Layers pane keep it and say it by these lines.
  *
  * Apart from how its sheet looks, a layer may keep the box of its sheet (`SheetBox`): where the sheet lies and
- * how large it is. A copy of a layer in another diagram takes the look (`sheetKept`) and not the box.
+ * how large it is.
+ *
+ * And a layer may keep the outline of its sheet (`SheetShape`) as one word: no word is the square.
+ *
+ * A copy of a layer in another diagram (`layerCopied`) takes the look and the outline, and not the box.
  */
 
 /** What a layer keeps of its sheet: nothing (the see-through sheet), a number, or that it is outline only. Never both. */
@@ -23,6 +27,12 @@ export interface SheetBox {
 
 /** The four numbers a layer keeps of that box, by their names in a file, in the order they are written there. */
 export const SHEET_BOX_NAMES = ['sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'] as const
+
+/** The outlines that a sheet can have, in the order in which they are offered. The first is that of a layer that keeps no word. */
+export const SHEET_SHAPES = ['square', 'rounded', 'circle', 'diamond', 'hexagon'] as const
+
+/** The outline of a sheet. */
+export type SheetShape = (typeof SHEET_SHAPES)[number]
 
 /** The sheet with no surface, as it is called wherever it is said. */
 export const OUTLINE_ONLY = 'outline only'
@@ -69,6 +79,28 @@ export function keepSheetBox(layer: Layer, box: SheetBox | null): void {
   layer.sheetWidth = box.width
   layer.sheetX = box.x
   layer.sheetZ = box.z
+}
+
+/** The outline that the sheet of a layer is drawn in: the word that the layer keeps where this build knows it, else the square. */
+export function sheetShapeOf(layer: Pick<Layer, 'sheetShape'>): SheetShape {
+  return SHEET_SHAPES.find((shape) => shape === layer.sheetShape) ?? 'square'
+}
+
+/** Makes a layer keep that outline of its sheet, or none (the square): the one writer of the word. */
+export function keepSheetShape(layer: Layer, shape: string | undefined): void {
+  if (shape === undefined || shape === SHEET_SHAPES[0]) delete layer.sheetShape
+  else layer.sheetShape = shape
+}
+
+/**
+ * The copy of a layer that another diagram gains, under that id: its name and its colour, shown and unlocked, with
+ * the look and the outline of its sheet. Not the box that the layer keeps of its sheet: the sheet of the copy is
+ * worked out from what went with it.
+ */
+export function layerCopied(layer: Layer, id: ID): Layer {
+  const copy: Layer = { id, name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
+  keepSheetShape(copy, layer.sheetShape)
+  return copy
 }
 
 /**

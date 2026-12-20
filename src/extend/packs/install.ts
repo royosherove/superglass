@@ -31,6 +31,8 @@ export interface PlannedPack {
   name: string
   icons: number
   shapes: number
+  /** What its icon set holds, in the server's sentence. Not there where it brings no set that an install writes. */
+  iconSet?: string
   /** What of it an install would leave, in the server's sentences. */
   left: string[]
   does: Does
@@ -121,11 +123,13 @@ function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | n
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
   const { does } = value
+  const iconSet = said(value.iconSet)
   return {
     id,
     name: typeof value.name === 'string' ? value.name : '',
     icons: count(value.icons),
     shapes: count(value.shapes),
+    ...(iconSet !== null && { iconSet }),
     left: sentences(value.left),
     does,
     replaces: does === 'replace' && typeof value.replaces === 'string' ? value.replaces : null,

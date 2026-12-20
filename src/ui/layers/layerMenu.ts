@@ -1,7 +1,7 @@
 import { toast } from '../../commands/context'
 import { HIDE_LAYER_HERE, HIDE_LAYER_HERE_HINT, listCannotStand } from '../../commands/defs/layerHide'
 import { layerById, nodesOnLayer } from '../../model/layers'
-import { sheetBoxKept } from '../../model/layerSheet'
+import { SHEET_SHAPES, sheetBoxKept } from '../../model/layerSheet'
 import type { ID, Layer } from '../../model/types'
 import { bringLayerBack, hideLayersAsPerson } from '../../remote/viewReach'
 import { useDoc } from '../../store/docStore'
@@ -47,6 +47,7 @@ import {
 } from './tickedOps'
 import { allSolid, hasLook, lookSheets, makeSheetsLabel, rowTargets, SHEET_LOOKS, turnTargets } from './sheetSolid'
 import type { SheetLook } from './sheetSolid'
+import { SHEET_SHAPE, shapeOfAll, shapeSheets, sheetShapeName } from './sheetShapes'
 import { useTicks } from './ticks'
 
 /**
@@ -80,6 +81,25 @@ function sheetItem(targets: readonly ID[], look: SheetLook): MenuItem {
 function sheetItems(layers: readonly Layer[], targets: readonly ID[]): MenuItem[] {
   const sheets = layers.filter((layer) => targets.includes(layer.id))
   return SHEET_LOOKS.filter((look) => sheets.some((layer) => !hasLook(layer, look))).map((look) => sheetItem(targets, look))
+}
+
+/**
+ * The row that offers the outlines of a sheet for `targets`, in a submenu: the one that each of those sheets has
+ * is ticked, none where they differ.
+ */
+function sheetShapeItem(targets: readonly ID[]): MenuItem {
+  const now = shapeOfAll(targets)
+  return {
+    // Not an id of the looks of a sheet (`sheet-…`): this row turns no look.
+    id: 'shape-of-sheet',
+    label: targets.length > 1 ? `${SHEET_SHAPE} for the ${targets.length} ticked sheets` : SHEET_SHAPE,
+    submenu: SHEET_SHAPES.map((shape) => ({
+      id: `shape-of-sheet-${shape}`,
+      label: sheetShapeName(shape),
+      checked: shape === now,
+      onSelect: () => shapeSheets(targets, shape),
+    })),
+  }
 }
 
 /** What the item that lets a sheet be worked out from its shapes again is called. */
@@ -230,6 +250,7 @@ export function layerMenuItems(id: ID): MenuItem[] {
     },
     // Its sheet in the 3D view, or the ticked layers' sheets where it is ticked among others (the items then say how many).
     ...sheetItems(doc.layers, sheetIds),
+    sheetShapeItem(sheetIds),
     ...automaticSizeItems(doc.layers, sheetIds),
     { type: 'separator' },
     {

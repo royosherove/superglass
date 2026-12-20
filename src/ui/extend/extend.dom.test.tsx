@@ -3,6 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { splitDefs } from '../../commands/meta'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { accept, add, forgetExtensions, list, offer, putBack, putNewer, setOn, takeOut } from '../../extend/client'
 import { registerKind } from '../../extend/kinds'
 import { known, setKnown } from '../../extend/known'
@@ -10,6 +12,7 @@ import { forgetTaking, registerPreview, registerTaker } from '../../extend/takin
 import { note, noteRow, noteWork, recordingTaker, registerNoteKind } from '../../extend/testKind'
 import { useUI } from '../../store/uiStore'
 import { STRANGERS_NAME_SAID, strangersName } from '../../testing/strangersName'
+import { EXTEND_GUIDE, EXTEND_GUIDE_TITLE, extendGuideCommands } from '../extendGuide/guideCommand'
 import { ExtensionsDialog } from './ExtensionsDialog'
 import { lookBegan, lookEnded, useLooks } from './look'
 import { OfferCard } from './OfferCard'
@@ -431,7 +434,7 @@ describe('File, Extensions', () => {
     expect($('[role="dialog"]')).toBe(null)
     await open()
     expect(text('[role="dialog"] h2')).toBe('Extensions')
-    expect(text('.k-dialog__desc')).toBe('What this app is made of, and what you added. Ask the agent for more: "add a note that ...".')
+    expect(text('.k-dialog__desc')).toBe(`What this app is made of, and what you added. Ask the agent for more: "add a note that ...". Make your own: ${EXTEND_GUIDE_TITLE}`)
     expect(sections()).toEqual([['Notes', 1]])
     expect(text('[data-extend-built-in]')).toBe('First noteBuilt in')
     expect(text('[data-extend-page-only]')).toBe('Kept until this page closes: there is no workspace here.')
@@ -440,6 +443,18 @@ describe('File, Extensions', () => {
     await press('.k-dialog__foot', 'Close')
     expect($('[role="dialog"]')).toBe(null)
     expect(useUI.getState().dialog).toBe(null)
+  })
+
+  it('ends its head with a button named as the command that says how the app is extended: a press runs it, and that dialog stands in place of this one', async () => {
+    registerCommands(splitDefs(extendGuideCommands()))
+    try {
+      await open()
+      await press('.k-dialog__desc', EXTEND_GUIDE_TITLE)
+      expect(useUI.getState().dialog).toBe('extendGuide')
+      expect($('[data-extend-dialog]')).toBe(null)
+    } finally {
+      unregisterCommands([EXTEND_GUIDE])
+    }
   })
 
   it('shows what is built in one name a thing: a name with a comma in it is not read as two', async () => {

@@ -16,12 +16,14 @@ import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { useConnect } from '../connect/store'
 import { extendCommands } from '../extend/commands'
+import { EXTEND_GUIDE_TITLE, extendGuideCommands } from '../extendGuide/guideCommand'
 import { useExtendUi } from '../extend/open'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
+import { RESET } from './words'
 
 /**
- * The tab "Icon packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
+ * The tab "Packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
  * from the app's own lists; the packs of the workspace as a stood-in server answers them; the icon sets that a
  * person added, as the app's list of extensions holds them; how to add more; and a foot that has nothing of it
  * to reset.
@@ -89,11 +91,14 @@ const answers = (list: unknown) => (): Promise<Response> => Promise.resolve(new 
 async function shownWith(list: unknown): Promise<void> {
   mark.laid = true
   answer = answers(list)
-  press(tab('Icon packs'))
+  press(tab('Packs'))
   await answered()
 }
 
-const COMMANDS = [...customCommands(), ...extendCommands()]
+const COMMANDS = [...customCommands(), ...extendCommands(), ...extendGuideCommands()]
+
+/** The line of “Add more” that leads to how the app is extended: its button is named as that command. */
+const MAKE_YOUR_OWN = `Make your own: | ${EXTEND_GUIDE_TITLE}`
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())
@@ -126,13 +131,13 @@ afterEach(() => {
 
 describe('what comes with the app', () => {
   it('stands under a heading that says the app’s name: the shipped icon sets in the order of the chooser of icon sets, each with its folder’s name', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect([...packs().querySelectorAll('h3')].map((head) => head.textContent)).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
     expect(rowsOf(listUnder('Icon sets'))).toEqual(SHIPPED_SETS.map((set) => `${set.name} ${set.id}/`))
   })
 
   it('a fold says how many shapes stand in how many packs and is closed at first, its rows in the page; a press opens it to a row for each pack, whose shapes sum to the count of its line', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     const [, shapes, inPacks] = /^(\d+) shapes in (\d+) packs$/.exec(fold().textContent ?? '') ?? []
     expect(fold().getAttribute('aria-expanded')).toBe('false')
     expect(folded().hidden).toBe(true)
@@ -187,13 +192,13 @@ describe('your packs', () => {
     await answered()
     expect(asked).toEqual([])
 
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
     press(tab('General'))
     await answered()
     expect(asked).toEqual(['/api/packs'])
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(asked).toEqual(['/api/packs', '/api/packs'])
     expect(laying.layCopiedShapes.mock.calls.map(([list]) => (list as { folder: string }).folder)).toEqual([FOLDER, FOLDER])
@@ -206,25 +211,25 @@ describe('your packs', () => {
     expect(folderLine()).toEqual(['~/diagrams/packs', 'Copy this folder’s path'])
     await act(async () => packs().querySelector<HTMLButtonElement>('.k-copyline button')!.click())
     expect(copied).toEqual([FOLDER])
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
     expect(says()).toEqual([])
   })
 
   it('a pack that is not read says so in its row, with the server’s sentence whole under it', async () => {
     await shownWith(listOf([HELLO, BROKEN]))
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
   })
 
   it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
     await shownWith(listOf([]))
     expect(says()).toEqual(['None yet.'])
-    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A folder of pictures: copy it into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
 
     answer = answers(listOf([HELLO]))
     press(button('Look again'))
     await answered()
     expect(says()).toEqual([])
-    expect(steps()[0]).toBe('Place their icons from | My shapes…')
+    expect(steps()[0]).toBe('Place their pictures from | My shapes…')
     press(button('My shapes…'))
     expect(useUI.getState().dialog).toBe('myShapes')
   })
@@ -243,19 +248,19 @@ describe('your packs', () => {
     expect(listUnder('Your packs')).toBeNull()
   })
 
-  it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line alone', async () => {
-    press(tab('Icon packs'))
+  it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line and the line that leads to making your own', async () => {
+    press(tab('Packs'))
     await answered()
     expect(says()).toEqual(['Packs are read by the app’s server, and this page has none behind it.'])
     expect(folderLine()).toEqual([undefined, undefined])
-    expect(steps()).toEqual(['An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(steps()).toEqual(['An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…', MAKE_YOUR_OWN])
     expect(asked).toEqual([])
   })
 
   it('where the server gives no answer say that the packs could not be read, with no folder line, and “Look again” asks once more', async () => {
     mark.laid = true
     answer = () => Promise.reject(new Error('no answer'))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     await answered()
     expect(says()).toEqual(['The packs of this workspace could not be read: the server did not answer.'])
     expect(folderLine()).toEqual([undefined, undefined])
@@ -264,19 +269,19 @@ describe('your packs', () => {
     press(button('Look again'))
     await answered()
     expect(says()).toEqual([])
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
   })
 })
 
 describe('your icon sets', () => {
   it('are no group of the tab while no icon set is added: an offer that nobody added makes none, nor does an added view', () => {
     act(() => setKnown([onShelf('x-offered', 'Offered', { accepted: false }), COSTS]))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
   })
 
   it('stand between “Your packs” and “Add more” once one is added, in the order of the app’s list: a row says the set’s name and its id, which its file’s name begins with, and “switched off” where it is; the group follows the list, and goes with its last set', () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     act(() => setKnown([BLUEPRINT, COSTS, onShelf('x-sketch', 'Sketch', { on: false })]))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
     expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint', 'Sketch switched off x-sketch'])
@@ -310,7 +315,7 @@ describe('your icon sets', () => {
 
   it('stand on a page with no server behind it too, where the browser keeps what was added: the rows, and no folder', () => {
     act(() => setKnown([BLUEPRINT]))
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
     expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint'])
     expect(folderLines()).toEqual([])
@@ -332,7 +337,7 @@ describe('add more', () => {
     await act(async () => answerNow())
     await answered()
     expect(button('Look again').getAttribute('aria-disabled')).toBeNull()
-    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/'])
   })
 
   it('“Install from an address…” opens the dialog “Install packs from GitHub” over Settings with the keyboard in its one field, asks the server nothing, and “Not now” hands the keyboard back to the button', async () => {
@@ -353,21 +358,29 @@ describe('add more', () => {
   })
 
   it('“Add from a file…” runs the command that File, Extensions has for it: that dialog opens on the file chooser', async () => {
-    press(tab('Icon packs'))
+    press(tab('Packs'))
     press(button('Add from a file…'))
     expect(useUI.getState().dialog).toBe('extensions')
     expect(useExtendUi.getState().pick).toBe(true)
+  })
+
+  it('ends with the line “Make your own”, whose button runs the command that says how the app is extended: that dialog stands in place of Settings', () => {
+    press(tab('Packs'))
+    expect(steps().at(-1)).toBe(MAKE_YOUR_OWN)
+    press(button(EXTEND_GUIDE_TITLE))
+    expect(useUI.getState().dialog).toBe('extendGuide')
+    expect(document.querySelector('.k-dialog.settings')).toBeNull()
   })
 })
 
 describe('the tab', () => {
   it('is no part of the list, so the foot has nothing of it to reset: “Done” stands alone there, and the reset with its line again on a tab of parts', () => {
     expect(SETTINGS_PARTS.map((part) => part.id)).not.toContain('packs')
-    expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
-    press(tab('Icon packs'))
+    expect(foot()).toEqual(['', RESET, 'Done'])
+    press(tab('Packs'))
     expect(foot()).toEqual(['Done'])
     press(tab('Look'))
-    expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
+    expect(foot()).toEqual(['', RESET, 'Done'])
   })
 
   it('is one stop of the Tab key, so that the keys that scroll work on its list: its panel takes the keyboard, and no other tab’s panel does', () => {

@@ -11,7 +11,7 @@ import { MAX_TABS } from '../../docTabs/tabs'
 import { landNext } from '../docTabs/openTabs'
 import { bringToFront } from '../docTabs/swap'
 import { freshPage, keyOf, open, tabNames } from '../docTabs/testkit'
-import { useLinkedQuestion } from './ask'
+import { endQuestion, useLinkedQuestion } from './ask'
 import { DAY_MS } from './checkDue'
 import { goKept } from './kept'
 import { useMetCopies } from './opened'
@@ -169,6 +169,37 @@ describe('going inside a Diagram shape whose address has no kept copy', () => {
     expect(tabNames()).toEqual([`${cameFrom}*`])
     expect(toasts.messages()).toEqual([])
   })
+
+  it('tells the question which shape was pressed, and no shape where none was; a question that ends forgets it', async () => {
+    fetched.mockResolvedValue(answered(404, { error: '…', code: 'no-copy' }))
+    await goKept(ASKED, false, 'sheet')
+    expect(useLinkedQuestion.getState()).toEqual({ asked: ASKED, namedByHost: false, shape: 'sheet', drawing: useDoc.getState().doc.id })
+    await goKept(ASKED, true)
+    expect(useLinkedQuestion.getState().shape).toBeUndefined()
+    await goKept(ASKED, false, 'sheet')
+    endQuestion()
+    expect(useLinkedQuestion.getState().shape).toBeUndefined()
+    expect(useLinkedQuestion.getState().drawing).toBeUndefined()
+  })
+
+  it('tells the question that the press just linked the shape, where it did', async () => {
+    fetched.mockResolvedValue(answered(404, { error: '…', code: 'no-copy' }))
+    await goKept(ASKED, false, 'sheet', true)
+    expect(useLinkedQuestion.getState()).toEqual({ asked: ASKED, namedByHost: false, shape: 'sheet', drawing: useDoc.getState().doc.id, justLinked: true })
+    endQuestion()
+    expect(useLinkedQuestion.getState().justLinked).toBeUndefined()
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('keeps the drawing with the shape: the question is told no shape where another drawing came onto the stage while the server answered', async () => {
+    let answerIt: (response: Response) => void = () => undefined
+    fetched.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerIt = resolve)))
+    const going = goKept(ASKED, false, 'sheet')
+    open({ ...diagram('Another'), id: 'd_another' })
+    answerIt(answered(404, { error: '…', code: 'no-copy' }))
+    await going
+    expect(useLinkedQuestion.getState()).toEqual({ asked: ASKED, namedByHost: false })
+  })
 })
 
 describe('what else may come of asking for the kept copy', () => {
@@ -205,6 +236,26 @@ describe('what else may come of asking for the kept copy', () => {
     await goKept(ASKED)
     expect(tabNames()).toEqual([`${cameFrom}*`])
     expect(toasts.messages()).toEqual([])
+  })
+
+  it.each<[string, () => Response]>([
+    ['a copy is kept', () => kept('Payments')],
+    ['no copy is kept', () => answered(404, { error: '…', code: 'no-copy' })],
+  ])('says that the link changed where the press just linked the shape and a label began to be typed while the server answered (%s): nothing opens and nothing is asked', async (_what, answers) => {
+    fetched.mockImplementationOnce(async () => {
+      useUI.setState({ editing: { type: 'node', id: 'any' } })
+      return answers()
+    })
+    await goKept(ASKED, false, 'sheet', true)
+    expect(tabNames()).toEqual([`${cameFrom}*`])
+    expect(useLinkedQuestion.getState().asked).toBeNull()
+    expect(toasts.messages()).toEqual(['The shape’s link was changed, and Undo brings the old link back. It now links to diagrams.example.'])
+  })
+
+  it('says that the link changed before the sentence of a page that no Superglass server serves, where the press just linked the shape', async () => {
+    vi.mocked(mayAskServer).mockReturnValue(false)
+    await goKept(ASKED, false, 'sheet', true)
+    expect(toasts.messages()).toEqual(['The shape’s link was changed, and Undo brings the old link back. It now links to diagrams.example. No Superglass server that downloads linked diagrams answers here.'])
   })
 
   it('says of an address that a host named, where no copy is kept of it, that the host named it', async () => {

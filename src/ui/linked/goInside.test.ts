@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import type { LinkAddress } from '../../model/linkAddress'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
+import type { ID } from '../../model/types'
 import { openDiagramOf } from '../../scene/diagramTransition'
 import { addressesAreAskedBy } from '../../scene/linkFollower'
 import { useDoc } from '../../store/docStore'
@@ -12,7 +13,7 @@ import { goInsideByPress } from './goInside'
 vi.mock('../../scene/diagramTransition', () => ({ openDiagramOf: vi.fn(async () => true) }))
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
-const asked = vi.fn<(address: LinkAddress) => void>()
+const asked = vi.fn<(address: LinkAddress, shape: ID) => void>()
 
 /** A drawing with a Diagram shape linked as given, the same shape with a diagram inside it, and a plain shape. */
 function show(linkedDiagram?: string): void {
@@ -31,10 +32,10 @@ beforeEach(() => {
 })
 
 describe('a person’s own press to go inside a shape', () => {
-  it('asks about the address of a Diagram shape that links to the web, and goes nowhere', async () => {
+  it('asks about the address of a Diagram shape that links to the web, hands on which shape was pressed, and goes nowhere', async () => {
     show(ADDRESS)
     expect(await goInsideByPress('sheet')).toBe(false)
-    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }]])
+    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }, 'sheet']])
     expect(openDiagramOf).not.toHaveBeenCalled()
   })
 
@@ -48,7 +49,7 @@ describe('a person’s own press to go inside a shape', () => {
   it('asks about the address as it is kept, however the document spells it', async () => {
     show('  HTTPS://Diagrams.Example/team/payments.superglass.json#top ')
     await goInsideByPress('sheet')
-    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }]])
+    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }, 'sheet']])
   })
 
   it.each([
@@ -93,6 +94,17 @@ describe('who hands the word that shows a diagram from its start view', () => {
 
   it('is handed as true by this door and by no other file of the app, whatever it calls', () => {
     expect(sourcesOf('src').filter((file) => says(file, /\bfromStart:\s*true\b/))).toEqual(['src/ui/linked/goInside.ts'])
+  })
+})
+
+describe('who writes the link of a shape', () => {
+  it('is one function, which the options of the shape and the question about a linked address name, and no other file', () => {
+    expect(importersOf('setLink', 'src/ui/linked/setLink.ts')).toEqual(['src/ui/inspector/LinkedDiagram.tsx', 'src/ui/linked/LinkedQuestion.tsx'])
+  })
+
+  it('is the one file of the app that assigns or removes the link of a shape, beside the reader of a file', () => {
+    const writes = /\.linkedDiagram\s*=(?!=)|\bdelete\s+[\w.]+\.linkedDiagram\b/
+    expect(sourcesOf('src').filter((file) => writes.test(readFileSync(file, 'utf8')))).toEqual(['src/model/validate.ts', 'src/ui/linked/setLink.ts'])
   })
 })
 

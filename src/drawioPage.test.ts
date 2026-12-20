@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { fileCommands } from './commands/defs/file'
+import { SANKEY, STYLE_NAMES, STYLE_ROW } from './commands/defs/sankeyWords'
 import { formatChord, keyWord } from './commands/registry'
 import { DRAWIO_LIMITS } from './drawio/limits'
+import { SANKEY_USUAL } from './model/sankey'
 import { NAME } from './name.mjs'
 import { bulletsOf, deadLinksOf, isThere, onOneLine, read } from './testing/pages'
 
@@ -52,6 +54,12 @@ describe('the pages that say how a draw.io file opens', () => {
 
   it('docs/draw-io.md says how many values the labels of a file show with the figure that the code holds', () => {
     expect(onOneLine(read(PAGE))).toContain(`more than ${DRAWIO_LIMITS.valueBytesShown / DRAWIO_LIMITS.megabyte} MB of values in all`)
+  })
+
+  it('docs/draw-io.md names the style of a page that opens as a Sankey, and the way to flat bands, as the menu names them', () => {
+    const page = onOneLine(read(PAGE))
+    expect(page).toContain(`is drawn in the usual style, ${STYLE_NAMES[SANKEY_USUAL.style]}.`)
+    expect(page).toContain(`right-click a bar or a band and choose ${SANKEY}, ${STYLE_ROW}, ${STYLE_NAMES.paper}.`)
   })
 
   it('a release carries the page that the README links', () => {

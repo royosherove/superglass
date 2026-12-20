@@ -205,7 +205,9 @@ describe('superglass pack install', () => {
     const workspace = fresh('ws')
     const ran = await install([copyOfHello(), '--dir', workspace])
     expect(ran.code).toBe(EXIT.refused)
-    expect(ran.out.split('\n').slice(-2)).toEqual(['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.'])
+    expect(ran.out.split('\n').slice(-2)).toEqual(['Nothing was installed: there is no terminal to ask at.', 'The question needs a person at a terminal: run the command there.'])
+    // Whoever runs the line with no terminal is told of no option: nothing that begins with two hyphens is said.
+    expect(ran.out).not.toMatch(/--[a-z]/)
     expect(ran.err).toBe('')
     expect(ran.readStdin).not.toHaveBeenCalled()
     expect(typedLine).not.toHaveBeenCalled()
@@ -215,7 +217,7 @@ describe('superglass pack install', () => {
   it('asks nobody and installs nothing where the question would go into a file: standard error is no terminal', async () => {
     const workspace = fresh('ws')
     const ran = await install([copyOfHello(), '--dir', workspace], 'y', false)
-    expect([ran.code, ran.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.']])
+    expect([ran.code, ran.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'The question needs a person at a terminal: run the command there.']])
     expect(ran.err).toBe('')
     expect(typedLine).not.toHaveBeenCalled()
     expect(lies(workspace)).toEqual([])

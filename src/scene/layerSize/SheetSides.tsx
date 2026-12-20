@@ -5,7 +5,7 @@ import type { ComponentRef } from 'react'
 import * as THREE from 'three'
 import type { Rect2 } from '../../model/geometry'
 import { layerById } from '../../model/layers'
-import type { Color, ID } from '../../model/types'
+import type { Color, ID, Vec2 } from '../../model/types'
 import { docOnStage } from '../../store/docOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -18,13 +18,16 @@ import { stageView } from '../stage/viewState'
 import { beginSideDrag, sideHandleId } from './sideDrag'
 import { sideGive } from './sideGive'
 import { sideMet } from './sideHit'
-import { outward, sideAxis, sideEnds, SIDES } from './sides'
+import type { SideMet } from './sideHit'
+import { outward, sideAxis, sideRun, SIDES } from './sides'
 import type { Side } from './sides'
 
 /**
  * The sides of the sheet of the layer in hand, in the 3D view: within a few px of one the pointer becomes the
  * two-way arrow that says which way the side moves, the side is drawn wider (`sheet-side`), and a press there
- * drags it (./sideDrag.ts). Nothing of it is drawn while the pointer is elsewhere. A side takes the pointer
+ * drags it (./sideDrag.ts). On a sheet with an outline of its own a side is the part of the rim that lies nearest
+ * to it (./sides.ts, `sideRun`): any point of the rim takes the pointer for one of the four.
+ * Nothing of it is drawn while the pointer is elsewhere. A side takes the pointer
  * where a name tab does (stage/sheets/tabHit.ts) and the tool is the one that selects; a name, a shape and
  * whatever else stands nearer to the eye than the side keeps its press. The sides of a locked layer show nothing:
  * no arrow and no wider side, since its sheet is not sized.
@@ -38,8 +41,10 @@ const WIDER = 4
 
 interface SideProps {
   layerId: ID
-  /** The sheet, on the plane of its layer. */
+  /** The box of the sheet, on the plane of its layer. */
   rect: Rect2
+  /** The rim of a sheet with an outline of its own; null for the square. */
+  rim: readonly Vec2[] | null
   side: Side
 }
 
@@ -49,15 +54,16 @@ interface SideStripProps extends SideProps {
 }
 
 /** The part of a side that takes the pointer: a strip along it, as wide on the screen at every zoom. */
-function SideStrip({ layerId, rect, side, locked }: SideStripProps) {
+function SideStrip({ layerId, rect, rim, side, locked }: SideStripProps) {
   const get = useThree((s) => s.get)
   const id = sideHandleId(layerId, side)
   /** The two-way arrow of the side as the camera saw it at the last ray that met it. */
   const cursor = useRef('ew-resize')
-  // The ray test outlives renders: it reads the sheet as it is now through this.
-  const latest = useRef(rect)
+  const run = useMemo(() => sideRun(rect, rim, side), [rect, rim, side])
+  // The ray test outlives renders: it reads where the side runs now through this.
+  const latest = useRef(run)
   useLayoutEffect(() => {
-    latest.current = rect
+    latest.current = run
   })
 
   const raycast = useMemo(() => {
@@ -66,10 +72,15 @@ function SideStrip({ layerId, rect, side, locked }: SideStripProps) {
     return function (this: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
       const camera = raycaster.camera
       if (!camera || useUI.getState().tool !== 'select' || !tabResponds(layerId, stageView.flat)) return
-      const [a, b] = sideEnds(latest.current, side)
-      from.set(a.x, 0, a.z).applyMatrix4(this.matrixWorld)
-      to.set(b.x, 0, b.z).applyMatrix4(this.matrixWorld)
-      const met = sideMet(raycaster.ray, camera, get().size, from, to, sideAxis(side))
+      // The stretch of the side that the ray passes nearest to the eye.
+      let met: SideMet | null = null
+      const run = latest.current
+      for (let i = 1; i < run.length; i++) {
+        from.set(run[i - 1].x, 0, run[i - 1].z).applyMatrix4(this.matrixWorld)
+        to.set(run[i].x, 0, run[i].z).applyMatrix4(this.matrixWorld)
+        const stretch = sideMet(raycaster.ray, camera, get().size, from, to, sideAxis(side))
+        if (stretch && (!met || stretch.distance < met.distance)) met = stretch
+      }
       // A name keeps its press, and so does a shape under the pointer though the side runs in front of it.
       if (!met || nameOnRay(raycaster.ray) !== null || pickNode(docOnStage(useDoc.getState().doc), raycaster.ray, () => true) !== null) return
       cursor.current = met.cursor
@@ -113,9 +124,9 @@ interface LitSideProps extends SideProps {
 }
 
 /** The side under the pointer or in a hand, drawn wide; while it gives it stands a little inside its stop. */
-function LitSide({ layerId, rect, side, color, lineWidth, renderOrder }: LitSideProps) {
+function LitSide({ layerId, rect, rim, side, color, lineWidth, renderOrder }: LitSideProps) {
   const line = useRef<ComponentRef<typeof Line>>(null)
-  const points = useMemo(() => sideEnds(rect, side).map(({ x, z }): [number, number, number] => [x, 0, z]), [rect, side])
+  const points = useMemo(() => sideRun(rect, rim, side).map(({ x, z }): [number, number, number] => [x, 0, z]), [rect, rim, side])
   useFrame(() => {
     if (!line.current) return
     const inward = -outward(side) * sideGive(layerId, side)
@@ -127,8 +138,10 @@ function LitSide({ layerId, rect, side, color, lineWidth, renderOrder }: LitSide
 
 export interface SheetSidesProps {
   layerId: ID
-  /** The sheet, on the plane of its layer. */
+  /** The box of the sheet, on the plane of its layer. */
   rect: Rect2
+  /** The rim of a sheet with an outline of its own; null for the square. */
+  rim: readonly Vec2[] | null
   /** The colour and the width of the border of the sheet. */
   color: Color
   lineWidth: number
@@ -136,16 +149,16 @@ export interface SheetSidesProps {
 }
 
 /** The four sides of the sheet of the layer in hand. */
-export function SheetSides({ layerId, rect, color, lineWidth, renderOrder }: SheetSidesProps) {
+export function SheetSides({ layerId, rect, rim, color, lineWidth, renderOrder }: SheetSidesProps) {
   const locked = useDoc((s) => layerById(s.doc, layerId)?.locked ?? false)
   const hot = useHandleState(hotHandle)
   const lit = locked ? undefined : SIDES.find((side) => sideHandleId(layerId, side) === hot)
   return (
     <>
       {SIDES.map((side) => (
-        <SideStrip key={side} layerId={layerId} rect={rect} side={side} locked={locked} />
+        <SideStrip key={side} layerId={layerId} rect={rect} rim={rim} side={side} locked={locked} />
       ))}
-      {lit && <LitSide layerId={layerId} rect={rect} side={lit} color={color} lineWidth={lineWidth} renderOrder={renderOrder} />}
+      {lit && <LitSide layerId={layerId} rect={rect} rim={rim} side={lit} color={color} lineWidth={lineWidth} renderOrder={renderOrder} />}
     </>
   )
 }

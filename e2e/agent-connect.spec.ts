@@ -81,13 +81,13 @@ test('a server answers: the bar says so by its plug, and in words where it has r
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   expect(await inFocus(page)).toBe('Copy the prompt')
-  await expect(dialog.locator('.connect__prompt')).toContainText('node "~/superglass/cli/bin.js" add-shape <id>')
+  await expect(dialog.locator('.connect__prompt')).toContainText('node "~/superglass/cli/bin.js" add-shape THE-ID-OF-THE-DIAGRAM')
   await expect(dialog).not.toContainText(HOME)
   await page.keyboard.press('Enter')
   await expect.poll(() => inFocus(page)).toBe('Copied')
   const prompt = await page.evaluate(() => navigator.clipboard.readText())
   expect(prompt).toContain(`is running on this computer at ${ADDRESS}`)
-  expect(prompt).toContain(`node "${SCRIPT}" add-shape <id> --concept service --label "Drawn from outside" --server ${ADDRESS}`)
+  expect(prompt).toContain(`node "${SCRIPT}" add-shape THE-ID-OF-THE-DIAGRAM --concept service --label "Drawn from outside" --server ${ADDRESS}`)
   expect(prompt).toContain('No diagram of the workspace is open: make one')
 
   // The four kinds in one row, by the arrows; Codex takes its own form of the entry.

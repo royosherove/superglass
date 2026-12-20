@@ -339,7 +339,9 @@ picture themes, and `classic` is the plain basic shapes (boxes, clouds, cylinder
 footprint following the picture), so **sizes differ between themes**. `size`, `fill` and `picture` in the catalogue
 are those of one theme: the one new diagrams start with, or `GET /api/catalogue?theme=classic`, or the theme of a
 diagram with `GET /api/catalogue?diagram=checkout`. Change a document's theme with
-[`setSettings`](#setsettings) `{ "shapeTheme": … }`.
+[`setSettings`](#setsettings) `{ "shapeTheme": … }`. The icon set of a [pack](#packs) that is installed in the
+workspace is a shape theme too, for as long as the pack is installed: its id is `x-` and the name of the pack's
+folder (`x-harbour` for `packs/harbour`), and `GET /api/catalogue` lists it in `themes`.
 
 Not so for a concept that is an AWS service (`bedrock`, `codepipeline`, `sagemaker-endpoint` and every `aws-…`
 concept): it is drawn with AWS's own icon in every shape theme that has pictures, so its shape is 100 by 100 by 20
@@ -815,6 +817,11 @@ In the file of a drawing a layer may also say where its sheet lies and how large
 (the middle of the sheet) with `sheetWidth` and `sheetDepth`, all four together. The 3D view then draws that
 sheet, and makes it larger on a side where a shape of the layer would stand outside it. A layer that says none
 of the four has the sheet that fits its shapes. No operation sets the four yet.
+
+A layer may also say the outline of its sheet in the file: `sheetShape` is `rounded`, `circle`, `diamond` or
+`hexagon`, and a layer that says none has a square sheet. The 3D view makes such a sheet large enough to keep the
+shapes of the layer inside its outline. A word that this version does not know stays in the file and its sheet is
+drawn square. No operation sets it yet.
 
 ### removeLayer
 
@@ -1530,6 +1537,9 @@ document is drawn with, exactly as the app's own theme switch does: every shape 
 diagram of the document, is restyled (kind, picture, default size and colours; what was changed by hand is kept,
 and sizes keep the factor they were scaled by); positions, labels, connectors and layers stay. Shapes added
 afterwards are drawn in the new theme. Run `layout` or `check` afterwards when sizes changed a lot.
+`{ "op": "setSettings", "shapeTheme": "x-harbour" }` puts the document in the icon set of the installed pack
+`packs/harbour`. Once that pack is removed the id is refused, in a sentence that names the pack; a document that
+wears the set keeps it as written.
 
 `palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
 (the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
@@ -3477,12 +3487,12 @@ It is data, never a program: nothing of a pack is run. The server reads packs, a
 is looked at again at every question, so a pack is there at the next one after the copy, with no restart.
 `examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
 folder `packs/` when it starts, where nothing stands under that name.
-In the app, "My shapes" in the Insert menu shows the icons of each pack.
-**Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Icon packs**, lists what is installed: the icon sets and packs that come with
+In the app, "My shapes" in the Insert menu shows the pictures of each pack.
+**Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Packs**, lists what is installed: the icon sets and packs that come with
 Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
 shows its folder, with a button that copies the path, and the tab says how to add more. "Install from an
 address…" there takes the address of a repository on GitHub, or of a folder of packs in one, shows what
-would be installed and installs the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "icon pack".
+would be installed and installs the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "packs".
 
 - **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "superglass-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
@@ -3530,7 +3540,34 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
   pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.
-- **Older and newer.** A kind in `brings` that this build does not read (it reads `icons` and `shapes`), or one written for a
+- **An icon set.** A pack can also bring one icon set: `"brings": { "iconSet": { "contract": 1 } }`, with the
+  set's files in its folder `iconSet/`: `<concept id>.svg`, a picture for a concept, and `grammar.json`, the
+  set's grammar. A set has pictures, a grammar, or both. They say what an icon set that you add as an extension
+  says in one file ([extensions.md](extensions.md), "An icon set"), and they pass the same check.
+  `superglass pack check <folder>` reads the set. Its card then says `Brings 2 shapes, 3 pictures and an icon
+  set.` and what the set holds: `Icon set: 12 pictures of its own, 342 from its grammar.` A pack with an icon
+  set and nothing else is a pack.
+  A set is taken whole or left out, and the rest of the pack is taken either way. It is left out, with a line
+  `Left out: The icon set of this pack was left: …` that says why, when: the pack's folder is not named in
+  lower-case letters, digits and hyphens, 30 at the most; the pack goes by the name of an icon set that comes
+  with Superglass, or by `Classic shapes`; `iconSet/` holds a link, a folder, or a file that is not
+  `<concept id>.svg` or `grammar.json`; it holds more files than a set can have, a picture of more than
+  200,000 bytes or a `grammar.json` of more than 8,000; or the check of an icon set finds a fault (the first
+  12 follow, a line each: `Left out: Icon set: …`). A picture of a set is not redrawn as a picture in `icons/`
+  is: it must be written in the artwork format. In `brings.iconSet`, `order` and `lines` are for the sets that
+  come with Superglass: in your pack they are left out with a note.
+  `superglass pack install` and "Install packs from GitHub" install the set with the pack, after the one
+  question. The card names the set and says `It changes no drawing until you choose it.` A set that is
+  left out is not written, the card says why, and the rest of the pack is installed. A set is also left out
+  when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot share an
+  id. A pack that a Superglass before this one installed has no `iconSet/`, and its row says so: install it
+  again with `--replace`. A pack that you copy into `packs/` yourself keeps its `iconSet/`, and the list
+  of packs reads it.
+  The app lists the set wherever an icon set is chosen (the Library, the Design tab, the View menu, the list
+  of commands), as the pack's name with its folder: `Harbour (pack harbour)`. A drawing changes only when a
+  person chooses the set or an operation sets it: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for
+  the pack in `packs/harbour`, while that pack is installed. The drawing then names the set `x-<folder>`.
+- **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes` and `iconSet`), or one written for a
   later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings
   a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.` A `version` above 1 leaves the
   whole pack: `Update Superglass to take it.` A property this build does not know is passed over with a note.
@@ -3561,12 +3598,13 @@ content="1">`); without the mark the app asks nothing.
 
 | Route | Does | Refuses |
 | --- | --- | --- |
-| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it (`""` for a pack that came from a whole repository), the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
+| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "iconSet": sentence, "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `iconSet` is one sentence of what the pack's icon set holds; it is there only for a pack whose icon set was taken. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it (`""` for a pack that came from a whole repository), the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
 | `GET /api/packs/:id/icons?name=A&name=B` | `{ "icons": [{ "name", "svg" }] }`: the text of the pictures asked for, each once, in the order asked. A name is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 pictures at the most, and this one names 25: ask for the rest in a request of its own.`; `404` `There is no pack "nope" in the folder "packs" of this workspace.` |
 | `GET /api/packs/:id/shapes?name=A&name=B` | `{ "shapes": [{ "id", "text", "picture" }] }`: the shapes asked for, each once, in the order asked. `text` is the shape's file as the server read it, `picture` whether the shape has a picture of its own. The picture's text is handed, and its file read, only with `&svg=1`: `svg` is then that text, or `null` where the file cannot be read. Without it a shape with a picture has no `svg`; a shape with none says `"svg": null` either way. An id is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 shapes at the most, and this one names 25: ask for the rest in a request of its own.`; `404` for a pack that is not there, as above |
+| `GET /api/packs/:id/iconSet` | `{ "iconSet": { "grammar": text or null, "pictures": [{ "name", "svg" }] } }`: the pack's icon set, for a set that passed its check, as Superglass writes it out: no comment and nothing else of a file that the artwork format has no place for. `grammar` is the grammar as JSON text with every field, or `null` where the set has none; a picture's `name` is the id of its concept. `"iconSet": null` for a pack that brings no icon set, or whose set was left out | `404` for a pack that is not there, as above |
 | `GET /api/packs/:id/page` | `{ "card", "shapes": [{ "id", "name", "hint", "picture", "order" }] }`: what the page of one pack is made of. `card` is the pack's card as `superglass pack check --json` prints it: its name, sentence and release, what it says of its author, its license, when to use it and how its shapes go together, how many shapes and pictures it brings, and what was left out. `shapes` are the shapes that were taken, 200 at the most, each with its name, what it is for and whether it has a picture of its own. No text of a picture is in the answer. Of a pack that is not read, `card.faults` says why and `shapes` is empty. Your agent's `get_catalogue` reads this for the page of an installed pack | `404` for an id that is no pack of the listing; the `403` and the `405` of the list |
 
-The four routes only read: `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD` are a `405` (`OPTIONS` is answered by the
+The five routes only read: `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD` are a `405` (`OPTIONS` is answered by the
 server's gate, as at every address), nothing is written by them and no program is started.
 
 They answer programs on this computer and the app this server serves, also through a development server that
@@ -3575,7 +3613,7 @@ another local port) gets a `403` before the folder is looked at. A page of this 
 of a workspace are told to programs on this computer and to the Superglass app this server serves, not to other
 web pages.` That holds where the browser says which page asks, as every browser since 2023 does. An older one's
 request for a picture or a frame is answered as a program's, and the browser keeps the answer from that page:
-every answer that the four routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and
+every answer that the five routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and
 `Cross-Origin-Resource-Policy: same-origin` (what the server refuses before a route is reached looks at no
 pack), so such a page cannot tell a pack that is there from one that is not.
 
@@ -3599,8 +3637,9 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   all its 40 digits, and `into` the full path of `packs/` of the workspace. `said` holds a sentence for each
   thing the server has to say beside the packs, and `notLookedAt` counts the folders that it did not look
   at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
-  `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, and `author`,
-  `license`, `use` and `together` where the pack says them), with `does`: `install`; `replace`, with
+  `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, `iconSet` with
+  what its icon set holds where an install writes one, and `author`, `license`, `use` and `together` where
+  the pack says them), with `does`: `install`; `replace`, with
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
   `superglass pack install` installs it beside that one. If that pack is already installed and the same, it

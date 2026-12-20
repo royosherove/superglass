@@ -11,6 +11,7 @@ import {
 import { arriveUpright, becomeConcept, changeKind } from '../model/become'
 import { brokenAddress, notRead } from '../art/imageText'
 import { hasOfficialArt, isShapeTheme, shapeThemes } from '../art/registry'
+import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
 import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
@@ -67,6 +68,7 @@ import { LINE_MEANINGS } from '../model/lineMeaning'
 import type { LineMeaning } from '../model/lineMeaning'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
+import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
 import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
@@ -266,7 +268,7 @@ import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
-import { innerDiagram, keptExtensionRefused } from './view'
+import { innerDiagram, keptExtensionRefused, packSetNotHere } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import type { LayoutStrategy } from './layoutStrategies'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
@@ -3119,7 +3121,7 @@ const addLayer: Handler = (c, f, scope) => {
   if (color !== undefined) layer.color = color
   if (visible !== undefined) layer.visible = visible
   if (locked !== undefined) layer.locked = locked
-  layers.splice(where === 'above' ? anchor + 1 : anchor, 0, layer)
+  addLayerAt(layers, where === 'above' ? anchor + 1 : anchor, layer)
   return { op: 'addLayer', id }
 }
 
@@ -3154,8 +3156,7 @@ const updateLayer: Handler = (c, f, scope) => {
   // a layer keeps one of the two at the most (`keepSheet`). Told only that it is not outline only, it keeps its number.
   if (solid !== undefined || outlineOnly !== undefined) keepSheet(layer, outlineOnly ? { outlineOnly } : { solid: solid ?? layer.solid })
   if (index !== undefined) {
-    layers.splice(layers.indexOf(layer), 1)
-    layers.splice(index, 0, layer)
+    moveLayerAt(layers, layers.indexOf(layer), index)
   }
   if (ground) scope.content.groundLayerId = layer.id
   const result: OpResult = { op: 'updateLayer', id: layer.id }
@@ -3298,7 +3299,7 @@ const removeLayer: Handler = (c, f, scope) => {
     .map((n) => n.id)
   const went = dropShapes(c, scope, new Set(removedShapes))
   const index = layers.indexOf(layer)
-  layers.splice(index, 1)
+  takeLayerAt(layers, index)
   if (scope.content.groundLayerId === layer.id) scope.content.groundLayerId = layers[Math.min(index, layers.length - 1)].id
   return { op: 'removeLayer', id: layer.id, removedShapes, ...went, ...letGoOfWays(c.doc) }
 }
@@ -5945,7 +5946,8 @@ const setSettings: Handler = (c, f, scope) => {
     const waits = keptExtensionRefused(shapeTheme, 'icons', 'shape theme')
     if (waits !== null) c.fail(waits)
     const themes = shapeThemes()
-    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${didYouMean(shapeTheme, themes.map((t) => t.id))} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
+    const ofAPack = packSetNotHere(shapeTheme)
+    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
   }
   const palette = f.oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
@@ -6294,7 +6296,7 @@ function storeysIn(c: Context, from: Scope, to: Scope, stood: ReadonlySet<ID>): 
     const source = stood.has(sources[lowest + offset]?.id) ? sources[lowest + offset] : undefined
     const layer = createLayer(source ? freeLayerName(layers, source.name) : nextLayerName(layers), layers.length, c.ids.make('l'))
     if (source) layer.color = source.color
-    layers.push(layer)
+    addLayerAt(layers, layers.length, layer)
     return layer
   })
   return { layerOf: new Map([...storeyOf].map(([id, storey]) => [id, layers[ground + storey - lowest]])), added }
@@ -8533,6 +8535,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   if (ops.length > MAX_OPS) throw new OpError(0, 'batch', `${ops.length} operations is more than one batch may hold (${MAX_OPS}). Send them in several batches.`)
   // Anything but 'basic' is AI factory, the app's default: an interface nobody knows draws as the app does.
   const drawsFor = opts?.interface === 'basic' ? 'basic' : 'factory'
+  // The icon sets of the workspace's packs are those that stand now, in a process that holds them.
+  lookAtPackSets()
 
   const start = flattenToRoot(doc)
   const work = structuredClone(start)
@@ -8672,7 +8676,7 @@ export function createFromOps(name: string | undefined, ops: readonly unknown[],
   const starter = doc.layers.find((l) => l.id === first.id)
   const untouched = starter && starter.name === first.name && !Object.values(doc.nodes).some((n) => n.layerId === starter.id)
   if (starter && untouched && doc.layers.length > 1) {
-    doc.layers.splice(doc.layers.indexOf(starter), 1)
+    takeLayerAt(doc.layers, doc.layers.indexOf(starter))
     if (doc.groundLayerId === starter.id) doc.groundLayerId = doc.layers[0].id
   }
   return applied

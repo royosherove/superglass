@@ -59,7 +59,7 @@ describe('the notice that Icon tiles stand in', () => {
   it('says what a diagram is drawn in and what stands in, in the shelf\'s words where the shelf knows the set', () => {
     expect(awayNotice(inSet('d1', 'tiles'))).toBeNull()
     expect(awayNotice(inSet('d1', 'no-such-theme'))).toBeNull()
-    expect(awayNotice(inSet('d1', 'x-look'))).toBe('This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in.')
+    expect(awayNotice(inSet('d1', 'x-look'))).toBe('This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in. It comes back when the pack "look" is installed (Settings, Packs) or it is added as an icon set (File, Extensions).')
     setKnown([{ id: 'x-look', extension: kept(true, false) }])
     expect(awayNotice(inSet('d1', 'x-look'))).toBe(
       'This diagram is drawn in the icon set "Look", which is switched off: Icon tiles stand in. File, Extensions switches it on.',
@@ -77,7 +77,7 @@ describe('the notice that Icon tiles stand in', () => {
     useDoc.getState().setDocument(inSet('notice-1', 'x-look'))
     expect(said()).toEqual([])
     await aTick()
-    expect(said()).toEqual(['This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in.'])
+    expect(said()).toEqual(['This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in. It comes back when the pack "look" is installed (Settings, Packs) or it is added as an icon set (File, Extensions).'])
 
     // An edit, and the same diagram opened again: nothing more is said.
     useDoc.getState().updateSettings({ gridSize: 25 })
@@ -95,7 +95,7 @@ describe('the notice that Icon tiles stand in', () => {
   it('is taken down the moment it is no longer true: the set comes while the sentence is still on the page', async () => {
     useDoc.getState().setDocument(inSet('notice-back', 'x-look'))
     await aTick()
-    expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual(['This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in.'])
+    expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual(['This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in. It comes back when the pack "look" is installed (Settings, Packs) or it is added as an icon set (File, Extensions).'])
     const giveBack = registerShapeTheme(LOOK, {})
     expect(useUI.getState().toasts).toEqual([])
     giveBack()

@@ -12,7 +12,7 @@ import { ShapeIcon } from '../rail/ShapeIcon'
 import './installDialog.css'
 import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
 import type { Outcome } from './installStore'
-import { ADDRESS, CAME_FROM, HOW_TO_WRITE, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, TITLE } from './installWords'
+import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, TITLE } from './installWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
 /**
@@ -95,6 +95,13 @@ function PlanRow({ pack, ticked, held }: PlanRowProps) {
         </span>
       )}
       <span className="pack-install__brings">{bringsOf(pack.icons, pack.shapes)}</span>
+      {canBeTicked(pack) && pack.iconSet !== undefined && (
+        <span className="pack-install__why">
+          {ICON_SET.before}
+          {pack.iconSet}
+          {ICON_SET.after}
+        </span>
+      )}
       {pack.samples.length > 0 && <Samples samples={pack.samples} />}
       {pack.does === 'replace' && (
         <span className="pack-install__why">

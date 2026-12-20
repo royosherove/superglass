@@ -4,11 +4,13 @@
  * server (server/connect.ts) and the command line read these and write no second wording.
  *
  * Pure: nothing of the window and nothing of Node, so a path is quoted and shortened as text. It imports the
- * name of the product alone, so that a browser test can import it by its file's name; the prompt that a person
- * gives their agent needs more and stands beside it, in connectPrompt.ts.
+ * name of the product and the rule of a word of a line (lineWord.ts, which imports nothing) alone, so that a
+ * browser test can import it by its file's name; the prompt that a person gives their agent needs more and
+ * stands beside it, in connectPrompt.ts.
  */
 
 import { NAME, TECH } from '../name.mjs'
+import { isClean, isSaid, onWindows, pathInLine, quoted, readInPath, readInWord } from './lineWord.ts'
 
 /** The kinds of agent the steps are written for, in the order they are offered; `folder` is under the home folder. */
 export const AGENT_KINDS = {
@@ -127,15 +129,27 @@ export function reachOf(host: string): Reach {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string'
 
+/**
+ * Whether a value is a word that a server says of itself: a text that can stand in a line (`isSaid` of
+ * lineWord.ts). Such a word goes into lines that a person copies unread.
+ */
+const isWord = (value: unknown): value is string => isText(value) && isSaid(value)
+
+/** The skill as a server says it: its folder, and its address where the server hands its files out. */
+const isSkillSaid = (skill: unknown): skill is Record<string, unknown> => isRecord(skill) && isWord(skill.folder) && (skill.address === undefined || isWord(skill.address))
+
 /** The server of an entry: under the first key of the declaration, today's first, that `mcpServers` holds; undefined where it holds none of them. */
 function entryServer<Server>(servers: Record<string, Server>): Server | undefined {
   const key = TECH.mcpKey.read.find((one) => Object.hasOwn(servers, one))
   return key === undefined ? undefined : servers[key]
 }
 
+/** The most words that an entry holds after its command: the app's own has six, and a line is made of each. */
+export const MOST_ENTRY_WORDS = 64
+
 function isEntry(value: unknown): value is McpEntry {
   const server = isRecord(value) && isRecord(value.mcpServers) ? entryServer(value.mcpServers) : undefined
-  return isRecord(server) && isText(server.command) && Array.isArray(server.args) && server.args.every(isText)
+  return isRecord(server) && isWord(server.command) && Array.isArray(server.args) && server.args.length <= MOST_ENTRY_WORDS && server.args.every(isWord)
 }
 
 function isOpenDiagram(value: unknown): value is OpenDiagram {
@@ -156,21 +170,58 @@ function readFound(value: unknown): FoundByKind {
 /** A part of the answer with its word on what is there read; a part that has none stays as it is. */
 const withFound = (part: Record<string, unknown>): Record<string, unknown> => ('found' in part ? { ...part, found: readFound(part.found) } : part)
 
-/** The route's answer as `ConnectFacts`, or null where it is something else (an older server, another program's page). */
+/**
+ * The route's answer as `ConnectFacts`, or null where it is something else (an older server, another program's
+ * page) or where a word of it is not said (`isWord`): its address, its folders, the path of its command, the
+ * words of its entry and where its skill is. Whoever reads the facts gets those words as clean text, or no
+ * facts. The home alone may be empty: no line is made of it. An entry of more than `MOST_ENTRY_WORDS` words
+ * after its command is no facts either.
+ */
 export function readConnectFacts(value: unknown): ConnectFacts | null {
-  if (!isRecord(value) || !isText(value.address) || !isText(value.workspace) || !isText(value.home)) return null
+  if (!isRecord(value) || !isWord(value.address) || !isWord(value.workspace) || !isText(value.home) || !isClean(value.home)) return null
   if (value.reach !== 'this-computer' && value.reach !== 'network') return null
   const { command, skill, open } = value
-  if (!isRecord(command) || !isText(command.script) || typeof command.built !== 'boolean') return null
-  if (!isRecord(skill) || !isText(skill.folder) || !isEntry(value.entry)) return null
+  if (!isRecord(command) || !isWord(command.script) || typeof command.built !== 'boolean') return null
+  if (!isSkillSaid(skill) || !isEntry(value.entry)) return null
   if (!Array.isArray(open) || !open.every(isOpenDiagram)) return null
   const { mcp, ...rest } = value
   return { ...rest, skill: withFound(skill), ...(isRecord(mcp) ? { mcp: withFound(mcp) } : {}) } as unknown as ConnectFacts
 }
 
+/**
+ * What stands in a line where a word of it cannot be said (`quoted` of lineWord.ts says when), and what belongs
+ * there: the path of the command, the address of the server, a word of the MCP entry.
+ */
+export const LINE_PLACE = {
+  script: { word: 'THE-CLI-BIN-JS-OF-THIS-INSTALLATION', is: 'the whole path of the file cli/bin.js of this installation' },
+  address: { word: 'THE-ADDRESS-OF-THIS-APP', is: 'the address of this app, as the address bar shows it up to the port' },
+  entry: { word: 'THIS-WORD-OF-THE-ENTRY', is: 'the word that the settings file of the entry has there' },
+} as const
+
+/**
+ * Said with a line that names a place: what to type there and why, one sentence for each place; nothing where
+ * the line names none. `of` is the server whose words the line was made of: where the path of its command or,
+ * on Windows, its address holds a mark that is read there (`readInPath`, `readInWord`), the sentence of that
+ * place says which mark and who reads it.
+ */
+export function placesSaid(line: string, of?: Pick<ConnectFacts, 'address' | 'command'>): string | undefined {
+  const named = Object.values(LINE_PLACE).filter((place) => line.includes(place.word))
+  if (named.length === 0) return undefined
+  const read: Record<string, string | undefined> = {
+    [LINE_PLACE.script.word]: of && readInPath(of.command.script),
+    [LINE_PLACE.address.word]: of && onWindows(of.command.script) ? readInWord(of.address) : undefined,
+  }
+  return named.map((place) => `Type ${place.is} in the place of ${place.word}: it holds ${read[place.word] ?? 'a mark that a terminal does not take as written'}.`).join(' ')
+}
+
 /** The command of this installation as a shell takes it from any folder: `node "/…/cli/bin.js"`. */
 export function commandLine(script: string): string {
-  return `node ${JSON.stringify(script)}`
+  return `node ${pathInLine(script, LINE_PLACE.script.word)}`
+}
+
+/** The address of the server as one word of a line, for the shell of the system that the installation stands on. */
+export function addressWord(facts: Pick<ConnectFacts, 'address' | 'command'>): string {
+  return quoted(facts.address, onWindows(facts.command.script), LINE_PLACE.address.word)
 }
 
 /** The installation's folder, out of the path of its command. */
@@ -204,11 +255,10 @@ export function earlierEntrySaid(): string | undefined {
   return `An entry under the key ${earlier.join(' or ')} is this same server and works as it is: add no second one.`
 }
 
-const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word))
-
 /**
  * One entry, the three ways agents take it: `.mcp.json`, Claude Code's own command, Codex's TOML keys. Each is
  * made anew under the key that is written, whichever key of the declaration the entry holds its server under.
+ * In Claude Code's command, which a shell reads, each word of the entry is one word of the line.
  * `scope`: where Claude Code keeps the server; `user` is for every folder, and with none it chooses itself.
  */
 export function entryForms(entry: McpEntry, scope?: 'user'): { json: string; claude: string; codex: string } {
@@ -217,9 +267,10 @@ export function entryForms(entry: McpEntry, scope?: 'user'): { json: string; cla
   const key = TECH.mcpKey.written
   const { command, args } = server
   const [script = '', ...rest] = args
+  const word = (one: string): string => quoted(one, onWindows(script), LINE_PLACE.entry.word)
   return {
     json: JSON.stringify({ mcpServers: { [key]: server } }, null, 2),
-    claude: [`claude mcp add${scope === undefined ? '' : ` --scope ${scope}`} ${key} --`, command, JSON.stringify(script), ...rest.map(shellWord)].join(' '),
+    claude: [`claude mcp add${scope === undefined ? '' : ` --scope ${scope}`} ${key} --`, word(command), pathInLine(script, LINE_PLACE.script.word), ...rest.map(word)].join(' '),
     codex: [`[mcp_servers.${key}]`, `command = ${JSON.stringify(command)}`, `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`].join('\n'),
   }
 }
@@ -389,23 +440,31 @@ function toolsLine(entry: McpEntry, kind: AgentKind): { line: string; tried: boo
  */
 export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : `Put this entry in ${hasMcpFile(kind) ? `~/${MCP_FILES[kind].file.join('/')}` : "your agent's MCP settings"}. `)
 
+/** A step with what belongs in a place that its line names, said before the step's own sentence. */
+function withPlacesSaid(step: ConnectStep, facts: ConnectFacts): ConnectStep {
+  const said = placesSaid(step.line, facts)
+  return said === undefined ? step : { ...step, note: step.note === undefined ? said : `${said} ${step.note}` }
+}
+
 /** What sets an agent of one kind up, once: the skill, the tools, the command line, the API. */
 export function connectSteps(facts: ConnectFacts, kind: AgentKind): ConnectStep[] {
   const { address } = facts
   const command = commandLine(facts.command.script)
+  const server = addressWord(facts)
   const fromTheApp = facts.skill.address === undefined ? {} : { note: `No command line where your agent runs? It can read the skill from this app: ${facts.skill.address}/SKILL.md` }
-  return [
-    { id: 'skill', title: 'The skill', line: `${command} skill install --target ${kind} --server ${address}`, ...fromTheApp, tried: true },
+  const steps: ConnectStep[] = [
+    { id: 'skill', title: 'The skill', line: `${command} skill install --target ${kind} --server ${server}`, ...fromTheApp, tried: true },
     {
       id: 'tools',
       title: 'The tools (MCP)',
       ...toolsLine(facts.entry, kind),
       note: `${entryGoes(kind)}These tools work while this app runs at ${address}: start the app before your agent, and copy this again if the address changes.`,
     },
-    { id: 'command', title: 'The command line', line: `${command} status --server ${address}`, tried: true },
+    { id: 'command', title: 'The command line', line: `${command} status --server ${server}`, tried: true },
     // An address that answers when it is asked as it is copied: `/api` alone is no endpoint.
     { id: 'api', title: 'The API', line: `${address}/api/diagrams`, note: `This address lists the diagrams. Every endpoint: ${apiPage(facts.command.script)}`, tried: true },
   ]
+  return steps.map((step) => withPlacesSaid(step, facts))
 }
 
 /** Said first where the command line of the installation has not been built. */

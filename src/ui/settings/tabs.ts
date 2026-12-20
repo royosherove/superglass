@@ -5,6 +5,8 @@ export interface PartsBehindHeading {
   heading: string
   /** The one sentence that stands first behind the heading, where its parts share something that a person must know before they change one. */
   says?: string
+  /** Whether the reset of the tab leaves the parts behind the heading as they are: its line says so, closed and open. */
+  notReset?: boolean
   parts: readonly string[]
 }
 
@@ -33,7 +35,7 @@ const TABS = [
       'zoneWalls',
       'startEnd',
       { heading: THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
-      { heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
+      { heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
     ],
   },
   { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentVoice', 'agentStyle'] },
@@ -57,13 +59,13 @@ const partsOn = (lines: readonly TabLine[]): readonly string[] => lines.flatMap(
 /** The tabs, in the order they stand on the strip. */
 export const SETTINGS_TABS: readonly SettingsTab[] = TABS.map(({ id, title, lines }) => ({ id, title, lines, parts: partsOn(lines) }))
 
-/** The tab of the icon packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
+/** The tab of the packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
 export const PACKS_TAB: SettingsTabId = 'packs'
 
 /**
- * The tabs whose foot has "Reset to defaults": those whose parts are choices, each one press to make again. The
+ * The tabs whose foot has "Reset this tab to defaults": those whose parts are choices, each one press to make again. The
  * tab of the agent has none: a reset does not change which agent answers, and it never takes a person's text
- * away. The tab of the icon packs sets nothing.
+ * away. The tab of the packs sets nothing.
  */
 const WITH_RESET: readonly SettingsTabId[] = ['general', 'look']
 
@@ -74,6 +76,12 @@ const NO_PARTS: readonly string[] = []
 export function resetReaches(tab: SettingsTabId): readonly string[] {
   if (!WITH_RESET.includes(tab)) return NO_PARTS
   return SETTINGS_TABS.find(({ id }) => id === tab)?.parts ?? NO_PARTS
+}
+
+/** The parts of a tab that its reset leaves as they are: those behind a heading whose line says so. */
+export function resetLeaves(tab: SettingsTabId): readonly string[] {
+  const lines: readonly TabLine[] = SETTINGS_TABS.find(({ id }) => id === tab)?.lines ?? []
+  return lines.flatMap((line) => (typeof line !== 'string' && line.notReset ? line.parts : []))
 }
 
 /** The tab that holds a part of the list; none for an id that is no part's. */

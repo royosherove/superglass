@@ -174,6 +174,19 @@ describe('carrying a wrap out', () => {
     expect(next.views).toEqual(doc.views)
   })
 
+  it('keeps the outline of a sheet on its copy inside, and not the box that the layer keeps of it', () => {
+    const doc = line()
+    const upper = { ...createLayer('Tools', 1), sheetShape: 'circle', sheetX: 40, sheetZ: 0, sheetWidth: 800, sheetDepth: 600 }
+    doc.layers = [doc.layers[0], upper]
+    doc.nodes.lint.layerId = upper.id
+    const { next } = wrapped(doc, MIDDLE, { layerId: upper.id })
+    expect(next.diagrams?.g1.layers).toEqual([
+      { id: 'gl1', name: doc.layers[0].name, color: doc.layers[0].color, visible: true, locked: false },
+      { id: 'gl2', name: 'Tools', color: upper.color, visible: true, locked: false, sheetShape: 'circle' },
+    ])
+    expect('sheetShape' in (next.diagrams?.g1.layers[0] ?? {})).toBe(false)
+  })
+
   it('gives the diagram inside a layer of its own for each layer the shapes stood on, named and coloured as those', () => {
     const doc = line()
     doc.layers[0].name = 'Agents'

@@ -1,4 +1,8 @@
+import { dayWords } from '../../api/document/words'
+import { namedWithStop } from '../../api/runCut'
+import type { RunSummary } from '../../model/types'
 import { SWITCH } from '../factory/picture/words'
+import type { SelectOption } from '../kit'
 
 /** The words of the business case's dialog, its two commands and its button: each said once, here. */
 
@@ -13,7 +17,15 @@ export const DIALOG_ABOUT = 'Type what a change takes at the client today. The p
 export const TODAY_HEAD = 'Today'
 export const KEPT_LABEL = 'or use a kept run as today'
 export const KEPT_NONE = 'None: the typed numbers'
-export const KEPT_LINE = "For when you drew today's factory in this file, ran it and kept the run. It gives lead time, cost and people's time; changes a day stay as typed."
+export const KEPT_LINE = "For when you drew today's factory in this file, ran it and kept the run. A run that was worked out whole gives lead time, cost and people's time; changes a day stay as typed."
+
+/**
+ * The kept runs to choose today from, after "None": each by its name and the day it was kept. A run that ended
+ * too big gives no figure, so how it stopped stands after its name, as where a run is chosen to compare with.
+ */
+export function keptChoices(kept: readonly RunSummary[]): SelectOption[] {
+  return [{ value: '', label: KEPT_NONE }, ...kept.map((run) => ({ value: run.id, label: namedWithStop(run.name, run.outgrew), description: `kept on ${dayWords(run.keptAt)}` }))]
+}
 export const SCENARIO_LABEL = 'With the factory: scenario'
 export const PAGE_LABEL = 'The page as it will be saved'
 

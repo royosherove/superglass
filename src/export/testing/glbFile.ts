@@ -11,7 +11,8 @@ export interface Gltf {
   scenes: Array<{ nodes: number[]; name?: string }>
   nodes: Array<{ name?: string; mesh?: number; children?: number[]; translation?: number[]; scale?: number[]; matrix?: number[] }>
   meshes: Array<{ name?: string; primitives: Array<{ material?: number; mode?: number; indices?: number; attributes: Record<string, number> }> }>
-  accessors: Array<{ bufferView?: number; count: number }>
+  accessors: Array<{ bufferView?: number; byteOffset?: number; componentType?: number; type?: string; count: number; min?: number[]; max?: number[] }>
+  bufferViews?: Array<{ byteOffset?: number; byteLength: number }>
   materials: Array<{ name?: string; alphaMode?: string; doubleSided?: boolean; pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number } } }>
   textures?: Array<{ name?: string; source?: number }>
   images?: Array<{ mimeType?: string; bufferView?: number }>
@@ -30,6 +31,51 @@ export function readGlb(bytes: Uint8Array): { json: Gltf; binaryLength: number; 
   const binaryLength = view.getUint32(20 + jsonLength, true)
   expect(String.fromCharCode(...bytes.subarray(24 + jsonLength, 27 + jsonLength))).toBe('BIN')
   return { json, binaryLength, declaredLength }
+}
+
+/** One mesh of a file as a row reads it back: where it stands, its corners, their normals, its triangles and the bounds that the file says of its corners. */
+export interface MeshRead {
+  translation: number[]
+  positions: number[][]
+  normals: number[][]
+  triangles: number[][]
+  attributes: string[]
+  min: number[]
+  max: number[]
+}
+
+/** The numbers of one accessor of a file, in groups of `width`. */
+function numbersOf(bytes: Uint8Array, json: Gltf, binaryAt: number, accessorIndex: number, width: number): number[][] {
+  const accessor = json.accessors[accessorIndex]
+  const at = binaryAt + (json.bufferViews?.[accessor.bufferView ?? -1]?.byteOffset ?? 0) + (accessor.byteOffset ?? 0)
+  const view = new DataView(bytes.buffer, bytes.byteOffset + at)
+  const read: Record<number, [number, (offset: number) => number]> = {
+    5123: [2, (offset) => view.getUint16(offset, true)],
+    5125: [4, (offset) => view.getUint32(offset, true)],
+    5126: [4, (offset) => view.getFloat32(offset, true)],
+  }
+  const [size, one] = read[accessor.componentType ?? 0]
+  // An accessor of single numbers (the corners of triangles) counts numbers; any other counts groups.
+  const groups = accessor.type === 'SCALAR' ? accessor.count / width : accessor.count
+  return Array.from({ length: groups }, (_, group) => Array.from({ length: width }, (_, i) => one((group * width + i) * size)))
+}
+
+/** The mesh of the node of that name in a binary glTF file, read from its bytes. */
+export function readMesh(bytes: Uint8Array, name: string): MeshRead {
+  const { json } = readGlb(bytes)
+  const binaryAt = 28 + new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true)
+  const node = json.nodes.find((candidate) => candidate.name === name)
+  const primitive = json.meshes[node?.mesh ?? -1].primitives[0]
+  const corners = json.accessors[primitive.attributes.POSITION]
+  return {
+    translation: node?.translation ?? [0, 0, 0],
+    positions: numbersOf(bytes, json, binaryAt, primitive.attributes.POSITION, 3),
+    normals: numbersOf(bytes, json, binaryAt, primitive.attributes.NORMAL, 3),
+    triangles: numbersOf(bytes, json, binaryAt, primitive.indices ?? -1, 3),
+    attributes: Object.keys(primitive.attributes).sort(),
+    min: corners.min ?? [],
+    max: corners.max ?? [],
+  }
 }
 
 type Realm = { FileReader?: unknown; document?: unknown; HTMLCanvasElement?: unknown }

@@ -8,6 +8,7 @@ import type { ArchDocument, FactoryRun, ID, StationId, StationTotals } from '../
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, cx, IconButton, Tooltip } from '../../../kit'
+import { besideOnStage } from '../../besideOnStage'
 import { verdict } from '../model/verdict'
 import { selectStation } from '../session'
 import { stageOfRun } from '../stageNotes'
@@ -97,7 +98,9 @@ function useTable(): Table {
   const doc = useDoc((s) => s.doc.id)
   const { scope } = stageOfRun()
   const by = knownColumn(sortBy)
-  const was: Stations | null = comparing ? (comparing.run?.stations ?? comparing.summary.stations ?? NO_STATIONS) : null
+  // Beside a run that ended too big, whichever of the two it is, no shape says what it was.
+  const { compared } = besideOnStage(run, comparing)
+  const was: Stations | null = compared ? (compared.stations ?? NO_STATIONS) : null
 
   // A record that is still being worked out has no totals yet: the rows of the run before it stand until it has.
   const whole = run !== null && (status === 'ready' || status === 'old')

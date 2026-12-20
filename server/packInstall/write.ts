@@ -8,7 +8,7 @@ import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { ORIGIN_FOLDER, originFile, writeOrigin } from '../../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../../src/extend/packs/origin'
-import { BYTES_MOST, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
+import { BYTES_MOST, ICON_SET, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { formatCount } from '../../src/factory/words'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
@@ -24,8 +24,9 @@ import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
  * - WHAT IS WRITTEN IS WHAT WAS SHOWN. Every file is opened again without following a link and without waiting,
  *   and must be the file that the look listed, within the bound of its kind, with the bytes that the look read
  *   (their SHA-256); the bytes that were read count
- *   toward the bytes of one look. The written folder is then read as the app reads a pack, and where its row
- *   or its card is not the one that was shown, nothing moves.
+ *   toward the bytes of one look. The written folder is then read as the app reads a pack that stands in this
+ *   workspace, its icon set through the check of an icon set once more, and where its row or its card is not
+ *   the one that was shown, nothing moves.
  * - A PACK OF MEMORY IS WRITTEN AS A PACK OF A FOLDER. Its bytes are asked again of the one place that the look
  *   asked (`listedBytes`) and held to the same bound and the same SHA-256. It has no folder, so nothing of a
  *   disk is asked where it lies; every path that is made for it is one of this workspace.
@@ -118,7 +119,7 @@ function whatIs(file: string): 'folder' | 'nothing' | 'other' {
 }
 
 /** What a person is shown of a pack: `mark` moves with a file's time, and `left` is of the folder that was read. */
-const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): string => JSON.stringify({ id, name, about, release, icons, shapes, faults })
+const shown = ({ id, name, about, release, icons, shapes, iconSet, faults }: PackRow): string => JSON.stringify({ id, name, about, release, icons, shapes, iconSet, faults })
 
 /** What a pack's card says to a person, but for what was left out of the folder that was read. */
 const said = (card: LookedPack['card']): string => JSON.stringify({ ...card, left: [] })
@@ -158,7 +159,7 @@ function standsAlready(packs: string, pack: ShownPack): boolean {
     const here = again(file)
     return there !== null && here !== null && there.equals(here)
   })
-  return sameBytes && shown(readPack(folder, pack.row.id).row) === shown(pack.row)
+  return sameBytes && shown(readPack(folder, pack.row.id, bytesOf, path.dirname(packs)).row) === shown(pack.row)
 }
 
 /**
@@ -241,7 +242,7 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
   // Whether the folder of the pack still stands is asked of a pack of a disk alone: a pack of memory has none.
   const { folder } = pack
   if (folder !== null) {
-    const from = [folder, ...[ICONS, SHAPES].filter((kind) => files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(folder, kind))]
+    const from = [folder, ...[ICONS, SHAPES, ICON_SET].filter((kind) => files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(folder, kind))]
     if (from.some((held) => whatIs(held) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
   }
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
@@ -257,7 +258,7 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
     writeFileSync(to, bytes, { flag: 'wx', mode: 0o600 })
     rows.push({ path: file.as, bytes: bytes.length, sha256: file.sha256 })
   }
-  const written = readPack(incoming, pack.row.id)
+  const written = readPack(incoming, pack.row.id, bytesOf, into.workspace)
   if (shown(written.row) !== shown(pack.row) || said(cardOf(written)) !== said(pack.card)) throw new Stopped(WRITE_SAYS.changed)
   return incoming
 }

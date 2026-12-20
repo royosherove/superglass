@@ -116,7 +116,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
     const folder = folderOf('shapes-alone', { [SMALL]: smallFile('Shapes alone', 'shapes'), icons: { 'a.svg': SVG, 'b.svg': SVG }, shapes: { 'router.json': SHAPE, 'router.svg': SVG } })
     const pack = packOf(folder)
     expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'shapes/router.svg'])
-    expect(pack.row.left).toEqual(['2 files in "icons" or "shapes" were passed over: the pack does not say that it brings them.'])
+    expect(pack.row.left).toEqual(['2 files in "icons", "shapes" or "iconSet" were passed over: the pack does not say that it brings them.'])
     expectAsCopied(folder, pack)
     expectGivenAsShown(pack)
   })
@@ -176,7 +176,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
       expect.stringMatching(/^"shapes\/broken\.json" was left: /),
       '2 links were passed over: a pack brings its own files, and a link points at another place.',
       '3 names of a kind that is no file were passed over.',
-      '2 files that are no part of a pack were passed over: a pack is superglass-pack.json, the pictures in "icons" and the shapes in "shapes".',
+      '2 files that are no part of a pack were passed over: a pack is superglass-pack.json, the pictures in "icons", the shapes in "shapes" and an icon set in "iconSet".',
       '1 file with a name of more than 80 characters was left.',
       '2 files were left: a name may not hold a character that is not seen or that breaks a line.',
       '2 files were left: a name may not hold < > : " / \\ | ? or *, which not every disk can keep.',

@@ -199,13 +199,13 @@ describe('the command that opens Settings at “Connections”', () => {
   })
 })
 
-describe('the command that opens Settings at its tab “Icon packs”', () => {
+describe('the command that opens Settings at its tab “Packs”', () => {
   beforeEach(() => forgetAskedPart())
 
   it('is File’s, titled by the tab’s name as a row that opens a dialog', () => {
     const command = getCommand(OPEN_ICON_PACKS)!
     expect(command.title).toBe(`${TAB_PACKS}…`)
-    expect(command.title).toBe('Icon packs…')
+    expect(command.title).toBe('Packs…')
     expect(command.group).toBe('File')
   })
 
@@ -242,6 +242,12 @@ describe('the command that opens Settings at its tab “Icon packs”', () => {
     it.each(['icon pack', 'pack', 'packs'])('“%s” after “/”, the key that adds a shape, leads with “My shapes…”, and the command stands right under it', (typed) => {
       const afterSlash = listed(allCommands().filter((command) => command.id !== FIND_A_COMMAND), typed, [], true).map((row) => row.command.id)
       expect(afterSlash.slice(0, 2)).toEqual(['insert.myShapes', OPEN_ICON_PACKS])
+    })
+
+    it('“icon packs”, the title it had, leads with it by either door, and “My shapes…” stands right under it', () => {
+      const afterSlash = listed(allCommands().filter((command) => command.id !== FIND_A_COMMAND), 'icon packs', [], true).map((row) => row.command.id)
+      expect(found('icon packs').slice(0, 2)).toEqual([OPEN_ICON_PACKS, 'insert.myShapes'])
+      expect(afterSlash.slice(0, 2)).toEqual([OPEN_ICON_PACKS, 'insert.myShapes'])
     })
 
     it.each(['icons', 'my icons'])('“%s” leads with “My shapes…”, as it did', (typed) => {

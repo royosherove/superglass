@@ -110,9 +110,9 @@ for (const { where, query } of INTERFACES) {
       // The card says its three things, the name as the text it is inside its marks, and is one button and a second that closes it.
       // The pack brings a shape: where the Library stands, a press shows it there.
       const shows = where === 'the classic interface' ? 'Show in the Library' : 'Show in My shapes'
-      expect(await lines(page)).toEqual(['New pack installed', `Pack “${MARKUP}”`, '2 icons, 1 shape', shows])
+      expect(await lines(page)).toEqual(['New pack installed', `Pack “${MARKUP}”`, '2 pictures, 1 shape', shows])
       await expect(card(page).locator('b, img, a, [href], [src]')).toHaveCount(0)
-      await expect(card(page).getByRole('button')).toHaveText([`New pack installed Pack “${MARKUP}” 2 icons, 1 shape ${shows}`, ''])
+      await expect(card(page).getByRole('button')).toHaveText([`New pack installed Pack “${MARKUP}” 2 pictures, 1 shape ${shows}`, ''])
       await expect(card(page).getByRole('button', { name: 'Close', exact: true })).toBeVisible()
       // The name is the whole text of one chip, so the word Pack stands in none.
       await expect(chip(page)).toHaveText([MARKUP])
@@ -151,7 +151,7 @@ for (const { where, query } of INTERFACES) {
       await comesForward(page, 'keyboard')
       await expect(card(page)).toBeVisible()
       expect(asked.slice(3)).toEqual(['/api/packs', '/api/packs'])
-      expect(await lines(page)).toEqual(['New pack installed', 'Pack “Third pack”', '2 icons', 'Show in My shapes'])
+      expect(await lines(page)).toEqual(['New pack installed', 'Pack “Third pack”', '2 pictures', 'Show in My shapes'])
       // The window comes forward twice more inside that second of the page's clock, which the case still holds:
       // nothing more is asked. The second ends: the page looks once more by itself, and the card stands.
       await comesForward(page, 'seen', 400)

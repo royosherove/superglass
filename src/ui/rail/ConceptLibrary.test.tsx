@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../../art'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { CONCEPT_GROUPS, CONCEPTS, createDocument, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { packFacts } from '../../model/packFacts'
@@ -11,6 +12,7 @@ import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
 import { MAKER_SHAPES, PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
+import { EXTEND_GUIDE, extendGuideCommands } from '../extendGuide/guideCommand'
 import { keepLaidPacks } from '../myShapes/packsLaid'
 import type { LaidPack } from '../myShapes/packsLaid'
 import { YOUR_PACKS } from '../settings/packsWords'
@@ -20,6 +22,7 @@ import { ConceptLibrary } from './ConceptLibrary'
 import type { ConceptLibraryProps } from './ConceptLibrary'
 import { libraryEntries, RECENT_SECTION } from './library'
 import { openLibraryAt } from './libraryOpen'
+import { OWN_SHAPES } from './OwnShapesDoor'
 import { CLOUD_AREA, makerAlone, packGroups } from './packGroups'
 import { forgetRecentConcepts, rememberConcept } from './recent'
 
@@ -887,5 +890,53 @@ describe('the packs that a person installed, in the Library', () => {
     act(() => root.render(null))
     act(() => root.render(<ConceptLibrary armed={null} />))
     expect(library()).toBeNull()
+  })
+})
+
+describe('a search of the Library that finds no shape', () => {
+  /** Letters that no shape, no service of a cloud and no pack answers to. */
+  const FINDS_NONE = 'zzqx'
+  const none = () => library()?.querySelector<HTMLElement>('.rail-flyout__none') ?? null
+  const door = () => library()?.querySelector<HTMLElement>('[data-own-shapes-door]') ?? null
+  /** The commands that ran, by their ids: the dialog's own rows hold what it opens (../extendGuide). */
+  const ran: string[] = []
+
+  beforeEach(() => {
+    ran.length = 0
+    registerCommands(extendGuideCommands().map((command) => ({ ...command, run: () => void ran.push(command.id) })))
+  })
+
+  afterEach(() => unregisterCommands([EXTEND_GUIDE]))
+
+  it('says under its sentence that a person can add their own shapes, with one button that bears the title of the command that says how; a press closes the Library and runs that command', () => {
+    open()
+    type(FINDS_NONE)
+    expect([none()!.children.length, none()!.firstElementChild?.textContent, door()?.firstChild?.textContent]).toEqual([2, `No concept matches “${FINDS_NONE}”. Try “database”, “queue” or “agent”.`, OWN_SHAPES])
+    expect(none()!.lastElementChild).toBe(door())
+    const buttons = [...none()!.querySelectorAll('button')]
+    expect(buttons.map((one) => [one.textContent, one.parentElement])).toEqual([[extendGuideCommands()[0]!.title, door()]])
+    click(buttons[0])
+    expect([ran, library()]).toEqual([[EXTEND_GUIDE], null])
+  })
+
+  it('shows the line only while a typed word finds nothing: not as the Library opens, not for a word that finds a shape, not once the word is taken out, and not over the ticks of the left bar', () => {
+    open()
+    expect(door(), 'as it opens').toBeNull()
+    type('merge')
+    expect([lit(), door()], 'a word that finds a shape').toEqual(['merge-queue', null])
+    type(FINDS_NONE)
+    expect(door(), 'a word that finds none').not.toBeNull()
+    click(barRow())
+    expect([packsForBar() !== null, door()], 'over the ticks').toEqual([true, null])
+    type('')
+    expect([packsForBar(), door()], 'the word taken out').toEqual([null, null])
+    expect(ran).toEqual([])
+  })
+
+  it('draws no line where the registry has no such command: the sentence stands alone, as before', () => {
+    unregisterCommands([EXTEND_GUIDE])
+    open()
+    type(FINDS_NONE)
+    expect([none()?.children.length, none()?.querySelector('button'), door()]).toEqual([1, null, null])
   })
 })

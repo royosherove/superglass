@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { MockInstance } from 'vitest'
 import { TELL_BYTES } from '../src/drop/tell'
 import { largestOf, readsSaid } from '../src/import/door'
-import { BLANKS, compound, DIAGRAMS, DIAGRAMS_UNDER_UNREAD, LINKS_TO_UNREAD, UNREAD, UNREAD_ENDINGS, unreadSays, whyOf, zipped } from '../src/import/testing/unread'
+import { BLANKS, compound, DIAGRAMS, DIAGRAMS_UNDER_UNREAD, LINKS_TO_UNREAD, UNREAD, UNREAD_ENDINGS, unreadSays, wayOf, whyOf, zipped } from '../src/import/testing/unread'
 import { NAME } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Io } from './io'
@@ -69,8 +69,8 @@ const sentence = (words: string): string => `${NAME.command}: ${words}`
 const notAFile = (name: string): string => sentence(`“${name}” is not a file that ${NAME.display} makes a diagram from, so nothing was made: ${NAME.display} reads ${readsSaid()}.`)
 
 describe('superglass new --from: a file that is told and never read', () => {
-  it.each(UNREAD)('"$name" is said what it is, nothing is made, and only its head is read (exit 4)', async ({ name, bytes, why }) => {
-    expect(await refused(await fileOf(bytes, name))).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
+  it.each(UNREAD)('"$name" is said what it is, nothing is made, and only its head is read (exit 4)', async ({ name, bytes, why, way }) => {
+    expect(await refused(await fileOf(bytes, name))).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made', way))])
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -90,15 +90,15 @@ describe('superglass new --from: a file that is told and never read', () => {
     expect(await refused(await fileOf('a plan', 'plan.vsdx'))).toEqual([EXIT.refused, notAFile('plan.vsdx')])
   })
 
-  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why, way }) => {
     const largest = largestOf()
     const file = await fileOf(bytes, name)
     await truncate(file, largest.fileBytes)
-    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
+    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made', way))])
     expect(asked()).toEqual(HEAD_ALONE)
     for (const read of reads) read.mockClear()
     await truncate(file, largest.fileBytes + 1)
-    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
+    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made', way))])
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -156,7 +156,7 @@ describe('superglass new --from: under the ending of a file that is never read n
   })
 
   it.each(LINKS_TO_UNREAD)('the link "$link" to "$to" makes nothing, and only the head is read (exit 4)', async ({ link, to, bytes, word }) => {
-    expect(await refused(await linkOf(link, to, bytes))).toEqual([EXIT.refused, word === undefined ? notAFile(link) : sentence(unreadSays(link, whyOf(word), 'made'))])
+    expect(await refused(await linkOf(link, to, bytes))).toEqual([EXIT.refused, word === undefined ? notAFile(link) : sentence(unreadSays(link, whyOf(word), 'made', wayOf(word)))])
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -179,10 +179,10 @@ describe('superglass new --from: under the ending of a file that is never read n
     expect(asked()).toEqual([])
   })
 
-  it.each(UNREAD)('"$name" of 10 MB is told by one read of its head', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" of 10 MB is told by one read of its head', async ({ name, bytes, why, way }) => {
     const file = await fileOf(bytes, name)
     await truncate(file, 10 * 1024 * 1024)
-    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made'))])
+    expect(await refused(file)).toEqual([EXIT.refused, sentence(unreadSays(name, why, 'made', way))])
     expect(asked()).toEqual(HEAD_ALONE)
   })
 })

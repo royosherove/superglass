@@ -6,6 +6,7 @@ import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { SettingsDialog } from './SettingsDialog'
+import { RESET } from './words'
 import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, resetZoneWalls, zoneWalls } from './zoneWallChoices'
 import { RESET_WALLS, WALLS_NOT_SHOWN, ZONE_WALLS_WHOSE } from './ZoneWallPart'
@@ -169,7 +170,7 @@ describe('the part "Zone walls" of Settings', () => {
     expect(localStorage.getItem(KEY)).toBeNull()
     act(() => chooseZoneWalls('shown', 'never'))
     press(tab('Look'))
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(zoneWalls()).toEqual(DEFAULT_WALLS)
   })
 })

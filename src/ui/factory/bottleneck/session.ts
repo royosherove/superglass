@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { addressesBroken } from '../../../api/webStands'
 import { toast } from '../../../commands/context'
+import { cutShort } from '../../../api/runCut'
 import { editableScenario, factoryGraph, openScenario, runReader, useRun } from '../../../factory'
 import { fixesFor } from '../../../factory/advice'
 import { gained, inHand, playsFor, proofAsks, triedRows } from '../../../factory/bottleneck'
@@ -20,6 +21,7 @@ import { useUI } from '../../../store/uiStore'
 import { agentCanBeAsked as chatCanBeAsked, onCanBeAskedChanged, QUESTION_NOT_COPIED } from '../../agent/asking'
 import { copyText } from '../../agent/copy'
 import { putInMessageBox } from '../../agent/suggestions'
+import { besideOnStage } from '../besideOnStage'
 import { whatIfActions } from '../whatIfActions'
 import { KEEP_TITLE } from './bottleneckWords'
 import { markOf } from './panel/model'
@@ -282,12 +284,24 @@ export function wasRow(): TriedRun | null {
   return null
 }
 
-/** The totals of the run the one on the stage is compared with: the trail's row for "No what-if"; else what the runtime compares with, when that is "No what-if". */
-function wasTotals(): RunTotals | null {
+/**
+ * `wasRow` where the run on the stage is set beside it. Null also where either of the two ended too big: such a
+ * run is no figure to set beside the other (../besideOnStage).
+ */
+export function wasBeside(): TriedRun | null {
+  const { run } = useRun.getState()
   const row = wasRow()
-  if (row) return row.summary.totals
-  const { comparing } = useRun.getState()
-  if (comparing?.what !== 'noWhatIf') return null
+  return row === null || (run !== null && cutShort(run)) || row.summary.outgrew !== undefined ? null : row
+}
+
+/**
+ * The totals of the run the one on the stage is compared with: the trail's row for "No what-if"; else what the
+ * runtime compares with, when that is "No what-if". None where one of the two ended too big.
+ */
+function wasTotals(): RunTotals | null {
+  if (wasRow() !== null) return wasBeside()?.summary.totals ?? null
+  const { run, comparing } = useRun.getState()
+  if (comparing?.what !== 'noWhatIf' || besideOnStage(run, comparing).apart !== null) return null
   return comparing.run ? comparing.run.totals : comparing.summary.totals
 }
 
@@ -298,7 +312,7 @@ function wasTotals(): RunTotals | null {
 export function wasNow(): { totals: RunTotals; constraint: Constraint | null } | null {
   if (onStage() === null) return null
   const totals = wasTotals()
-  return totals ? { totals, constraint: wasRow()?.constraint ?? null } : null
+  return totals ? { totals, constraint: wasBeside()?.constraint ?? null } : null
 }
 
 /**

@@ -93,7 +93,7 @@ describe('the part "The arch of a loop is" of Settings', () => {
     expect([chosen(), archedTrip(), localStorage.getItem(KEY)]).toEqual(['The way out', 'wayOut', null])
   })
 
-  it('follows a choice made elsewhere, and "Reset to defaults" on "Look" brings "The way out" back and keeps nothing', () => {
+  it('follows a choice made elsewhere, and "Reset this tab to defaults" on "Look" brings "The way out" back and keeps nothing', () => {
     expect(greyed()).toBe(true)
     act(() => chooseLoopArch('wayBack'))
     expect([chosen(), greyed()]).toEqual(['The way back', false])

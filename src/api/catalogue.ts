@@ -1,4 +1,5 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
+import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
@@ -545,6 +546,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
 
 /** The catalogue, with the concepts sized as `theme` draws them (default: the theme new diagrams start with). */
 export function catalogue(theme?: string): Catalogue {
+  lookAtPackSets()
   const named = (list: readonly NamedColor[]): NamedColor[] => list.map(({ id, name, color }) => ({ id, name, color }))
   return {
     theme: themeOf(theme),

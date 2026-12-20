@@ -22,7 +22,7 @@ export const OPEN_CARD_STAY = 'settings.cardStay'
 /** The command that opens Settings at its part "Connections". */
 export const OPEN_CONNECTIONS = 'settings.connections'
 
-/** The command that opens Settings at its tab "Icon packs". */
+/** The command that opens Settings at its tab "Packs". */
 export const OPEN_ICON_PACKS = 'settings.iconPacks'
 
 /** The command that opens Settings at the text sizes of a drawing. */
@@ -95,8 +95,8 @@ export function settingsCommands(): CommandDef[] {
       meta: { hint: 'What answers in the chat: Settings opens at that part' },
     },
     {
-      // The tab has no row of a menu: a person finds it here, by its name or by a word for a pack (wordings of ../../commands/palette/alsoSaid.ts). Until
-      // "pack" or "packs" is typed whole it stands behind what was found (a family of ../../commands/palette/stepsAside.ts): "ico" is on its way to an icon set.
+      // The tab has no row of a menu: a person finds it here, by its name, by the title it had (../../commands/oldTitles.ts) or by a word for a pack (wordings of ../../commands/palette/alsoSaid.ts). Until
+      // "pack" or "packs" is typed whole it stands behind what was found (a family of ../../commands/palette/stepsAside.ts): "pac" is on its way to the shape "Package", and "ico" to an icon set.
       id: OPEN_ICON_PACKS,
       title: `${TAB_PACKS}…`,
       group: 'File',

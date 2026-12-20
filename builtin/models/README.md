@@ -43,4 +43,8 @@ Every shape here but LLM gateway has the same outline: rounded box.
 - **Embedding model** (`embedding-model`): Turns text into vectors for search.
   - Label: Embeddings. Also found by: embed.
 
+Claude Platform and the other product names and logos belong to their owners. The picture of Claude Platform is Superglass's own drawing, not the maker's logo
+file; it recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the
+right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

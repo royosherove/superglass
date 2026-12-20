@@ -68,7 +68,7 @@
   margin-right: calc(100% - 100cqw);
 }
 
-/* The panel of the icon packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
+/* The panel of the packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
 .settings__panel:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -269,7 +269,7 @@
   font-size: var(--text-sm);
 }
 
-/* "Reset to defaults" while there is nothing to bring back: greyed, and it keeps the keyboard. */
+/* "Reset this tab to defaults" while there is nothing to bring back: greyed, and it keeps the keyboard. */
 .settings .k-btn[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
@@ -372,7 +372,7 @@
 }
 
 /*
- * The tab "Icon packs": rows of words under their headings. A row's name is the size a room reads; what it holds
+ * The tab "Packs": rows of words under their headings. A row's name is the size a room reads; what it holds
  * and its folder's name stand after it, quieter, and every folder's name begins at the same place.
  */
 .settings-packs {
@@ -530,6 +530,26 @@
 
 .settings__part-line > .settings__part-head:has(+ .settings-fold__says) {
   flex-shrink: 0;
+}
+
+/*
+ * A few words of a heading's own on its line, closed and open (`notReset` of ./tabs.ts), quiet as a value and
+ * never cut. They stand right after the heading and take the room up to the value or the line's end, so a press
+ * there is a press on the line.
+ */
+.settings-fold__note {
+  flex: 1 0 auto;
+  margin-inline-start: calc(-1 * var(--sp-2));
+  padding-inline-start: var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: var(--control-h);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings__part-line > .settings__part-head:has(+ .settings-fold__note) {
+  flex: 0 0 auto;
 }
 
 /*

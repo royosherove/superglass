@@ -333,13 +333,14 @@ export function Card() {
   const ready = status === 'ready' && run !== null && !awaited
 
   const errors = problems.reduce((count, problem) => count + (problem.level === 'error' ? 1 : 0), 0)
+  const beside = besideOnStage(ready ? run : null, comparing)
   const score = scoreFor(
     {
       run: ready ? run : null,
       graph,
       scenario,
       whatIf,
-      ...besideOnStage(ready ? run : null, comparing),
+      ...beside,
       problems,
       reader: ready && reader ? reader : undefined,
       doc,
@@ -347,8 +348,8 @@ export function Card() {
     [ready ? run : null, graph.basis, scenario, whatIf, ready ? comparing : null, errors, doc.name],
   )
   const hand = handNow()
-  // Both records, whole, with a what-if on the stage: the two counts of a line that moved.
-  const lines = ready && run !== null && part === 'load' && whatIf !== null && comparing?.what === 'noWhatIf' ? linesFor(run, comparing.run, graph) : null
+  // Both records, whole, with a what-if on the stage: the two counts of a line that moved. Neither ended too big.
+  const lines = ready && run !== null && part === 'load' && whatIf !== null && comparing?.what === 'noWhatIf' && beside.compared !== null ? linesFor(run, comparing.run, graph) : null
   // The what-if that pushes the load is on the stage: what the push came to stands where `sayAfter`'s sentence would.
   const push = ready && run !== null && part === 'load' && reader && whatIf !== null && playOnStage() === PUSH ? pushFor(run, graph, reader, scenario, whatIf, verdictText(score.verdict), score.verdict.at) : null
   // The what-if a press of the thing in hand's button puts on the stage as it is: the button names it where it holds another change than the thing offers.

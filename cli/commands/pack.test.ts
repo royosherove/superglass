@@ -70,8 +70,11 @@ const HELLO_CARD = `"hello": "Hello pack", release "1.0.0"
   About: "Three icons and two shapes to try a pack with."
   Says its author is "Superglass".
   Says its license is "MIT".
-  Brings 2 shapes and 3 pictures.
+  Brings 2 shapes, 1 with its own picture, and 3 more pictures.
   Samples: "Router", "Crate".`
+
+/** What the last line says after a pack's own name where something was left out, by how many lines say so. */
+const NOT_ALL = (lines: number, them = 'it'): string => `, but not everything in ${them}: see the ${lines} ${lines === 1 ? 'line that begins' : 'lines that begin'} with Left out.`
 
 describe('superglass pack check', () => {
   it('prints the card of a folder that is one pack and says that the app takes it, exit 0', async () => {
@@ -94,10 +97,11 @@ describe('superglass pack check', () => {
     await mkdir(path.join(root, 'two/.hidden'))
     const said = await check('two')
     const lines = said.out.split('\n')
-    expect(lines.filter((line) => !line.startsWith(' '))).toEqual(['"alpha": "Alpha", release "1.0.0"', '"beta": "Beta", release "1.0.0"', '1 folder was passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.', 'Superglass takes these 2 packs.'])
+    expect(lines.filter((line) => !line.startsWith(' '))).toEqual(['"alpha": "Alpha", release "1.0.0"', '"beta": "Beta", release "1.0.0"', '1 folder was passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.', `Superglass takes these 2 packs${NOT_ALL(1, 'them')}`])
     expect(lines).toContain('  Samples: "Crate".')
     expect(lines).toContain('  Left out: 1 id under "samples" is not a shape of this pack.')
-    expect(said.code).toBe(EXIT.ok)
+    // The app takes both, and one not whole: the exit code is 0 only where nothing was left out.
+    expect(said.code).toBe(EXIT.failed)
   })
 
   it('says a fault of the small file as the app says it, exit 1', async () => {
@@ -185,7 +189,7 @@ describe('superglass pack check', () => {
   it('reads a folder as packs only where a folder inside holds a pack file, or brings a picture while no picture lies at the top', async () => {
     await layPicture('pics-and-folder/crate.svg')
     await layPicture('pics-and-folder/sub/inner.svg')
-    expect((await check('pics-and-folder')).out).toBe('"pics-and-folder": "pics-and-folder"\n  No superglass-pack.json here: read as a folder of pictures.\n  Brings 0 shapes and 1 picture.\n  Samples: "crate".\n  Left out: 1 folder inside was passed over: pictures are taken from the folder itself, not from folders inside it.\nSuperglass takes this pack.')
+    expect((await check('pics-and-folder')).out).toBe('"pics-and-folder": "pics-and-folder"\n  No superglass-pack.json here: read as a folder of pictures.\n  Brings 0 shapes and 1 picture.\n  Samples: "crate".\n  Left out: 1 folder inside was passed over: pictures are taken from the folder itself, not from folders inside it.\nSuperglass takes this pack, but not everything in it: see the 1 line that begins with Left out.')
     await layPicture('con/crate.svg')
     await layPicture('con/fine/inner.svg')
     expect(await check('con')).toMatchObject({ code: EXIT.failed, out: expect.stringContaining('Windows keeps this folder\'s name for a device') })
@@ -275,7 +279,7 @@ describe('superglass pack check', () => {
       said: [],
       packs: [{
         id: 'hello', name: 'Hello pack', about: 'Three icons and two shapes to try a pack with.', release: '1.0.0',
-        author: 'Superglass', license: 'MIT', shapes: 2, icons: 3, samples: [{ id: 'router', name: 'Router' }, { id: 'crate', name: 'Crate' }], left: [], notes: [], faults: [], taken: true,
+        author: 'Superglass', license: 'MIT', shapes: 2, icons: 3, ownPictures: 1, samples: [{ id: 'router', name: 'Router' }, { id: 'crate', name: 'Crate' }], left: [], notes: [], faults: [], taken: true,
       }],
     })
     const broken = await check(await copyOfHello('broken-json', { brings: 7 }), '--json')
@@ -326,7 +330,8 @@ describe('superglass pack check', () => {
 
   it('says what the card notes and what was left out on standard error with --page: a page short of shapes is not made without a word', async () => {
     const said = await check(await copyOfHello('Page-Left-Out'), '--page')
-    expect(said.code).toBe(EXIT.ok)
+    // The page is made, and the exit code says as without --page that something was left out.
+    expect(said.code).toBe(EXIT.failed)
     expect(said.err).toContain('Left out: ')
     expect(said.out).not.toContain('Left out')
     expect(said.out).toContain('# Hello pack')
@@ -372,5 +377,135 @@ describe('superglass pack check', () => {
     expect(out).not.toMatch(/^#? ?next/m)
     expect(out).not.toMatch(/(?<!\\)<b>|(?<!\\)\| <|(?<!\\)# next/)
     expect(out.split('\n').filter((line) => line.startsWith('|'))).toHaveLength(4)
+  })
+
+  describe('opens every picture and says of it only what is sure without a browser', () => {
+    /** A word that a picture may not hold, by the numbers of its letters. */
+    const word = (...codes: number[]): string => String.fromCodePoint(...codes)
+    const SCRIPT = word(115, 99, 114, 105, 112, 116)
+    const ONCLICK = word(111, 110, 99, 108, 105, 99, 107)
+    const picture = (inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${inside}</svg>`
+    const DRAWN = '<rect x="8" y="8" width="48" height="48" fill="#2f6fde"/>'
+    const why = 'It has no element that draws: no path, rect, circle, ellipse, line, polyline or polygon.'
+    const redrawnSays = (file: string): string => `"${file}" is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`
+    /** Pictures of which the app makes no shape, which is sure without a browser: none begins an element that draws. */
+    const NOT_DRAWN: [what: string, text: string | Uint8Array][] = [
+      ['a script element', picture(`<${SCRIPT}>1</${SCRIPT}>`)],
+      ['an image', picture('<image width="8" height="8" href="data:image/png;base64,AAAA"/>')],
+      ['text', picture('<text x="1" y="9">words</text>')],
+      ['bytes that are no text', Uint8Array.from([0x3c, 0x73, 0x76, 0x67, 0x00, 0xff, 0xfe])],
+    ]
+    /** Pictures that are not in the artwork format and that the page redraws if it can: what comes of them only a browser knows. */
+    const REDRAWN: [what: string, text: string][] = [
+      ['an outline with a stroke of currentColor', picture('<path d="M8 8L56 56" fill="none" stroke="currentColor"/>')],
+      ['an attribute that begins with on', picture(`<rect width="8" height="8" fill="none" ${ONCLICK}="1"/>`)],
+      ['a path of 195,000 bytes', picture(`<path d="${'M0 0L9 9'.repeat(24_375)}" fill="#2f6fde"/>`)],
+      ['a link around a rectangle', picture(`<a href="http://127.0.0.1:9/">${DRAWN}</a>`)],
+      ['a script element beside a rectangle', picture(`${DRAWN}<${SCRIPT}>1</${SCRIPT}>`)],
+    ]
+
+    it.each(REDRAWN)('says of the picture of a shape that holds %s to look at it in the app, counts it, and ends 0', async (what, text) => {
+      const folder = await copyOfHello(`shape-redrawn-${REDRAWN.findIndex(([name]) => name === what)}`)
+      await writeFile(path.join(folder, 'shapes/router.svg'), text)
+      const said = await check(folder)
+      expect(said.out).toBe(`${HELLO_CARD.replace('"hello"', `"${path.basename(folder)}"`)}\n  To look at: ${redrawnSays('shapes/router.svg')}\nSuperglass takes this pack.`)
+      expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+      const json = await check(folder, '--json')
+      expect(JSON.parse(json.out)).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3, ownPictures: 1, left: [], redrawn: [redrawnSays('shapes/router.svg')], faults: [] }] })
+      expect(json.code).toBe(EXIT.ok)
+    })
+
+    it('says twelve of the pictures to look at and how many more there are, and ends 0', async () => {
+      const folder = await copyOfHello('many-redrawn')
+      for (let at = 0; at < 20; at++) await writeFile(path.join(folder, `icons/odd-${String(at).padStart(2, '0')}.svg`), REDRAWN[0][1])
+      const said = await check(folder)
+      const lines = said.out.split('\n').filter((line) => line.startsWith('  To look at:'))
+      expect(lines).toHaveLength(13)
+      expect(lines[0]).toBe(`  To look at: ${redrawnSays('icons/odd-00.svg')}`)
+      expect(lines[12]).toMatch(/8 more/)
+      expect(said.out).toContain('and 23 more pictures.')
+      expect(said.code).toBe(EXIT.ok)
+    })
+
+    it('makes the page of the card of the check, and writes a mark of a name that a terminal draws as nothing by its number on standard error too', async () => {
+      const folder = await copyOfHello('page-checked')
+      const joiner = String.fromCodePoint(0x200d)
+      await writeFile(path.join(folder, `icons/a${joiner}b.svg`), NOT_DRAWN[0][1])
+      await writeFile(path.join(folder, 'icons/crate.svg'), REDRAWN[0][1])
+      const { out, err, code } = await check(folder, '--page')
+      expect(code).toBe(EXIT.failed)
+      expect(err).toContain(`Left out: "icons/a\\u200db.svg" is not drawn: ${why}`)
+      expect(err).toContain(`To look at: ${redrawnSays('icons/crate.svg')}`)
+      expect(`${out}${err}`).not.toContain(joiner)
+      expect(out).toContain('2 shapes and 3 icons.')
+    })
+
+    it('says in its help what exit code 0 of a check means, and no option beside the question of an install', async () => {
+      const help = (await check('--help')).out.replace(/\s+/g, ' ')
+      expect(help).toContain('Exit code of check: 0 when the app takes everything of every pack that the check can judge, 1 when one has a fault or something was left out,')
+      expect(help).not.toContain('act only with --yes')
+    })
+
+    it.each(NOT_DRAWN)('names the picture of a shape that holds %s alone as not drawn, with why, and ends 1', async (what, text) => {
+      const folder = await copyOfHello(`shape-picture-${NOT_DRAWN.findIndex(([name]) => name === what)}`)
+      await writeFile(path.join(folder, 'shapes/router.svg'), text)
+      const said = await check(folder)
+      const lines = said.out.split('\n')
+      expect(lines.slice(-2)).toEqual([`  Left out: "shapes/router.svg" is not drawn: ${why}`, `Superglass takes this pack${NOT_ALL(1)}`])
+      // No shape of the pack has a picture of its own that is drawn now: the card counts none.
+      expect(lines).toContain('  Brings 2 shapes and 3 pictures.')
+      expect(said).toMatchObject({ code: EXIT.failed, err: '' })
+      const json = await check(folder, '--json')
+      expect(JSON.parse(json.out)).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3, left: [`"shapes/router.svg" is not drawn: ${why}`], faults: [] }] })
+      expect(json.code).toBe(EXIT.failed)
+    })
+
+    it('names a picture of "icons" that is not drawn, and does not count it', async () => {
+      const folder = await copyOfHello('icon-not-drawn')
+      const [, text] = NOT_DRAWN[0]
+      await writeFile(path.join(folder, 'icons/crate.svg'), text)
+      const said = await check(folder)
+      expect(said.out.split('\n').slice(-4)).toEqual([
+        '  Brings 2 shapes, 1 with its own picture, and 2 more pictures.',
+        '  Samples: "Router", "Crate".',
+        `  Left out: "icons/crate.svg" is not drawn: ${why}`,
+        `Superglass takes this pack${NOT_ALL(1)}`,
+      ])
+      expect(said.code).toBe(EXIT.failed)
+    })
+
+    it('says a picture of a folder with no small file by its name alone, and shows it as no sample', async () => {
+      await layPicture('loose-pictures/fine.svg')
+      await writeFile(path.join(root, 'loose-pictures/odd.svg'), NOT_DRAWN[2][1])
+      expect((await check('loose-pictures')).out).toBe(
+        `"loose-pictures": "loose-pictures"\n  No superglass-pack.json here: read as a folder of pictures.\n  Brings 0 shapes and 1 picture.\n  Samples: "fine".\n  Left out: "odd.svg" is not drawn: ${why}\nSuperglass takes this pack${NOT_ALL(1)}`,
+      )
+    })
+
+    it('has no line for a picture in the artwork format, whatever a comment of it holds', async () => {
+      const folder = await copyOfHello('hello-with-comments')
+      await writeFile(path.join(folder, 'shapes/router.svg'), picture(`<!-- <${SCRIPT}>1</${SCRIPT}> -->${DRAWN}`))
+      const said = await check(folder)
+      expect(said.out).toBe(`${HELLO_CARD.replace('"hello"', '"hello-with-comments"')}\nSuperglass takes this pack.`)
+      expect(said.code).toBe(EXIT.ok)
+    })
+
+    it('says twelve of the pictures that are not drawn and how many more there are', async () => {
+      const folder = await copyOfHello('many-not-drawn')
+      for (let at = 0; at < 20; at++) await writeFile(path.join(folder, `icons/odd-${String(at).padStart(2, '0')}.svg`), NOT_DRAWN[1][1])
+      const left = (await check(folder)).out.split('\n').filter((line) => line.startsWith('  Left out:'))
+      expect(left).toHaveLength(13)
+      expect(left[0]).toBe(`  Left out: "icons/odd-00.svg" is not drawn: ${why}`)
+      expect(left[12]).toMatch(/8 more/)
+    })
+
+    it('says a name of a shape that was cut, and ends 1', async () => {
+      const folder = await copyOfHello('long-name')
+      const file = path.join(folder, 'shapes/crate.json')
+      await writeFile(file, JSON.stringify({ ...(JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>), name: 'N'.repeat(5_000) }))
+      const said = await check(folder)
+      expect(said.out.split('\n').slice(-2)).toEqual(['  Left out: "shapes/crate.json": "name" has 5,000 characters and was cut to the first 40.', `Superglass takes this pack${NOT_ALL(1)}`])
+      expect(said.code).toBe(EXIT.failed)
+    })
   })
 })

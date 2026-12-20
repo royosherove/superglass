@@ -167,7 +167,7 @@ test.describe('The packs of the workspace in the Library', () => {
     expect(errors).toEqual([])
   })
 
-  test('a click on the card New pack installed of a pack that brings shapes opens the Library at that pack; a pack of icons alone opens My shapes', async ({ page }) => {
+  test('a click on the card New pack installed of a pack that brings shapes opens the Library at that pack; a pack of pictures alone opens My shapes', async ({ page }) => {
     const served = { packs: [NAMED_AWS] as unknown[] }
     await markedForPacks(page)
     const asked = await packRoutes(page, served)
@@ -204,7 +204,7 @@ test.describe('The packs of the workspace in the Library', () => {
     // Nothing of it is kept by the browser but the shape that was picked.
     expect(await page.evaluate(() => Object.entries(localStorage).filter(([key, value]) => /shapeGrouping|barPacks/.test(key) || /second|Second/.test(`${value}`.replace('x-second.router', ''))))).toEqual([])
 
-    // A pack of icons alone comes: its card opens My shapes, as it did.
+    // A pack of pictures alone comes: its card opens My shapes, as it did.
     served.packs = [NAMED_AWS, SECOND, ICONS_ALONE]
     await comesForward()
     await expect(card).toBeVisible()

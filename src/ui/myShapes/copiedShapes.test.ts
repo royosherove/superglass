@@ -536,7 +536,7 @@ describe('what a copied shape may hold and be', () => {
 })
 
 describe('what a laying keeps for the Library', () => {
-  it('is, by folder, the name of each pack that brought a shape with its shapes as they are laid; a pack of icons alone is not kept, and a pack that went is gone', async () => {
+  it('is, by folder, the name of each pack that brought a shape with its shapes as they are laid; a pack of pictures alone is not kept, and a pack that went is gone', async () => {
     await layCopiedShapes(list(pack({ shapes: ['router'] }), pack({ id: 'icons', name: 'Icons alone', icons: ['a.svg'] })), standIns({ router: ROUTER }).roads)
     expect(laidPacks()).toEqual([{ folder: 'hello', name: 'Hello pack', shapes: [conceptById('x-hello.router')] }])
     await layCopiedShapes(list(), standIns({}).roads)

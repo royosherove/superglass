@@ -3,6 +3,7 @@ import { show } from '../../src/api/fields'
 import { contractSaid, getExtensions, listingOf, putBackExtension, removeExtension, routesPort, setExtension, tryExtension, tryOutExtension } from '../../src/api/extensions'
 import type { ExtensionsPort, Said } from '../../src/api/extensions'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
+import { parseExtension } from '../../src/extend/format'
 import { kinds, noSuchKind } from '../../src/extend/kinds'
 import type { KindRow } from '../../src/extend/kinds'
 import { NAME as PRODUCT_NAME, TECH } from '../../src/name.mjs'
@@ -49,7 +50,13 @@ async function folderPort(where: Extract<Where, { kind: 'folder' }>): Promise<Ex
     list: async () => listingOf(shelf.list(), shelf.takenOut()),
     read: async (id) => shelf.read(id) ?? { ok: false, status: 404, error: shelf.noSuch(id) },
     put: async (extension, options) => shelf.put(extension, 'person', options),
-    tryOut: async (extension, diagram) => tryExtension(extension, diagram === undefined ? undefined : { document: (await where.workspace.get(diagram)).document }),
+    tryOut: async (extension, diagram) => {
+      const tried = await tryExtension(extension, diagram === undefined ? undefined : { document: (await where.workspace.get(diagram)).document })
+      // What passes the door is asked what a put of it is asked, as a server's try is: an id that is taken outside the shelf is refused in the put's own sentence.
+      const sent = tried.ok ? parseExtension(extension) : undefined
+      const refused = sent?.ok ? shelf.refusedElsewhere(sent.extension) : null
+      return refused !== null && !refused.ok ? refused : tried
+    },
     setOn: async (id, on) => shelf.setState(id, { on }, 'person'),
     remove: async (id) => shelf.remove(id, 'person'),
     putBack: async (id) => shelf.putBack(id, 'person'),

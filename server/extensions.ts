@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
@@ -7,17 +7,21 @@ import { listingOf, tryExtension } from '../src/api/extensions'
 import { isRecord, showBare, showLines } from '../src/api/fields'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { takeIconSetsHere } from '../src/extend/icons/here'
-import { isExtensionId, parseExtension, serializeExtension, tooLongToRead } from '../src/extend/format'
+import { iconsKind } from '../src/extend/icons/kind'
+import { isExtensionId, parseExtension, serializeExtension } from '../src/extend/format'
 import type { Extension } from '../src/extend/format'
 import { kinds, workOf } from '../src/extend/kinds'
 import { lookBeforeKnown, setKnown } from '../src/extend/known'
 import type { Known, TakenOut } from '../src/extend/known'
+import { SET_ID_TAKEN } from '../src/extend/packs/leftSays'
 import { faultsSaid, Shelf } from '../src/extend/shelf'
-import type { Asker, Pile, ShelfAnswer, ShelfKeeper, StreamNews } from '../src/extend/shelf'
+import type { Asker, Pile, ShelfAnswer, ShelfKeeper, ShelfOptions, StreamNews } from '../src/extend/shelf'
 import { settle } from '../src/extend/taking'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument } from '../src/model/types'
 import { HISTORY_FOLDER } from './history'
+import { packWithSet } from './packs'
+import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileText } from './shelfFiles'
 
 /**
  * The workspace's shelf of extensions: `<workspace>/extensions/<id>.superglass-ext.json`, one extension a file, and
@@ -41,18 +45,10 @@ import { HISTORY_FOLDER } from './history'
  *   by id.
  * - Every step is done when it returns (the files are read and written in place), so two requests never
  *   interleave a read and a write of one extension.
+ * - Two icon sets never share an id: no state of an icon set is kept under the id that the icon set of a pack
+ *   of this workspace goes by while that set stands (`packSetInTheWay`; ./packs.ts leaves the set of a pack
+ *   where the shelf was first).
  */
-
-export const EXTENSIONS_FOLDER = 'extensions'
-
-/** The names in a folder; none where it is not there. */
-function namesIn(folder: string): string[] {
-  try {
-    return readdirSync(folder)
-  } catch {
-    return []
-  }
-}
 
 /** Removes a file that may not be there, or may not be removable: what is left behind is passed over when the folder is read. */
 function drop(file: string): void {
@@ -94,60 +90,9 @@ function severalFiles(whose: string, names: readonly string[]): string {
   return `${whose} has ${names.length} files in the workspace's folder "${EXTENSIONS_FOLDER}", ${said.slice(0, -1).join(', ')} and ${said.at(-1)}: the app reads none of them until only one is left (move the others out or rename them).`
 }
 
-/** How the file of a state ends, by its pile: both piles of an id lie in `.history/<id>/`. */
-const PILE_SUFFIX: Record<Pile, string> = { behind: '.json', ahead: '.ahead.json' }
-
-/** The pile a file of `.history/<id>/` is of, by its name; null for anything else that lies there. */
-function pileOf(name: string): Pile | null {
-  if (name.endsWith(PILE_SUFFIX.ahead)) return 'ahead'
-  return name.endsWith(PILE_SUFFIX.behind) ? 'behind' : null
-}
-
 /** A short mark of a file's text: another text, another mark. A tab that holds a state reads it anew when its mark differs. */
 function markOf(text: string): string {
   return createHash('sha1').update(text).digest('base64url').slice(0, 16)
-}
-
-/** What files held when they were last read, by their path: a file is read again only when its time or size changed. */
-class FilesRead<T> {
-  private readonly seen = new Map<string, { mtimeMs: number; size: number; held: T }>()
-
-  /** What the file holds now, read with `read` only where it is new or changed; undefined where no file is there. */
-  look(file: string, read: (size: number) => T): T | undefined {
-    let info: { mtimeMs: number; size: number; isFile(): boolean }
-    try {
-      info = statSync(file)
-    } catch {
-      this.seen.delete(file)
-      return undefined
-    }
-    if (!info.isFile()) return undefined
-    const known = this.seen.get(file)
-    if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) return known.held
-    let held: T
-    try {
-      held = read(info.size)
-    } catch {
-      // Gone between the look and the read.
-      return undefined
-    }
-    this.seen.set(file, { mtimeMs: info.mtimeMs, size: info.size, held })
-    return held
-  }
-
-  /** What was just written is what a fresh read of the file would give: memory and disk never disagree. */
-  wrote(file: string, held: T): void {
-    try {
-      const info = statSync(file)
-      this.seen.set(file, { mtimeMs: info.mtimeMs, size: info.size, held })
-    } catch {
-      this.seen.delete(file)
-    }
-  }
-
-  forget(file: string): void {
-    this.seen.delete(file)
-  }
 }
 
 /** Where the workspace's shelf keeps its states: the folder `extensions/`, and `.history/<id>/` inside it. */
@@ -286,7 +231,11 @@ class FolderKeeper implements ShelfKeeper {
 
   private stateIn(id: string, name: string): Extension | undefined {
     const file = path.join(this.pilesOf(id), name)
-    return this.seenStates.look(file, () => entryOf(id, readFileSync(file, 'utf8'))?.extension ?? null) ?? undefined
+    const state = this.seenStates.look(file, (size) => {
+      const read = shelfFileText(file, size)
+      return 'text' in read ? (entryOf(id, read.text)?.extension ?? null) : null
+    })
+    return state ?? undefined
   }
 
   private dropState(id: string, name: string): void {
@@ -313,12 +262,16 @@ class FolderKeeper implements ShelfKeeper {
     if (lying.length > 1) return { entry: { id, extension: null, fault: severalFiles('It', lying) }, mark: '' }
     const file = this.fileOf(id, lying)
     return this.seen.look(file, (size) => {
-      const unread = tooLongToRead(size, 'bytes')
-      if (unread) return { entry: { id, extension: null, fault: unread }, mark: '' }
-      const text = readFileSync(file, 'utf8')
-      return { entry: entryOf(id, text), mark: markOf(text) }
+      const read = shelfFileText(file, size)
+      return 'text' in read ? { entry: entryOf(id, read.text), mark: markOf(read.text) } : { entry: { id, extension: null, fault: read.unread }, mark: '' }
     })
   }
+}
+
+/** What an icon set would share its id with in this workspace: the icon set of a pack that stands, said in one sentence; null for any other extension. */
+function packSetInTheWay(workspaceDir: string, { id, kind }: Extension): string | null {
+  const pack = kind === iconsKind.id ? packWithSet(workspaceDir, id) : null
+  return pack === null ? null : SET_ID_TAKEN(id, pack)
 }
 
 /**
@@ -328,9 +281,10 @@ class FolderKeeper implements ShelfKeeper {
 export class ExtensionShelf extends Shelf {
   private readonly folder: FolderKeeper
 
-  constructor(workspaceDir: string, options: { now?: () => string } = {}) {
-    const folder = new FolderKeeper(path.join(path.resolve(workspaceDir), EXTENSIONS_FOLDER))
-    super(folder, 'workspace', options)
+  constructor(workspaceDir: string, options: Pick<ShelfOptions, 'now'> = {}) {
+    const dir = path.resolve(workspaceDir)
+    const folder = new FolderKeeper(path.join(dir, EXTENSIONS_FOLDER))
+    super(folder, 'workspace', { ...options, elsewhere: (next) => packSetInTheWay(dir, next) })
     this.folder = folder
   }
 
@@ -498,7 +452,10 @@ export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage,
       const body = await routes.readJson(req, routes.maxBody)
       if (query.get('try') === '1') {
         const of = query.get('diagram')
-        return answered(res, await tryExtension(body, of === null ? undefined : await routes.diagram(of)))
+        const tried = await tryExtension(body, of === null ? undefined : await routes.diagram(of))
+        // What passes the door is asked what a put of it is asked: an id that is taken outside the shelf is refused in the put's own sentence.
+        const sent = tried.ok ? parseExtension(body) : undefined
+        return answered(res, (sent?.ok ? shelf.refusedElsewhere(sent.extension) : null) ?? tried)
       }
       // An extension is kept under its own id: one that says another id than the address is not taken, so that
       // nothing is written where the caller did not look. One with no usable id is the door's to refuse, whole.

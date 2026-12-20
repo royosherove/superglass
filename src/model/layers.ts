@@ -1,3 +1,4 @@
+import { keepLayers } from './layerList'
 import { layerHeights, storeyOf } from './layerRoom'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem } from './types'
 
@@ -99,6 +100,6 @@ export function applyLayerMerge(diagram: { layers: Layer[]; nodes: Record<ID, No
   for (const node of Object.values(diagram.nodes)) {
     if (gone.has(node.layerId)) node.layerId = merge.keep
   }
-  diagram.layers = diagram.layers.filter((l) => !gone.has(l.id))
+  keepLayers(diagram, (l) => !gone.has(l.id))
   if (gone.has(diagram.groundLayerId)) diagram.groundLayerId = merge.keep
 }

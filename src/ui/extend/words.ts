@@ -8,11 +8,14 @@ import type { Notice } from './open'
 
 export const PAGE_ONLY = 'Kept until this page closes: there is no workspace here.'
 
-/** "Ask the agent for more: "add a view that ..."." from the kinds that are registered: the app offers no other. */
+/** "Ask the agent for more: "make me a view that ..."." from the kinds that are registered: the app offers no other. */
 export function headOf(kinds: readonly KindRow[]): string {
   const asks = kinds.map((kind) => `"${kind.ask}"`).join(', ')
   return asks === '' ? 'What this app is made of, and what you added.' : `What this app is made of, and what you added. Ask the agent for more: ${asks}.`
 }
+
+/** The line that leads to the dialog which says how each of these is made, here and in Settings, Packs: it ends in the button that opens it. */
+export const MAKE_YOUR_OWN = 'Make your own:'
 
 /** "the agent, 07:10" and "from a file, just now": who made a row of the list, and when. */
 export function madeBy(row: Pick<Listed, 'by' | 'changed'>, now?: Date): string {

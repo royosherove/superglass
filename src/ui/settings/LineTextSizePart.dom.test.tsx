@@ -16,7 +16,7 @@ import { resetAll } from './parts'
 import { standInBrowser } from './pictureTestkit'
 import { SAMPLE_WORD } from './sampleSketch'
 import { SettingsDialog } from './SettingsDialog'
-import { DEFAULTS_ARE_BACK, DRAWINGS_OWN_LOOK, RESET } from './words'
+import { BACK_EXCEPT_DRAWING, DRAWINGS_OWN_LOOK, RESET } from './words'
 import { DEFAULT_WALLS } from './zoneWallChoice'
 import { chooseZoneWalls, zoneWalls } from './zoneWallChoices'
 
@@ -128,7 +128,7 @@ describe('the part "Text size on lines" of Settings', () => {
   /** The words at the left of the foot. */
   const said = () => document.querySelector('.settings__defaults')?.textContent
 
-  it('"Reset to defaults" is greyed while every choice of "Look" is at its default, whatever size the drawing says: the field says 20 and the button has nothing to bring back', () => {
+  it('"Reset this tab to defaults" is greyed while every choice of "Look" is at its default, whatever size the drawing says: the field says 20 and the button has nothing to bring back', () => {
     expect(greyed()).toBe(true)
     enter(field(), '20')
     expect([greyed(), Number(field().value)]).toEqual([true, 20])
@@ -151,10 +151,10 @@ describe('the part "Text size on lines" of Settings', () => {
     expect([serializeDocument(doc()), undoSteps(), doc().edges.own.style.fontSize]).toEqual([before, steps, 26])
   })
 
-  it('says "The defaults are back." after the button, as for every other part, while the field goes on saying the size of the drawing', () => {
+  it('says "Back, except this drawing." after the button while the field goes on saying a size of the drawing that is not the usual one', () => {
     enter(field(), '20')
     act(() => chooseZoneWalls('size', 'small'))
     press(reset())
-    expect([said(), Number(field().value)]).toEqual([DEFAULTS_ARE_BACK, 20])
+    expect([said(), Number(field().value)]).toEqual([BACK_EXCEPT_DRAWING, 20])
   })
 })

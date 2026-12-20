@@ -7,10 +7,10 @@
  */
 
 import { NAME } from '../name.mjs'
-import { commandLine, cut } from './connect'
+import { addressWord, commandLine, cut } from './connect'
 import type { ConnectFacts, OpenDiagram } from './connect'
 import { idToCopy, isPlainId } from './fields'
-import { quoted } from './shellWord'
+import { onWindows, quoted } from './lineWord'
 
 const NAME_LENGTH = 80
 
@@ -27,11 +27,11 @@ function quotedName(name: string): string {
 /** The diagram a prompt is about: the one the tab has open, or null where it has none of the workspace. */
 export type PromptDiagram = Pick<OpenDiagram, 'id' | 'name'> | null
 
-/** What a command and an address show where the id of a diagram belongs and none can stand. */
-const ID_PLACE = '<id>'
-
-/** Whether the installation stands on Windows: the last separator of the path of its command says so. */
-const onWindows = (script: string): boolean => script.lastIndexOf('\\') > script.lastIndexOf('/')
+/**
+ * What a command and an address show where the id of a diagram belongs and none can stand: a word that every
+ * shell hands on bare, so that a command which is copied with it does nothing but ask for a diagram of no such id.
+ */
+const ID_PLACE = 'THE-ID-OF-THE-DIAGRAM'
 
 /**
  * A diagram's id as one word of a command, for the shell of the system that the installation stands on
@@ -53,7 +53,7 @@ const idWordOf = (facts: ConnectFacts, diagram: PromptDiagram): string => (diagr
  * first command makes one, and a command that finds no app makes it in a folder of its own and reports no
  * fault: there the address stays. Only the value `true` counts: an answer may carry anything under that key.
  */
-const reaching = (facts: ConnectFacts, diagram: PromptDiagram): string => (facts.byItself === true && diagram !== null ? '' : ` --server ${facts.address}`)
+const reaching = (facts: ConnectFacts, diagram: PromptDiagram): string => (facts.byItself === true && diagram !== null ? '' : ` --server ${addressWord(facts)}`)
 
 /** A diagram's id as a part of an address. Half of a mark that stands alone is part of no address: the place of the id stands for it. */
 const idInAddress = (id: string): string => (/[\ud800-\udfff]/u.test(id) ? ID_PLACE : encodeURIComponent(id))
@@ -100,7 +100,7 @@ export function connectPrompt(facts: ConnectFacts, diagram: PromptDiagram): stri
   // before its first shape. A blank follows the id there as in every command: a shell ends the word at it.
   const asExample =
     reach === ''
-      ? `${named ? 'always with the --as of' : 'as in'} this example; add --server ${address} to every command if view fails or one finds no server`
+      ? `${named ? 'always with the --as of' : 'as in'} this example; add --server ${addressWord(facts)} to every command if view fails or one finds no server`
       : `always with the --server${named ? ' and --as' : ''} of this example`
   const view = reach === '' ? `first view ${id} to see what the person sees` : `view ${id} says what the person sees`
   const command = commandLine(facts.command.script)

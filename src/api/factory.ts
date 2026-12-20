@@ -26,7 +26,7 @@ import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
 import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines, withBlock } from './factoryText'
 import { readDown, readOf, recordOf } from './readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from './readDown'
-import { cutShort, notChecked, notCompared, notTried, whyApart, whyCut, whyUnchecked } from './runCut'
+import { cutShort, notChecked, notCompared, notTried, outgrewItsSize, whyApart, whyCut, whyUnchecked } from './runCut'
 import { quoted, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import type { LucksReport } from './lucks'
 import { moviesNamed, moviesTold } from './movieTold'
@@ -905,12 +905,16 @@ export function runScenario(document: ArchDocument, asked?: RunRequest, now?: st
  * A run that an answer needs, as the door asks for it to be worked out. With `down` the answer keeps of the run
  * only what is read down of its record (./readDown): the door reads it down and hands that in, so that nothing
  * holds the record once it is read. An answer wants one run whole, its own, and every run beside it read down.
+ * With `down.outgrown` the run is wanted whole unless it ended too big at a bound of its size: the asker then has
+ * it worked out again in less detail, and the door hands in what `outgrown` reads of this record in its place.
  */
-export type RunWanted = Pick<RunAsked, 'graph' | 'scenario' | 'options'> & { down?: AskedOfRecord }
+export type RunWanted = Pick<RunAsked, 'graph' | 'scenario' | 'options'> & { down?: AskedOfRecord | { outgrown: (record: FactoryRun) => ReadDown } }
 
 /** What a door hands in for a run that it worked out: the record, or the record read down where that was wanted. */
 export function asWanted(wanted: RunWanted, record: FactoryRun): RunWorked {
-  return wanted.down ? readDown(record, wanted.graph, wanted.down) : record
+  if (wanted.down === undefined) return record
+  if ('outgrown' in wanted.down) return outgrewItsSize(record) ? wanted.down.outgrown(record) : record
+  return readDown(record, wanted.graph, wanted.down)
 }
 
 /** One run worked out whole and handed in as it was wanted; its record is in no hand but this one's. */

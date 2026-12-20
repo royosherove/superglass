@@ -1,7 +1,7 @@
 /**
  * A REPOSITORY AS GITHUB PACKS ONE INTO A ZIP, READ FOR THE FOLDERS THAT WERE NAMED: the commit it was made of
  * and, for each folder, what the judge of a pack (`judgeEntries`) is handed of a folder of this computer: its own
- * names and the names of its folders `icons` and `shapes`, in the order of the names.
+ * names and the names of its folders `icons`, `shapes` and `iconSet`, in the order of the names.
  *
  * The zip is a stranger's, so:
  * - EVERY BOUND IS ASKED BEFORE THE WORK IT BOUNDS: the bytes of the zip before one of them is read, its entries
@@ -18,7 +18,7 @@ import { formatCount } from '../../factory/words'
 import { directoryOf, namedInHead, unpack, ZIP_LIMITS } from '../../solid/model/zip'
 import type { ZipListed, ZipRefusal } from '../../solid/model/zip'
 import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
-import { BYTES_MOST, ICONS, readPackPath, SHAPES } from './packPath'
+import { BYTES_MOST, ICON_SET, ICONS, readPackPath, SHAPES } from './packPath'
 import type { EntryKind, PackEntry } from './tree'
 
 const MB = 1024 * 1024
@@ -88,7 +88,7 @@ const WHY_UNLISTED: Record<ZipRefusal, ArchiveRefusal> = {
 }
 
 /** The folders of a pack that are entered. */
-const ENTERED = [ICONS, SHAPES]
+const ENTERED = [ICONS, SHAPES, ICON_SET]
 
 /** The name of a commit: 40 digits, or 64 where the repository counts by SHA-256. */
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i
@@ -188,7 +188,7 @@ interface Found {
   inside: Map<string, Names>
 }
 
-/** Finds a folder by its parts: the names under it, one deep and, inside `icons` and `shapes`, two deep. Nothing deeper is kept. */
+/** Finds a folder by its parts: the names under it, one deep and, inside the folders that are entered, two deep. Nothing deeper is kept. */
 function foundIn(named: readonly Named[], folder: string): Found {
   const asked = folder === '' ? [] : folder.split('/')
   const found: Found = { held: false, top: new Map(), inside: new Map() }
@@ -293,7 +293,7 @@ async function entryOf(reading: Reading, name: string, inside: string, entry: Zi
   return typeof unpacked === 'string' ? unpacked : { path, kind, name, ...unpacked }
 }
 
-/** A named folder as the reader of a folder of this computer hands one: its top by name, then `icons`, then `shapes`. */
+/** A named folder as the reader of a folder of this computer hands one: its top by name, then `icons`, `shapes` and `iconSet`. */
 async function folderOf(reading: Reading, named: readonly Named[], folder: string): Promise<ArchiveFolder | ArchiveRefusal> {
   const found = foundIn(named, folder)
   const held: ArchiveFolder = { folder, held: found.held, entries: [], folders: [] }

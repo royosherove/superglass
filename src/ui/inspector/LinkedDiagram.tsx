@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fileOfDiagram, linkAsKept, linkLine, placeOfLink } from '../../model/linkedDiagram'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
-import type { ID, NodeItem } from '../../model/types'
+import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { linkedAs } from '../docTabs/taken'
 import { Button, Field, Select, TextField } from '../kit'
 import { useMetCopies } from '../linked/opened'
+import { setLink } from '../linked/setLink'
 import { copyLine } from '../linked/words'
 import type { SelectOption } from '../kit'
 import { readWorkspaceNames, useWorkspaceNames } from '../linkedDiagram/workspaceNames'
@@ -52,16 +53,6 @@ interface Draft {
 
 /** The field as it shows a link nobody has typed over. */
 const untouched = (link: string | undefined): Draft => ({ over: link, text: link ?? '', refused: null })
-
-/** The shape links to `file` from here on (a path, or an address as it is kept), or to nothing: one undo step. */
-function setLink(nodeId: ID, file: string | undefined): void {
-  useDoc.getState().apply((draft) => {
-    const node = draft.nodes[nodeId]
-    if (!node) return
-    if (file === undefined) delete node.linkedDiagram
-    else node.linkedDiagram = file
-  })
-}
 
 export function LinkedDiagram({ node }: { node: NodeItem }) {
   const names = useWorkspaceNames((s) => s.names)

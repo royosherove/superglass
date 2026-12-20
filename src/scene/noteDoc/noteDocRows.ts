@@ -28,32 +28,44 @@ export interface NoteDocRow {
   scale: number
   /** Set in the bold cut, whatever the note's own. */
   bold: boolean
+  /** The words by their runs, where one of them is strong, slanted or code: together they say `text`. */
+  runs?: readonly ExplanationRun[]
 }
 
-/** The words of a line. A link is never pressed on the stage: it is its words, and after them where it leads (`linkWords`). */
-function words(runs: readonly ExplanationRun[]): string {
-  return neighbours(runs, 'link')
-    .map((linked) => {
-      const said = wordsOfRuns(linked)
-      const link = linked[0].link === undefined ? null : linkOf(linked[0].link)
-      if (!link) return said
-      const shown = linkWords(said, link)
-      return shown.host === null ? shown.words : `${shown.words} (${shown.host})`
-    })
-    .join('')
+/** The words of a line by their runs. A link is never pressed on the stage: it is its words, and after them where it leads (`linkWords`). */
+function said(runs: readonly ExplanationRun[]): ExplanationRun[] {
+  return neighbours(runs, 'link').flatMap((linked) => {
+    const link = linked[0].link === undefined ? null : linkOf(linked[0].link)
+    if (!link) return linked
+    const shown = linkWords(wordsOfRuns(linked), link)
+    return shown.host === null ? [{ text: shown.words }] : [...linked, { text: ` (${shown.host})` }]
+  })
+}
+
+/** The items of a list one a line, each after its number or its dot. */
+function listed(items: readonly (readonly ExplanationRun[])[], ordered: boolean): ExplanationRun[] {
+  return items.flatMap((item, index) => [{ text: `${index === 0 ? '' : '\n'}${ordered ? `${index + 1}.` : DOT} ` }, ...said(item)])
+}
+
+const isMarked = (run: ExplanationRun): boolean => run.strong === true || run.em === true || run.code === true
+
+/** A row of these runs: its words, and the runs themselves where one of them is marked. */
+function rowOfRuns(runs: readonly ExplanationRun[], scale: number, bold: boolean): NoteDocRow {
+  const row = { text: wordsOfRuns(runs), scale, bold }
+  return runs.some(isMarked) ? { ...row, runs } : row
 }
 
 function rowOf(block: ExplanationBlock): NoteDocRow {
   switch (block.block) {
     case 'heading':
-      return { text: words(block.runs), scale: headingScale(block.level), bold: true }
+      return rowOfRuns(said(block.runs), headingScale(block.level), true)
     case 'list':
-      return { text: block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : DOT} ${words(item)}`).join('\n'), scale: 1, bold: false }
+      return rowOfRuns(listed(block.items, block.ordered), 1, false)
     case 'picture':
       // A picture is words here: nothing of a note is fetched or drawn from an address.
       return { text: wordsOf([block]), scale: 1, bold: false }
     case 'text':
-      return { text: words(block.runs), scale: 1, bold: false }
+      return rowOfRuns(said(block.runs), 1, false)
   }
 }
 
@@ -61,7 +73,9 @@ function rowOf(block: ExplanationBlock): NoteDocRow {
 export function noteDocRows(blocks: readonly ExplanationBlock[], font?: ShapeFont): NoteDocRow[] {
   return blocks.map(rowOf).flatMap((row) => {
     const text = displayText(row.text, font)
-    return text === '' ? [] : [{ ...row, text }]
+    if (text === '') return []
+    // Words that are drawn otherwise than they were read no longer stand run by run: such a row is one text.
+    return [text === row.text ? row : { text, scale: row.scale, bold: row.bold }]
   })
 }
 

@@ -420,7 +420,7 @@ const BASIC: FirstRows[] = [
   { typed: 'agent', state: 'BASIC', first: ['agent.chat', 'agent.newChat', 'agent.stop', c('agent-loop'), c('agent-step')], greyed: ['agent.stop'], rule: AS_IT_WAS },
   // The list as any door but “/” opens it is for anything: “data” may mean the flow. After “/” the shape leads (./shapeBegun.test.ts).
   { typed: 'data', state: 'BASIC', first: ['flow.toggle', 'flow.faster', 'flow.slower', 'flow.stop', c('database')], rule: AS_IT_WAS },
-  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'file.copyImage'], rule: AS_IT_WAS },
+  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'layer.sheetShape.circle', 'file.copyImage'], rule: AS_IT_WAS },
   { typed: 'pr', state: 'BASIC', first: ['factory.present', c('production'), c('product-person'), c('production-issue'), c('preview-environment')], rule: AS_IT_WAS },
   { typed: 'tool', state: 'BASIC', first: [c('tool-call'), c('tool-gateway'), c('mcp-server'), 'tool.hand', 'tool.select'], rule: AS_IT_WAS },
   { typed: 'chat', state: 'BASIC', first: [c('chat-message'), 'agent.chat', c('web-chat'), 'agent.history', 'agent.newChat'], rule: 'as it was, and the chat history where its title says the word' },
@@ -2367,20 +2367,41 @@ const KIRO_AND_STRANDS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state)
 /*
  * A PERSON'S PACKS OF ICONS are listed where their own shapes are, by the command “My shapes…”, whose title says neither “pack” nor “icons”: “icons” and
  * “my icons” lead with it, typed whole, in the five views and in Basic (wordings of ./alsoSaid.ts that count in Basic too); “icons” led with the services of AWS.
- * WHAT IS INSTALLED, AND WHERE, is a tab of Settings: “pack”, “packs” and “icon pack” lead with the command that opens it, “Icon packs…”, and “My shapes…”
+ * WHAT IS INSTALLED, AND WHERE, is a tab of Settings: “pack”, “packs” and “icon pack” lead with the command that opens it, “Packs…”, and “My shapes…”
  * stands right under it, as the two stand in the registry (“pack” led with the shape “Package”, “icon pack” with a shape theme). On the way to a word (“pac”,
  * “ico”) the first row is what it was: the command is in the list, behind what was found, until “pack” or “packs” is typed whole (./stepsAside.ts).
+ * THE TITLE IT HAD, “icon packs”, is found as every earlier title is (../oldTitles.ts) and leads with it as it did, after “/” too.
  */
 const THE_PACKS_ARE_WITH_MY_SHAPES = 'also asked: a person’s packs of icons are listed with their own shapes'
-const THE_TAB_OF_THE_PACKS_LEADS = 'also asked: the tab of the icon packs leads, and a person’s own shapes stand right under it'
-const BEHIND_UNTIL_A_PACK_IS_TYPED = 'the command of the tab “Icon packs” stands behind until “pack” or “packs” is typed whole: what led leads'
+const THE_TAB_OF_THE_PACKS_LEADS = 'also asked: the tab of the packs leads, and a person’s own shapes stand right under it'
+const BEHIND_UNTIL_A_PACK_IS_TYPED = 'the command of the tab “Packs” stands behind until “pack” or “packs” is typed whole: what led leads'
+const THE_TITLE_IT_HAD_LEADS = 'the title that the tab of the packs had leads with it, and a person’s own shapes stand right under it'
 const WHERE_PACKS_ARE_ASKED_FOR = ['B0', 'SIM', 'STORY', 'OBSERVE', 'BOTTLENECK', 'BASIC'] as const
 const THE_TAB_OF_THE_PACKS = 'settings.iconPacks'
 const A_PERSONS_PACKS: FirstRows[] = [
   ...['pack', 'packs', 'icon pack'].flatMap((typed) => inStates(WHERE_PACKS_ARE_ASKED_FOR, typed, [THE_TAB_OF_THE_PACKS, 'insert.myShapes'], THE_TAB_OF_THE_PACKS_LEADS)),
+  ...inStates(WHERE_PACKS_ARE_ASKED_FOR, 'icon packs', [THE_TAB_OF_THE_PACKS, 'insert.myShapes'], THE_TITLE_IT_HAD_LEADS),
   ...['icons', 'my icons'].flatMap((typed) => inStates(WHERE_PACKS_ARE_ASKED_FOR, typed, ['insert.myShapes'], THE_PACKS_ARE_WITH_MY_SHAPES)),
   ...inStates(WHERE_PACKS_ARE_ASKED_FOR, 'pac', [c('package')], BEHIND_UNTIL_A_PACK_IS_TYPED, { listed: [THE_TAB_OF_THE_PACKS] }),
   ...inStates(WHERE_PACKS_ARE_ASKED_FOR, 'ico', ['theme.tiles'], BEHIND_UNTIL_A_PACK_IS_TYPED, { listed: [THE_TAB_OF_THE_PACKS] }),
+]
+
+/*
+ * WHAT A PERSON CAN ADD OF THEIR OWN is said by a command of Help whose title begins with “Extend”: the word typed whole leads with it, in the five views and
+ * in Basic, and what was found before it came stands under it as it stood (“Add to selection”, then the two commands of File for extensions). On the way to
+ * the word (“ext”, “exte”) and for what a person might call it by (“plugin”, “plug-in”, “add-on”) the first rows are what they were: the command is in the
+ * list, behind what was found, until “extend” is typed whole (./stepsAside.ts).
+ */
+const EXTEND_TYPED_WHOLE_LEADS = '“extend” typed whole leads with the command of Help that says what a person can add; what was found before stands under it'
+const BEHIND_UNTIL_EXTEND_IS_TYPED = 'the command of Help that says what a person can add stands behind until “extend” is typed whole: what led leads'
+const WHERE_EXTENDING_IS_ASKED_FOR = ['B0', 'SIM', 'STORY', 'OBSERVE', 'BOTTLENECK', 'BASIC'] as const
+const THE_GUIDE_TO_EXTENDING = 'help.extend'
+const HOW_THE_APP_IS_EXTENDED: FirstRows[] = [
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'extend', [THE_GUIDE_TO_EXTENDING, 'select.add', 'extend.manage', 'extend.addFile'], EXTEND_TYPED_WHOLE_LEADS, { whole: true }),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'ext', ['extend.manage', c('external')], BEHIND_UNTIL_EXTEND_IS_TYPED),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'exte', ['extend.manage', c('external')], BEHIND_UNTIL_EXTEND_IS_TYPED, { listed: [THE_GUIDE_TO_EXTENDING] }),
+  ...inStates(WHERE_EXTENDING_IS_ASKED_FOR, 'plugin', [c('plugin'), THE_GUIDE_TO_EXTENDING], BEHIND_UNTIL_EXTEND_IS_TYPED, { whole: true }),
+  ...['plug-in', 'add-on'].flatMap((typed) => inStates(WHERE_EXTENDING_IS_ASKED_FOR, typed, ['extend.manage', 'extend.addFile', THE_GUIDE_TO_EXTENDING], BEHIND_UNTIL_EXTEND_IS_TYPED, { whole: true })),
 ]
 
 /*
@@ -2865,6 +2886,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...FILES_FOR_A_MESSAGE,
   ...GOING_OUTSIDE_A_DIAGRAM,
   ...HOLD,
+  ...HOW_THE_APP_IS_EXTENDED,
   ...INTO_THE_DIAGRAM_INSIDE,
   ...KIRO_AND_STRANDS,
   ...MAKER_PACKS,

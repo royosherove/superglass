@@ -2,7 +2,7 @@ import { wordsOfRuns } from '../../../model/explanation'
 import { blocksOfMarks, joined, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE, readExplanation } from '../../../model/explanationRead'
 import type { ReadAs } from '../../../model/explanationRead'
-import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
+import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../model/types'
 
 /**
  * The steps of typing a sticky note as it looks. Pure: each takes the blocks of a note and a caret or a range,
@@ -84,47 +84,63 @@ function asWords(text: string): string {
   return block?.block === 'text' ? wordsOfRuns(block.runs) : ''
 }
 
+/** Whether a typed text holds no words as a note keeps them: nothing at all, or only what is not seen. */
+export const saysNoWords = (text: string): boolean => asWords(text).trim() === ''
+
 /* ------------------------------------------------------------------ lines */
 
 type Picture = Extract<ExplanationBlock, { block: 'picture' }>
 
 /** One line of a note as a step sees it: a paragraph, a heading, one item of a list; or a picture, which has no words. */
-interface Line {
+export interface Line {
   kind: LineKind
   runs: ExplanationRun[]
+  /** The size of a heading under the first, as the note says it: it stays with the line while the line is a heading. */
+  level?: HeadingDepth
   picture?: Picture
 }
 
-function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
+export function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
   return blocks.flatMap((block): Line[] => {
     if (block.block === 'picture') return [{ kind: 'text', runs: [], picture: block }]
     if (block.block === 'list') return block.items.map((runs) => ({ kind: block.ordered ? 'number' : 'bullet', runs }))
-    return [{ kind: block.block, runs: block.runs }]
+    return [block.block === 'heading' && block.level !== undefined ? { kind: 'heading', runs: block.runs, level: block.level } : { kind: block.block, runs: block.runs }]
   })
 }
 
 /** Lines as blocks: items of one kind that follow each other are one list, as the reader reads them. */
-function blocksOf(lines: readonly Line[]): ExplanationBlock[] {
+export function blocksOf(lines: readonly Line[]): ExplanationBlock[] {
   const blocks: ExplanationBlock[] = []
-  for (const { kind, runs, picture } of lines) {
+  for (const { kind, runs, level, picture } of lines) {
     const last = blocks[blocks.length - 1]
     if (picture) blocks.push(picture)
-    else if (kind === 'text' || kind === 'heading') blocks.push({ block: kind, runs })
+    else if (kind === 'heading') blocks.push(level === undefined ? { block: kind, runs } : { block: kind, runs, level })
+    else if (kind === 'text') blocks.push({ block: kind, runs })
     else if (last?.block === 'list' && last.ordered === (kind === 'number')) last.items.push(runs)
     else blocks.push({ block: 'list', ordered: kind === 'number', items: [runs] })
   }
   return blocks
 }
 
-/** The block and the item of every line, in the order of `linesOf`. */
-function homesOf(blocks: readonly ExplanationBlock[]): Array<Pick<Place, 'block' | 'item'>> {
+/** The block and the item of every line, in the order of `linesOf`: a picture is a line with no words. */
+export function homesOf(blocks: readonly ExplanationBlock[]): Array<Pick<Place, 'block' | 'item'>> {
   return blocks.flatMap((block, at) => (block.block === 'list' ? block.items.map((_, item) => ({ block: at, item })) : [{ block: at, item: 0 }]))
 }
 
 const lengthOf = (line: Line): number => wordsOfRuns(line.runs).length
 
+/** The words of every line as the look draws them, in the order of `homesOf`; null for a picture. */
+export const wordsByLine = (blocks: readonly ExplanationBlock[]): Array<string | null> => linesOf(blocks).map((line) => (line.picture ? null : wordsOfRuns(line.runs)))
+
+/**
+ * True where these blocks, written as Markdown and read again as a note, are these very blocks: a step on them
+ * then changes how the Markdown is spelled and nothing that a person sees.
+ */
+export const keepsWhatIsRead = (blocks: readonly ExplanationBlock[]): boolean =>
+  JSON.stringify(blocksOfMarks(marksOfBlocks(blocks), picturesOfBlocks(blocks), AS_NOTE).blocks) === JSON.stringify(blocks)
+
 /** True for a line that Markdown would not keep: no word in it, and no code that holds a space. */
-const isEmpty = (line: Line): boolean => !line.picture && line.runs.every((run) => !run.code && run.text.trim() === '')
+export const isEmpty = (line: Line): boolean => !line.picture && line.runs.every((run) => !run.code && run.text.trim() === '')
 
 const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 const isSecondHalf = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
@@ -263,11 +279,100 @@ function withoutEmptyLines(laid: Laid): Laid {
   return { ...laid, lines, line, offset, opens }
 }
 
+/* ------------------------------------------------- a few lines of a longer note */
+
+/** The lines of a note on one side of the lines that a step is handed, as far as that step needs to know them. */
+export interface Side {
+  /** How many characters these lines are as Markdown, written by themselves. */
+  text: number
+  /** How many blocks they are. */
+  blocks: number
+  /** The kind of the line that touches the step's lines; undefined where the side has no line. */
+  kind: LineKind | undefined
+  /** How many items the list of that line has; 0 where it is no item. */
+  items: number
+}
+
+/**
+ * The rest of a note around the lines that a step is handed, where it is handed the few lines near the caret of
+ * a longer note (./noteDocStepsNear.ts). No picture stands on a side or among the lines. The bounds of a note
+ * are then held for the whole note, as if the step had been handed all of it.
+ */
+export interface Around {
+  before: Side
+  after: Side
+}
+
+const isItem = (kind: LineKind | undefined): boolean => kind === 'bullet' || kind === 'number'
+
+/** How many lines of the kind of the first stand at the start of these lines. */
+function sameFromStart(lines: readonly Line[]): number {
+  let same = 0
+  while (same < lines.length && lines[same].kind === lines[0].kind) same += 1
+  return same
+}
+
+/** How many characters more the numbers of `count` items take where `ahead` items stand before them in their list. */
+function numbersAfter(ahead: number, count: number): number {
+  let more = 0
+  for (let n = 1; ahead > 0 && n <= count; n += 1) more += String(ahead + n).length - String(n).length
+  return more
+}
+
+/** The characters between a side and the lines beside it: a line break between two items of one list, a blank line too elsewhere. */
+const gapAt = (side: Side, joins: boolean): number => (side.kind === undefined ? 0 : joins ? 1 : 2)
+
+/** The lines of one side of a walk, by themselves: `touches` is the end of them that the lines near the caret stand at. */
+export function sideOf(lines: readonly Line[], touches: 'last' | 'first'): Side {
+  const blocks = blocksOf(lines)
+  const fromThere = touches === 'last' ? [...lines].reverse() : lines
+  const kind = fromThere[0]?.kind
+  return { text: marksOfBlocks(blocks).length, blocks: blocks.length, kind, items: isItem(kind) ? sameFromStart(fromThere) : 0 }
+}
+
+/** A side with one line more after its last. */
+export function sideWith(side: Side, line: Line): Side {
+  const joins = isItem(line.kind) && side.kind === line.kind
+  const text = side.text + gapAt(side, joins) + marksOfBlocks(blocksOf([line])).length + (joins && line.kind === 'number' ? numbersAfter(side.items, 1) : 0)
+  return { text, blocks: side.blocks + (joins ? 0 : 1), kind: line.kind, items: joins ? side.items + 1 : isItem(line.kind) ? 1 : 0 }
+}
+
+/** What a whole note comes to: its characters as Markdown, its blocks, and the items of the longest list that the step's lines are of. */
+interface Whole {
+  text: number
+  blocks: number
+  items: number
+}
+
+/** The whole note of lines that are `text` characters as Markdown and `blocks` blocks by themselves, with what stands around them. */
+function wholeOf(around: Around | undefined, lines: readonly Line[], text: number, blocks: number): Whole {
+  if (!around) return { text, blocks, items: 0 }
+  const { before, after } = around
+  if (lines.length === 0) {
+    const joins = isItem(before.kind) && before.kind === after.kind
+    const numbers = joins && after.kind === 'number' ? numbersAfter(before.items, after.items) : 0
+    return { text: before.text + (after.kind === undefined ? 0 : gapAt(before, joins)) + after.text + numbers, blocks: before.blocks + after.blocks - (joins ? 1 : 0), items: joins ? before.items + after.items : 0 }
+  }
+  const [first, last] = [lines[0].kind, lines[lines.length - 1].kind]
+  const [lead, trail] = [sameFromStart(lines), sameFromStart([...lines].reverse())]
+  const joinsBefore = isItem(first) && before.kind === first
+  const joinsAfter = isItem(last) && after.kind === last
+  // The items that stand before those of the list after: the last of these lines, and those before them where these lines are one list.
+  const ahead = trail + (joinsBefore && lead === lines.length ? before.items : 0)
+  const numbers = (joinsBefore && first === 'number' ? numbersAfter(before.items, lead) : 0) + (joinsAfter && last === 'number' ? numbersAfter(ahead, after.items) : 0)
+  return {
+    text: before.text + gapAt(before, joinsBefore) + text + gapAt(after, joinsAfter) + after.text + numbers,
+    blocks: before.blocks + blocks + after.blocks - (joinsBefore ? 1 : 0) - (joinsAfter ? 1 : 0),
+    items: Math.max(joinsBefore ? before.items + lead : 0, joinsAfter ? ahead + after.items : 0),
+  }
+}
+
 /** What passes a bound of a note in what was read with room for one more, as a sentence; undefined where nothing does. */
-function pastABound(blocks: readonly ExplanationBlock[]): string | undefined {
-  if (blocks.length > bounds.blocks) return BLOCKS_FULL
-  if (blocks.some((block) => block.block === 'list' && block.items.length > bounds.items)) return ITEMS_FULL
-  return linesOf(blocks).some((line) => line.runs.length > bounds.runs) ? RUNS_FULL : undefined
+function pastABound(blocks: readonly ExplanationBlock[], lines: readonly Line[], around: Around | undefined): string | undefined {
+  const whole = wholeOf(around, lines, 0, blocks.length)
+  if (whole.blocks > bounds.blocks) return BLOCKS_FULL
+  if (whole.items > bounds.items || blocks.some((block) => block.block === 'list' && block.items.length > bounds.items)) return ITEMS_FULL
+  return lines.some((line) => line.runs.length > bounds.runs) ? RUNS_FULL : undefined
 }
 
 /** Markdown read as the blocks of a note, with the pictures of `blocks` in hand and room for one more of each. */
@@ -275,22 +380,22 @@ const readAs = (markdown: string, blocks: readonly ExplanationBlock[]): Explanat
 
 /**
  * The end of every step: the lines written as Markdown and read back, within the bounds of a note, and the caret
- * carried to where it stands in what was read.
+ * carried to where it stands in what was read. With `around`, the lines are a few of a longer note.
  */
-function settled(change: Laid): Stepped {
+function settled(change: Laid, around?: Around): Stepped {
   const laid = withoutEmptyLines(change)
   const written = blocksOf(laid.lines.map((line) => ({ ...line, runs: joined(line.runs) })))
   const markdown = marksOfBlocks(written)
-  if (markdown.length > bounds.text) return refused(NO_ROOM)
+  if (wholeOf(around, laid.lines, markdown.length, written.length).text > bounds.text) return refused(NO_ROOM)
   const blocks = readAs(markdown, written)
-  const over = pastABound(blocks)
+  const lines = linesOf(blocks)
+  const over = pastABound(blocks, lines, around)
   if (over !== undefined) return refused(over)
   // What was read is what a note keeps: its own Markdown fits a label and is read as the same blocks, or the
   // step is not done. The reader reads stars inside strong words that the writer has no way to write again.
   const kept = marksOfBlocks(blocks)
-  if (kept.length > bounds.text) return refused(NO_ROOM)
+  if (wholeOf(around, lines, kept.length, blocks.length).text > bounds.text) return refused(NO_ROOM)
   if (kept !== markdown && JSON.stringify(readAs(kept, blocks)) !== JSON.stringify(blocks)) return refused(NOT_SAID)
-  const lines = linesOf(blocks)
   const before = wordsOfLines(laid.lines)
   const end = laid.line < 0 ? 0 : startOf(laid.lines, laid.line) + (laid.opens === undefined ? laid.offset : lengthOf(laid.lines[laid.line]))
   const moved = carried(before, wordsOfLines(lines), end)
@@ -313,7 +418,7 @@ function settled(change: Laid): Stepped {
 function cutOut(lines: Line[], from: Stood, to: Stood): Laid | null {
   if (lines.slice(from.line, to.line + 1).some((line) => line.picture)) return null
   const runs = [...part(lines[from.line].runs, 0, from.offset), ...part(lines[to.line].runs, to.offset, Number.POSITIVE_INFINITY)]
-  lines.splice(from.line, to.line - from.line + 1, { kind: lines[from.line].kind, runs })
+  lines.splice(from.line, to.line - from.line + 1, { ...lines[from.line], runs })
   return { lines, line: from.line, offset: from.offset }
 }
 
@@ -321,8 +426,8 @@ const settledOr = (laid: Laid | null, why: string): Stepped => (laid ? settled(l
 
 /** The lines with a run of words laid into the line of a caret. The lines it is handed stay as they are. */
 function laidInto({ lines, line, offset }: Laid, run: ExplanationRun): Laid {
-  const { kind, runs } = lines[line]
-  const withWords = { kind, runs: [...part(runs, 0, offset), run, ...part(runs, offset, Number.POSITIVE_INFINITY)] }
+  const { runs } = lines[line]
+  const withWords = { ...lines[line], runs: [...part(runs, 0, offset), run, ...part(runs, offset, Number.POSITIVE_INFINITY)] }
   return { lines: lines.map((one, at) => (at === line ? withWords : one)), line, offset: offset + run.text.length }
 }
 
@@ -330,10 +435,10 @@ function laidInto({ lines, line, offset }: Laid, run: ExplanationRun): Laid {
  * Words typed where a caret stands in a line, wearing the first marks that Markdown can say there: a letter
  * typed against an emphasised word joins it, since a star says nothing against a letter.
  */
-function typedInto(caret: Laid, words: string): Stepped {
+function typedInto(caret: Laid, words: string, around?: Around): Stepped {
   let stepped = refused(NOT_SAID)
   for (const worn of wornAt(caret.lines[caret.line].runs, caret.offset)) {
-    stepped = settled(laidInto(caret, { ...worn, text: words }))
+    stepped = settled(laidInto(caret, { ...worn, text: words }), around)
     if (stepped.ok || stepped.why !== NOT_SAID) break
   }
   return stepped
@@ -375,8 +480,11 @@ export function deleted(blocks: readonly ExplanationBlock[], at: Caret | Range, 
   return settledOr(back ? cutOut(lines, far, here) : cutOut(lines, here, far), PICTURE_IN_THE_WAY)
 }
 
-/** Words typed at a caret, or in place of a range. They wear the marks of the word they join (`wornAt`). */
-export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): Stepped {
+/**
+ * Words typed at a caret, or in place of a range. They wear the marks of the word they join (`wornAt`). With
+ * `around`, the blocks are a few lines of a longer note.
+ */
+export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string, around?: Around): Stepped {
   if (text.length > bounds.text) return refused(NO_ROOM)
   const lines = linesOf(blocks)
   const words = asWords(text)
@@ -384,16 +492,16 @@ export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, te
     const ends = endsOf(blocks, lines, at)
     if (!ends) return refused(NO_SUCH_PLACE)
     const cut = cutOut(lines, ...ends)
-    return cut ? typedInto(cut, words) : refused(PICTURE_IN_THE_WAY)
+    return cut ? typedInto(cut, words, around) : refused(PICTURE_IN_THE_WAY)
   }
   if (at.opens !== undefined) {
     const after = openAfter(blocks, at)
     if (after === null) return refused(NO_SUCH_PLACE)
     lines.splice(after + 1, 0, { kind: at.opens, runs: [{ text: words }] })
-    return settled({ lines, line: after + 1, offset: words.length })
+    return settled({ lines, line: after + 1, offset: words.length }, around)
   }
   const here = stoodAt(blocks, lines, at)
-  return here ? typedInto({ lines, ...here }, (at.space ? ' ' : '') + words) : refused(NO_SUCH_PLACE)
+  return here ? typedInto({ lines, ...here }, (at.space ? ' ' : '') + words, around) : refused(NO_SUCH_PLACE)
 }
 
 /** The kind of the line that Enter begins after a line of this kind: a heading is followed by a paragraph. */
@@ -402,22 +510,23 @@ const kindAfter = (kind: LineKind): LineKind => (kind === 'heading' ? 'text' : k
 /**
  * Enter. Inside a line: the words after the caret are a line of their own. At the end of a line: a line with no
  * words opens after it. In an open item of a list: the item becomes a paragraph, which is how a list is left.
+ * With `around`, the blocks are a few lines of a longer note.
  */
-export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret): Stepped {
+export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret, around?: Around): Stepped {
   const lines = linesOf(blocks)
   if (at.opens !== undefined) {
     const after = openAfter(blocks, at)
     if (after === null) return refused(NO_SUCH_PLACE)
     if (at.opens === 'text' || at.opens === 'heading') return refused(EMPTY_ALREADY)
-    return settled({ lines, line: after, offset: 0, opens: 'text' })
+    return settled({ lines, line: after, offset: 0, opens: 'text' }, around)
   }
   const here = stoodAt(blocks, lines, at)
   if (!here) return refused(NO_SUCH_PLACE)
   if (here.offset === 0) return refused(NOTHING_ABOVE)
   const { kind, runs } = lines[here.line]
-  if (here.offset === wordsOfRuns(runs).length) return settled({ lines, ...here, opens: kindAfter(kind) })
-  lines.splice(here.line, 1, { kind, runs: part(runs, 0, here.offset) }, { kind: kindAfter(kind), runs: part(runs, here.offset, Number.POSITIVE_INFINITY) })
-  return settled({ lines, line: here.line + 1, offset: 0 })
+  if (here.offset === wordsOfRuns(runs).length) return settled({ lines, ...here, opens: kindAfter(kind) }, around)
+  lines.splice(here.line, 1, { ...lines[here.line], runs: part(runs, 0, here.offset) }, { kind: kindAfter(kind), runs: part(runs, here.offset, Number.POSITIVE_INFINITY) })
+  return settled({ lines, line: here.line + 1, offset: 0 }, around)
 }
 
 /** A run with a mark put on or taken off. */

@@ -5,6 +5,7 @@
   "about": "Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software factory.",
   "use": "When you want to show where an agent's work waits, where it runs and where it is scored. The tools that an agent calls are in Extensions.",
   "together": "A factory stage is a zone around one stage of the work. A sandbox is a zone around the agent that runs code in it. E2B is a box that the agent is joined to by a line. A work queue comes before an agent, and traces and evals score its runs.",
+  "notice": "E2B and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the picture of E2B recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

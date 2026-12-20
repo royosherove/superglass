@@ -4,7 +4,8 @@ import { footprintBounds, footprintUnion, rectCenter } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { insideShape } from './insideEnds'
-import { sheetKept } from './layerSheet'
+import { layLayers } from './layerList'
+import { layerCopied } from './layerSheet'
 import { nameByWords } from './nameByWords'
 import { placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
@@ -325,13 +326,13 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
   const layers = layersInside(content, plan.makes ? undefined : inner, going)
   const layerOf = new Map<ID, ID>()
   for (const [from, to] of layers.same) layerOf.set(from, to.id)
-  const added: Layer[] = layers.added.map((layer, i) => ({ id: newIds.layers[i], name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }))
+  const added = layers.added.map((layer, i) => layerCopied(layer, newIds.layers[i]))
   layers.added.forEach((layer, i) => layerOf.set(layer.id, added[i].id))
   // The ground layer of a new G: the copy of C's when that is among them, else the lowest (the wrap's rule 2).
   if (plan.makes) inner.groundLayerId = layerOf.get(content.groundLayerId) ?? added[0].id
   const onto = (shape: NodeItem): ID => layerOf.get(shape.layerId) ?? inner.groundLayerId
   const takes = new Set(going.map(onto))
-  inner.layers = [...inner.layers.map((layer) => (takes.has(layer.id) && !layer.visible ? { ...layer, visible: true } : layer)), ...added]
+  layLayers(inner, [...inner.layers.map((layer) => (takes.has(layer.id) && !layer.visible ? { ...layer, visible: true } : layer)), ...added])
 
   // M3, M4: the shapes under their ids (a new one where G has that id), with all they are, the block moved as one.
   const moved = newIds.move.x !== 0 || newIds.move.z !== 0

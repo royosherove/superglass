@@ -587,7 +587,7 @@ function DocumentLabel(props: NodeLabelProps & { upright: boolean }) {
   if (upright) return <FloatingLabel {...props} label={tagWords(firstLineOf(rows), style, tagWidth(props))} />
   return (
     <group position={[0, size.height + LABEL_LIFT, 0]} rotation={FLAT}>
-      <NoteDocPage rows={rows} room={faceLabelBox(kind, size, style.fontSize)} style={style} color={color} opacity={opacity} turn={turnOf(props)} />
+      <NoteDocPage rows={rows} room={faceLabelBox(kind, size, style.fontSize)} style={style} color={color} opacity={opacity} turn={turnOf(props)} nodeId={props.nodeId} />
     </group>
   )
 }

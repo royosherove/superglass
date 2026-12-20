@@ -142,3 +142,23 @@ ${A_PERSON_ADDS_A_COPIED_SHAPE}`)
     expect(page.length).toBeLessThan(72_000)
   })
 })
+
+describe('the icon set of an installed pack, as an agent is told of it', () => {
+  const SET_HOLDS = '1 picture of its own, 189 from its grammar.'
+
+  it('names the shape theme that the set is on the pack\'s line of the list, and nothing for a pack that brings no set', () => {
+    const said = yourPacksSaid([row('band', { name: 'Band', iconSet: SET_HOLDS }), row('plain')], READ_ONE, none)
+    expect(said).toContain('\n- "band": "Band", 0 shapes and 0 pictures. Its icon set is the shape theme x-band. "What band holds."\n')
+    expect(said).toContain('\n- "plain": "plain", 0 shapes and 0 pictures. "What plain holds."\n')
+  })
+
+  it('names the shape theme and the operation that takes it at the foot of the pack\'s page', () => {
+    const page = copiedPackForTools({ card: card('band', { iconSet: SET_HOLDS }), shapes: [shape('speaker')] })
+    expect(page.endsWith(`${A_PERSON_ADDS_A_COPIED_SHAPE}\n\nIts icon set is the shape theme x-band: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`)).toBe(true)
+    expect(copiedPackForTools({ card: card('band'), shapes: [shape('speaker')] })).not.toContain('shape theme')
+  })
+
+  it('names no shape theme for a folder whose name cannot stand in an id', () => {
+    expect(yourPacksSaid([row('Band Stand', { iconSet: SET_HOLDS })], READ_ONE, none)).not.toContain('shape theme')
+  })
+})

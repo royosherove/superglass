@@ -126,14 +126,24 @@ describe('a picture with a mark colour', () => {
     expect([painted.elements[2].fill, painted.elements[2].opacity, painted.elements[4].stroke]).toEqual(['#fafbfd', 1, INK])
   })
 
-  it('"Claude Code": the sign on its screen and the keys under it are in the mark\'s colour, the navy screen as the file draws it', () => {
+  it('"Claude Code": the sign on its screen is in the mark\'s colour, the keys under it in the line of the fill, the navy screen as the file draws it', () => {
     const code = shape('claude-code', { fill: ORANGE, markColor: WHITE })
     const painted = paintedArtwork(code) as Artwork
     expect(painted.elements[1]).toBe((artworkFor(code) as Artwork).elements[1])
     expect([painted.elements[0], ...painted.elements.slice(2)].map((e) => [e.role, e.fill, e.stroke])).toEqual([
       ['body', ORANGE, tileLine(ORANGE)],
-      ['detail', null, WHITE],
-      ['detail', null, WHITE],
+      ['detail', null, tileLine(ORANGE)],
+      ['mark', null, WHITE],
+    ])
+  })
+
+  it.each(['chatgpt-desktop', 'vscode-copilot'])('"%s": the sign in its window is in the mark\'s colour, the line and the three dots at the window\'s head in the line of the fill', (name) => {
+    const painted = paintedArtwork(shape(name, { fill: ORANGE, markColor: WHITE })) as Artwork
+    expect(painted.elements.map((e) => [e.role, e.fill, e.stroke])).toEqual([
+      ['body', ORANGE, tileLine(ORANGE)],
+      ['detail', null, tileLine(ORANGE)],
+      ['detail', null, tileLine(ORANGE)],
+      ['mark', null, WHITE],
     ])
   })
 

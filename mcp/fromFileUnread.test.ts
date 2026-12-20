@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { MockInstance } from 'vitest'
 import { TELL_BYTES } from '../src/drop/tell'
 import { endsSaid, largestOf, readsSaid } from '../src/import/door'
-import { BLANKS, compound, DIAGRAMS, DIAGRAMS_UNDER_UNREAD, LINKS_TO_UNREAD, UNREAD, unreadSays, whyOf, zipped } from '../src/import/testing/unread'
+import { BLANKS, compound, DIAGRAMS, DIAGRAMS_UNDER_UNREAD, LINKS_TO_UNREAD, UNREAD, unreadSays, wayOf, whyOf, zipped } from '../src/import/testing/unread'
 import { NAME } from '../src/name.mjs'
 import { fileSource, FROM_FILE } from './server'
 
@@ -55,8 +55,8 @@ const asked = (): unknown[] => [...reads[0].mock.calls.map(([, , length, positio
 const HEAD_ALONE = [[TELL_BYTES, 0]]
 
 describe('"fromFile": a file that is told and never read', () => {
-  it.each(UNREAD)('"$name" is said what it is in one sentence, nothing is made, and only its head is read', async ({ name, bytes, why }) => {
-    expect(await refusedBy(await written(name, bytes))).toBe(unreadSays(name, why, 'made'))
+  it.each(UNREAD)('"$name" is said what it is in one sentence, nothing is made, and only its head is read', async ({ name, bytes, why, way }) => {
+    expect(await refusedBy(await written(name, bytes))).toBe(unreadSays(name, why, 'made', way))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -84,15 +84,15 @@ describe('"fromFile": a file that is told and never read', () => {
     }
   })
 
-  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" as large as the largest file that is read is told by its head alone, and so is one that is a byte larger', async ({ name, bytes, why, way }) => {
     const largest = largestOf()
     const file = await written(`large-${name}`, bytes)
     await truncate(file, largest.fileBytes)
-    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made'))
+    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made', way))
     expect(asked()).toEqual(HEAD_ALONE)
     for (const read of reads) read.mockClear()
     await truncate(file, largest.fileBytes + 1)
-    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made'))
+    expect(await refusedBy(file)).toBe(unreadSays(`large-${name}`, why, 'made', way))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -121,7 +121,7 @@ describe('"fromFile": under the ending of a file that is never read no diagram i
   })
 
   it.each(LINKS_TO_UNREAD.map((one, row) => ({ ...one, row })))('the link "$link" to "$to" makes nothing, and only the head is read', async ({ row, link, to, bytes, word }) => {
-    expect(await refusedBy(await linked(row, link, to, bytes))).toBe(word === undefined ? notAFile(link) : unreadSays(link, whyOf(word), 'made'))
+    expect(await refusedBy(await linked(row, link, to, bytes))).toBe(word === undefined ? notAFile(link) : unreadSays(link, whyOf(word), 'made', wayOf(word)))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -130,10 +130,10 @@ describe('"fromFile": under the ending of a file that is never read no diagram i
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
-  it.each(UNREAD)('"$name" of 10 MB is told by one read of its head', async ({ name, bytes, why }) => {
+  it.each(UNREAD)('"$name" of 10 MB is told by one read of its head', async ({ name, bytes, why, way }) => {
     const file = await written(name, bytes)
     await truncate(file, 10 * 1024 * 1024)
-    expect(await refusedBy(file)).toBe(unreadSays(name, why, 'made'))
+    expect(await refusedBy(file)).toBe(unreadSays(name, why, 'made', way))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 

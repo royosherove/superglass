@@ -526,6 +526,7 @@ superglass export ticket-line --what bottleneck --scenario "A busy day" --format
 | Command | |
 | --- | --- |
 | `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>]` | the shape kinds and the concepts (ready-made shapes, by section) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. `--packs` lists the packs of shapes and the icon sets (what `--theme` calls shape themes): each folder with its name, its count of shapes and what it is in one sentence. `--pack <folder>` prints one pack's page: what it is, when to use it and what each of its shapes means; it takes the folder (`c4`, `kiro`, `ci-cd`) or the name. Both also answer for the packs you installed, in the workspace that `superglass pack list` reads: `--packs` lists them last, under Your packs, and `--pack <id>` prints the page of one, by the name of its folder. Needs no server. |
+| `superglass extend [--page] [--json]` | what you can add of your own (a pack, and each kind of extension), who makes it and where its steps are. Needs no server: [below](#what-can-be-added-superglass-extend) |
 
 **AWS's services** and their parts are concepts too (346 of them in AWS's 24 categories, each drawn with AWS's own
 icon but the zone AWS account, which is a region (the stage, a picture of it, an SVG, a PDF, a deck and the 3D model file draw AWS's icon of an account before its title); their ids begin `aws-`, and AWS Bedrock is `bedrock`). `superglass catalogue` does not list them unasked: after
@@ -550,6 +551,22 @@ a section nor `AWS` nor a category is a usage error that names all three. A shap
 what people call a service is answered with the id (`--concept S3`: `Did you mean "aws-simple-storage-service"?`),
 and so is an id that was guessed (`--concept aws-s3`). A `--fill` given to such a shape is kept and paints nothing:
 the answer says so in a warning.
+
+#### What can be added: `superglass extend`
+
+`superglass extend` lists what you can add to Superglass of your own: a pack, and each kind
+of extension. For each it prints what it is, who makes it, the command that checks it and the page of the agent
+skill that has its steps. Its last lines say who does the last step (an agent makes the thing, you add it) and
+where the pages are.
+
+```bash
+superglass extend           # the list
+superglass extend --page    # the page of the skill that says how to make each (extend.md), as it ships
+superglass extend --json    # { rows, whoAdds, page }: the rows as data, each with the examples that ship, by name
+```
+
+It reads no workspace, asks no server and writes nothing. `superglass extension` and `superglass pack`, below,
+check and add what was made.
 
 #### Extensions: `superglass extension`
 
@@ -586,7 +603,14 @@ prints the pack's card: its name and release, what it is about, who the pack say
 license it names, when to use it, how many shapes and pictures it brings, up to six sample shapes, and what was
 left out and why. For a pack with a fault the card is its name, the faults and what was left out. The last line
 is "Superglass takes this pack." (exit code 0) or "Superglass does not take this pack: 2 faults." (exit code
-1), with each fault in a sentence above it. A folder that holds several packs gets a card for each, by name,
+1), with each fault in a sentence above it. The check opens each picture. It says `Left out:` of a picture
+of which the app makes no shape: one that cannot be read, or that has no element that draws. A picture that is
+not written in the artwork format gets a line `To look at:`, because the app redraws such a picture in the
+browser if it can: open the pack in My shapes to see it. That line does not turn the exit code, so exit code
+0 means that the app takes everything of the pack that the check can judge. The check also says when a
+shape's name, hint or label was cut. Where something was left out
+of a pack that Superglass takes, the last line is "Superglass takes this pack, but not everything in it: see
+the 1 line that begins with Left out." and the exit code is 1. A folder that holds several packs gets a card for each, by name,
 and one last line for all of them, such as "Superglass takes these 3 packs." Of a folder that holds more than
 20 packs, the first 20 by name are looked at, one line says how many were not, and the exit code is 1: check
 the others by their own folders. A folder that is not there
@@ -597,7 +621,9 @@ ends with exit code 3. `--json` prints the same as JSON. Nothing is installed an
 `--page` prints the pack's page in place of its card: a README in Markdown, made from the pack's own files, so
 you do not write it by hand. It has the pack's name, what it is about, how to install it, a table of its
 shapes, the names of its icons and, where the folder holds `example.superglass.json`, how to open that drawing.
-A pack with a fault gets no page: its card says the fault.
+A pack with a fault gets no page: its card says the fault. Where something was left out of the pack, the page
+is printed, standard error says what was left out, and the exit code is 1. The page counts and names the
+pictures as the card does.
 
     superglass pack check examples/packs/hello --page > examples/packs/hello/README.md
 
@@ -613,6 +639,15 @@ pack, and its shapes are in the list of commands. Click the card to see the pack
 drag its shapes onto the drawing. A pack that brings only icons opens in My shapes, and so does every pack
 while the Library is not on screen. When several packs are new, the card says how many and names the first
 two; a click shows the first.
+
+A pack that brings an icon set is installed with it. Its card names the set before the question:
+
+    Icon set: 12 pictures of its own, 342 from its grammar. It changes no drawing until you choose it.
+
+A set is installed whole or left out. When it is left out, the card says why in a `Left out:` line, as
+`superglass pack check` does, no file of the set is written, and the rest of the pack is installed. A set is
+also left out when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot
+share an id.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
@@ -693,7 +728,7 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - Installing packs was tested on Linux only.
 
 `superglass pack list` lists the packs in `packs/` of the workspace: the ones that the app shows in Settings,
-under Icon packs, as "Your packs". It prints the folder it read, then one line for each pack, by folder name:
+under Packs, as "Your packs". It prints the folder it read, then one line for each pack, by folder name:
 
     Packs in "<workspace>/packs":
     "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures
@@ -719,7 +754,9 @@ under Icon packs, as "Your packs". It prints the folder it read, then one line f
     Type y and Enter (anything else: nothing is removed).
 
 After y it moves the pack's folder to `packs/.removed/<time>-<4 hex>/` under its own name and prints where it
-is. If the app is open, go back to its window: it no longer lists the pack.
+is. If the app is open, go back to its window: it no longer lists the pack. When the pack brings an icon set,
+the question has one more line: `Its icon set goes with it: a drawing that uses the set is drawn with Icon
+tiles until the pack is back.` With `--yes` the command prints that line with what it removed.
 
     superglass pack remove hello --dir ./diagrams
 

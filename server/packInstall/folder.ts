@@ -1,13 +1,13 @@
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { PACK_FILES_READ } from '../../src/extend/packs/manifest'
-import { ICONS, SHAPES } from '../../src/extend/packs/packPath'
+import { ICON_SET, ICONS, SHAPES } from '../../src/extend/packs/packPath'
 import type { PackEntry } from '../../src/extend/packs/tree'
 import { entriesOf, standingAt } from '../packs'
 
 /**
  * A folder of this computer as the judge of a pack is handed it (`judgeEntries`): its own names and the names
- * of its folders `icons` and `shapes`, each with what it is and how many bytes it has.
+ * of its folders `icons`, `shapes` and `iconSet`, each with what it is and how many bytes it has.
  *
  * The folder is a stranger's, so:
  * - NOTHING IS OPENED BUT A FOLDER'S LISTING. Every name is asked what it is by `lstat`, once: a link is a
@@ -18,7 +18,7 @@ import { entriesOf, standingAt } from '../packs'
  * - A LISTING HAS AN END: no more names of a folder are looked at than the reader of a pack looks at
  *   (`entriesOf`), and the bound is asked before a name is kept. Where the folder's own top is past that bound,
  *   none of its names is handed: which of them a disk lists first would decide what the pack is.
- * - ONLY `icons` AND `shapes` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
+ * - ONLY `icons`, `shapes` AND `iconSet` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
  *   handed back by its name: a pack may lie in it. A folder under a name of the small file is no such folder:
  *   it stands where the small file should, and is said as that.
  */
@@ -39,14 +39,14 @@ export interface FolderHeld {
   folders: { name: string; file: string }[]
   /** True where the folder itself cannot be listed. */
   unlisted: boolean
-  /** True where the folder, or its `icons` or `shapes`, holds more names than are looked at. */
+  /** True where the folder, or a folder of it that was entered, holds more names than are looked at. */
   cut: boolean
   /** True where it is the folder's own top that holds more: then nothing of the folder is handed. */
   cutAtTop: boolean
 }
 
 /** The folders of a pack that hold its files, each with the path its files have inside the pack. */
-const ENTERED = [ICONS, SHAPES]
+const ENTERED = [ICONS, SHAPES, ICON_SET]
 
 function entryOf(folder: string, name: string, inside: string): FolderEntry {
   const file = path.join(folder, name)
@@ -55,7 +55,7 @@ function entryOf(folder: string, name: string, inside: string): FolderEntry {
   return { path: `${inside}${name}`, kind, bytes: info?.isFile() ? info.size : null, name, file, info }
 }
 
-/** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, then `shapes`. */
+/** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, `shapes` and `iconSet`. */
 export function entriesOfFolder(folder: string): FolderHeld {
   const top = entriesOf(folder)
   const held: FolderHeld = { entries: [], folders: [], unlisted: top.unlisted, cut: top.cut, cutAtTop: top.cut }

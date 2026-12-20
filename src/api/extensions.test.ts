@@ -10,10 +10,12 @@ import type { Known } from '../extend/known'
 import { MemoryShelf, noSuchExtension, ONLY_THE_PERSON, Shelf } from '../extend/shelf'
 import type { ShelfAnswer, ShelfKeeper } from '../extend/shelf'
 import { note, noteRow, noteWork, registerNoteKind } from '../extend/testKind'
+import { PACK_WAY, ways } from '../extend/ways'
 import blueprintGrammar from '../extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import costs from '../extend/view/examples/costs.superglass-ext.json'
 import { createDocument } from '../model/defaults'
 import { loadSample } from '../samples'
+import { agentWayOf } from './agentWays'
 import {
   contractOf,
   contractSaid,
@@ -28,7 +30,7 @@ import {
   tryExtension,
   tryOutExtension,
 } from './extensions'
-import type { ExtensionRequest, ExtensionsPort, Refused } from './extensions'
+import type { ExtensionRequest, ExtensionsPort, Refused, Voice } from './extensions'
 import { applyOps } from './ops'
 import { addedViewPlays, addedViewRefused, describeView, isAddedViewId, keptExtensionRefused, readViewState } from './view'
 
@@ -374,7 +376,7 @@ describe('a kind that is registered before its contract\'s words are laid', () =
 describe('what there is, as text', () => {
   it('lists the kinds by what a person would say, the five as built in, and nothing added', async () => {
     const { text } = await getExtensions(portOn(new MemoryShelf()), {}, 'tool')
-    expect(text).toContain('- view: A view of the AI factory: a tab beside Build, Story, Simulate, Observe, Bottleneck, Movie and Phases. A person would say: "add a view that ...".')
+    expect(text).toContain('- view: A tab of your own that shows the numbers of a run your way. A person would say: "make me a view that ...".')
     expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
     expect(text).toContain('Nothing is added and nothing is offered.')
   })
@@ -410,7 +412,8 @@ describe('what there is, as text', () => {
     const notRead: Known = { id, extension: null, fault: 'It does not pass the door.' }
     const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([notRead], []) }
     const lines = (await getExtensions(port, {}, 'tool')).text.split('\n')
-    expect(lines.slice(lines.indexOf('Added:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`])
+    const ending = (await getExtensions(portOn(new MemoryShelf()), {}, 'tool')).text.split('\n').slice(-3)
+    expect(lines.slice(lines.indexOf('Added:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`, ...ending])
   })
 
   /** A kind that holds half of a pair, a soft hyphen, a word joiner and a tag letter, made from their numbers. */
@@ -578,11 +581,57 @@ describe('a shape theme the shelf keeps, as an operation names it', () => {
     expect(keptExtensionRefused(SET, 'icons', 'shape theme')).toBeNull()
   })
 
-  it('says "is not a shape theme" of an id the shelf keeps as another kind, and of one it does not keep', () => {
+  it('says "is not a shape theme" of an id the shelf keeps as another kind, and of one it does not keep, with the pack whose icon set would go by it', () => {
     const shelf = new MemoryShelf()
     shelf.put(costs, 'agent')
     setKnown(shelf.list())
-    for (const id of ['x-costs', 'x-nothing']) expect(setTheme(id)).toThrow(`ops[0] (setSettings): "shapeTheme" "${id}" is not a shape theme. Themes: `)
+    for (const folder of ['costs', 'nothing']) {
+      expect(setTheme(`x-${folder}`)).toThrow(
+        `ops[0] (setSettings): "shapeTheme" "x-${folder}" is not a shape theme. The icon set of a pack "${folder}" would go by this id, and none stands here: the pack is not installed in this workspace, or its icon set was left out ("superglass pack list" says which). Themes: `,
+      )
+    }
+  })
+})
+
+describe('what the list says last to an agent that has tools alone', () => {
+  const linesOfTheList = async (voice: Voice): Promise<string[]> => (await getExtensions(portOn(new MemoryShelf()), {}, voice)).text.split('\n')
+
+  it('ends, after an empty line, with two lines made from the row of the pack: that no tool makes one and who does, then where its steps are', async () => {
+    const lines = await linesOfTheList('tool')
+    expect(lines.slice(-3)).toEqual([
+      '',
+      `${PACK_WAY.name}: ${PACK_WAY.about} No tool makes one: an agent that has a terminal does, or the person by hand.`,
+      `Its steps are under "${PACK_WAY.page.heading}" in ${PACK_WAY.page.file} of the Superglass skill: read the file where the skill is installed, or ask the app's server: GET /api/skill/${PACK_WAY.page.file}.`,
+    ])
+  })
+
+  it('says such a pair for each row of the table that the chat does not make, and none for a row that it makes', async () => {
+    const said = (await linesOfTheList('tool')).filter((line) => line.includes('No tool makes one'))
+    expect(said.map((line) => line.split(':')[0])).toEqual(ways().filter((row) => row.whoMakes !== 'chat').map((row) => row.name))
+  })
+
+  it('names a page that is a file of the skill, and a heading that the page has', () => {
+    const page = readFileSync(new URL(`../../skills/superglass/${PACK_WAY.page.file}`, import.meta.url), 'utf8')
+    expect(page.split('\n')).toContain(`## ${PACK_WAY.page.heading}`)
+  })
+
+  it('shows no option that adds or installs in the place of the person', async () => {
+    const [what, where] = (await linesOfTheList('tool')).slice(-2)
+    expect(`${what}\n${where}`).not.toMatch(/--yes|--accept|install /)
+  })
+
+  it('is not said at a terminal, nor after a contract, nor after one extension', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    const port = portOn(shelf)
+    for (const text of [(await getExtensions(port, {}, 'terminal')).text, (await getExtensions(port, { kind: 'view' }, 'tool')).text, (await getExtensions(port, { id: 'x-costs' }, 'tool')).text]) {
+      expect(text).not.toContain('No tool makes one')
+      expect(text).not.toContain('/api/skill/')
+    }
+  })
+
+  it('is why the command that opens the list of what can be added is done by this tool, in the chat too', () => {
+    expect(agentWayOf('help.extend')).toEqual({ tool: EXTENSION_TOOLS[0], chat: true })
   })
 })
 

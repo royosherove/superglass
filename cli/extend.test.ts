@@ -4,7 +4,9 @@ import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { startServer, Workspace } from '../server'
 import type { RunningServer } from '../server'
-import { contractOf } from '../src/api/extensions'
+import { contractOf, EXTENSION_TOOLS } from '../src/api/extensions'
+import { EXTENSION_FORMAT, EXTENSION_LIMITS, EXTENSION_VERSION } from '../src/extend/format'
+import grammarSet from '../src/extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import { kinds } from '../src/extend/kinds'
 import type { Shelf } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
@@ -276,6 +278,9 @@ describe('mistakes on the command line', () => {
 describe('what the skill tells an agent that has a terminal', () => {
   const page = (name: string): Promise<string> => readFile(new URL(`../skills/superglass/${name}`, import.meta.url), 'utf8')
 
+  /** A page with each sentence on one line: a sentence is held whatever line it breaks at. */
+  const sentences = async (name: string): Promise<string> => (await page(name)).replace(/\s+/g, ' ')
+
   it('says to offer and never to accept, and where the button is', async () => {
     const text = await page('extensions.md')
     expect(text).toContain('## Offer; never accept')
@@ -298,6 +303,65 @@ describe('what the skill tells an agent that has a terminal', () => {
 
   it('is named by the skill\'s first page', async () => {
     expect(await page('SKILL.md')).toContain('`extensions.md`')
+  })
+
+  it('names every kind that can be added by its id', async () => {
+    const text = await page('extensions.md')
+    for (const kind of kinds()) expect(text, kind.id).toContain(`id \`${kind.id}\``)
+  })
+
+  it('says the four fixed fields of the file, and the bounds of the id, the name and the sentence as the reader holds them', async () => {
+    const text = await sentences('extensions.md')
+    expect(text).toContain(`\`"format": "${EXTENSION_FORMAT}"\`, \`"version": ${EXTENSION_VERSION}\`, \`"kind"\` and \`"contract"\``)
+    expect(text).toContain(`a name of ${EXTENSION_LIMITS.name} characters at most`)
+    expect(text).toContain(`one sentence of ${EXTENSION_LIMITS.about} at most`)
+    const [, bound] = /an id that begins `x-` \((\d+ characters at most)/.exec(text) ?? []
+    expect(bound).toBeDefined()
+    const named = path.join(root, 'named.superglass-ext.json')
+    await writeFile(named, JSON.stringify({ ...costs, id: 'costs' }))
+    const refused = await onServer('try', named)
+    expect(`${refused.out}${refused.err}`).toContain(`${bound} in all`)
+  })
+
+  it('says how many faults a try names before it counts the rest', async () => {
+    expect(await sentences('extensions.md')).toContain(`the first ${EXTENSION_LIMITS.problems}, then how many more there are`)
+  })
+
+  it('says that the answer of add at a terminal names an option for the person, and does not show the option', async () => {
+    expect(await sentences('extensions.md')).toContain('the answer of `add` names an option that adds at once: it is for the person at that terminal, never for you')
+    expect((await onServer('add', file)).out).toContain('--accept')
+  })
+
+  it('says how a part of an extension is sent, by an option that the command has and by the tool', async () => {
+    const text = await sentences('extensions.md')
+    expect(text).toContain(`\`${NAME.command} extension add <file> --merge\``)
+    expect(text).toContain('`set_extension` with `"merge": true`')
+    expect((await arch3d(['extension', '--help'])).out).toContain('--merge ')
+  })
+
+  it('says what an agent with tools alone does where the command puts back, since no tool does', async () => {
+    expect(await sentences('extensions.md')).toContain('No tool puts back: with tools alone, send the earlier extension again')
+    expect(EXTENSION_TOOLS.filter((tool) => /undo|back/.test(tool))).toEqual([])
+  })
+
+  it('says what not to promise of every kind that can be added', async () => {
+    const [, section] = (await page('extensions.md')).split('\n## What not to promise\n')
+    for (const kind of kinds()) expect(section?.toLowerCase(), kind.id).toContain(`${kind.name.toLowerCase()} `)
+  })
+
+  it('says what differs for an icon set in the words of its contract', async () => {
+    const text = await sentences('extensions.md')
+    const contract = (await arch3d(['extension', 'contract', 'icons'])).out.replace(/\s+/g, ' ')
+    expect(await page('extensions.md')).toContain('\n## What differs for an icon set\n')
+    for (const said of ['"merge": true', 'Repaint this drawing', 'changes no drawing until the person chooses it']) {
+      expect(text, said).toContain(said)
+      expect(contract, said).toContain(said)
+    }
+  })
+
+  it('says of an icon set what the page on extending says of a pack: every picture is drawn by its maker', async () => {
+    const said = 'Draw every picture yourself: copy no icon and no logo of a product.'
+    for (const name of ['extensions.md', 'extend.md']) expect(await sentences(name), name).toContain(said)
   })
 })
 
@@ -331,5 +395,55 @@ describe('superglass view … --view with a view that was added', () => {
     const refused = await view('costs')
     expect(refused.code).toBe(EXIT.usage)
     expect(refused.err).toContain('--view must be one of build, story, simulate, observe, bottleneck, movie, phases, not "costs".')
+  })
+})
+
+describe('superglass extension, of an icon set beside a pack of its name', () => {
+  const ICON_SET = { ...grammarSet, id: 'x-crates', name: 'Crates' }
+  let set: string
+
+  /** Lays a pack that brings an icon set into a workspace folder: its set would go by the id `x-` and the folder's name. */
+  async function pack(workspace: string, id = 'crates'): Promise<void> {
+    const folder = path.join(workspace, 'packs', id)
+    await mkdir(path.join(folder, 'iconSet'), { recursive: true })
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Crates', brings: { iconSet: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'iconSet', 'grammar.json'), JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' }))
+  }
+
+  beforeAll(async () => {
+    set = path.join(root, 'crates.superglass-ext.json')
+    await writeFile(set, JSON.stringify(ICON_SET))
+  })
+
+  it.each([
+    ['on a workspace folder with no server', (): string[] => ['--dir', path.join(root, 'beside-a-pack')], (): string => path.join(root, 'beside-a-pack')],
+    ['on a server', (): string[] => ['--server', running.url], (): string => path.join(root, 'diagrams')],
+  ])('puts back what the person took out, %s', async (_where, at, workspace) => {
+    const extension = (...args: string[]): Promise<Ran> => arch3d(['extension', ...args, ...at()])
+    await mkdir(workspace(), { recursive: true })
+    expect((await extension('add', set, '--accept')).code).toBe(EXIT.ok)
+    await pack(workspace())
+    expect((await extension('remove', 'x-crates')).code).toBe(EXIT.ok)
+    expect(await extension('undo', 'x-crates')).toMatchObject({ code: EXIT.ok, out: 'Put back Crates as it was before the last change.', err: '' })
+    await rm(path.join(workspace(), 'packs'), { recursive: true })
+  })
+
+  it.each([
+    ['on a workspace folder with no server', (): string[] => ['--dir', path.join(root, 'tried-beside-a-pack')], (): string => path.join(root, 'tried-beside-a-pack')],
+    ['on a server', (): string[] => ['--server', running.url], (): string => path.join(root, 'diagrams')],
+  ])('try refuses the id that the set of a pack goes by in the sentence of add, %s', async (_where, at, workspace) => {
+    const extension = (...args: string[]): Promise<Ran> => arch3d(['extension', ...args, ...at()])
+    // An id that no shelf of these rows ever held: a pack's set is left where the shelf holds its id, and then nothing is refused.
+    const pallets = path.join(root, 'pallets.superglass-ext.json')
+    await writeFile(pallets, JSON.stringify({ ...ICON_SET, id: 'x-pallets', name: 'Pallets' }))
+    await mkdir(workspace(), { recursive: true })
+    await pack(workspace(), 'pallets')
+    const added = await extension('add', pallets)
+    const tried = await extension('try', pallets)
+    await rm(path.join(workspace(), 'packs'), { recursive: true })
+    expect(added.code).not.toBe(EXIT.ok)
+    expect(added.err).toContain('The pack "pallets" of this workspace brings an icon set, and it goes by the id "x-pallets". Choose another id for this icon set.')
+    expect(tried).toEqual(added)
+    expect((await extension('try', pallets)).out.split('\n')[0]).toBe('It passes.')
   })
 })

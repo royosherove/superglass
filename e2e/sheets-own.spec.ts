@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TAB } from '../src/scene/stage/sheets/tabSlide.ts'
+import { RESET } from '../src/ui/settings/words.ts'
 import { drawnInSoftware, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { SHEET_FIT_KEY, sheetsOfOneSize, WHOLE_DRAWING } from './sheetFit.ts'
 
@@ -115,7 +116,7 @@ const kept = (page: Page) => page.evaluate((key) => [window.localStorage.getItem
 const drawing = (page: Page) => page.evaluate(() => [JSON.stringify(window.__app.useDoc.getState().doc), (window.__app.useDoc.getState() as { past: unknown[] }).past.length] as const)
 
 for (const [name, query] of Object.entries(INTERFACES)) {
-  test(`in the ${name} interface each layer sheet lies around the shapes of its own layer, a wide sheet over a narrow one; The whole drawing in Settings makes every sheet the same size and Reset to defaults brings the own sizes back; the choice is kept in the browser, not in the drawing`, async ({ page }) => {
+  test(`in the ${name} interface each layer sheet lies around the shapes of its own layer, a wide sheet over a narrow one; The whole drawing in Settings makes every sheet the same size and Reset this tab to defaults brings the own sizes back; the choice is kept in the browser, not in the drawing`, async ({ page }) => {
     const errors = await openApp(page, query)
     expect(await drawnInSoftware(page)).toBe(false)
     await widenTheTopLayer(page)
@@ -160,8 +161,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await drawing(page)).toEqual([docWas, stepsWas])
     expect(await kept(page)).toEqual([WHOLE_DRAWING, keysWas + 1])
 
-    // "Reset to defaults" on "Look": the own sizes again, and the key is gone.
-    await page.locator('.k-dialog.settings').getByRole('button', { name: 'Reset to defaults', exact: true }).click()
+    // "Reset this tab to defaults" on "Look": the own sizes again, and the key is gone.
+    await page.locator('.k-dialog.settings').getByRole('button', { name: RESET, exact: true }).click()
     await expect(part.getByRole('radio', { name: 'Its own shapes', exact: true })).toHaveAttribute('aria-checked', 'true')
     const back = await sheetsDrawn(page)
     for (const layer of Object.keys(own)) expect(back[layer].sheet, layer).toEqual(own[layer].sheet)

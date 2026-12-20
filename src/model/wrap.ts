@@ -4,7 +4,8 @@ import { resolveEdgeFactory, resolveNodeFactory } from './factory'
 import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
-import { sheetKept } from './layerSheet'
+import { addLayerAt } from './layerList'
+import { layerCopied } from './layerSheet'
 import { eachListedRef } from './stepFields'
 import { shapeThemeOf } from './themes'
 import type {
@@ -350,9 +351,9 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
     const layer = content.layers.find((l) => l.id === entry.id)
     if (!layer) return
     copyOf.set(layer.id, ids.layers[i])
-    // A layer's sheet looks the same inside: as solid, or outline only. A box that the layer keeps of its sheet
-    // stays with the layer outside: the sheet inside is worked out from what went in.
-    layers.push({ id: ids.layers[i], name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) })
+    // A layer's sheet looks the same inside: as solid, or outline only, and of the same outline. A box that the
+    // layer keeps of its sheet stays with the layer outside: the sheet inside is worked out from what went in.
+    addLayerAt(layers, layers.length, layerCopied(layer, ids.layers[i]))
   })
   const ground = copyOf.get(content.groundLayerId) ?? layers[0].id
   const shape: NodeItem = { ...plan.shape, explodesTo: ids.diagram }

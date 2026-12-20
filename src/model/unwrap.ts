@@ -5,7 +5,8 @@ import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } fro
 import type { Rect2 } from './geometry'
 import { followNewIds } from './decisionsFollow'
 import { newId } from './ids'
-import { sheetKept } from './layerSheet'
+import { addLayerAt, layLayers } from './layerList'
+import { layerCopied } from './layerSheet'
 import { boundByHolder } from './phases'
 import { placesMoved } from './shapeDiffers'
 import { eachListedRef } from './stepFields'
@@ -262,7 +263,7 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
       layerOf.set(layer.id, shape.layerId)
       crowdedLayers.add(layer.id)
     } else {
-      const added: Layer = { id: make('l'), name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
+      const added = layerCopied(layer, make('l'))
       layersAdded.push({ layer: added, at: at++ })
       layerOf.set(layer.id, added.id)
     }
@@ -362,8 +363,8 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
 
   if (plan.layersAdded.length > 0 || plan.layersShown.length > 0) {
     const layers = content.layers.map((layer) => (plan.layersShown.includes(layer.id) ? { ...layer, visible: true } : layer))
-    for (const added of plan.layersAdded) layers.splice(Math.min(added.at, layers.length), 0, { ...added.layer })
-    content.layers = layers
+    for (const added of plan.layersAdded) addLayerAt(layers, Math.min(added.at, layers.length), { ...added.layer })
+    layLayers(content, layers)
   }
   for (const one of plan.shapes) {
     const node = inner.nodes[one.from]

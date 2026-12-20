@@ -9,6 +9,7 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { chooseGesture, resetGestures } from './choices'
 import { chooseScroll, resetScroll } from './scrollChoices'
 import { SettingsDialog } from './SettingsDialog'
+import { RESET } from './words'
 import { SKETCH_CANVAS } from './zoneWallSketch'
 
 /**
@@ -213,7 +214,7 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     expect(says()).toEqual(['orbit', 'rightDrag', 'no'])
   })
 
-  it('plays the new gesture once when the gesture of the row that it shows changes: by a pick in its list, by a swap that another row made, by "Reset to defaults"', () => {
+  it('plays the new gesture once when the gesture of the row that it shows changes: by a pick in its list, by a swap that another row made, by "Reset this tab to defaults"', () => {
     press(choice(0))
     press([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === 'Right-drag (now: Rotate the 3D view)')!)
     expect(says()).toEqual(['pan', 'rightDrag', 'yes'])
@@ -228,7 +229,7 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     secondsPass(5)
     expect(framesAsked()).toBe(0)
 
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(says()).toEqual(['pan', 'drag', 'yes'])
   })
 
@@ -350,7 +351,7 @@ describe('the picture of what scrolling does, for the row "Scrolling on the diag
     expect(framesAsked()).toBe(0)
   })
 
-  it('plays the new choice once when the choice of the row changes while it shows that row: by a pick in its list and by "Reset to defaults"; a choice made while it shows another row moves nothing', () => {
+  it('plays the new choice once when the choice of the row changes while it shows that row: by a pick in its list and by "Reset this tab to defaults"; a choice made while it shows another row moves nothing', () => {
     act(() => chooseScroll('pan'))
     expect(says()).toEqual(['pan', 'drag', 'no'])
     act(() => resetScroll())
@@ -371,7 +372,7 @@ describe('the picture of what scrolling does, for the row "Scrolling on the diag
     expect(says()).toEqual(['scroll', 'byDevice', 'no'])
     expect(framesAsked()).toBe(0)
 
-    press(button('Reset to defaults'))
+    press(button(RESET))
     expect(says()).toEqual(['scroll', 'zoom', 'yes'])
   })
 

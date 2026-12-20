@@ -225,14 +225,14 @@ for (const { where, query } of INTERFACES) {
       const dialog = await openMyShapes(page)
       const group = dialog.getByRole('region', { name: 'Hello pack', exact: true })
       const row = group.getByRole('button', { name: /^Hello pack/ })
-      await expect(row).toContainText('3 icons')
+      await expect(row).toContainText('3 pictures')
       await expect(row).toHaveAttribute('aria-expanded', 'false')
       // The only pack is closed like any other: the list was asked again at this opening, and no picture.
       expect(asked).toEqual(['/api/packs', '/api/packs'])
       await row.click()
       await expect(group.getByRole('button', { name: 'Router', exact: true })).toBeVisible()
       await expect(group.getByRole('button', { name: 'Trap', exact: true })).toBeVisible()
-      await expect(group).toContainText('3 icons')
+      await expect(group).toContainText('3 pictures')
       await expect(group).toContainText('1 picture of this pack is left out: no shape could be made of it.')
       expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs/hello/icons?name=router&name=trap&name=only-words'])
       // Nothing of the pack stands in the page as a picture's address, or as markup that could run or lead away.
@@ -268,8 +268,8 @@ for (const { where, query } of INTERFACES) {
       const many = dialog.getByRole('region', { name: 'Many', exact: true })
       const manyRow = many.getByRole('button', { name: /^Many/ })
       await expect(manyRow).toHaveAttribute('aria-expanded', 'false')
-      await expect(manyRow).toContainText('30 icons')
-      await expect(dialog.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 icons')
+      await expect(manyRow).toContainText('30 pictures')
+      await expect(dialog.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 pictures')
       // No picture is asked for while every row is closed: the list alone, when the page started and when this list opened.
       expect(asked).toEqual(['/api/packs', '/api/packs'])
       // Where the next pack goes stays in sight under the rows.
@@ -315,7 +315,7 @@ for (const { where, query } of INTERFACES) {
       await markedForPacks(page)
       await openApp(page, query)
       const marked = await openMyShapes(page)
-      await expect(marked).toContainText(`No pack of icons here yet. Copy a folder of SVG pictures into ${FOLDER} and open this list again: its icons stand here.`)
+      await expect(marked).toContainText(`No pack here yet. Copy a folder of SVG pictures into ${FOLDER} and open this list again: its pictures stand here.`)
       expect(asked).toEqual(['/api/packs', '/api/packs'])
     })
 
@@ -324,7 +324,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, [HELLO], [LOOSE])
       const errors = await openApp(page, query)
       const beside = await openMyShapes(page)
-      await expect(beside.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 icons')
+      await expect(beside.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 pictures')
       await expect(beside).toContainText(READ_FROM)
       await expect(beside).toContainText(LOOSE)
       await page.keyboard.press('Escape')
@@ -333,7 +333,7 @@ for (const { where, query } of INTERFACES) {
       // The list is asked for at every opening: the routes laid last answer now.
       await packRoutes(page, [], [LOOSE])
       const alone = await openMyShapes(page)
-      await expect(alone).toContainText(`No pack of icons here yet. Copy a folder of SVG pictures into ${FOLDER}`)
+      await expect(alone).toContainText(`No pack here yet. Copy a folder of SVG pictures into ${FOLDER}`)
       await expect(alone).toContainText(LOOSE)
       expect(errors).toEqual([])
     })
@@ -346,10 +346,10 @@ for (const { where, query } of INTERFACES) {
       const sounds = dialog.getByRole('region', { name: 'Sounds', exact: true })
       const row = sounds.getByRole('button', { name: /Sounds/ })
       await expect(row).toContainText('nothing taken: This pack brings "sounds"')
-      await expect(row).not.toContainText('0 icons')
+      await expect(row).not.toContainText('0 pictures')
       await row.click()
       await expect(sounds).toContainText(SOUNDS_LEFT)
-      await expect(sounds).not.toContainText('This pack has no icons.')
+      await expect(sounds).not.toContainText('This pack has no pictures to place.')
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
 
@@ -369,7 +369,7 @@ for (const { where, query } of INTERFACES) {
       const dialog = await openMyShapes(page)
       const hello = dialog.getByRole('region', { name: 'Hello pack', exact: true })
       const row = hello.getByRole('button', { name: /Hello pack/ })
-      await expect(row).toContainText('3 icons, 2 shapes')
+      await expect(row).toContainText('3 pictures, 2 shapes')
       await row.click()
       await expect(hello).toContainText('The 2 shapes of this pack are in the list of commands: press / and type a shape\'s name.')
       expect(errors).toEqual([])
@@ -645,7 +645,7 @@ for (const { where, query } of INTERFACES) {
       await expect(page.getByRole('listbox', { name: 'Commands' })).toHaveCount(0)
 
       const dialog = await openMyShapes(page)
-      for (const folder of ['twin-a', 'twin-b']) await expect(dialog.getByRole('region', { name: `Twin pack (${folder})`, exact: true })).toContainText('1 icon, 1 shape')
+      for (const folder of ['twin-a', 'twin-b']) await expect(dialog.getByRole('region', { name: `Twin pack (${folder})`, exact: true })).toContainText('1 picture, 1 shape')
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
 
@@ -653,7 +653,7 @@ for (const { where, query } of INTERFACES) {
       await page.unroute((url) => url.pathname.startsWith('/api/packs'))
       await packRoutes(page, twins.slice(0, 1))
       const again = await openMyShapes(page)
-      await expect(again.getByRole('region', { name: 'Twin pack', exact: true })).toContainText('1 icon, 1 shape')
+      await expect(again.getByRole('region', { name: 'Twin pack', exact: true })).toContainText('1 picture, 1 shape')
       await expect.poll(() => laidShapes(page)).toEqual(['x-twin-a.crate'])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
@@ -670,7 +670,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, folders.map((folder) => pack(folder, 'Twin pack', ['router'])))
       const errors = await openApp(page, query)
       const dialog = await openMyShapes(page)
-      for (const end of ['east', 'west']) await expect(dialog.getByRole('region', { name: `Twin pack (icons-of-my-team-fo…warehouse-floor-${end})`, exact: true })).toContainText('1 icon')
+      for (const end of ['east', 'west']) await expect(dialog.getByRole('region', { name: `Twin pack (icons-of-my-team-fo…warehouse-floor-${end})`, exact: true })).toContainText('1 picture')
       expect(errors).toEqual([])
     })
 
@@ -735,7 +735,7 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
-    test('the list of commands leads with My shapes for “icons” and “my icons”, has it right under “Icon packs…” for “pack”, “packs” and “icon pack”, and finds it by “import”', async ({ page }) => {
+    test('the list of commands leads with My shapes for “icons” and “my icons”, has it right under “Packs…” for “pack”, “packs” and “icon pack”, and finds it by “import”', async ({ page }) => {
       await openApp(page, query)
       for (const typed of ['pack', 'packs', 'icon pack', 'my icons', 'icons', 'import']) {
         await page.keyboard.press('ControlOrMeta+k')

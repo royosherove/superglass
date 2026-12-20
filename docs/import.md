@@ -136,6 +136,9 @@ Otherwise it says only that the file is not one it opens. `superglass new --from
 such a file, so it never says what the file is. A pipe with such a name that you hand to
 `superglass new --from` is read as any pipe is, past its first 1,024 bytes, and no diagram is made.
 
+For a Visio drawing it also tells you a way that works: draw.io opens `.vsdx` files, and a `.drawio` file
+saved there opens in Superglass.
+
 If you drop such a file on the drawing, it is kept as a file. "Open diagram", the command line and an
 agent's tool make no diagram. For the command line and an agent's tool, a link counts as such a file when
 its own name or the name of the file it leads to ends in one of them.

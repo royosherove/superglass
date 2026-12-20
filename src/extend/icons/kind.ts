@@ -1,4 +1,5 @@
 import { SHIPPED_SETS } from '../../art/shippedSets'
+import { NAME } from '../../name.mjs'
 import type { KindRow, KindWork } from '../kinds'
 import type { IconsContent } from './work'
 
@@ -32,12 +33,15 @@ import type { IconsContent } from './work'
  */
 export const BUILT_IN_SETS: readonly { id: string; name: string }[] = [...SHIPPED_SETS.map(({ id, name }) => ({ id, name })), { id: 'classic', name: 'Classic shapes' }]
 
+/** What a card says of an icon set that it is about to add or to install: the set waits to be chosen. */
+export const SET_WAITS = 'It changes no drawing until you choose it.'
+
 export const iconsKind: KindRow = {
   id: 'icons',
   name: 'Icon set',
   plural: 'Icon sets',
   contract: 1,
-  about: 'An icon set: pictures for the shapes.',
+  about: `A new look for the shapes that ${NAME.display} already has. It adds no shape.`,
   ask: 'make me a set of icons like ...',
   keeps: 3,
   builtIn: () => BUILT_IN_SETS,

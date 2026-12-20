@@ -181,6 +181,8 @@ describe('the shape of a place', () => {
     ['superglass-serve-<time>.log', 'a name in the temporary folder'],
     ['into `superglass-exports-Ab12Cd` there', 'a name in the temporary folder'],
     ['window.arch3d.run()', "the page's handle"],
+    ['<div class="arch3d">', "the block's class"],
+    ["data-superglass='{}'", "the block's attribute"],
     ["'arch3d:none'", "a trace's word"],
     ["'arch3d:views'", 'the word before a colon'],
     ['/(\\.arch3d)?\\.json$/i', "a drawing's ending"],
@@ -318,6 +320,8 @@ describe('the allowed list', () => {
     ["the repository's address", '"url": "https://github.com/royosherove/superglass/issues"', 'package.json'],
     ["the repository's address", 'git clone https://github.com/royosherove/superglass-extra-shapes.git', 'README.md'],
     ["the website's address", 'Website: https://superglass.dev', 'README.md'],
+    ["the viewer's address", "export const VIEWER_BASE = 'https://royosherove.github.io/superglass'", 'src/embed/block/blockAddress.mjs'],
+    ["the viewer's address", '[the viewer](https://royosherove.github.io/superglass/v9/look.js)', 'docs/page.md'],
     ['a made-up value', "const address = 'https://arch3d.example.com'", 'cli/doctor.test.ts'],
     ['a made-up value', "mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/cli.test.ts'],
     ["the tests' helper", "await arch3d(['list'])", 'cli/cli.test.ts'],
@@ -341,6 +345,12 @@ describe('the allowed list', () => {
     expect(rows('Website: https://superglass.dev/docs', 'README.md')).toEqual(["the website's address"])
     expect(rows('Website: https://superglass.dev.example.org', 'README.md')).toEqual([''])
     expect(rows('Website: https://superglass.devices', 'README.md')).toEqual([''])
+  })
+
+  it('excuses the viewer’s address whole and with a path behind it, and no longer name and no other account that begins or ends like it', () => {
+    expect(rows('It is https://royosherove.github.io/superglass/v9/look.js there.', 'docs/page.md')).toEqual(["the viewer's address"])
+    expect(rows('It is https://royosherove.github.io/superglass.example there.', 'docs/page.md')).toEqual([''])
+    expect(rows('It is https://ada.github.io/superglass there.', 'docs/page.md')).toEqual([''])
   })
 
   it('excuses a test’s made-up prefix and the tests’ helper in a test’s own file alone', () => {
@@ -968,6 +978,41 @@ describe('a spelling that follows the technical word', () => {
     expect(copies.map(([path, line]) => failed(line('quib'), path, PACK_WAITS))).toEqual(copies.map(() => []))
     const ahead = "a pack's small file spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
     expect(copies.map(([path, line]) => failed(line('zorb'), path, PACK_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+  })
+
+  const THE_BLOCKS_CLASS = { shape: 'a kept shape', form: "the block's class", tech: 'embedClass' }
+  const THE_BLOCKS_ATTRIBUTE = { shape: 'a kept shape', form: "the block's attribute", tech: 'embedAttribute' }
+  /** The opening tag of the element that holds an embedded diagram, as a word spells it: the class by itself and among a person's own, with either quotation mark. */
+  const blockTags = (word: string) => [`<div class="${word}" data-${word}='{}'>`, `<div class='wide ${word} tall' data-${word}="{}">`]
+
+  it('reads the class and the attribute of an embedded diagram of today’s word and of an earlier one as two shapes, and a longer class, a longer attribute and the word by itself as neither', () => {
+    const told = (word: string) => blockTags(word).map((tag) => readAs(`A page holds \`${tag}\`.\n`))
+    expect(told('zorb')).toEqual(blockTags('zorb').map(() => [{ ...THE_BLOCKS_CLASS, left: false, ahead: false }, { ...THE_BLOCKS_ATTRIBUTE, left: false, ahead: false }]))
+    expect(told('quib')).toEqual(blockTags('quib').map(() => [{ ...THE_BLOCKS_CLASS, left: true, ahead: false }, { ...THE_BLOCKS_ATTRIBUTE, left: true, ahead: false }]))
+    for (const other of ['class="zorb-wide"', 'class="wide-zorb"', 'className="zorb"', 'data-zorb-view', 'data-zorbs', 'metadata-zorb', 'zorb']) {
+      const forms = readAs(`A page holds \`${other}\`.\n`).map(({ form }) => form)
+      expect(forms, other).not.toContain(THE_BLOCKS_CLASS.form)
+      expect(forms, other).not.toContain(THE_BLOCKS_ATTRIBUTE.form)
+    }
+    // The declaration's own words, each as a block is spelled with it.
+    expect(TECH.embedClass.read.map((word) => shapes(`class="${word}"`))).toEqual(TECH.embedClass.read.map(() => [['a kept shape', "the block's class"]]))
+    expect(TECH.embedAttribute.read.map((spelling) => shapes(`${spelling}='{}'`))).toEqual(TECH.embedAttribute.read.map(() => [['a kept shape', "the block's attribute"]]))
+  })
+
+  it('fails the class and the attribute of an embedded diagram that running code types, with either word, and an earlier one in a page, a comment and a test', () => {
+    const typed = (form: string, key: string) => [`src/part.ts:1  ${form} typed in running code, and no list allows it: take it from src/name.mjs (\`TECH.${key}\`)`]
+    for (const word of ['zorb', 'quib']) {
+      expect(failed(`const OPENS = '<div class="${word}">'\n`, 'src/part.ts', FOLLOWS), word).toEqual(typed("the block's class", 'embedClass'))
+      expect(failed(`const HOLDS = 'data-${word}'\n`, 'src/part.ts', FOLLOWS), word).toEqual(typed("the block's attribute", 'embedAttribute'))
+    }
+    const copies: [path: string, line: (word: string) => string][] = [
+      ['docs/page.md', (word) => `The diagram stands in \`data-${word}\`.\n`],
+      ['src/part.ts', (word) => `// Reads \`data-${word}\`.\nexport const one = 1\n`],
+      ['src/part.test.ts', (word) => `expect(div.getAttribute('data-${word}')).toBe('{}')\n`],
+    ]
+    const failedIn = (word: string) => copies.map(([path, line]) => failed(line(word), path, FOLLOWS))
+    expect(failedIn('quib')).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of the block's attribute: \`npm run name\` turns it`]))
+    expect(failedIn('zorb')).toEqual(copies.map(() => []))
   })
 
   /** A made-up declaration in which the names of the temporary folder still wait: they are written with the earlier word. */

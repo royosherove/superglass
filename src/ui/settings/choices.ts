@@ -37,7 +37,7 @@ export function useGestures(): Gestures {
 
 /**
  * What this browser keeps of a table: the table while it differs from the defaults, and nothing once it does
- * not, whether "Reset to defaults" or a choice made by hand brought them back.
+ * not, whether "Reset this tab to defaults" or a choice made by hand brought them back.
  */
 function keep(gestures: Gestures): void {
   if (areDefaults(gestures)) removeItem(KEY)

@@ -100,6 +100,10 @@ export interface TechForms extends TechWords {
   packFile: Readonly<TechForm>
   /** The word that begins each name the app makes in the system's temporary folder, with a hyphen and the name's own part behind it. */
   temporary: Readonly<TechForm>
+  /** The class of the element that holds an embedded diagram in a page of a person's own. */
+  embedClass: Readonly<TechForm>
+  /** The attribute of that element which holds the diagram and its options. */
+  embedAttribute: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

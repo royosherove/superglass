@@ -363,6 +363,12 @@ export interface Layer {
   sheetWidth?: number
   sheetX?: number
   sheetZ?: number
+  /**
+   * The outline of the layer's sheet in the 3D view: "rounded", "circle", "diamond" or "hexagon". A layer with
+   * no word has the square sheet, which is never stored as a word. A word that this build does not draw is kept
+   * as it is written and its sheet is drawn square. Read and written through src/model/layerSheet.ts.
+   */
+  sheetShape?: string
 }
 
 export type LabelMode = 'flat' | 'billboard'

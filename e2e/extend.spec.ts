@@ -119,7 +119,7 @@ test.describe('a view that is added to the app', () => {
     expect(await page.evaluate(() => window.__app.remote.currentViewState().factoryView)).toBe('story')
   })
 
-  test('a faulty file is refused in File, Extensions, in sentences, and adds nothing', async ({ page }) => {
+  test('a faulty file is refused in File, Extensions, in sentences, and adds nothing; the button that ends the dialog’s head leads to the dialog that says how one is made', async ({ page }) => {
     await ready(page)
     const before = await tabs(page)
     await page.evaluate(() => window.__app.runCommand('extend.manage'))
@@ -129,6 +129,16 @@ test.describe('a view that is added to the app', () => {
     await expect(dialog.locator('[data-extend-faults]')).toContainText('"name" must be its name')
     expect(await tabs(page)).toEqual(before)
     expect(await listed(page)).toBeNull()
+
+    // The button is named as its command, read and never typed. That dialog stands in place of this one, and Escape leaves none, with the keyboard back at the stage.
+    const guide = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'help.extend')!.title)
+    await dialog.locator('.k-dialog__desc').getByRole('button', { name: guide, exact: true }).click()
+    await expect(page.locator('[data-extend-guide]')).toBeVisible()
+    await expect(page.locator('[data-extend-dialog]')).toHaveCount(0)
+    expect(await ui<string | null>(page, 'dialog')).toBe('extendGuide')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
   })
 
   test('Basic is one picture before a view is offered and after it is taken out', async ({ page }) => {

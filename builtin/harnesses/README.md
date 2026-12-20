@@ -50,4 +50,8 @@ Every shape here has the same outline: box.
 - **Cloud agent session** (`cloud-session`): An agent working in a hosted sandbox, away from anyone's laptop.
   - Label: Cloud session.
 
+Claude Code and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the
+pictures of Claude Code, Gemini CLI, ChatGPT Desktop and VS Code with Copilot recall the logos so that you can tell the products. Superglass is not affiliated
+with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

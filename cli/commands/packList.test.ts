@@ -334,7 +334,8 @@ describe('superglass pack remove', () => {
       expect(await pack(['remove', 'hello', '--dir', workspace], typed)).toMatchObject({ code: EXIT.refused, out: 'Nothing was removed.', err: question(workspace) })
     }
     const piped = await pack(['remove', 'hello', '--dir', workspace])
-    expect(piped).toMatchObject({ code: EXIT.refused, out: 'Nothing was removed: there is no terminal to ask at.\nRun it again with --yes to remove without the question.', err: '' })
+    expect(piped).toMatchObject({ code: EXIT.refused, out: 'Nothing was removed: there is no terminal to ask at.\nThe question needs a person at a terminal: run the command there.', err: '' })
+    expect(piped.out).not.toMatch(/--[a-z]/)
     expect(piped.readStdin).not.toHaveBeenCalled()
     expect(vi.mocked(typedLine)).toHaveBeenCalledTimes(3)
     expect(holds(workspace)).toEqual(stood)

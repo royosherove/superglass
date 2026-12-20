@@ -5,18 +5,24 @@ import { Quaternion, Vector3 } from 'three'
 import type { Mesh, Object3D } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createNode } from '../../model/defaults'
+import { noteDocBlocks } from '../../model/noteDocBlocks'
 import { HEADING_SCALES } from '../../model/noteDoc'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { labelFont } from '../fonts'
 import { faceLabelBox } from '../nodes/labelLayout'
 import { followLabelView } from '../nodes/labelView'
 import { closeStage, frame, look, mount, node, openStage, shape, state } from '../nodes/ringStage.testkit'
+import { LINE_HEIGHT } from '../nodes/textFit'
 import { DOTS } from './noteDocCut'
-import { BLOCK_GAP, PAGE_FLOOR } from './noteDocRows'
+import { rowInPieces } from './noteDocPieces'
+import { BLOCK_GAP, noteDocRows, PAGE_FLOOR } from './noteDocRows'
 
 /** How often the reader of marks was asked. */
 const reader = vi.hoisted(() => ({ asked: 0 }))
+/** The stand-in text says at once that it is laid out, or keeps it until the row tells: what it has to say waits here. */
+const laying = vi.hoisted(() => ({ later: false, waiting: [] as (() => void)[] }))
 
 vi.mock('../../factory/stage', async () => (await import('../nodes/ringLooks.testkit')).stage)
 vi.mock('../../sim/pulse', async () => (await import('../nodes/ringLooks.testkit')).pulse)
@@ -40,7 +46,11 @@ vi.mock('@react-three/drei', async () => {
   }
   /** The stage's text, which says how large it came out: here every text is two of its font sizes high, whatever its words. */
   function Text({ ref, children, onSync, ...asked }: Asked) {
-    useLayoutEffect(() => onSync?.({ textRenderInfo: { blockBounds: [0, -2 * asked.fontSize, asked.maxWidth, 0] } }))
+    useLayoutEffect(() => {
+      const say = (): void => onSync?.({ textRenderInfo: { blockBounds: [0, -2 * asked.fontSize, asked.maxWidth, 0] } })
+      if (laying.later) laying.waiting.push(say)
+      else say()
+    })
     return (
       <mesh ref={ref} name="text" userData={{ text: children, ...asked }}>
         <meshBasicMaterial transparent />
@@ -57,9 +67,12 @@ const MARKED = '# Plan\n\nShip the **first** cut.\n\n- one\n- two'
 const PARAGRAPHS = Array.from({ length: 40 }, (_, index) => `Part ${index} said.`)
 const LONG = PARAGRAPHS.join('\n\n')
 
-/** Puts a sticky note with these words into the diagram: a document where it has the word, else plain. */
-function note(id: string, label: string, document: boolean): NodeItem {
-  const made: NodeItem = { ...createNode({ id, kind: 'note', layerId: node('box').layerId, x: 0, z: -600, label }), ...(document ? { labelAs: 'markdown' as const } : null) }
+/** Where `look` looks: the middle of the picture. */
+const inMiddle = (): { x: number; z: number } => node('person').position
+
+/** Puts a sticky note with these words into the diagram: a document where it has the word, else plain. It stands at `place`, away from the other shapes unless told. */
+function note(id: string, label: string, document: boolean, place = { x: 0, z: -600 }): NodeItem {
+  const made: NodeItem = { ...createNode({ id, kind: 'note', layerId: node('box').layerId, x: place.x, z: place.z, label }), ...(document ? { labelAs: 'markdown' as const } : null) }
   act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, [id]: made } } })))
   return made
 }
@@ -102,9 +115,18 @@ function readFrom(side: 'south' | 'north'): void {
   followLabelView({ quaternion: round.multiply(lean) })
 }
 
+/** The reader comes so near that a line of a note is well over the floor, with every note in the picture; the stage has shared its pieces a frame later. */
+function near(): void {
+  look(0.6)
+  frame()
+  frame()
+}
+
 describe('a sticky note on the stage', () => {
   beforeEach(async () => {
     reader.asked = 0
+    laying.later = false
+    laying.waiting.length = 0
     await openStage()
     readFrom('south')
   })
@@ -259,6 +281,161 @@ describe('a sticky note on the stage', () => {
     expect(tag.endsWith(DOTS)).toBe(true)
     expect(words.startsWith(`${tag.slice(0, -DOTS.length)} `)).toBe(true)
     expect(tag.length).toBeLessThan(words.length / 4)
+  })
+
+  it('draws the strong, slanted and code words of a line as pieces of their row once the stage gave the page its share: each in its cut, where the layout puts it', () => {
+    const typed = '# Plan\n\nShip the **first** cut *today* with `npm test`.'
+    const made = note('doc', typed, true, inMiddle())
+    const size = made.style.fontSize
+    const room = faceLabelBox('note', made.size, size)
+    const row = rowInPieces(noteDocRows(noteDocBlocks(typed))[1], made.style, room.maxWidth)
+    mount(['doc'])
+    // Before the stage gave a share: a text a row, the row with pieces on the lines of its pieces.
+    expect(texts('doc').map((one) => one.text)).toEqual(['Plan', row.text])
+    near()
+    const drawn = texts('doc')
+    const pieces = row.pieces ?? []
+    expect(pieces.map((piece) => piece.text)).toEqual(['Ship the', 'first', 'cut', 'today', 'with', 'npm', 'test', '.'])
+    expect(drawn.map((one) => one.text)).toEqual(['Plan', ...pieces.map((piece) => piece.text)])
+    expect(drawn.slice(1).map((one) => one.font)).toEqual(pieces.map((piece) => labelFont(piece.bold, piece.italic, piece.font)))
+    expect(new Set(drawn.slice(1).map((one) => one.font)).size).toBe(4)
+    const top = drawn[1].z
+    for (const [at, piece] of pieces.entries()) {
+      expect(drawn[at + 1]).toMatchObject({ anchorX: 'left', anchorY: 'top', fontSize: size * piece.size, shown: true })
+      expect(drawn[at + 1].x).toBeCloseTo(-room.maxWidth / 2 + piece.x * size)
+      expect(drawn[at + 1].z - top).toBeCloseTo((piece.line * LINE_HEIGHT + piece.drop) * size)
+    }
+  })
+
+  it('draws a page with pieces as one text a row again from so far that a line is under the floor, and where it is out of sight', () => {
+    const made = note('doc', 'Ship the **first** cut.', true, inMiddle())
+    // The same words on a note that stands outside the picture.
+    note('away', 'Ship the **first** cut.', true)
+    mount(['doc', 'away'])
+    near()
+    expect(texts('doc').map((one) => one.text)).toEqual(['Ship the', 'first', 'cut.'])
+    expect(texts('away').map((one) => one.text)).toEqual(['Ship the first cut.'])
+    look(PAGE_FLOOR / 2 / made.style.fontSize)
+    frame()
+    frame()
+    expect(texts('doc').map((one) => one.text)).toEqual(['Ship the first cut.'])
+    near()
+    expect(texts('doc')).toHaveLength(3)
+  })
+
+  it('keeps the one text of a row in sight until every piece is laid out, and the pieces until the one text is: the row never stands empty', () => {
+    const made = note('doc', 'Ship the **first** cut.', true, inMiddle())
+    mount(['doc'])
+    const seen = (): [string, boolean][] => texts('doc').map((one) => [one.text, one.shown])
+    const allSay = (): void => act(() => laying.waiting.splice(0).forEach((say) => say()))
+    laying.later = true
+    near()
+    expect(seen()).toEqual([
+      ['Ship the first cut.', true],
+      ['Ship the', false],
+      ['first', false],
+      ['cut.', false],
+    ])
+    allSay()
+    expect(seen()).toEqual([
+      ['Ship the', true],
+      ['first', true],
+      ['cut.', true],
+    ])
+    // From far the page asks for no pieces: they stay until the one text is laid out.
+    look(PAGE_FLOOR / 2 / made.style.fontSize)
+    frame()
+    frame()
+    expect(seen()).toEqual([
+      ['Ship the first cut.', false],
+      ['Ship the', true],
+      ['first', true],
+      ['cut.', true],
+    ])
+    // Near again before the one text has said anything: what the pieces had to say meanwhile changes nothing.
+    near()
+    allSay()
+    expect(seen()).toEqual([
+      ['Ship the', true],
+      ['first', true],
+      ['cut.', true],
+    ])
+    look(PAGE_FLOOR / 2 / made.style.fontSize)
+    frame()
+    frame()
+    allSay()
+    expect(seen()).toEqual([['Ship the first cut.', true]])
+  })
+
+  it('lays no text of another note again where the words of one note with pieces change', () => {
+    note('doc', 'Ship the **first** cut.', true, inMiddle())
+    note('other', 'Keep the **second** one.', true, inMiddle())
+    mount(['doc', 'other'])
+    near()
+    const objects = (id: string): Object3D[] => {
+      const found: Object3D[] = []
+      shape(id).traverse((object) => {
+        if (object.name === 'text') found.push(object)
+      })
+      return found
+    }
+    const before = objects('other')
+    expect(before).toHaveLength(3)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, doc: { ...s.doc.nodes.doc, label: 'Ship the **third** cut *now*.' } } } })))
+    frame()
+    frame()
+    expect(texts('doc').map((one) => one.text)).toEqual(['Ship the', 'third', 'cut', 'now', '.'])
+    const after = objects('other')
+    expect(after).toHaveLength(3)
+    for (const [at, object] of after.entries()) expect(object).toBe(before[at])
+  })
+
+  it('gives the pieces of a note whose words lose their marks to another note', () => {
+    const forty = Array.from({ length: 20 }, () => '**a** b').join(' ')
+    const ids = Array.from({ length: 8 }, (_, at) => `doc ${at}`)
+    for (const id of ids) note(id, forty, true, inMiddle())
+    mount(ids)
+    near()
+    const pieces = (id: string): number => texts(id).filter((one) => one.text === 'a' || one.text === 'b').length
+    const without = ids.filter((id) => pieces(id) === 0)
+    expect(without).toHaveLength(1)
+    const [had] = ids.filter((id) => pieces(id) === 40)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, [had]: { ...s.doc.nodes[had], label: 'No mark is left.' } } } })))
+    frame()
+    frame()
+    expect(texts(had).map((one) => one.text)).toEqual(['No mark is left.'])
+    expect(pieces(without[0])).toBe(40)
+  })
+
+  it('makes three hundred texts of pieces on the whole stage at the most, and forty a note', () => {
+    // Twenty strong words between twenty plain ones: forty pieces a paragraph.
+    const forty = Array.from({ length: 20 }, () => '**a** b').join(' ')
+    const ids = Array.from({ length: 9 }, (_, at) => `doc ${at}`)
+    for (const id of ids) note(id, forty, true, inMiddle())
+    note('two', `${forty}\n\n${forty}`, true, inMiddle())
+    mount([...ids, 'two'])
+    near()
+    const pieces = (id: string): number => texts(id).filter((one) => one.text === 'a' || one.text === 'b').length
+    const made = [...ids, 'two'].map(pieces)
+    expect(made.every((count) => count === 0 || count === 40)).toBe(true)
+    expect(made.reduce((sum, count) => sum + count, 0)).toBe(280)
+  })
+
+  it('gives the selected note its pieces before the notes that are nearer the reader', () => {
+    const forty = Array.from({ length: 20 }, () => '**a** b').join(' ')
+    const nearer = Array.from({ length: 8 }, (_, at) => `doc ${at}`)
+    const [first] = nearer.map((id) => note(id, forty, true, inMiddle()))
+    // With a corner of its room in the middle of the picture: in sight, farther than the eight, with nothing left of the count.
+    const room = faceLabelBox('note', first.size, first.style.fontSize)
+    note('held', forty, true, { x: inMiddle().x + room.maxWidth / 2, z: inMiddle().z + room.maxHeight / 2 })
+    mount([...nearer, 'held'])
+    near()
+    const pieces = (id: string): number => texts(id).filter((one) => one.text === 'a' || one.text === 'b').length
+    expect(pieces('held')).toBe(0)
+    act(() => useUI.getState().select({ nodeIds: ['held'], edgeIds: [] }))
+    near()
+    expect(pieces('held')).toBe(40)
+    expect(nearer.map(pieces).reduce((sum, count) => sum + count, 0)).toBe(240)
   })
 
   it('draws nothing for a document with no words', () => {

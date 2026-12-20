@@ -1,0 +1,152 @@
+import { Check, ChevronDown, Copy } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { extendPrompt } from '../../api/extendPrompt'
+import { getCommand, runCommand } from '../../commands/registry'
+import { ways } from '../../extend/ways'
+import type { WayRow } from '../../extend/ways'
+import { useUI } from '../../store/uiStore'
+import { connect, useConnect } from '../connect/store'
+import { useKinds } from '../extend/follow'
+import { Button, Dialog } from '../kit'
+import { Icon } from '../kit/Icon'
+import { useCopy } from '../kit/useCopy'
+import { EXTEND_GUIDE_TITLE } from './guideCommand'
+import { CLOSE, COPY_PROMPT, copyFor, doorFor, EXAMPLES, examplesOf, guideSays, pageSays, whoMakesSays } from './guideWords'
+import type { RowExample } from './guideWords'
+import './extendGuide.css'
+
+function close(): void {
+  useUI.getState().openDialog(null)
+}
+
+/** Closes this dialog and opens the place where a row's last step is done: a command that opens a dialog waits for none to be open. */
+function goTo(door: string): void {
+  close()
+  runCommand(door)
+}
+
+/**
+ * The quiet button of a row: it copies the row's three lines for an agent of the person's own, with what the
+ * server that answers says of itself, and says for a moment how the copy went. The lines are drawn nowhere.
+ */
+function CopyPrompt({ row }: { row: WayRow }) {
+  const facts = useConnect((s) => s.facts)
+  const { copied, says, copy } = useCopy(extendPrompt(row, facts))
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={copied === 'yes' ? <Check /> : <Copy />}
+      // How the copy went is the button's own words: a label would be heard in their place.
+      aria-label={says === null ? copyFor(row.name) : undefined}
+      onClick={() => void copy()}
+      data-extend-copy
+    >
+      {says ?? COPY_PROMPT}
+    </Button>
+  )
+}
+
+/**
+ * What an open row adds under its words: its examples by name, each with what it shows and where it is found, and
+ * the one line of what it cannot be. Words alone: it has no button and starts nothing. The examples are read when
+ * the row is opened.
+ */
+function RowMore({ row, id }: { row: WayRow; id: string }) {
+  const [found, setFound] = useState<readonly RowExample[]>([])
+  const way = row.id
+  useEffect(() => {
+    let shown = true
+    // An example that cannot be read is left out: the row still says what it cannot be.
+    void examplesOf(way).then(
+      (rows) => shown && setFound(rows),
+      () => undefined,
+    )
+    return () => {
+      shown = false
+    }
+  }, [way])
+  const page = pageSays(row)
+  return (
+    <div id={id} className="xg__more" data-extend-more>
+      {found.length > 0 && (
+        <>
+          <h4 className="xg__examples-head">{EXAMPLES}</h4>
+          <ul className="xg__examples">
+            {found.map((example) => (
+              <li key={example.name} className="xg__example" data-extend-example>
+                <span className="xg__example-name">{example.name}</span>
+                {example.shows !== undefined && <span>{example.shows}</span>}
+                {example.found !== undefined && <span className="xg__found">{example.found}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {page !== null && <p data-extend-page>{page}</p>}
+      <p>{row.cannot}</p>
+    </div>
+  )
+}
+
+/**
+ * One row: what it is, who makes it, one button to where it is added and one that copies a prompt. Its name is
+ * the button that opens it to its examples; it is closed whenever the dialog opens.
+ */
+function Row({ row }: { row: WayRow }) {
+  const [open, setOpen] = useState(false)
+  const more = useId()
+  const door = getCommand(row.door)?.title
+  return (
+    <li className="xg__row" data-extend-way={row.id}>
+      <div className="xg__text">
+        <h3 className="xg__name">
+          <button type="button" className="xg__opens" aria-expanded={open} aria-controls={open ? more : undefined} onClick={() => setOpen(!open)} data-extend-opens>
+            {row.name}
+            <Icon className="xg__chevron">
+              <ChevronDown />
+            </Icon>
+          </button>
+        </h3>
+        <p className="xg__about">{row.about}</p>
+        <p className="xg__who">{whoMakesSays(row)}</p>
+      </div>
+      <div className="xg__doors">
+        {door !== undefined && (
+          <Button onClick={() => goTo(row.door)} aria-label={doorFor(door, row.name)} data-extend-door={row.door}>
+            {door}
+          </Button>
+        )}
+        <CopyPrompt row={row} />
+      </div>
+      {open && <RowMore row={row} id={more} />}
+    </li>
+  )
+}
+
+/**
+ * What a person can add of their own: one row for each way of the table (`../../extend/ways`). It lists nothing
+ * that is installed and keeps nothing.
+ */
+export default function ExtendGuideBody() {
+  // The rows of the kinds follow the registry: a kind that comes while the dialog is open brings its row.
+  useKinds()
+  // A prompt names the server that answers: one look where none is known of.
+  useEffect(() => {
+    if (useConnect.getState().facts === null) void connect.look(false)
+  }, [])
+  const footer = (
+    <Button variant="primary" onClick={close} data-autofocus>
+      {CLOSE}
+    </Button>
+  )
+  return (
+    <Dialog open onClose={close} title={EXTEND_GUIDE_TITLE} description={guideSays()} width={560} className="xg-dialog" footer={footer}>
+      <ul className="xg" data-extend-guide>
+        {ways().map((row) => (
+          <Row key={row.id} row={row} />
+        ))}
+      </ul>
+    </Dialog>
+  )
+}

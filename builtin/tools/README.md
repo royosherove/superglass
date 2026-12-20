@@ -40,4 +40,8 @@ that the agent is joined to by a line. A work queue comes before an agent, and t
 - **Factory stage** (`factory-stage`): One stage of the factory: plan, build, verify or ship.
   - Outline: zone, which holds other shapes. Label: Stage. Also found by: phase lane step.
 
+E2B and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the picture
+of E2B recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the
+right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

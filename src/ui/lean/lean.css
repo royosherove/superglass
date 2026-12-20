@@ -1674,6 +1674,27 @@
  * The strip of the lit kind, under the rows and never over one: its name, what it is, what it goes with, each on
  * a line of its own. It has the room of its three lines whatever it says, so that the rows above stand still.
  */
+/*
+ * Where no kind fits: the rows are no taller than their sentence, and the line of shapes of one's own stands
+ * right under it, in line with it.
+ */
+.lean-shapes__rows:has(> .lean-shapes__none) {
+  flex: 0 1 auto;
+}
+
+.lean-shapes__own {
+  flex: none;
+  padding: var(--sp-2) var(--sp-2) 0;
+}
+
+/*
+ * At the largest text the sentence above needs nearly all the room that a low window leaves: the line is its
+ * button alone there, so that the sentence stays whole.
+ */
+:root[data-text-size='150'] .lean-shapes__own > span {
+  display: none;
+}
+
 .lean-shapes__strip {
   display: flex;
   flex: none;

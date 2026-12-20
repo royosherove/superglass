@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../../../testing/time'
 import type { ExplanationBlock } from '../../../model/types'
-import { asKind, deleted, marked, newParagraph, typed } from './noteDocSteps'
-import type { Stepped } from './noteDocSteps'
-import { blocksOfNote } from './noteDocStepsTexts'
+import { asKind, BLOCKS_FULL, deleted, marked, newParagraph, NO_ROOM, typed } from './noteDocSteps'
+import type { Caret, Stepped } from './noteDocSteps'
+import { blocksOfNote, sign } from './noteDocStepsTexts'
+import { endOf } from './noteDocStepsTestkit'
+import { LISTS_12, PARAGRAPHS_150, THREE_WORDS, listsByTurns } from './noteLooksLongTexts'
+import { laid, pasted } from './noteLooksTyping'
 
 /** What the steps hand the one writer and the one reader of marks: how often, and how many characters. */
 const handed = vi.hoisted(() => ({ writes: 0, reads: 0, characters: 0 }))
@@ -60,5 +63,78 @@ describe('the cost of one step on a note as it looks', () => {
       return quickestOf(5, () => typed(note, middle, 'x'), steadyMs)
     }
     expect(timeAt(9_900)).toBeLessThan(timeAt(2_475) * 12)
+  })
+})
+
+/** A note of one paragraph fewer than a note holds, and the caret at the end of its last line. */
+const FULL = blocksOfNote(Array.from({ length: 199 }, (_, i) => `paragraph ${i} ${'w'.repeat(30)}`).join('\n\n'))
+const AT_ITS_END: Caret = { block: 198, item: 0, offset: `paragraph 198 ${'w'.repeat(30)}`.length }
+const SMALL = blocksOfNote('Ask the night shift')
+const AT_SMALL_END: Caret = { block: 0, item: 0, offset: 19 }
+
+/** Signs that draw nothing, or next to nothing, by their numbers: some are no words to a note, some are. */
+const BLANK_SIGNS = [
+  0x20, 0x9, 0xa0, 0x200b, 0x3000, 0x2028, 0xb, 0xc, 0x0, 0xfeff, 0x200e, 0x2060, 0x1f, 0x7f, 0x85, 0x180e, 0x200d, 0xad, 0x2800, 0x3164, 0x115f, 0xfe0f, 0x34f, 0x202e,
+  0x1b, 0xfffd, 0xe0001, 0xd800,
+]
+const linesOf = (point: number, lines: number): string => `${sign(point)}\n`.repeat(lines)
+const MB5 = 5_000_000
+
+describe('the cost of a text laid into a note as it looks', () => {
+  beforeEach(() => {
+    Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+  })
+
+  it.each(BLANK_SIGNS)('is a handful of steps for 400 lines of one sign that draws nothing, in a note with room for one line: U+%s', (point) => {
+    const stepped = laid(FULL, AT_ITS_END, linesOf(point, 400))
+    expect(handed.reads).toBeLessThanOrEqual(5)
+    if (!stepped.ok) expect(stepped.why).toBe(BLOCKS_FULL)
+    else expect(stepped.blocks.length).toBe(FULL.length)
+  })
+
+  it('is no step at all for a text longer than a note holds: it is refused before it is read', () => {
+    expect(laid(FULL, AT_ITS_END, '\n'.repeat(MB5))).toEqual({ ok: false, why: NO_ROOM })
+    expect(handed).toMatchObject({ writes: 0, reads: 0 })
+  })
+
+  it('is one step for a paste of line breaks alone, however long: what a note holds of it is read, and nothing that is seen is left out', () => {
+    const { stepped, cut } = pasted(FULL, AT_ITS_END, '\n'.repeat(MB5))
+    expect(cut).toBe(false)
+    expect(stepped).toMatchObject({ ok: true, blocks: FULL, caret: { block: 198, opens: 'text' } })
+    expect(handed.reads).toBe(1)
+    expect(pasted(SMALL, AT_SMALL_END, ' again')).toMatchObject({ cut: false, stepped: { ok: true } })
+  })
+
+  itByTheClock('is under two seconds for any paste: 5 MB of line breaks, 5 MB of lines of each sign that draws nothing, 20 KB into a full note', () => {
+    const pastes: Array<[name: string, text: string]> = [['line feeds', '\n'.repeat(MB5)], ['carriage returns', '\r'.repeat(MB5)], ...BLANK_SIGNS.map((point): [string, string] => [`U+${point.toString(16)}`, linesOf(point, MB5 / 2)])]
+    for (const [name, text] of pastes) {
+      for (const [note, at] of [[FULL, AT_ITS_END], [SMALL, AT_SMALL_END]] as const) expect(quickestOf(1, () => pasted(note, at, text)), `5 MB of ${name}`).toBeLessThan(2000)
+    }
+    expect(quickestOf(1, () => pasted(FULL, AT_ITS_END, linesOf(0x20, 10_000)))).toBeLessThan(2000)
+    expect(quickestOf(1, () => pasted([], { block: -1, item: 0, offset: 0, opens: 'text' }, 'a\n'.repeat(MB5 / 2)))).toBeLessThan(2000)
+  })
+
+  const NOTES = [['three words', blocksOfNote(THREE_WORDS)], ['150 paragraphs', blocksOfNote(PARAGRAPHS_150)], ['twelve lists of a hundred items', blocksOfNote(LISTS_12)]] as const
+  const [[, SHORT]] = NOTES
+  /** So many lines of one letter, as lists of a hundred by turns, begun on a line of their own. */
+  const shortLines = (lines: number): string => `\n${listsByTurns(lines)}`
+
+  it('reads the whole note a few times for a text of many lines, and each line by itself: the characters read grow with the lines, not with their square', () => {
+    const readFor = (lines: number): number => {
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      expect(laid(SHORT, endOf(SHORT), shortLines(lines))).toMatchObject({ ok: true })
+      return handed.characters
+    }
+    const [few, many] = [readFor(300), readFor(1_200)]
+    // Four times the lines: sixteen times the characters where every line reads the whole note.
+    expect(many).toBeLessThan(few * 6)
+    expect(many).toBeLessThan(60_000)
+  })
+
+  itByTheClock('is under two seconds for 2,400 short lines of words, laid as lists, whatever the note holds already, and for 1,600 that a note has room for', () => {
+    for (const [name, note] of NOTES) {
+      expect(quickestOf(1, () => expect(laid(note, endOf(note), shortLines(2_400))).toEqual({ ok: false, why: NO_ROOM })), `into a note of ${name}`).toBeLessThan(2000)
+    }
+    expect(quickestOf(1, () => expect(laid(SHORT, endOf(SHORT), shortLines(1_600))).toMatchObject({ ok: true }))).toBeLessThan(2000)
   })
 })

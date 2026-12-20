@@ -1,6 +1,7 @@
 import { readIconSet, setCounts } from '../../art/check'
 import type { IconSetContent } from '../../art/check'
 import type { KindWork } from '../kinds'
+import { SET_WAITS } from './kind'
 import { papersAfter } from './papers'
 import { showsOfSet } from './shows'
 
@@ -26,7 +27,7 @@ export function saysOfSet(content: IconsContent): string {
   const { own } = setCounts(content)
   const rest = content.grammar ? 'its grammar for the rest' : 'Icon tiles for the rest'
   const drew = own === 0 ? 'every picture from its grammar' : `${pictures(own)} of its own, ${rest}`
-  return `It adds an icon set: ${drew}. It changes no drawing until you choose it.`
+  return `It adds an icon set: ${drew}. ${SET_WAITS}`
 }
 
 /**

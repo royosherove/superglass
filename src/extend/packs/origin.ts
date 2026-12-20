@@ -5,6 +5,7 @@ import { NAME } from '../../name.mjs'
 import { capProblems, describe, inMarks, isRecord } from '../format'
 import { PACK_LIMITS } from './manifest'
 import type { PackFrom } from './manifest'
+import { setFilesMost } from './packIconSet'
 import { BYTES_MOST, onADisk, readPackPath } from './packPath'
 import { isHex, readPackAddresses, readPackSource, SOURCE_SAYS, sourceSaid } from './source'
 import type { PackSource } from './source'
@@ -37,7 +38,7 @@ const ORIGIN_FORMAT = markWritten('origin')
 const ORIGIN_VERSION = 1
 
 export const ORIGIN_LIMITS = {
-  /** Rows of files: the small file, a pack's pictures, its shapes and a picture for each shape. */
+  /** Rows of files beside those of an icon set: the small file, a pack's pictures, its shapes and a picture for each shape. */
   rows: 1 + PACK_LIMITS.icons + 2 * PACK_LIMITS.shapes,
   /** Bytes of the note. */
   bytes: 400_000,
@@ -160,14 +161,15 @@ function fileOf(row: unknown, seen: Set<string>): OriginFile | string {
   return { path, bytes, sha256 }
 }
 
-/** The rows of a note's files; none of them is read where there are more than a pack has. */
+/** The rows of a note's files; none of them is read where there are more than a pack has, with the files of an icon set. */
 function filesOf(rows: unknown, faults: string[]): OriginFile[] {
   if (!Array.isArray(rows)) {
     faults.push(`"files" must be a list of the files that were written; it is ${describe(rows)}.`)
     return []
   }
-  if (rows.length > ORIGIN_LIMITS.rows) {
-    faults.push(`"files" has ${formatCount(rows.length)} rows; a pack is ${formatCount(ORIGIN_LIMITS.rows)} files at the most.`)
+  const most = ORIGIN_LIMITS.rows + setFilesMost()
+  if (rows.length > most) {
+    faults.push(`"files" has ${formatCount(rows.length)} rows; a pack is ${formatCount(most)} files at the most.`)
     return []
   }
   const seen = new Set<string>()

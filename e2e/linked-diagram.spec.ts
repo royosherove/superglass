@@ -83,6 +83,8 @@ const ADDRESS = `https://${HOST}/team/payments.superglass.json`
 const ELSEWHERE = 'https://raw.example/team/payments.superglass.json'
 
 const question = (page: Page): Locator => page.getByRole('dialog', { name: 'Download a linked diagram?' })
+/** The question that follows a press which just linked the shape to the address a host named. */
+const followed = (page: Page): Locator => page.getByRole('dialog', { name: 'Download from the address you just linked?' })
 /** The ids of the workspace's diagrams that are called `name`: other cases make diagrams of their own beside this one. */
 const workspaceHas = async (request: APIRequestContext, name: string): Promise<string[]> =>
   ((await (await request.get('/api/diagrams')).json()) as { diagrams: Array<{ id: string; name: string }> }).diagrams.filter((each) => each.name === name).map((each) => each.id)
@@ -382,7 +384,8 @@ for (const { where, shell } of INTERFACES) {
       await testInfo.attach('the kept copy, opened at once', { path: keptPicture, contentType: 'image/png' })
 
       // Where the copy is gone from the folder, going inside asks again. A host that sends on: its place stands
-      // on a line of its own, and is asked about by a new question once that button has stood for a moment.
+      // on a line of its own, and one press links the shape to it once that button has stood for a moment. The
+      // place is then asked about by a new question, as the shape's own link.
       await page.locator(TAB).first().click()
       await expect.poll(() => onStage(page)).toBe(home.name)
       kept.clear()
@@ -393,18 +396,24 @@ for (const { where, shell } of INTERFACES) {
       await question(page).getByRole('button', { name: 'Download' }).click()
       await expect(question(page).locator('[data-linked-says]')).toHaveText('The diagram is not at this address: the host names another place. Superglass asked nothing of that place.')
       await expect(question(page).locator('[data-linked-to]')).toHaveText(ELSEWHERE)
-      const instead = question(page).getByRole('button', { name: 'Ask about that address instead' })
-      await expect(instead).not.toHaveAttribute('aria-disabled', 'true')
-      await instead.click()
-      await expect(question(page).locator('[data-linked-host]')).toHaveText('raw.example')
-      await expect(question(page)).toContainText('The host of the linked address names this one instead, at this host:')
-      await expect(question(page).locator('[data-linked-says]')).toHaveCount(0)
+      const link = question(page).getByRole('button', { name: 'Link this shape to that address' })
+      await expect(link).not.toHaveAttribute('aria-disabled', 'true')
+      const namedPicture = testInfo.outputPath('the-address-a-host-names.png')
+      await page.screenshot({ path: namedPicture })
+      await testInfo.attach('the address a host names, with the press that links the shape to it', { path: namedPicture, contentType: 'image/png' })
+      await link.click()
+      await expect.poll(() => linkOf(page, id)).toBe(ELSEWHERE)
+      await expect(question(page)).toHaveCount(0)
+      await expect(followed(page).locator('[data-linked-host]')).toHaveText('raw.example')
+      await expect(followed(page)).toContainText('This shape now links to a diagram on the web, at this host:')
+      await expect(followed(page).locator('[data-linked-stays]')).toHaveText('“Not now” downloads nothing and keeps the new link. Undo brings the old link back.')
+      await expect(followed(page).locator('[data-linked-says]')).toHaveCount(0)
 
       // A refusal says its sentence in the question, which stays open with "Close", and nothing opens.
       answer = { status: 502, body: { error: '…', code: 'not-reached' } }
-      await question(page).locator('[data-takes-presses="true"]').waitFor()
-      await question(page).getByRole('button', { name: 'Download' }).click()
-      await expect(question(page).locator('[data-linked-says]')).toHaveText('The host could not be reached, or it did not send the whole diagram within 20 seconds.')
+      await followed(page).locator('[data-takes-presses="true"]').waitFor()
+      await followed(page).getByRole('button', { name: 'Download' }).click()
+      await expect(followed(page).locator('[data-linked-says]')).toHaveText('The host could not be reached, or it did not send the whole diagram within 20 seconds.')
       // The address that the host named was asked for as a kept copy first, as a press on a shape asks.
       expect(sent).toEqual([
         { address: ADDRESS, do: 'open' },
@@ -412,9 +421,9 @@ for (const { where, shell } of INTERFACES) {
         { address: ELSEWHERE, do: 'open' },
         { address: ELSEWHERE, do: 'fetch' },
       ])
-      await expect(question(page).locator('[data-linked-no]')).toHaveText('Close')
-      await question(page).locator('[data-linked-no]').click()
-      await expect(question(page)).toHaveCount(0)
+      await expect(followed(page).locator('[data-linked-no]')).toHaveText('Close')
+      await followed(page).locator('[data-linked-no]').click()
+      await expect(followed(page)).toHaveCount(0)
       await expect(page.locator(TAB)).toHaveCount(2)
       await expect.poll(() => onStage(page)).toBe(home.name)
       expect(errors).toEqual([])
@@ -696,7 +705,7 @@ async function linkTheShape(page: Page, link: string): Promise<string> {
   )
 }
 
-test('a copy that came with the folder under the address a host names opens with no second question, and is never called the person’s own download', async ({ page, request }) => {
+test('a shape whose address sends on is linked to the address the host names by one press; a copy kept of that address opens at once, and going inside again asks nobody; Undo brings the old link back', async ({ page, request }) => {
   test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
   const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
   const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
@@ -727,9 +736,10 @@ test('a copy that came with the folder under the address a host names opens with
     await askByKey(page, id)
     await question(page).locator('[data-takes-presses="true"]').waitFor()
     await question(page).getByRole('button', { name: 'Download' }).click()
-    const instead = question(page).getByRole('button', { name: 'Ask about that address instead' })
-    await expect(instead).not.toHaveAttribute('aria-disabled', 'true')
-    await instead.click()
+    await expect(question(page).locator('[data-linked-to]')).toHaveText(ELSEWHERE)
+    const link = question(page).getByRole('button', { name: 'Link this shape to that address' })
+    await expect(link).not.toHaveAttribute('aria-disabled', 'true')
+    await link.click()
 
     // The copy opens at once: no question says that a host is asked now, and no download is sent for that address.
     await expect.poll(() => onStage(page)).toBe(payments.name)
@@ -739,13 +749,130 @@ test('a copy that came with the folder under the address a host names opens with
       { address: first, do: 'fetch' },
       { address: ELSEWHERE, do: 'open' },
     ])
-    await expect(page.getByText(`Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first()).toBeVisible()
+    // No question follows to say that the link changed: the app's one line says it before it speaks of the copy.
+    await expect(
+      page.getByText(`The shape’s link was changed to this address, and Undo in its tab brings the old link back. Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first(),
+    ).toBeVisible()
     expect(await page.evaluate(() => window.localStorage.getItem('superglass.linked.yes.v1'))).toBeNull()
+
+    // Back on the first drawing, the shape links to the address that the host named, as a drawing keeps it.
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    await expect.poll(() => linkOf(page, id)).toBe(ELSEWHERE)
+    // Going inside again asks the app's own server for the copy of that address and nobody else: the first
+    // address is asked about no more, and no question stands.
+    await select(page, id)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect.poll(() => onStage(page)).toBe(payments.name)
+    await expect(question(page)).toHaveCount(0)
+    expect(sent.slice(3)).toEqual([{ address: ELSEWHERE, do: 'open' }])
+    // One step of Undo on the first drawing brings the old link back.
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => linkOf(page, id)).toBe(first)
     expect(errors).toEqual([])
   } finally {
     for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
   }
 })
+
+/** A host of 246 letters whose last label alone says whose it is. */
+const LONG_NAMED_HOST = `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(55)}.example`
+const LONG_NAMED = `https://${LONG_NAMED_HOST}/x.superglass.json`
+
+/**
+ * Where the last label of the named host stands in the question, and what the dialog's body shows of itself.
+ * The label is in view where its rows lie inside the body and nothing lies over them.
+ */
+const endOfNamedHost = (page: Page): Promise<{ top: number; bottom: number; viewTop: number; viewBottom: number; uncovered: boolean }> =>
+  page.evaluate((label) => {
+    const host = document.querySelector('[data-linked-to-host]')!
+    const text = host.firstChild as Text
+    const range = document.createRange()
+    range.setStart(text, text.length - label.length)
+    range.setEnd(text, text.length)
+    const rows = [...range.getClientRects()]
+    const view = host.closest('.k-dialog__body')!.getBoundingClientRect()
+    return {
+      top: Math.round(Math.min(...rows.map((row) => row.top))),
+      bottom: Math.round(Math.max(...rows.map((row) => row.bottom))),
+      viewTop: Math.round(view.top),
+      viewBottom: Math.round(view.bottom),
+      uncovered: rows.every((row) => document.elementFromPoint(row.left + row.width / 2, row.top + row.height / 2) === host),
+    }
+  }, '.example')
+
+for (const { width, height, larger } of [
+  { width: 1280, height: 720, larger: 6 },
+  { width: 1280, height: 480, larger: 0 },
+  { width: 640, height: 480, larger: 0 },
+  { width: 1280, height: 400, larger: 0 },
+]) {
+  test(`in a window of ${width} x ${height}${larger > 0 ? ' at the largest text' : ''}, the end of a named host of 246 letters is in view while the button takes a press; the Enter key held on the button links the shape once and answers nothing of the question that follows`, async ({ page, request }, testInfo) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+    await page.setViewportSize({ width, height })
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+    const first = 'https://first.example/team/payments.superglass.json'
+    try {
+      // The case answers the route itself: no copy is kept of anything, and the first host sends on to the long one.
+      const sent: Array<{ address: string; do: string }> = []
+      await page.route('**/api/linked', async (route) => {
+        const asked = route.request().postDataJSON() as { address: string; do: string }
+        sent.push(asked)
+        const next = asked.do === 'open' ? { status: 404, body: { error: '…', code: 'no-copy' } } : { status: 502, body: { error: '…', code: 'sends-on', to: LONG_NAMED } }
+        await route.fulfill({ status: next.status, contentType: 'application/json', body: JSON.stringify(next.body) })
+      })
+      const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await linkTheShape(page, first)
+      for (let step = 0; step < larger; step++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
+      const steps = (): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
+
+      await askByKey(page, id)
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await question(page).getByRole('button', { name: 'Download' }).click()
+      await expect(question(page).locator('[data-linked-to-host]')).toHaveText(LONG_NAMED_HOST)
+      const link = question(page).getByRole('button', { name: 'Link this shape to that address' })
+      await expect(link).not.toHaveAttribute('aria-disabled', 'true')
+      const end = await endOfNamedHost(page)
+      testInfo.annotations.push({ type: 'the last label of the named host, and the body’s view', description: JSON.stringify(end) })
+      expect(end.top).toBeGreaterThanOrEqual(end.viewTop)
+      expect(end.bottom).toBeLessThanOrEqual(end.viewBottom)
+      expect(end.uncovered).toBe(true)
+      const picture = testInfo.outputPath('the-named-host.png')
+      await page.screenshot({ path: picture })
+      await testInfo.attach('the named host with its end in view, and the button that takes a press', { path: picture, contentType: 'image/png' })
+
+      // Enter goes down on the button and stays down: the browser tells of the held key again and again.
+      const before = await steps()
+      await link.focus()
+      await page.keyboard.down('Enter')
+      await expect(followed(page)).toBeVisible()
+      for (let repeat = 0; repeat < 10; repeat++) {
+        await page.keyboard.down('Enter')
+        await page.waitForTimeout(40)
+      }
+      await page.keyboard.up('Enter')
+      await expect(followed(page).locator('[data-linked-host]')).toHaveText(LONG_NAMED_HOST)
+      expect([await linkOf(page, id), await steps()]).toEqual([LONG_NAMED, before + 1])
+      expect(sent).toEqual([
+        { address: first, do: 'open' },
+        { address: first, do: 'fetch' },
+        { address: LONG_NAMED, do: 'open' },
+      ])
+      // The key pressed anew is heard: Enter on "Not now" says no, and the link stays as it was written.
+      await page.keyboard.press('Enter')
+      await expect(followed(page)).toHaveCount(0)
+      expect(await linkOf(page, id)).toBe(LONG_NAMED)
+      expect(sent).toHaveLength(3)
+      expect(errors).toEqual([])
+    } finally {
+      await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+    }
+  })
+}
 
 test('a copy that lies in the workspace’s folder opens at once through the server’s own route: no question, no download, and the app says that it is not checked against the address', async ({ page, request }) => {
   test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the copy of this case is laid into its workspace.')

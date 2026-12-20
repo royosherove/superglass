@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { IMPORT_LIMITS } from '../import/limits'
-import { readSankeys } from '../model/sankey'
+import { readSankeys, SANKEY_USUAL, sankeysOf } from '../model/sankey'
 import { SANKEY_TABLE_LIMITS } from '../model/sankeyTable'
 import type { ArchDocument } from '../model/types'
 import { answerOf } from './answer'
@@ -53,6 +53,11 @@ describe('a draw.io page whose picture carries the Mermaid text of a Sankey', ()
     expect(nodes.map((node) => node.label).sort()).toEqual(['Bran', 'Field', 'Flour', 'Mill'])
     expect(leftOut).toEqual([])
     expect(doc.name).toBe('plan')
+  })
+
+  it('makes that Sankey in the usual style, as a Mermaid file opens', async () => {
+    const { doc } = await opened(drawn(mermaidPicture('m', kept(GRAIN))))
+    expect(sankeysOf(doc).map(({ style }) => style)).toEqual([SANKEY_USUAL.style])
   })
 
   it('reads past the settings that stand before the word, and takes the text of either wrapper', async () => {
@@ -274,4 +279,4 @@ describe('a value of a stranger under the name of the Mermaid text', () => {
   })
 })
 
-holdsOfEveryFixture(25)
+holdsOfEveryFixture(26)

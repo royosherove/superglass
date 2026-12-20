@@ -341,8 +341,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
   id: 'd_full',
   name: 'Everything',
   layers: [
-    { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25, sheetDepth: 2400, sheetWidth: 3200, sheetX: 40, sheetZ: -60 },
-    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000 },
+    { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25, sheetDepth: 2400, sheetWidth: 3200, sheetX: 40, sheetZ: -60, sheetShape: 'rounded' },
+    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000, sheetShape: 'circle' },
   ],
   groundLayerId: 'l_top',
   nodes: {
@@ -553,7 +553,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     g_inside: {
       id: 'g_inside',
       name: 'Inside the first shape',
-      layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0 }],
+      layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond' }],
       groundLayerId: 'l_base',
       nodes: {
         n_a: {
@@ -717,7 +717,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     g_shared: {
       id: 'g_shared',
       name: 'Shared by two shapes',
-      layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20 }],
+      layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20, sheetShape: 'hexagon' }],
       groundLayerId: 'l_only',
       nodes: {
         n_s: {
@@ -1373,11 +1373,13 @@ export function problems(doc: ArchDocument): string[] {
     const layerIds = new Set<string>()
     check(Array.isArray(d.layers) && d.layers.length >= 1 && d.layers.length <= 200, `${of}layer count`)
     for (const layer of Array.isArray(d.layers) ? d.layers : []) {
-      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'], true)) continue
+      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ', 'sheetShape'], true)) continue
       // The box it keeps of its sheet: four numbers or none, the middle as far as a place goes, each side as a shape's.
       const box = ['sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'].filter((key) => key in layer)
       check(box.length === 0 || box.length === 4, `${of}layer ${layer.id} sheet box of ${box.length}`)
       for (const key of box) check(key === 'sheetX' || key === 'sheetZ' ? num(layer[key], -1_000_000, 1_000_000) : num(layer[key], 1, 100_000), `${of}layer ${layer.id} ${key}`)
+      // The outline of its sheet: one short plain word. A square sheet keeps no word.
+      if ('sheetShape' in layer) check(typeof layer.sheetShape === 'string' && THEME_ID.test(layer.sheetShape) && !(layer.sheetShape in Object.prototype) && layer.sheetShape !== 'square', `${of}layer ${layer.id} sheetShape`)
       // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
       if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
       // Outline only: kept only when true, and never beside a number.

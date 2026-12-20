@@ -50,8 +50,9 @@ async function openInTab(parsed: ParsedDocument, id: string, line: string): Prom
  * Puts on the stage the kept copy that the server answered for the address a person pressed on. Never rejects.
  *
  * @param says what the app says once the copy stands, where that is not the line of a copy that was kept all along
+ * @param first a sentence of the app that stands before that in the same line
  */
-export async function showCopy(asked: LinkAddress, answer: { document: unknown; card: LinkedCard }, says?: string): Promise<Shown> {
+export async function showCopy(asked: LinkAddress, answer: { document: unknown; card: LinkedCard }, says?: string, first?: string): Promise<Shown> {
   let parsed: ParsedDocument
   try {
     // The server read it as a diagram already. The page reads it again, as everything that comes from outside.
@@ -63,10 +64,11 @@ export async function showCopy(asked: LinkAddress, answer: { document: unknown; 
   noteCopy(asked.address, met)
   // The press was a while ago by now: nothing of the tabs happens under a hand that is busy since.
   if (handIsBusy()) return { opened: false }
-  const line = says ?? keptLine(asked.host, met, Date.now())
+  const ofCopy = says ?? keptLine(asked.host, met, Date.now())
+  const line = first === undefined ? ofCopy : `${first} ${ofCopy}`
   const tab = tabOfCopy(asked.address, answer.card)
   if (tab !== undefined) {
-    await goToTab(tab, line, says !== undefined)
+    await goToTab(tab, line, says !== undefined || first !== undefined)
     return { opened: true }
   }
   // A program may have taken the last tab since the press, and an opening would then take the tab in front.

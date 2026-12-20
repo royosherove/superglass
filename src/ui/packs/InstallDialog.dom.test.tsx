@@ -178,14 +178,24 @@ describe('the dialog “Install packs from GitHub”', () => {
     await looked(planOf(FOUR, ['One folder is no pack: “notes”.']))
     expect(dialog()!.querySelector('.pack-install__from')?.textContent).toBe('From github.com/octo/shapes@main, folder sets:')
     expect(rows()).toEqual([
-      '“New pack” | 3 icons, 2 shapes | One picture is left: it is no SVG.',
-      '“Old pack” | 3 icons, 2 shapes | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
-      'Pack “Here pack” | 3 icons, 2 shapes | Installed already: nothing would change.',
-      `Pack “C4” | 3 icons, 2 shapes | ${OWN}`,
+      '“New pack” | 3 pictures, 2 shapes | One picture is left: it is no SVG.',
+      '“Old pack” | 3 pictures, 2 shapes | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
+      'Pack “Here pack” | 3 pictures, 2 shapes | Installed already: nothing would change.',
+      `Pack “C4” | 3 pictures, 2 shapes | ${OWN}`,
     ])
     expect(ticks().map((tick) => [tick.closest('label')?.textContent, tick.checked])).toEqual([['“New pack”', true], ['“Old pack”', false]])
     expect([...dialog()!.querySelectorAll('.pack-install__says')].map((one) => one.textContent)).toEqual(['One folder is no pack: “notes”.'])
     expect(document.activeElement).toBe(ticks()[0])
+  })
+
+  it('says under the count of a pack that an install would write what its icon set holds, and that the set changes no drawing until it is chosen', async () => {
+    const SET = '12 pictures of its own, 342 from its grammar.'
+    await looked(planOf([card('look', 'Look pack', 'install', { iconSet: SET }), card('plain', 'Plain pack', 'install'), card('here', 'Here pack', 'same', { iconSet: SET })]))
+    expect(rows()).toEqual([
+      `“Look pack” | 3 pictures, 2 shapes | Icon set: ${SET} It changes no drawing until you choose it.`,
+      '“Plain pack” | 3 pictures, 2 shapes',
+      'Pack “Here pack” | 3 pictures, 2 shapes | Installed already: nothing would change.',
+    ])
   })
 
   it('puts the keyboard in the field where no row of the list can be ticked, and offers no “Install”', async () => {

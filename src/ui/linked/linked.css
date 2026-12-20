@@ -1,9 +1,14 @@
 /* The question before a linked diagram is downloaded (LinkedQuestion.tsx). */
 
-.linked-ask__body {
+/* The host that another host named stands with what is said of its letters, as the lines of the body stand. */
+.linked-ask__body,
+.linked-ask__named {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+}
+
+.linked-ask__body {
   font-size: var(--text-md);
   line-height: 1.45;
 }

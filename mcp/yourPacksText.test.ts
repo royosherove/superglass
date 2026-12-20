@@ -27,6 +27,12 @@ describe('the packs of a workspace in the texts of get_catalogue', () => {
     )
   })
 
+  it('names the shape theme that the icon set of an installed pack is, in the list, and the operation that takes it on the page', () => {
+    const band = row('band', { name: 'Band', iconSet: '1 picture of its own, 189 from its grammar.' })
+    expect(packsText({ ...listPacks(), yours: yours(band) })).toContain('\n- "band": "Band", 0 shapes and 0 pictures. Its icon set is the shape theme x-band. "What band holds."\n')
+    expect(packText({ yours: { card: cardOfRow(band), shapes: [] } })).toContain('Its icon set is the shape theme x-band: the operation setSettings with that id as its shapeTheme puts a drawing in it')
+  })
+
   it('says in one sentence that the packs of the workspace could not be read, after the packs of the app', () => {
     expect(packsText({ ...listPacks(), yoursNotRead: true })).toBe(`${packsText(listPacks())}\n\nThe packs installed in this workspace could not be read.`)
   })

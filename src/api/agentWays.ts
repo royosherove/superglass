@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'sheetShape' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -758,6 +758,8 @@ const WAYS: AgentWayTable['ways'] = {
   'explain.applySimilar.colour': { op: 'updateShape' },
   // An agent reads the extensions by a tool. Adding one from a file is a file picker.
   'extend.manage': { tool: 'get_extensions', chat: true },
+  // The list ends with what no tool makes and where its steps are: what the window of Help says.
+  'help.extend': { tool: 'get_extensions', chat: true },
   'extend.addFile': { person: 'browser' },
   // The font and the way of the icons are of the style of a shape: "font" and "iconMode". For the whole drawing an agent changes every shape that matches, in every diagram.
   'look.font.mono': { op: 'updateShape' },
@@ -838,6 +840,12 @@ const OWED: AgentWayTable['owed'] = {
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
+  // The outline of a sheet is kept by the layer in the file: no operation sets it yet.
+  'layer.sheetShape.square': 'sheetShape',
+  'layer.sheetShape.rounded': 'sheetShape',
+  'layer.sheetShape.circle': 'sheetShape',
+  'layer.sheetShape.diamond': 'sheetShape',
+  'layer.sheetShape.hexagon': 'sheetShape',
   // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
   'edit.homeLoop.addPoint': 'points',
   'edit.homeLoop.point.remove': 'points',

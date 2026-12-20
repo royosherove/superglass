@@ -1,5 +1,7 @@
 /** The words of the dialog "Install packs from GitHub" (./InstallDialog.tsx). No sentence here is made from a letter of an answer: a pack's name stands in a chip between the parts of a sentence. */
 
+import { SET_WAITS } from '../../extend/icons/kind'
+
 export const TITLE = 'Install packs from GitHub'
 
 /** The folder of a workspace that holds its packs, as the server names it (server/packs.ts), which the page cannot read. */
@@ -26,6 +28,9 @@ export const SEE_WHAT_WAS_INSTALLED = 'Look at the address again to see what was
 
 /** The line over the rows: the repository and the folder stand between its parts, each as the server wrote it; where the address named no folder, the repository alone. */
 export const CAME_FROM = { before: 'From ', between: ', folder ', after: ':' }
+
+/** Around what the icon set of a pack holds, which is the server's sentence: the set waits to be chosen. */
+export const ICON_SET = { before: 'Icon set: ', after: ` ${SET_WAITS}` }
 
 /** What a listener hears the line of a pack's samples called. */
 export const SAMPLES = 'Samples'

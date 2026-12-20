@@ -40,6 +40,7 @@ import type { LibraryEntry } from './library'
 import { CLOUD_AREA, cloudMakerPacks, installedPackGroups, installedSection, makerAlone, packGroups } from './packGroups'
 import { PackPage } from './PackPage'
 import { packSentenceWithCount } from './packSays'
+import { OwnShapesDoor } from './OwnShapesDoor'
 import { BREAK, pickRowId } from './pick'
 import type { PickEntry } from './pick'
 import { PickList } from './PickList'
@@ -571,6 +572,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
         ) : (
           <div className="rail-flyout__none" role="status">
             <p>No concept matches “{query.trim()}”. Try “database”, “queue” or “agent”.</p>
+            <OwnShapesDoor leave={close} />
           </div>
         )}
         {/* A tile says what it is for in its tooltip, which the keyboard never raises: say it here instead. */}

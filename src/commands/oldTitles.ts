@@ -118,6 +118,8 @@ export const OLD_TITLES: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(AWS_NAMED_BEFORE.map(([id, name]) => [`insert.concept.${id}`, [name]])),
   // The command puts the run at the next breakpoint and plays nothing: “Go on” read as playing on.
   'debug.toBreakpoint': ['Go on to the next breakpoint'],
+  // The tab of Settings holds packs of shapes as well as icon sets, and is named by the one word.
+  'settings.iconPacks': ['Icon packs…'],
 }
 
 /** The titles the command had, oldest first; none for a command that was never renamed. */

@@ -32,7 +32,7 @@ interface DrawingTextSize {
 /**
  * A part of Settings that is one line: its heading, and at the end of the line the field that sizes a text of
  * the drawing; under the line a small picture shows one word at the size that the drawing has. Unlike its neighbours such a part is no choice of the person that the browser keeps: it writes
- * the drawing, and is kept in the drawing's file. So "Reset to defaults" leaves it alone: the way back to the
+ * the drawing, and is kept in the drawing's file. So "Reset this tab to defaults" leaves it alone: the way back to the
  * usual size is the field, where that size typed says nothing again.
  */
 export function drawingTextSizePart({ id, title, usual, shown, write, writes, sentence, on }: DrawingTextSize): SettingsPart {

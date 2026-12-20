@@ -1,6 +1,6 @@
 # Extensions: adding to the app itself
 
-Superglass can be extended by asking its agent: "add a view that lists every shape with what it costs in a run, the
+Superglass can be extended by asking its agent: "make me a view that lists every shape with what it costs in a run, the
 dearest first". The agent writes an **extension**, the app checks it and shows you a card, and with your button
 it stands beside what is built in.
 
@@ -42,7 +42,7 @@ Undo, Ctrl+Z (Cmd+Z on a Mac), is the drawing's: adding, changing, switching or 
 
 ## From a sentence to the screen
 
-1. You ask in the chat: "Add a view that lists every shape with what it costs in a run, the dearest first."
+1. You ask in the chat: "Make me a view that lists every shape with what it costs in a run, the dearest first."
 2. The agent reads the contract of that kind (`get_extensions`), writes the extension and tries it
    (`try_extension`): every fault comes back in a sentence, or what the view would show on your diagram's run.
 3. It offers it (`set_extension`). What an agent sends is kept as **offered** and shows nowhere.
