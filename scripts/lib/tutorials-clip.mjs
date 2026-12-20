@@ -175,11 +175,24 @@ async function boxesOf(page, names, tables) {
   return boxes
 }
 
+/** In the page: what the open view's card says, each run of words with the box of the element that holds it; nothing where no view's card stands. */
+function cardSays() {
+  const card = document.querySelector('[data-testid="stage-card"]')
+  const words = []
+  const texts = card ? document.createTreeWalker(card, NodeFilter.SHOW_TEXT) : null
+  for (let text = texts?.nextNode(); text; text = texts.nextNode()) {
+    const box = text.parentElement.getBoundingClientRect()
+    if (text.textContent.trim() !== '' && box.width > 0 && box.height > 0 && text.parentElement.checkVisibility({ visibilityProperty: true })) words.push({ text: text.textContent.trim(), left: box.left, top: box.top, right: box.right, bottom: box.bottom })
+  }
+  return words
+}
+
 /**
  * Carries a task out once, from a stage at rest, in a page with nothing drawn over it, and answers what `partFilmed` (./tutorials-clip-film.mjs) needs: what the
  * ring stood round, where the shape in hand stood as the task began, which shapes the task changed (they came,
  * moved, were renamed or were marked) with their
- * boxes as the task ends, every shape's box before and after, and whether the view or a run changed. Null where
+ * boxes as the task ends, every shape's box before and after, the words that the open view's card says and did
+ * not say as the task began, and whether the view or a run changed. Null where
  * the keys did not do the task: `done()` answers whether the engine then has the next task in hand.
  */
 export async function rehearse(page, task, tables, done) {
@@ -188,6 +201,7 @@ export async function rehearse(page, task, tables, done) {
   const ringed = (await ringRound(page, task.point, tables)).target
   const before = await page.evaluate(stageIn)
   const all = await every()
+  const saidBefore = new Set((await page.evaluate(cardSays)).map((words) => words.text))
   const inHand = (await boxesOf(page, before.marked.map((id) => before.shapes[id].label), tables))[0] ?? null
   for (const act of task.keys) if ((await carryOut(page, act)) === null) return null
   if (!(await done())) return null
@@ -205,6 +219,7 @@ export async function rehearse(page, task, tables, done) {
     changed: await boxesOf(page, changed, tables),
     first: run ? await boxesOf(page, after.first, tables) : [],
     all: [...all, ...(await every())],
+    said: (await page.evaluate(cardSays)).filter((words) => !saidBefore.has(words.text)),
     view: before.view !== after.view,
     run,
   }

@@ -51,6 +51,9 @@ function partRound(box, width, win) {
   return { x, y, width: wide, height }
 }
 
+/** The head of a box, as much of it as the file shows one to one with its margin: the box itself where that is all of it. */
+const headOf = (box) => ({ ...box, right: Math.min(box.right, box.left + MOST - 2 * MARGIN), bottom: Math.min(box.bottom, box.top + (MOST * FILM.height) / FILM.width - 2 * MARGIN) })
+
 /**
  * The part of the window a task's film shows, from what its rehearsal saw (`rehearse`); pure, and no list by
  * task. Always 16 to 9; never narrower than the card shows it and never wider than the file, with one case
@@ -64,9 +67,16 @@ function partRound(box, width, win) {
  * changed one ends); with none in hand the ringed shape, else the first of them. For a run that the task began or
  * stepped: the two shapes the work goes between first, and where both do not fit, the way between them.
  * A task that changed none of these: what the ring stood round.
+ * Before all of these, a task that changed no shape, whose ring stood round none, and that turned what the open
+ * view's card says (the card came, or says another thing): those words, from their head where they are taller
+ * than the file. The card is where such a task is answered, whatever its ring stood round and whether a run began.
  */
 export function partFilmed(seen) {
   const ringedShape = seen.ringed.shape && seen.ringed.box ? seen.ringed.box : null
+  if (!ringedShape && seen.changed.length === 0 && seen.said.length > 0) {
+    const head = headOf(unionOf(seen.said))
+    return partRound(head, Math.min(MOST, Math.max(LEAST, widthFor(head))), seen.window)
+  }
   const shapes = seen.run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
   if (shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all

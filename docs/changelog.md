@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The tutorial "Simulate: a verdict and a what-if" shows a small clip of each task being done, beside the
+  words of the task, as "First steps" does. To hide the clips, open Tutorials and switch off "Show a clip
+  of each task".
 - Whether Build lists findings about running a drawing now depends on what is in it, not on how it was
   made. A drawing of plain boxes and arrows lists none and shows no usual numbers under its shapes, whether
   you drew it, opened it from a file or picked an example. A drawing with an agent, a workflow or a step of

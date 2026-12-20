@@ -24,6 +24,8 @@ interface Seen {
   first: Box[]
   /** Every shape, before and after. */
   all: Box[]
+  /** The words of the open view’s card that the task turned: the card came, or says another thing. */
+  said: Box[]
   view: boolean
   run: boolean
 }
@@ -42,12 +44,34 @@ const box = (left: number, top: number, width = 120, height = 60): Box => ({ lef
 const ORDER = box(200, 330)
 const PACK = box(580, 330)
 const SHIP = box(960, 330)
-const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], view: false, run: false, ...over })
+const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], view: false, run: false, ...over })
 
 const holds = (part: Part, inner: Box): boolean => part.x <= inner.left && part.y <= inner.top && part.x + part.width >= inner.right && part.y + part.height >= inner.bottom
 const middleOf = (part: Part): { x: number; y: number } => ({ x: part.x + part.width / 2, y: part.y + part.height / 2 })
 
 describe('the part of the window a film shows', () => {
+  it('is what the open view’s card says anew, where the task changed no shape and its ring stood round none', () => {
+    const button = box(330, 181, 24, 24)
+    const words = [box(77, 185, 120, 18), box(88, 216, 200, 40)]
+    const part = partFilmed(seen({ ringed: { shape: false, box: button }, said: words }))
+    expect(words.every((word) => holds(part, word))).toBe(true)
+    expect(part.width).toBeLessThanOrEqual(FILM.width)
+    // A run that the task began does not take the film to its two shapes: the card says what the run came to.
+    expect(partFilmed(seen({ ringed: { shape: false, box: button }, said: words, run: true, first: [ORDER, PACK] }))).toEqual(part)
+  })
+
+  it('is the head of those words, one to one, where they are taller than the file', () => {
+    const card = box(64, 121, 342, 428)
+    const part = partFilmed(seen({ said: [card] }))
+    expect(part).toEqual({ x: 43, y: 105, width: FILM.width, height: FILM.height })
+  })
+
+  it('stays with the shapes where the task changed one or its ring stood round one, whatever the card says', () => {
+    const words = [box(77, 185, 120, 18)]
+    expect(partFilmed(seen({ ringed: { shape: true, box: PACK }, said: words }))).toEqual(partFilmed(seen({ ringed: { shape: true, box: PACK } })))
+    expect(partFilmed(seen({ changed: [SHIP], said: words }))).toEqual(partFilmed(seen({ changed: [SHIP] })))
+  })
+
   it('is the shapes the task changed with the shape the ring stood round, where they fit in the file one to one', () => {
     const came = box(740, 330)
     const part = partFilmed(seen({ ringed: { shape: true, box: PACK }, changed: [came] }))
