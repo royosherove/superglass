@@ -51,6 +51,12 @@ export interface DesignDocument {
   /** The moment it was made, as it was handed in. */
   made: string
   sections: DocSection[]
+  /**
+   * The same sections as a file or an agent gets them as text: each name that the drawing brought (a shape's, a
+   * layer's, the words on a connector) in quotes, as the outline writes a name. Absent in a document that was
+   * written by hand and names nothing of a drawing.
+   */
+  forText?: DocSection[]
   /** How many scenarios were run for it. */
   scenariosRun: number
   holds: DocumentHolds

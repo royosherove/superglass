@@ -1,4 +1,4 @@
-import { checkShapePicture, readIconSet, ROOT_SAYS_LISTED, SET_RULES } from '../../art/check'
+import { pictureChecked, readIconSet, ROOT_SAYS_LISTED, SET_RULES } from '../../art/check'
 import type { ReadIconSet } from '../../art/check'
 import { drawableConcepts, ELSE_FRAME, familyNamed, grammarFamilies } from '../../art/grammar'
 import type { IconGrammar } from '../../art/grammar'
@@ -9,6 +9,8 @@ import { canNameShapes } from '../../packs/id'
 import { breaksALine, describe, EXTENSION_LIMITS, inMarks, isRecord } from '../format'
 import { sheetSaid } from '../icons/work'
 import { lettersAlone } from './card'
+import { atOnce } from './inSteps'
+import type { InSteps } from './inSteps'
 import { counted, LEFT_SAYS, SET_LEFT } from './leftSays'
 import { PACK_LIMITS } from './manifest'
 import type { PackSetFiles } from './manifest'
@@ -63,13 +65,10 @@ export function setNameTaken(name: string): boolean {
 const SET_KEEPS = `in the artwork format alone, its root saying ${ROOT_SAYS_LISTED} and nothing else, with a body, no transform, sides of ${SET_RULES.minSide} to ${SET_RULES.maxSide} units, and ${SET_RULES.maxElements} elements and ${formatCount(SET_RULES.picture)} characters at the most`
 
 /**
- * A sentence for each picture that the one check faults by itself. The check's sentences name what the picture
- * says (an element, an attribute); here the picture is said by its file, with how a set keeps one.
+ * A picture that the one check faults by itself. The check's sentences name what the picture says (an element,
+ * an attribute); here the picture is said by its file, with how a set keeps one.
  */
-function picturesNotKept(pictures: PackSetFiles['pictures']): string[] {
-  const faulted = pictures.filter(({ name, svg }) => checkShapePicture(name, svg).length > 0)
-  return faulted.map(({ name }) => `${inMarks(`${ICON_SET}/${name}.svg`)} is not written as a set keeps a picture: ${SET_KEEPS}.`)
-}
+const pictureNotKept = (name: string): string => `${inMarks(`${ICON_SET}/${name}.svg`)} is not written as a set keeps a picture: ${SET_KEEPS}.`
 
 /** The fields that a grammar has: the names that the app itself writes. */
 const GRAMMAR_SAYS: Readonly<Record<keyof IconGrammar, true>> = { paper: true, ink: true, pen: true, dash: true, corner: true, frames: true, sign: true }
@@ -96,9 +95,10 @@ function grammarKnown(said: unknown, problems: string[]): unknown {
 /**
  * The content of a pack's icon set as the registry takes it: each picture as the app writes it out, the grammar
  * with every field. `content` is null where the set has a fault, with a sentence for each: a set is whole or left.
- * The check of the whole set is asked once every picture is one that a set keeps.
+ * The check of the whole set is asked once every picture is one that a set keeps, and is handed each picture
+ * as it was written out here: a picture is read once. A step is one picture, and then the whole set.
  */
-export function packIconSet({ grammar, pictures }: PackSetFiles): ReadIconSet {
+export function* packIconSetInSteps({ grammar, pictures }: PackSetFiles): InSteps<ReadIconSet> {
   const problems: string[] = []
   const names = new Set<string>()
   for (const { name } of pictures) {
@@ -111,12 +111,21 @@ export function packIconSet({ grammar, pictures }: PackSetFiles): ReadIconSet {
   } catch {
     problems.push(`"${ICON_SET}/${SET_GRAMMAR}" is not JSON.`)
   }
-  problems.push(...picturesNotKept(pictures))
+  const checked = new Map<string, string>()
+  for (const { name, svg } of pictures) {
+    const picture = pictureChecked(name, svg)
+    if (picture.problems.length > 0) problems.push(pictureNotKept(name))
+    else if (picture.written !== null) checked.set(svg, picture.written)
+    yield
+  }
   if (problems.length > 0) return { content: null, problems }
   const input = { ...(pictures.length > 0 && { pictures: Object.fromEntries(pictures.map(({ name, svg }) => [name, svg])) }), ...(said !== undefined && { grammar: grammarKnown(said, problems) }) }
-  const read = readIconSet(input)
+  const read = readIconSet(input, { checked })
   return problems.length > 0 ? { content: null, problems: [...problems, ...read.problems] } : read
 }
+
+/** The same, in one go. */
+export const packIconSet = (files: PackSetFiles): ReadIconSet => atOnce(packIconSetInSteps(files))
 
 /** One name of the folder of a set, with what stands under it, itself: a link is a link. */
 export interface SetName {
@@ -188,9 +197,9 @@ export function setListed<N extends SetName>(names: readonly N[], { cut, unliste
 /**
  * The set of the files that a listing found good, each with its text, or null where it could not be read: as
  * the one check of an icon set reads it (`packIconSet`). What is kept is the set as the app writes it out. A set
- * may hold a fault a picture: twelve are said, and how many there were.
+ * may hold a fault a picture: twelve are said, and how many there were. The steps are those of the check.
  */
-export function setChecked(texts: readonly { file: string; text: string | null }[]): SetChecked | SetLeft {
+export function* setCheckedInSteps(texts: readonly { file: string; text: string | null }[]): InSteps<SetChecked | SetLeft> {
   const files: PackSetFiles = { grammar: null, pictures: [] }
   let unread = 0
   for (const { file, text } of texts) {
@@ -199,12 +208,15 @@ export function setChecked(texts: readonly { file: string; text: string | null }
     else files.pictures.push({ name: file.replace(PICTURE_ENDING, ''), svg: text })
   }
   if (unread > 0) return { why: SET_LEFT.unread(unread) }
-  const { content, problems } = packIconSet(files)
+  const { content, problems } = yield* packIconSetInSteps(files)
   const said = problems.slice(0, EXTENSION_LIMITS.problems)
   if (content === null) return { why: SET_LEFT.checked(problems.length, said.length), faults: said }
   const written: PackSetFiles = { grammar: content.grammar ? JSON.stringify(content.grammar) : null, pictures: Object.entries(content.pictures).map(([name, svg]) => ({ name, svg })) }
   return { files: written, says: sheetSaid(content) }
 }
+
+/** The same, in one go: for the reader of a pack that stands. */
+export const setChecked = (texts: readonly { file: string; text: string | null }[]): SetChecked | SetLeft => atOnce(setCheckedInSteps(texts))
 
 /** What a row says of a set that was left: the one sentence, then the sentences of its check, a line each. */
 export const setLeftSaid = ({ why, faults = [] }: SetLeft): string[] => [SET_LEFT.said(why), ...faults.map(SET_LEFT.fault)]

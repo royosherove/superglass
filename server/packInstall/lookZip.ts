@@ -1,8 +1,11 @@
 import { readArchive, readArchiveTop } from '../../src/extend/packs/archive'
 import type { ArchiveEntry, ArchiveFolder, ArchiveRefusal } from '../../src/extend/packs/archive'
+import type { InSteps } from '../../src/extend/packs/inSteps'
 import { smallFileOf } from '../../src/extend/packs/tree'
 import { enteredOf, lookIn, LOOK_LIMITS, nothingTaken, notRead, packsOfTop } from './look'
 import type { Entered, Looked, MemoryPack } from './look'
+import { inSlices } from './lookSlices'
+import type { Turns } from './lookSlices'
 
 /**
  * A look at the zip of a repository for the folders that were named: the commit the zip was made of and, for
@@ -48,7 +51,7 @@ function inMemory(held: ArchiveFolder, read: ReadonlyMap<string, ArchiveFolder>)
 }
 
 /** Looks at the zip of a repository for the folders named (`''` is the top of the repository, whose pack gets the id `topId`). The answers stand in the order of the folders. */
-async function lookAtFolders(zip: Blob, folders: readonly string[], topId = ''): Promise<ZipLook> {
+async function lookAtFolders(zip: Blob, folders: readonly string[], turns: Turns | undefined, topId = ''): Promise<ZipLook> {
   const named = await readArchive(zip, folders)
   if (!named.ok) return { refused: named.why }
   let places: number = LOOK_LIMITS.packs
@@ -66,16 +69,22 @@ async function lookAtFolders(zip: Blob, folders: readonly string[], topId = ''):
 
   const found = read?.folders ?? []
   const taken = nothingTaken()
-  let from = 0
-  const looks = named.folders.map((held, at): ZipFolderLook => {
-    const inside = asked[at]
-    if (!held.held) return { refused: 'missing' }
-    if (inside === null) return notRead()
-    const entered = new Map(inside.map((name, nth) => [name, found[from + nth]]))
-    from += inside.length
-    return lookIn(inMemory(held, entered), idOf(folders[at], topId), inside.length, taken)
-  })
-  return { commit: named.commit, folders: looks }
+  const looks = function* (): InSteps<ZipFolderLook[]> {
+    const made: ZipFolderLook[] = []
+    let from = 0
+    for (const [at, held] of named.folders.entries()) {
+      const inside = asked[at]
+      if (!held.held) made.push({ refused: 'missing' })
+      else if (inside === null) made.push(notRead())
+      else {
+        const entered = new Map(inside.map((name, nth) => [name, found[from + nth]]))
+        from += inside.length
+        made.push(yield* lookIn(inMemory(held, entered), idOf(folders[at], topId), inside.length, taken))
+      }
+    }
+    return made
+  }
+  return { commit: named.commit, folders: await inSlices(looks(), turns) }
 }
 
 /** The name of a folder that holds a pack file: the last part of what the zip is asked for. */
@@ -85,24 +94,26 @@ const nameOf = (folder: string): string => folder.slice(folder.lastIndexOf('/') 
 const byName = (a: { name: string; folder: string }, b: { name: string; folder: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.folder.length - b.folder.length)
 
 /** Looks at the top of a repository: the one pack that it is, under `id`, or the packs in its folders that hold a pack file. */
-async function lookAtTop(zip: Blob, id: string | null): Promise<ZipLook> {
+async function lookAtTop(zip: Blob, id: string | null, turns: Turns | undefined): Promise<ZipLook> {
   const top = await readArchiveTop(zip)
   if (!top.ok) return { refused: top.why }
-  if (top.own) return id === null ? { commit: top.commit, folders: [{ refused: 'no-id' }] } : lookAtFolders(zip, [''], id)
+  if (top.own) return id === null ? { commit: top.commit, folders: [{ refused: 'no-id' }] } : lookAtFolders(zip, [''], turns, id)
   if (top.folders.length === 0) return { commit: top.commit, folders: [{ refused: 'no-pack' }] }
   const named = top.folders.map((folder) => ({ folder, name: nameOf(folder) })).sort(byName)
   const { entered } = enteredOf(named, LOOK_LIMITS.packs)
   const read = entered.length > 0 ? await readArchive(zip, entered.map(({ folder }) => folder)) : null
   if (read && !read.ok) return { refused: read.why }
   const held = new Map(entered.map((pack, at) => [pack, read?.folders[at]]))
-  return { commit: top.commit, folders: [packsOfTop(named.map((pack) => ({ name: pack.name, folder: null, enter: () => handed(held.get(pack)?.entries ?? []) })), nothingTaken())] }
+  const packs = packsOfTop(named.map((pack) => ({ name: pack.name, folder: null, enter: () => handed(held.get(pack)?.entries ?? []) })), nothingTaken())
+  return { commit: top.commit, folders: [await inSlices(packs, turns)] }
 }
 
 /**
  * Looks at the zip of a repository for the folders named, and answers in their order. Where none is named, the
  * one answer is of the top of the repository; `topId` is the id of the pack that the repository is where its
- * top holds a pack file, null where its name gives none.
+ * top holds a pack file, null where its name gives none. The look gives the turn back after each slice of its
+ * work (./lookSlices.ts); `turns` is the clock and the turn of the server's loop unless a test hands its own.
  */
-export async function lookAtZip(zip: Blob, folders: readonly string[], topId: string | null): Promise<ZipLook> {
-  return folders.length === 0 ? lookAtTop(zip, topId) : lookAtFolders(zip, folders)
+export async function lookAtZip(zip: Blob, folders: readonly string[], topId: string | null, turns?: Turns): Promise<ZipLook> {
+  return folders.length === 0 ? lookAtTop(zip, topId, turns) : lookAtFolders(zip, folders, turns)
 }

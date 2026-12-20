@@ -251,7 +251,7 @@ describe('a name in the part is a person\'s words', () => {
     doc.edges['street>vault'].label = '`x` | *y*'
     const made = designDocument(doc, { made: MADE, sections: [PART] })
     const markdown = documentMarkdown(made)
-    expect(markdown).toContain('| A \\| B | desk | inner |')
+    expect(markdown).toContain('| "A \\| B" | "desk" | "inner" |')
     expect(markdown).not.toMatch(/<script|[^\\]\]\(javascript|^#+ Head/m)
     const html = documentHtml(made)
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')

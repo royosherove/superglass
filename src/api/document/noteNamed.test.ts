@@ -25,17 +25,17 @@ const written = (doc: ArchDocument): { markdown: string; html: string } => {
 describe('a sticky note in the design document', () => {
   it('is listed by its words where it is a small document, in Markdown and in HTML', () => {
     const { markdown, html } = written(drawing('document'))
-    expect(markdown).toContain(`Also on this layer: ${NOTE_WORDS}.`)
+    expect(markdown).toContain(`Also on this layer: "${NOTE_WORDS}".`)
     expect(html).toContain(`<p>Also on this layer: ${NOTE_WORDS}.</p>`)
   })
 
   it('heads its own block by its words where it is a small document', () => {
-    expect(written(drawing('document', true)).markdown).toContain(`### ${NOTE_WORDS}\n`)
+    expect(written(drawing('document', true)).markdown).toContain(`### "${NOTE_WORDS}"\n`)
   })
 
   it('is listed as typed where it is a plain note that holds the same marks', () => {
     const { markdown } = written(drawing('plain'))
-    expect(markdown).toContain(String.raw`Also on this layer: # Plan - \*\*first\*\* step.`)
+    expect(markdown).toContain(String.raw`Also on this layer: "# Plan - \*\*first\*\* step".`)
     expect(markdown).not.toContain(NOTE_WORDS)
   })
 })

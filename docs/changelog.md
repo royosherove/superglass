@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In Settings, Agent's style guide: when the style guide was changed after you typed yours, the choice
+  between Keep mine and Keep what is there now stays until you make it. The two buttons appear once the
+  app's server has answered, and are greyed while your choice is being saved.
+- The design document as text writes names in quotes. When you save or copy it as text (Markdown), or
+  an agent gets it from the command line or over MCP, the name of every shape and layer, and the words
+  on a connector, stand in quotes, as in the outline. The dialog and the page saved as HTML show each
+  name without quotes.
 - A new page, `docs/sankey.md`, shows how to make a Sankey diagram from a table, change its amounts, move a
   bar, bend a band, play it and save it. The README links it.
 - After you drag the dot of a Sankey band, the arrow keys move the bend and Delete straightens the band.

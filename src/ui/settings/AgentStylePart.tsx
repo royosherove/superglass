@@ -9,11 +9,13 @@ import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } fro
 import { askedPart, openSettingsAt } from './openAt'
 import type { SettingsPart } from './part'
 import {
+  choiceStands,
   closedOverRefusal,
   closingSendsAgain,
   draftRefused,
   dropStyleDraft,
   forgetStyle,
+  keepInBound,
   keepStyle,
   keepStyleDraft,
   onStyleRefused,
@@ -80,7 +82,7 @@ function goneWithSettings(): void {
  * that does not take its words, for as long as the page lives.
  */
 function AgentStylePart() {
-  const { server: held, draft, refusal } = useStyleHeld()
+  const { server: held, draft, refusal, onItsWay } = useStyleHeld()
   /** Why the server's text is not here. */
   const [unread, setUnread] = useState<string | null>(null)
   /** The server has said what it holds since the part was drawn. */
@@ -125,6 +127,7 @@ function AgentStylePart() {
 
   if (held === null) return <p className="settings__flag-whose">{unread ?? (mayAskServer() ? READING : NO_SERVER_HERE)}</p>
   const atOwn = held.own && held.problem === undefined && draft === null
+  const resting = keepInBound({ onItsWay })
   return (
     <>
       <p className="settings__flag-whose">{STYLE_WHOSE}</p>
@@ -145,12 +148,14 @@ function AgentStylePart() {
       <p className="settings__flag-whose" role="status">
         {refusal?.says ?? styleSays(held)}
       </p>
-      {marked && refusal?.changed && (
+      {/* The choice is over what the server holds now: it comes once the server has said so since Settings opened. */}
+      {read && choiceStands({ draft, refusal }) && (
         <span className="settings__answers settings__flag-reset">
-          <Button size="sm" onClick={() => void keepStyle(draft)}>
+          {/* While an answer is on its way the two rest, greyed as the button under them: the field then holds what the server answers. */}
+          <Button size="sm" aria-disabled={resting || undefined} onClick={() => !resting && void keepStyle(draft, true)}>
             {KEEP_MINE}
           </Button>
-          <Button size="sm" onClick={dropStyleDraft}>
+          <Button size="sm" aria-disabled={resting || undefined} onClick={() => !resting && dropStyleDraft()}>
             {KEEP_THERE}
           </Button>
         </span>

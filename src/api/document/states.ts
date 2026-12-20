@@ -2,7 +2,7 @@ import { statesShown } from '../../cornerMark/key'
 import { stateSaid } from '../../cornerMark/said'
 import { accountIdShown } from '../../model/accountId'
 import type { NodeItem } from '../../model/types'
-import { nameByWords } from '../../model/nameByWords'
+import { shapeApart } from './namesApart'
 
 /**
  * What the document says of a shape after its name: its state, and the id of the account that an account zone
@@ -18,7 +18,7 @@ export function shapeListed(node: NodeItem): string {
   const state = node.state === undefined ? '' : stateSaid(node.state)
   const id = accountIdShown(node)
   const said = [...(state === '' ? [] : [state]), ...(id === undefined ? [] : [`account id ${id}`])]
-  return said.length === 0 ? nameByWords(node) : `${nameByWords(node)} (${said.join(', ')})`
+  return said.length === 0 ? shapeApart(node) : `${shapeApart(node)} (${said.join(', ')})`
 }
 
 /**

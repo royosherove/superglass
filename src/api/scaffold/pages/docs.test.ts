@@ -36,13 +36,13 @@ describe('the design told as text under docs', () => {
     const design = textOf(scaffoldOf(example()), 'docs/design.md')
     const titles = [...design.matchAll(/^## (.*)$/gm)].map(([, title]) => title)
     expect([titles[0], titles[titles.length - 1]]).toEqual(['The factory at a glance', 'Diagrams inside'])
-    expect(titles.slice(1, -1)).toEqual(['People and channels', 'Agents', 'Models and context', 'Delivery'])
+    expect(titles.slice(1, -1)).toEqual(['"People and channels"', '"Agents"', '"Models and context"', '"Delivery"'])
     expect(design).not.toMatch(/20\d\d|Made on|keeps up|To fix/)
   })
 
   it('names an account zone with the id of its account after its name, as the design document does', () => {
     const doc = example()
     doc.nodes.zone = { ...createNode({ id: 'zone', concept: 'aws-account', layerId: doc.layers[0].id, label: 'Payments' }), accountId: 'acct-prod-0042' }
-    expect(textOf(scaffoldOf(doc), 'docs/design.md')).toContain('Payments (account id acct-prod-0042)')
+    expect(textOf(scaffoldOf(doc), 'docs/design.md')).toContain('"Payments" (account id acct-prod-0042)')
   })
 })

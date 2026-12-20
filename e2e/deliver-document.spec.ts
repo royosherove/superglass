@@ -152,7 +152,7 @@ test('the decisions’ dialog has the way in: "Design document…" at its foot',
   await expect(page.locator('[data-deliver="for"]')).toBeFocused()
 })
 
-test('in Basic the same walk makes the document of a drawing with no scenario', async ({ page }) => {
+test('in Basic the same walk makes the document of a drawing with no scenario, told by the same rule as in every interface', async ({ page }) => {
   await openApp(page, 'sample=dev-workflow&app=basic')
   await page.keyboard.press('Control+k')
   await page.keyboard.type('design document')
@@ -160,9 +160,11 @@ test('in Basic the same walk makes the document of a drawing with no scenario', 
   const { name, text } = await saved(page, () => page.keyboard.press('Enter'))
   expect(name).toBe('Delivery workflow - design document.html')
   expect(text).not.toContain('<h2>Scenarios</h2>')
-  // Basic shows no run and no check: the document tells what is drawn and speaks none of the factory's words.
-  expect(text).toContain('<h2>The drawing at a glance</h2>')
-  expect(text).not.toMatch(/What the check found|The check found|Ways out|what-ifs/)
+  // One rule in every interface: this drawing says how work runs (its shapes take part), so the document tells it
+  // as a factory and says what the check found, in Basic as in AI factory. It holds no scenario, so none is told.
+  expect(text).toContain('<h2>The factory at a glance</h2>')
+  expect(text).toContain('<h2>What the check found</h2>')
+  expect(text).not.toContain('<h2>The drawing at a glance</h2>')
   expect(text).toContain('<h2>How this document was made</h2>')
 })
 

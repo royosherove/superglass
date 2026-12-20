@@ -8,6 +8,7 @@ import { kindName } from '../../../model/shapeWords'
 import type { DiagramContent, EdgeItem, ID, Layer, NodeItem } from '../../../model/types'
 import { nameByWords } from '../../../model/nameByWords'
 import { shapeRunNotes } from '../../factoryText'
+import { apart } from '../namesApart'
 import { pictureOf } from '../pictures'
 import type { InsideDiagram, Telling } from '../telling'
 import { shapeListed } from '../states'
@@ -90,7 +91,7 @@ function connectorBlock(telling: Telling, told: DiagramTold, edge: EdgeItem): Do
 
 /** One layer: its picture where the diagram has several, each shape with something to say, the connectors that begin on it, and the other shapes in one line, each with its state where it has one. */
 function layerBlocks(telling: Telling, told: DiagramTold, layer: Layer, shapes: readonly NodeItem[]): DocBlock[] {
-  const blocks: DocBlock[] = [{ block: 'heading', level: told.level, words: layer.name, page: true }]
+  const blocks: DocBlock[] = [{ block: 'heading', level: told.level, words: apart(layer.name), page: true }]
   if (told.content.layers.length > 1) blocks.push({ block: 'picture', ...pictureOf(told.diagram, layer.id), shows: `The layer "${layer.name}", from above.` })
   const quiet: string[] = []
   for (const node of shapes) {

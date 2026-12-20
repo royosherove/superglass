@@ -30,7 +30,7 @@ describe('the pictures of the design document of a drawing with an account zone'
     const lines = linesOf(html)
     expect(lines.filter((line) => line === 'acct-prod-0042')).toHaveLength(1)
     expect(lines.indexOf('acct-prod-0042')).toBe(lines.indexOf('Payments') + 1)
-    expect(markdown).toContain('On this layer: Payments (account id acct-prod-0042).')
+    expect(markdown).toContain('On this layer: "Payments" (account id acct-prod-0042).')
     expect(markdown).not.toContain('Payments\nacct-prod-0042')
   })
 

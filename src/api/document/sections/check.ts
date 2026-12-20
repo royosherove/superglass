@@ -3,7 +3,7 @@ import type { Finding } from '../../../factory/advice'
 import type { FactoryGraph } from '../../../factory/engine'
 import type { Telling } from '../telling'
 import type { DocBlock } from '../types'
-import { oneLine } from '../words'
+import { namedOr, oneLine } from '../words'
 
 /** What the list says where the check found nothing: the words of the factory's own text. */
 const NOTHING_TO_FIX = 'Nothing to fix.'
@@ -24,7 +24,7 @@ function intendedLines(graph: FactoryGraph): string[] {
   const lines = new Set<string>()
   for (const station of graph.stations.values()) {
     for (const [name, value] of Object.entries(station.facts ?? {})) {
-      if (name.startsWith(prefix) && String(value).trim().toLowerCase() === 'yes') lines.add(`${oneLine(station.label) || 'A shape with no name'}: ${intendedWords(name.slice(prefix.length))}.`)
+      if (name.startsWith(prefix) && String(value).trim().toLowerCase() === 'yes') lines.add(`${namedOr(station.label, 'A shape with no name')}: ${intendedWords(name.slice(prefix.length))}.`)
     }
   }
   return [...lines]

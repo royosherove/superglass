@@ -1,5 +1,6 @@
 import { decisionsOf } from '../../model/decisions'
 import type { ArchDocument } from '../../model/types'
+import { bare, inQuotes, sectionsRead } from './namesApart'
 import { SECTIONS } from './sections'
 import { tellingOf } from './telling'
 import type { Telling } from './telling'
@@ -31,12 +32,15 @@ function holdsOf({ doc, inside, graph, findings }: Telling, sections: readonly D
  * writes the sections that have something to say, in the document's order. A section with nothing under it is
  * left out. It never throws because a run was refused: the scenario then says the engine's sentence. On a
  * drawing with phases it says which phase it is of, and runs each scenario as the roadmap runs it (asOf.ts).
+ * The sections are written once, each name of the drawing held apart (namesApart.ts), and read twice: bare
+ * for the page, in quotes for a text.
  */
 export function designDocument(document: ArchDocument, told: DocumentTold): DesignDocument {
   const wanted = new Set<SectionId>(told.sections ?? SECTIONS.map((section) => section.id))
   const telling = tellingOf(document, told, wanted)
-  const sections = SECTIONS.filter((section) => wanted.has(section.id))
+  const written = SECTIONS.filter((section) => wanted.has(section.id))
     .map((section) => ({ id: section.id, blocks: section.write(telling) }))
     .filter((section) => section.blocks.length > 0)
-  return { name: telling.doc.name, made: told.made, sections, scenariosRun: new Set(telling.runs.filter((run) => run.ran !== undefined).map((run) => run.scenario.id)).size, holds: holdsOf(telling, sections) }
+  const sections = sectionsRead(written, bare)
+  return { name: telling.doc.name, made: told.made, sections, forText: sectionsRead(written, inQuotes), scenariosRun: new Set(telling.runs.filter((run) => run.ran !== undefined).map((run) => run.scenario.id)).size, holds: holdsOf(telling, sections) }
 }

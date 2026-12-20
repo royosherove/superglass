@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
+import { bare, inQuotes } from './namesApart'
 import { connectorSays, dayWords, othersLine } from './words'
 
 describe('the small words of the document', () => {
@@ -16,8 +17,10 @@ describe('the small words of the document', () => {
     const a = createNode({ layerId: 'l', label: 'New ticket' })
     const b = createNode({ layerId: 'l', label: 'Coding\nagent' })
     const nodes = { [a.id]: a, [b.id]: b }
-    expect(connectorSays({ nodes }, createEdge({ source: a.id, target: b.id }))).toBe('From New ticket to Coding agent')
-    expect(connectorSays({ nodes }, createEdge({ source: a.id, target: 'gone', label: 'on failed' }))).toBe('From New ticket to a shape (on failed)')
+    const joined = connectorSays({ nodes }, createEdge({ source: a.id, target: b.id }))
+    expect(bare(joined)).toBe('From New ticket to Coding agent')
+    expect(inQuotes(joined)).toBe('From "New ticket" to "Coding agent"')
+    expect(inQuotes(connectorSays({ nodes }, createEdge({ source: a.id, target: 'gone', label: 'on failed' })))).toBe('From "New ticket" to a shape ("on failed")')
   })
 
   it('says the shapes with nothing more to say in one line', () => {

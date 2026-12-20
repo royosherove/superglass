@@ -73,6 +73,11 @@ export interface IconSetContent {
 export interface CheckOptions {
   /** A folder the app ships: the three kept files are let through. */
   builtIn?: boolean
+  /**
+   * Pictures that the asker put through `pictureChecked` and found without a fault, from the text as it came
+   * to the picture as the app writes it out: such a text is not read a second time.
+   */
+  checked?: ReadonlyMap<string, string>
 }
 
 export interface ReadIconSet {
@@ -268,9 +273,13 @@ function checkPicture(concept: string, text: string, problems: string[]): string
  * sentence; empty for one that passes. It is held to what a picture of a built-in set is held to.
  */
 export function checkShapePicture(shape: string, text: string): string[] {
+  return pictureChecked(shape, text).problems
+}
+
+/** One picture through the check of a set's picture: its faults, and what it is as the app writes it out, or null when it is no picture. */
+export function pictureChecked(concept: string, text: string): { written: string | null; problems: string[] } {
   const problems: string[] = []
-  checkPicture(shape, text, problems)
-  return problems
+  return { written: checkPicture(concept, text, problems), problems }
 }
 
 /**
@@ -326,7 +335,7 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
           problems.push(`AWS's own icon is drawn for ${show(concept)} in every set: a set has no picture for it.`)
           continue
         }
-        const canonical = checkPicture(concept, text, problems)
+        const canonical = options.checked?.get(text) ?? checkPicture(concept, text, problems)
         if (canonical !== null) pictures[concept] = canonical
       }
     }

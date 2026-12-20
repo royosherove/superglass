@@ -30,8 +30,11 @@ export interface StyleHeld {
   draft: string | null
   /** The last keep that the server did not take, until it takes one. */
   refusal: StyleRefusal | null
-  /** The keep that the server has not answered yet, and its text: asked for the same text, it is the same keep. */
-  onItsWay: { text: string | null; kept: Promise<boolean> } | null
+  /**
+   * The keep that the server has not answered yet, and its text: asked for the same text, it is the same keep.
+   * Past its bound it was said to be not kept, and its request may still end.
+   */
+  onItsWay: { text: string | null; kept: Promise<boolean>; pastBound?: boolean } | null
   /** How many keeps were sent: each has its number. */
   sent: number
   /** The number of the newest keep whose answer was taken. An answer older than it is not: the newer stands. */
@@ -51,6 +54,16 @@ export const NOT_KEPT_YET = 'Not kept yet. The app’s server has not answered.'
 /** The draft is the very text that the server refused last. */
 export function draftRefused({ draft, refusal }: Pick<StyleHeld, 'draft' | 'refusal'>): boolean {
   return draft !== null && refusal?.text === draft
+}
+
+/** The part says that the server holds another text than when the draft was refused: which of the two stays is the person's to choose, until they do. */
+export function choiceStands(held: Pick<StyleHeld, 'draft' | 'refusal'>): boolean {
+  return draftRefused(held) && held.refusal?.changed === true
+}
+
+/** A keep is on its way and the server may still answer it within the bound: the choice rests until it has, or the bound passes. */
+export function keepInBound({ onItsWay }: Pick<StyleHeld, 'onItsWay'>): boolean {
+  return onItsWay !== null && !onItsWay.pastBound
 }
 
 /**
@@ -102,20 +115,31 @@ export function styleTyped(text: string): void {
 /**
  * Has the server make the style guide this text (null: the app's own) and answers whether it is kept. A text
  * that the server refuses, or does not answer for within the bound, stays the draft and is said to be not kept.
+ * `chosen`: a person chose this text over the other one that the server holds, and does not wait for an older
+ * keep of it that passed its bound: the server is asked once more.
  */
-export function keepStyle(text: string | null): Promise<boolean> {
-  const { onItsWay, sent } = useStyleHeld.getState()
-  if (onItsWay?.text === text) return onItsWay.kept
-  const nth = sent + 1
+export function keepStyle(text: string | null, chosen = false): Promise<boolean> {
+  const held = useStyleHeld.getState()
+  if (held.onItsWay?.text === text && (keepInBound(held) || !chosen)) return held.onItsWay.kept
+  const nth = held.sent + 1
   const kept = new Promise<boolean>((answer) => {
     const latest = (): boolean => useStyleHeld.getState().onItsWay?.kept === kept
     const refuse = (says: string): void => {
       // Where a later keep is on its way, what is said of the text is that keep's to say. The app's own asked
-      // back over a typed text and refused: the text in the field is the one that is not kept.
-      if (latest()) useStyleHeld.setState(({ draft, server }) => ({ refusal: { text: text ?? draft, says, stood: server?.text } }))
+      // back over a typed text and refused: the text in the field is the one that is not kept. While the choice
+      // over a changed text stands, only the person's own choice ends it: any other keep that is refused says
+      // its sentence and leaves what the refusal knows of the change.
+      if (latest())
+        useStyleHeld.setState((held) => {
+          const { draft, server, refusal } = held
+          return { refusal: refusal && !chosen && choiceStands(held) ? { ...refusal, says } : { text: text ?? draft, says, stood: server?.text } }
+        })
       answer(false)
     }
-    const bound = setTimeout(() => refuse(NOT_KEPT_YET), KEEP_BOUND_MS)
+    const bound = setTimeout(() => {
+      if (latest()) useStyleHeld.setState({ onItsWay: { text, kept, pastBound: true } })
+      refuse(NOT_KEPT_YET)
+    }, KEEP_BOUND_MS)
     const answered = (): void => {
       clearTimeout(bound)
       if (latest()) useStyleHeld.setState({ onItsWay: null })

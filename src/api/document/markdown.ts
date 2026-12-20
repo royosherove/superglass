@@ -85,7 +85,7 @@ export function blocksMarkdown(blocks: readonly DocBlock[]): string {
   return blocks.flatMap(pieces).join('\n\n')
 }
 
-/** The whole document as Markdown: its blocks in order, an empty line between two, one line break at the end. */
+/** The whole document as Markdown: its blocks in order, an empty line between two, one line break at the end. Each name of the drawing stands in quotes (`forText`). */
 export function documentMarkdown(document: DesignDocument): string {
-  return `${blocksMarkdown(document.sections.flatMap((section) => section.blocks))}\n`
+  return `${blocksMarkdown((document.forText ?? document.sections).flatMap((section) => section.blocks))}\n`
 }

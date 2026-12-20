@@ -679,6 +679,115 @@ describe('Settings closing over a typed style guide', () => {
       await leaveBy(() => button(DONE).click())
       expect([shownIn(), server.text, set.mock.calls]).toEqual([null, THEIRS, [[TYPED]]])
     })
+
+    /** A text typed whose keep the server leaves unanswered past its bound, and Settings closed without it: that keep is still out. */
+    const closedOverLateKeep = async (): Promise<ReturnType<typeof answersWhenTold>> => {
+      vi.useFakeTimers()
+      await typeOpened()
+      const told = answersWhenTold()
+      await esc()
+      act(() => void vi.advanceTimersByTime(KEEP_BOUND_MS))
+      await settled()
+      await esc()
+      await leaveBy(() => button(CLOSE_WITHOUT).click())
+      return told
+    }
+
+    it(`"${PUT_BACK_OWN}" refused under it leaves the two choices, and no later closing sends the typed text`, async () => {
+      await heldInSight()
+      refuses()
+      act(() => button(PUT_BACK_OWN).click())
+      await settled()
+      expect([status(), field().value, choices()]).toEqual([NOT_KEPT, TYPED, [KEEP_MINE, KEEP_THERE]])
+      takesAgain()
+      await leaveBy(() => button(DONE).click())
+      await leaveBy(() => button(DONE).click())
+      await leaveBy(() => button(CLOSE_WITHOUT).click())
+      expect(shownIn()).toBeNull()
+      await openInSight()
+      expect([status(), choices()]).toEqual([CHANGED, [KEEP_MINE, KEEP_THERE]])
+      await leaveBy(byTheCommand)
+      expect([shownIn(), server.text, set.mock.calls]).toEqual([null, THEIRS, [[TYPED], [null]]])
+    })
+
+    it('an older keep of the typed text that the server refuses after the part said so leaves the two choices, and no later closing sends the typed text', async () => {
+      const { refusesIt } = await closedOverLateKeep()
+      fileChanged()
+      await openInSight()
+      refusesIt()
+      await settled()
+      expect([status(), choices()]).toEqual([NOT_KEPT, [KEEP_MINE, KEEP_THERE]])
+      takesAgain()
+      await leaveBy(byTheCommand)
+      await openInSight()
+      await leaveBy(byTheCommand)
+      expect([shownIn(), server.text, set.mock.calls]).toEqual([null, THEIRS, [[TYPED]]])
+    })
+
+    it('where the server does not say what it holds as Settings opens the sentence stands without the two choices, and one press closes', async () => {
+      await heldInSight()
+      await leaveBy(byTheCommand)
+      asked.mockRejectedValue(new AgentApiError('no-server', REFUSAL))
+      await openInSight()
+      expect([status(), field().value, field().getAttribute('aria-invalid'), choices()]).toEqual([CHANGED, TYPED, 'true', [undefined, undefined]])
+      await leaveBy(() => button(DONE).click())
+      expect([shownIn(), server.text, set.mock.calls]).toEqual([null, THEIRS, [[TYPED]]])
+    })
+
+    it('the two choices come once the server says late what it holds', async () => {
+      await heldInSight()
+      await leaveBy(byTheCommand)
+      let says = (): void => {}
+      asked.mockImplementation(() => new Promise<AgentStyleGuide>((answer) => (says = () => answer(server))))
+      await openInSight()
+      expect([status(), choices()]).toEqual([CHANGED, [undefined, undefined]])
+      act(() => says())
+      await settled()
+      expect([status(), choices()]).toEqual([CHANGED, [KEEP_MINE, KEEP_THERE]])
+    })
+
+    it(`while "${KEEP_MINE}" is on its way the two choices rest, and "${KEEP_THERE}" pressed then changes nothing`, async () => {
+      await heldInSight()
+      const { keeps } = answersWhenTold()
+      act(() => button(KEEP_MINE).click())
+      expect([greyed(KEEP_MINE), greyed(KEEP_THERE)]).toEqual([true, true])
+      act(() => button(KEEP_THERE).click())
+      act(() => button(KEEP_MINE).click())
+      expect([field().value, status(), set.mock.calls]).toEqual([TYPED, CHANGED, [[TYPED], [TYPED]]])
+      keeps()
+      await settled()
+      expect([server.text, field().value, status(), choices()]).toEqual([TYPED, TYPED, `Yours, kept as the file ${FILE}.`, [undefined, undefined]])
+    })
+
+    it(`"${KEEP_MINE}" pressed while an older keep of the same text is past its bound asks the server once more, and a closing over that older keep asks none`, async () => {
+      const { keeps } = await closedOverLateKeep()
+      await openInSight()
+      await leaveBy(() => button(DONE).click())
+      await leaveBy(byTheCommand)
+      expect([shownIn(), set.mock.calls]).toEqual([null, [[TYPED]]])
+      fileChanged()
+      await openInSight()
+      expect([status(), choices()]).toEqual([CHANGED, [KEEP_MINE, KEEP_THERE]])
+      act(() => button(KEEP_MINE).click())
+      expect(set.mock.calls).toEqual([[TYPED], [TYPED]])
+      keeps()
+      await settled()
+      expect([server.text, status(), choices()]).toEqual([TYPED, `Yours, kept as the file ${FILE}.`, [undefined, undefined]])
+    })
+
+    it('the answer of that older keep, come after the new one was taken, changes nothing', async () => {
+      const older = await closedOverLateKeep()
+      fileChanged()
+      await openInSight()
+      takesAgain()
+      act(() => button(KEEP_MINE).click())
+      await settled()
+      const kept = [server.text, status(), choices(), set.mock.calls]
+      expect(kept).toEqual([TYPED, `Yours, kept as the file ${FILE}.`, [undefined, undefined], [[TYPED], [TYPED]]])
+      older.refusesIt()
+      await settled()
+      expect([server.text, status(), choices(), set.mock.calls]).toEqual(kept)
+    })
   })
 
   it('"Put back the app\'s own" refused over a typed text: the text is the one not kept, no closing of that opening sends it, and a later Settings closed on another tab sends nothing', async () => {

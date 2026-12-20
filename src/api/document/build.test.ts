@@ -160,11 +160,11 @@ describe('what a person wrote, in the document', () => {
   })
 
   it('gives the shape its own heading with its explanation and its decision by tag and title', () => {
-    expect(markdown).toContain('### LLM gateway\n\n#### Why one door\n\n**Every call** goes through it.\n\nDecisions: D1 Decided: One gateway for every model\n')
+    expect(markdown).toContain('### "LLM gateway"\n\n#### Why one door\n\n**Every call** goes through it.\n\nDecisions: D1 Decided: One gateway for every model\n')
   })
 
   it('no longer names that shape among the others of its layer', () => {
-    expect(markdown).toContain('Also on this layer: Skills, Loaded on demand, Kiro Power, File context, Short-term memory, Long-term memory, RAG DB, AWS context, AWS Bedrock, OpenRouter, Inference endpoint.')
+    expect(markdown).toContain('Also on this layer: "Skills", "Loaded on demand", "Kiro Power", "File context", "Short-term memory", "Long-term memory", "RAG DB", "AWS context", "AWS Bedrock", "OpenRouter", "Inference endpoint".')
   })
 
   it('counts the decisions in short and lists them in a section of their own', () => {
@@ -184,7 +184,7 @@ describe('what a person wrote, in the document', () => {
   it('follows a shape\'s new name', () => {
     const after = structuredClone(doc)
     after.nodes[gateway.id].label = 'Model gateway'
-    expect(documentMarkdown(designDocument(after, { made: MADE }))).toContain('### Model gateway\n')
+    expect(documentMarkdown(designDocument(after, { made: MADE }))).toContain('### "Model gateway"\n')
   })
 })
 
@@ -193,7 +193,7 @@ describe('what a layer tells', () => {
     const { doc, b } = small()
     doc.nodes[b].factory = { workers: 6, facts: { owner: 'Platform team', 'intended.noReview': 'yes' } }
     const markdown = documentMarkdown(designDocument(doc, { made: MADE }))
-    expect(markdown).toContain('### Coding agent\n\nKind: Ephemeral agent.\n\n- owner: Platform team\n\nSet for a run: 6 at once.\n')
+    expect(markdown).toContain('### "Coding agent"\n\nKind: Ephemeral agent.\n\n- owner: Platform team\n\nSet for a run: 6 at once.\n')
     expect(markdown).not.toContain('intended.noReview')
   })
 
@@ -202,13 +202,13 @@ describe('what a layer tells', () => {
     const edge = Object.values(doc.edges)[0]
     edge.explainedBy = 'x1'
     doc.explanations = { x1: { id: 'x1', blocks: [{ block: 'text', runs: [{ text: 'Only tickets with a label.' }] }] } }
-    expect(documentMarkdown(designDocument(doc, { made: MADE }))).toContain('From New ticket to Coding agent:\n\nOnly tickets with a label.\n')
+    expect(documentMarkdown(designDocument(doc, { made: MADE }))).toContain('From "New ticket" to "Coding agent":\n\nOnly tickets with a label.\n')
   })
 
   it('tells a diagram that several shapes open once, under its own name, and says which shapes hold it', () => {
     const made = designDocument(sample('ai-software-factory'), { made: MADE })
     expect(headings(made).filter((words) => words === 'Inside an agent')).toHaveLength(1)
-    expect(documentMarkdown(made)).toContain('The same diagram is inside Always-on agent, Chief of staff, Orchestrator, Coding agent, Review agent and Infra agent.')
+    expect(documentMarkdown(made)).toContain('The same diagram is inside "Always-on agent", "Chief of staff", "Orchestrator", "Coding agent", "Review agent" and "Infra agent".')
   })
 
   it('says the same sentence of a kind for every shape of that kind, in every example', () => {

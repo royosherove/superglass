@@ -13,9 +13,10 @@ import type { Crossing, Flow, Reading } from '../../../threats/crossings'
 import { levelsShown } from '../../../threats/levels'
 import { moveSaid } from '../../../threats/moves'
 import { levelsLines, listed } from '../../../threats/text'
+import { shapeApart } from '../namesApart'
 import type { Telling } from '../telling'
 import type { DocBlock } from '../types'
-import { dayWords, oneLine } from '../words'
+import { dayWords, namedOr, oneLine } from '../words'
 import { insideTitle } from './tell'
 
 /** The most names one cell of a table lists: the rest is a count. */
@@ -101,7 +102,7 @@ function heldBy({ content, reading }: Read): Map<ID, Held> {
   for (const shape of inReadingOrder(content)) {
     const within = reading.boundaries.innermost(shape.id)
     const holder = within === undefined ? undefined : held.get(within)
-    if (holder) (boundaries.has(shape.id) ? holder.boundaries : holder.shapes).push(nameByWords(shape))
+    if (holder) (boundaries.has(shape.id) ? holder.boundaries : holder.shapes).push(shapeApart(shape))
   }
   for (const line of reading.lines) held.set(line, { shapes: [], boundaries: [], line: true })
   return held
@@ -115,7 +116,7 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
     ...tableOf<BoundaryRow>(
       [
         ...diagramColumn(read),
-        { head: 'Trust boundary', cell: ({ content, boundary }) => nameByWords(content.nodes[boundary]) },
+        { head: 'Trust boundary', cell: ({ content, boundary }) => shapeApart(content.nodes[boundary]) },
         { head: 'What stands in it', cell: ({ shapes, line }) => names(shapes, line ? NO_INSIDE : 'Nothing') },
         { head: 'Boundaries inside it', cell: ({ boundaries }) => names(boundaries, 'None') },
       ],
@@ -127,7 +128,7 @@ function boundariesTable(read: readonly Read[]): DocBlock[] {
 /** What a flow leaves, what it enters and the lines it crosses, in the order it meets them: "out of A; into B and C; across D". */
 function crossedWords({ content, crosses }: FlowRow): string {
   return WAYS_SAID.flatMap(([way, word]) => {
-    const said = crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => nameByWords(content.nodes[boundary]))
+    const said = crosses.filter((crossing) => crossing.way === way).map(({ boundary }) => shapeApart(content.nodes[boundary]))
     return said.length === 0 ? [] : [`${word} ${listed(said, NAMES_IN_A_CELL)}`]
   }).join('; ')
 }
@@ -136,7 +137,7 @@ function crossedWords({ content, crosses }: FlowRow): string {
 function flowsTable(telling: Told, read: readonly Read[]): DocBlock[] {
   const rows = read.flatMap((one) => one.reading.flows.filter((flow) => flow.crosses.length > 0).map((flow): FlowRow => ({ ...one, connector: flow.connector, crosses: flow.crosses, move: flow.move })))
   if (rows.length === 0) return []
-  const end = (which: 'source' | 'target') => ({ content, connector }: FlowRow): string => nameByWords(content.nodes[content.edges[connector][which].nodeId])
+  const end = (which: 'source' | 'target') => ({ content, connector }: FlowRow): string => shapeApart(content.nodes[content.edges[connector][which].nodeId])
   const decisions = ({ diagram, connector }: FlowRow): string[] => telling.decisionsAt(diagram, { edge: connector }).map((record) => headLine(telling.doc, record, inText))
   const decided = rows.slice(0, ROWS_BOUND).some((row) => decisions(row).length > 0)
   return [
@@ -146,7 +147,7 @@ function flowsTable(telling: Told, read: readonly Read[]): DocBlock[] {
         ...diagramColumn(read),
         { head: 'From', cell: end('source') },
         { head: 'To', cell: end('target') },
-        { head: 'It says', cell: ({ content, connector }) => oneLine(content.edges[connector].label) || 'Nothing' },
+        { head: 'It says', cell: ({ content, connector }) => namedOr(content.edges[connector].label, 'Nothing') },
         { head: 'It crosses', cell: crossedWords },
         ...(read.some(({ levels }) => levels) ? [{ head: 'Level of trust', cell: ({ levels, move }: FlowRow) => (levels ? moveSaid(move) : 'None') }] : []),
         ...(decided ? [{ head: 'Decisions', cell: (row: FlowRow) => decisions(row).join('\n') || 'None' }] : []),

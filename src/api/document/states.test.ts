@@ -52,8 +52,8 @@ const written = (doc: ArchDocument): { markdown: string; html: string } => {
 describe('the state of a shape in the design document', () => {
   it('says the state after the name of a shape, in its heading and in the line of the others, in the same words in Markdown and in HTML', () => {
     const { markdown, html } = written(drawing())
-    expect(markdown).toContain('### Intake (planned)\n')
-    expect(markdown).toContain('Also on this layer: Shipping (built), Returns.')
+    expect(markdown).toContain('### "Intake" (planned)\n')
+    expect(markdown).toContain('Also on this layer: "Shipping" (built), "Returns".')
     expect(html).toContain('<h3>Intake (planned)</h3>')
     expect(html).toContain('<p>Also on this layer: Shipping (built), Returns.</p>')
   })
@@ -62,8 +62,8 @@ describe('the state of a shape in the design document', () => {
     const doc = drawing()
     shape(doc, 'Archive', { state: `  ${LEFT_TO_RIGHT} ` })
     const { markdown, html } = written(doc)
-    expect(markdown).toContain('### Billing\n')
-    expect(markdown).toContain('Shipping (built), Returns, Archive.')
+    expect(markdown).toContain('### "Billing"\n')
+    expect(markdown).toContain('"Shipping" (built), "Returns", "Archive".')
     expect(html).toContain('<h3>Billing</h3>')
     expect(html).toContain('Shipping (built), Returns, Archive.')
   })
@@ -77,8 +77,8 @@ describe('the state of a shape in the design document', () => {
     holder.explodesTo = 'd1'
     doc.diagrams = { d1: { ...inner, id: 'd1', name: 'Warehouse floor' } }
     const { markdown, html } = written(doc)
-    expect(markdown).toContain('##### Scan (tested)\n')
-    expect(markdown).toContain('Also on this layer: Pack (open).')
+    expect(markdown).toContain('##### "Scan" (tested)\n')
+    expect(markdown).toContain('Also on this layer: "Pack" (open).')
     expect(html).toContain('<h5>Scan (tested)</h5>')
     expect(html).toContain('<p>Also on this layer: Pack (open).</p>')
   })
@@ -133,8 +133,8 @@ describe('the state of a shape in the design document', () => {
     const { markdown } = written(doc)
     const safe = `a\\${PIPE}b\\${BACKTICK}c\\${STAR}d e`
     expect(mdText(stateSaid(marks))).toBe(safe)
-    expect(markdown).toContain(`### ${safe} (${safe})\n`)
-    expect(markdown).toContain(`Also on this layer: ${safe} (${safe}).`)
+    expect(markdown).toContain(`### "${safe}" (${safe})\n`)
+    expect(markdown).toContain(`Also on this layer: "${safe}" (${safe}).`)
     expect(markdown).toContain(`States: ${safe} (2).`)
     for (const raw of [`a${PIPE}b`, `b${BACKTICK}c`, `c${STAR}d`, `d${LINE_BREAK}e`]) expect(markdown).not.toContain(raw)
   })
@@ -143,11 +143,11 @@ describe('the state of a shape in the design document', () => {
     const doc = createDocument('Long')
     shape(doc, 'Long one', { state: 'x'.repeat(1_000_000) })
     const cut = written(doc)
-    expect(cut.markdown).toContain(`On this layer: Long one (${'x'.repeat(STATE_MAX_LENGTH)}).`)
+    expect(cut.markdown).toContain(`On this layer: "Long one" (${'x'.repeat(STATE_MAX_LENGTH)}).`)
     expect(cut.markdown.length + cut.html.length).toBeLessThan(20_000)
     const read = parseDocument(serializeDocument(doc)).doc
     const kept = Object.values(read.nodes)[0].state
-    expect(written(read).markdown).toContain(kept === undefined ? 'On this layer: Long one.' : `On this layer: Long one (${stateSaid(kept)}).`)
+    expect(written(read).markdown).toContain(kept === undefined ? 'On this layer: "Long one".' : `On this layer: "Long one" (${stateSaid(kept)}).`)
     expect(written(read).html.length).toBeLessThan(20_000)
   })
 
@@ -185,8 +185,8 @@ describe('the id of an account zone in the design document', () => {
     zone(doc, 'Vault', { id: 'acct-vault-0007', concept: 'cloud-account' })
     zone(doc, 'Archive', { id: '111122223333', state: 'built' })
     const { markdown, html } = written(doc)
-    expect(markdown).toContain('### Ledger (planned, account id 123456789012)\n')
-    expect(markdown).toContain('Also on this layer: Vault (account id acct-vault-0007), Archive (built, account id 111122223333).')
+    expect(markdown).toContain('### "Ledger" (planned, account id 123456789012)\n')
+    expect(markdown).toContain('Also on this layer: "Vault" (account id acct-vault-0007), "Archive" (built, account id 111122223333).')
     expect(html).toContain('<h3>Ledger (planned, account id 123456789012)</h3>')
     expect(html).toContain('<p>Also on this layer: Vault (account id acct-vault-0007), Archive (built, account id 111122223333).</p>')
   })
@@ -198,8 +198,8 @@ describe('the id of an account zone in the design document', () => {
     const plain = shape(doc, 'Sorter', { state: 'tested' })
     plain.accountId = EXAMPLE_ID
     const { markdown, html } = written(doc)
-    expect(markdown).toContain('### Ledger (planned)\n')
-    expect(markdown).toContain('Also on this layer: Vault, Sorter (tested).')
+    expect(markdown).toContain('### "Ledger" (planned)\n')
+    expect(markdown).toContain('Also on this layer: "Vault", "Sorter" (tested).')
     expect(html).toContain('<h3>Ledger (planned)</h3>')
     expect(markdown).not.toContain('account id')
     expect(html).not.toContain('account id')
@@ -214,8 +214,8 @@ describe('the id of an account zone in the design document', () => {
     holder.explodesTo = 'd1'
     doc.diagrams = { d1: { ...inner, id: 'd1', name: 'Warehouse floor' } }
     const { markdown, html } = written(doc)
-    expect(markdown).toContain('##### Ledger (account id 123456789012)\n')
-    expect(markdown).toContain('Also on this layer: Vault (open, account id acct-vault-0007).')
+    expect(markdown).toContain('##### "Ledger" (account id 123456789012)\n')
+    expect(markdown).toContain('Also on this layer: "Vault" (open, account id acct-vault-0007).')
     expect(html).toContain('<h5>Ledger (account id 123456789012)</h5>')
   })
 
@@ -238,8 +238,8 @@ describe('the id of an account zone in the design document', () => {
     zone(doc, 'Quiet', { id: marks })
     const { markdown } = written(doc)
     const safe = `a\\${PIPE}b\\${BACKTICK}c\\${STAR}d e`
-    expect(markdown).toContain(`### Own block (account id ${safe})\n`)
-    expect(markdown).toContain(`Also on this layer: Quiet (account id ${safe}).`)
+    expect(markdown).toContain(`### "Own block" (account id ${safe})\n`)
+    expect(markdown).toContain(`Also on this layer: "Quiet" (account id ${safe}).`)
     for (const raw of [`a${PIPE}b`, `b${BACKTICK}c`, `c${STAR}d`, `d${LINE_BREAK}e`]) expect(markdown).not.toContain(raw)
   })
 
@@ -247,7 +247,7 @@ describe('the id of an account zone in the design document', () => {
     const doc = createDocument('Long')
     zone(doc, 'Long one', { id: '7'.repeat(1_000_000) })
     const cut = written(doc)
-    expect(cut.markdown).toContain(`On this layer: Long one (account id ${'7'.repeat(ACCOUNT_ID_MAX_LENGTH)}).`)
+    expect(cut.markdown).toContain(`On this layer: "Long one" (account id ${'7'.repeat(ACCOUNT_ID_MAX_LENGTH)}).`)
     expect(cut.markdown.length + cut.html.length).toBeLessThan(20_000)
   })
 
