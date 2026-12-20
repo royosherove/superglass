@@ -339,7 +339,9 @@ picture themes, and `classic` is the plain basic shapes (boxes, clouds, cylinder
 footprint following the picture), so **sizes differ between themes**. `size`, `fill` and `picture` in the catalogue
 are those of one theme: the one new diagrams start with, or `GET /api/catalogue?theme=classic`, or the theme of a
 diagram with `GET /api/catalogue?diagram=checkout`. Change a document's theme with
-[`setSettings`](#setsettings) `{ "shapeTheme": … }`.
+[`setSettings`](#setsettings) `{ "shapeTheme": … }`. The icon set of a [pack](#packs) that is installed in the
+workspace is a shape theme too, for as long as the pack is installed: its id is `x-` and the name of the pack's
+folder (`x-harbour` for `packs/harbour`), and `GET /api/catalogue` lists it in `themes`.
 
 Not so for a concept that is an AWS service (`bedrock`, `codepipeline`, `sagemaker-endpoint` and every `aws-…`
 concept): it is drawn with AWS's own icon in every shape theme that has pictures, so its shape is 100 by 100 by 20
@@ -1535,6 +1537,9 @@ document is drawn with, exactly as the app's own theme switch does: every shape 
 diagram of the document, is restyled (kind, picture, default size and colours; what was changed by hand is kept,
 and sizes keep the factor they were scaled by); positions, labels, connectors and layers stay. Shapes added
 afterwards are drawn in the new theme. Run `layout` or `check` afterwards when sizes changed a lot.
+`{ "op": "setSettings", "shapeTheme": "x-harbour" }` puts the document in the icon set of the installed pack
+`packs/harbour`. Once that pack is removed the id is refused, in a sentence that names the pack; a document that
+wears the set keeps it as written.
 
 `palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
 (the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
@@ -3551,9 +3556,15 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   12 follow, a line each: `Left out: Icon set: …`). A picture of a set is not redrawn as a picture in `icons/`
   is: it must be written in the artwork format. In `brings.iconSet`, `order` and `lines` are for the sets that
   come with Superglass: in your pack they are left out with a note.
-  Today the set is read and checked, and nothing more: no chooser lists it, no drawing uses it, and
-  `superglass pack install` does not copy `iconSet/`. A pack that you copy into `packs/` yourself keeps its
-  `iconSet/`, and the list of packs reads it.
+  `superglass pack install` and "Install packs from GitHub" install the set with the pack, after the one
+  question. The card names the set and says `It changes no drawing until you choose it.` A set that is
+  left out is not written, the card says why, and the rest of the pack is installed. A set is also left out
+  when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot share an
+  id. A pack that a Superglass before this one installed has no `iconSet/`, and its row says so: install it
+  again with `--replace`. A pack that you copy into `packs/` yourself keeps its `iconSet/`, and the list
+  of packs reads it.
+  An operation puts a drawing in the set: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for the pack
+  in `packs/harbour`, while that pack is installed. No chooser of the app lists the set yet.
 - **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes` and `iconSet`), or one written for a
   later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings
   a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.` A `version` above 1 leaves the
@@ -3624,8 +3635,9 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   all its 40 digits, and `into` the full path of `packs/` of the workspace. `said` holds a sentence for each
   thing the server has to say beside the packs, and `notLookedAt` counts the folders that it did not look
   at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
-  `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, and `author`,
-  `license`, `use` and `together` where the pack says them), with `does`: `install`; `replace`, with
+  `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, `iconSet` with
+  what its icon set holds where an install writes one, and `author`, `license`, `use` and `together` where
+  the pack says them), with `does`: `install`; `replace`, with
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
   `superglass pack install` installs it beside that one. If that pack is already installed and the same, it

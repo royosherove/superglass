@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { drawableConcepts } from '../../art/grammar'
 import { unitsAsked } from '../../fromFile/testing/asked'
 import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
 import { onADisk, readPackPath } from './packPath'
@@ -9,9 +10,21 @@ describe('a file of a pack, by its path', () => {
     ['icons/crate.svg', { kind: 'icon', name: 'crate', as: 'icons/crate.svg' }],
     ['shapes/router.json', { kind: 'shape', name: 'router', as: 'shapes/router.json' }],
     ['shapes/router.svg', { kind: 'shapePicture', name: 'router', as: 'shapes/router.svg' }],
+    ['iconSet/agent.svg', { kind: 'setPicture', name: 'agent', as: 'iconSet/agent.svg' }],
+    ['iconSet/grammar.json', { kind: 'setGrammar', name: 'grammar', as: 'iconSet/grammar.json' }],
     ['crate.svg', { kind: 'loosePicture', name: 'crate', as: 'crate.svg' }],
-  ])('takes %s as one of the five forms', (path, file) => {
+  ])('takes %s as one of the seven forms', (path, file) => {
     expect(readPackPath(path)).toEqual(file)
+  })
+
+  it('takes every file that an icon set can hold, each under the name it has and under a name of its own on every disk', () => {
+    const paths = [...drawableConcepts().map((concept) => `iconSet/${concept.id}.svg`), 'iconSet/grammar.json']
+    expect(paths.map((path) => readPackPath(path))).toEqual(paths.map((path) => expect.objectContaining({ as: path })))
+    expect(new Set(paths.map(onADisk)).size).toBe(paths.length)
+  })
+
+  it.each(['iconSet/notes.txt', 'iconSet/Grammar.json', 'iconSet/agent.json', 'iconSet/deeper/agent.svg', 'iconset/agent.svg'])('takes %s for no file of an icon set', (path) => {
+    expect(readPackPath(path)).toEqual({ left: path.split('/').length > 2 ? 'deeper' : 'elsewhere' })
   })
 
   it('takes the small file under every name that it is read under, each to be written under the name that it has', () => {

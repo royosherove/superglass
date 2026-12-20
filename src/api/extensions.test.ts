@@ -581,11 +581,15 @@ describe('a shape theme the shelf keeps, as an operation names it', () => {
     expect(keptExtensionRefused(SET, 'icons', 'shape theme')).toBeNull()
   })
 
-  it('says "is not a shape theme" of an id the shelf keeps as another kind, and of one it does not keep', () => {
+  it('says "is not a shape theme" of an id the shelf keeps as another kind, and of one it does not keep, with the pack whose icon set would go by it', () => {
     const shelf = new MemoryShelf()
     shelf.put(costs, 'agent')
     setKnown(shelf.list())
-    for (const id of ['x-costs', 'x-nothing']) expect(setTheme(id)).toThrow(`ops[0] (setSettings): "shapeTheme" "${id}" is not a shape theme. Themes: `)
+    for (const folder of ['costs', 'nothing']) {
+      expect(setTheme(`x-${folder}`)).toThrow(
+        `ops[0] (setSettings): "shapeTheme" "x-${folder}" is not a shape theme. The icon set of a pack "${folder}" would go by this id, and none stands here: the pack is not installed in this workspace, or its icon set was left out ("superglass pack list" says which). Themes: `,
+      )
+    }
   })
 })
 

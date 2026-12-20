@@ -3,6 +3,7 @@ import { LENSES } from '../factory/lenses'
 import { formatClock, formatCount, formatSpan, nameNow } from '../factory/words'
 import { isExtensionId } from '../extend/id'
 import { known, knownById } from '../extend/known'
+import { packOfSetId } from '../extend/packs/packIconSet'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { diagramIn } from '../model/ownEntry'
@@ -83,6 +84,16 @@ export function keptExtensionRefused(id: string, kind: string, called: string): 
   const named = `The ${called} ${JSON.stringify(kept.name)}`
   if (!kept.accepted) return `${named} is offered and not added yet: the person adds it with the button on its card.`
   return `${named} is switched off: set_extension or "${NAME.command} extension on ${id}" switches it on, and so does File, Extensions in the app.`
+}
+
+/**
+ * What a script is told of an id that the icon set of a pack would go by and that is no shape theme of this
+ * process, in one sentence: the pack is not installed, or its set was left. Null for an id that the set of no
+ * pack has.
+ */
+export function packSetNotHere(id: string): string | null {
+  const folder = packOfSetId(id)
+  return folder === null ? null : `The icon set of a pack "${folder}" would go by this id, and none stands here: the pack is not installed in this workspace, or its icon set was left out ("${NAME.command} pack list" says which).`
 }
 
 /**

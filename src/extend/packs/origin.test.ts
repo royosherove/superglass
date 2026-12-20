@@ -4,6 +4,7 @@ import { marksRead, markWritten } from '../../model/formatMarks'
 import { passedOver } from './card'
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, originSaid, partsOf, readOrigin, writeOrigin } from './origin'
 import type { PackOrigin } from './origin'
+import { setFilesMost } from './packIconSet'
 import { readPackSource } from './source'
 import type { PackSource } from './source'
 
@@ -191,11 +192,12 @@ describe('the note of where a pack came from', () => {
     }
   })
 
-  it('reads 2,401 rows and 400,000 bytes, and no more', () => {
+  it('reads 2,401 rows and as many more as an icon set has files, and 400,000 bytes, and no more', () => {
     expect(ORIGIN_LIMITS).toEqual({ rows: 2_401, bytes: 400_000 })
+    const most = ORIGIN_LIMITS.rows + setFilesMost()
     const rows = (count: number): unknown[] => Array.from({ length: count }, (_, at) => ({ path: `icons/i${at}.svg`, bytes: 1, sha256: SHA }))
-    expect(faultsOf(note({ files: rows(2_401) }))).toEqual([])
-    expect(faultsOf(note({ files: rows(2_402) }))).toEqual(['"files" has 2,402 rows; a pack is 2,401 files at the most.'])
+    expect(faultsOf(note({ files: rows(most) }))).toEqual([])
+    expect(faultsOf(note({ files: rows(most + 1) }))).toEqual([`"files" has ${(most + 1).toLocaleString('en-US')} rows; a pack is ${most.toLocaleString('en-US')} files at the most.`])
 
     /** The note above, with blanks after it up to so many bytes: its own text is ASCII, a byte a unit. */
     const padded = (bytes: number): string => note().padEnd(bytes, ' ')

@@ -9,8 +9,8 @@ person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `
 copy). What a pack brings differs: a pack in a workspace brings pictures to place (`icons/`) and shapes
 (`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
 own shapes, each kept in a drawing as `x-<folder>.<file>`). A pack in a workspace can also bring an icon set
-(`iconSet/`): `superglass pack check` reads it, with `iconSet/grammar.json` where it has one, and no drawing uses
-it yet. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
+(`iconSet/`): `superglass pack check` reads it, with `iconSet/grammar.json` where it has one, and a drawing wears
+it once an operation sets it. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
 
 A pack here brings one of two kinds:
 

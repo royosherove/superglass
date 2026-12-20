@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
 import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
+import { holdPackSetsOf } from '../server/packs'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
@@ -82,10 +83,17 @@ async function mustAnswer(client: ArchClient, how: string): Promise<Where> {
   return { kind: 'server', client, health }
 }
 
+/** A folder of diagram files with no server: this process works on it itself, and holds the icon sets of its packs as a server does. */
+function onFolder(folder: string): Where {
+  const workspace = new Workspace(folder)
+  holdPackSetsOf(workspace.dir)
+  return { kind: 'folder', workspace }
+}
+
 /** The workspace a command works in: a running server, or a folder of diagram files. */
 export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Promise<Where> {
   if (globals.server !== undefined) return mustAnswer(clientFor(globals.server, label), 'given with --server')
-  if (globals.dir !== undefined) return { kind: 'folder', workspace: new Workspace(path.resolve(io.cwd, expandHome(globals.dir, io.home))) }
+  if (globals.dir !== undefined) return onFolder(path.resolve(io.cwd, expandHome(globals.dir, io.home)))
   const named = variableSet(io.env, 'SERVER')
   if (named?.value) return mustAnswer(clientFor(named.value, label), `from ${named.setAs}`)
   const client = new ArchClient(defaultServerUrl(io.env), label)
@@ -108,7 +116,7 @@ export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Pro
         `To work on the same folder from anywhere, pass --dir <folder>, set ${variableWritten('DIR')}, or start a server on it: ${commandName()} serve --dir <folder> --background`,
     )
   }
-  return { kind: 'folder', workspace: new Workspace(folder) }
+  return onFolder(folder)
 }
 
 /** `http://127.0.0.1:4317` or the folder path: where the work happened, for messages. */

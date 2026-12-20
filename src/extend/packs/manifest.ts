@@ -81,16 +81,11 @@ export type PackKind = keyof typeof BRINGS
 export const COPIED_KINDS: readonly PackKind[] = ['icons']
 
 /**
- * The kinds an install writes into a workspace, and the server hands to the page as text for it to lay. The loader
- * (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
+ * The kinds that an install writes into a workspace, that are read of a pack that stands in a folder (in `packs/`
+ * of a workspace, and where a check is pointed at), and that the server hands to the page as text for it to lay.
+ * The loader (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
  */
-export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes']
-
-/**
- * The kinds read of a pack that stands in a folder: in `packs/` of a workspace, and where a check is pointed at.
- * Its icon set is read and checked there; no install writes one, and nothing lays one in the app.
- */
-export const STANDING_KINDS: readonly PackKind[] = [...SERVED_KINDS, 'iconSet']
+export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes', 'iconSet']
 
 function isPackKind(kind: string, kinds: readonly PackKind[]): kind is PackKind {
   return kinds.some((known) => known === kind)
@@ -225,14 +220,6 @@ function looksLike(kinds: readonly PackKind[]): string {
   return `It looks like { "format": "${PACK_FORMAT}", "version": ${PACK_VERSION}, "name": "Hello pack", "brings": ${bringsLike(kinds)} }.`
 }
 
-/**
- * The kinds that the example in a fault's sentence names: the ones the reader takes, and of a person's pack only
- * those that an install writes too, so that the example is a pack that installs whole.
- */
-function exampleKinds(kinds: readonly PackKind[], shipped: boolean): readonly PackKind[] {
-  return shipped ? kinds : kinds.filter((kind) => SERVED_KINDS.includes(kind))
-}
-
 function refused(fault: string): ManifestRead {
   return { ok: false, faults: [fault] }
 }
@@ -304,7 +291,7 @@ const SAID_OF_SHIPPED_SET: readonly string[] = ['order', 'lines']
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
 function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, faults: string[], left: string[]): PackKind[] {
   if (!isRecord(raw)) {
-    faults.push(`"brings" must say what the pack brings, like "brings": ${bringsLike(exampleKinds(kinds, shipped))}; it is ${describe(raw)}.`)
+    faults.push(`"brings" must say what the pack brings, like "brings": ${bringsLike(kinds)}; it is ${describe(raw)}.`)
     return []
   }
   const taken: PackKind[] = []
@@ -342,9 +329,9 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   try {
     raw = jsonOf(text)
   } catch {
-    return refused(`${file} is not JSON, so nothing of this pack was read. ${looksLike(exampleKinds(kinds, shipped))}`)
+    return refused(`${file} is not JSON, so nothing of this pack was read. ${looksLike(kinds)}`)
   }
-  if (!isRecord(raw)) return refused(`${file} must be one JSON object; it is ${describe(raw)}. ${looksLike(exampleKinds(kinds, shipped))}`)
+  if (!isRecord(raw)) return refused(`${file} must be one JSON object; it is ${describe(raw)}. ${looksLike(kinds)}`)
   if (!isMark('pack', raw.format)) return refused(`This is not a pack's file: "format" must be "${PACK_FORMAT}"; it is ${describe(raw.format)}.`)
   const version = raw.version
   if (typeof version === 'number' && Number.isInteger(version) && version > PACK_VERSION) {

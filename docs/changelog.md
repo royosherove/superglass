@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A script or an agent can put a diagram in the icon set of a pack in your workspace's `packs/` folder:
+  the operation `setSettings` with `"shapeTheme": "x-harbour"` takes the set of the pack `packs/harbour`,
+  and `GET /api/catalogue` lists the set among its themes. `get_catalogue` and `superglass catalogue --packs`
+  name that id on the pack's line. When the pack is gone, the id is refused in a sentence that names the
+  pack, and a diagram that wears the set keeps it.
+- `superglass pack install` and "Install packs from GitHub" now install the icon set of a pack with the
+  pack, after the same one question. The card over the question names the set. A set that does not pass
+  its check is left out: the card says why, no file of the set is written, and the pack's shapes and
+  pictures are installed. `superglass pack remove` says in its question when a pack's icon set goes with
+  it. If you installed such a pack before, its folder has no `iconSet/`: install it again with `--replace`.
 - The command lines that Connect your own agent gives you to copy keep an installation in a shared network
   folder on Windows, a path that begins with two backslashes, and the shared folders of WSL and of a drive.
   Where a line shows a placeholder in capital letters, the sentence under it names the mark that keeps the
@@ -34,7 +44,7 @@
   (`<concept id>.svg`), a `grammar.json`, or both, and `"iconSet": { "contract": 1 }` under `brings`.
   `superglass pack check` reads and checks the set. Its card says that the pack brings an icon set and
   what the set holds, or says under `Left out:` why the set was left; the pack's shapes and pictures are
-  taken either way. Nothing uses the set yet: no chooser lists it, and `pack install` does not copy it.
+  taken either way.
 - The command lines that Connect your own agent and Extend Superglass give you to copy work in a terminal
   when a folder or the address in them has a dollar sign, a backtick, a quote or a semicolon. On Windows a
   folder such as Program Files (x86), or one with an apostrophe or an accented letter, keeps its line. Where

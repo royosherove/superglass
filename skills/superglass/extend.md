@@ -148,7 +148,7 @@ logo of a product.
 
 - **Code that runs.** No plugin, script or program of a stranger runs inside Superglass.
 - **A button, a command or a key of its own.** A view shows a diagram and its run. It changes neither.
-- **A view, an icon set or a rule inside a pack.** A pack brings shapes and pictures only.
+- **A view or a rule inside a pack.** A pack brings shapes, pictures and an icon set (`iconSet/`).
 - **A change to a shape that comes with Superglass.** A pack adds shapes. It replaces none.
 
 Asked for one, say so and make the nearest thing that can.

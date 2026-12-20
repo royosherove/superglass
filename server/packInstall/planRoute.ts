@@ -9,7 +9,7 @@ import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
 import { SHOWN_FOR_MS, forget, install, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offered, Shown } from './installShown'
-import { LOOK_LIMITS } from './look'
+import { inWorkspace, LOOK_LIMITS } from './look'
 import type { Looked, MemoryPack } from './look'
 import { addressOf, lookingAtAddress, namedIn } from './lookAddress'
 import { packOfTheApp } from './ownPack'
@@ -185,7 +185,9 @@ async function looked(download: PackDownload, dir: string, gone: AbortSignal, an
     if (gone.aborted) return null
     if ('refused' in came) return { ...told(502, came.refused, came.said), said: came.refused }
     // One address names one folder, or its repository whole, so there is one look.
-    const { commit, looks: [look] } = came
+    const { commit, looks: [found] } = came
+    // Each pack as it lands in this workspace: an icon set whose id the shelf of its extensions holds is left, and the plan says so.
+    const look = { ...found, packs: found.packs.map((pack) => inWorkspace(dir, pack)) }
     const plan = planInstall(dir, look.packs)
     if ('refused' in plan) return { ...noPlan(plan.refused), said: 'no plan' }
     return await answerOf({ commit, look, plan: withoutOwn(look.packs, plan) })

@@ -1,20 +1,20 @@
 import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { cardOf, lookAt } from '../../server/packInstall/look'
+import { cardOf, inWorkspace, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
-import { pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
+import { packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
 import { capProblems, describe } from '../../src/extend/format'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
-import { asideLines, cardLines, idSaid } from '../../src/extend/packs/card'
+import { asideLines, cardLines, cardLinesToInstall, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
@@ -384,13 +384,16 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   if (folders.length === 1 && words.length > 1) usage(INSTALL_SAYS.folderBeside(folders[0]))
   const [address] = read
   const source = 'folder' in address ? fromFolder(typed, address.folder, ctx.io) : await fromAddress(ctx, words)
-  const { parts } = source
-  const said = parts.flatMap(({ look }) => look.said)
-  const packs = packsAsked({ packs: parts.flatMap(({ look }) => look.packs), said }, args.values.only, source.top === true ? 'repository' : parts.length > 1 ? 'folders' : 'folder')
+  const said = source.parts.flatMap(({ look }) => look.said)
+  const asked = packsAsked({ packs: source.parts.flatMap(({ look }) => look.packs), said }, args.values.only, source.top === true ? 'repository' : source.parts.length > 1 ? 'folders' : 'folder')
   // Every pack that was asked for: with no `--only`, the packs of every folder, also those that one look does not
   // take, and a folder that was passed over for a name that cannot be shown: nobody saw what it is.
-  const allLookedAt = args.values.only !== undefined || parts.every(({ look }) => look.notLookedAt === 0 && look.unseen === 0)
+  const allLookedAt = args.values.only !== undefined || source.parts.every(({ look }) => look.notLookedAt === 0 && look.unseen === 0)
   const workspace = source.workspace ?? (await workspaceHere(ctx))
+  // Each pack as it lands in this workspace: an icon set whose id the shelf of its extensions holds is left, and the list says so before the question.
+  const landing = new Map(asked.map((pack) => [pack, inWorkspace(workspace, pack)]))
+  const parts = source.parts.map((part) => ({ ...part, look: { ...part.look, packs: part.look.packs.map((pack) => landing.get(pack) ?? pack) } }))
+  const packs = [...landing.values()]
   const into = path.join(workspace, PACKS_FOLDER)
   const plan = planInstall(workspace, packs)
   if ('refused' in plan) throw new CliError(plan.refused, EXIT.refused)
@@ -419,7 +422,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     const files = written.get(pack)
     // The packs that come with the app are read only where a pack is written.
     const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
-    const [head, ...under] = cardLines(pack.card)
+    const [head, ...under] = cardLinesToInstall(pack.card)
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
     return [`${number}${head}`, ...under, ...(planned === null ? [] : [`  ${planned}`]), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
@@ -505,11 +508,16 @@ async function list(ctx: Context, typed: string | undefined): Promise<Outcome> {
   return { json, text: [...lines, ...left, ...(beyond > 0 ? [LIST_SAYS.beyond(beyond)] : [])].join('\n'), exit: EXIT.ok }
 }
 
+/** What a remove says of a pack whose icon set the app takes: a drawing keeps the id of the set, and the app's own tiles stand in for its pictures. */
+const SET_GOES_TOO = 'Its icon set goes with it: a drawing that uses the set is drawn with Icon tiles until the pack is back.'
+
 const REMOVE_SAYS = {
-  question: (id: string, from: string): string => `Remove the pack ${describe(id)} from ${pathInMarks(from)}? It is moved to ${PACKS_FOLDER}/.removed, not deleted.\nType y and Enter (anything else: nothing is removed).`,
+  /** `set`: the pack brings an icon set that the app takes. */
+  question: (id: string, from: string, set: boolean): string => `Remove the pack ${describe(id)} from ${pathInMarks(from)}? It is moved to ${PACKS_FOLDER}/.removed, not deleted.${set ? `\n${SET_GOES_TOO}` : ''}\nType y and Enter (anything else: nothing is removed).`,
   nothing: 'Nothing was removed.',
   noTerminal: noTerminalSays('removed'),
-  removed: (id: string, where: string): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.\nIf the app is open, go back to its window: it no longer lists the pack.`,
+  /** `set`: the pack brought an icon set, and no question said so. */
+  removed: (id: string, where: string, set: boolean): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.${set ? `\n${SET_GOES_TOO}` : ''}\nIf the app is open, go back to its window: it no longer lists the pack.`,
   listThem: `Run "${PRODUCT_NAME.command} pack list" to see its packs.`,
   failed: (id: string, why: string): string => `${describe(id)} was not removed: ${why}`,
 } as const
@@ -521,17 +529,19 @@ async function remove(ctx: Context, args: Parsed, typed: string | undefined): Pr
   const workspace = await workspaceHere(ctx)
   const folder = path.join(workspace, PACKS_FOLDER)
   const answer: { asked: 'yes' | 'no' | 'no-terminal' } = { asked: 'yes' }
+  // Asked before anything moves: the pack is read as the list of packs reads it.
+  const bringsSet = packNamed(workspace, typed)?.row.iconSet !== undefined
   // Asked where `atTerminal` says yes: only where a person reads the question and types the answer, and a typed y alone is a yes.
   const sure = async (id: string): Promise<boolean> => {
     if (yes) return true
     answer.asked = 'no-terminal'
     if (!atTerminal(ctx.io)) return false
     answer.asked = 'no'
-    ctx.io.err(REMOVE_SAYS.question(id, folder))
+    ctx.io.err(REMOVE_SAYS.question(id, folder, bringsSet))
     return (await typedLine()).trim().toLowerCase() === 'y'
   }
   const removed = await removePack(workspace, typed, sure)
-  if (removed.ok) return { json: { folder, id: removed.id, removed: removed.moved }, text: REMOVE_SAYS.removed(removed.id, removed.moved), exit: EXIT.ok }
+  if (removed.ok) return { json: { folder, id: removed.id, removed: removed.moved }, text: REMOVE_SAYS.removed(removed.id, removed.moved, bringsSet && yes), exit: EXIT.ok }
   if (removed.why === 'no') return { json: { folder, id: typed, removed: null }, text: answer.asked === 'no' ? REMOVE_SAYS.nothing : REMOVE_SAYS.noTerminal, exit: EXIT.refused }
   if (removed.why === 'none') throw new CliError(`${removed.said} ${REMOVE_SAYS.listThem}`, EXIT.notFound)
   throw removed.why === 'refused' ? new CliError(removed.said, EXIT.refused) : new CliError(REMOVE_SAYS.failed(typed, removed.said), EXIT.failed)

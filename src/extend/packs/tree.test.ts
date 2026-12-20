@@ -198,8 +198,8 @@ describe('what of a repository\'s listing is a pack', () => {
     expect(leftSaid(tree.left)).toEqual([
       '1 link was passed over: a pack brings its own files, and a link points at another place.',
       '1 submodule was passed over: a pack brings its own files, and a submodule is another repository.',
-      '1 file that is no part of a pack was passed over: a pack is superglass-pack.json, the pictures in "icons" and the shapes in "shapes".',
-      '1 file in a folder inside "icons" or "shapes" was passed over: a pack\'s files are taken from those two folders themselves.',
+      '1 file that is no part of a pack was passed over: a pack is superglass-pack.json, the pictures in "icons", the shapes in "shapes" and an icon set in "iconSet".',
+      '1 file in a folder inside "icons", "shapes" or "iconSet" was passed over: a pack\'s files are taken from those folders themselves.',
       '1 file was left: Windows keeps the name for a device.',
       '1 picture in "shapes" was passed over: it goes with no shape that was taken.',
     ])
@@ -218,6 +218,16 @@ describe('what of the entries of a pack is taken, however they were listed', () 
     if (!answer.ok) throw new Error(answer.fault)
     return { taken: answer.files.map((file) => file.as), left: answer.left }
   }
+
+  it('hands the names of the folder of an icon set back as they came where the pack brings one, and counts none of them', () => {
+    const inSet = [of('iconSet/agent.svg'), of('iconSet/notes.txt'), of('iconSet/deeper', 'other', null), of('iconSet/linked.svg', 'link', null)]
+    const entries = [of(SMALL), of('icons/a.svg'), ...inSet]
+
+    expect(judgeEntries(entries, ['icons', 'iconSet'])).toMatchObject({ ok: true, set: inSet, left: {}, files: [{ as: SMALL }, { as: 'icons/a.svg' }] })
+    expect(judgeEntries(entries, ['icons'])).toMatchObject({ ok: true, set: [], left: { 'not-brought': 1, elsewhere: 1, unknown: 1, links: 1 }, files: [{ as: SMALL }, { as: 'icons/a.svg' }] })
+    // With no small file the folder is a folder of icons, whatever it holds.
+    expect(judgeEntries([of('a.svg'), of('iconSet/agent.svg')])).toMatchObject({ ok: true, set: [], left: { folders: 1 }, files: [{ as: 'a.svg' }] })
+  })
 
   it('hands each file back with the entry it was judged by, so that what is read is what was listed', () => {
     const entries = [of(SMALL), { ...of('icons/Crate.SVG'), file: '/a/place/Crate.SVG' }]
@@ -239,8 +249,8 @@ describe('what of the entries of a pack is taken, however they were listed', () 
     expect(judged(entries)).toEqual({ taken: [SMALL, 'icons/crate.svg', 'shapes/router.json', 'shapes/router.svg'], left: {} })
     expect(judged(entries, 'shapes')).toEqual({ taken: [SMALL, 'shapes/router.json', 'shapes/router.svg'], left: { 'not-brought': 1 } })
     expect(judged(entries, 'icons')).toEqual({ taken: [SMALL, 'icons/crate.svg'], left: { 'not-brought': 2 } })
-    expect(leftSaid({ 'not-brought': 2 })).toEqual(['2 files in "icons" or "shapes" were passed over: the pack does not say that it brings them.'])
-    expect(leftSaid({ 'not-brought': 1 })).toEqual(['1 file in "icons" or "shapes" was passed over: the pack does not say that it brings it.'])
+    expect(leftSaid({ 'not-brought': 2 })).toEqual(['2 files in "icons", "shapes" or "iconSet" were passed over: the pack does not say that it brings them.'])
+    expect(leftSaid({ 'not-brought': 1 })).toEqual(['1 file in "icons", "shapes" or "iconSet" was passed over: the pack does not say that it brings it.'])
     // With no small file nothing says what is brought: a folder of pictures, whatever is asked for.
     expect(judged([of('crate.svg'), of('icons/router.svg')], 'shapes')).toEqual({ taken: ['crate.svg'], left: { folders: 1 } })
   })

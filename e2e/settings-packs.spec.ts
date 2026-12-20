@@ -645,6 +645,17 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect.poll(() => installs.sent).toEqual([{ address: 'octo/shapes@main' }, { word: WORD, write: [{ id: 'aws', does: 'install' }, { id: 'er', does: 'install' }] }])
     })
 
+    test('the row of a pack that brings an icon set says under its count what the set holds and that it changes no drawing until it is chosen, whole inside the dialog', async ({ page }) => {
+      const SET = '12 pictures of its own, 342 from its grammar.'
+      const plan = [planned('look', 'Look pack', 'install', { iconSet: SET }), planned('plain', 'Plain pack', 'install'), planned('here', 'Here pack', 'same', { iconSet: SET })]
+      await openInstaller(page, query, { packs: [] }, installsOf(planOf(plan)))
+      await lookAt(page, 'octo/shapes/sets')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(await planRows(page)).toEqual([`“Look pack” | 3 pictures | Icon set: ${SET} It changes no drawing until you choose it.`, '“Plain pack” | 3 pictures', 'Pack “Here pack” | 3 pictures | Installed already: nothing would change.'])
+      const [line, dialog] = await Promise.all([installer(page).locator('.pack-install__row').first().locator('.pack-install__why').boundingBox(), installer(page).boundingBox()])
+      expect(line && dialog && line.x >= dialog.x && line.x + line.width <= dialog.x + dialog.width).toBe(true)
+    })
+
     test('each refusal is the server’s own sentence under the field, and the field keeps what was typed', async ({ page }) => {
       const NOT_AN_ADDRESS = '"not an address" is not the address of a folder on GitHub.'
       const BUSY = 'Another address is being looked at. Try again when it has ended.'

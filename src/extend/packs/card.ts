@@ -1,6 +1,7 @@
 import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
+import { SET_WAITS } from '../icons/kind'
 import { counted } from './leftSays'
 import { NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
@@ -182,7 +183,12 @@ const labelled = (label: string, words: string | undefined): string[] => (words 
  * line. Of a pack with a fault: its faults and what was left out, which may be why it brings nothing.
  */
 export function cardLines(card: PackCard): string[] {
-  return linesOf(card).map(byNumber)
+  return linesOf(card, false).map(byNumber)
+}
+
+/** The card as it stands over the question of an install: the line of an icon set says besides that the set waits to be chosen. */
+export function cardLinesToInstall(card: PackCard): string[] {
+  return linesOf(card, true).map(byNumber)
 }
 
 /**
@@ -219,7 +225,7 @@ function bringsLine(card: PackCard): string {
   return `Brings ${shapes}${card.ownPictures ? `, ${pictures.join(', and ')}` : ` and ${pictures[0]}`}.`
 }
 
-function linesOf(card: PackCard): string[] {
+function linesOf(card: PackCard, toInstall: boolean): string[] {
   const head = `${idSaid(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
   const asides = asideLines(card).map((line) => `  ${line}`)
   if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...asides]
@@ -232,7 +238,7 @@ function linesOf(card: PackCard): string[] {
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
     `  ${bringsLine(card)}`,
-    ...(card.iconSet ? [`  Icon set: ${card.iconSet}`] : []),
+    ...(card.iconSet ? [`  Icon set: ${card.iconSet}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
     ...asides,

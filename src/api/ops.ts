@@ -11,6 +11,7 @@ import {
 import { arriveUpright, becomeConcept, changeKind } from '../model/become'
 import { brokenAddress, notRead } from '../art/imageText'
 import { hasOfficialArt, isShapeTheme, shapeThemes } from '../art/registry'
+import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
 import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
@@ -267,7 +268,7 @@ import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
-import { innerDiagram, keptExtensionRefused } from './view'
+import { innerDiagram, keptExtensionRefused, packSetNotHere } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import type { LayoutStrategy } from './layoutStrategies'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
@@ -5945,7 +5946,8 @@ const setSettings: Handler = (c, f, scope) => {
     const waits = keptExtensionRefused(shapeTheme, 'icons', 'shape theme')
     if (waits !== null) c.fail(waits)
     const themes = shapeThemes()
-    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${didYouMean(shapeTheme, themes.map((t) => t.id))} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
+    const ofAPack = packSetNotHere(shapeTheme)
+    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
   }
   const palette = f.oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
@@ -8533,6 +8535,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   if (ops.length > MAX_OPS) throw new OpError(0, 'batch', `${ops.length} operations is more than one batch may hold (${MAX_OPS}). Send them in several batches.`)
   // Anything but 'basic' is AI factory, the app's default: an interface nobody knows draws as the app does.
   const drawsFor = opts?.interface === 'basic' ? 'basic' : 'factory'
+  // The icon sets of the workspace's packs are those that stand now, in a process that holds them.
+  lookAtPackSets()
 
   const start = flattenToRoot(doc)
   const work = structuredClone(start)

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { NAME, TECH } from '../../name.mjs'
-import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS, STANDING_KINDS } from './manifest'
+import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
@@ -233,22 +233,22 @@ describe('the small file of a pack', () => {
 describe('the icon set that a pack says it brings', () => {
   const small = (iconSet: unknown): string => JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings: { iconSet } })
 
-  it('is taken by the reader of a pack that stands in a workspace, and left by an install as before', () => {
-    expect(readManifest(small({ contract: 1 }), STANDING_KINDS)).toMatchObject({ ok: true, said: { brings: ['iconSet'], left: [] } })
-    expect(STANDING_KINDS).toEqual([...SERVED_KINDS, 'iconSet'])
-    expect(readManifest(small({ contract: 1 }), SERVED_KINDS)).toMatchObject({ ok: true, said: { brings: [], left: [expect.stringContaining('"iconSet", which this')] } })
+  it('is taken by an install and by the reader of a pack that stands in a workspace alike: they read one list of kinds', () => {
+    expect(SERVED_KINDS).toEqual(['icons', 'shapes', 'iconSet'])
+    expect(readManifest(small({ contract: 1 }), SERVED_KINDS)).toMatchObject({ ok: true, said: { brings: ['iconSet'], left: [] } })
+    // A reader that is not handed the kind leaves it, as one that this app does not know.
+    expect(readManifest(small({ contract: 1 }), ['icons', 'shapes'])).toMatchObject({ ok: true, said: { brings: [], left: [expect.stringContaining('"iconSet", which this')] } })
   })
 
-  it('names in the example of a fault what an install writes too: the reader of a standing pack and an install say one sentence', () => {
+  it('names in the example of a fault every kind that the reader takes, the icon set among them', () => {
     for (const broken of ['{', '[]', JSON.stringify({ format: 'superglass-pack', version: 1, brings: 7 })]) {
-      const standing = readManifest(broken, STANDING_KINDS)
-      expect(standing).toEqual(readManifest(broken, SERVED_KINDS))
-      expect(!standing.ok && standing.faults.join(' ')).not.toContain('iconSet')
+      const read = readManifest(broken, SERVED_KINDS)
+      expect(!read.ok && read.faults.join(' ')).toContain('"brings": { "icons": { "contract": 1 }, "shapes": { "contract": 1 }, "iconSet": { "contract": 1 } }')
     }
   })
 
   it('leaves "order" and "lines" of a pack that a person installs, each with a sentence, and takes the set', () => {
-    const read = readManifest(small({ contract: 1, order: 3, lines: 'freehand' }), STANDING_KINDS)
+    const read = readManifest(small({ contract: 1, order: 3, lines: 'freehand' }), SERVED_KINDS)
     expect(read).toMatchObject({ ok: true, said: { brings: ['iconSet'] } })
     expect(read.ok && read.said.left).toEqual([
       `"brings.iconSet" says "order": only an icon set that comes with ${NAME.display} says it. It was left.`,

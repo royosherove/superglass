@@ -65,6 +65,13 @@ describe('asking what an install would do', () => {
     })
   })
 
+  it('takes what the icon set of a pack holds, as one sentence of the server\'s: none of a pack that brings no set, and none where it is no text', async () => {
+    const packs = [card('look', 'install', { iconSet: '12 pictures of its own, 342 from its grammar.' }), card('plain', 'install'), card('odd', 'install', { iconSet: 7 }), card('long', 'install', { iconSet: 'x'.repeat(2_000) })]
+    answer = { status: 200, body: planOf(packs) }
+    const plan = await ask()
+    expect('packs' in plan! && plan.packs.map((pack) => pack.iconSet)).toEqual(['12 pictures of its own, 342 from its grammar.', undefined, undefined, `${'x'.repeat(399)}…`])
+  })
+
   it('passes over what is no pack of a plan, takes a pack under one id once, reads a count that is no count as none, and cuts a sentence that is too long', async () => {
     const long = 'x'.repeat(2_000)
     const packs = [null, 'text', { id: 7, does: 'install' }, { id: '', does: 'install' }, card('odd', 'delete'), card('one', 'install', { icons: '3', shapes: -1, name: 9 }), card('one', 'replace'), card('out', 'left-out', { why: long })]

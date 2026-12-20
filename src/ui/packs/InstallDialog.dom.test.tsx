@@ -188,6 +188,16 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect(document.activeElement).toBe(ticks()[0])
   })
 
+  it('says under the count of a pack that an install would write what its icon set holds, and that the set changes no drawing until it is chosen', async () => {
+    const SET = '12 pictures of its own, 342 from its grammar.'
+    await looked(planOf([card('look', 'Look pack', 'install', { iconSet: SET }), card('plain', 'Plain pack', 'install'), card('here', 'Here pack', 'same', { iconSet: SET })]))
+    expect(rows()).toEqual([
+      `“Look pack” | 3 pictures, 2 shapes | Icon set: ${SET} It changes no drawing until you choose it.`,
+      '“Plain pack” | 3 pictures, 2 shapes',
+      'Pack “Here pack” | 3 pictures, 2 shapes | Installed already: nothing would change.',
+    ])
+  })
+
   it('puts the keyboard in the field where no row of the list can be ticked, and offers no “Install”', async () => {
     await looked(planOf([FOUR[2], FOUR[3]]))
     expect([document.activeElement === field(), foot()]).toEqual([true, ['Not now', 'Look']])

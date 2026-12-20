@@ -36,6 +36,8 @@ export const LEFT_SAYS = {
   smallHeavy: (file: string, bytes: number): string => `${file} is ${formatCount(bytes)} bytes; ${formatCount(PACK_LIMITS.manifestBytes)} is the most the small file may be.`,
   unread: (file: string): string => `${file} cannot be read.`,
   unlisted: 'This folder cannot be listed: give yourself the right to read it.',
+  /** Of a pack that says it brings a kind and has no folder of that kind: `holds` says what lies in one. */
+  noFolder: (kind: string, holds: string): string => `This pack says it brings ${kind} and has no folder "${kind}" of its own: ${holds}.`,
   cut: `This folder holds more than ${formatCount(PACK_LIMITS.names)} files: what is past them was not looked at.`,
   /** `where` is a shape's file, said in quotation marks. */
   shapeLeft: (where: string, fault: string): string => `${where} was left: ${fault}`,

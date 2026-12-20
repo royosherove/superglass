@@ -398,13 +398,13 @@ describe('superglass view … --view with a view that was added', () => {
   })
 })
 
-describe('superglass extension undo of an icon set beside a pack of its name', () => {
+describe('superglass extension, of an icon set beside a pack of its name', () => {
   const ICON_SET = { ...grammarSet, id: 'x-crates', name: 'Crates' }
   let set: string
 
-  /** Lays a pack that brings an icon set into a workspace folder: its set would go by the id `x-crates`. */
-  async function pack(workspace: string): Promise<void> {
-    const folder = path.join(workspace, 'packs', 'crates')
+  /** Lays a pack that brings an icon set into a workspace folder: its set would go by the id `x-` and the folder's name. */
+  async function pack(workspace: string, id = 'crates'): Promise<void> {
+    const folder = path.join(workspace, 'packs', id)
     await mkdir(path.join(folder, 'iconSet'), { recursive: true })
     await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Crates', brings: { iconSet: { contract: 1 } } }))
     await writeFile(path.join(folder, 'iconSet', 'grammar.json'), JSON.stringify({ paper: '#ffffff', ink: '#1b2a4a' }))
@@ -426,5 +426,24 @@ describe('superglass extension undo of an icon set beside a pack of its name', (
     expect((await extension('remove', 'x-crates')).code).toBe(EXIT.ok)
     expect(await extension('undo', 'x-crates')).toMatchObject({ code: EXIT.ok, out: 'Put back Crates as it was before the last change.', err: '' })
     await rm(path.join(workspace(), 'packs'), { recursive: true })
+  })
+
+  it.each([
+    ['on a workspace folder with no server', (): string[] => ['--dir', path.join(root, 'tried-beside-a-pack')], (): string => path.join(root, 'tried-beside-a-pack')],
+    ['on a server', (): string[] => ['--server', running.url], (): string => path.join(root, 'diagrams')],
+  ])('try refuses the id that the set of a pack goes by in the sentence of add, %s', async (_where, at, workspace) => {
+    const extension = (...args: string[]): Promise<Ran> => arch3d(['extension', ...args, ...at()])
+    // An id that no shelf of these rows ever held: a pack's set is left where the shelf holds its id, and then nothing is refused.
+    const pallets = path.join(root, 'pallets.superglass-ext.json')
+    await writeFile(pallets, JSON.stringify({ ...ICON_SET, id: 'x-pallets', name: 'Pallets' }))
+    await mkdir(workspace(), { recursive: true })
+    await pack(workspace(), 'pallets')
+    const added = await extension('add', pallets)
+    const tried = await extension('try', pallets)
+    await rm(path.join(workspace(), 'packs'), { recursive: true })
+    expect(added.code).not.toBe(EXIT.ok)
+    expect(added.err).toContain('The pack "pallets" of this workspace brings an icon set, and it goes by the id "x-pallets". Choose another id for this icon set.')
+    expect(tried).toEqual(added)
+    expect((await extension('try', pallets)).out.split('\n')[0]).toBe('It passes.')
   })
 })

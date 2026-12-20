@@ -2,7 +2,7 @@ import { formatCount } from '../../factory/words'
 import { counted, LEFT_SAYS, was } from './leftSays'
 import { PACK_FILE, PACK_FILES_READ, PACK_LIMITS, SERVED_KINDS } from './manifest'
 import type { PackKind } from './manifest'
-import { BYTES_MOST, onADisk, readPackPath } from './packPath'
+import { BYTES_MOST, ICON_SET, ICONS, onADisk, readPackPath, SHAPES } from './packPath'
 import type { PackFileKind, PackPath, PathLeft } from './packPath'
 import { isHex } from './source'
 
@@ -52,7 +52,8 @@ export interface PackEntry {
 /** A file the app would write, with the entry it was judged by. */
 export type JudgedFile<E extends PackEntry = PackEntry> = PackPath & { entry: E }
 
-export type Judged<E extends PackEntry = PackEntry> = { ok: true; files: JudgedFile<E>[]; left: TreeCounts } | { ok: false; fault: string }
+/** `set`: the names of the folder of the pack's icon set as they were handed, where the pack says that it brings one. A set is whole or left, so they are judged together, by the judge of a set (`setListed`), and none of them is counted here. */
+export type Judged<E extends PackEntry = PackEntry> = { ok: true; files: JudgedFile<E>[]; set: E[]; left: TreeCounts } | { ok: false; fault: string }
 
 /** A file of a listing that the app would write. */
 export interface TreeFile extends PackPath {
@@ -103,13 +104,16 @@ const PLAIN = ['100644', '100755', '100664']
 
 const NOT_A_LISTING = 'This is not a list of files as git writes one, so nothing of it was read.'
 
+/** The folders of a pack that hold its files, as a sentence names them. */
+const KIND_FOLDERS = `"${ICONS}", "${SHAPES}" or "${ICON_SET}"`
+
 /** Each reason in a sentence, for so many entries: where the reader of a pack's folder leaves the same thing, in its words. */
 const TREE_SAYS: Record<TreeLeft, (many: number) => string> = {
   links: LEFT_SAYS.links,
   submodules: (many) => `${counted(many, 'submodule')} ${was(many)} passed over: a pack brings its own files, and a submodule is another repository.`,
   unknown: (many) => `${counted(many, 'name')} of a kind that is no file ${was(many)} passed over.`,
-  elsewhere: (many) => `${counted(many, 'file')} that ${many === 1 ? 'is' : 'are'} no part of a pack ${was(many)} passed over: a pack is ${PACK_FILE}, the pictures in "icons" and the shapes in "shapes".`,
-  deeper: (many) => `${counted(many, 'file')} in a folder inside "icons" or "shapes" ${was(many)} passed over: a pack's files are taken from those two folders themselves.`,
+  elsewhere: (many) => `${counted(many, 'file')} that ${many === 1 ? 'is' : 'are'} no part of a pack ${was(many)} passed over: a pack is ${PACK_FILE}, the pictures in "${ICONS}", the shapes in "${SHAPES}" and an icon set in "${ICON_SET}".`,
+  deeper: (many) => `${counted(many, 'file')} in a folder inside ${KIND_FOLDERS} ${was(many)} passed over: a pack's files are taken from those folders themselves.`,
   long: (many) => `${counted(many, 'file')} with a name of more than ${PACK_LIMITS.fileName} characters ${was(many)} left.`,
   unseen: (many) => `${counted(many, 'file')} ${was(many)} left: a name may not hold a character that is not seen or that breaks a line.`,
   signs: (many) => `${counted(many, 'file')} ${was(many)} left: a name may not hold < > : " / \\ | ? or *, which not every disk can keep.`,
@@ -118,8 +122,8 @@ const TREE_SAYS: Record<TreeLeft, (many: number) => string> = {
   'shape-id': (many) => `${counted(many, 'shape')} ${was(many)} left: a shape's file is named by its id, in lower-case letters, digits and hyphens.`,
   twins: (many) => `${counted(many, 'file')} ${was(many)} left: another file of the pack has the same name, or the same but for its capitals.`,
   loose: LEFT_SAYS.loose,
-  folders: (many) => `${counted(many, 'file')} in "icons" or "shapes" ${was(many)} passed over: with no ${PACK_FILE} this is a folder of icons, and its pictures are the .svg files at its top.`,
-  'not-brought': (many) => `${counted(many, 'file')} in "icons" or "shapes" ${was(many)} passed over: the pack does not say that it brings ${many === 1 ? 'it' : 'them'}.`,
+  folders: (many) => `${counted(many, 'file')} in ${KIND_FOLDERS} ${was(many)} passed over: with no ${PACK_FILE} this is a folder of icons, and its pictures are the .svg files at its top.`,
+  'not-brought': (many) => `${counted(many, 'file')} in ${KIND_FOLDERS} ${was(many)} passed over: the pack does not say that it brings ${many === 1 ? 'it' : 'them'}.`,
   stray: LEFT_SAYS.stray,
   heavy: (many) => `${counted(many, 'file')} ${was(many)} left: a picture may be ${formatCount(PACK_LIMITS.svgBytes)} bytes and a shape's file ${formatCount(PACK_LIMITS.shapeBytes)}.`,
   'many-pictures': LEFT_SAYS.manyPictures,
@@ -219,7 +223,7 @@ function kindOf({ mode, kind }: Entry): EntryKind {
 const NOT_A_FILE: Record<Exclude<EntryKind, 'file'>, TreeLeft> = { link: 'links', submodule: 'submodules', other: 'unknown' }
 
 /** The kind a pack must say it brings for a file to be taken; null for a file that is taken whatever it says. */
-const BROUGHT_AS: Record<PackFileKind, PackKind | null> = { manifest: null, loosePicture: null, icon: 'icons', shape: 'shapes', shapePicture: 'shapes' }
+const BROUGHT_AS: Record<PackFileKind, PackKind | null> = { manifest: null, loosePicture: null, icon: 'icons', shape: 'shapes', shapePicture: 'shapes', setPicture: 'iconSet', setGrammar: 'iconSet' }
 
 const isPicture = (kind: PackFileKind): boolean => kind === 'icon' || kind === 'loosePicture'
 
@@ -277,6 +281,9 @@ export function smallFileOf<E extends PackEntry>(entries: readonly E[]): E | nul
   return null
 }
 
+/** What every path in the folder of a pack's icon set begins with. */
+const IN_THE_SET = `${ICON_SET}/`
+
 /** Whether a path names something in the pack's own folder, not in a folder inside it. */
 const atTheTop = (path: string): boolean => path.indexOf('/') < 0
 
@@ -289,6 +296,8 @@ const atTheTop = (path: string): boolean => path.indexOf('/') < 0
  *   file, or is over its bound, nothing of the pack is read.
  * - BESIDE THE SMALL FILE, a file at the pack's top that is no `.svg` is passed without a count: a page about
  *   the pack, a licence, an example.
+ * - THE NAMES OF THE FOLDER OF AN ICON SET THAT THE PACK BRINGS ARE HANDED BACK AS THEY CAME (`set`): whatever
+ *   stands there decides whether the set is taken, so nothing of it is left or taken one by one.
  */
 export function judgeEntries<E extends PackEntry>(entries: readonly E[], brings: readonly PackKind[] = SERVED_KINDS): Judged<E> {
   const small = smallFileOf(entries)
@@ -296,7 +305,13 @@ export function judgeEntries<E extends PackEntry>(entries: readonly E[], brings:
   if (small && small.bytes !== null && small.bytes > BYTES_MOST.manifest) return { ok: false, fault: LEFT_SAYS.smallHeavy(small.path, small.bytes) }
   const left: TreeCounts = {}
   const found: JudgedFile<E>[] = []
+  const set: E[] = []
+  const bringsASet = small !== null && brings.includes('iconSet')
   for (const entry of entries) {
+    if (bringsASet && entry.path.startsWith(IN_THE_SET)) {
+      set.push(entry)
+      continue
+    }
     if (entry.kind !== 'file') {
       oneMore(left, NOT_A_FILE[entry.kind])
       continue
@@ -312,7 +327,7 @@ export function judgeEntries<E extends PackEntry>(entries: readonly E[], brings:
     else if (small !== null && needs !== null && !brings.includes(needs)) oneMore(left, 'not-brought')
     else found.push({ ...file, entry })
   }
-  return { ok: true, files: taken(found, small !== null, left), left }
+  return { ok: true, files: taken(found, small !== null, left), set, left }
 }
 
 /** What of a listing would be written, and what is left; or why nothing of it is read. */

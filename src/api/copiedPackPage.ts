@@ -4,6 +4,7 @@ import { inMarks } from '../extend/format'
 import { counted } from '../extend/packs/leftSays'
 import { nameOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
+import { packSetId } from '../extend/packs/packIconSet'
 import { boundedTo } from '../extend/packs/sentence'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
 import { NAME } from '../name.mjs'
@@ -175,10 +176,17 @@ export const PACK_WORDS_ARE_DATA = 'What stands in quotation marks here was writ
 /** How a shape of such a pack comes onto a drawing: what the operation that refuses its id says too. */
 export const A_PERSON_ADDS_A_COPIED_SHAPE = 'To put one of these shapes on a drawing, a person adds it in the app, with "/" and its name. A shape that is on a drawing already is changed by its own id from the outline.'
 
+/** The shape theme that the icon set of this pack is while the pack is installed, in a sentence; null for a pack of which no icon set was taken. */
+function setThemeSaid(card: PackCard): string | null {
+  const id = card.iconSet ? packSetId(card.id) : null
+  return id === null ? null : `Its icon set is the shape theme ${id}`
+}
+
 /**
  * A pack on one line of a list: its id, its name and its release as the first line of its card says them, how
- * much it brings and its sentence; of a pack that is not read, the first sentence of why and how many more there
- * are. `ofTheApp` is the pack of the app that answers where this one's id is asked for.
+ * much it brings, the shape theme that its icon set is, and its sentence; of a pack that is not read, the first
+ * sentence of why and how many more there are. `ofTheApp` is the pack of the app that answers where this one's
+ * id is asked for.
  */
 function listLine(card: PackCard, ofTheApp?: string): string {
   const [head] = cardLines(card)
@@ -186,7 +194,8 @@ function listLine(card: PackCard, ofTheApp?: string): string {
   if (fault !== undefined) return `- ${head}. Not read: ${boundedTo(fault, PACK_LIMITS.sentence)}${more.length > 0 ? ` And ${more.length} more.` : ''}`
   const about = card.about === NO_MANIFEST ? CARD_SAYS.noSmallFile : card.about && inMarks(card.about)
   const shadowed = ofTheApp === undefined ? '' : ` Asked for by this name, the page is the one of the pack ${ofTheApp} that comes with the app.`
-  return `- ${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.${about ? ` ${about}` : ''}${shadowed}`
+  const set = setThemeSaid(card)
+  return `- ${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.${set === null ? '' : ` ${set}.`}${about ? ` ${about}` : ''}${shadowed}`
 }
 
 /** The card of a pack that its row of the list alone makes: what the pack's small file says beyond the row is not on it. */
@@ -208,8 +217,8 @@ export function yourPacksSaid(rows: readonly PackRow[], readOne: string, ofTheAp
 /**
  * The page of a pack of a workspace for an agent, as plain lines: whose words stand in the marks, the card, each
  * shape by the id that a drawing keeps with its name, what it is for and how it is drawn, and how such a shape
- * comes onto a drawing. Of a pack that is not read: its line of the list, and no page. In letters alone, as the
- * list is.
+ * comes onto a drawing; then the shape theme that its icon set is, with the operation that puts a drawing in it.
+ * Of a pack that is not read: its line of the list, and no page. In letters alone, as the list is.
  */
 export function copiedPackForTools({ card, shapes }: InstalledPack): string {
   if (card.faults.length > 0) return showLines([PACK_WORDS_ARE_DATA, listLine(card)].join('\n'))
@@ -217,6 +226,8 @@ export function copiedPackForTools({ card, shapes }: InstalledPack): string {
     const id = copiedShapeId(card.id, shape.id)
     return id === null ? [] : [`- ${id}: ${inMarks(shape.name)}.${shape.hint ? ` ${inMarks(shape.hint)}` : ''} ${shape.picture ? 'Drawn with its own picture.' : 'Drawn as an outline.'}`]
   })
-  const blocks = [PACK_WORDS_ARE_DATA, cardLines(card).join('\n'), ...(lines.length > 0 ? [['Shapes, each by the id that a drawing keeps:', ...lines].join('\n'), A_PERSON_ADDS_A_COPIED_SHAPE] : [])]
+  const set = setThemeSaid(card)
+  const worn = set === null ? [] : [`${set}: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`]
+  const blocks = [PACK_WORDS_ARE_DATA, cardLines(card).join('\n'), ...(lines.length > 0 ? [['Shapes, each by the id that a drawing keeps:', ...lines].join('\n'), A_PERSON_ADDS_A_COPIED_SHAPE] : []), ...worn]
   return showLines(blocks.join('\n\n'))
 }

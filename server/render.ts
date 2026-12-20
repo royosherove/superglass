@@ -12,6 +12,7 @@ import { variableValue } from '../src/api/variables.mjs'
 import { NO_LOAD_SHOWN, partWhileMarked } from '../src/factory/picture'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
+import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
 import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
 import { readFactory, readRun } from '../src/factory/engine'
 import type { CaseSummary, FactoryGraph, RunReader, SimulateOptions } from '../src/factory/engine'
@@ -1470,6 +1471,8 @@ export class Exporter {
     // A file names a shape as the stage draws it: a Diagram shape with what it links to, an account zone with its id.
     // No list of the workspace's diagrams is at hand here, so a link to one of them is said by its file.
     const named = documentAsDrawn(doc, null)
+    // A drawing that wears the icon set of a pack of the workspace is drawn in it for as long as the pack stands.
+    lookAtPackSets()
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     // The sets that a shape or the sign of a zone of this drawing is drawn with, and no other: a set that does not load
     // fails this file alone, and a drawing that needs none of it is made.

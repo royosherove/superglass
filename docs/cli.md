@@ -640,6 +640,15 @@ drag its shapes onto the drawing. A pack that brings only icons opens in My shap
 while the Library is not on screen. When several packs are new, the card says how many and names the first
 two; a click shows the first.
 
+A pack that brings an icon set is installed with it. Its card names the set before the question:
+
+    Icon set: 12 pictures of its own, 342 from its grammar. It changes no drawing until you choose it.
+
+A set is installed whole or left out. When it is left out, the card says why in a `Left out:` line, as
+`superglass pack check` does, no file of the set is written, and the rest of the pack is installed. A set is
+also left out when File, Extensions already keeps an icon set under the id `x-<folder>`: two icon sets cannot
+share an id.
+
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
 `superglass pack install <address>` installs the packs of a folder of a repository on GitHub the same way.
@@ -745,7 +754,9 @@ under Packs, as "Your packs". It prints the folder it read, then one line for ea
     Type y and Enter (anything else: nothing is removed).
 
 After y it moves the pack's folder to `packs/.removed/<time>-<4 hex>/` under its own name and prints where it
-is. If the app is open, go back to its window: it no longer lists the pack.
+is. If the app is open, go back to its window: it no longer lists the pack. When the pack brings an icon set,
+the question has one more line: `Its icon set goes with it: a drawing that uses the set is drawn with Icon
+tiles until the pack is back.` With `--yes` the command prints that line with what it removed.
 
     superglass pack remove hello --dir ./diagrams
 

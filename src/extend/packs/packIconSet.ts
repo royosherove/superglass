@@ -6,11 +6,14 @@ import { isOutsideSet, shapeThemes } from '../../art/registry'
 import { formatCount } from '../../factory/words'
 import { jsonOf } from '../../model/line'
 import { canNameShapes } from '../../packs/id'
-import { describe, inMarks, isRecord } from '../format'
+import { breaksALine, describe, EXTENSION_LIMITS, inMarks, isRecord } from '../format'
+import { sheetSaid } from '../icons/work'
 import { lettersAlone } from './card'
-import { counted } from './leftSays'
+import { counted, LEFT_SAYS, SET_LEFT } from './leftSays'
+import { PACK_LIMITS } from './manifest'
 import type { PackSetFiles } from './manifest'
-import { ICON_SET, SET_GRAMMAR } from './packPath'
+import { ICON_SET, SET_BYTES_MOST, SET_GRAMMAR } from './packPath'
+import type { EntryKind } from './tree'
 
 /**
  * The icon set of a pack: the files of its folder `iconSet/`, read as the content of an icon set.
@@ -114,3 +117,94 @@ export function packIconSet({ grammar, pictures }: PackSetFiles): ReadIconSet {
   const read = readIconSet(input)
   return problems.length > 0 ? { content: null, problems: [...problems, ...read.problems] } : read
 }
+
+/** One name of the folder of a set, with what stands under it, itself: a link is a link. */
+export interface SetName {
+  name: string
+  kind: EntryKind
+}
+
+/** A set that is left: why, and the sentences of the check of an icon set where it was the check that left it. */
+export interface SetLeft {
+  why: string
+  faults?: string[]
+}
+
+/** What is kept of a set that passed the check: its files as the app writes them out, and what it holds, in a sentence. */
+export interface SetChecked {
+  files: PackSetFiles
+  says: string
+}
+
+/** The bytes that a text of so many characters has at the most, as a file holds it. */
+const BYTES_A_CHARACTER = 3
+const PICTURE_ENDING = /\.svg$/i
+
+/** The bytes that a file of a set has at the most, by its name in the set's folder. */
+export const setFileMost = (file: string): number => (file === SET_GRAMMAR ? SET_BYTES_MOST.grammar : SET_BYTES_MOST.picture)
+
+/**
+ * The files of a set by the listing of its folder, or why the set is left: asked before a file is opened, of a
+ * folder that stands and of one that an install is about to write alike. A set is whole or left: its folder
+ * holds plain files `<concept id>.svg` and the grammar and nothing else, no more of them than a set can have,
+ * each within its bound and all of them no heavier than a set that passes can be. A name with a dot first is
+ * passed over. `weighs` says the bytes of a plain file, or null where it is none after all: it is asked only
+ * once the names are few enough.
+ */
+export function setListed<N extends SetName>(names: readonly N[], { cut, unlisted }: { cut: boolean; unlisted: boolean }, weighs: (name: N) => number | null): N[] | SetLeft {
+  if (unlisted) return { why: LEFT_SAYS.unlisted }
+  if (cut) return { why: LEFT_SAYS.cut }
+  const listed = names.filter(({ name }) => !name.startsWith('.'))
+  const most = setFilesMost()
+  if (listed.length > most) return { why: SET_LEFT.many(listed.length, most) }
+  const files: N[] = []
+  let links = 0
+  let others = 0
+  let heavy = 0
+  let grammarHeavy = 0
+  let bytes = 0
+  for (const file of listed) {
+    const isGrammar = file.name === SET_GRAMMAR
+    const name = file.name.replace(PICTURE_ENDING, '')
+    const weight = file.kind === 'file' ? weighs(file) : null
+    if (file.kind === 'link') links += 1
+    else if (weight === null || (!isGrammar && (name === file.name || name.length > PACK_LIMITS.fileName || breaksALine(name)))) others += 1
+    else if (weight > setFileMost(file.name)) {
+      if (isGrammar) grammarHeavy = weight
+      else heavy += 1
+    } else {
+      bytes += weight
+      files.push(file)
+    }
+  }
+  if (links > 0) return { why: SET_LEFT.links(links) }
+  if (others > 0) return { why: SET_LEFT.others(others) }
+  if (grammarHeavy > 0) return { why: SET_LEFT.grammarHeavy(grammarHeavy) }
+  if (heavy > 0) return { why: SET_LEFT.heavy(heavy) }
+  if (bytes > BYTES_A_CHARACTER * SET_RULES.set) return { why: SET_LEFT.full(bytes, SET_RULES.set) }
+  return files
+}
+
+/**
+ * The set of the files that a listing found good, each with its text, or null where it could not be read: as
+ * the one check of an icon set reads it (`packIconSet`). What is kept is the set as the app writes it out. A set
+ * may hold a fault a picture: twelve are said, and how many there were.
+ */
+export function setChecked(texts: readonly { file: string; text: string | null }[]): SetChecked | SetLeft {
+  const files: PackSetFiles = { grammar: null, pictures: [] }
+  let unread = 0
+  for (const { file, text } of texts) {
+    if (text === null) unread += 1
+    else if (file === SET_GRAMMAR) files.grammar = text
+    else files.pictures.push({ name: file.replace(PICTURE_ENDING, ''), svg: text })
+  }
+  if (unread > 0) return { why: SET_LEFT.unread(unread) }
+  const { content, problems } = packIconSet(files)
+  const said = problems.slice(0, EXTENSION_LIMITS.problems)
+  if (content === null) return { why: SET_LEFT.checked(problems.length, said.length), faults: said }
+  const written: PackSetFiles = { grammar: content.grammar ? JSON.stringify(content.grammar) : null, pictures: Object.entries(content.pictures).map(([name, svg]) => ({ name, svg })) }
+  return { files: written, says: sheetSaid(content) }
+}
+
+/** What a row says of a set that was left: the one sentence, then the sentences of its check, a line each. */
+export const setLeftSaid = ({ why, faults = [] }: SetLeft): string[] => [SET_LEFT.said(why), ...faults.map(SET_LEFT.fault)]

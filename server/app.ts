@@ -63,7 +63,7 @@ import { fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
-import { makePacksFolder, packRoute } from './packs'
+import { holdPackSetsOf, makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
@@ -538,6 +538,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // Extensions (everything under /api/extensions) live in ./extensions: the shelf on the workspace's folder, and
   // the news of each change, which goes to every open stream, a diagram's and the workspace's alike.
   const extensions = await openExtensionShelf(workspace.dir)
+  holdPackSetsOf(workspace.dir)
   const extensionRoute = extensionRoutes({
     shelf: extensions,
     // What a try would show is shown for the scenario the diagram's tab has in hand.
