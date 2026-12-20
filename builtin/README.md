@@ -10,7 +10,7 @@ copy). What a pack brings differs: a pack in a workspace brings pictures to plac
 (`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
 own shapes, each kept in a drawing as `x-<folder>.<file>`). A pack in a workspace can also bring an icon set
 (`iconSet/`): `superglass pack check` reads it, with `iconSet/grammar.json` where it has one, and a drawing wears
-it once an operation sets it. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
+it once a person or an operation chooses it. Of a pack here the build reads the `*.svg` files of `iconSet/` alone.
 
 A pack here brings one of two kinds:
 

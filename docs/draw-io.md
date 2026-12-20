@@ -65,8 +65,8 @@ each page. Your draw.io file is not changed.
   with connectors coming in and going out gives out as much as it takes in, within 15 percent: each amount is
   the width of its connector, and a connector that ends on nothing gets a bar there with its label. The shapes
   are laid out anew as bars, and a label on a connector between two shapes is left out. Every Sankey that
-  opens from wide connectors is drawn in the style Paper: flat bands with a fine edge, as in draw.io. For
-  curved bands, right-click a bar or a band and choose Sankey, Style, Ribbons.
+  opens from wide connectors is drawn in the usual style, Ribbons. For flat bands with a fine edge, as in
+  draw.io, right-click a bar or a band and choose Sankey, Style, Paper.
 - If you wanted such a page as it was drawn, press "Open as shapes instead" in the message: the page opens as
   shapes and connectors in a new tab beside the Sankey. Where the strip of tabs is full the new tab takes the
   place of the Sankey, and File, Reopen previous diagram brings the Sankey back. A connector of the Sankey

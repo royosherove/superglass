@@ -81,8 +81,8 @@ const onStage = (page: Page) =>
     }
   }, MODEL)
 
-/** The Sankey style in which a page of wide connectors opens: flat strips with a fine edge. */
-const STYLE_OF_A_PAGE = 'paper'
+/** The Sankey style in which a page of wide connectors opens: the usual one, curved bands. */
+const STYLE_OF_A_PAGE = 'ribbons'
 
 /** The diagram that the canteen opens as, under the name of its file. */
 const flows = (name: string) => ({

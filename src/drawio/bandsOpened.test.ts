@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { sankeysOf } from '../model/sankey'
-import { sankeyStyleOf } from '../model/sankeyStyle'
-import { SANKEY_PAGE_STYLE } from './draw'
 import { leftOutInAll, openedSays, sankeysAmong } from './index'
 import type { DrawioRead } from './index'
 import { DRAWIO_LIMITS } from './limits'
@@ -55,23 +53,16 @@ describe('a draw.io page whose wide connectors are a Sankey', () => {
     expect(canteen.doc.layers.map(({ name }) => name)).toEqual(['Layer 1'])
   })
 
-  it('makes it in the style Paper, with no unit, in a frame that is the box of the drawing', async () => {
+  it('makes it in the usual style, with no unit, in a frame that is the box of the drawing', async () => {
     const { doc } = await opened(CANTEEN)
     const [sankey] = sankeysOf(doc)
-    expect(sankey).toMatchObject({ id: 'sk1', style: 'paper', theme: 'drawing' })
-    expect(SANKEY_PAGE_STYLE).toBe(sankey.style)
+    expect(sankey).toMatchObject({ id: 'sk1', style: 'ribbons', theme: 'drawing' })
     expect(sankey.unit).toBeUndefined()
     // From the free ends on the left to those on the right, less and more half the thickness of a bar; from the top of the till to its foot.
-    expect(sankey.at.x).toBeCloseTo(97, 0)
-    expect(sankey.at.x + sankey.along).toBeCloseTo(503, 0)
+    expect(sankey.at.x).toBeCloseTo(92, 0)
+    expect(sankey.at.x + sankey.along).toBeCloseTo(508, 0)
     expect(sankey.at.z).toBeCloseTo(87.5, 0)
     expect(sankey.at.z + sankey.across).toBeCloseTo(200, 0)
-  })
-
-  it('makes a bar at an open end as thick as a bar of that style, and stands the bar of the file as thick', async () => {
-    const { nodes } = await opened(CANTEEN)
-    const thick = sankeyStyleOf(SANKEY_PAGE_STYLE).barThickness
-    expect(nodes.map((node) => node.size.width)).toEqual(nodes.map(() => thick))
   })
 
   it('stands the bars of a column in the order of the drawing, not in that of the file', async () => {
@@ -254,4 +245,4 @@ describe('what a Sankey of a draw.io page holds', () => {
   })
 })
 
-holdsOfEveryFixture(13)
+holdsOfEveryFixture(12)

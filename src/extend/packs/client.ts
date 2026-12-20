@@ -9,9 +9,11 @@
  * is handed on AS TEXT: nothing here draws it, parses it or gives it to the browser. The one road from a
  * picture's text to a picture is the importer, which the list of My shapes takes (src/ui/myShapes/packs.ts);
  * the one road from a shape's text to a shape is the app's reader of a copied shape
- * (src/ui/myShapes/copiedShapes.ts).
+ * (src/ui/myShapes/copiedShapes.ts); the one road from the text of an icon set to a set is the check of an icon
+ * set, which the taker of the packs' sets asks (src/ui/myShapes/setsOfPacks.ts).
  */
 import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+import type { PackSetFiles } from './manifest'
 import { packsAreMarked } from './marked'
 import { boundedTo } from './sentence'
 
@@ -41,6 +43,8 @@ export interface Pack {
   icons: string[]
   /** The ids of the shapes it brings, each its file's name: the server read each one's file and took it. */
   shapes: string[]
+  /** What its icon set holds, in the server's sentence; left out where the pack brings no set, or its set was left. Only where it is there does the server hand a set (`askIconSet`). */
+  iconSet?: string
   /** Moves when a file of the pack changes: what was read of a pack holds while its mark does. */
   mark: string
   /** What of it the server left, and why, in the server's sentences. */
@@ -95,7 +99,8 @@ function readPack(value: unknown): Pack | null {
   if (!isRaw(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
   const mark = typeof value.mark === 'string' ? value.mark : ''
   const about = typeof value.about === 'string' && value.about !== '' ? { about: value.about } : {}
-  return { id: value.id, name: value.name, ...about, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
+  const iconSet = typeof value.iconSet === 'string' && value.iconSet !== '' ? { iconSet: boundedTo(value.iconSet, SENTENCE_MOST) } : {}
+  return { id: value.id, name: value.name, ...about, ...iconSet, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
 }
 
 /** A folder's path where the server says one; nothing for anything else. */
@@ -167,4 +172,24 @@ export async function askShapes(id: string, ids: readonly string[], within?: num
   const asked = ids.slice(0, SHAPES_A_REQUEST)
   const shapes = (await askKind(id, 'shapes', asked, within, pictures))?.map(readShapeFile).filter((shape) => shape !== null)
   return shapes ? asked.flatMap((one) => shapes.find((shape) => shape.id === one) ?? []) : null
+}
+
+/** A picture of a set as it came: the name of its concept and its text. */
+function readSetPicture(value: unknown): PackSetFiles['pictures'][number] | null {
+  return isRaw(value) && typeof value.name === 'string' && typeof value.svg === 'string' ? { name: value.name, svg: value.svg } : null
+}
+
+/**
+ * The icon set of a pack as the server hands it: its grammar and its pictures, as text, `most` pictures at the
+ * most. 'none' where the server says that the pack has no set: it brings none, or its set was left since the
+ * list was answered. Null where no answer came, or none within `within` ms, and for an answer of another form.
+ */
+export async function askIconSet(id: string, most: number, within?: number): Promise<PackSetFiles | 'none' | null> {
+  const answer = await answerAt(`${PACKS_ADDRESS}/${encodeURIComponent(id)}/iconSet`, within)
+  if (!isRaw(answer) || !Object.hasOwn(answer, 'iconSet')) return null
+  const set = answer.iconSet
+  if (set === null) return 'none'
+  if (!isRaw(set) || !Array.isArray(set.pictures)) return null
+  const pictures = set.pictures.slice(0, most).map(readSetPicture).filter((picture) => picture !== null)
+  return { grammar: typeof set.grammar === 'string' ? set.grammar : null, pictures }
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TECH } from '../../name.mjs'
-import { askIcons, askPacks, askShapes, ICONS_A_REQUEST, PACKS_ADDRESS, SHAPES_A_REQUEST } from './client'
+import { askIconSet, askIcons, askPacks, askShapes, ICONS_A_REQUEST, PACKS_ADDRESS, SHAPES_A_REQUEST } from './client'
 import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
 
 /** A page the server marked: all the tab's side asks of a document. */
@@ -220,6 +220,50 @@ describe('the shapes of a pack', () => {
     expect(await askShapes('hello', ['a'])).toBeNull()
     serverAnswers({ icons: [] })
     expect(await askShapes('hello', ['a'])).toBeNull()
+  })
+})
+
+describe('the icon set of a pack', () => {
+  it('is said in the row of a pack by the sentence of the server, within 200 characters, and not at all where the server says none', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', packs: [{ ...HELLO, iconSet: 'Icon set: 12 pictures of its own.' }, { ...HELLO, id: 'long', iconSet: 'x'.repeat(300) }, { ...HELLO, id: 'none' }, { ...HELLO, id: 'empty', iconSet: '' }, { ...HELLO, id: 'strange', iconSet: { a: 1 } }] })
+    const packs = (await askPacks())?.packs ?? []
+    expect(packs.map((pack) => pack.iconSet?.length)).toEqual([33, 200, undefined, undefined, undefined])
+    expect(packs.map((pack) => Object.hasOwn(pack, 'iconSet'))).toEqual([true, true, false, false, false])
+  })
+
+  it('is asked for by the folder of its pack and answered as text: the grammar and each picture by its name', async () => {
+    const asked = serverAnswers({ iconSet: { grammar: '{"paper":"#ffffff"}', pictures: [{ name: 'agent', svg: '<svg/>' }, { name: 7, svg: '<svg/>' }, { name: 'queue' }, 'no picture'] } })
+    expect(await askIconSet('hello pack', 10)).toEqual({ grammar: '{"paper":"#ffffff"}', pictures: [{ name: 'agent', svg: '<svg/>' }] })
+    expect(asked).toEqual([`${PACKS_ADDRESS}/hello%20pack/iconSet`])
+  })
+
+  it('takes no more pictures than it is told a set can hold, and a grammar that is no text as none', async () => {
+    serverAnswers({ iconSet: { grammar: { paper: '#ffffff' }, pictures: Array.from({ length: 9 }, (_, index) => ({ name: `p${index}`, svg: '<svg/>' })) } })
+    const set = await askIconSet('hello', 4)
+    expect(set).toMatchObject({ grammar: null })
+    expect(set !== null && set !== 'none' && set.pictures.map((picture) => picture.name)).toEqual(['p0', 'p1', 'p2', 'p3'])
+  })
+
+  it("is 'none' where the server says that the pack has no set, and null where no answer came or the answer is of another form", async () => {
+    serverAnswers({ iconSet: null })
+    expect(await askIconSet('hello', 4)).toBe('none')
+    serverAnswers({ iconSet: null }, false)
+    expect(await askIconSet('hello', 4)).toBeNull()
+    serverAnswers({ icons: [] })
+    expect(await askIconSet('hello', 4)).toBeNull()
+    serverAnswers({ iconSet: { pictures: 'none' } })
+    expect(await askIconSet('hello', 4)).toBeNull()
+  })
+
+  it('is given up once it has waited as long as it is told', async () => {
+    serverNeverAnswers()
+    const waited = new AbortController()
+    const waits = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(waited.signal)
+    const set = askIconSet('hello', 4, 5_000)
+    expect(waits.mock.calls).toEqual([[5_000]])
+    waited.abort()
+    expect(await set).toBeNull()
   })
 })
 

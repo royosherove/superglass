@@ -62,7 +62,8 @@ describe('a set that is away, as the shelf knows it', () => {
 
   it('is named in the row and in the notice by where it stands: switched off, offered, taken out, not in this app', () => {
     const said = () => [awaySet('x-look')?.name, awayNotice(drawnIn('x-look'))]
-    expect(said()).toEqual(['x-look (not in this app)', 'This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in.'])
+    // This app knows nothing of the id: both ways back are named, the pack by the folder that the id gives.
+    expect(said()).toEqual(['x-look (not in this app)', 'This diagram is drawn in the icon set "x-look", which is not in this app: Icon tiles stand in. It comes back when the pack "look" is installed (Settings, Packs) or it is added as an icon set (File, Extensions).'])
     setKnown([{ id: 'x-look', extension: kept(true) }])
     expect(said()).toEqual(['Look (switched off)', 'This diagram is drawn in the icon set "Look", which is switched off: Icon tiles stand in. File, Extensions switches it on.'])
     setKnown([{ id: 'x-look', extension: kept(false) }])

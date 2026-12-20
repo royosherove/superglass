@@ -1,6 +1,7 @@
 import { holdOutsideSets } from '../../../art/registry'
 import { known, onKnownChanged } from '../../../extend/known'
 import { isToBeTaken } from '../../../extend/taking'
+import { packsFirstLooked } from '../../myShapes/start'
 import { holdAwayNotice, startAwayTelling } from './awayTelling'
 import { startPaperOffer } from './paperOffer'
 import { startStepTelling } from './stepTelling'
@@ -14,7 +15,8 @@ import { startStepTelling } from './stepTelling'
 
 /**
  * The longest a set is taken to be on its way. A shelf that neither answers nor fails never ends the first
- * taking; past this an export is made with what stands in, and the person is told what stands in.
+ * taking, nor a list of packs the first look; past this an export is made with what stands in, and the person is
+ * told what stands in.
  */
 export const LONGEST_ON_ITS_WAY_MS = 10_000
 
@@ -43,11 +45,12 @@ function keepShelfSetsAtRestFromTheFirst(): void {
 }
 
 /**
- * `firstTaken` settles when the first taking is over: until then a set may be on its way, so nothing is said of
- * it and no export is made with what stands in for it.
+ * `firstTaken` settles when the first taking is over. Until then, and until the page's first look at the packs
+ * is over, a set may be on its way: an added one, or the set of a pack. So long nothing is said of it and no
+ * export is made with what stands in for it.
  */
 export function startIconSets(firstTaken: Promise<void>): void {
-  const onItsWay = whileOnItsWay(firstTaken)
+  const onItsWay = whileOnItsWay(Promise.allSettled([firstTaken, packsFirstLooked()]).then(() => undefined))
   holdOutsideSets(onItsWay)
   holdAwayNotice(onItsWay)
   startAwayTelling()

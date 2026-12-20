@@ -3563,8 +3563,10 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   id. A pack that a Superglass before this one installed has no `iconSet/`, and its row says so: install it
   again with `--replace`. A pack that you copy into `packs/` yourself keeps its `iconSet/`, and the list
   of packs reads it.
-  An operation puts a drawing in the set: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for the pack
-  in `packs/harbour`, while that pack is installed. No chooser of the app lists the set yet.
+  The app lists the set wherever an icon set is chosen (the Library, the Design tab, the View menu, the list
+  of commands), as the pack's name with its folder: `Harbour (pack harbour)`. A drawing changes only when a
+  person chooses the set or an operation sets it: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for
+  the pack in `packs/harbour`, while that pack is installed. The drawing then names the set `x-<folder>`.
 - **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes` and `iconSet`), or one written for a
   later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings
   a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.` A `version` above 1 leaves the

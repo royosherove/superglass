@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- You can choose the icon set of a pack. A pack in your `packs/` folder that brings an icon set now has a row
+  wherever you choose an icon set: the Library, the Design tab, the View menu and the list of commands. The
+  row shows the pack's name and its folder, such as "Harbour (pack harbour)". A drawing changes only when you
+  choose the set. If you copied a pack with an `iconSet/` folder into `packs/` before, its row appears with
+  this update. If the pack is removed, the drawing keeps its set, Icon tiles stand in, and a message says
+  how to bring the set back.
 - A script or an agent can put a diagram in the icon set of a pack in your workspace's `packs/` folder:
   the operation `setSettings` with `"shapeTheme": "x-harbour"` takes the set of the pack `packs/harbour`,
   and `GET /api/catalogue` lists the set among its themes. `get_catalogue` and `superglass catalogue --packs`
@@ -18,9 +24,6 @@
   folder or the address out of the line, such as an ampersand or a percent sign. With no diagram open, the
   example command in the prompt shows THE-ID-OF-THE-DIAGRAM where the id goes, so the line can be pasted into
   a terminal as it is and only asks for a diagram that does not exist.
-- A draw.io page that opens as a Sankey from its wide connectors is now drawn in the style Paper: flat bands
-  with a fine edge, as in draw.io. For curved bands, right-click a bar or a band and choose Sankey, Style,
-  Ribbons.
 - In Settings, the button at the foot of General and of Look reads Reset this tab to defaults. It brings
   back the choices on the tab you are on, also the ones behind a closed heading, and leaves the other tabs
   as they are. On Look, the line of This drawing says Not reset: its three choices are saved with the

@@ -6,7 +6,6 @@ import { markNotMeantToRun } from '../model/notMeantToRun'
 import { framesNamed, withSankey } from '../model/sankey'
 import { sankeyMade, withSankeyParts } from '../model/sankeyMade'
 import { sankeyStyleOf } from '../model/sankeyStyle'
-import type { SankeyStyleWord } from '../model/sankeyStyle'
 import type { ArchDocument, NodeItem, NodeStyle } from '../model/types'
 import { cutTo } from '../model/line'
 import type { Connector, End } from './connectors'
@@ -116,9 +115,6 @@ function barAt({ end, band: { connector, width } }: Stand, thickness: number): B
   return { name: connector.label, look: body ? { fill: body } : {}, ...end.at, width: thickness, depth: width }
 }
 
-/** A page of wide connectors opens in the style that draws flat strips with a fine edge. */
-export const SANKEY_PAGE_STYLE: SankeyStyleWord = 'paper'
-
 /** A page of bands as the diagram of one Sankey, with how many shapes and connectors it holds and how many of its bars were made at ends that lie free. */
 export interface SankeyDrawn {
   doc: ArchDocument
@@ -127,7 +123,7 @@ export interface SankeyDrawn {
 }
 
 /**
- * THE DIAGRAM OF A PAGE WHOSE BANDS ARE A SANKEY: one Sankey in the style of such a page on one layer, that of the page
+ * THE DIAGRAM OF A PAGE WHOSE BANDS ARE A SANKEY: one Sankey in the usual style on one layer, that of the page
  * that lies at the bottom, named as the file. A bar stands for each shape that a band stands on and for each end
  * that lies free (`barAt`), and the amount of a band is its width as the file draws it; no unit is said. The
  * maker of a Sankey of rows lays it: it is asked with a number for each bar, since two bars of a file may wear
@@ -152,7 +148,7 @@ export function sankeyDocumentOf(fileName: string, bands: readonly DrawnBand[], 
   const dealt = { n: 0, e: 0 }
   const made = sankeyMade(doc, { rows, layer: doc.layers[0].id, drawing: doc.settings, newId: (prefix) => `${prefix}${++dealt[prefix]}`, at: { x: 0, z: 0 } })
   if (!made.ok || made.bands.length !== bands.length) return null
-  const sankey = { ...made.sankey, style: SANKEY_PAGE_STYLE }
+  const { sankey } = made
   const thickness = sankeyStyleOf(sankey.style).barThickness
   // The maker makes a bar for each number in the order in which the rows say them, which is the order of `stands`.
   const bars = made.bars.map((bar, at): NodeItem => {
