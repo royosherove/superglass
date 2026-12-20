@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { jpegComment, jpegHead, photoAddress, SMALL_JPEG } from '../art/testing/madePhotos'
+import { PICTURE_TOO_LARGE, PICTURE_UNSIZED } from '../art/notHandedSays'
 import { EXPLAIN_LIMITS, linkOf } from './explanationRead'
 import { explanationHtml, explanationLines, explanationMarkdown } from './explanationWords'
 import type { ExplanationBlock } from './types'
@@ -153,6 +155,17 @@ describe('an explanation as HTML', () => {
 
   it('never shows a picture from an address', () => {
     expect(explanationHtml([{ block: 'picture', src: 'https://example.com/a.png', alt: '' }], html)).toEqual(['<p>(picture)</p>'])
+  })
+
+  it('writes no picture that says no size and none of more pixels than a page draws: its words, and what the page says in its place', () => {
+    const unsized = photoAddress(Uint8Array.from([0xff, 0xd8, ...jpegComment(40), ...jpegComment(40)]), 'image/jpeg')
+    const huge = photoAddress(jpegHead(20_000, 20_000), 'image/jpeg')
+    expect(explanationHtml([{ block: 'picture', src: unsized, alt: 'The "gateway"' }], html)).toEqual([`<p>(picture: The &quot;gateway&quot;) ${PICTURE_UNSIZED}</p>`])
+    expect(explanationHtml([{ block: 'picture', src: huge, alt: '' }], html)).toEqual([`<p>(picture) ${PICTURE_TOO_LARGE}</p>`])
+  })
+
+  it('writes a photo that says a size within that bound', () => {
+    expect(explanationHtml([{ block: 'picture', src: SMALL_JPEG, alt: 'The gateway' }], html)).toEqual([`<p><img src="${SMALL_JPEG}" alt="The gateway"></p>`])
   })
 })
 

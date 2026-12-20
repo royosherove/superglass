@@ -8,6 +8,15 @@ import { countedOf } from './counted'
  */
 const KEPT_CHARACTERS = 64_000_000
 
+/** A table of answers that are kept by their addresses: asked by an address. */
+export interface KeptByAddress<Answer> {
+  (address: string): Answer
+  /** Lets every kept address go: each is reckoned again when it is asked for. */
+  empty: () => void
+  /** How many addresses are kept, and what they count together. */
+  holds: () => { addresses: number; counted: number }
+}
+
 /**
  * `reckon`, asked once for an address: its answer is kept by the address, and found again by the letters of an
  * address that is equal to it. Past `characters` of kept addresses, and past `addresses` of them where a table
@@ -19,10 +28,10 @@ export function keptByAddress<Answer>(
   characters = KEPT_CHARACTERS,
   addresses = Number.POSITIVE_INFINITY,
   counted: (address: string) => number = countedOf,
-): (address: string) => Answer {
+): KeptByAddress<Answer> {
   const kept = new Map<string, { answer: Answer; counted: number }>()
   let held = 0
-  return (address) => {
+  const ask = (address: string): Answer => {
     const known = kept.get(address)
     if (known !== undefined) {
       kept.delete(address)
@@ -41,4 +50,9 @@ export function keptByAddress<Answer>(
     }
     return answer
   }
+  const empty = (): void => {
+    kept.clear()
+    held = 0
+  }
+  return Object.assign(ask, { empty, holds: () => ({ addresses: kept.size, counted: held }) })
 }

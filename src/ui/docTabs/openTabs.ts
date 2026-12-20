@@ -1,3 +1,4 @@
+import { forgetPhotoHeads } from '../../art/photoSize'
 import { findsEveryTabTaken, landingOf, landsBeside, wordForOwnDiagram } from '../../docTabs/landing'
 import type { Word } from '../../docTabs/landing'
 import { afterClosing, hasOtherTabs, isFull, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
@@ -193,8 +194,13 @@ export function keptOnPageOnly(kept: Kept): boolean {
   return hasChangesToLose(kept) && !browserKeeps(kept.doc.id)
 }
 
-/** The tab `key` leaves the strip, and its drawing is remembered as closed. */
+/**
+ * The tab `key` leaves the strip, and its drawing is remembered as closed. What was read of pictures is let go
+ * with it: the readings are kept by the pictures' addresses, and those of a drawing that stays open are read
+ * once more when they are next asked.
+ */
 function forget(key: string, drawing: string): void {
+  forgetPhotoHeads()
   const { strip, kept, closed } = useDocTabs.getState()
   useDocTabs.setState({
     strip: withoutTab(strip, key),

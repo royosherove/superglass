@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOST_PIXELS, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from './drawnSize'
 import { boundsBrokenIn, brokenBeforeHanded, brokenFor, photoSaysNoSize, sizeSaid } from './imageText'
-import { KEPT_HEADS, photoRead } from './photoSize'
+import { forgetPhotoHeads, KEPT_HEADS, photoHeadsKept, photoRead } from './photoSize'
 import { drawingWith } from './testing/drawingWith'
 import { unitsLookedAt } from './testing/lookedAt'
 import { avifHead, avifOf, base64Of, jpegComment, jpegHead, photoAddress, pngHead } from './testing/madePhotos'
@@ -65,6 +65,37 @@ describe('what the first bytes of an address say, kept by the address', () => {
     sizeSaid(addresses[0])
     sizeSaid(addresses[1])
     expect(readerAsked.times).toBe(KEPT_HEADS.addresses + 3)
+  })
+
+  it('holds a bound of bytes: the pictures of the largest file of a drawing are kept together, and past sixty-four million letters the one asked longest ago goes', () => {
+    forgetPhotoHeads()
+    const letters = 'A'.repeat(1_670_000)
+    const addresses = Array.from({ length: 39 }, (_, n) => `${jpeg(400 + n, 300)}${letters}`)
+    // Twenty are 33,400,000 letters and more, as the largest file of a drawing holds: asked twice in their order, each is read once.
+    for (let round = 0; round < 2; round++) for (const address of addresses.slice(0, 20)) sizeSaid(address)
+    expect(readerAsked.times).toBe(20)
+    // Thirty-nine are over sixty-five million letters: the first has gone.
+    for (const address of addresses.slice(20)) sizeSaid(address)
+    expect(photoHeadsKept().addresses).toBe(38)
+    expect(photoHeadsKept().counted).toBeLessThanOrEqual(KEPT_HEADS.bytes)
+  })
+
+  it('counts an address as two bytes a letter, with a letter past Latin-1 and without', () => {
+    forgetPhotoHeads()
+    const plain = jpeg(322, 200)
+    const wide = `${jpeg(323, 200)}${String.fromCodePoint(0x100)}`
+    expect([sizeSaid(plain), sizeSaid(wide)]).toEqual([{ width: 322, height: 200 }, { width: 323, height: 200 }])
+    expect(wide.length).toBe(plain.length + 1)
+    expect(photoHeadsKept()).toEqual({ addresses: 2, counted: 4 * plain.length + 2 })
+  })
+
+  it('is let go where the readings are forgotten, and read again at the next asking', () => {
+    const photo = jpeg(324, 200)
+    sizeSaid(photo)
+    forgetPhotoHeads()
+    expect(photoHeadsKept()).toEqual({ addresses: 0, counted: 0 })
+    sizeSaid(photo)
+    expect(readerAsked.times).toBe(2)
   })
 
   it('looks at no letter of an address of eight million to keep its reading, and at none to find it again', () => {

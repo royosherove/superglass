@@ -1,3 +1,4 @@
+import { forgetPhotoHeads } from '../art/photoSize'
 import type { ArchDocument, ID } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { bridge } from '../scene/bridge'
@@ -68,6 +69,17 @@ let openBeside: ((doc: ArchDocument) => boolean) | null = null
  */
 export function staysOpenBeside(test: ((doc: ArchDocument) => boolean) | null): void {
   openBeside = test
+}
+
+/**
+ * Whether `left`, a diagram that has left the stage for another, stays open beside it. One that does not is let
+ * go, and what was read of its pictures with it: the readings are kept by the pictures' addresses, megabytes
+ * each. A diagram that stays in a tab keeps them, and its pictures are not read again when its tab comes back.
+ */
+function staysOrIsLetGo(left: ArchDocument): boolean {
+  const stays = openBeside?.(left) === true
+  if (!stays) forgetPhotoHeads()
+  return stays
 }
 
 /** How many of the diagrams the browser has no room for a message names before it says "and {n} more". */
@@ -280,7 +292,7 @@ export function replaceDocument(next: ArchDocument, options: { unsaved?: boolean
   // The store marks every loaded document as saved, and has no action that says otherwise.
   if (options.unsaved) useDoc.setState({ dirty: true })
   // Asked now that the next diagram is on the stage: whoever keeps the outgoing one open beside it has heard.
-  return openBeside?.(doc) ? { ...outgoing, kept: null } : outgoing
+  return staysOrIsLetGo(doc) ? { ...outgoing, kept: null } : outgoing
 }
 
 /**
@@ -328,7 +340,7 @@ function putAwayReplaced(doc: ArchDocument, dirty: boolean): void {
   forgetFile()
   forgetRepairs()
   const { kept, unsaved } = putAway(doc, dirty)
-  if (kept && unsaved && !openBeside?.(doc)) notify(keptNote(kept, 'The diagram you were working on'))
+  if (!staysOrIsLetGo(doc) && kept && unsaved) notify(keptNote(kept, 'The diagram you were working on'))
 }
 
 /**

@@ -10,7 +10,7 @@
  */
 
 import { typeOfBytes } from '../files/kinds'
-import { saidRead } from '../files/pictureSize'
+import { kindRead, saidRead } from '../files/pictureSize'
 import type { ByteReader, PictureSaid, PictureSize } from '../files/pictureSize'
 import { keptByAddress } from './keptByAddress'
 import { hex } from './paintCount'
@@ -83,18 +83,27 @@ function unescaped(next: () => number): () => number {
   }
 }
 
-/** The six bits that a letter of base64 holds; none for any other letter. */
+const PLUS = 43
+const MINUS = 45
+const SLASH = 47
+const UNDERSCORE = 95
+
+/**
+ * The six bits that a letter of base64 holds, in either of its alphabets: a "-" holds what a "+" does and a "_"
+ * what a "/" does. None for any other letter.
+ */
 function sixBits(letter: number): number {
   if (letter >= 65 && letter <= 90) return letter - 65
   if (letter >= 97 && letter <= 122) return letter - 71
   if (letter >= 48 && letter <= 57) return letter + 4
-  if (letter === 43) return 62
-  return letter === 47 ? 63 : END
+  if (letter === PLUS || letter === MINUS) return 62
+  return letter === SLASH || letter === UNDERSCORE ? 63 : END
 }
 
 /**
- * The bytes that base64 holds, as a browser forgives it: its blanks are passed over, and it ends at an "=" and
- * at a letter that is none of its alphabet.
+ * The bytes that base64 holds, as the most forgiving reader reads it: its blanks are passed over, it is read in
+ * the alphabet of addresses too ("-" and "_"), so that the size of a photo is asked whichever browser decodes
+ * it, and it ends at an "=" and at a letter that is none of its alphabets.
  */
 function ofBase64(next: () => number): () => number {
   let held = 0
@@ -153,24 +162,36 @@ interface Head {
 }
 
 /**
- * How many addresses keep what their first bytes say, and how many letters of addresses together
+ * How many addresses keep what their first bytes say, and how many bytes of addresses together
  * (./keptByAddress.ts). The addresses: a drawing of two hundred picture shapes, or two hundred and fifty
  * selected shapes that each name an explanation of four pictures, is asked without one address being read
- * twice; what is kept beside an address is a few numbers. The letters: as many as the largest text of a drawing
- * that is pasted, so the pictures of one drawing are kept together. Past either bound the address that was
- * asked longest ago goes first, and is read again when it is asked.
+ * twice; what is kept beside an address is a few numbers. The bytes: sixty-four million letters of addresses,
+ * so that the pictures of the largest file of a drawing are kept together. Past either bound the address that was asked longest ago goes first, and
+ * is read again when it is asked.
  */
-export const KEPT_HEADS = { addresses: 1_024, letters: 64_000_000 } as const
+export const KEPT_HEADS = { addresses: 1_024, bytes: 128_000_000 } as const
 
 /**
- * What an address counts among the kept readings: its letters. The count of the page's memory (./counted.ts)
- * reads an address to its first letter past Latin-1, a plain one whole, and a reading looks at a head alone: its
- * keeping looks at no letter. The page's memory holds two bytes a letter at the most.
+ * What an address counts among the kept readings: two bytes a letter, the most that the page's memory holds of
+ * it, whatever its letters are. The count of the page's memory (./counted.ts) reads an address to its first
+ * letter past Latin-1, a plain one whole, and a reading looks at a head alone: its keeping looks at no letter.
  */
-const lettersOf = (address: string): number => address.length
+const bytesOf = (address: string): number => 2 * address.length
 
 /** The readings that are kept for each address, by how its body was read: from where, and whether as base64. */
-const readingsOf = keptByAddress((): Map<string, Head> => new Map(), KEPT_HEADS.letters, KEPT_HEADS.addresses, lettersOf)
+const readingsOf = keptByAddress((): Map<string, Head> => new Map(), KEPT_HEADS.bytes, KEPT_HEADS.addresses, bytesOf)
+
+/**
+ * Lets every kept reading go. Asked where a drawing is let go, its tab closed or itself replaced on the stage
+ * with no tab to stay in: the kept addresses are those of its pictures, megabytes each, and go with it; a
+ * picture that is asked after that is read at its first asking.
+ */
+export function forgetPhotoHeads(): void {
+  readingsOf.empty()
+}
+
+/** How many addresses keep a reading, and how many bytes they count together. */
+export const photoHeadsKept = (): { addresses: number; counted: number } => readingsOf.holds()
 
 /**
  * What the first bytes of the picture in a `data:` address say: read at the first asking, and found again by
@@ -212,14 +233,6 @@ export function photoRead(address: string, from: number, base64: boolean): { sai
   return { said, looked }
 }
 
-/**
- * True where the first bytes of a `data:` address are a JPEG's: a browser tells a photo by its bytes, whatever
- * type its address names. `from`: where the body of the address begins; `base64`: whether it is written so.
- */
-export function beginsAsJpeg(address: string, from: number, base64: boolean): boolean {
-  return isJpeg(headOf(address, from, base64).begins)
-}
-
 /** The four bytes that a font's file begins with: WOFF, WOFF2, OpenType, TrueType in its two ways, and a collection. */
 const FONT_MARKS = ['wOFF', 'wOF2', 'OTTO', '\0\x01\0\0', 'true', 'ttcf']
 
@@ -236,19 +249,35 @@ const isJpeg = (head: Uint8Array): boolean => typeOfBytes(head.subarray(0, 3)) =
 const isBoxes = (head: Uint8Array): boolean => lettersAt(head, 4, FIRST_BOX)
 
 /**
- * True where a file's first bytes are a JPEG's or those of a file of boxes: the kinds that a browser may answer
- * smaller than it decodes them, so that their size is asked of their bytes before a browser is handed them.
+ * True where a file's first bytes are those of a file of boxes and can be no text's: the first byte, the head of
+ * the first box's length, is nought, as it is for every first box of under sixteen megabytes. No text holds that
+ * byte, where the four letters alone may stand in one: an SVG text may begin "<!--ftyp".
  */
-export function sizeIsAskedOfBytes(head: Uint8Array): boolean {
-  return isJpeg(head) || isBoxes(head)
+const isBoxesAndNoText = (head: Uint8Array): boolean => isBoxes(head) && head[0] === 0
+
+/** True where a file's first bytes are a GIF's, as the reader of sizes tells one. */
+const isGif = (head: Uint8Array): boolean => kindRead(head) === 'gif'
+
+/**
+ * True where a file's first bytes are a JPEG's, a GIF's or those of a file of boxes: the kinds whose size is
+ * asked of their bytes before a browser is handed them. A browser may answer a JPEG and a file of boxes smaller
+ * than it decodes them, and it decodes the first frame of a GIF at whatever size the frame says, behind however
+ * many blocks: such a file whose first bytes say no size is handed to no browser. `underSvgType`: the bytes came
+ * under the type of an SVG picture, where a text is what the type says: they are then those of a file of boxes
+ * only where no text can begin so (`isBoxesAndNoText`).
+ */
+export function sizeIsAskedOfBytes(head: Uint8Array, underSvgType = false): boolean {
+  return isJpeg(head) || isGif(head) || (underSvgType ? isBoxesAndNoText(head) : isBoxes(head))
 }
 
 /**
- * True where the first bytes of a `data:` address are those of a file of boxes, as an AVIF is, whatever type the
- * address names. `from`: where the body of the address begins; `base64`: whether it is written so.
+ * True where the first bytes of a `data:` address are of a kind whose size is asked of its bytes
+ * (`sizeIsAskedOfBytes`): a browser tells a photo by its bytes, whatever type its address names. `from`: where
+ * the body of the address begins; `base64`: whether it is written so; `underSvgType`: whether the address names
+ * the type of an SVG picture.
  */
-export function beginsAsBoxes(address: string, from: number, base64: boolean): boolean {
-  return isBoxes(headOf(address, from, base64).begins)
+export function sizeIsAskedOfHead(address: string, from: number, base64: boolean, underSvgType = false): boolean {
+  return sizeIsAskedOfBytes(headOf(address, from, base64).begins, underSvgType)
 }
 
 /**

@@ -23,7 +23,7 @@ import { keptByAddress } from './keptByAddress'
 import { hex, PAINT_BOUNDS, PAINT_BROKEN, paintOf, pictureEnds, showsEveryMark, SVG_TYPE, takesLooks } from './paintCount'
 import type { Otherwise, PaintBound, PaintWork } from './paintCount'
 import { pictureSaid } from '../files/pictureSize'
-import { beginsAsBoxes, beginsAsFont, beginsAsJpeg, photoRead, sizeIsAskedOfBytes, sizeOfPhoto } from './photoSize'
+import { beginsAsFont, photoRead, sizeIsAskedOfBytes, sizeIsAskedOfHead, sizeOfPhoto } from './photoSize'
 import { BOUND_BROKEN, brokenBound } from './textCount'
 import type { TextBound } from './textCount'
 
@@ -553,7 +553,7 @@ function paintedByPhoto(address: string, otherwise: Otherwise, work: Verdict): n
  */
 function paintedInside(address: string, inside: number, work: Verdict, otherwise: Otherwise): number | ImageBound {
   const body = svgBody(address)
-  if (body === null) return paintedByPhoto(address, otherwise, work)
+  if (body === null || isPhotoUnderSvgType(address)) return paintedByPhoto(address, otherwise, work)
   if (inside > 1) return 'picture-inside'
   const bytes = bytesOfAddress(address, body)
   if (bytes === null) return 'not-a-picture'
@@ -601,13 +601,14 @@ function keepVerdict(address: string, verdict: ImageBound | null): void {
  * base64 behind a broken word is asked as the browser that keeps the break reads it: as it is written out. An
  * address whose type begins as an SVG picture's does and is not that type is no photo: a browser draws no
  * picture of it, and a program that reads a type more widely would read a text out of it that nothing counted,
- * so it is hidden. What the first bytes say is kept by the address (./photoSize.ts): the bound is asked of the
- * kept reading at each asking.
+ * so it is hidden. An address of that type whose first bytes are a photo's is asked as a photo (`askedAsPhoto`).
+ * What the first bytes say is kept by the address (./photoSize.ts): the bound is asked of the kept reading at
+ * each asking.
  */
 function brokenPhoto(address: string): ImageBound | null {
   const body = dataBody(address)
   if (body === null) return null
-  if (spelled(body.head, SVG_TYPE_BEGINS) >= 0) return 'hidden'
+  if (!askedAsPhoto(address, body)) return 'hidden'
   const said = saidIn(address, body)
   return said && tooManyPixels(said.frame) ? 'too-many-pixels' : null
 }
@@ -619,13 +620,41 @@ function saidIn(address: string, body: { head: string; from: number }): PictureS
 }
 
 /**
+ * True where the first bytes of the body of an address are of a kind whose size is asked of its bytes
+ * (`sizeIsAskedOfBytes`), as a browser reads the body. `underSvgType`: the address names the type of an SVG picture.
+ */
+function sizeIsAskedOf(address: string, body: { head: string; from: number }, underSvgType = false): boolean {
+  const { base64, broken } = writtenAs(body.head)
+  return sizeIsAskedOfHead(address, body.from, base64, underSvgType) || (broken && sizeIsAskedOfHead(address, body.from, false, underSvgType))
+}
+
+/**
+ * True where the body of a `data:` address is asked as a photo's. Under a type that does not begin as an SVG
+ * picture's does: always. Under the type of an SVG picture: where its first bytes are a photo's, which say a
+ * photo's size or are a JPEG's, a GIF's or those of a file of boxes that can be no text's, since a browser may tell
+ * a picture by its bytes before its type and then decodes the photo; an SVG text that holds the letters of a first
+ * box behind its first four is counted as the text that it is. Under any other type that begins as an SVG
+ * picture's does: never.
+ */
+function askedAsPhoto(address: string, body: { head: string; from: number }): boolean {
+  if (spelled(body.head, SVG_TYPE_BEGINS) < 0) return true
+  return isSvgType(body.head) && (saidIn(address, body) !== null || sizeIsAskedOf(address, body, true))
+}
+
+/** True for an address of the type of an SVG picture whose first bytes are a photo's: it is asked as a photo, not as outlines. */
+function isPhotoUnderSvgType(address: string): boolean {
+  const body = dataBody(address)
+  return body !== null && isSvgType(body.head) && askedAsPhoto(address, body)
+}
+
+/**
  * What the photo of a `data:` address says in its first bytes: its size, and the largest frame, which a bound is
- * asked of. Null where they say none, for an address that is no such one and for one whose type begins as an
- * SVG picture's does.
+ * asked of. Null where they say none, for an address that is no such one and for one that is not asked as a
+ * photo's (`askedAsPhoto`).
  */
 function photoSaid(address: string): PictureSaid | null {
   const body = dataBody(address)
-  return body === null || spelled(body.head, SVG_TYPE_BEGINS) >= 0 ? null : saidIn(address, body)
+  return body === null || !askedAsPhoto(address, body) ? null : saidIn(address, body)
 }
 
 /** The size that the photo of a `data:` address says in its first bytes, for its proportion; null where `photoSaid` is. */
@@ -634,27 +663,25 @@ export function sizeSaid(address: string): PictureSize | null {
 }
 
 /**
- * True for a JPEG and for a file of boxes (an AVIF) whose first bytes say no size. A JPEG: more segments stand
- * before its frame than are walked, its head is longer than is read, bytes that are no marker stand between two
- * segments, or its bytes end before a frame. A file of boxes: the picture that is coded in it is not followed
- * within the bytes that are read (src/files/pictureSize.ts), as that of a sequence and of a picture laid of
- * tiles. Nothing but a browser's own answer then bounds the pixels that the browser decodes of it, and
- * that answer may be smaller than the picture that is decoded (a JPEG's density, the part of a file of boxes
- * that is shown): whoever draws on the stage hands no browser such a photo. A photo as a camera or a drawing
- * tool writes it says its size well within the bytes that are read.
+ * True for a JPEG, for a GIF and for a file of boxes (an AVIF) whose first bytes say no size. A JPEG: more
+ * segments stand before its frame than are walked, its head is longer than is read, bytes that are no marker
+ * stand between two segments, or its bytes end before a frame. A GIF: more blocks stand before its first frame
+ * than are walked, or its head is longer than is read. A file of boxes: the picture that is coded in it is not
+ * followed within the bytes that are read (src/files/pictureSize.ts), as that of a sequence and of a picture
+ * laid of tiles. Nothing but a browser's own answer then bounds the pixels that the browser decodes of it, and
+ * that answer comes after the picture is decoded, or may be smaller than the picture (a JPEG's density, the
+ * part of a file of boxes that is shown): whoever draws on the stage hands no browser such a photo. A photo as
+ * a camera or a drawing tool writes it says its size well within the bytes that are read.
  */
 export function photoSaysNoSize(address: string): boolean {
   const body = dataBody(address)
-  if (body === null || spelled(body.head, SVG_TYPE_BEGINS) >= 0 || saidIn(address, body) !== null) return false
-  const { base64, broken } = writtenAs(body.head)
-  const begins = (asBase64: boolean): boolean => beginsAsJpeg(address, body.from, asBase64) || beginsAsBoxes(address, body.from, asBase64)
-  return begins(base64) || (broken && begins(false))
+  return body !== null && askedAsPhoto(address, body) && saidIn(address, body) === null && sizeIsAskedOf(address, body)
 }
 
 /**
  * The bound that the file of a photo breaks by its first bytes, for a door that hands a person's file to a
  * browser: more pixels than a page draws, by the largest frame that the bytes say, since a browser decodes them
- * all whatever size it answers; and no size, where the bytes are a JPEG's or those of a file of boxes and say none.
+ * all whatever size it answers; and no size, where the bytes are a JPEG's, a GIF's or those of a file of boxes and say none.
  * Null for any other file: what the browser answers of it is asked then. `most`: the pixels that the asker
  * draws, where they are fewer than a page draws.
  */
@@ -680,7 +707,7 @@ function readAsSaid(said: PictureSize, read: PictureSize): boolean {
  * browser answers a photo's size by its density and decodes every pixel. A photo of which the browser read another picture than
  * its first bytes say is let go as too large: nothing says how many pixels it decodes. Where the first bytes
  * say no size the browser's answer is all there is: a photo of a kind whose bytes are not read here, since a
- * JPEG and a file of boxes that say none are not handed over (`photoSaysNoSize`).
+ * JPEG, a GIF and a file of boxes that say none are not handed over (`photoSaysNoSize`).
  */
 export function brokenByRead(address: string, read: PictureSize, most: number): ImageBound | null {
   const said = photoSaid(address)
@@ -701,7 +728,7 @@ export function brokenFor(address: string, most: number): ImageBound | null {
 
 /**
  * The bound that a picture breaks before an element of the page is handed its address, for an asker that draws
- * `most` pixels: what `brokenFor` answers, and no size for a JPEG or a file of boxes whose first bytes say none,
+ * `most` pixels: what `brokenFor` answers, and no size for a JPEG, a GIF or a file of boxes whose first bytes say none,
  * since nothing that is read here then bounds what a browser decodes of it (`photoSaysNoSize`).
  */
 export function brokenBeforeHanded(address: string, most = MOST_PIXELS): ImageBound | null {
@@ -711,11 +738,11 @@ export function brokenBeforeHanded(address: string, most = MOST_PIXELS): ImageBo
 /**
  * The bound that a picture breaks by the size that a browser read out of it: asked once the picture has loaded
  * and before anything draws it, since a browser reads kinds of photo whose bytes are not read here. A picture
- * that is drawn from outlines costs what it is drawn at, so an SVG picture is asked nothing. `most`: the pixels
- * that the asker draws, where they are fewer than a page draws.
+ * that is drawn from outlines costs what it is drawn at, so an SVG picture is asked nothing, but for a photo
+ * under its type. `most`: the pixels that the asker draws, where they are fewer than a page draws.
  */
 export function brokenBySize(address: string, size: { width: number; height: number }, most?: number): ImageBound | null {
-  return svgBody(address) === null && tooManyPixels(size, most) ? 'too-many-pixels' : null
+  return (svgBody(address) === null || isPhotoUnderSvgType(address)) && tooManyPixels(size, most) ? 'too-many-pixels' : null
 }
 
 /**
@@ -723,12 +750,12 @@ export function brokenBySize(address: string, size: { width: number; height: num
  * address is no `data:` one. An address that is longer than a picture's can be is refused as it stands: nothing
  * of its body is read, whatever it is, and its head alone says whether it is said as an SVG picture or as a
  * photo (`namesSvg`). An SVG picture's count is made once an address: its verdict is kept by the address itself.
- * Any other address is asked as a photo's.
+ * Any other address is asked as a photo's, and so is a photo under the type of an SVG picture.
  */
 export function brokenAddress(address: string): ImageBound | null {
   if (address.length > MOST_ADDRESS) return namesSvg(address) ? 'too-long' : 'photo-too-long'
   const body = svgBody(address)
-  if (body === null) return brokenPhoto(address)
+  if (body === null || isPhotoUnderSvgType(address)) return brokenPhoto(address)
   const known = keptVerdict(address)
   if (known !== undefined) return known
   const verdict = brokenBody(address, body)

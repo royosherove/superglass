@@ -43,6 +43,17 @@ describe('what is reckoned of an address, kept by the address', () => {
     expect(reckon.mock.calls.map(([address]) => address).slice(3)).toEqual(['cccé', 'dddé'])
   })
 
+  it('lets every address go where it is emptied: it holds nothing then, and reckons each again', () => {
+    const reckon = vi.fn((address: string) => address.length)
+    const lengthOf = keptByAddress(reckon)
+    for (const address of ['aaaa', 'bbbbbb', 'aaaa']) lengthOf(address)
+    expect(lengthOf.holds()).toEqual({ addresses: 2, counted: 10 })
+    lengthOf.empty()
+    expect(lengthOf.holds()).toEqual({ addresses: 0, counted: 0 })
+    lengthOf('aaaa')
+    expect(reckon.mock.calls.map(([address]) => address)).toEqual(['aaaa', 'bbbbbb', 'aaaa'])
+  })
+
   it('answers of an address that is longer than its bound, and keeps nothing of it', () => {
     const reckon = vi.fn((address: string) => address.length)
     const lengthOf = keptByAddress(reckon, 3)

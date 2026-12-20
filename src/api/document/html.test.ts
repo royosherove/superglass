@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { jpegHead, photoAddress, SMALL_JPEG } from '../../art/testing/madePhotos'
 import { documentHtml, htmlText, inlineSvg, partsAcross } from './html'
 import type { DesignDocument, DocBlock } from './types'
 
@@ -120,6 +121,14 @@ describe('the document as one HTML file', () => {
     const html = body(blocks, { a: SVG, b: SVG })
     expect(html).toContain('id="p1-arrow"')
     expect(html).toContain('id="p2-arrow"')
+  })
+
+  it('writes the picture of an explanation that says a size, and none that says more pixels than a page draws', () => {
+    const picture = (src: string): DocBlock => ({ block: 'explanation', level: 4, blocks: [{ block: 'picture', src, alt: 'The gateway' }] })
+    const huge = photoAddress(jpegHead(20_000, 20_000), 'image/jpeg')
+    expect(body([picture(SMALL_JPEG)])).toContain(`<p><img src="${SMALL_JPEG}" alt="The gateway"></p>`)
+    expect(body([picture(huge)])).toContain('<p>(picture: The gateway) This picture is too large to draw.</p>')
+    expect(page([picture(huge)])).not.toContain(huge)
   })
 
   it('keeps the blocks of a shape together, and an explanation as markup', () => {

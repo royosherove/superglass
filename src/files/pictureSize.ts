@@ -317,13 +317,33 @@ const ofOneSize = (size: PictureSize | null): PictureSaid | null => size && { si
  */
 export function saidRead(read: ByteReader): PictureSaid | null {
   const head = read(0, 32)
-  if (head[0] === 0x89 && says(head, 1, 'PNG')) return ofOneSize(pngSize(head))
-  if (head.length >= 4 && head[0] === 0xff && head[1] === 0xd8) return ofOneSize(jpegSize(read))
-  if (says(head, 0, 'GIF8')) return ofOneSize(gifSize(read))
-  if (says(head, 0, 'RIFF') && says(head, 8, 'WEBP')) return ofOneSize(webpSize(head))
-  if (says(head, 0, 'BM')) return ofOneSize(bmpSize(head))
-  if (says(head, 4, 'ftyp')) return boxesSaid(read)
-  return null
+  const kind = kindRead(head)
+  return kind && READ[kind].said(read, head)
+}
+
+/** The kinds of picture whose first bytes are read here, in the order in which a head is asked for them. */
+export const KINDS_READ = ['png', 'jpeg', 'gif', 'webp', 'bmp', 'boxes'] as const
+
+export type PictureKind = (typeof KINDS_READ)[number]
+
+/** How a file of one kind begins, and what such a file says of itself: `head` is its first 32 bytes. */
+interface Reading {
+  begins(head: Uint8Array): boolean
+  said(read: ByteReader, head: Uint8Array): PictureSaid | null
+}
+
+const READ: Record<PictureKind, Reading> = {
+  png: { begins: (head) => head[0] === 0x89 && says(head, 1, 'PNG'), said: (_, head) => ofOneSize(pngSize(head)) },
+  jpeg: { begins: (head) => head.length >= 4 && head[0] === 0xff && head[1] === 0xd8, said: (read) => ofOneSize(jpegSize(read)) },
+  gif: { begins: (head) => says(head, 0, 'GIF8'), said: (read) => ofOneSize(gifSize(read)) },
+  webp: { begins: (head) => says(head, 0, 'RIFF') && says(head, 8, 'WEBP'), said: (_, head) => ofOneSize(webpSize(head)) },
+  bmp: { begins: (head) => says(head, 0, 'BM'), said: (_, head) => ofOneSize(bmpSize(head)) },
+  boxes: { begins: (head) => says(head, 4, 'ftyp'), said: boxesSaid },
+}
+
+/** The kind that a file's first bytes are read as, or null for a file of a kind that is not read here. */
+export function kindRead(head: Uint8Array): PictureKind | null {
+  return KINDS_READ.find((kind) => READ[kind].begins(head)) ?? null
 }
 
 /** The size that the picture behind a reader says of itself, as `saidRead` reads it: for a proportion, never for a bound. */

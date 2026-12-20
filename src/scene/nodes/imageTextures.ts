@@ -196,8 +196,8 @@ function acquire(src: string, asker: PictureAsker, onLoad: (outcome: Outcome) =>
 
 /**
  * Why `asker` hands no browser the picture of this address, or null where it may: the picture breaks a bound or
- * its first bytes say more pixels than the asker draws (`over-full`), or it is a JPEG or a file of boxes whose
- * first bytes say no size, so that nothing read here bounds what a browser would decode of it (`failed`).
+ * its first bytes say more pixels than the asker draws (`over-full`), or it is a JPEG, a GIF or a file of boxes
+ * whose first bytes say no size, so that nothing read here bounds what a browser would decode of it (`failed`).
  */
 function notHanded(src: string, asker: PictureAsker): 'over-full' | 'failed' | null {
   if (brokenFor(src, asker.most) !== null) return 'over-full'

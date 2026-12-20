@@ -1,3 +1,4 @@
+import { notHandedSays } from '../art/notHandedSays'
 import { linkOf, pictureOf } from './explanationRead'
 import { linesOf, neighbours, wordsOf, wordsOfRuns } from './explanation'
 import type { ExplanationBlock, ExplanationRun } from './types'
@@ -9,7 +10,8 @@ import type { ExplanationBlock, ExplanationRun } from './types'
  * the format's own `text`, handed in by whoever owns the format, so that a format has one rule for its marks.
  *
  * A link is kept as a link only where `linkOf` reads an address (http, https, mailto); else its words alone.
- * A picture is itself in HTML (an embedded one that `pictureOf` reads) and "(picture: what it shows)" as words.
+ * A picture is itself in HTML (an embedded one that `pictureOf` reads and that an element may be handed:
+ * `notHandedSays`) and "(picture: what it shows)" as words.
  */
 
 /** How a format writes a person's words so that none of them is read as markup. */
@@ -94,10 +96,16 @@ function htmlLine(runs: readonly ExplanationRun[], text: TextWriter): string {
     .join('')
 }
 
-/** A picture as an element: the embedded picture with what it shows; one that is not there, as its words. */
+/**
+ * A picture as an element: the embedded picture with what it shows; one that is not there, as its words. The
+ * first bytes of an embedded one are asked before it is written, as the page asks them before it shows it: one
+ * that no element is handed is left out, and its words are followed by what the page says in its place.
+ */
 function htmlPicture(block: Extract<ExplanationBlock, { block: 'picture' }>, text: TextWriter): string {
   const src = pictureOf(block.src)
-  return src === null ? `<p>${text(pictureWords(block))}</p>` : `<p><img src="${src}" alt="${text(block.alt)}"></p>`
+  if (src === null) return `<p>${text(pictureWords(block))}</p>`
+  const leftOut = notHandedSays(src)
+  return leftOut === null ? `<p><img src="${src}" alt="${text(block.alt)}"></p>` : `<p>${text(`${pictureWords(block)} ${leftOut}`)}</p>`
 }
 
 /** The blocks as HTML: one element a block. */

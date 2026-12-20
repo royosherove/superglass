@@ -9,7 +9,7 @@ type Bytes = Uint8Array<ArrayBuffer>
 const ascii = (text: string): number[] => Array.from(text, (letter) => letter.charCodeAt(0))
 const most16 = (value: number): number[] => [(value >> 8) & 0xff, value & 0xff]
 const most32 = (value: number): number[] => [...most16(value >>> 16), ...most16(value & 0xffff)]
-const least16 = (value: number): number[] => [value & 0xff, (value >> 8) & 0xff]
+export const least16 = (value: number): number[] => [value & 0xff, (value >> 8) & 0xff]
 const least24 = (value: number): number[] => [...least16(value & 0xffff), (value >> 16) & 0xff]
 const least32 = (value: number): number[] => [...least16(value & 0xffff), ...least16(value >>> 16)]
 

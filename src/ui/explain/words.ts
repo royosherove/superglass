@@ -187,12 +187,8 @@ export const PICTURE_TROUBLE = pictureTroubles('an explanation')
 /** A picture that can be pressed: what the press does, and what the picture shows. */
 export const SHOW_LARGER = 'Show larger'
 export const showLarger = (alt: string): string => (alt === '' ? SHOW_LARGER : `${SHOW_LARGER}: ${alt}`)
-/** In the place of a picture that the drawing came without. */
-export const PICTURE_MISSING = 'This picture is missing.'
-/** In the place of a picture that is held and not drawn because its first bytes say no size: what a person can do, and why. */
-export const PICTURE_UNSIZED = 'Save this picture again in a picture program: its size cannot be read.'
-/** What stands in the place of a picture that is held and has more pixels than are drawn there. */
-export const PICTURE_TOO_LARGE = 'This picture is too large to draw.'
+/** In the place of a picture that is missing, that says no size and that has more pixels than are drawn: a written document says them too. */
+export { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED } from '../../art/notHandedSays'
 /** On a note whose pictures are not drawn while a stage draws as many as it holds at once: said once a note. */
 export const PICTURES_WAIT = 'Zoom in to see the pictures of this note.'
 /** On an image shape whose picture is not drawn while a stage draws as many pixels of pictures as it holds at once. */
