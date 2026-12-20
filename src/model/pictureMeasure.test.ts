@@ -28,6 +28,20 @@ describe('the measure a picture says of itself', () => {
     expect(measureOf(png(1600, 1200))).toEqual({ width: 1600, height: 1200 })
   })
 
+  it('is read off the frame that a browser reads where a fill byte stands before a marker, not off one that a comment holds', () => {
+    // A reader that took the fill byte for a marker would read a length out of the marker behind it and land in the comment.
+    const lands = 2 + 2 + ((0xe0 << 8) | JFIF[2])
+    const words = new Array<number>(60_000).fill(0x20)
+    words.splice(lands - (2 + 1 + JFIF.length + 4), 9, 0xff, 0xc0, 0, 17, 8, ...two(50), ...two(90))
+    expect(measureOf(jpeg([0xff], JFIF, segment(0xfe, words), frame(0xc0, 4000, 3000)))).toEqual({ width: 4000, height: 3000 })
+    expect(measureOf(jpeg([0xff, 0xff, 0xff], JFIF, [0xff, 0xd0], [0xff, 0x01], frame(0xc0, 640, 360)))).toEqual({ width: 640, height: 360 })
+  })
+
+  it('says none where a marker stands that no picture’s head has, or a length that is none', () => {
+    expect(measureOf(jpeg(JFIF, segment(0x02, [1, 2]), frame(0xc0, 640, 360)))).toBeNull()
+    expect(measureOf(jpeg(JFIF, [0xff, 0xfe, 0, 1], frame(0xc0, 640, 360)))).toBeNull()
+  })
+
   it('is read off a JPEG’s frame header, after whatever segments stand before it', () => {
     expect(measureOf(jpeg(JFIF, frame(0xc0, 640, 360)))).toEqual({ width: 640, height: 360 })
     // A camera's notes of thousands of bytes, two tables, then a progressive frame.

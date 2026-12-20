@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A picture that the canvas cannot draw because its size cannot be read from the file says what to do:
+  save it again in a picture program. Opening a diagram that holds one tells you so.
+- A drawing with very many large pictures stays quick. The stage draws the pictures nearest to you and
+  the picture of the shape you selected. A picture shape farther away says "Zoom in to see this
+  picture." and draws its picture when you zoom in on it or select it. A PNG, JPEG, WebP or video
+  that you export shows those shapes blank and tells you how many pictures it left out. Export as SVG
+  or PDF to get every picture.
 - The tutorial "Simulate: a verdict and a what-if" shows a small clip of each task being done, beside the
   words of the task, as "First steps" does. To hide the clips, open Tutorials and switch off "Show a clip
   of each task".

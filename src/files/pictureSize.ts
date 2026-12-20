@@ -1,6 +1,7 @@
 /**
  * A picture's size in pixels, read from its own first bytes: where the command line and the server run there is
- * no decoder, and a PNG, a JPEG, a GIF, a WebP and a BMP each say their size in their head.
+ * no decoder, and a PNG, a JPEG, a GIF, a WebP and a BMP each say their size in their head, a file of boxes (an
+ * AVIF) in a box of its properties.
  *
  * ONE reader for everybody who asks before a picture is drawn: the server and the page for the bound of a
  * message's picture, the command line for a shape's footprint, and the exporters, which hand in a reader of
@@ -29,7 +30,7 @@ function pngSize(head: Uint8Array): PictureSize | null {
   return head.length >= 24 && says(head, 12, 'IHDR') ? sized(be32(head, 16), be32(head, 20)) : null
 }
 
-/** How many segments of a JPEG, and how many blocks of a GIF, are stepped over in search of a size. */
+/** How many segments of a JPEG, blocks of a GIF and boxes of one row of a file of boxes are stepped over in search of a size. */
 const MOST_STEPS = 4000
 
 /**
@@ -105,6 +106,61 @@ function webpSize(head: Uint8Array): PictureSize | null {
   return null
 }
 
+/** One box of a file of boxes: its first bytes, with its kind behind its length, and where what it holds begins and ends. */
+interface Box {
+  head: Uint8Array
+  from: number
+  to: number
+}
+
+/**
+ * The boxes that stand in a row from `from` to `to`. Each says its length before the four letters of its kind: a
+ * length of 1 is written in eight bytes behind the kind, a length of 0 reaches to the end of the row. The row
+ * ends at a box that says a length shorter than its own head, and after as many boxes as are stepped over.
+ */
+function boxesIn(read: ByteReader, from: number, to: number): Box[] {
+  const boxes: Box[] = []
+  let offset = from
+  for (let step = 0; step < MOST_STEPS && offset < to; step++) {
+    const head = read(offset, 16)
+    if (head.length < 8) break
+    const short = be32(head, 0)
+    const body = short === 1 ? 16 : 8
+    const length = short === 1 ? (head.length < 16 ? 0 : be32(head, 8) * 2 ** 32 + be32(head, 12)) : short === 0 ? to - offset : short
+    if (length < body) break
+    boxes.push({ head, from: offset + body, to: Math.min(to, offset + length) })
+    offset += length
+  }
+  return boxes
+}
+
+/** The first box of that kind in a row of boxes; null where the row holds none. */
+function boxOf(read: ByteReader, from: number, to: number, kind: string): Box | null {
+  return boxesIn(read, from, to).find((box) => says(box.head, 4, kind)) ?? null
+}
+
+/**
+ * A file of boxes (an AVIF, a HEIC) says the size of its coded picture in a box among its properties: the
+ * largest where several say one, as a picture that is laid of tiles says the tiles' too. A browser may show a
+ * part of the picture alone and answer that part's size: it decodes the coded picture whole.
+ */
+function boxesSize(read: ByteReader): PictureSize | null {
+  const meta = boxOf(read, 0, Infinity, 'meta')
+  // What a meta box holds stands behind the four bytes of its version.
+  const properties = meta && boxOf(read, meta.from + 4, meta.to, 'iprp')
+  const held = properties && boxOf(read, properties.from, properties.to, 'ipco')
+  if (!held) return null
+  let largest: PictureSize | null = null
+  for (const box of boxesIn(read, held.from, held.to)) {
+    if (!says(box.head, 4, 'ispe')) continue
+    // Behind the four bytes of its version: the width, then the height.
+    const said = read(box.from, 12)
+    const size = said.length < 12 ? null : sized(be32(said, 4), be32(said, 8))
+    if (size && (!largest || size.width * size.height > largest.width * largest.height)) largest = size
+  }
+  return largest
+}
+
 /** The length of a BMP's oldest header, in which the width and the height are 16 bits each. */
 const BMP_OLD_HEADER = 12
 
@@ -119,8 +175,8 @@ function bmpSize(head: Uint8Array): PictureSize | null {
 
 /**
  * The size the picture behind a reader says of itself: a PNG's, a JPEG's (as stored: a turn that a camera's note
- * asks for is not applied), a GIF's, a WebP's and a BMP's. Null for anything else, for a head that is cut short
- * and for one that names no size.
+ * asks for is not applied), a GIF's, a WebP's and a BMP's, and the coded picture's of a file of boxes. Null for
+ * anything else, for a head that is cut short and for one that names no size.
  */
 export function sizeRead(read: ByteReader): PictureSize | null {
   const head = read(0, 32)
@@ -129,6 +185,7 @@ export function sizeRead(read: ByteReader): PictureSize | null {
   if (says(head, 0, 'GIF8')) return gifSize(read)
   if (says(head, 0, 'RIFF') && says(head, 8, 'WEBP')) return webpSize(head)
   if (says(head, 0, 'BM')) return bmpSize(head)
+  if (says(head, 4, 'ftyp')) return boxesSize(read)
   return null
 }
 

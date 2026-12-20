@@ -46,18 +46,37 @@ const JPEG_SEGMENTS = 256
 const isFrame = (marker: number): boolean => marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
 const SCAN_BEGINS = 0xda
 
+/** The markers of a JPEG that stand alone, with no length behind them: one of a test, the restarts and a second beginning. */
+const standsAlone = (marker: number): boolean => marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)
+const PICTURE_ENDS = 0xd9
+/** The first marker that the head of a picture has: a decoder reads no picture past a lower one that does not stand alone. */
+const FIRST_OF_A_HEAD = 0xc0
+
 /**
  * A JPEG is a row of segments, each a marker and its own length: the frame header among them says the height,
- * then the width. Nothing where the scan begins before a frame was said, or the row does not read as one.
+ * then the width. Read as a decoder reads it, so that it is told the frame that a browser draws: a fill byte
+ * 0xFF may stand before a marker, and some markers stand alone. Nothing where the scan begins or the picture
+ * ends before a frame was said, or the row does not read as one (the same walk as src/files/pictureSize.ts,
+ * which this folder cannot read).
  */
 function jpeg(byte: Byte): Measure | null {
   let at = 2
   for (let read = 0; read < JPEG_SEGMENTS; read++) {
     if (byte(at) !== 0xff) return null
     const marker = byte(at + 1)
-    if (isFrame(marker)) return { height: mostFirst(byte, at + 5, 2), width: mostFirst(byte, at + 7, 2) }
-    if (marker === SCAN_BEGINS) return null
-    at += 2 + mostFirst(byte, at + 2, 2)
+    if (marker === 0xff) {
+      at += 1
+    } else if (standsAlone(marker)) {
+      at += 2
+    } else if (isFrame(marker)) {
+      return { height: mostFirst(byte, at + 5, 2), width: mostFirst(byte, at + 7, 2) }
+    } else if (marker === SCAN_BEGINS || marker === PICTURE_ENDS || !(marker >= FIRST_OF_A_HEAD)) {
+      return null
+    } else {
+      const length = mostFirst(byte, at + 2, 2)
+      if (!(length >= 2)) return null
+      at += 2 + length
+    }
   }
   return null
 }

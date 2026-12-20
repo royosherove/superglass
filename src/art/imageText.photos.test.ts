@@ -3,6 +3,7 @@ import { applyOps } from '../api/ops'
 import { createDocument } from '../model/defaults'
 import { isEmbeddedImage } from '../model/validate'
 import { boundsBrokenIn, brokenAddress, brokenBySize, brokenBytes, drawnAddress, isSvgAddress, notDrawnSays, notRead, PIXELS_A_PAINT, refusedBound, imageRefused } from './imageText'
+import { MOST_PIXELS_OF_A_SHAPE } from './drawnSize'
 import { PHOTO_DRAWN_AGAIN } from './paintCount'
 import { drawingWith } from './testing/drawingWith'
 import { HEAD_LETTERS } from './photoSize'
@@ -466,6 +467,18 @@ describe('a photo of more pixels than a page draws', () => {
 
   it('is named among the pictures of a drawing that are not drawn', () => {
     expect(boundsBrokenIn(drawingWith(LARGE_PHOTO, HUGE_PHOTO, svgAddress(TOO_MANY)))).toEqual(['too-many-pixels', 'too-many'])
+  })
+
+  it('is named by the bound of whoever draws it: a shape of the stage draws fewer pixels than a page', () => {
+    const drawing = drawingWith(LARGE_PHOTO, HUGE_PHOTO, photoAddress(pngHead(4_096, 4_096)), photoAddress(pngHead(4_097, 4_096)))
+    expect(boundsBrokenIn(drawing)).toEqual(['too-many-pixels'])
+    expect(boundsBrokenIn(drawing, MOST_PIXELS_OF_A_SHAPE)).toEqual(['too-many-pixels', 'too-many-pixels', 'too-many-pixels'])
+  })
+
+  it('is said with the figure of the bound that it breaks', () => {
+    expect(notDrawnSays(['too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('1 picture in it is not drawn: it has more than 16.7 million pixels. Replace it with a smaller copy.')
+    expect(notDrawnSays(['too-many-pixels', 'too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toBe('2 pictures in it are not drawn: each has more than 16.7 million pixels. Replace each with a smaller copy.')
+    expect(notDrawnSays(['too-many', 'too-many-pixels'], 'in it', MOST_PIXELS_OF_A_SHAPE)).toContain('2 pictures in it are not drawn. The first: ')
   })
 
   it('is said with what to do about it: where a drawing holds it, and where it was to be added', () => {

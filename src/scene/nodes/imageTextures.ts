@@ -3,7 +3,7 @@ import { SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { asTheStageShows, isOwnReason, isSvgAddress, notDrawnHere, rasterOf } from '../../art/drawn'
 import type { OwnReason } from '../../art/drawn'
 import { drawnSize, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
-import { brokenAddress, brokenBySize } from '../../art/imageText'
+import { brokenByRead, brokenFor, photoSaysNoSize } from '../../art/imageText'
 import { NAME } from '../../name.mjs'
 import { invalidate } from '../bridge'
 import { notify } from '../overlay/notify'
@@ -23,7 +23,7 @@ export interface LoadedImage {
 /**
  * What an image shape has to show: its picture (`ready`), nothing yet (`loading`), or nothing at all, because
  * the shape holds no picture (`missing`: the browser could not keep it, or the file never had one), holds one
- * that cannot be read (`failed`), holds an SVG picture that asks a browser for more than it is handed or a
+ * that cannot be read, or a JPEG whose first bytes say no size, which no browser is handed (`failed`), holds an SVG picture that asks a browser for more than it is handed or a
  * photo of more pixels than its asker draws (`over-full`, src/art/imageText.ts: no texture is made of it), or holds
  * an SVG picture that the one place did not draw for a reason of its own (`too-slow`, `no-room`).
  */
@@ -112,8 +112,8 @@ function loadedTexture(src: string, asker: PictureAsker, settle: (outcome: Outco
     (texture: Texture) => {
       const picture = texture.image as HTMLImageElement
       // The browser has read the photo's size and decoded none of it yet: one of too many pixels is let go here, before
-      // anything draws it. Its first bytes may have said fewer: what the browser read is what would be drawn.
-      if (brokenBySize(src, picture, asker.most)) {
+      // anything draws it. The bound is asked of what its first bytes say as well: a browser answers by a photo's density.
+      if (brokenByRead(src, picture, asker.most)) {
         texture.image = null
         settle('over-full')
         return
@@ -194,17 +194,30 @@ function acquire(src: string, asker: PictureAsker, onLoad: (outcome: Outcome) =>
   }
 }
 
+/**
+ * Why `asker` hands no browser the picture of this address, or null where it may: the picture breaks a bound or
+ * its first bytes say more pixels than the asker draws (`over-full`), or it is a JPEG or a file of boxes whose
+ * first bytes say no size, so that nothing read here bounds what a browser would decode of it (`failed`).
+ */
+function notHanded(src: string, asker: PictureAsker): 'over-full' | 'failed' | null {
+  if (brokenFor(src, asker.most) !== null) return 'over-full'
+  return photoSaysNoSize(src) ? 'failed' : null
+}
+
+/** True where `asker` may hand a browser the picture of this address. */
+export const mayBeHanded = (src: string, asker: PictureAsker): boolean => notHanded(src, asker) === null
+
 /** The picture that `asker` holds at this address and how it stands: ready, still loading, missing or unreadable. */
 export function usePicture(src: string | undefined, asker: PictureAsker): PictureState {
   const [settled, setSettled] = useState<{ src: string; outcome: Outcome } | null>(null)
   // Asked once an address, however often the shape is drawn again: an address is megabytes long.
-  const overFull = useMemo(() => src !== undefined && brokenAddress(src) !== null, [src])
+  const refused = useMemo(() => (src === undefined ? null : notHanded(src, asker)), [src, asker])
   useEffect(() => {
-    if (!src || overFull) return
+    if (!src || refused !== null) return
     return acquire(src, asker, (outcome) => setSettled({ src, outcome }))
-  }, [src, overFull, asker])
+  }, [src, refused, asker])
   if (!src) return { status: 'missing', image: null }
-  if (overFull) return { status: 'over-full', image: null }
+  if (refused !== null) return { status: refused, image: null }
   if (!settled || settled.src !== src) return { status: 'loading', image: null }
   return typeof settled.outcome === 'string' ? { status: settled.outcome, image: null } : { status: 'ready', image: settled.outcome }
 }

@@ -13,7 +13,7 @@ import { HEADING_SCALES } from '../../model/noteDoc'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURES_WAIT } from '../../ui/explain/words'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED, PICTURES_WAIT } from '../../ui/explain/words'
 import { stageFrame } from '../factory/frame'
 import { labelFont } from '../fonts'
 import { faceLabelBox } from '../nodes/labelLayout'
@@ -22,6 +22,7 @@ import { closeStage, frame, look, mount, node, openStage, shape, state } from '.
 import { LINE_HEIGHT } from '../nodes/textFit'
 import { DOTS, pictureRoom } from './noteDocCut'
 import { PLATE_OPACITY } from './NoteDocPicture'
+import { picturesLeftBare } from './picturesLeftBare'
 import { rowInPieces } from './noteDocPieces'
 import { PICTURES_ON_STAGE } from './notePictureShares'
 import { BLOCK_GAP, noteDocRows, PAGE_FLOOR, PICTURES_FLOOR } from './noteDocRows'
@@ -672,6 +673,23 @@ describe('the pictures of a sticky note on the stage', () => {
       expect(farthest.map((id) => pictures(id).map((one) => one.drawn))).toEqual([[false], [false]])
     })
 
+    it('count the pictures that wait as bare on their stage, each with its note', () => {
+      expect(picturesLeftBare(state().scene)).toBe(2)
+      expect(picturesLeftBare(state().scene, [farthest[0]])).toBe(1)
+      expect(picturesLeftBare(state().scene, [ids[0]])).toBe(0)
+      mount(ids.slice(0, PICTURES_ON_STAGE))
+      expect(picturesLeftBare(state().scene)).toBe(0)
+    })
+
+    it('keep the plate bare and count on while a picture of the stage is taken: the sentence is for a person at the stage', () => {
+      act(() => useUI.setState({ exporting: true }))
+      expect(waiting()).toEqual([])
+      expect(farthest.map((id) => pictures(id).map((one) => one.drawn))).toEqual([[false], [false]])
+      expect(picturesLeftBare(state().scene)).toBe(2)
+      act(() => useUI.setState({ exporting: false }))
+      expect(waiting()).toEqual(farthest)
+    })
+
     it('load the picture of the note in hand before those of nearer notes', async () => {
       act(() => useUI.getState().select({ nodeIds: [farthest[1]], edgeIds: [] }))
       near()
@@ -756,6 +774,17 @@ describe('the pictures of a sticky note on the stage', () => {
     expect(texts('doc').map((one) => one.text).join(' ').replace(/\s+/g, ' ')).toContain(why)
   })
 
+  it('hand the loader no JPEG whose first bytes say no size: its plate says what a person can do, not that the picture is missing', () => {
+    pictured('doc', '![a chart](picture 1)', [photoAddress(Uint8Array.from([0xff, 0xd8, 0xff, 0xfe, 0, 2, 0x41, 0x42]), 'image/jpeg')])
+    mount(['doc'])
+    near()
+    expect(load).not.toHaveBeenCalled()
+    expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
+    const said = texts('doc').map((one) => one.text)
+    expect(said).toContain(PICTURE_UNSIZED)
+    expect(said).not.toContain(PICTURE_MISSING)
+  })
+
   it('say that one is too large to draw where the browser read more pixels than a note draws, whatever its first bytes said: the plate stays', () => {
     pictured('doc', '![wide](picture 1)', [WIDE])
     mount(['doc'])
@@ -795,16 +824,16 @@ describe('the pictures of a sticky note on the stage', () => {
   })
 
   it.each([
-    ['in which nothing can be seen', 400, 300, 0],
-    ['that is a hairline', 1, 3000, 255],
-  ])('say that one %s is missing, once it has loaded: its room does not stand empty', (_, width, height, seen) => {
+    ['in which nothing can be seen is missing', 400, 300, 0, PICTURE_MISSING],
+    ['of which a browser read a hairline, another picture than its first bytes say, is too large', 1, 3000, 255, PICTURE_TOO_LARGE],
+  ])('say that one %s, once it has loaded: its room does not stand empty', (_, width, height, seen, says) => {
     strength = seen
     pictured('doc', '![wide](picture 1)', [WIDE])
     mount(['doc'])
     near()
     asked[0].read(width, height)
     frame()
-    expect(texts('doc').map((one) => one.text)).toContain(PICTURE_MISSING)
+    expect(texts('doc').map((one) => one.text)).toContain(says)
     expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
   })
 

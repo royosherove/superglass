@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Frustum, Matrix4, Sphere, Vector3 } from 'three'
-import type { Camera, Group, Object3D, PerspectiveCamera } from 'three'
+import type { Camera, Group, Object3D } from 'three'
 import { noteDocBlocks } from '../../model/noteDocBlocks'
 import type { RefObject } from 'react'
 import type { Color, ID, NodeStyle, ShapeFont } from '../../model/types'
@@ -13,13 +13,16 @@ import { isTurned, labelHeading, textFacing } from '../nodes/labelView'
 import { LabelText } from '../nodes/NodeLabel'
 import type { LaidOutText } from '../nodes/NodeLabel'
 import { fontVariant, lineHeightOf } from '../nodes/textFit'
+import { farOf } from './farOfReader'
 import { cutPage, pictureRoom } from './noteDocCut'
 import { NoteDocPicture } from './NoteDocPicture'
 import { inPieces, pieceShares, rowInPieces } from './noteDocPieces'
 import type { NotePiece } from './noteDocPieces'
 import { noteDocRows, pageIsThin, PICTURES_FLOOR, SIGHT_MARGIN } from './noteDocRows'
 import type { NoteDocRow } from './noteDocRows'
-import { pictureShares } from './notePictureShares'
+import { countOfStages } from './noteDocShares'
+import { PICTURES_ON_STAGE, pictureShares } from './notePictureShares'
+import { useLeavesBare } from './picturesLeftBare'
 
 /**
  * The rows of a sticky note whose words are a small document, with the note's `pictures` in hand: a line that
@@ -183,29 +186,16 @@ function numberOf(row: NoteDocRow): number {
 }
 
 const seenPoint = new Vector3()
-const eye = new Vector3()
 const NONE_SAID: readonly (number | undefined)[] = []
 const NO_PIECES: readonly number[] = []
 const view = new Frustum()
 const seenBy = new Matrix4()
 const ball = new Sphere()
 
-/** One count for each stage: every page asks that of the stage it is drawn on. */
-function countOfStages<Count extends object>(make: () => Count): (stage: object) => Count {
-  const counts = new WeakMap<object, Count>()
-  return (stage) => {
-    const known = counts.get(stage)
-    if (known) return known
-    const made = make()
-    counts.set(stage, made)
-    return made
-  }
-}
-
 /** The count of the texts that pieces make. */
 const piecesOn = countOfStages(() => pieceShares<object>())
 /** The count of the pictures that hold a texture. */
-const picturesOn = countOfStages(() => pictureShares<object>())
+const picturesOn = countOfStages(() => pictureShares<object>(PICTURES_ON_STAGE))
 
 /**
  * True where any of the page may be inside the picture: the ball about its room reaches into what the camera
@@ -217,14 +207,6 @@ function inSight(page: Object3D, room: LabelBox, camera: Camera, reach = 1): boo
   page.localToWorld(ball.center.set(0, 0, 0))
   ball.radius = page.localToWorld(seenPoint.set(room.maxWidth / 2, room.maxHeight / 2, 0)).distanceTo(ball.center) * reach
   return view.intersectsSphere(ball)
-}
-
-/** How far the page is from the reader: from the eye of a camera that has one, else from the middle of the picture. */
-function farOf(page: Object3D, camera: Camera): number {
-  const middle = page.localToWorld(seenPoint.set(0, 0, 0))
-  if ((camera as PerspectiveCamera).isPerspectiveCamera) return middle.distanceTo(camera.getWorldPosition(eye))
-  middle.project(camera)
-  return Math.hypot(middle.x, middle.y)
 }
 
 /**
@@ -324,6 +306,8 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
   // Which of the page's pictures each row is, from the top: -1 for a row of words.
   const pictureAt = useMemo(() => laid.map((one, place) => (one.row.picture === undefined ? -1 : laid.slice(0, place).filter((above) => above.row.picture !== undefined).length)), [laid])
   const pictures = useMemo(() => pictureAt.filter((at) => at >= 0).length, [pictureAt])
+  // The pictures that the count left out of a near page are bare plates: a picture taken of the stage is told how many.
+  useLeavesBare(nodeId, loads === null ? 0 : pictures - loads)
   // A page that is gone, or whose rows have other pieces or none, asks for nothing until it is drawn again.
   useEffect(() => () => shares.release(turner), [shares, counts])
   // A page that lays other pictures keeps its share until the count has answered what it asks then: no picture is
@@ -351,7 +335,7 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
       // The count answers a page in the frame after it first asked: until then the page loads nothing.
       const answered = stays && askedForPictures.current
       askedForPictures.current = stays
-      if (pictureCount.claim(turner, stays ? { ...where, count: pictures } : null)) invalidate()
+      if (pictureCount.claim(turner, stays ? { ...where, count: pictures, weight: 1 } : null)) invalidate()
       const loadsNow = answered ? pictureCount.shareOf(turner) : stays ? loads : null
       if (loadsNow !== loads) setLoads(loadsNow)
     }

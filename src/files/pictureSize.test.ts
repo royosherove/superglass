@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { avifHead, avifOf } from '../art/testing/madePhotos'
 import { pictureFootprint, pictureSize } from './pictureSize'
 
 /** The first 24 bytes of a PNG of this size: its signature and the head of IHDR. */
@@ -98,6 +99,21 @@ describe('pictureSize: a picture’s size from its own header', () => {
   it('reads a BMP with the old header of 12 bytes: its width and its height are 16 bits each there', () => {
     // After the file's head of 14 bytes: the header's own length, then 640 and 480, one plane, 24 bits.
     expect(pictureSize(Uint8Array.from([...ascii('BM'), ...new Array<number>(12).fill(0), 12, 0, 0, 0, 0x80, 0x02, 0xe0, 0x01, 1, 0, 24, 0]))).toEqual({ width: 640, height: 480 })
+  })
+
+  it('reads the coded size of a file of boxes, as an AVIF is, from the box of its properties that says it: the largest where several say one', () => {
+    expect(pictureSize(avifOf(640, 480))).toEqual({ width: 640, height: 480 })
+    expect(pictureSize(avifOf(16_384, 16_384, { width: 64, height: 64 }))).toEqual({ width: 16_384, height: 16_384 })
+    expect(pictureSize(avifOf(4096, 2048, undefined, [[512, 512], [8192, 16]]))).toEqual({ width: 4096, height: 2048 })
+  })
+
+  it('answers nothing for a file of boxes that says no size: one that ends before its properties, one whose box says a length that no box has', () => {
+    expect(pictureSize(avifHead())).toBeNull()
+    expect(pictureSize(avifOf(640, 480).subarray(0, 60))).toBeNull()
+    const broken = avifOf(640, 480)
+    // The box behind the first says a length of four: shorter than its own head.
+    broken.set([0, 0, 0, 4], 28)
+    expect(pictureSize(broken)).toBeNull()
   })
 
   it('answers nothing for a header that is cut short, a size of nothing, and a file that is no such picture', () => {

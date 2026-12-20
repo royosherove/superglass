@@ -1,8 +1,10 @@
 import { memo, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { MeshBasicMaterial } from 'three'
+import { photoSaysNoSize } from '../../art/imageText'
 import type { Color, NodeStyle } from '../../model/types'
-import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURES_WAIT } from '../../ui/explain/words'
+import { useUI } from '../../store/uiStore'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED, PICTURES_WAIT } from '../../ui/explain/words'
 import { noRaycast } from '../nodes/constants'
 import { A_STICKY_NOTE, usePicture } from '../nodes/imageTextures'
 import type { LoadedImage } from '../nodes/imageTextures'
@@ -121,8 +123,10 @@ function LoadedPicture({ picture, ...room }: PictureRoom & { picture: NotePictur
   const { width, height, style } = room
   // Looked at once a texture, in the room that the page gave it.
   const nothing = useMemo(() => image !== null && showsNothing(image, { width, height, style }), [image, width, height, style])
+  // A photo that says no size is held and not handed to the browser: it is not missing, and a person can cure it.
+  const unsized = useMemo(() => photoSaysNoSize(picture.src), [picture.src])
   if (state.status === 'loading' || (state.status === 'ready' && !nothing)) return <PictureFace {...room} image={image} />
-  return <Plate {...room} says={state.status === 'over-full' ? PICTURE_TOO_LARGE : PICTURE_MISSING} />
+  return <Plate {...room} says={state.status === 'over-full' ? PICTURE_TOO_LARGE : unsized ? PICTURE_UNSIZED : PICTURE_MISSING} />
 }
 
 /**
@@ -132,10 +136,13 @@ function LoadedPicture({ picture, ...room }: PictureRoom & { picture: NotePictur
  *
  * While the picture is not there (the page is far or has no share, or it still loads) its room is a faint plate,
  * so the page keeps its lines. A picture that the browser cannot read, or reads as one that shows nothing, leaves
- * the plate and says that it is missing, and one
+ * the plate and says that it is missing, one that is held and not handed to the browser because its first bytes
+ * say no size what a person can do about it, and one
  * that it reads as more pixels than a note draws, whatever its first bytes said, that it is too large to draw:
- * where the room holds the sentence.
+ * where the room holds the sentence. What a waiting picture says is for a person at the stage, who can zoom in:
+ * a picture or a video that is taken of the stage holds the bare plate alone.
  */
 export const NoteDocPicture = memo(function NoteDocPicture({ loads, waits, picture, ...room }: NoteDocPictureProps) {
-  return loads ? <LoadedPicture picture={picture} {...room} /> : <Plate {...room} says={waits ? PICTURES_WAIT : null} />
+  const taken = useUI((state) => state.exporting)
+  return loads ? <LoadedPicture picture={picture} {...room} /> : <Plate {...room} says={waits && !taken ? PICTURES_WAIT : null} />
 })

@@ -12,6 +12,7 @@ import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
 import { layNamesAsForEverything } from '../scene/names'
+import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
@@ -93,6 +94,43 @@ export interface CaptureSession extends PixelSize {
   render: (delta?: number) => void
   /** Gives the renderer, camera, background, frame loop and editor visuals back. Safe to call more than once. */
   end: () => void
+}
+
+/** What is told of each frame that is drawn while something is made, as its maker hears it: the most of all of them. */
+export function mostOfFrames() {
+  const hearers = new Set<(count: number) => void>()
+  return {
+    /** Said once a drawn frame. */
+    tell(count: number): void {
+      for (const hear of hearers) hear(count)
+    },
+    /** Runs `makes` and answers what it made, with the most that a frame told meanwhile: 0 where none was drawn. */
+    async hearing<Made>(makes: () => Promise<Made>): Promise<{ made: Made; most: number }> {
+      let most = 0
+      const hear = (count: number): void => {
+        most = Math.max(most, count)
+      }
+      hearers.add(hear)
+      try {
+        return { made: await makes(), most }
+      } finally {
+        hearers.delete(hear)
+      }
+    },
+  }
+}
+
+/** The pictures that each frame of a session leaves bare, where the stage holds more than it draws at once. */
+const bareFrames = mostOfFrames()
+
+/**
+ * What makes a file of pictures of the stage, with the most pictures that a frame of it left bare (`bare`): an
+ * image shape or a picture of a sticky note that waits for its share of what the stage draws at once is a bare
+ * slab or plate in the frame. A picture of chosen shapes counts those of its shapes alone.
+ */
+export async function hearingPicturesLeftBare<Made>(makes: () => Promise<Made>): Promise<{ made: Made; bare: number }> {
+  const { made, most } = await bareFrames.hearing(makes)
+  return { made, bare: most }
 }
 
 /** Longest side the exporter will render, whatever the graphics card says it could do. */
@@ -1127,6 +1165,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       const draw = () => now.advance(time)
       if (only) drawnAlone(only, scene, draw)
       else draw()
+      bareFrames.tell(picturesLeftBare(scene, only))
       // A picture with a background has no see-through pixel in it. The stage's does: connectors are smoothed by
       // coverage, which leaves the right colour and a wrong alpha along their edges, and a PNG laid on a white
       // page would show them pale and broken. The colours are final as drawn; only the alpha is set straight.

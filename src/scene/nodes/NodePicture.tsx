@@ -1,18 +1,23 @@
 import { Text } from '@react-three/drei'
-import { memo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
-import type { MeshBasicMaterial, MeshStandardMaterial } from 'three'
+import type { Group, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { NOT_DRAWN_BECAUSE } from '../../art/drawn'
 import { topFaceInset } from '../../geometry/shapes3d'
 import { glyphTexture } from '../../glyphs/texture'
 import { inkFor } from '../../model/colors'
-import type { Color, Size3 } from '../../model/types'
+import type { Color, ID, Size3 } from '../../model/types'
+import { useUI } from '../../store/uiStore'
+import { PICTURE_WAITS } from '../../ui/explain/words'
 import { invalidate } from '../bridge'
 import { labelFont } from '../fonts'
+import { useLeavesBare } from '../noteDoc/picturesLeftBare'
 import { noRaycast } from './constants'
-import { AN_IMAGE_SHAPE, usePicture } from './imageTextures'
+import { AN_IMAGE_SHAPE, mayBeHanded, usePicture } from './imageTextures'
+import type { LoadedImage } from './imageTextures'
 import { displayText, needsSystemFont } from './labelText'
 import { paintOpacity, usePresencePaint } from './presence'
+import { useDrawingTurn, useShapePictureShare } from './shapePictureShare'
 import { SystemText } from './systemText'
 import { WordsWhenRead } from './WordsWhenRead'
 
@@ -45,6 +50,8 @@ export interface NodePictureProps {
   fill: Color
   /** 1, or less when the shape is dimmed or translucent. */
   opacity: number
+  /** The shape, where it is one of the drawing: the shape in a person's hand is given its picture first. */
+  nodeId?: ID
 }
 
 /** Words that lie on a picture are read against anything it shows: white, on a dark band along its lower edge. */
@@ -194,18 +201,52 @@ function MissingPicture({ size, fill, opacity, status, says }: { size: Size3; fi
 }
 
 /**
- * The picture of an image shape, lying on its slab. The whole picture is always shown at its own
- * proportions: if the footprint has been dragged to another shape the picture is fitted inside it, never
- * stretched or cropped, and the slab's fill shows around it (and through a picture's transparent parts).
- * A shape whose picture is missing, cannot be read or is not handed to the browser says so on its slab.
+ * What a shape says while its picture waits for its share of the pixels that the stage holds: one sentence on
+ * the bare slab, where the slab has room for it. The sentence is for a person at the stage, who can zoom in: a
+ * picture or a video that is taken of the stage holds the bare slab alone, and is told that it does.
  */
-export const NodePicture = memo(function NodePicture({ src, says, size, fill, opacity }: NodePictureProps) {
+function WaitingPicture({ nodeId, size, fill, opacity }: Pick<NodePictureProps, 'nodeId' | 'size' | 'fill' | 'opacity'>) {
+  const taken = useUI((state) => state.exporting)
+  useLeavesBare(nodeId, 1)
+  const fontSize = Math.min(13, size.width / 11)
+  if (taken || fontSize < 5 || size.depth < fontSize * 3.2) return null
+  return (
+    <WordsWhenRead font={wordsFont(PICTURE_WAITS)} asksAtOnce>
+      <MissingWords text={PICTURE_WAITS} fontSize={fontSize} color={inkFor(fill)} opacity={opacity} maxWidth={size.width - 16} position={[0, size.height + LIFT, -fontSize * 0.6]} />
+    </WordsWhenRead>
+  )
+}
+
+/** The pixels of a picture as the card is handed it. */
+function pixelsOf({ texture }: LoadedImage): number {
+  const { width, height } = texture.image as { width: number; height: number }
+  return width * height
+}
+
+interface HeldPictureProps extends Omit<NodePictureProps, 'nodeId'> {
+  /** The pixels that the shape may hold of what its stage holds; none said where the shape asks for no share. */
+  within?: number
+  /** Hears the pixels that the card is handed, once the picture has loaded. */
+  onWeighed?: (pixels: number) => void
+}
+
+/**
+ * The picture as the table of textures holds it for the shape. One that has loaded heavier than the shape's
+ * share is not drawn, so the card is never handed it: the shape says its weight and waits for its answer. One
+ * that is within it is drawn at its turn: a stage draws few new pictures in one frame (`useDrawingTurn`).
+ */
+function HeldPicture({ src, says, size, fill, opacity, within, onWeighed }: HeldPictureProps) {
   const picture = usePicture(src, AN_IMAGE_SHAPE)
   const material = useRef<MeshStandardMaterial>(null)
   // JPEGs cannot be transparent; anything else might be, and is blended over the slab.
   const mayHaveGaps = !src?.startsWith('data:image/jpeg')
   usePresencePaint((presence) => paintOpacity(material.current, opacity * presence, mayHaveGaps))
-  if (picture.status === 'loading') return null
+  const pixels = picture.status === 'ready' ? pixelsOf(picture.image) : null
+  useEffect(() => {
+    if (pixels !== null) onWeighed?.(pixels)
+  }, [pixels, onWeighed])
+  const turn = useDrawingTurn(pixels !== null && (within === undefined || pixels <= within) ? pixels : null)
+  if (picture.status === 'loading' || (pixels !== null && !turn)) return null
   if (picture.status !== 'ready') return <MissingPicture size={size} fill={fill} opacity={opacity} status={picture.status} says={says} />
   const { image } = picture
   const inset = topFaceInset(size) + MARGIN
@@ -220,5 +261,31 @@ export const NodePicture = memo(function NodePicture({ src, says, size, fill, op
       </mesh>
       {says !== undefined && <PictureNote text={says} fontSize={Math.min(13, size.width / 11)} opacity={opacity} width={width} depth={depth} y={size.height + LIFT * 2} />}
     </>
+  )
+}
+
+/**
+ * The picture of an image shape, lying on its slab. The whole picture is always shown at its own
+ * proportions: if the footprint has been dragged to another shape the picture is fitted inside it, never
+ * stretched or cropped, and the slab's fill shows around it (and through a picture's transparent parts).
+ * A shape whose picture is missing, cannot be read or is not handed to the browser says so on its slab. A
+ * picture that may be drawn holds its texture only while the stage gives the shape its share of the pixels that
+ * its pictures hold at once (`useShapePictureShare`): without it the slab says that the picture waits.
+ */
+export const NodePicture = memo(function NodePicture({ nodeId, ...shown }: NodePictureProps) {
+  const place = useRef<Group>(null)
+  const drawable = useMemo(() => (shown.src && mayBeHanded(shown.src, AN_IMAGE_SHAPE) ? shown.src : undefined), [shown.src])
+  const { share, weightKnown, weighed } = useShapePictureShare(drawable, nodeId, place)
+  return (
+    <group ref={place}>
+      {drawable === undefined ? (
+        <HeldPicture {...shown} />
+      ) : share === 0 ? (
+        // A picture whose weight is not known yet waits for its turn to load: zooming in would not bring it sooner.
+        weightKnown && <WaitingPicture {...shown} nodeId={nodeId} />
+      ) : (
+        share !== null && <HeldPicture {...shown} within={share} onWeighed={weighed} />
+      )}
+    </group>
   )
 })

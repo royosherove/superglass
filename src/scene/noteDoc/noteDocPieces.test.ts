@@ -191,4 +191,21 @@ describe('the count of pieces', () => {
     expect(shares.claim('b', null)).toBe(false)
     expect([shares.shareOf('a'), shares.shareOf('b')]).toEqual([0, 0])
   })
+
+  it('gives back the pieces of the pages that go after a frame in which another page moved', () => {
+    const shares = pieceShares<string>()
+    const gone = Array.from({ length: 8 }, (_, page) => `goes ${page}`)
+    const frame = (living: readonly string[], far: number): void => {
+      for (const page of living) shares.claim(page, claim([PIECES_A_NOTE], 1))
+      shares.claim('stays', claim([PIECES_A_NOTE], far))
+    }
+    frame(gone, 2)
+    frame(gone, 2)
+    expect(shares.shareOf('stays')).toBe(0)
+    frame(gone, 3)
+    for (const page of gone) shares.release(page)
+    frame([], 3)
+    frame([], 3)
+    expect(shares.shareOf('stays')).toBe(PIECES_A_NOTE)
+  })
 })

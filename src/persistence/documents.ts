@@ -1,3 +1,4 @@
+import { MOST_PIXELS_OF_A_SHAPE } from '../art/drawnSize'
 import { boundsBrokenIn, notDrawnSays } from '../art/imageText'
 import { BACKGROUNDS, createDocument, DEFAULT_SETTINGS } from '../model/defaults'
 import type { ArchDocument, Color, ID } from '../model/types'
@@ -56,7 +57,7 @@ export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
   const bare = withoutPicture(parsed.doc)
   const pictures = bare === 0 ? '' : bare === 1 ? ' 1 image shape in it has no picture.' : ` ${bare.toLocaleString('en-US')} image shapes in it have no picture.`
   // A picture that is not handed to the browser is a slab with a few words on the stage: said here too, with the reason.
-  const notDrawn = notDrawnSays(boundsBrokenIn(parsed.doc), 'in it')
+  const notDrawn = notDrawnSays(boundsBrokenIn(parsed.doc, MOST_PIXELS_OF_A_SHAPE), 'in it', MOST_PIXELS_OF_A_SHAPE)
   notify(
     `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`,
     parsed.repairs > 0 || bare > 0 || notDrawn !== '' ? 'info' : 'success',

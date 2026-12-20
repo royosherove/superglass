@@ -62,6 +62,24 @@ export function avifHead(firstBox = 28): Bytes {
   return Uint8Array.from([...most32(firstBox), ...ascii('ftypavif'), ...most32(0), ...ascii('avifmif1miaf')])
 }
 
+/** A box of a file of boxes: its length, the four letters of its kind, then what it holds. */
+const box = (kind: string, ...holds: number[][]): number[] => {
+  const body = holds.flat()
+  return [...most32(8 + body.length), ...ascii(kind), ...body]
+}
+
+/**
+ * An AVIF as far as its size: its coded picture is `width` by `height`, said by a box of its properties. `shown`:
+ * the part of it, from its corner, that a browser shows and answers as the picture's size. `more`: other sizes
+ * that its properties say, as those of the tiles of a picture that is laid of several.
+ */
+export function avifOf(width: number, height: number, shown?: { width: number; height: number }, more: [number, number][] = []): Bytes {
+  const size = (across: number, down: number): number[] => box('ispe', most32(0), most32(across), most32(down))
+  const part = shown ? box('clap', most32(shown.width), most32(1), most32(shown.height), most32(1), most32(shown.width - width), most32(2), most32(shown.height - height), most32(2)) : []
+  const properties = box('iprp', box('ipco', ...more.map(([across, down]) => size(across, down)), size(width, height), part))
+  return Uint8Array.from([...avifHead(), ...box('meta', most32(0), box('hdlr', most32(0), most32(0), ascii('pict'), new Array<number>(13).fill(0)), properties)])
+}
+
 /** The head of an icon file that holds one picture: its size is the picture's, which stands after the list. */
 export function iconHead(): Bytes {
   return Uint8Array.from([0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0, ...least32(64), ...least32(22)])

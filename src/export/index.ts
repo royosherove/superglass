@@ -27,9 +27,10 @@ import { withPicturesInHand } from '../remote/files'
 import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { picturesNotInFile } from '../ui/explain/words'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
 import { count } from '../ui/wrap/words'
-import { framingAsked, whenDiagramIsSteady, withCaptureLock } from './capture'
+import { framingAsked, hearingPicturesLeftBare, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming } from './capture'
 import { useExportRun } from './dialog/run'
 import { downloadBlob, exportFileName, nameAsOf, safeFileName } from './download'
@@ -955,12 +956,17 @@ export async function exportDiagram(
   // What the file leaves out of the drawing's pictures is heard while it is made and said after it: before it, no room has
   // answered. It is said of a file that is made: an export that was let go hands on no file, and says nothing of one.
   // A PDF tells this hearing itself what it leaves out, a picture that is too large for it among them: an address is said once.
-  const { made: blob, leftOut } = await hearingWhatIsLeftOut((hear) => produce(what, format, doc, options, onProgress, signal, hear))
+  // A picture or a video of the stage holds a bare slab where a picture waited for its share: its frames say how many.
+  const {
+    made: { made: blob, leftOut },
+    bare,
+  } = await hearingPicturesLeftBare(() => hearingWhatIsLeftOut((hear) => produce(what, format, doc, options, onProgress, signal, hear)))
   // A maker may end in one task of the page (a story's slides as a PDF lay all their pages so): a person's Cancel is
   // a task that waited behind it. One turn of the page lets it in before the look: no file is handed on after it.
   await aTurnOfThePage()
   throwIfAborted(signal)
   if (leftOut !== '') useUI.getState().toast(leftOut, 'info')
+  if (bare > 0) useUI.getState().toast(picturesNotInFile(bare), 'info')
   onProgress?.(1, 'Done')
   return { blob, filename: exportFileName(base, EXPORT_FORMATS[format].extension) }
 }

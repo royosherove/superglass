@@ -19,6 +19,18 @@ export function nearestFirst<Page, Claim extends PageClaim>(claims: Iterable<rea
 /** True where two pages stand alike before the count: neither comes before the other for where it is. */
 export const standsAlike = (a: PageClaim, b: PageClaim): boolean => a.inHand === b.inHand && a.far === b.far
 
+/** One count for each stage: whoever asks, asks that of the stage it is drawn on. */
+export function countOfStages<Count extends object>(make: () => Count): (stage: object) => Count {
+  const counts = new WeakMap<object, Count>()
+  return (stage) => {
+    const known = counts.get(stage)
+    if (known) return known
+    const made = make()
+    counts.set(stage, made)
+    return made
+  }
+}
+
 /** The count of a stage, as the pages are told of it. */
 export interface Shares<Page, Claim> {
   /**
@@ -62,7 +74,8 @@ export function sharesOf<Page, Claim>(
       return true
     },
     release(page) {
-      stale ||= claims.delete(page)
+      // Taken out whatever stands: a page that goes in a round in which another asked otherwise is gone too.
+      if (claims.delete(page)) stale = true
     },
     shareOf: (page) => shares.get(page) ?? 0,
   }
