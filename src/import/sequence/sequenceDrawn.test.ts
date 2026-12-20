@@ -40,7 +40,7 @@ describe('the drawing of a sequence diagram', () => {
       [{ shape: 0 }, { shape: 1 }],
       [{ shape: 1 }, { shape: 0 }],
     ])
-    expect(left).toEqual({ order: 12 })
+    expect(left).toEqual({})
   })
 
   it('draws the connectors in the order in which their pairs first stand in the file', () => {
@@ -50,6 +50,12 @@ describe('the drawing of a sequence diagram', () => {
       [{ shape: 0 }, { shape: 1 }],
       [{ shape: 1 }, { shape: 2 }],
     ])
+  })
+
+  it('says which connector a message travels, and none for a message of a participant to itself or between a pair that no message is of', () => {
+    const made = sequenceDrawn(talk(3, [says(1, 2), says(0, 1), says(1, 2), says(0, 0)]), new Map())
+    if (!('drawn' in made)) throw new Error(`not drawn: ${JSON.stringify(made)}`)
+    expect([made.connectorOf(1, 2), made.connectorOf(0, 1), made.connectorOf(0, 0), made.connectorOf(2, 1)]).toEqual([0, 1, undefined, undefined])
   })
 
   it('draws a pair in dashes where every message of it is dotted, and solid where one of them is not', () => {
@@ -63,10 +69,10 @@ describe('the drawing of a sequence diagram', () => {
     expect(drawn.connectors.map((connector) => 'label' in connector)).toEqual([true, false, false])
   })
 
-  it('draws nothing for a message of a participant to itself, and counts it with the others', () => {
+  it('draws nothing for a message of a participant to itself', () => {
     const { drawn, left } = drawing(talk(2, [says(0, 0, 'Count the drawer'), says(0, 1), says(1, 1)]))
     expect(ends(drawn)).toEqual([[{ shape: 0 }, { shape: 1 }]])
-    expect(left).toEqual({ order: 3 })
+    expect(left).toEqual({})
   })
 
   it('counts what the drawing does not show: a block by its first head alone, and a note under the key that the readers word', () => {
@@ -85,7 +91,7 @@ describe('the drawing of a sequence diagram', () => {
       { kind: 'destroyed', participant: 1 },
     ]
     const { left } = drawing({ participants: cast(2), groups: [{ label: 'Front' }, { label: 'Back' }, { label: 'Yard' }], events })
-    expect(left).toEqual({ order: 2, [NOTES]: 2, blocks: 2, dividers: 1, created: 1, destroyed: 1, groups: 3 })
+    expect(left).toEqual({ [NOTES]: 2, blocks: 2, dividers: 1, created: 1, destroyed: 1, groups: 3 })
     expect(Object.keys(left).filter((kind) => kind !== NOTES && !Object.hasOwn(SEQUENCE_SAYS.leftOut, kind))).toEqual([])
   })
 
@@ -110,7 +116,7 @@ describe('the drawing of a sequence diagram', () => {
     const many = Array.from({ length: 200_000 }, (_, at) => (at % 2 === 0 ? says(0, 1) : answers(1, 0)))
     const { drawn, left } = drawing(talk(2, many))
     expect(drawn.connectors).toHaveLength(2)
-    expect(left).toEqual({ order: 200_000 })
+    expect(left).toEqual({})
   })
 
   it.each([-1, 3, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('answers damaged for a message that names the participant %s of three, and follows it nowhere', (place) => {

@@ -17,7 +17,6 @@ export const OTHER_KINDS: readonly OtherKind[] = [
   { key: 'c4', words: ['C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'], phrase: 'a Mermaid C4 diagram', yet: true, sure: true },
   { key: 'mindmap', words: ['mindmap'], phrase: 'a Mermaid mind map', yet: true, sure: false },
   { key: 'block', words: ['block'], phrase: 'a Mermaid block diagram', yet: true, sure: false },
-  { key: 'sequence', words: ['sequenceDiagram'], phrase: 'a Mermaid sequence diagram', yet: false, sure: true },
   { key: 'gitGraph', words: ['gitGraph'], phrase: 'a Mermaid git graph', yet: false, sure: true },
   { key: 'gantt', words: ['gantt'], phrase: 'a Mermaid Gantt chart', yet: false, sure: false },
   { key: 'pie', words: ['pie'], phrase: 'a Mermaid pie chart', yet: false, sure: false },
@@ -34,6 +33,8 @@ export const CLASS_WORDS: readonly string[] = ['classDiagram', 'classDiagram-v2'
 
 /** The header words of a Mermaid architecture diagram, which opens. Plain text may begin with one, so the ending of the name tells the file. */
 export const ARCHITECTURE_WORDS: readonly string[] = ['architecture', 'architecture-beta']
+/** The header word of a Mermaid sequence diagram, which opens. No plain text begins with it, so the word alone tells the file. */
+export const SEQUENCE_WORDS: readonly string[] = ['sequenceDiagram']
 
 /** The header words of a Mermaid Sankey, which opens: the same words that the reader of Sankey tables takes as its heading. */
 export const SANKEY_WORDS: readonly string[] = ['sankey', 'sankey-beta']

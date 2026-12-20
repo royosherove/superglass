@@ -318,7 +318,7 @@ describe('a text that is not opened', () => {
     ['a graph of another tool', 'graph TD {\n A -- B\n}\n', { kind: 'notThis' }],
     ['a graph of another tool with its brace on the next line', 'graph\n{\n A -- B\n}\n', { kind: 'notThis' }],
     ['a flowchart with no node', 'flowchart TD\n%% nothing\nstyle A fill:#f00\n', { kind: 'nothingDrawn' }],
-    ['a sequence diagram', 'sequenceDiagram\nA->>B: hello\n', { kind: 'own', key: 'sequence' }],
+    ['a git graph', 'gitGraph\ncommit\n', { kind: 'own', key: 'gitGraph' }],
     ['a pie chart', 'pie title Pets\n"Dogs" : 3\n', { kind: 'own', key: 'pie' }],
   ])('%s is refused', (_what, text, refused) => {
     expect(refusal(text)).toEqual(refused)

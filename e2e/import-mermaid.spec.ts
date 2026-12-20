@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { letGo, openByKeys, said, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -13,14 +14,19 @@ test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Three shapes, two links with words on one of them, and a subgraph around the last shape. */
 const PLAN = ['flowchart LR', '  A[Orders] --> B{Paid}', '  B -->|yes| C[(Ledger)]', '  subgraph office [Back office]', '    C', '  end', ''].join('\n')
+/** A Mermaid sequence diagram: an actor and a participant, and a message each way. */
+const SEQUENCE = ['sequenceDiagram', '  actor Shop', '  Shop->>Bank: charge', '  Bank-->>Shop: paid', ''].join('\n')
 /** A Mermaid diagram of a kind that is not opened. */
-const SEQUENCE = ['sequenceDiagram', '  Shop->>Bank: charge', '  Bank-->>Shop: paid', ''].join('\n')
+const GIT_GRAPH = ['gitGraph', '  commit', ''].join('\n')
 /** A text that only has the ending of a Mermaid file. */
 const NOTES = 'Call the bank back on Monday.\n'
 
+/** What the sentence says of the story of the two messages. */
+const STORY_OF_TWO = 'Its 2 steps are a story: press Play to walk them, and open Story to read their words.'
+
 const opened = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. The Mermaid file stays as it is.`
 const keptAs = (file: string, label: string, why: string): string => `“${file}” was added as the file “${label}”, kept inside this drawing. It ${why}, so it was kept as a file.`
-const SEQUENCE_IS = 'is a Mermaid sequence diagram, which Superglass does not open'
+const GIT_GRAPH_IS = 'is a Mermaid git graph, which Superglass does not open'
 
 /** What the stage holds, as the page tells it: its shapes by their words and kinds in the order of the letters, and the files that the drawing keeps. */
 const onStage = (page: Page) =>
@@ -80,25 +86,70 @@ for (const [ui, shell] of [
   })
 }
 
-test('a Mermaid file that is not opened is kept as a file when it is let go, with a sentence that says why, and picked in Open diagram it opens nothing: a sequence diagram, and a text that only has the ending', async ({ page }) => {
+test('a Mermaid file that is not opened is kept as a file when it is let go, with a sentence that says why, and picked in Open diagram it opens nothing: a git graph, and a text that only has the ending', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   await viewAtRest(page)
   const first = await onStage(page)
 
   // Let go: kept as plain text, which an agent can be handed, and no tab is added.
-  await letGo(page, [{ name: 'seq.mmd', text: SEQUENCE }])
-  await expect(said(page, 'full', 'seq.mmd')).toContainText(keptAs('seq.mmd', 'Seq', SEQUENCE_IS), { timeout: 60_000 })
-  await expect.poll(async () => (await onStage(page)).files, { timeout: 60_000 }).toEqual(['seq.mmd text/plain'])
+  await letGo(page, [{ name: 'graph.mmd', text: GIT_GRAPH }])
+  await expect(said(page, 'full', 'graph.mmd')).toContainText(keptAs('graph.mmd', 'Graph', GIT_GRAPH_IS), { timeout: 60_000 })
+  await expect.poll(async () => (await onStage(page)).files, { timeout: 60_000 }).toEqual(['graph.mmd text/plain'])
 
   await letGo(page, [{ name: 'notes.mmd', text: NOTES }])
   await expect(said(page, 'full', 'notes.mmd')).toContainText(keptAs('notes.mmd', 'Notes', 'is not a Mermaid diagram'), { timeout: 60_000 })
-  await expect.poll(async () => (await onStage(page)).files, { timeout: 60_000 }).toEqual(['seq.mmd text/plain', 'notes.mmd text/plain'])
+  await expect.poll(async () => (await onStage(page)).files, { timeout: 60_000 }).toEqual(['graph.mmd text/plain', 'notes.mmd text/plain'])
   expect([(await onStage(page)).name, await tabs(page)]).toEqual([first.name, [`${first.name}*`]])
 
   // Picked in Open: one sentence, and the drawing stays as it is.
   const kept = await onStage(page)
-  await openByKeys(page, 'seq.mmd', SEQUENCE)
-  await expect(said(page, 'full', 'so nothing was opened')).toContainText(`“seq.mmd” ${SEQUENCE_IS}, so nothing was opened.`, { timeout: 60_000 })
+  await openByKeys(page, 'graph.mmd', GIT_GRAPH)
+  await expect(said(page, 'full', 'so nothing was opened')).toContainText(`“graph.mmd” ${GIT_GRAPH_IS}, so nothing was opened.`, { timeout: 60_000 })
   expect(await onStage(page)).toEqual(kept)
+  expect(errors).toEqual([])
+})
+
+test('a Mermaid sequence diagram opens as a new diagram, let go on the drawing and picked in Open diagram: a shape for each participant, a connector for each sender and receiver, and the sentence says that its messages are a story', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  const first = await onStage(page)
+  const talk = (name: string) => ({ name, labels: ['Bank', 'Shop'], kinds: ['box', 'person'], connectors: 2, files: [], unsaved: true })
+  const openedAs = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. ${STORY_OF_TWO} The Mermaid file stays as it is.`
+
+  await letGo(page, [{ name: 'seq.mmd', text: SEQUENCE }])
+  await expect(said(page, 'full', 'seq.mmd')).toContainText(openedAs('seq.mmd'), { timeout: 60_000 })
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(talk('seq'))
+  expect(await tabs(page)).toEqual([first.name, 'seq*'])
+  await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
+
+  await openByKeys(page, 'calls.mermaid', SEQUENCE)
+  await expect(said(page, 'full', 'calls.mermaid')).toContainText(openedAs('calls.mermaid'), { timeout: 60_000 })
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(talk('calls'))
+  expect(errors).toEqual([])
+})
+
+test('the messages of a Mermaid sequence diagram are a story: after the drop Space walks them in the order of the file, and Story counts its steps', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  await letGo(page, [{ name: 'seq.mmd', text: SEQUENCE }])
+  await expect(said(page, 'full', 'seq.mmd')).toContainText(STORY_OF_TWO, { timeout: 60_000 })
+  const captions = () => page.evaluate(() => (window.__app.useDoc.getState().doc.factory?.scenarios ?? []).map((story: { steps: Array<{ say: string }> }) => story.steps.map((step) => step.say)))
+  expect(await captions()).toEqual([['Shop to Bank: charge', 'Bank to Shop: paid']])
+
+  // Space plays the story of the file: the run has a beat for each message and comes to the last.
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.beats === 2 && run.beat === 1
+    },
+    null,
+    { timeout: 30_000 },
+  )
+
+  // Story counts the step in hand of the steps of the file.
+  await page.keyboard.press('Shift+Digit2')
+  await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
   expect(errors).toEqual([])
 })

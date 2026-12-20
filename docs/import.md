@@ -67,9 +67,12 @@ A Mermaid Sankey opens too: a file that begins with `sankey` or `sankey-beta`. E
 each row a band with its amount. A row that cannot be read is left out, and the message after opening says
 how many.
 
-Other kinds of Mermaid diagram do not open. C4 and block diagrams and mind maps do not open yet. Sequence
-diagrams, git graphs, Gantt charts and pie charts do not open. If you drop such a file on the drawing, it is
-kept as a file.
+A Mermaid sequence diagram opens too, as a drawing of who talks to whom: each participant is a shape, one
+connector runs from each sender to each of its receivers, and the messages in their order are a story that
+Play walks.
+
+Other kinds of Mermaid diagram do not open. C4 and block diagrams and mind maps do not open yet. Git graphs,
+Gantt charts and pie charts do not open. If you drop such a file on the drawing, it is kept as a file.
 
 ### DOT
 

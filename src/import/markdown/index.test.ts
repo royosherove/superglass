@@ -14,7 +14,7 @@ import { bytesOf, fenced, page } from './testing/text'
 const NAME = 'README.md'
 const NO_BLOCK = { refused: { kind: 'own', key: 'noBlock' } }
 const FLOW = flowchart([link(node('A', 'Intake'), node('B', 'Review'))])
-const SEQUENCE = 'sequenceDiagram\n  Alice->>Bob: Hello\n'
+const GIT_GRAPH = 'gitGraph\n  commit\n'
 
 const read = (text: string): Promise<Imported> => importer.read(bytesOf(text), NAME)
 const labels = (made: Imported): string[] => ('doc' in made ? Object.values(made.doc.nodes).map((one) => one.label) : [])
@@ -47,10 +47,17 @@ describe('the reader of Markdown files', () => {
   })
 
   it('opens the second of three blocks where the first does not open, and says which of how many', async () => {
-    const made = await read(page(fenced('mermaid', SEQUENCE), fenced('Mermaid', FLOW), fenced('mermaid', FLOW)))
+    const made = await read(page(fenced('mermaid', GIT_GRAPH), fenced('Mermaid', FLOW), fenced('mermaid', FLOW)))
     expect(made).toMatchObject({ counts: { parts: 3, shapes: 2, connectors: 1 }, part: 2 })
     expect(labels(made)).toEqual(['Intake', 'Review'])
     expect(opened(made)).toBe('Opened diagram 2 of 3 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other 2 diagrams were not opened. The Markdown file stays as it is.')
+  })
+
+  it('opens a first block that is a sequence diagram, with a shape for each participant and its message as a story', async () => {
+    const made = await read(page(fenced('mermaid', 'sequenceDiagram\n  Clerk->>Vault: Fetch\n'), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 2, connectors: 1 }, part: 1 })
+    expect(labels(made)).toEqual(['Clerk', 'Vault'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. Its 1 step is a story: press Play to walk it, and open Story to read its words. The other diagram was not opened. The Markdown file stays as it is.')
   })
 
   it('says of two blocks that the other was not opened', async () => {
@@ -102,7 +109,7 @@ describe('the reader of Markdown files', () => {
     ['nothing', ''],
     ['a block of a tag of no format', page(fenced('js', FLOW))],
     ['a block inside a longer fence', page(fenced('md', fenced('mermaid', FLOW), String.fromCharCode(96).repeat(4)))],
-    ['a block of a kind that its reader does not open', page(fenced('mermaid', SEQUENCE))],
+    ['a block of a kind that its reader does not open', page(fenced('mermaid', GIT_GRAPH))],
     ['a block that is no diagram of its format', page(fenced('mermaid', 'Call back on Monday.\n'))],
     ['a block of more shapes than its reader opens', page(fenced('mermaid', flowchart(many(1_001, (number) => node(`N${number}`, 'Step')))))],
   ])('refuses a file that holds %s, in one sentence', async (_what, text) => {

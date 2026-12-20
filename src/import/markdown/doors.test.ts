@@ -31,10 +31,10 @@ const WITHOUT: Lists = { formats: OTHERS, neverRead: NEVER_READ }
 const AMONG: Lists = { formats: [...OTHERS, markdown], neverRead: NEVER_READ }
 
 const FLOW = flowchart([link(node('A', 'Intake'), node('B', 'Review'))])
-const SEQUENCE = 'sequenceDiagram\n  Alice->>Bob: Hello\n'
+const GIT_GRAPH = 'gitGraph\n  commit\n'
 /** A Markdown file with one block that opens; one with three of which the second opens; one with none. */
 const PLAN = page(fenced('mermaid', FLOW))
-const THREE = page(fenced('mermaid', SEQUENCE), fenced('mermaid', FLOW), fenced('mermaid', FLOW))
+const THREE = page(fenced('mermaid', GIT_GRAPH), fenced('mermaid', FLOW), fenced('mermaid', FLOW))
 const NOTES = '# Notes\n\nCall back on Monday.\n'
 
 const told = (text: string, name: string, lists: Lists = AMONG): string => {
@@ -133,7 +133,7 @@ describe('a Markdown file that is let go on the drawing', () => {
 
   it.each([
     ['no block', NOTES],
-    ['a block that does not open', page(fenced('mermaid', SEQUENCE))],
+    ['a block that does not open', page(fenced('mermaid', GIT_GRAPH))],
     ['a block of a tag of no format', page(fenced('js', FLOW))],
   ])('is kept as the file it is where it came alone and holds %s, in the words of before, letter for letter', async (_what, text) => {
     const today = await dropped([carried('notes.md', text)], WITHOUT)
@@ -175,7 +175,7 @@ describe('a Markdown file that is chosen in File, Open diagram', () => {
 
   it.each([
     ['no block', NOTES],
-    ['a block that does not open', page(fenced('mermaid', SEQUENCE))],
+    ['a block that does not open', page(fenced('mermaid', GIT_GRAPH))],
   ])('says of a file that holds %s that it holds no diagram that opens, and the drawing stays', async (_what, text) => {
     expect(await pick('README.md', text)).toBe(false)
     expect(said()).toEqual(['“README.md” holds no diagram in a fenced block that Superglass opens, so nothing was opened.'])

@@ -104,6 +104,7 @@ describe('create_diagram with "fromFile": what the tool says of the key', () => 
     const key = schema.properties.fromFile
     expect(key).toMatchObject({ type: 'object', description: FROM_FILE.key, required: ['path'], additionalProperties: false, properties: { path: { type: 'string', minLength: 1, maxLength: 4000 } } })
     expect(Object.keys(key.properties)).toEqual(['path', 'asShapes', 'asSankey'])
+    expect(key.description).toContain('The answer says how many shapes and connectors were made, how many steps a story has that came with the file and what was left out, and holds no word from inside the file.')
     expect(tool?.description?.split('\n').slice(-2)).toEqual([FROM_FILE.tool, FROM_DRAWIO.tool])
   })
 
@@ -146,6 +147,18 @@ describe('create_diagram with "fromFile": every format of the list, by its own s
     expect(lines).toContain('Left out: 1 row that could not be read.')
     await written('none.mmd', 'sankey-beta\nPress,Press,5\n')
     expect(await refusal({ name: 'No', fromFile: { path: 'none.mmd' } })).toMatch(/^“none\.mmd” has nothing drawn on it that .+ can open, so nothing was made\.$/)
+  })
+
+  it('Mermaid: makes of a file that is a sequence diagram a diagram with its messages as a story: the answer says how many steps it has and no word of a message, and the diagram holds the steps', async () => {
+    await written('rounds.mmd', 'sequenceDiagram\nNurse->>Ward: Zinnia\nWard-->>Nurse: Quince\nNurse->>Store: Yarrow\n')
+    const answer = await call('create_diagram', { name: 'Rounds', id: 'rounds', fromFile: { path: 'rounds.mmd' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    const lines = answer.text.split('\n')
+    expect(lines[0]).toBe('Created "rounds" ("Rounds"): 1 layer, 3 shapes, 3 connectors.')
+    expect(lines).toContain('Its 3 steps are a story.')
+    for (const word of ['Zinnia', 'Quince', 'Yarrow']) expect(answer.text).not.toContain(word)
+    const kept = (await call('get_diagram', { id: 'rounds', format: 'json' })).text
+    for (const caption of ['Nurse to Ward: Zinnia', 'Ward to Nurse: Quince', 'Nurse to Store: Yarrow']) expect(kept).toContain(`"say":"${caption}"`)
   })
 })
 

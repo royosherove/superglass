@@ -7,7 +7,7 @@ const said = (kind: SequenceKind, count: number): string => leftOutSays({ kind, 
 
 describe('the words of what a sequence diagram leaves out', () => {
   it.each<[SequenceKind, string, string]>([
-    ['order', 'the order of 1 message', 'the order of 1,400 messages'],
+    ['untold', '1 message after the 400th, not in the story', '1,400 messages after the 400th, not in the story'],
     ['activations', '1 activation', '1,400 activations'],
     ['blocks', '1 block, read as one run of messages', '1,400 blocks, read as one run of messages'],
     ['numbering', 'the numbers of the messages', 'the numbers of the messages'],
@@ -21,6 +21,6 @@ describe('the words of what a sequence diagram leaves out', () => {
   })
 
   it('has a row here for every kind', () => {
-    expect(Object.keys(SEQUENCE_SAYS.leftOut)).toEqual(['order', 'activations', 'blocks', 'numbering', 'arrowKinds', 'created', 'destroyed', 'groups', 'dividers'])
+    expect(Object.keys(SEQUENCE_SAYS.leftOut)).toEqual(['untold', 'activations', 'blocks', 'numbering', 'arrowKinds', 'created', 'destroyed', 'groups', 'dividers'])
   })
 })

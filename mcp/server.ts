@@ -2459,7 +2459,7 @@ export const FROM_FILE = Object.freeze({
     'and each other is named "name" with the number of its page. ' +
     `${AS_SHAPES.key} ` +
     'The file is read here and is not changed; what is made from it is saved like any other diagram. ' +
-    'The answer says how many shapes and connectors were made and what was left out, and holds no word from inside the file.',
+    'The answer says how many shapes and connectors were made, how many steps a story has that came with the file and what was left out, and holds no word from inside the file.',
   /** The line of the description of the tool, before the line of "fromDrawio". */
   tool: `"fromFile" makes the diagram from a file of another diagram tool instead (${namesSaid()}): send no "layers" and no "ops" with it.`,
   /** A path that ends otherwise: `lists` are the formats that are read and the files that are told and never read. */

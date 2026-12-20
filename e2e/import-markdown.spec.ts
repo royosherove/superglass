@@ -19,10 +19,10 @@ const block = (tag: string, lines: readonly string[]): string => [`${FENCE}${tag
 /** Three shapes and two links, as a Mermaid flowchart. */
 const FLOW = ['flowchart LR', '  A[Orders] --> B{Paid}', '  B -->|yes| C[(Ledger)]']
 /** A Mermaid diagram of a kind that is not opened. */
-const SEQUENCE = ['sequenceDiagram', '  Shop->>Bank: charge']
+const GIT_GRAPH = ['gitGraph', '  commit']
 /** A page with one block that opens; one with three of which the second opens; one with none. */
 const PLAN = ['# Shop', '', 'How an order is paid.', '', block('mermaid', FLOW), 'More words.', ''].join('\n')
-const THREE = ['# Shop', '', block('mermaid', SEQUENCE), 'Then:', '', block('Mermaid', FLOW), block('mermaid', FLOW)].join('\n')
+const THREE = ['# Shop', '', block('mermaid', GIT_GRAPH), 'Then:', '', block('Mermaid', FLOW), block('mermaid', FLOW)].join('\n')
 const NOTES = '# Notes\n\nCall the bank back on Monday.\n'
 /** A picture of one dot. */
 const DOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='

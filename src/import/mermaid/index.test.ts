@@ -143,7 +143,7 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 6)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 7)
   })
 
   it('says each refusal of its own word for word', () => {
@@ -153,7 +153,6 @@ describe('a file that the Mermaid reader does not open', () => {
       c4: `is a Mermaid C4 diagram, which ${name} does not open yet`,
       mindmap: `is a Mermaid mind map, which ${name} does not open yet`,
       block: `is a Mermaid block diagram, which ${name} does not open yet`,
-      sequence: `is a Mermaid sequence diagram, which ${name} does not open`,
       gitGraph: `is a Mermaid git graph, which ${name} does not open`,
       gantt: `is a Mermaid Gantt chart, which ${name} does not open`,
       pie: `is a Mermaid pie chart, which ${name} does not open`,
@@ -163,6 +162,7 @@ describe('a file that the Mermaid reader does not open', () => {
       entityNoStatement: 'is a Mermaid entity relationship diagram that holds no relationship between two entities and no entity with its attributes',
       classNoStatement: 'is a Mermaid class diagram that holds no class, no relation between two classes and no member of a class',
       architectureNoStatement: 'is a Mermaid architecture diagram that holds no service, no group and no junction',
+      sequenceNoMessage: 'is a Mermaid sequence diagram that holds no message',
     })
   })
 
@@ -188,6 +188,16 @@ describe('a file that the Mermaid reader does not open', () => {
       groupIcons: ['the icon of 1 group', 'the icons of 3 groups'],
       groupsMerged: ['1 group, merged into the one around it', '3 groups, merged into the one around them'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
+      untold: ['1 message after the 400th, not in the story', '3 messages after the 400th, not in the story'],
+      activations: ['1 activation', '3 activations'],
+      blocks: ['1 block, read as one run of messages', '3 blocks, read as one run of messages'],
+      numbering: ['the numbers of the messages', 'the numbers of the messages'],
+      arrowKinds: ['the kind of 1 arrowhead', 'the kinds of 3 arrowheads'],
+      created: ['1 participant that is created on the way, drawn from the start', '3 participants that are created on the way, drawn from the start'],
+      destroyed: ['1 participant that is destroyed on the way, drawn to the end', '3 participants that are destroyed on the way, drawn to the end'],
+      groups: ['1 group of participants', '3 groups of participants'],
+      dividers: ['1 divider', '3 dividers'],
+      settings: ['the settings in braces of 1 participant', 'the settings in braces of 3 participants'],
     })
   })
 })

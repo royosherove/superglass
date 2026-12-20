@@ -4,15 +4,17 @@ import { leaveOut, leftOutOf } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import { soFar, teller } from '../progress'
 import type { Importer } from '../result'
+import { sequenceOpened } from '../sequence/sequenceOpened'
 import { BOXES_SAY } from './boxLines'
 import { OTHER_KINDS } from './kinds'
 import { drawnOf } from './read'
 import { SANKEY_SAYS, sankeyOfFile } from './sankey'
+import { MESSAGES_SAY } from './sequence'
 import { SERVICES_SAY } from './services'
 import { STATES_SAY } from './states'
 
 /**
- * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram, a class diagram and an architecture diagram become a diagram that is laid out here, in the app's own colours, and
+ * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram and a sequence diagram become a diagram that is laid out here, in the app's own colours, and
  * a Sankey becomes a Sankey. It reads the bytes that it is handed and nothing else: it opens no file, asks no
  * address and runs nothing.
  */
@@ -23,8 +25,8 @@ export const importer: Importer = {
     await tell?.(0, told(0, 0))
     const read = drawnOf(bytes)
     if ('refused' in read) return read
-    if ('sankey' in read) {
-      const opened = sankeyOfFile(fileName, read.sankey)
+    if ('sankey' in read || 'sequence' in read) {
+      const opened = 'sankey' in read ? sankeyOfFile(fileName, read.sankey) : sequenceOpened(fileName, read.sequence, read.tally)
       if (!('refused' in opened)) await tell?.(bytes.length, told(opened.counts.shapes, opened.counts.connectors), true)
       return opened
     }
@@ -44,6 +46,7 @@ export const importer: Importer = {
     inside: { one: '1 diagram inside the diagram, now a plain box', several: (n) => `${n} diagrams inside the diagram, now plain boxes` },
     ...BOXES_SAY.leftOut,
     ...SERVICES_SAY.leftOut,
+    ...MESSAGES_SAY.leftOut,
     ...SANKEY_SAYS.leftOut,
   },
   refusals: {
@@ -52,5 +55,6 @@ export const importer: Importer = {
     ...STATES_SAY.refusals,
     ...BOXES_SAY.refusals,
     ...SERVICES_SAY.refusals,
+    ...MESSAGES_SAY.refusals,
   },
 }

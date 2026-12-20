@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A Mermaid sequence diagram opens as a new diagram, with its messages as a story: a `.mmd` or
+  `.mermaid` file that begins with `sequenceDiagram`, or such a block in a Markdown file. Each
+  participant becomes a shape, an actor a person, and one connector runs from each sender to each of
+  its receivers, dashed where every message along it is written with a dotted arrow. The messages in
+  the order of the file are the steps of a story: press Play to walk them, and open Story to read
+  their words. Both branches of an `alt` are walked, in the order of the file. The story tells the
+  first 400 messages, and the message after opening says how many more there were. A Markdown file
+  whose first block is a sequence diagram now opens that block; before, the next block that could
+  open was opened.
 - A picture that an agent sends with a gradient (`artSvg`) now stands in the gradient's middle colour where
   it stood black, when the stops give their colours as hex (`#rrggbb`). A straight gradient is also kept in
   the saved drawing, and drawn in that one colour, when it is written in the picture's own units
