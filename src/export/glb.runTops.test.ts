@@ -46,7 +46,7 @@ describe('a 3D model of a drawing whose picture runs on the stage', () => {
 
     const running = await fileOf(RUNS)
     const flat = await fileOf(plain)
-    expect(running.leftOut).toBe('Each gradient of a picture is one colour in this file: the colour at its middle.')
+    expect(running.leftOut).toBe('Each gradient is one colour in this file: the colour at its middle.')
     expect(flat.leftOut).toBe('')
     expect(running.bytes.length).toBeGreaterThan(1000)
     expect(Buffer.from(running.bytes).equals(Buffer.from(flat.bytes))).toBe(true)

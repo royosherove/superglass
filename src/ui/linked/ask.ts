@@ -17,6 +17,9 @@ export const useLinkedQuestion = create<{ asked: LinkAddress | null; namedByHost
   namedByHost: false,
 }))
 
+/** Whether a question stands now: what could change a kept copy waits until it is answered. */
+export const questionStands = (): boolean => useLinkedQuestion.getState().asked !== null
+
 /**
  * Opens the question for an address. Nothing happens while a shape is in hand or a label is typed. Where no tab
  * can be made for the diagram, the app says what "New tab" says then and asks nothing: a yes could open nothing.

@@ -1561,6 +1561,10 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   (`src/ui/linked/kept.ts`), behind the opened copy: the host is asked only where this browser keeps the
   person's yes for the address (`src/ui/linked/standingYes.ts`; a download gives that yes and
   `diagram.itselfLinked` switches it) and a day has gone by (`src/ui/linked/checkDue.ts`). A change is offered and never taken by itself.
+  The message that says a change offers `diagram.updateLinked` as its one button (`sayChangeWaits` of
+  `src/ui/linked/copySpokenOf.ts`), and only for the address it was said of: it offers the command where the
+  command speaks of that address (`copyAddress` there, which the commands read too), and it is taken back the
+  moment the command speaks of another address.
   `diagram.forgetLinked` opens a question (`src/ui/linked/ForgetQuestion.tsx`), and its answer alone opens the one
   door of `src/ui/linked/forget.ts`: the server removes what it keeps of that address, and the browser and the
   page forget what they kept of it. `diagram.keptLinked` opens the list of every kept copy

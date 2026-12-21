@@ -1,9 +1,11 @@
 import type { ArtElement, Artwork } from '../../art'
 import type { Hears } from '../../art/drawn'
-import { stillTheMiddle } from '../../art/run'
+import { sameColour, stillTheMiddle } from '../../art/run'
 import type { Run } from '../../art/run'
-import type { Color, ID } from '../../model/types'
-import type { FlatDiagram, FlatShape } from './types'
+import { shapeFillRun } from '../../model/fillRun'
+import type { RunInSeat } from '../../model/fillRun'
+import type { Color, ID, NodeItem } from '../../model/types'
+import type { FlatDiagram, FlatPart, FlatShape } from './types'
 
 /** An element of a picture with what it may say of how its fill runs from one colour to the next (src/art/run.ts). */
 type Running = ArtElement & { run?: Run }
@@ -44,18 +46,49 @@ export function pictureInOneColour(art: Artwork, bodyFill: Color, shape: ID, tel
 }
 
 /**
+ * The run of a shape's fill that a file carries and tells of: the run that the shape draws on the stage
+ * (`shapeFillRun`), asked only of a fill that is a text. Nothing where both ends are one colour: the stage shows
+ * one colour there, and so does every file.
+ */
+export function fillRunForAFile(shape: Pick<NodeItem, 'kind' | 'style'>): RunInSeat | undefined {
+  if (typeof shape.style.fill !== 'string') return undefined
+  const run = shapeFillRun(shape)
+  return run && !sameColour(run.stops[0].color, run.stops[1].color) ? run : undefined
+}
+
+/** A list with each item turned: the list itself where no item changes. */
+function eachTurned<Item>(items: Item[], turn: (item: Item) => Item): Item[] {
+  let turned: Item[] | undefined
+  items.forEach((item, at) => {
+    const next = turn(item)
+    if (next !== item) (turned ??= [...items])[at] = next
+  })
+  return turned ?? items
+}
+
+/** A part in its one flat colour: as it stands, without what it says of a run. */
+function flatPart(part: FlatPart): FlatPart {
+  if (part.run === undefined) return part
+  const { run: _run, ...plain } = part
+  return plain
+}
+
+/**
  * A flat drawing for a writer that cannot draw a fill that runs from one colour to the next: the picture of each
- * shape is without its runs (`pictureInOneColour`), and `tell` hears of each shape on which one would have been
- * drawn, by its id. A drawing in which no picture runs is handed back as it came.
+ * shape is without its runs (`pictureInOneColour`) and so is its body, and `tell` hears of each shape on which a
+ * run would have been drawn, by its id: once for a picture, once for a fill. A drawing in which nothing runs is
+ * handed back as it came.
  */
 export function picturesInOneColour(flat: FlatDiagram, tell: Hears): FlatDiagram {
-  let turned = false
   const plain = (shape: FlatShape): FlatShape => {
     const art = shape.art && pictureInOneColour(shape.art, shape.fill, shape.id, tell)
-    if (art === shape.art) return shape
-    turned = true
-    return { ...shape, art }
+    const parts = eachTurned(shape.parts, flatPart)
+    if (parts !== shape.parts) tell('run-one-colour', shape.id)
+    return art === shape.art && parts === shape.parts ? shape : { ...shape, art, parts }
   }
-  const layers = flat.layers.map((layer) => ({ ...layer, shapes: layer.shapes.map(plain) }))
-  return turned ? { ...flat, layers } : flat
+  const layers = eachTurned(flat.layers, (layer) => {
+    const shapes = eachTurned(layer.shapes, plain)
+    return shapes === layer.shapes ? layer : { ...layer, shapes }
+  })
+  return layers === flat.layers ? flat : { ...flat, layers }
 }

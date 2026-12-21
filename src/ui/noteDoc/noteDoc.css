@@ -19,6 +19,18 @@
   grid-column: 1 / -1;
 }
 
+/*
+ * Where another wrote the note while the dialog was open: the sentence and what is there now, over both halves
+ * and over the switch, so that they are in sight under either way of typing.
+ */
+.note-doc__meanwhile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .note-doc__write,
 .note-doc__see {
   display: flex;
@@ -66,6 +78,12 @@
   border-radius: var(--radius-md);
   background: var(--bg-inset);
   font-size: var(--text-md);
+}
+
+/* What is there now keeps to a few lines, so that the words of the person stay in sight under it: a longer note scrolls inside it. */
+.note-doc__look.note-doc__there {
+  min-height: 0;
+  max-height: 22vh;
 }
 
 .note-doc__look:focus-visible {

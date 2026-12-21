@@ -1,10 +1,10 @@
-import { useId, useMemo, useRef, useState } from 'react'
-import type { ClipboardEvent as ReactClipboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pickFiles } from '../../commands/images'
 import { blocksOfMarks, pictureMark } from '../../model/explanationMarks'
 import { AS_NOTE } from '../../model/explanationRead'
-import { picturesInHand } from '../../model/noteDocBlocks'
+import { noteDocBlocks, picturesInHand } from '../../model/noteDocBlocks'
 import { picturesThere } from '../../model/noteDocPictures'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -15,7 +15,7 @@ import type { MarksFieldHandle } from '../explain/MarksField'
 import { newLinks } from '../explain/meanwhile'
 import { pastedPictures, pictureFromFile } from '../explain/pictures'
 import { linkWaits, ownLine } from '../explain/tools'
-import { ADD_PICTURE, DONE, LINK_HELP, LOOK_EMPTY, PICTURE_HELP, PICTURE_SHOWS } from '../explain/words'
+import { ADD_PICTURE, DONE, KEEP_MINE, KEEP_THERE, LINK_HELP, LOOK_EMPTY, MEANWHILE, MEANWHILE_AGAIN, nowGone, ONE_STAYS, PICTURE_HELP, PICTURE_SHOWS, THERE_NOW } from '../explain/words'
 import { Button, Dialog, Segmented, useModEnter } from '../kit'
 import { keepsWhatIsRead } from './asLooks/noteDocSteps'
 import { NoteLooksSurface } from './asLooks/NoteLooksSurface'
@@ -28,7 +28,9 @@ import { handWithin } from './noteDocHandLetters'
 import { handSteps, wayOfInput } from './noteDocHandSteps'
 import type { Way } from './noteDocHandSteps'
 import { keepNote } from './noteDocKeep'
-import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
+import { holdsTheSame, noteThereNow } from './noteDocMeanwhile'
+import type { NoteThere } from './noteDocMeanwhile'
+import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
 import type { Mode } from './noteDocWords'
 import './noteDoc.css'
 
@@ -46,6 +48,11 @@ import './noteDoc.css'
  * EVERY WAY OUT KEEPS WHAT WAS TYPED, as the field on the stage does (`commitLabel`): Done, Mod+Enter, Esc, the
  * close button and a press beside the dialog. One step of Undo, and none where nothing was typed. Done and
  * Mod+Enter also settle whether the note reads as Markdown from then on (./noteDocKeep.ts).
+ *
+ * EVERY WAY OUT ASKS THE DRAWING FIRST (./noteDocMeanwhile.ts): an operation or a second window may have written
+ * the note under the open dialog. Where one did and words were typed, nothing is written: the dialog stays, says
+ * so, shows what is there now over the words of the person, and two choices stand where Done stood. Where
+ * nothing was typed the dialog closes and writes nothing at all: nothing of the person's is lost.
  * `typedAhead` is what was typed while this body was on its way: it stands after the note's words.
  *
  * A SWITCH OF TWO AT THE HEAD: "Markdown" is the field with the look beside it; "As it looks" is the look alone,
@@ -90,10 +97,18 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   /** The steps taken in the look: kept while the way is switched, let go where the Markdown itself is typed into. */
   const looksSteps = useRef(noSteps())
   const typedAsItLooks = useMemo(() => read.notes.length === 0 && keepsWhatIsRead(read.blocks), [read])
+  /** What the note held as the dialog opened: a press that would write asks whether it still does. */
+  const [opened] = useState<NoteThere>(() => (id === null ? 'gone' : noteThereNow(useDoc.getState().doc, id)))
+  /** What another wrote into the note meanwhile, as a press found it and the dialog now shows it: the next press is asked against it. */
+  const [met, setMet] = useState<{ now: NoteThere; times: number } | null>(null)
+  /** The note is out of the drawing, or no sticky note any more: the person's words have nothing left to be written on. */
+  const noneLeft = met !== null && typeof met.now === 'string'
   const root = useRef<HTMLDivElement>(null)
   const marksField = useRef<MarksFieldHandle>(null)
   const looks = useRef<NoteLooksHandle>(null)
+  const firstOfTwo = useRef<HTMLButtonElement>(null)
   const lookLabel = useId()
+  const thereLabel = useId()
 
   const type = (next: string, way: Way = 'new'): void => {
     const held = withinBound(next)
@@ -108,10 +123,46 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
     type(next, fieldWay.current)
     fieldWay.current = 'new'
   }
+  const close = (): void => useUI.getState().openDialog(null)
+  /** A way out. While the two choices stand it writes nothing and loses nothing: the keyboard goes to the first of them. */
   const keep = (pressedDone: boolean): void => {
-    if (id !== null) keepNote(id, typed.text, began.text, pressedDone, hand.current)
-    useUI.getState().openDialog(null)
+    if (met) return firstOfTwo.current?.focus()
+    if (id !== null) {
+      const now = noteThereNow(useDoc.getState().doc, id)
+      if (holdsTheSame(opened, now)) keepNote(id, typed.text, began.text, pressedDone, hand.current)
+      else if (typed.text !== began.text) return setMet({ now, times: 1 })
+    }
+    close()
   }
+  /** Asked again at a choice, against what the dialog shows as there now: changed once more, nothing is written and the dialog shows that. */
+  const stands = (shown: NoteThere): boolean => {
+    const now = id === null ? shown : noteThereNow(useDoc.getState().doc, id)
+    if (holdsTheSame(shown, now)) return true
+    setMet({ now, times: (met?.times ?? 0) + 1 })
+    return false
+  }
+  /** The words of the person and the hand of the dialog, wherever they differ from what is there now: one step of Undo brings that back. */
+  const keepMine = (): void => {
+    if (id === null || !met || typeof met.now === 'string' || !stands(met.now)) return
+    keepNote(id, typed.text, met.now.label, true, hand.current)
+    close()
+  }
+  /** What another wrote stays, and the person's words go with the dialog: only what they have seen there is kept so. */
+  const keepThere = (): void => {
+    if (met && stands(met.now)) close()
+  }
+  /**
+   * A choice takes no press that the browser counts as the second of a double press: that press began on Done,
+   * which stood there a moment before, and the person has not seen the choice.
+   */
+  const chosen = (take: () => void) => (e: ReactMouseEvent): void => {
+    if (e.detail < 2) take()
+  }
+  // The press that first finds another's write leaves the keyboard on the first of the two choices. Where the note
+  // was changed again it stays on the choice the person pressed; with nothing left to write on it goes to the one that is left.
+  useEffect(() => {
+    if (met && (met.times === 1 || noneLeft)) firstOfTwo.current?.focus()
+  }, [met, noneLeft])
 
   const take = (at: number, picture: string): void => {
     hand.current = [...hand.current.slice(0, at), picture, ...hand.current.slice(at + 1)]
@@ -159,10 +210,32 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   // Mod+Enter is Done.
   useModEnter(root, () => keep(true))
 
-  const footer = (
+  const footer = met ? (
+    <>
+      <Button ref={noneLeft ? undefined : firstOfTwo} disabled={noneLeft} onClick={chosen(keepMine)}>
+        {KEEP_MINE}
+      </Button>
+      <Button ref={noneLeft ? firstOfTwo : undefined} aria-describedby={thereLabel} onClick={chosen(keepThere)}>
+        {KEEP_THERE}
+      </Button>
+    </>
+  ) : (
     <Button variant="primary" shortcut="Mod+Enter" onClick={() => keep(true)}>
       {DONE}
     </Button>
+  )
+  const meanwhile = met && (
+    <div className="note-doc__meanwhile">
+      <p key={met.times} className="note-doc__mind" role="alert">
+        {`${met.times > 1 ? MEANWHILE_AGAIN : MEANWHILE} ${ONE_STAYS}`}
+      </p>
+      <p id={thereLabel} className="note-doc__label">
+        {THERE_NOW}
+      </p>
+      <div className="note-doc__look note-doc__there" role="group" aria-labelledby={thereLabel} tabIndex={0} data-testid="note-doc-there">
+        <ThereNow there={met.now} />
+      </div>
+    </div>
   )
 
   const look = (
@@ -186,6 +259,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   return (
     <Dialog open onClose={() => keep(false)} title={TITLE} footer={footer} width={860}>
       <div ref={root} className="note-doc" data-testid="note-doc">
+        {meanwhile}
         <Segmented className="note-doc__mode" size="sm" aria-label={MODE} value={mode} options={MODES} onChange={setMode} />
         {mode === 'looks' && (
           <div className="note-doc__see note-doc__see--alone">
@@ -242,4 +316,15 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
       </div>
     </Dialog>
   )
+}
+
+/**
+ * The note as it is in the drawing now, where another wrote it under the open dialog: read as the look of this
+ * dialog reads every text and drawn by the one renderer, told that nothing can be pressed.
+ */
+function ThereNow({ there }: { there: NoteThere }) {
+  if (there === 'gone') return <p className="note-doc__empty">{nowGone(1, 1)}</p>
+  if (there === 'turned') return <p className="note-doc__empty">{NOT_A_NOTE_NOW}</p>
+  const blocks = noteDocBlocks(there.label, there.pictures)
+  return blocks.length > 0 ? <Explanation blocks={blocks} live={false} as={AS_NOTE} /> : <p className="note-doc__empty">{NO_WORDS_NOW}</p>
 }

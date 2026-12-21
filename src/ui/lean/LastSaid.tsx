@@ -9,6 +9,7 @@ import { readingTime } from '../chrome/toastTiming'
 import { useCommand } from '../chrome/useCommand'
 import { useWhereKept } from '../chrome/useKeeping'
 import { Tooltip } from '../kit'
+import { useHearsPointer } from '../linked/restingPointer'
 import { ToneIcon } from '../Toasts'
 import { toldUpTo, useSaid, wordsAreCut } from './hearer'
 import { withoutWayBack } from './lineSays'
@@ -65,6 +66,8 @@ function Words({ words, whole }: { words: string; whole: string }) {
 }
 
 export function LastSaid() {
+  // The button of a saying that offers a command knows where the pointer was before it came.
+  useHearsPointer()
   const standing = useSaid((s) => s.said.standing)
   const row = useSaid((s) => s.said.rows.find((one) => one.key === s.said.standing?.key))
   const past = useDoc((s) => s.past)
@@ -103,7 +106,7 @@ export function LastSaid() {
           {undo.title}
         </CommandButton>
       )}
-      {!withUndo && standing.action !== undefined && <OfferedCommand command={standing.action} tooltipSide="bottom" />}
+      {!withUndo && standing.action !== undefined && <OfferedCommand key={order} command={standing.action} tooltipSide="bottom" />}
     </span>
   )
 }

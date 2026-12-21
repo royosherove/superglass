@@ -7,6 +7,7 @@ import { styleCommands } from '../../commands/defs/style'
 import { installHotkeys, registerCommands } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { blocksOfMarks } from '../../model/explanationMarks'
+import { PNG } from '../../model/testing/pictures'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -212,6 +213,15 @@ describe('the dialog of a sticky note', () => {
     act(() => useDoc.getState().updateNode('note', { label: 'Written by another window' }))
     act(() => button('Done').click())
     expect([label(), steps() - before]).toEqual(['Written by another window', 1])
+  })
+
+  it('at Done with nothing typed leaves a picture that another laid meanwhile, with its line and the word', async () => {
+    await open()
+    const pictured = { label: `${BEGAN}\n\n![the gate](picture 1)`, labelAs: 'markdown', pictures: [PNG] } as const
+    act(() => useDoc.getState().updateNode('note', { ...pictured, pictures: [...pictured.pictures] }))
+    const [before, drawing] = [steps(), useDoc.getState().doc]
+    act(() => button('Done').click())
+    expect([useDoc.getState().doc === drawing, steps() - before, useDoc.getState().doc.nodes.note]).toEqual([true, 0, expect.objectContaining(pictured)])
   })
 
   it('holds as many characters as a label and says so when more came: the reader is never handed more', async () => {

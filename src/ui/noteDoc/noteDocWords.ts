@@ -39,6 +39,13 @@ export const NOT_OF_FOUR_KINDS = 'A sticky note takes a PNG, a JPEG, a GIF or a 
 /** Where the pictures of the whole drawing leave no room for one more of this size. */
 export const DRAWING_IS_FULL = 'The pictures of this drawing leave no room for that one, so nothing was added. Take a picture out of a note or an explanation first.'
 
+/**
+ * Among what is there now, where another wrote the note while the dialog was open (the sentences of that are an
+ * explanation's, ../explain/words.ts): the note was turned into another shape, or holds no words.
+ */
+export const NOT_A_NOTE_NOW = 'It is no longer a sticky note.'
+export const NO_WORDS_NOW = 'No words.'
+
 const SAID_SHOWN = 3
 /**
  * Under the field where the look does not show a part of the text as it is written: the reader's own sentences

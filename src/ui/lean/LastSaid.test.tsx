@@ -176,6 +176,41 @@ describe('what was last said, at the right of the place line', () => {
     expect([saying()?.querySelector('button'), said()]).toEqual([null, 'Made a Sankey from 2 rows.'])
   })
 
+  describe('the button of a saying under a pointer', () => {
+    const TABLE = ['Salary,Budget,80', 'Budget,Rent,30'].join('\n')
+    const texts = () => Object.values(useDoc.getState().doc.nodes).filter((one) => one.kind === 'text')
+    const offer = () => saying()?.querySelector<HTMLElement>('button')
+    /** What a browser tells of a pointer at a place: where it is, and one press behind a press. */
+    const told = (type: string, clientX: number) => new MouseEvent(type, { clientX, clientY: 60, detail: 1, bubbles: true, cancelable: true })
+    const pointerAt = (x: number) => act(() => void window.dispatchEvent(told('pointermove', x)))
+    const pressAt = (x: number) => act(() => void offer()?.dispatchEvent(told('click', x)))
+
+    it('is the saying’s own child, as the line’s sheet places a button, and takes at once the press of a pointer that rested somewhere else when it came up', () => {
+      draw()
+      pointerAt(300)
+      act(() => void pasteText(TABLE))
+      expect(offer()?.parentElement).toBe(saying())
+      pressAt(900)
+      expect(texts().map((one) => one.label)).toEqual([TABLE])
+    })
+
+    it('takes no press of a pointer that rested where it came up, and waits anew with each saying; a pointer that has been somewhere else since is taken', () => {
+      draw()
+      pointerAt(900)
+      act(() => void pasteText(TABLE))
+      pressAt(900)
+      expect([texts().length, offer()?.textContent]).toEqual([0, 'Paste as text instead'])
+      // The pointer has been somewhere else by now, and a second saying brings the button anew under it.
+      pointerAt(960)
+      act(() => toast('The rows can be read as text too.', 'info', 'edit.pasteAsText'))
+      pressAt(960)
+      expect([texts().length, offer()?.textContent]).toEqual([0, 'Paste as text instead'])
+      pointerAt(900)
+      pressAt(900)
+      expect(texts().map((one) => one.label)).toEqual([TABLE])
+    })
+  })
+
   it('leaves off, beside its own “Undo”, the last sentence that only names the way back: the button says it; the claim is of the words printed, the row and the rest of the pointer keep the saying whole, and where the button goes the saying says its way back again', () => {
     vi.useFakeTimers()
     draw()

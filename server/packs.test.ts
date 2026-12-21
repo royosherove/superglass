@@ -790,6 +790,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     ['a fill that is no colour', 'red.json', shape({ style: { fill: 'red' } }), '"shapes/red.json" was left: "style.fill" must be a colour like "#8e47ff"; it is "red".'],
     ['a line that is no colour', 'edge.json', shape({ style: { stroke: 'crimson' } }), '"shapes/edge.json" was left: "style.stroke" must be a colour like "#8e47ff"; it is "crimson".'],
     ['dashes of a sort that no outline has', 'wavy.json', shape({ style: { dash: 'wavy' } }), '"shapes/wavy.json" was left: "style.dash" must be "dashed" or "dotted"; it is "wavy".'],
+    ['a font that the app does not have', 'slab.json', shape({ style: { font: 'slab' } }), '"shapes/slab.json" was left: "style.font" must be "mono"; it is "slab".'],
     ['an outline the app does not have', 'odd.json', shape({ kind: 'blob' }), /^"shapes\/odd\.json" was left: "kind" must be one of the outlines \(.*\); it is "blob"\.$/],
     ['a text that is not JSON', 'broken.json', '{ "name": ', /^"shapes\/broken\.json" was left: The file is not JSON, so no shape was read\./],
     ['a shape it says it is like that is none of the app\'s', 'alike.json', shape({ like: 'no-such-shape' }), '"shapes/alike.json" was left: "like" must be the id of a shape that comes with Superglass; it is "no-such-shape".'],

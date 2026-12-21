@@ -526,6 +526,70 @@ for (const { where, shell } of INTERFACES) {
     }
   })
 
+  test(`${where}: the message of a change that a check found carries the button of the update; it takes no press of a pointer that rested where it came up; one press of a pointer that moved opens the changed diagram in a new tab, and the button is gone`, async ({ page, request }, testInfo) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Desk ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+    const changed = await make(request, `Ledger changed ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    const linked = 'https://sketches.example/team/ledger.superglass.json'
+    try {
+      const document = ((await (await request.get(`/api/diagrams/${changed.id}`)).json()) as { document: unknown }).document
+      // The case answers the route itself, as the server does: a check finds a change that waits, an update makes it the copy.
+      const kept = { name: `Ledger ${tag}`, host: 'sketches.example', fetched: new Date(Date.now() - 120_000).toISOString(), bytes: 2048, fetchedHere: true, changed: true, previous: false }
+      const taken = { card: { ...kept, name: changed.name, fetched: new Date().toISOString(), changed: false, previous: true }, document }
+      const sent: string[] = []
+      await page.route('**/api/linked', async (route) => {
+        const asked = route.request().postDataJSON() as { address: string; do: string }
+        sent.push(asked.do)
+        const body = asked.do === 'check' ? { found: 'changed', card: kept } : taken
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: asked.address, host: 'sketches.example', ...body }) })
+      })
+      const errors = await openApp(page, `doc=${home.id}&mode=2d&theme=dark${shell}`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await linkTheShape(page, linked)
+      const [check, update] = await Promise.all(COPY_COMMANDS.map((command) => titleOf(page, command)))
+
+      await select(page, id)
+      await runFromList(page, check)
+      // The message stands beside its button: a pop-up over the stage, or the saying on the place line of the simple interface.
+      const said = shell === '' ? page.locator('.chrome-toast-kept') : page.getByTestId('lean-said')
+      const offer = `button[data-command="${COPY_COMMANDS[1]}"]`
+      const button = said.locator(offer)
+      await expect(said.getByText('Changed online.', { exact: false }).first()).toBeVisible()
+      await expect(button).toHaveText(update)
+      const picture = testInfo.outputPath('the-update-offered.png')
+      await page.screenshot({ path: picture })
+      await testInfo.attach('a change that offers its update', { path: picture, contentType: 'image/png' })
+
+      // The button goes with the selection and comes back with it, under a pointer that rests where it stood:
+      // a press of that pointer, which never moved, is not taken.
+      const box = (await button.boundingBox())!
+      const rests = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await page.mouse.move(rests.x, rests.y)
+      await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+      await expect(page.locator(offer)).toHaveCount(0)
+      await select(page, id)
+      await expect(button).toHaveText(update)
+      const back = (await button.boundingBox())!
+      expect(rests.x > back.x && rests.x < back.x + back.width && rests.y > back.y && rests.y < back.y + back.height).toBe(true)
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect(button).toHaveText(update)
+      expect(await onStage(page)).toBe(home.name)
+
+      // One press of a pointer that has been somewhere else takes the change: the changed diagram is in front in a new tab, and nothing is left to press.
+      await page.mouse.move(rests.x + 60, rests.y - 80)
+      await button.click()
+      await expect.poll(() => onStage(page)).toBe(changed.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      expect(sent).toEqual(['check', 'update'])
+      await expect(page.locator(offer)).toHaveCount(0)
+      expect(errors).toEqual([])
+    } finally {
+      for (const each of [home, changed]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+    }
+  })
+
   test(`${where}: a kept copy that the person said yes to is checked by itself when they go inside a day later, once; a change is said and not taken; the row of the shape's menu takes the yes back; nothing is asked when the drawing is loaded again`, async ({ page, request }, testInfo) => {
     test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
     const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`

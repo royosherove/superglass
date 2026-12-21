@@ -1,7 +1,9 @@
 # The packages of others inside the viewer of embedded diagrams (dist/v1/viewer.min.js), one a line:
 # the name, a colon, and the licence that the package declares, in its own words. The line of a package
-# that brings no licence file ends with "; no licence file". The build of the viewer stops where this
-# list and the file differ, and says the line to add, to take out or to turn.
+# that brings no licence file ends with "; no licence file": lay the licence text of its version into
+# src/embed/build/licenceTexts/ first, under the name that the build says, and the notices file holds it.
+# The build of the viewer stops where this list and the file differ, and says the line to add, to take
+# out or to turn.
 @babel/runtime: MIT
 @fontsource/barlow-semi-condensed: OFL-1.1
 @react-three/drei: MIT

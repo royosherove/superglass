@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A shape of a pack can come in the monospace font. In the shape's file, write `"font": "mono"`
+  under `style`. A text or a note made from that shape shows its words in the monospace font. On
+  any other shape the font is ignored.
+- If an agent or another window changes a sticky note while its editor is open, your text no longer
+  replaces theirs unseen. Nothing is written: the editor stays open, says so and shows what is in
+  the note now above your text. Choose "Keep mine" (one Undo brings theirs back) or "Keep what is
+  there now". If you typed nothing, the editor closes and their change stays.
+- When the app says that a linked diagram has changed online, the message has a button, “Update the
+  linked diagram”: one press opens the changed diagram in a new tab. The button is for the diagram
+  that the message is about. Select another linked diagram and the message goes away, so the button
+  never updates a different one.
 - Split a layer in two. Right-click a layer's name in the 3D view, or its row in the Layers panel, and
   choose "Split layer": the shapes you selected on that layer move to a new layer beside it, at the same
   height, each of the two on its own sheet. With nothing selected you get an empty layer beside it. Drag

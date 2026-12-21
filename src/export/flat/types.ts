@@ -1,4 +1,5 @@
 import type { Artwork } from '../../art'
+import type { Run } from '../../art/run'
 import type { SignMark, StateMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
 import type { CableOfStrand } from '../../geometry/bundles'
@@ -142,6 +143,8 @@ export interface FlatPart {
   fillOpacity?: number
   /** How strong this part's line is, where it is not whole: the dashes of a zone alone have one. */
   strokeOpacity?: number
+  /** How this part's fill runs from one colour into another, in the units of its path: the body of a shape whose fill runs alone has one (./runsOff.ts). */
+  run?: Run
 }
 
 /**

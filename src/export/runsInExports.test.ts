@@ -15,7 +15,7 @@ import { renderSvg } from './svg'
  * says nothing of it.
  */
 
-const ONE_COLOUR = 'Each gradient of a picture is one colour in this file: the colour at its middle.'
+const ONE_COLOUR = 'Each gradient is one colour in this file: the colour at its middle.'
 
 /** What each kind of file says after it was made of a drawing. */
 const SAID_BY: Record<string, (doc: ArchDocument) => Promise<string>> = {

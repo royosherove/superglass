@@ -14,6 +14,12 @@
 // also say what the file may not hold and how much it may weigh. The build fails where one of them is not met.
 // The comment and the notices file are made by the tables of src/embed/build too: the build stops where a
 // package inside the file is not in the kept list, or brings no licence text and its line does not say so.
+// For such a package the notices file holds the text that src/embed/build/licenceTexts/ keeps for its version:
+// lay the text in there before the line says so. The build stops at a kept text of any other package or version.
+// For a pack inside whose names or pictures are of others, the notices file holds the paragraph that the page
+// THIRD-PARTY-NOTICES.md says of it, as the page has it: the build stops where the page has no such paragraph.
+// A package inside that offers a choice of licences is said with the line of that page on the licence taken,
+// and the build stops where the page has no line of it.
 // The files that `vite build` wrote are not touched: this build writes dist/v1/ and dist-first-page/ and nothing
 // else. The first page stands outside dist/, so the package and the server of the app, which hand out what is
 // in dist/, hold the viewer's file and no page.
@@ -49,6 +55,7 @@ const { keptComment, licenceInShort } = await sourceOf('src/embed/build/keptComm
 const { NOTICES_FILE } = await sourceOf('src/embed/build/viewerNotices.ts')
 const { insideOf, declaredLicence, keptList, heldToTheList, KEPT_LIST } = await sourceOf('src/embed/build/packagesInside.ts')
 const { noticesOfTheViewer } = await sourceOf('src/embed/build/licenceFiles.ts')
+const { KEPT_TEXTS } = await sourceOf('src/embed/build/keptLicenceText.ts')
 
 const CUT = '\0not-in-the-viewer'
 const LAID = '\0laid-style:'
@@ -156,7 +163,7 @@ export async function buildViewer({ folder = from(FOLDER), firstPageIn = from(FI
   const { laid, modules: ofTheStage } = await stageLaid(entry)
   const { code: loader, modules: ofTheLoader } = await oneScript('src/embed/build/viewerStart.ts')
   const { packages, files, list } = insideTheFile([...ofTheStage, ...ofTheLoader])
-  const notices = orStop(() => noticesOfTheViewer({ top: ROOT, name: NAME.display, version: laid.version }, packages, files, list))
+  const notices = orStop(() => noticesOfTheViewer({ top: ROOT, name: NAME.display, version: laid.version, kept: from(KEPT_TEXTS) }, packages, files, list))
   if (notices.includes(ROOT)) stop('The notices file names the folder that it was built in.')
   const whose = orStop(() => keptComment({ name: NAME.display, version: laid.version, licence: licenceInShort(readFileSync(from('LICENSE'), 'utf8')), notices: NOTICES_FILE }))
   const viewer = `${whose}(function(){var __STAGE_LAID__=${asciiWhole(JSON.stringify(laid))};\n${loader.trim()}\n})();\n`

@@ -15,7 +15,7 @@ import { usePreview } from './usePreview'
  */
 
 const FLAT: PreviewPlan = { source: 'flat', aspect: 1, background: 'document', framing: 'view', run: true }
-const ONE_COLOUR = 'Each gradient of a picture is one colour in this preview: the colour at its middle.'
+const ONE_COLOUR = 'Each gradient is one colour in this preview: the colour at its middle.'
 
 function Preview({ plan }: { plan: PreviewPlan }) {
   const { url, failed, leftOut } = usePreview(plan, false)

@@ -144,7 +144,7 @@ describe('the SVG of a drawing whose pictures run, asked for one colour', () => 
   it('holds no entry and tells once that each gradient is one colour', async () => {
     const doc = drawingOfPictures([{ text: lantern(ROSE_TO_NAVY, TEAL_TO_OCHRE) }, { text: kite(TEAL_TO_OCHRE) }])
     expect(entriesOf(svgOf(doc, { pictures: 'one-colour', tell: tellNobody }))).toEqual([])
-    expect(await saidOf(doc, { pictures: 'one-colour' })).toBe('Each gradient of a picture is one colour in this file: the colour at its middle.')
+    expect(await saidOf(doc, { pictures: 'one-colour' })).toBe('Each gradient is one colour in this file: the colour at its middle.')
   })
 })
 

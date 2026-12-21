@@ -341,3 +341,73 @@ describe('a file that says too much, or what nobody sees', () => {
     expect(faultsOf({ ...ROUTER, name: '\u200b\u2060' })[0]).toMatch(/^"name" must say .*; it is empty\.$/)
   })
 })
+
+describe('the font that a shape\'s file says under its style', () => {
+  const OUTLINES: ShapeLists<'text' | 'note' | 'box', 'Agents' | 'Tools'> = {
+    kinds: ['text', 'note', 'box'],
+    groups: ['Agents', 'Tools'],
+    hasGlyph: () => false,
+    shipped: (id) => (id === 'caption' ? { kind: 'text', group: 'Tools' } : undefined),
+  }
+  const LEDGER = { name: 'Ledger line', hint: 'One row of figures, column under column', group: 'Tools' }
+  const mustBe = (value: string): string => `"style.font" must be "mono"; it is ${value}.`
+  const read = (file: unknown) => readShape('ledger-line', textOf(file), OUTLINES)
+
+  it.each(['text', 'note'] as const)('is read whole on a %s, and nothing is left', (kind) => {
+    expect(read({ ...LEDGER, kind, style: { font: 'mono' } })).toEqual({
+      ok: true,
+      shape: { id: 'ledger-line', ...LEDGER, kind, label: 'Ledger line', style: { font: 'mono' } },
+      order: undefined,
+      left: [],
+    })
+  })
+
+  it('is taken by a file with no outline of its own that is like a text of the app', () => {
+    expect(read({ name: LEDGER.name, hint: LEDGER.hint, like: 'caption', style: { font: 'mono' } })).toMatchObject({ ok: true, shape: { kind: 'text', style: { font: 'mono' } }, left: [] })
+  })
+
+  it('is left on an outline that draws no font: the shape is taken without the word, and one sentence says so', () => {
+    expect(read({ ...LEDGER, kind: 'box', style: { font: 'mono', bold: true } })).toEqual({
+      ok: true,
+      shape: { id: 'ledger-line', ...LEDGER, kind: 'box', label: 'Ledger line', style: { bold: true } },
+      order: undefined,
+      left: ['"style.font" is drawn on a text shape and a note: the shape was taken without it.'],
+    })
+  })
+
+  it.each<[string, unknown, string]>([
+    ['another word', 'slab', '"slab"'],
+    ['the word with a capital', 'Mono', '"Mono"'],
+    ['a space before the word', ' mono', '" mono"'],
+    ['a space after the word', 'mono ', '"mono "'],
+    ['the empty text', '', '""'],
+    ['a number', 7, '7'],
+    ['true', true, 'true'],
+    ['a list that holds the word', ['mono'], 'a list'],
+    ['an object', { mono: true }, 'an object'],
+    ['null', null, 'empty (null)'],
+    ['a word that every object has: constructor', 'constructor', '"constructor"'],
+    ['a word that every object has: toString', 'toString', '"toString"'],
+    ['a word that every object has: hasOwnProperty', 'hasOwnProperty', '"hasOwnProperty"'],
+    ['a word that every object has: __proto__', '__proto__', '"__proto__"'],
+  ])('gives no shape for %s, on an outline that draws a font and on one that draws none', (_what, font, value) => {
+    for (const kind of OUTLINES.kinds) expect(read({ ...LEDGER, kind, style: { font } }), kind).toEqual({ ok: false, faults: [mustBe(value)] })
+  })
+
+  it('says 40 letters at the most of a value of 100,000', () => {
+    const answer = read({ ...LEDGER, kind: 'text', style: { font: 'q'.repeat(100_000) } })
+    const faults = answer.ok ? [] : answer.faults
+    expect(faults).toHaveLength(1)
+    expect(faults[0].split('q').length - 1).toBe(40)
+    expect(faults[0].length).toBeLessThan(100)
+  })
+
+  it('is a property nobody knows where it stands beside the style and not under it', () => {
+    expect(read({ ...LEDGER, kind: 'text', font: 'mono' })).toEqual({
+      ok: true,
+      shape: { id: 'ledger-line', ...LEDGER, kind: 'text', label: 'Ledger line' },
+      order: undefined,
+      left: ['Ignored the unknown property "font".'],
+    })
+  })
+})

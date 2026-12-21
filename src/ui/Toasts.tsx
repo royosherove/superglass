@@ -26,6 +26,7 @@ import type { WindowBox } from './chrome/toastPlace'
 import { pointIsOnMessage } from './chrome/toastPointer'
 import { GRACE_MS } from './chrome/toastTiming'
 import { screenBounds, selectionWorldPoints } from './inspector/anchor'
+import { useHearsPointer } from './linked/restingPointer'
 import './chrome/chrome.css'
 
 /** How long a dismissed toast stays mounted so it can fade out (matches `chrome-toast-out` in chrome.css). */
@@ -388,6 +389,8 @@ export function ToneIcon({ tone }: { tone: Toast['tone'] }) {
  * (`StageStatus`): both are what the app says, and both must be there when the rest of the interface is hidden.
  */
 export function Toasts() {
+  // The button of a message that offers a command knows where the pointer was before it came.
+  useHearsPointer()
   const toasts = useUI((s) => s.toasts)
   const showUI = useUI((s) => s.showUI)
   // Which of the two interfaces is in use: where the messages stand to a popover goes by it (chrome.css).

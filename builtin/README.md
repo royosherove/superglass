@@ -178,7 +178,7 @@ a shape by its id, so a file is not renamed. The file itself holds no id. What i
 | `kind` | must | Its outline: one of the keys of `KINDS` in the same file (`box`, `roundedBox`, `hexagon`, `cylinder`, …). |
 | `like` | may | The id of a shape that comes with the app. The shape runs as that one, and takes its outline, its family, its size and its data flow wherever its own file leaves them out: with `like`, `kind` and `group` may be left out. |
 | `label` | may | The name under a new shape, where that is not `name`. |
-| `style` | may | `{ "fill": "#8e47ff", "opacity": 0.9 }`: a colour as `#rgb` or `#rrggbb`, and an opacity from 0 to 1. Also `strokeWidth` (0 to 100), `fontSize` (1 to 1000) and `bold` (true or false). And `stroke`, the colour of the shape's line, with `dash` for the line of a zone: `"dashed"` or `"dotted"`. |
+| `style` | may | `{ "fill": "#8e47ff", "opacity": 0.9 }`: a colour as `#rgb` or `#rrggbb`, and an opacity from 0 to 1. Also `strokeWidth` (0 to 100), `fontSize` (1 to 1000) and `bold` (true or false). And `stroke`, the colour of the shape's line, with `dash` for the line of a zone: `"dashed"` or `"dotted"`. And `font`: `"mono"` shows the words of a `text` or a `note` in the monospace font. On any other outline the font is ignored. |
 | `size` | may | `{ "width": 170, "depth": 104, "height": 16 }` in the drawing's units, each above 0. A side left out keeps the outline's own. |
 | `sim` | may | Its data flow in the Basic interface, such as `{ "delay": 0.4 }`. The fields, and what each takes, are the table `SIM_FIELDS` in `src/model/simRow.ts`. |
 | `glyph` | may | The name of one of the app's glyphs (`src/glyphs`): the sign on the shape where no picture draws it. |

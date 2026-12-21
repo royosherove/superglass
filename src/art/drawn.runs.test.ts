@@ -6,7 +6,7 @@ import { hearingWhatAPreviewLeavesOut, hearingWhatIsLeftOut } from './drawn'
  * shapes were told, after what is said of pictures that are left out and of the bands of a Sankey.
  */
 
-const IN_THE_FILE = 'Each gradient of a picture is one colour in this file: the colour at its middle.'
+const IN_THE_FILE = 'Each gradient is one colour in this file: the colour at its middle.'
 
 describe('what is said of the gradients of pictures', () => {
   it('says once that each gradient is one colour in the file, however many shapes were told', async () => {
@@ -18,7 +18,7 @@ describe('what is said of the gradients of pictures', () => {
 
   it('says it of the preview in the preview’s own words', async () => {
     const { leftOut } = await hearingWhatAPreviewLeavesOut(async (hear) => hear('run-one-colour', 'n1'))
-    expect(leftOut).toBe('Each gradient of a picture is one colour in this preview: the colour at its middle.')
+    expect(leftOut).toBe('Each gradient is one colour in this preview: the colour at its middle.')
   })
 
   it('says it last, and counts no shape that was told of it among the pictures that are left out', async () => {
@@ -27,6 +27,6 @@ describe('what is said of the gradients of pictures', () => {
       hear('band-one-colour', 'e1')
       hear('unreadable', 'picture')
     })
-    expect(leftOut).toMatch(/^A picture of the drawing is left out of this file: .* Each band of a Sankey has one colour in this file: slides cannot blend two colours along a band\. Each gradient of a picture is one colour in this file: the colour at its middle\.$/)
+    expect(leftOut).toMatch(/^A picture of the drawing is left out of this file: .* Each band of a Sankey has one colour in this file: slides cannot blend two colours along a band\. Each gradient is one colour in this file: the colour at its middle\.$/)
   })
 })

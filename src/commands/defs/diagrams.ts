@@ -1,7 +1,7 @@
 import { allNodes, isInsideSubDiagram, similarNodes, subDiagramsOf } from '../../model/diagrams'
 import type { SimilarBy } from '../../model/diagrams'
 import type { LinkAddress } from '../../model/linkAddress'
-import { addressLinkedBy, OPENS_LINKED, opensItsLink } from '../../model/linkedDiagram'
+import { OPENS_LINKED, opensItsLink } from '../../model/linkedDiagram'
 import type { ID, NodeItem, SubDiagram } from '../../model/types'
 import { clicksInsideAreAnsweredBy } from '../../scene/clickGoesInside'
 import { closeToRoot } from '../../scene/diagramTransition'
@@ -14,11 +14,12 @@ import { openPlaceHere, whyNoPlaceHere, whyNoPlaceOf } from '../../ui/docTabs/pl
 import { insideByClick, openInTabOf } from '../../ui/docTabs/tabByClick'
 import { isChecking } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
+import { copyAddress } from '../../ui/linked/copySpokenOf'
 import { askToForget } from '../../ui/linked/forget'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { goKept } from '../../ui/linked/kept'
 import { openKeptList } from '../../ui/linked/keptCopies'
-import { copyInFront, inPlace, useMetCopies } from '../../ui/linked/opened'
+import { inPlace, useMetCopies } from '../../ui/linked/opened'
 import { pressIsFor } from '../../ui/linked/rowPress'
 import { switchYes, yesStands } from '../../ui/linked/standingYes'
 import type { MetCopy } from '../../ui/linked/opened'
@@ -90,14 +91,6 @@ async function openInTab(): Promise<void> {
   const node = onlySelectedNode()
   if (!node) openPlaceHere()
   else await openInTabOf(node.id)
-}
-
-/**
- * The web address that the commands about a kept copy speak of: the one the selected Diagram shape links to,
- * else the address of the kept copy that stands in front.
- */
-function copyAddress(): LinkAddress | undefined {
-  return addressLinkedBy(onlySelectedNode() ?? undefined) ?? copyInFront()
 }
 
 /** Whether the app checks that address by itself when the person goes inside its shape: they said yes to it in this browser. */

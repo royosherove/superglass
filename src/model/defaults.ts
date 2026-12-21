@@ -16,6 +16,7 @@ import { markWritten } from './formatMarks'
 import { END_RISE_BOUNDS } from './geometry'
 import { newId } from './ids'
 import { newShapeTextSize, SHAPE_TEXT_SIZE } from './textSize'
+import { wordsAreAll } from './wordsAreAll'
 import type {
   ArchDocument,
   Color,
@@ -608,6 +609,17 @@ export function nodeLabelPlacement(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg
  * same look whatever the theme, so a switch of theme leaves it. What its file says of its style holds over the
  * picture's body colour, as a person's colour does.
  */
+/**
+ * What a new shape of the outline `kind` takes of a concept's style: all of it, but for the font where the
+ * shape is no text and no note. The font is drawn on those two alone, and the name of any other shape would
+ * come in it.
+ */
+function styleFor(concept: ConceptSpec, kind: ShapeKind): Partial<NodeStyle> | undefined {
+  if (concept.style?.font === undefined || wordsAreAll({ kind })) return concept.style
+  const { font: _font, ...rest } = concept.style
+  return rest
+}
+
 export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook {
   const ownId = packPictureId(concept.id)
   const artId = ownId ?? themeArtId(themeId, concept.aws?.wears ?? concept.id)
@@ -619,7 +631,7 @@ export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook 
       kind: 'art',
       art: artId,
       size: { width: artwork.width, depth: artwork.depth, height: artwork.height ?? KINDS.art.size.height },
-      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, fill: artwork.bodyFill, ...(ownId !== null && concept.style) },
+      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, fill: artwork.bodyFill, ...(ownId !== null && styleFor(concept, 'art')) },
     }
   }
   const spec = KINDS[concept.kind]
@@ -660,7 +672,7 @@ export function createNode(input: NewNodeInput): NodeItem {
     ? { ...DEFAULT_NODE_STYLE, ...spec.style, fill: artwork.bodyFill, ...input.style }
     : look
       ? { ...look.style, ...input.style }
-      : { ...DEFAULT_NODE_STYLE, ...spec.style, ...concept?.style, ...input.style }
+      : { ...DEFAULT_NODE_STYLE, ...spec.style, ...(concept && styleFor(concept, kind)), ...input.style }
   // The drawing sizes what the kind, the concept, the theme and the artwork say: a size of the maker's own stays.
   if (input.drawing && input.style?.fontSize === undefined) style.fontSize = newShapeTextSize(style.fontSize, input.drawing)
   const node: NodeItem = {

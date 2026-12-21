@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { drawableConcepts } from '../art/grammar'
 import { packArtIds, packArtwork, packPictureId, registerPackPictures, shapeThemes } from '../art/registry'
+import { takesFont } from '../look/fields'
 import { takePack } from '../packs/take'
 import type { PackFound } from '../packs/take'
-import { CONCEPT_GROUPS, conceptById, conceptLook, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
+import { CONCEPT_GROUPS, conceptById, conceptLook, createDocument, createNode, KINDS, layCopiedConcepts, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { outlineWord } from './packFacts'
 import { applyShapeTheme, restyleNode } from './themes'
@@ -141,5 +142,52 @@ describe("a picture of a pack's own beside a shape", () => {
   it('no pack that comes with the app leaves a picture: each stands beside a shape and is read whole', () => {
     expect(SHIPPED_PACKS.flatMap((pack) => pack.left).filter((sentence) => sentence.includes('.svg was left'))).toEqual([])
     for (const pack of SHIPPED_PACKS) for (const id of pack.pictures.keys()) expect(packPictureId(id), id).toBe(`${pack.id}/${id}`)
+  })
+})
+
+describe('the font in the style of a concept whose own outline is a text', () => {
+  const TALLY: ConceptSpec = { id: 'x-inkwell.tally-sheet', name: 'Tally sheet', group: CONCEPT_GROUPS[0], kind: 'text', label: 'Tally sheet', hint: 'Figures in columns, one under the other', style: { font: 'mono', bold: true } }
+  const LAYER = 'ground'
+
+  /** Runs with the made-up concept laid as a copied pack's, and takes it back. */
+  function withTally<T>(run: () => T): T {
+    layCopiedConcepts([TALLY])
+    try {
+      return run()
+    } finally {
+      layCopiedConcepts([])
+    }
+  }
+
+  it('comes with a new shape of the concept, which is a text', () => {
+    withTally(() => expect(createNode({ layerId: LAYER, concept: TALLY.id })).toMatchObject({ kind: 'text', style: { font: 'mono', bold: true } }))
+  })
+
+  it('stays behind where another outline is asked beside the concept: the rest of the style comes, and a font that the caller hands stays', () => {
+    withTally(() => {
+      const box = createNode({ layerId: LAYER, concept: TALLY.id, kind: 'box' })
+      expect(box).toMatchObject({ kind: 'box', style: { bold: true } })
+      expect(box.style).not.toHaveProperty('font')
+      expect(createNode({ layerId: LAYER, concept: TALLY.id, kind: 'box', style: { font: 'mono' } }).style.font).toBe('mono')
+    })
+  })
+
+  it('comes with every outline on which an operation leaves a font, and with no other', () => {
+    withTally(() => {
+      for (const kind of LISTS.kinds) expect(createNode({ layerId: LAYER, concept: TALLY.id, kind }).style.font, kind).toBe(takesFont({ kind }) ? 'mono' : undefined)
+    })
+  })
+
+  it('stays behind where the pack draws the shape with a picture of its own: the rest of the style comes', () => {
+    withTally(() => {
+      const takeBack = registerPackPictures('inkwell', new Map([[TALLY.id, PICTURE]]))
+      try {
+        const drawn = createNode({ layerId: LAYER, concept: TALLY.id })
+        expect(drawn).toMatchObject({ kind: 'art', art: `inkwell/${TALLY.id}`, style: { bold: true } })
+        expect(drawn.style).not.toHaveProperty('font')
+      } finally {
+        takeBack()
+      }
+    })
   })
 })

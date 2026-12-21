@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createDocument, createNode } from '../model/defaults'
+import { takesFont } from '../look/fields'
+import { SHAPE_FONTS } from '../model/choices'
+import { CONCEPT_GROUPS, createDocument, createNode, KINDS, layCopiedConcepts } from '../model/defaults'
+import type { ShapeKind } from '../model/types'
 import { EXTENT, parseDocument } from '../model/validate'
 import { readCopiedShape } from './copied'
+import { copiedShapeId } from './id'
 
 const LISTS = { kinds: ['box'], groups: ['Agents'], hasGlyph: () => false }
 const file = (more: Record<string, unknown> = {}): string => JSON.stringify({ name: 'Crate', hint: 'A box of work.', group: 'Agents', kind: 'box', ...more })
@@ -32,5 +36,43 @@ describe('a shape\'s file of a copied pack', () => {
       expect(read.doc.nodes[node.id].size).toEqual(size)
       expect(read.warnings).toEqual([])
     }
+  })
+})
+
+describe('the font that a shape\'s file of a copied pack says', () => {
+  const OUTLINES = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph: () => false }
+  const tally = (more: Record<string, unknown> = {}): string => JSON.stringify({ name: 'Tally sheet', hint: 'Figures in columns, one under the other', group: CONCEPT_GROUPS[0], kind: 'text', ...more })
+  const read = (more: Record<string, unknown>) => readCopiedShape('tally-sheet', tally(more), OUTLINES)
+
+  it('comes with a new shape of the pack\'s text, and the drawing keeps the word when it is read again', () => {
+    const file = read({ style: { font: 'mono' } })
+    if (!file.ok) throw new Error(`The file was refused: ${file.faults.join(' ')}`)
+    expect(file.left).toEqual([])
+    const id = copiedShapeId('inkwell', 'tally-sheet') ?? ''
+    layCopiedConcepts([{ ...file.shape, id }])
+    try {
+      const doc = createDocument()
+      const node = createNode({ layerId: doc.groundLayerId, concept: id })
+      expect(node).toMatchObject({ kind: 'text', concept: id, style: { font: 'mono' } })
+      doc.nodes[node.id] = node
+      const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+      expect(again.doc.nodes[node.id].style.font).toBe('mono')
+      expect(again.warnings).toEqual([])
+    } finally {
+      layCopiedConcepts([])
+    }
+  })
+
+  it('is taken on the outlines on which the app draws a font, and left with one sentence on every other', () => {
+    for (const kind of OUTLINES.kinds) {
+      const file = read({ kind, style: { font: 'mono' } })
+      expect(file.ok && file.shape.style?.font === 'mono', kind).toBe(takesFont({ kind }))
+      expect(file.ok && file.left, kind).toHaveLength(takesFont({ kind }) ? 0 : 1)
+    }
+  })
+
+  it('is each font that a shape of a drawing can have, and the sentence of any other word names them all', () => {
+    for (const font of SHAPE_FONTS) expect(read({ style: { font } }), font).toMatchObject({ ok: true, shape: { style: { font } } })
+    expect(read({ style: { font: 'slab' } })).toEqual({ ok: false, faults: [`"style.font" must be ${SHAPE_FONTS.map((font) => `"${font}"`).join(' or ')}; it is "slab".`] })
   })
 })

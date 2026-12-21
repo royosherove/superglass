@@ -5,6 +5,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { checkBegins, checkEnds } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
+import { copyAddress } from '../../ui/linked/copySpokenOf'
 import { useForgetQuestion } from '../../ui/linked/forget'
 import { idForCopy, useMetCopies } from '../../ui/linked/opened'
 import type { MetCopy } from '../../ui/linked/opened'
@@ -76,6 +77,12 @@ describe('the commands about the kept copy of a linked diagram', () => {
       COPY_COMMANDS.forget,
       COPY_COMMANDS.list,
     ])
+  })
+
+  it('speak of the one address that a message which offers one of them is said of: none here, then the selected Diagram shape’s', () => {
+    expect([copyAddress(), enabled(CHECK)]).toEqual([undefined, false])
+    selectDiagramShape(` ${ASKED.address}#top`)
+    expect([copyAddress(), enabled(CHECK)]).toEqual([ASKED, true])
   })
 
   it('has the list of the kept copies as a command that can always run: it leads its own title, and “linked” leads with the check still', () => {

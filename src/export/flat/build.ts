@@ -2,6 +2,7 @@ import { artFit, buildRelief, officialArtworkAtHand, paintedArtwork } from '../.
 import type { Artwork } from '../../art'
 import { drawnHere, tellLeftOut } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
+import { runInBox } from '../../art/run'
 import { bodyPicture } from './solid'
 import { lineColor } from '../../freehand/ink'
 import { byHand, freehandLoad, freehandPlan, mostPieces } from '../../freehand/on'
@@ -18,6 +19,7 @@ import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEd
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
+import type { RunInSeat } from '../../model/fillRun'
 import { halfShownEdges } from '../../model/halfShown'
 import { labelWords } from '../../model/noteDocPlain'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
@@ -52,6 +54,7 @@ import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
+import { fillRunForAFile } from './runsOff'
 import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
 import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
@@ -366,7 +369,7 @@ function buildPicture(node: NodeItem, href: string): FlatImage {
   return { href, x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, fitted: natural !== null }
 }
 
-function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean): FlatShape {
+function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
@@ -391,6 +394,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const turn = node.rotation || 0
   const upright = standsUpright(node.kind) && turn % 360 !== 0
 
+  // A fill that the stage draws running, in the units of the shape: for the part that wears that fill itself.
+  const run = fillRun && runInBox(fillRun, { x: -width / 2, y: -depth / 2, width, height: depth })
   const parts: FlatPart[] = []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
   // the transparent parts of one.
@@ -412,6 +417,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
       dash: frame ? frame.pattern : null,
       ...(wall && { fillOpacity: zoneWallStrength(opacity) }),
       ...(paint && { strokeOpacity: paint.strength }),
+      ...(run && part.tone === 'fill' && !wall && !frame && { run }),
     })
   }
 
@@ -717,7 +723,9 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
     if (!layer || (shown && !shown.has(raw.id))) continue
     const node = soundNode(raw)
     nodes.set(node.id, node)
-    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true)
+    // The sound copy keeps the style that a file draws: the run is asked of that copy with the words that the drawing itself says.
+    const fillRun = fillRunForAFile({ kind: node.kind, style: { ...raw.style, ...node.style } })
+    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true, fillRun)
     // A bar is too slim to carry its name: its words lie beside it.
     if (sankeys?.bars.has(node.id)) shape.label = null
     layer.shapes.push(shape)

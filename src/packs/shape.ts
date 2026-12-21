@@ -4,7 +4,7 @@ import { cutTo, jsonOf, oneLine } from '../model/line'
 import { RUN_FIELDS } from '../model/runRow'
 import type { OutcomesRule, RunSaid } from '../model/runRow'
 import { SIM_FIELDS } from '../model/simRow'
-import type { Color, NodeSim, ShapeDash, Size3 } from '../model/types'
+import type { Color, NodeSim, ShapeDash, ShapeFont, Size3 } from '../model/types'
 import { NAME } from '../name.mjs'
 
 /**
@@ -55,7 +55,7 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The name under a new shape: the file's `label`, or its name where it gives none. */
   label: string
   hint: string
-  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean }
+  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean }
   size?: Partial<Size3>
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
@@ -96,7 +96,14 @@ const STYLE_NUMBERS = { opacity: [0, 1], strokeWidth: [0, 100], fontSize: [1, 10
 const STYLE_COLOURS = ['fill', 'stroke'] as const
 /** The dashes a style can say for the line of a zone. A solid line is said by leaving the word out. */
 const STYLE_DASHES: readonly ShapeDash[] = ['dashed', 'dotted']
-const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', ...Object.keys(STYLE_NUMBERS), 'bold']
+/** The fonts a style can say for the words of a text and of a note. The usual font is said by leaving the word out. */
+const STYLE_FONTS: readonly ShapeFont[] = ['mono']
+/**
+ * The outlines a font is drawn on: their words are the shape. The rule is `takesFont` of ../look/fields, written
+ * here a second time because this reader loads nothing of the model. A case holds the two equal.
+ */
+const FONT_OUTLINES: readonly string[] = ['text', 'note']
+const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -163,7 +170,18 @@ function objectOf(raw: Raw, key: string, example: string, faults: string[]): Raw
   return undefined
 }
 
-function styleOf(raw: Raw, faults: string[], left: string[]): ShapeSaid<string, string>['style'] {
+/** The font the style says, where the shape's outline draws one. On any other outline it is left and said: the shape stands in the usual font. */
+function fontOf(value: unknown, kind: string | undefined, faults: string[], left: string[]): ShapeFont | undefined {
+  if (value === undefined) return undefined
+  const font = STYLE_FONTS.find((one) => one === value)
+  if (font === undefined) faults.push(`"style.font" must be ${STYLE_FONTS.map((one) => `"${one}"`).join(' or ')}; it is ${describe(value)}.`)
+  else if (kind !== undefined && FONT_OUTLINES.includes(kind)) return font
+  else left.push('"style.font" is drawn on a text shape and a note: the shape was taken without it.')
+  return undefined
+}
+
+/** The style the file says, for a shape of the outline `kind`. */
+function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: string[]): ShapeSaid<string, string>['style'] {
   const value = objectOf(raw, 'style', '{ "fill": "#8e47ff" }', faults)
   if (value === undefined) return undefined
   const style: NonNullable<ShapeSaid<string, string>['style']> = {}
@@ -177,6 +195,8 @@ function styleOf(raw: Raw, faults: string[], left: string[]): ShapeSaid<string, 
   const dashes = STYLE_DASHES.find((one) => one === dash)
   if (dashes !== undefined) style.dash = dashes
   else if (dash !== undefined) faults.push(`"style.dash" must be "dashed" or "dotted"; it is ${describe(dash)}.`)
+  const font = fontOf(own(value, 'font'), kind, faults, left)
+  if (font !== undefined) style.font = font
   for (const key of Object.keys(STYLE_NUMBERS) as (keyof typeof STYLE_NUMBERS)[]) {
     const [least, most] = STYLE_NUMBERS[key]
     const said = own(value, key)
@@ -370,7 +390,7 @@ export function readShape<Kind extends string, Group extends string>(id: string,
   const kind = lent('kind') ? liked?.kind : oneOf(raw, 'kind', lists.kinds, 'the outlines', faults)
   const group = lent('group') ? liked?.group : oneOf(raw, 'group', lists.groups, 'the families of the Library', faults)
   const label = lineOf(raw, 'label', PACK_LIMITS.name, faults)
-  const style = styleOf(raw, faults, left)
+  const style = styleOf(raw, kind, faults, left)
   const size = lent('size') ? liked?.size : sizeOf(raw, faults, left)
   const sim = lent('sim') ? liked?.sim : simOf(raw, faults)
   const glyph = glyphOf(own(raw, 'glyph'), lists.hasGlyph, faults, left)

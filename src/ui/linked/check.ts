@@ -6,8 +6,10 @@ import type { LinkedChecked, LinkedFinding, LinkedWhy } from '../../remote/linke
 import { mayAskServer } from '../agent/agent'
 import { whyNoTab } from '../docTabs/linked'
 import { handIsBusy } from '../docTabs/swap'
+import { questionStands } from './ask'
 import { checkBegins, checkEnds, isChecking, stopChecking } from './asking'
 import { checkIsDue } from './checkDue'
+import { sayChangeWaits } from './copySpokenOf'
 import { isOwnDownload } from './downloaded'
 import { showCopy } from './onStage'
 import { metCopy, noteCopy, noteGone, noteMovedOut, secondCopyHasTab, useMetCopies, whichCopy } from './opened'
@@ -47,7 +49,8 @@ async function found(asked: LinkAddress, finding: LinkedFinding, unasked = false
   // The card says whether a changed diagram waits to be taken, and that alone is offered. Where a check found a
   // change and none waits, because another hand took the file away since, the app says that and never "no change".
   if (finding.found === 'changed' && !finding.card.changed) notify(CHECK_SAYS.notKept)
-  else notify(findingSays(asked.host, finding), finding.found === 'changed' ? 'info' : 'success')
+  else if (finding.found === 'changed') sayChangeWaits(asked, findingSays(asked.host, finding))
+  else notify(findingSays(asked.host, finding), 'success')
 }
 
 /**
@@ -106,8 +109,22 @@ const TAKES: Record<'update' | 'previous', { what: 'changed' | 'previous'; none:
   previous: { what: 'previous', none: 'no-previous', says: previousSays },
 }
 
-/** Has the server change which diagram is the copy, which reaches no host, and puts the copy that it answers on the stage. */
+/** The addresses whose copy the server is asked to change now. */
+const changing = new Set<string>()
+
+/**
+ * Asks the server to change the copy of an address, once at a time: a second press while the first is on its
+ * way sends nothing more. Nothing is sent while a question of a download stands either: that is answered first,
+ * and a button that stands over it takes no press.
+ */
 async function changeCopy(word: keyof typeof TAKES, asked: LinkAddress): Promise<void> {
+  if (changing.has(asked.address) || questionStands()) return
+  changing.add(asked.address)
+  await copyChanged(word, asked).finally(() => changing.delete(asked.address))
+}
+
+/** Has the server change which diagram is the copy, which reaches no host, and puts the copy that it answers on the stage. */
+async function copyChanged(word: keyof typeof TAKES, asked: LinkAddress): Promise<void> {
   if (handIsBusy() || !serverMayBeAsked()) return
   // The copy that the page met in the copy's place before the press: the one that comes is told from it by its time.
   const left = useMetCopies.getState().met[asked.address]?.fetched
