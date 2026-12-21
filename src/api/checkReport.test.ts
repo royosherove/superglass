@@ -8,7 +8,7 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { MONO_ADVANCE } from '../look/mono'
 import { FACE_INSET } from '../scene/nodes/labelLayout'
 import { checkDocument, checkReport, checkWork, columnsWidth, describeCheck, describeFindings, ROUTE_WORK } from './check'
-import { PICTURE_SIZE, pictureNames, smallNames, standingNames } from './pictureNames'
+import { PICTURE_SIZE, pictureNames, PLATES_GIVE_WAY, smallNames, standingNames } from './pictureNames'
 import type { FindingKind } from './check'
 import { applyOps, createFromOps } from './ops'
 
@@ -393,6 +393,24 @@ describe('what a picture does to names is said, and is no finding', () => {
     )
     expect(pictureNames(wide(), { diagram: null, width: 1280, height: 800, flat: false, facing: true })).toBe('Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".')
     expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: false, facing: false })).toBeNull()
+  })
+
+  it('a 3D picture of a diagram that shows a text or a sticky note says what a plate does there: the name is plain words on or beside its shape', () => {
+    const facing = { diagram: null, width: 1280, height: 800, flat: false, facing: true }
+    const desk = (words: string): ArchDocument =>
+      createFromOps('Desk', [
+        { op: 'addShape', kind: 'box', label: 'Clerk' },
+        { op: 'addShape', kind: 'text', label: words },
+      ]).doc
+    expect(PLATES_GIVE_WAY).toBe('A name whose plate would cover a text or a sticky note is plain words on or beside its shape instead, a name of three or more lines by its first line.')
+    expect(pictureNames(desk('Ledger of the week'), facing)).toBe(`Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. ${PLATES_GIVE_WAY} For names on the faces: "labels": "flat" or "view": "2d".`)
+    // A text with no words covers nothing, and a text on a layer that the picture leaves out is not in it.
+    const bare = pictureNames(desk(' '), facing)
+    expect(bare).not.toContain(PLATES_GIVE_WAY)
+    const hidden = desk('Ledger of the week')
+    const text = Object.values(hidden.nodes).find((node) => node.kind === 'text')!
+    const away = { ...hidden, layers: [...hidden.layers.map((layer) => ({ ...layer })), { ...hidden.layers[0], id: 'away', name: 'Away', visible: false }], nodes: { ...hidden.nodes, [text.id]: { ...text, layerId: 'away' } } }
+    expect(pictureNames(away, facing)).toBe(bare)
   })
 
   it('a 3D picture of picture shapes alone says nothing of plates: a name under a picture shape lies on its layer', () => {

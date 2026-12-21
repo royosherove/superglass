@@ -42,8 +42,13 @@ export function placeLineStands(): boolean {
  */
 const leaving = new WeakSet<Element>()
 
-/** The place line speaks: it stands, and no dialog is open, of the store's or of the kit's in the page. What is said then stands at its right, and no pop-up is drawn. */
+/**
+ * The place line speaks: it stands, and no dialog is open, of the store's or of the kit's in the page. What is said
+ * then stands at its right, and no pop-up is drawn. Where no page stands it does not speak: the stores outlive a
+ * page that is gone, and the time of a message can run out after it.
+ */
 export function lineSpeaks(): boolean {
+  if (typeof document === 'undefined') return false
   return placeLineStands() && useUI.getState().dialog === null && [...document.querySelectorAll(OPEN_DIALOG)].every((dialog) => leaving.has(dialog))
 }
 

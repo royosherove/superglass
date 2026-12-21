@@ -170,7 +170,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ### The font DejaVu Sans Mono
 
-A built copy holds two font files of DejaVu Sans Mono, the regular and the bold cut, and their licence as a file beside them. They come from `src/assets/fonts/dejavu-sans-mono/` in this repository, unchanged. DejaVu is a changed form of the Bitstream Vera fonts: the changes are in the public domain, and the fonts stay under Bitstream's licence. The DejaVu project's licence has a second part, for the glyphs it took from the Arev fonts: it follows Bitstream's. In each part the copyright lines come first, then the licence.
+A built copy holds two font files of DejaVu Sans Mono, the regular and the bold cut, and their licence as a file beside them. They come from `src/assets/fonts/dejavu-sans-mono/` in this repository, unchanged. The two files there hold a part of the characters of the font, with its names and notices; `SUBSET.txt` beside them says which characters and the command that made the files. DejaVu is a changed form of the Bitstream Vera fonts: the changes are in the public domain, and the fonts stay under Bitstream's licence. The DejaVu project's licence has a second part, for the glyphs it took from the Arev fonts: it follows Bitstream's. In each part the copyright lines come first, then the licence.
 
 ```text
 Files: *

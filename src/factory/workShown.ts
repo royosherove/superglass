@@ -217,3 +217,8 @@ export function beatStands(): boolean {
 export function workStill(on: boolean): void {
   single = on
 }
+
+/** True while an exporter takes a single picture (`workStill`): for what a picture alone does, whatever motion is asked for. */
+export function pictureIsSingle(): boolean {
+  return single
+}

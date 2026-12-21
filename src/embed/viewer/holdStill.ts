@@ -18,12 +18,15 @@ export function holdStill(doc: ArchDocument): void {
   drawApart()
   // No workspace stands behind a still drawing: its diagrams have no names to ask a server for.
   useWorkspaceNames.setState({ names: null })
+  // No interface stands round the stage, and none is the reader's: the drawing wears what it says itself (the
+  // Basic interface reads nothing into it). Basic is set before the drawing is laid: a fresh frame begins with
+  // the AI factory interface, which would look at the arriving drawing once and check its scenarios.
+  useUI.setState({ appMode: 'basic' })
   useDoc.getState().setDocument(doc)
   holdReadOnly(true)
   const ui = useUI.getState()
-  // No interface stands round the stage, and none is the reader's: the drawing wears what it says itself (the
-  // Basic interface reads nothing into it), with its ground layer in hand, whose grid the stage draws.
-  useUI.setState({ appMode: 'basic', activeLayerId: useDoc.getState().doc.layers[0]?.id ?? '' })
+  // The ground layer of the drawing is in hand: the stage draws its grid.
+  useUI.setState({ activeLayerId: useDoc.getState().doc.layers[0]?.id ?? '' })
   ui.setShowUI(false)
   ui.setPresenting(true)
   honourStartViews({ namesViewMode: false, namesWorkspaceDiagram: false })

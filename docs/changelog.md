@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In a picture with labels that face the camera, a label no longer covers a text or the words of a
+  sticky note: where its tag would lie on them, the name is plain words on or beside its shape and
+  the tag is left out, and a label of three or more lines shows its first line. This holds for the
+  picture that `superglass screenshot` and the MCP server take by default and for a PNG, JPEG or
+  WebP saved from the app. Where no place is free the tag stays, so no shape loses its name. The
+  stage, a clip and the embedded viewer are as they were; a shape that stands on a note keeps its
+  tag, and a note may still cover another note.
 - Under the icon set Hand-drawn, plain shapes are filled with slanted pen lines on the canvas, in 2D and
   on their top in 3D, with the name left free. A saved SVG or PDF has plain fills, and so has a very
   large drawing.

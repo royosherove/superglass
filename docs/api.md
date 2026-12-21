@@ -4585,7 +4585,9 @@ it says that they lie (`flat`, or `document` on a diagram whose labels are flat)
 facing the screen, so a small name stays small; with no `labelMode` the picture is as the app draws it, readable
 names and all. Whatever is asked: where labels face the camera, the name under a picture shape (a person, a
 standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer (one
-too small to read there is drawn again facing the screen), so such a picture shows names both ways; a connector's
+too small to read there is drawn again facing the screen), so such a picture shows names both ways, and in a still
+picture a name whose tag would cover a text or a sticky note is plain words on or beside its shape instead (a name
+of three or more lines, its first line); a connector's
 label always faces the camera in 3D; a layer's name always faces the camera; and a camera lower than 20 degrees
 (`front`, `side`) stands every name up. With `scenario`, add `shapes` to close in on a step: the picture shows
 those shapes with the step lit (in a picture of the whole drawing a step is two small shapes). In a picture made with

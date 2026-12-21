@@ -5,6 +5,7 @@ import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds, leastAndMost } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { wordsAreAll } from '../model/wordsAreAll'
 import { isSmall, lineWidth, nameBlock, NAME_FLOOR, readableSize } from '../scene/names/nameRules'
 import { faceLabelBox, floatingLabelWidth } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
@@ -111,6 +112,19 @@ function namesSaid(nodes: readonly NodeItem[]): string {
   return nodes.length > NAMES_SAID ? `${said.join(', ')} and ${nodes.length - NAMES_SAID} more` : said.join(', ')
 }
 
+/**
+ * Said under a 3D picture with the names turned to the camera, of a diagram that shows a text or a sticky note:
+ * in a single picture the page leaves out a plate that would cover such words. Which names it did so for only
+ * the page knows.
+ */
+export const PLATES_GIVE_WAY = 'A name whose plate would cover a text or a sticky note is plain words on or beside its shape instead, a name of three or more lines by its first line.'
+
+/** Whether a picture of a diagram shows a text or a sticky note that has words. */
+function showsTextOrNote(doc: ArchDocument, diagramId: ID | null): boolean {
+  const view = diagramId === null ? doc : diagramAsDocument(doc, diagramId)
+  return view !== null && visibleNodes(view).some((node) => wordsAreAll(node) && node.label.trim() !== '')
+}
+
 /** One picture of a diagram, as far as its names go. */
 export interface Pictured {
   /** The diagram it shows: null for the main one. */
@@ -141,5 +155,6 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
   if (!picture.facing || faceNamedIn(flat, picture.diagram, picture.framed).length === 0) return null
   const tall = standingNames(flat, picture.diagram, picture.framed)
   const more = tall.length === 0 ? '' : `; ${tall.length === 1 ? '1 has' : `${tall.length} have`} more than one line and may lie over what stands behind: ${namesSaid(tall)}`
-  return `Names written on their shapes stand on plates above them in this picture${more}; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".`
+  const givesWay = showsTextOrNote(flat, picture.diagram) ? ` ${PLATES_GIVE_WAY}` : ''
+  return `Names written on their shapes stand on plates above them in this picture${more}; a name under a picture shape lies on its layer.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
 }

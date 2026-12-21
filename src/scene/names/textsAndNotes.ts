@@ -1,16 +1,19 @@
+import { paintedArtwork } from '../../art/painted'
+import { artworkParts } from '../../geometry/shapes3d'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeStandingHeight } from '../../model/geometry'
 import { readsAsMarkdown } from '../../model/noteDoc'
 import { noteDocBlocks } from '../../model/noteDocBlocks'
-import type { ID, NodeItem } from '../../model/types'
+import type { Color, ID, NodeItem } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import type { Box } from '../factory/plateLayout'
-import { faceLabelBox, FLOAT_GAP, LABEL_LIFT, standingSize, TAG_PAD_X, TAG_PAD_Y, tagBorder, tagWidth } from '../nodes/labelLayout'
+import { artFaceSpot, faceLabelBox, FLOAT_GAP, LABEL_LIFT, standingFaceSpot, standingSize, TAG_PAD_X, TAG_PAD_Y, tagBorder, tagWidth } from '../nodes/labelLayout'
 import { displayText } from '../nodes/labelText'
 import { standsUp } from '../nodes/labelView'
 import { fontVariant, layoutText } from '../nodes/textFit'
 import { tagWords } from '../noteDoc/noteDocCut'
 import { firstLineOf, noteDocRows } from '../noteDoc/noteDocRows'
+import { boxesMeet } from './nameRules'
 import type { NameAsk } from './nameRules'
 
 /** How a drawing shows the names of its shapes: in the 3D view, from a camera near level or below, floating. */
@@ -34,23 +37,20 @@ const blocks = new Map<string, WordsBlock | null>()
 const BLOCKS_KEPT = 500
 
 /**
- * The block of the words of a text or a note as the scene draws them standing (`NodeLabel`): a text on its own
- * spot from its foot up, the words of a note on a tag over the note, a note that is a page by its first line on
- * such a tag. Null for any other shape, for no words, and where the words lie on their shape: flat, or in a
- * view that is not low while the names do not float. Reckoned from the shape alone and kept, so a shape that
- * nothing draws has the block that it would be drawn with.
+ * The block of the words of a shape as the scene draws them standing (`NodeLabel`), kept by all that it is made
+ * of. `tagOver`: how high the shape stands under the tag that carries the words (the whole tag is the block);
+ * null for words that stand on their own spot from the foot of the shape up. `page`: the shape is a note that
+ * is a page, and its tag carries its first line. Null where there are no words.
  */
-export function wordsStanding(node: NodeItem, view: LabelView): WordsBlock | null {
-  if (!wordsAreAll(node) || !standsUp(view.low, view.in3d, view.floats)) return null
+function standingBlock(node: NodeItem, tagOver: number | null, page = false): WordsBlock | null {
   const { style } = node
   const size = standingSize(node)
-  const page = readsAsMarkdown(node)
-  const onTag = page || node.kind !== 'text'
+  const onTag = tagOver !== null
   const wide = onTag ? tagWidth(nodeLabelPlacement(node), size, style.fontSize) : faceLabelBox(node.kind, size, style.fontSize).maxWidth
   // Round the words of a tag: the room that the tag gives them and its border.
   const padX = onTag ? style.fontSize * TAG_PAD_X + tagBorder(style.strokeWidth) : 0
   const padY = onTag ? style.fontSize * TAG_PAD_Y + tagBorder(style.strokeWidth) : 0
-  const foot = onTag ? nodeStandingHeight(node) + FLOAT_GAP - padY : LABEL_LIFT
+  const foot = onTag ? tagOver + FLOAT_GAP - padY : LABEL_LIFT
   const key = [wide, padX, padY, foot, style.fontSize, style.bold, style.italic, style.font, page ? (node.pictures ?? []).join('\n') : null, node.label].join('\u0000')
   let block = blocks.get(key)
   if (block === undefined) {
@@ -61,6 +61,38 @@ export function wordsStanding(node: NodeItem, view: LabelView): WordsBlock | nul
     blocks.set(key, block)
   }
   return block
+}
+
+/**
+ * The block of the words of a text or a note as the scene draws them standing: a text on its own spot from its
+ * foot up, the words of a note on a tag over the note, a note that is a page by its first line on such a tag.
+ * Null for any other shape, for no words, and where the words lie on their shape: flat, or in a view that is
+ * not low while the names do not float. Reckoned from the shape alone and kept, so a shape that nothing draws
+ * has the block that it would be drawn with.
+ */
+export function wordsStanding(node: NodeItem, view: LabelView): WordsBlock | null {
+  if (!wordsAreAll(node) || !standsUp(view.low, view.in3d, view.floats)) return null
+  const page = readsAsMarkdown(node)
+  return standingBlock(node, page || node.kind !== 'text' ? nodeStandingHeight(node) : null, page)
+}
+
+/** The tag that carries the name of a shape over it, and where its foot stands from the middle of the shape, on the ground. */
+export type TagBlock = WordsBlock & { x: number; z: number }
+
+/**
+ * The tag of the name of a shape where the names of the drawing float: in the 3D view a name that belongs on
+ * the face of its shape stands on a tag over the shape (`FloatingLabel`). An artwork shape carries it over the
+ * whole of its relief, at the spot of the name on its face. `canvas`: what the drawing is drawn on. Null for a
+ * text or a note, for a name with another place (under its shape, in the corner of a zone), for no words, and
+ * where the names lie: a name that only a low camera lifts onto a tag is not on it by the drawing's word.
+ */
+export function tagStanding(node: NodeItem, view: LabelView, canvas: Color): TagBlock | null {
+  if (!view.in3d || !view.floats || wordsAreAll(node) || nodeLabelPlacement(node) !== 'face') return null
+  const art = node.kind === 'art' ? paintedArtwork(node, canvas) : null
+  const relief = art && artworkParts(art, node.size, node.style.fill)
+  const block = standingBlock(node, Math.max(nodeStandingHeight(node), relief?.height ?? 0))
+  const spot = relief && standingFaceSpot(node, artFaceSpot(relief.relief, node.size, node.style.fontSize))
+  return block && { ...block, x: spot?.x ?? 0, z: spot?.z ?? 0 }
 }
 
 /** Where a block of words that stands and faces the camera is seen: `foot` is the middle of its lower edge on the page, `unit` the pixels that one unit of the drawing takes there. */
@@ -100,19 +132,36 @@ function middleWithin(inner: Box, outer: Box): boolean {
   return x >= outer.x && x <= outer.x + outer.width && y >= outer.y && y <= outer.y + outer.height
 }
 
+
 /**
  * For each name, the words of the texts and notes that its own shape stands on (the shape's middle lies within
  * the note) or that are laid over its shape (the text's middle lies within the shape): that name may lie on
  * them, so the title of a table keeps its corner over the rows of the table. Which shape stands on which is
  * asked of the bodies, wherever the words are drawn. A text or a note that only reaches a shape from beside it
- * is not among them. Nothing where a drawing shows no text and no note.
+ * is not among them; nor are the words that the tag of the name gave way to (`gave`, of `tagsOverWords`): the
+ * name that stands for that tag keeps clear of them too. Nothing where a drawing shows no text and no note.
  */
-export function notesStoodOn(asks: ReadonlyArray<Pick<NameAsk, 'id' | 'shape'>>, notes: readonly WordsShown[]): ReadonlyMap<ID, readonly Box[]> | undefined {
+export function notesStoodOn(asks: ReadonlyArray<Pick<NameAsk, 'id' | 'shape'>>, notes: readonly WordsShown[], gave?: ReadonlyMap<ID, readonly Box[]>): ReadonlyMap<ID, readonly Box[]> | undefined {
   if (notes.length === 0) return undefined
   const stood = new Map<ID, Box[]>()
   for (const { id, shape } of asks) {
-    const own = notes.filter(({ body }) => middleWithin(shape, body) || middleWithin(body, shape))
+    const own = notes.filter(({ body, words }) => (middleWithin(shape, body) || middleWithin(body, shape)) && !gave?.get(id)?.includes(words))
     if (own.length > 0) stood.set(id, own.map(({ words }) => words))
   }
   return stood
+}
+
+/**
+ * Of the names that stand on a tag over their shape, the ones whose tag meets the words of a text or a note,
+ * each with those words: one of the two would hide the other, and the words have no other place. `tag` is the
+ * tag as the drawing sees it. The words of a text or note that the shape stands on (its middle lies within
+ * that body) do not count: the tag of a shape on a note stays over the note.
+ */
+export function tagsOverWords(tags: ReadonlyArray<{ id: ID; shape: Box; tag: Box }>, notes: readonly WordsShown[]): Map<ID, Box[]> {
+  const over = new Map<ID, Box[]>()
+  for (const { id, shape, tag } of tags) {
+    const met = notes.filter(({ body, words }) => !middleWithin(shape, body) && boxesMeet(tag, words))
+    if (met.length > 0) over.set(id, met.map(({ words }) => words))
+  }
+  return over
 }

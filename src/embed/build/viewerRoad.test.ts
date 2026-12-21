@@ -1,3 +1,5 @@
+import { basename } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { FIRST_RUN_SAMPLE } from '../../samples'
 import { fileOf, importsOf } from '../../testing/imports'
@@ -25,6 +27,22 @@ function roadOf(entry: string): string[] {
   return [...taken].sort()
 }
 
+/** The files that work out a run and read its record: a still drawing has no run. */
+const OF_A_RUN = ['src/factory/engine/simulate.ts', 'src/factory/engine/reader.ts', 'src/factory/waits/chain.ts']
+
+/** The files that a still drawing never calls: the talk with a server and with an agent, and the reading of a run. Each has a stand-in whose functions say so. */
+const NEVER_CALLED = ['src/remote/sync.ts', 'src/remote/viewReach.ts', 'src/ui/agent/asking.ts', ...OF_A_RUN]
+
+/** A value that the app works out anew in every window: its stand-in gives one of the same form. */
+const OF_ONE_FORM: Readonly<Record<string, RegExp | undefined>> = { clientId: /^browser-[a-z0-9]*$/ }
+
+/** The names that a line of imports takes out of a file: `{ a, b as c }` gives a and b; a type is no name of the built file. */
+const namesIn = (takes: string): string[] =>
+  (takes.match(/\{([^}]*)\}/)?.[1] ?? '')
+    .split(',')
+    .map((name) => name.trim().split(/\s+as\s+/)[0])
+    .filter((name) => name !== '' && !name.startsWith('type '))
+
 describe('the road of the viewer through the sources', () => {
   const road = roadOf('src/embed/viewer/viewerFrame.tsx')
 
@@ -39,6 +57,49 @@ describe('the road of the viewer through the sources', () => {
 
   it('leaves out a late part that the build cuts and every file that a stand-in stands for', () => {
     expect(road.filter((file) => file.startsWith('src/tutorials/lessons/') || Object.hasOwn(SWAPPED_OUT, file))).toEqual([])
+  })
+
+  it('is given, for each name that it takes of a part that a still drawing never calls, a function or the value of the app itself, a table as the app writes it', async () => {
+    const untrue: string[] = []
+    for (const file of road) {
+      for (const { from, runs, takes } of importsOf(file)) {
+        const asked = runs ? fileOf(from, file) : null
+        if (asked === null || !NEVER_CALLED.includes(asked)) continue
+        const [app, still]: Record<string, unknown>[] = await Promise.all([import(`../../../${asked}`), import(`./${basename(SWAPPED_OUT[asked])}`)])
+        for (const name of namesIn(takes)) {
+          const form = OF_ONE_FORM[name]
+          const held = form ? form.test(String(app[name])) && form.test(String(still[name])) : typeof still[name] === 'function' ? typeof app[name] === 'function' : isDeepStrictEqual(still[name], app[name])
+          if (!held) untrue.push(`${name} of ${asked}, taken by ${file}`)
+        }
+      }
+    }
+    expect(untrue).toEqual([])
+  })
+
+  it('takes the stand-ins of the talk with a server and with an agent, and neither the connection, the chat nor the commands of the view that only that talk asks for', () => {
+    expect(road).toEqual(expect.arrayContaining(NEVER_CALLED.map((file) => SWAPPED_OUT[file])))
+    const left = ['src/remote/live.ts', 'src/remote/uiActions.ts', 'src/remote/agent.ts', 'src/ui/agent/agent.ts', 'src/ui/agent/store.ts', 'src/commands/defs/view.ts']
+    expect(road.filter((file) => left.includes(file))).toEqual([])
+  })
+
+  it('takes the stand-in of the controller of the stage, and none of the gestures and of the drags of handles that only the controller begins', () => {
+    expect(road).toContain(SWAPPED_OUT['src/scene/interaction/controller.ts'])
+    const left = [
+      'src/scene/interaction/gestures/move.ts',
+      'src/scene/interaction/gestures/marquee.ts',
+      'src/scene/interaction/gestures/connect.ts',
+      'src/scene/interaction/gestures/place.ts',
+      'src/scene/handles/edgeDrags.ts',
+      'src/scene/handles/labelDrag.ts',
+      'src/scene/handles/loopPoints.ts',
+      'src/commands/place.ts',
+    ]
+    expect(road.filter((file) => left.includes(file))).toEqual([])
+  })
+
+  it('takes the stand-ins of the engine of the runs, of the reader of a run and of its waits, and none of the three files', () => {
+    expect(road).toEqual(expect.arrayContaining(OF_A_RUN.map((file) => SWAPPED_OUT[file])))
+    expect(road.filter((file) => OF_A_RUN.includes(file))).toEqual([])
   })
 })
 

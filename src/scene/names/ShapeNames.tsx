@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
+import { pictureIsSingle } from '../../factory/workShown'
 import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { resolveNodeFactory } from '../../model/factory'
@@ -60,7 +61,7 @@ import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
 import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
-import { notesStoodOn, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import { notesStoodOn, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsBlock } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
@@ -599,7 +600,7 @@ function Names() {
    * `lent`: the shapes whose line came up with a hand in that drawing (the first layout of the next still finds
    * those lines in the book, as they were drawn).
    */
-  const hand = useRef<{ drawing: number; asks: NameAsk[]; stage: NameStage | null; layout: NameLayout | null; both: boolean; lines: LinesPlaced; done: number; settled: boolean; pointed: ID | null; whole: boolean; outlined: Set<ID>; lent: ReadonlySet<ID> }>({
+  const hand = useRef<{ drawing: number; asks: NameAsk[]; stage: NameStage | null; layout: NameLayout | null; both: boolean; lines: LinesPlaced; done: number; settled: boolean; pointed: ID | null; whole: boolean; outlined: Set<ID>; lent: ReadonlySet<ID>; gave: ReadonlyMap<ID, readonly Box[]> }>({
     drawing: -1,
     asks: [],
     stage: null,
@@ -612,6 +613,7 @@ function Names() {
     whole: false,
     outlined: new Set(),
     lent: new Set(),
+    gave: new Map(),
   })
   const tabs = useRef<{ at: number; groups: Object3D[] }>({ at: Number.NEGATIVE_INFINITY, groups: [] })
   /** The shape the pointer was on in the last drawing, and when it left each shape it was on: a name stays 0.3 s after. */
@@ -852,6 +854,10 @@ function Names() {
     // stage's own rule at its pace: its camera's turning counts as moving.
     seen.clip = capture && captureIsClip(seen.clip, seen.last)
     const single = capture && !seen.clip
+    // What its exporter calls a single picture (a PNG, a JPEG, a WebP): there alone a name gives up a tag that
+    // would cover words. Asked of the exporter, not of the time the drawings take: the stage draws once by its
+    // own clock before every capture, and the first drawings of a clip take no time.
+    const picture = capture && pictureIsSingle()
     // The names' clock: the seconds this drawing was handed, whatever the page's clock says.
     seen.delta = seen.tick
     seen.tick = 0
@@ -956,6 +962,8 @@ function Names() {
     const wordsStand = new Map<ID, Box>()
     const labels: LabelView = { in3d, low: in3d && lowView(), floats: labelFloats(doc) }
     const ranks: Array<NameRank & { ask: NameAsk }> = []
+    /** In a picture: the names that are large enough on their tags, each with what it is asked with should its tag give way. */
+    const onTags: Array<{ id: ID; shape: Box; tag: Box; rank: NameRank & { ask: NameAsk } }> = []
     // The bars of a Sankey that stand by hand, and how far from each the layout lays it, as it is seen.
     const byHand = barsByHand(doc)
     const back = new Map<ID, Pt>()
@@ -1008,6 +1016,11 @@ function Names() {
         }
       }
       return { x: west, y: north, width: east - west, height: south - north }
+    }
+    /** The tag that carries the name of a shape over it, as it is seen; null where the name is not on a tag by the word of the drawing. */
+    const tagSeen = (node: NodeItem, base: number): Box | null => {
+      const block = tagStanding(node, labels, doc.settings.background)
+      return block && standingSeen(point.set(node.position.x + block.x, base + block.foot, node.position.z + block.z), block, root, camera, width, height)
     }
     /** The shapes that wear their line only because a person has them in hand. */
     const lent = new Set<ID>()
@@ -1100,7 +1113,10 @@ function Names() {
       // At rest the plain test. While the camera moves a name turns small only a quarter of a pixel under its
       // floor and turns back only a quarter over it: no flutter at the edge.
       named.small = isSmall(own, small.drawnAt, seen.moving ? { was: named.small } : undefined)
-      if (!named.small) continue
+      // A single picture has no other view to read a text or a note in: a name that is large enough on its tag is
+      // held ready there, to be asked as a small one is where the tag would cover such words (`tagsOverWords`, below).
+      const tag = named.small || !picture ? null : tagSeen(node, base)
+      if (!named.small && !tag) continue
       const isLit = look.emphasis >= 0.999
       // In Build a shape wears its line while it is pointed at or selected, where no number of the line is the
       // person's own and no lens prints one (the stage's `badgeOf`): that line came with the hand, and where the
@@ -1137,7 +1153,8 @@ function Names() {
         // Lit in front of a room its shape wears a ring: the name begins outside it, by as much as the shape is lit.
         clear: look.lit ? litNameClear(width) * look.lit : undefined,
         upright: in3d && !small.lies,
-        labelStays: named.labelStays,
+        // A label whose tag gives way leaves whole, whatever it holds: the name then says its first line.
+        labelStays: named.labelStays && !tag,
         sign: look.wait !== undefined,
         line,
         // From the order alone while nothing is kept.
@@ -1151,7 +1168,7 @@ function Names() {
       named.spot = seenAt(point.set(node.position.x, base, node.position.z), root, camera, width, height)
       // A sheet made three quarters solid shows the shapes under it at a quarter of their strength: their names too.
       named.through = nodeThroughSheets(doc, node)
-      ranks.push({
+      const rank = {
         id,
         // Pointing and selecting do not count in a capture.
         pointed: !capture && (hovered === id || left.has(id)),
@@ -1165,7 +1182,22 @@ function Names() {
         area: named.area,
         index: named.index,
         ask,
-      })
+      }
+      if (tag) onTags.push({ id, shape: ask.shape, tag, rank })
+      else ranks.push(rank)
+    }
+    // Every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
+    const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
+    // And so would a tag: the names whose tag meets such words are asked with the small ones, and where one finds
+    // a place its tag leaves the picture. Every other keeps its tag and is not asked: its line is no line of a name.
+    state.gave = tagsOverWords(onTags, notes)
+    for (const { id, rank } of onTags) {
+      if (state.gave.has(id)) {
+        ranks.push(rank)
+        continue
+      }
+      const hung = lines.findIndex((line) => line.id === id)
+      if (hung >= 0) lines.splice(hung, 1)
     }
     // Lit counts only while something else is stepped back: with everything lit, nothing is.
     if (!othersBack) for (const rank of ranks) rank.lit = false
@@ -1213,8 +1245,7 @@ function Names() {
     // reduced nothing asks for the next drawing until the diagram has arrived.
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
-    // And every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
-    const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
+    // And the words of every text and note.
     for (const note of notes) before.push(note.words)
     // Every layer's tab that is drawn, by its corners as they are seen.
     const quads: Pt[][] = []
@@ -1272,7 +1303,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, ownNotes: notesStoodOn(asks, notes) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1412,7 +1443,7 @@ function Names() {
       }
       // A press takes the pointing away while the button is down, so a shape the pointer left a moment ago counts as pointed at: the name of a shape
       // just pressed stands whole where it will stand in the drawing of the press, and the selection's marker takes its place by it once.
-      const next = drawn && small ? stepName(named.shown, put, delta, { whole: state.whole, atOnce: state.pointed === named.id || pointer.current.left.has(named.id) }) : NAME_GONE
+      const next = drawn && small ? stepName(named.shown, put, delta, { whole: state.whole || state.gave.has(named.id), atOnce: state.pointed === named.id || pointer.current.left.has(named.id) }) : NAME_GONE
       named.shown = next
       if (drawn && nameFades(next, put)) again = true
       if (!drawn || !small || !next.put || !named.spot) {
@@ -1448,10 +1479,10 @@ function Names() {
       plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, lines }
       if (next.put.hand) inHand.push(next.put.box)
       // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing. A label
-      // that holds more than its readable name says stays whole.
+      // that holds more than its readable name says stays whole, but for one whose tag gives way in this picture.
       if (named.stepped && named.stepped !== small) paintSmall(named.stepped, 1)
       named.stepped = small
-      const left = named.labelStays ? 1 : 1 - next.shown
+      const left = named.labelStays && !state.gave.has(named.id) ? 1 : 1 - next.shown
       if (small.object.visible !== left > 0) again = true
       paintSmall(small, left)
     }

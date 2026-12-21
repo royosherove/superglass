@@ -328,7 +328,7 @@ layer above.
 | Arrange a tidy diagram anyway | `layout --force` | `layout_diagram` `force` | `layout` `"force": true` |
 | Arrange some shapes alone | `layout --shapes a,b` | `layout_diagram` `shapes` | `layout` `"shapes": ["a", "b"]` |
 | One layer, or a close-up | `screenshot --layer`, `--shapes a,b`, `export --layer` | `screenshot_diagram` `layer`, `shapes` | export options `layer`, `shapes` |
-| Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen) |
+| Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen); a name whose tag would cover a text or a sticky note is plain words on or beside its shape |
 | Every name lying as the diagram has it, none on a tag | `screenshot --labels flat` (or `document`) | `labels` `"flat"` (or `"document"`) | export option `labelMode`: `flat`, or `document` on a diagram whose labels are flat |
 | Close in on a step of a scenario | `screenshot --scenario … --beat n --shapes a,b` | `screenshot_diagram` `scenario`, `beat`, `shapes` | export options `scenario`, `beat`, `shapes` |
 | Stop the server | `superglass stop` | | |

@@ -30,6 +30,22 @@ afterEach(() => {
 })
 
 describe('who has the voice in the simple UI', () => {
+  it('says that the place line does not speak where no page stands: a message whose time runs out after the page is gone throws nothing', () => {
+    startShell('lean')
+    folderHasCome()
+    expect([lineSpeaks(), placeLineStands()]).toEqual([true, true])
+    const page = globalThis.document
+    // The stores outlive a page that is gone (the time of a message can run out after it): then nothing speaks.
+    Reflect.deleteProperty(globalThis, 'document')
+    try {
+      expect(typeof document).toBe('undefined')
+      expect([lineSpeaks(), placeLineStands()]).toEqual([false, true])
+    } finally {
+      Object.defineProperty(globalThis, 'document', { value: page, configurable: true, writable: true })
+    }
+    expect(lineSpeaks()).toBe(true)
+  })
+
   it('lets the place line speak only while the simple UI is in use, its folder has come, the strip’s part is shown, no dialog is open and the line has not failed: not with the interface hidden, in the distraction-free build, while presenting, with a dialog of the store open or with a dialog of the kit in the page', () => {
     expect(lineSpeaks()).toBe(false)
     startShell('lean')

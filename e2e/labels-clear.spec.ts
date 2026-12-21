@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import type { Object3D } from 'three'
+import type { Camera, Object3D } from 'three'
 import { nodeCount, openApp, viewAtRest } from './helpers.ts'
 
 /*
@@ -15,6 +15,11 @@ import { nodeCount, openApp, viewAtRest } from './helpers.ts'
  * key until the names are the small readable ones. Where the words of a text or a note are drawn is read off
  * the scene (the block of the words and the plates of the tag behind them); what the names keep clear of is
  * read from the page's own record (the group `shape-names` and its plates, src/scene/names/ShapeNames.tsx).
+ *
+ * A single picture of the stage goes one step further. There a label that is large enough on its tag gives the
+ * tag up where the tag would cover the words of a text or of a note: the name is plain words clear of them and
+ * the tag is out of the picture. The last case lays the same shapes with each text and the small note close
+ * behind its box, where the tag over the box lies on their words, and reads the picture as it is drawn.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -35,23 +40,35 @@ const LAID = [
   { on: 'keeper', kind: 'box', label: 'Keeper', x: 40, z: 350, size: { width: 110, depth: 50 } },
 ] as const
 type On = (typeof LAID)[number]['on']
+type Laid = { on: On; kind: 'text' | 'box' | 'note'; label: string; x: number; z: number; size: { width: number; depth: number; height?: number }; fontSize?: number }
+/** The same shapes for a picture: each text and the small note stand close behind their box, so that the tag over the box lies on their words; the large note lies under its box as before. The boxes wear large labels: none is a small name, on the stage or in the picture. */
+const BEHIND: readonly Laid[] = [
+  { on: 'ledger', kind: 'text', label: 'Ledger', x: -75, z: -75, size: { width: 80, depth: 20, height: 1 }, fontSize: 20 },
+  { on: 'clerk', kind: 'box', label: 'Clerk', x: 0, z: 0, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'memo', kind: 'note', label: 'Ask Mira', x: -315, z: -75, size: { width: 70, depth: 20 } },
+  { on: 'porter', kind: 'box', label: 'Porter', x: -240, z: 0, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'rota', kind: 'text', label: 'Rota', x: 165, z: -75, size: { width: 80, depth: 20, height: 1 }, fontSize: 20 },
+  { on: 'intake', kind: 'box', label: 'Intake\nsorts the mail\nby urgency', x: 240, z: 0, size: { width: 130, depth: 50 }, fontSize: 24 },
+  { on: 'store', kind: 'note', label: 'Store room', x: 0, z: 210, size: { width: 320, depth: 170 } },
+  { on: 'keeper', kind: 'box', label: 'Keeper', x: 20, z: 220, size: { width: 110, depth: 50 }, fontSize: 24 },
+]
 /** The boxes: the shapes that have a name. */
 const NAMED: readonly On[] = ['clerk', 'porter', 'intake', 'keeper']
 /** The texts and notes, each with the words that the scene draws for it. */
 const WORDS: ReadonlyArray<{ on: On; label: string }> = LAID.filter((each) => each.kind !== 'box').map(({ on, label }) => ({ on, label }))
 
 /** Lays the drawing in an empty diagram and answers the id of each shape. */
-const layDrawing = (page: Page, floating: boolean): Promise<Record<On, string>> =>
+const layDrawing = (page: Page, floating: boolean, shapes: readonly Laid[] = LAID): Promise<Record<On, string>> =>
   page.evaluate(
     ([laid, floats]) => {
       const { useDoc, runCommand } = window.__app
       const layerId = useDoc.getState().doc.layers[0].id
       useDoc.getState().updateSettings({ labelMode: floats ? 'billboard' : 'flat' })
-      const ids = Object.fromEntries(laid.map((each) => [each.on, useDoc.getState().addNode({ kind: each.kind, layerId, x: each.x, z: each.z, label: each.label, size: each.size, ...('fontSize' in each && { style: { fontSize: each.fontSize } }) })]))
+      const ids = Object.fromEntries(laid.map((each) => [each.on, useDoc.getState().addNode({ kind: each.kind, layerId, x: each.x, z: each.z, label: each.label, size: each.size, ...(each.fontSize !== undefined && { style: { fontSize: each.fontSize } }) })]))
       runCommand('view.fit')
       return ids as Record<On, string>
     },
-    [LAID, floating] as const,
+    [shapes, floating] as const,
   )
 
 /** What the page records of the names: how many are small, each asked name where it is whole (null where it does not show or still fades), what stands before every name, and the shapes. */
@@ -65,14 +82,19 @@ const seen = (page: Page, ids: readonly string[]): Promise<Seen> =>
     return { small: Number(group?.userData.small ?? 0), names, before: [...((group?.userData.before as Box[] | undefined) ?? [])], shapes: [...((group?.userData.shapes as Array<{ id: string; box: Box }> | undefined) ?? [])] }
   }, ids)
 
+/** The page's own reader of where the words of a shape are drawn by a camera in a frame: laid once by `layReader`. */
+type Reader = (id: string, label: string, camera: Camera, size: { width: number; height: number }) => Box | null
+type WithReader = { wordsDrawnBy: Reader }
+
 /**
- * Where the words of a text or a note are drawn, in pixels of the stage: the block of the words as the scene
- * has laid them out and, where they are on a tag, the plates of the tag. Null until the scene has laid them out.
+ * Lays the reader into the page. It answers where the words of a shape are drawn, in pixels of the frame: the
+ * block of the words as the scene has laid them out and, where they are on a tag, the plates of the tag. Null
+ * until the scene has laid them out, and where they are not in the drawing.
  */
-const wordsDrawn = (page: Page, id: string, label: string): Promise<Box | null> =>
-  page.evaluate(
-    ([id, label]) => {
-      const { camera, scene, size } = window.__app.bridge.root!
+const layReader = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    ;(window as unknown as WithReader).wordsDrawnBy = (id, label, camera, size) => {
+      const { scene } = window.__app.bridge.root!
       type Part = Object3D & { text?: unknown; isMesh?: boolean; textRenderInfo?: { blockBounds: number[] } | null; geometry?: { type: string; boundingBox: { min: { x: number; y: number }; max: { x: number; y: number } } | null; computeBoundingBox(): void } }
       let west = Infinity
       let north = Infinity
@@ -97,6 +119,7 @@ const wordsDrawn = (page: Page, id: string, label: string): Promise<Box | null> 
       scene.getObjectByName(`node:${id}`)?.traverse((object: Object3D) => {
         const words = object as Part
         if (words.text !== label || !words.textRenderInfo) return
+        for (let part: Object3D | null = words; part; part = part.parent) if (!part.visible) return
         take(words, words.textRenderInfo.blockBounds)
         // The plates of a tag stand beside the words, or beside the group that holds them.
         for (const group of [words.parent, words.parent?.parent]) {
@@ -109,6 +132,15 @@ const wordsDrawn = (page: Page, id: string, label: string): Promise<Box | null> 
         }
       })
       return Number.isFinite(west) ? { x: west, y: north, width: east - west, height: south - north } : null
+    }
+  })
+
+/** Where the words of a shape are drawn on the stage, in pixels of the stage. */
+const wordsDrawn = (page: Page, id: string, label: string): Promise<Box | null> =>
+  page.evaluate(
+    ([id, label]) => {
+      const { camera, size } = window.__app.bridge.root!
+      return (window as unknown as WithReader).wordsDrawnBy(id, label, camera, size)
     },
     [id, label] as const,
   )
@@ -129,12 +161,18 @@ async function leftAlone(page: Page): Promise<void> {
   await viewAtRest(page)
 }
 
-/** An empty diagram in the 3D view with the drawing laid in it, zoomed out by the key until every box wears a small readable name. */
-async function drawingWithSmallNames(page: Page, floating: boolean): Promise<{ errors: string[]; ids: Record<On, string> }> {
+/** An empty diagram in the 3D view with a drawing laid in it and the reader of its words in the page. */
+async function drawingLaid(page: Page, floating: boolean, shapes?: readonly Laid[]): Promise<{ errors: string[]; ids: Record<On, string> }> {
   const errors = await openApp(page, 'sample=tiny&mode=3d&theme=dark')
   await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(() => nodeCount(page)).toBe(0)
-  const ids = await layDrawing(page, floating)
+  await layReader(page)
+  return { errors, ids: await layDrawing(page, floating, shapes) }
+}
+
+/** That diagram with the drawing of the first cases, zoomed out by the key until every box wears a small readable name. */
+async function drawingWithSmallNames(page: Page, floating: boolean): Promise<{ errors: string[]; ids: Record<On, string> }> {
+  const { errors, ids } = await drawingLaid(page, floating)
   let small = false
   for (let presses = 0; presses <= 8 && !small; presses++) {
     await leftAlone(page)
@@ -180,5 +218,99 @@ test('labels that lie flat: the readable names keep clear of the footprint of ea
   const now = await seen(page, [])
   const grounds = WORDS.map(({ on }) => now.shapes.find((shape) => shape.id === ids[on])!.box)
   expect(now.before.slice(-grounds.length)).toEqual(grounds)
+  expect(errors).toEqual([])
+})
+
+const PICTURE = { width: 1280, height: 800 }
+type Shot = {
+  /** How many names the picture asks the layout of the names for. */
+  asked: number
+  /** The readable name of each box, where the picture shows one. */
+  names: Array<{ place: string; lines: string[]; box: Box } | null>
+  /** The tag of each box as the picture draws it; null where the tag is not in the picture. */
+  tags: Array<Box | null>
+  /** The words of each text and note as the picture draws them. */
+  words: Array<Box | null>
+}
+
+/**
+ * A picture of the stage by the page's own export, and what its last drawing shows, in the frame that the names
+ * are laid out in (the stage's own: a picture is that frame at another count of pixels). What stands in the scene
+ * as a drawing begins is what that drawing draws: the tags are read there, the names and the words once it is made.
+ */
+const pictured = (page: Page, boxes: ReadonlyArray<{ id: string; label: string }>, words: ReadonlyArray<{ id: string; label: string }>): Promise<Shot | null> =>
+  page.evaluate(
+    async ([boxes, words, size]) => {
+      const { bridge, exportApi } = window.__app
+      const { scene } = bridge.root!
+      const read = (window as unknown as WithReader).wordsDrawnBy
+      const begins = scene.onBeforeRender
+      const ends = scene.onAfterRender
+      type Draws = { domElement: { width: number; height: number } }
+      const ofThePicture = (renderer: Draws): boolean => renderer.domElement.width === size.width && renderer.domElement.height === size.height
+      let tags: Array<Box | null> = []
+      let shot: Shot | null = null
+      scene.onBeforeRender = (renderer: Draws, drawn: unknown, camera: Camera, ...rest: unknown[]) => {
+        if (ofThePicture(renderer)) tags = boxes.map(({ id, label }) => read(id, label, camera, bridge.root!.size))
+        begins.call(scene, renderer, drawn, camera, ...rest)
+      }
+      scene.onAfterRender = (renderer: Draws, drawn: unknown, camera: Camera, ...rest: unknown[]) => {
+        if (ofThePicture(renderer)) {
+          const group = scene.getObjectByName('shape-names')
+          const names = boxes.map(({ id }) => {
+            const plate = group?.getObjectByName(`name:${id}`)
+            return plate?.visible && plate.userData.box && plate.userData.shown >= 1 ? { place: plate.userData.place as string, lines: [...(plate.userData.lines as string[])], box: plate.userData.box as Box } : null
+          })
+          shot = { asked: Number(group?.userData.small ?? 0), names, tags, words: words.map(({ id, label }) => read(id, label, camera, bridge.root!.size)) }
+        }
+        ends.call(scene, renderer, drawn, camera, ...rest)
+      }
+      try {
+        await exportApi.exportDiagram('png', { ...size, scale: 1 })
+      } finally {
+        scene.onBeforeRender = begins
+        scene.onAfterRender = ends
+      }
+      return shot
+    },
+    [boxes, words, PICTURE] as const,
+  )
+
+test('a single picture of labels that face the camera: a label whose tag would cover a text or the tag of a note is plain words clear of them and its tag is out of the picture; the stage keeps every tag', async ({ page }) => {
+  const { errors, ids } = await drawingLaid(page, true, BEHIND)
+  await leftAlone(page)
+  const boxes = NAMED.map((on) => ({ id: ids[on], label: BEHIND.find((each) => each.on === on)!.label }))
+  const words = WORDS.map(({ on }) => ({ on, id: ids[on], label: BEHIND.find((each) => each.on === on)!.label }))
+  const named = boxes.map(({ id }) => id)
+  /** On the stage every label is large enough on its tag: no name is asked, and each box wears its tag. */
+  const onStage = async (): Promise<void> => {
+    await expect.poll(async () => (await seen(page, named)).small).toBe(0)
+    for (const { id, label } of boxes) await expect.poll(() => wordsDrawn(page, id, label), `the tag of "${label}" is on the stage`).not.toBeNull()
+  }
+  await onStage()
+
+  const shot = (await pictured(page, boxes, words))!
+  expect(shot, 'the picture was drawn').not.toBeNull()
+  const of = (on: On): number => NAMED.indexOf(on)
+  // Three labels give way: the one before each text and the one before the tag of the small note.
+  expect(shot.asked).toBe(3)
+  for (const on of ['clerk', 'porter', 'intake'] as const) {
+    const name = shot.names[of(on)]
+    expect(name, `${on} is named in plain words`).not.toBeNull()
+    expect(shot.tags[of(on)], `the tag of ${on} is out of the picture`).toBeNull()
+    words.forEach((each, at) => expect(near(name!.box, shot.words[at]!, 2), `the name of ${on} (${name!.place}) keeps 2 pixels from the words of ${each.on}`).toBe(false))
+  }
+  // A label of three typed lines leaves whole and is named by its first line.
+  expect(shot.names[of('intake')]!.lines).toEqual(['Intake'])
+  // The box on the large note keeps its tag, though the tag lies on the tag of the note; and every text and note keeps its words.
+  expect(shot.names[of('keeper')]).toBeNull()
+  const keeper = shot.tags[of('keeper')]
+  expect(keeper, 'the tag of keeper is in the picture').not.toBeNull()
+  expect(near(keeper!, shot.words[words.findIndex((each) => each.on === 'store')]!, 0)).toBe(true)
+  for (const [at, each] of words.entries()) expect(shot.words[at], `the words of ${each.on} are in the picture`).not.toBeNull()
+
+  // The picture leaves nothing on the stage: each tag is back, and no name is asked.
+  await leftAlone(page)
+  await onStage()
   expect(errors).toEqual([])
 })

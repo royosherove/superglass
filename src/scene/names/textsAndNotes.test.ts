@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, defaultShapeTheme, shapeThemes } from '../../art/registry'
-import { createNode } from '../../model/defaults'
+import { createNode, nodeLabelPlacement } from '../../model/defaults'
 import type { ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples/index'
 import type { Box } from '../factory/plateLayout'
 import { boxesMeet, layOutNames, NAME_AIR, NAME_CLEAR, namePlaces } from './nameRules'
 import type { NameAsk, NameLayout, NameOptions, NamePlace, NameStage } from './nameRules'
+import captureSource from '../../export/capture.ts?raw'
+import pictureExport from '../../export/image.ts?raw'
+import storyExport from '../../export/story/capture.ts?raw'
+import clipExport from '../../export/video.ts?raw'
 import drawing from './ShapeNames.tsx?raw'
 import { FLOAT_GAP, LABEL_LIFT, TAG_PAD_X, TAG_PAD_Y, tagBorder } from '../nodes/labelLayout'
 import { fontVariant, layoutText } from '../nodes/textFit'
 import { boxesHeld, walledIn } from './testkit'
-import { notesStoodOn, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import { notesStoodOn, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsShown } from './textsAndNotes'
 import reckoning from './textsAndNotes.ts?raw'
 
@@ -81,8 +85,31 @@ describe('the names’ drawing', () => {
 
   it('hands the boxes of the texts and notes to the stage once, from the shapes it has seen, with the names that may lie on them', () => {
     expect(drawing.match(/textAndNoteBoxes\(/g)).toHaveLength(1)
-    expect(drawing).toContain('const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)\n    for (const note of notes) before.push(note.words)\n')
-    expect(drawing).toContain('ownNotes: notesStoodOn(asks, notes) }')
+    expect(drawing).toContain('const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)\n')
+    expect(drawing).toContain('    for (const note of notes) before.push(note.words)\n')
+    expect(drawing).toContain('ownNotes: notesStoodOn(asks, notes, state.gave) }')
+  })
+})
+
+describe('the names’ drawing, of a name that is large enough on its tag', () => {
+  it('asks it where the exporter says that it takes a single picture: not on the stage at rest, and never in a clip', () => {
+    expect(drawing).toContain('const picture = capture && pictureIsSingle()\n')
+    expect(drawing).toContain('const tag = named.small || !picture ? null : tagSeen(node, base)\n      if (!named.small && !tag) continue\n')
+    // The word is said round a picture alone, before its capture begins and until it has ended.
+    expect(pictureExport).toMatch(/stillPicture\(true\)\n\s+else workStill\(true\)\n[\s\S]*await beginCapture\([\s\S]*stillPicture\(false\)\n\s+workStill\(false\)\n/)
+    // No recorder of a clip, no picture of a story and nothing of a capture itself says it, whatever time its first drawings take.
+    for (const source of [clipExport, storyExport, captureSource]) expect(source).not.toMatch(/\b(stillPicture|workStill)\(/)
+  })
+
+  it('shows the name that stands for a tag whole at once: a picture has no later drawing to fade it in', () => {
+    expect(drawing).toContain('whole: state.whole || state.gave.has(named.id), atOnce:')
+  })
+
+  it('lays it among the asked names only where its tag meets words, and its label then leaves whole, whatever it holds', () => {
+    expect(drawing.match(/tagsOverWords\(/g)).toHaveLength(1)
+    expect(drawing).toContain('state.gave = tagsOverWords(onTags, notes)\n    for (const { id, rank } of onTags) {\n      if (state.gave.has(id)) {\n        ranks.push(rank)\n')
+    expect(drawing).toContain('labelStays: named.labelStays && !tag,\n')
+    expect(drawing).toContain('const left = named.labelStays && !state.gave.has(named.id) ? 1 : 1 - next.shown\n')
   })
 })
 
@@ -344,5 +371,119 @@ describe('the boxes of words that stand up, among the names', () => {
     const put = laid([near], [ground], { standing }).names.get('near')!
     expect(put.place).not.toBe('under')
     expect(boxesMeet(put.box, tag, NAME_AIR)).toBe(false)
+  })
+})
+
+describe('the tag of a name where the names of the drawing float', () => {
+  const clerk = shape('clerk', { kind: 'box', label: 'Clerk', size: { width: 110, height: 40, depth: 50 } })
+  const GROUND = '#101418'
+  /** A picture whose body is its west half; its east half stands higher. */
+  const picture = (attrs: string): string => `<svg viewBox="0 0 100 100" data-height="20"${attrs}><rect x="0" y="0" width="50" height="100" fill="#3d6dff" data-role="body"/><rect x="50" y="0" width="50" height="100" fill="#ffffff" data-height="64"/></svg>`
+
+  it('a name that belongs on the face of its shape stands on a tag over the middle of the shape: the block is the whole tag, border and all', () => {
+    const block = tagStanding(clerk, FLOATS, GROUND)!
+    const words = laidAt(clerk, 'Clerk', 110 - 16)
+    const border = tagBorder(clerk.style.strokeWidth)
+    const padY = clerk.style.fontSize * TAG_PAD_Y + border
+    expect(block.width).toBeCloseTo(words.width + (clerk.style.fontSize * TAG_PAD_X + border) * 2, 9)
+    expect(block.height).toBeCloseTo(words.height + padY * 2, 9)
+    expect(block.foot).toBeCloseTo(clerk.size.height + FLOAT_GAP - padY, 9)
+    expect([block.x, block.z]).toEqual([0, 0])
+  })
+
+  it('a label of three typed lines has the tag of all three', () => {
+    const one = tagStanding(clerk, FLOATS, GROUND)!
+    const three = tagStanding({ ...clerk, label: 'Clerk\nof the\nweek' }, FLOATS, GROUND)!
+    expect(three.height - one.height).toBeCloseTo(laidAt(clerk, 'Clerk\nof the\nweek', 110 - 16).height - laidAt(clerk, 'Clerk', 110 - 16).height, 9)
+  })
+
+  it('is asked of a name that is on a tag by the word of the drawing: not in the flat view, not while the names lie, not where only a low camera lifts it', () => {
+    for (const view of [FLAT, LIES, LOW]) expect(tagStanding(clerk, view, GROUND)).toBeNull()
+    expect(tagStanding(clerk, { ...FLOATS, low: true }, GROUND)).toEqual(tagStanding(clerk, FLOATS, GROUND))
+  })
+
+  it('a name with another place has none: the title of a zone, which stands in its corner, and a name under its shape, in a low view too', () => {
+    expect(tagStanding(shape('zone', { kind: 'zone', label: 'Back office' }), FLOATS, GROUND)).toBeNull()
+    const person = shape('person', { kind: 'person', label: 'Mira' })
+    expect(nodeLabelPlacement(person)).toBe('below')
+    for (const view of [FLOATS, { ...FLOATS, low: true }]) expect(tagStanding(person, view, GROUND)).toBeNull()
+  })
+
+  it('a text and a note have none: their words are no name; nor has a shape with no words', () => {
+    for (const node of [ledger, memo, { ...clerk, label: '' }]) expect(tagStanding(node, FLOATS, GROUND), node.id).toBeNull()
+  })
+
+  it('an artwork shape that carries its name on its face: the tag stands over the whole of its relief, at the spot of the name', () => {
+    const drawn = shape('drawn', { artSvg: picture(' data-label="face"'), label: 'Clerk' })
+    expect(drawn.kind).toBe('art')
+    const block = tagStanding(drawn, FLOATS, GROUND)!
+    const padY = drawn.style.fontSize * TAG_PAD_Y + tagBorder(drawn.style.strokeWidth)
+    // The tag clears the half that stands up, and stands over the middle of the body, where the name has its spot.
+    expect(block.foot + padY - FLOAT_GAP).toBeGreaterThan(drawn.size.height)
+    expect(block.x).toBeLessThan(0)
+    // The same picture with its name under it: no tag by the word of the drawing.
+    expect(tagStanding(shape('captioned', { artSvg: picture(''), label: 'Clerk' }), FLOATS, GROUND)).toBeNull()
+  })
+
+  it('is reckoned from the shape, the view and the ground alone: a shape that a picture leaves out has the tag it would be drawn with', () => {
+    expect(tagStanding({ ...clerk, id: 'left-out', position: { x: 700, z: 90 } }, FLOATS, GROUND)).toEqual(tagStanding(clerk, FLOATS, GROUND))
+  })
+})
+
+describe('the names on tags that give way to the words of a text or a note', () => {
+  /** A shape of 60 by 40 px and its tag of 50 by 16 px over it. */
+  const tagged = (id: ID, x: number, y: number) => ({ id, shape: box(x, y, 60, 40), tag: box(x + 5, y - 24, 50, 16) })
+  /** A text whose words stand up over its footprint, and a note with its tag over it. */
+  const text: WordsShown = { body: box(300, 200, 200, 30), words: box(330, 150, 140, 44) }
+  const note: WordsShown = { body: box(600, 300, 240, 160), words: box(690, 250, 60, 20) }
+
+  it('a tag that meets the words of a text, or the tag of a note, gives way; a tag clear of every word stays', () => {
+    const behindText = tagged('clerk', 370, 160)
+    const behindNote = tagged('porter', 700, 262)
+    const apart = tagged('apart', 60, 60)
+    expect([...tagsOverWords([behindText, behindNote, apart], [text, note])]).toEqual([
+      ['clerk', [text.words]],
+      ['porter', [note.words]],
+    ])
+  })
+
+  it('the words count where they are drawn: a tag over the footprint of a text whose words stand elsewhere stays', () => {
+    const overGround = { id: 'over', shape: box(300, 260, 60, 40), tag: box(305, 205, 50, 16) }
+    expect(boxesMeet(overGround.tag, text.body)).toBe(true)
+    expect(tagsOverWords([overGround], [text]).size).toBe(0)
+  })
+
+  it('a shape that stands on the note keeps its tag, though the tag lies on the words of the note', () => {
+    const keeper = { id: 'keeper', shape: box(680, 350, 60, 40), tag: box(685, 252, 50, 16) }
+    expect(boxesMeet(keeper.tag, note.words)).toBe(true)
+    expect(tagsOverWords([keeper], [note]).size).toBe(0)
+    // The same tag gives way to the words of a text that the shape does not stand on.
+    const other = box(700, 255, 80, 20)
+    expect(tagsOverWords([keeper], [note, { body: box(900, 100, 80, 20), words: other }]).get('keeper')).toEqual([other])
+  })
+
+  it('a text whose middle lies within the box of the shape is no ground of the shape: the tag gives way, and the name keeps clear of those words', () => {
+    /** A text that stands close behind a shape in a slanted view: its footprint is seen within the box of the shape, its words over the shape. */
+    const behind: WordsShown = { body: box(410, 305, 40, 10), words: box(400, 270, 60, 24) }
+    const clerk = { id: 'clerk', shape: box(400, 300, 60, 40), tag: box(405, 276, 50, 16) }
+    const gave = tagsOverWords([clerk], [behind])
+    expect(gave.get('clerk')).toEqual([behind.words])
+    // By its shape alone the name might lie on that text; having given way to its words, it may not.
+    expect(notesStoodOn([clerk], [behind])!.get('clerk')).toEqual([behind.words])
+    expect(notesStoodOn([clerk], [behind], gave)!.has('clerk')).toBe(false)
+    // What it stands on beside that text stays its own.
+    const under: WordsShown = lying(box(380, 290, 200, 120))
+    expect(notesStoodOn([clerk], [behind, under], gave)!.get('clerk')).toEqual([under.words])
+  })
+
+  it('on a drawing with no text and no note nobody is asked', () => {
+    expect(tagsOverWords([tagged('clerk', 370, 150)], []).size).toBe(0)
+  })
+
+  it('a name that gave way and finds no free place does not show: the layout hands it nothing, and its tag stays', () => {
+    const HOME = box(400, 300)
+    const home = name('home', HOME, { lies: 'face', upright: true })
+    const walls = [at(home, 'over'), at(home, 'under'), at(home, 'right'), at(home, 'left'), HOME].map((where, index) => ({ id: `wall-${index}`, box: where }))
+    expect(laid([home], walls).names.has('home')).toBe(false)
   })
 })

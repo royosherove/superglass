@@ -48,8 +48,10 @@ export const CUT_PART = `throw new Error('This part of the app is not in the vie
 /**
  * What the build lays in the place of a file or of a package: the three that start a worker, each by a
  * stand-in that starts none, the one that writes a style element while the page runs, the one that takes
- * the window to another address, and the examples of the app, which a still drawing never opens. A file is
- * named from the top of the repository, a package by its name.
+ * the window to another address, and what a still drawing never opens or calls: the examples of the app, its
+ * talk with a server and with an agent, the engine of the runs with the reading of a run, and the controller
+ * of the editor's stage, of which a still stage keeps the claim of a press and the hover. A file is named from
+ * the top of the repository, a package by its name.
  */
 export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'troika-worker-utils': 'src/embed/build/pageThreadModules.ts',
@@ -58,4 +60,11 @@ export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'src/scene/handles/cursor.ts': 'src/embed/build/noHandleCursor.ts',
   'src/tutorials/address.ts': 'src/embed/build/noTutorialAddress.ts',
   'src/samples/index.ts': 'src/embed/build/noExamples.ts',
+  'src/remote/sync.ts': 'src/embed/build/noServerTalk.ts',
+  'src/remote/viewReach.ts': 'src/embed/build/noViewReach.ts',
+  'src/ui/agent/asking.ts': 'src/embed/build/noAgentQuestion.ts',
+  'src/factory/engine/simulate.ts': 'src/embed/build/noRunEngine.ts',
+  'src/factory/engine/reader.ts': 'src/embed/build/noRunReader.ts',
+  'src/factory/waits/chain.ts': 'src/embed/build/noWaitChain.ts',
+  'src/scene/interaction/controller.ts': 'src/embed/build/noStageHands.ts',
 }

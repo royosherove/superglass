@@ -14,7 +14,7 @@ import { playhead, runBeats, useRun } from './runStore'
 import type { RunPart } from './runStore'
 import { advancePlayback, hideRun, liveStir, playbackIsAnimating, stagePicture, stationLook, stillPicture } from './stage'
 import { leadCase } from './story/path'
-import { noteWork, workBeat, workingAt, workShare, workShows } from './workShown'
+import { noteWork, pictureIsSingle, workBeat, workingAt, workShare, workShows, workStill } from './workShown'
 
 /**
  * What the stage shows of a shape at work (`StationLook.working`) and the beat its ring goes by, on records the
@@ -652,5 +652,24 @@ describe('the one beat of the stage', () => {
     expect(workBeat()).toBe(1)
     stillPicture(false)
     expect(workBeat()).toBe(beatAt(playbackInternals.played()))
+  })
+})
+
+describe('a single picture', () => {
+  afterEach(() => stillPicture(false))
+
+  it('is said by the exporter and read back as it is said: while the picture is taken, and no longer', () => {
+    expect(pictureIsSingle()).toBe(false)
+    workStill(true)
+    expect(pictureIsSingle()).toBe(true)
+    workStill(false)
+    expect(pictureIsSingle()).toBe(false)
+  })
+
+  it('the word of the stage for a picture of the AI factory interface says it too', () => {
+    stillPicture(true)
+    expect(pictureIsSingle()).toBe(true)
+    stillPicture(false)
+    expect(pictureIsSingle()).toBe(false)
   })
 })
