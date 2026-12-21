@@ -1,4 +1,5 @@
 import type { Drawn } from '../../laid'
+import type { Sequence } from '../../sequence/sequenceRead'
 import { walk, type Walked } from '../walk'
 
 /** The bytes of a file with these lines. */
@@ -16,11 +17,20 @@ export function walked(bytes: Uint8Array): Walked {
   }
 }
 
-/** What a file draws. It throws where the file is refused. */
+/** What a file draws. It throws where the file is refused, or read as a sequence diagram. */
 export function drawnOf(bytes: Uint8Array): Drawn {
   const end = walked(bytes)
   if ('refused' in end) throw new Error(`refused: ${JSON.stringify(end.refused)}`)
+  if (!('drawn' in end)) throw new Error('read as a sequence diagram')
   return end.drawn
+}
+
+/** The sequence diagram that a file is read as, with what it leaves out. It throws where the file is refused, or read as a drawing. */
+export function sequenceOf(bytes: Uint8Array): { sequence: Sequence; leftOut: Record<string, number> } {
+  const end = walked(bytes)
+  if ('refused' in end) throw new Error(`refused: ${JSON.stringify(end.refused)}`)
+  if (!('sequence' in end)) throw new Error('read as a drawing')
+  return { sequence: end.sequence, leftOut: Object.fromEntries(end.tally) }
 }
 
 /** Why a file is refused. It throws where the file is read. */

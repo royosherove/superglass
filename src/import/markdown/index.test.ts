@@ -60,6 +60,13 @@ describe('the reader of Markdown files', () => {
     expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. Its 1 step is a story: press Play to walk it, and open Story to read its words. The other diagram was not opened. The Markdown file stays as it is.')
   })
 
+  it.each(['plantuml', 'puml'])('opens a first block tagged %s that is a PlantUML sequence diagram, with a shape for each participant and its message as a story', async (tag) => {
+    const made = await read(page(fenced(tag, '@startuml\nClerk -> Vault: Fetch\n@enduml\n'), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 2, connectors: 1 }, part: 1 })
+    expect(labels(made)).toEqual(['Clerk', 'Vault'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. Its 1 step is a story: press Play to walk it, and open Story to read its words. The other diagram was not opened. The Markdown file stays as it is.')
+  })
+
   it('says of two blocks that the other was not opened', async () => {
     expect(opened(await read(page(fenced('mermaid', FLOW), fenced('mermaid', FLOW))))).toBe(
       'Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. The Markdown file stays as it is.',

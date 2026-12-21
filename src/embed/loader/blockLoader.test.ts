@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadedWith, sourcesOf } from '../../testing/imports'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../block/blockForm'
 import { blockOf, bodyOf, diagramWith, HOSTILE, marks } from '../block/blockTestkit'
-import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND } from './blockLoader'
-import { LIVE_AT_ONCE, LOADING_AT_ONCE, TURN_BOUND } from './frameTurns'
+import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND, SILENCE_TICK } from './blockLoader'
+import { LIVE_AT_ONCE, LOADING_AT_ONCE, READING_SHARE, TIMED_ALONE, TURN_BOUND } from './frameTurns'
 import { FRAME_TITLE, framePage } from './framePage'
 import type { StageLaid } from './framePage'
 import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
@@ -110,18 +110,23 @@ function proven(block: Element) {
   return frame
 }
 
+/** The frame of a block says its token and that its stage is mounted: its turn is free, and its block says loading still. */
+const mounted = (block: Element): void => proven(block).says(STAGE_MOUNTED)
+
 describe('the loader in a page of a person', () => {
   it('lays one frame in each block: scripts and nothing more, the page of the stage as its text, the state and the version of the viewer on the block', () => {
     const body = pageOf(div(), '<p>Between.</p>', div(), div())
     loadBlocks(body.ownerDocument, STAGE)
     const blocks = [...body.querySelectorAll('div')]
-    expect(blocks.map((block) => framesOf(block).length)).toEqual([1, 1, 1])
+    // Each block in its turn: one frame loads at a time.
     for (const block of blocks) {
       const [frame] = framesOf(block)
       expect([frame.getAttribute('sandbox'), frame.getAttribute('srcdoc'), frame.hasAttribute(FRAME_ATTRIBUTE), frame.hasAttribute('src')]).toEqual(['allow-scripts', framePage(STAGE, tokenOf(frame)), true, false])
       expect([frame.title, frame.getAttribute('srcdoc')?.includes(`<title>${FRAME_TITLE}</title>`)]).toEqual([FRAME_TITLE, true])
       expect([stateOf(block), block.getAttribute(VIEWER_ATTRIBUTE), block.textContent]).toEqual(['loading', STAGE.version, 'A sentence.'])
+      mounted(block)
     }
+    expect(blocks.map((block) => framesOf(block).length)).toEqual([1, 1, 1])
     expect(framesOf(body).length).toBe(3)
   })
 
@@ -129,7 +134,7 @@ describe('the loader in a page of a person', () => {
     expect(BLOCK_CLASS.read.length).toBeGreaterThan(1)
     const body = pageOf(...BLOCK_CLASS.read.map((_word, index) => div(undefined, index)))
     loadBlocks(body.ownerDocument, STAGE)
-    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(BLOCK_CLASS.read.map(() => 'loading'))
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(BLOCK_CLASS.read.map((_word, index) => (index === 0 ? 'loading' : 'waiting')))
   })
 
   it('leaves alone what is no block: another element of the class, a div with the attribute alone', () => {
@@ -173,7 +178,10 @@ describe('the loader in a page of a person', () => {
     expect(framesOf(body)).toEqual([first])
     body.insertAdjacentHTML('beforeend', div())
     loadBlocks(body.ownerDocument, STAGE)
-    expect([...body.querySelectorAll('div')].map((block) => framesOf(block).length)).toEqual([1, 1])
+    expect([...body.querySelectorAll('div')].map((block) => [framesOf(block).length, stateOf(block)])).toEqual([
+      [1, 'loading'],
+      [0, 'waiting'],
+    ])
     expect(framesOf(body)[0]).toBe(first)
   })
 
@@ -222,6 +230,7 @@ describe('what a block and its frame say to each other', () => {
   it('gives each frame a token of its own', () => {
     const body = pageOf(div(), div(), div())
     loadBlocks(body.ownerDocument, STAGE)
+    for (const block of body.querySelectorAll('div')) mounted(block)
     const tokens = framesOf(body).map(tokenOf)
     expect([tokens.every((token) => TOKEN_FORM.test(token)), new Set(tokens).size]).toEqual([true, 3])
   })
@@ -258,16 +267,16 @@ describe('what a block and its frame say to each other', () => {
     ['an empty text', () => ''],
     ['a thing that is no text', (token) => ({ token })],
   ]
-  it.each(NOT_ITS_TOKEN)('a document whose first word is %s gets the port and never the text, and the block says refused', (_what, first) => {
+  it.each(NOT_ITS_TOKEN)('a document whose first word is %s gets the port and never the text, and goes: its block is laid anew with a frame of its own', (_what, first) => {
     const body = pageOf(div())
     loadBlocks(body.ownerDocument, STAGE)
     const [block] = [...body.querySelectorAll('div')]
-    const { handed, pair, says, token } = loaded(block)
+    const { frame, pair, says, token } = loaded(block)
     says(first(token))
     // The first word was the only chance: the token and a picture that come after it are not heard.
     says(tokenSaid(token))
     says('first picture')
-    expect([handed?.length, pair.port1.sent, pair.port1.closed, stateOf(block), block.textContent]).toEqual([1, [], true, 'refused', 'A sentence.'])
+    expect([pair.port1.sent, pair.port1.closed, stateOf(block), block.textContent, framesOf(block).map((anew) => anew === frame)]).toEqual([[], true, 'loading', 'A sentence.', [false]])
   })
 
   it('the sentence stays until the frame says its first picture, and then the frame stands alone in the block', () => {
@@ -289,19 +298,26 @@ describe('what a block and its frame say to each other', () => {
     expect([stateOf(block), block.textContent, framesOf(block).length]).toEqual([word, 'A sentence.', 1])
   })
 
-  it('a frame that has loaded and stays silent gets no text and is said to be refused, and its token that comes later puts the state right', () => {
+  it('a frame that has loaded and stays silent for so long goes and its block is laid anew; after so many layings the block says refused for good, and a token that comes late is not heard: no text, no frame, refused still', () => {
     const body = pageOf(div())
     loadBlocks(body.ownerDocument, STAGE)
     const [block] = [...body.querySelectorAll('div')]
-    const { pair, says, token } = loaded(block)
-    vi.advanceTimersByTime(SILENCE_BOUND - 1)
-    expect(stateOf(block)).toBe('loading')
-    vi.advanceTimersByTime(1)
-    expect([stateOf(block), block.textContent, pair.port1.sent]).toEqual(['refused', 'A sentence.', []])
-    says(tokenSaid(token))
-    expect([stateOf(block), pair.port1.sent.length]).toEqual(['loading', 1])
-    says('first picture')
-    expect(stateOf(block)).toBe('shown')
+    const silent: ReturnType<typeof loaded>[] = []
+    for (let laying = 0; laying <= LOSSES_BOUND; laying++) {
+      const frame = loaded(block)
+      silent.push(frame)
+      vi.advanceTimersByTime(SILENCE_BOUND - 1)
+      expect([stateOf(block), framesOf(block)]).toEqual(['loading', [frame.frame]])
+      vi.advanceTimersByTime(1)
+      expect(framesOf(block).includes(frame.frame)).toBe(false)
+    }
+    const refused = [stateOf(block), framesOf(block).length, block.textContent]
+    for (const { says, token } of silent) {
+      says(tokenSaid(token))
+      says('first picture')
+    }
+    const late = [stateOf(block), framesOf(block).length, block.textContent]
+    expect([refused, late, silent.map(({ pair }) => [pair.port1.sent, pair.port1.closed])]).toEqual([['refused', 0, 'A sentence.'], ['refused', 0, 'A sentence.'], times(LOSSES_BOUND + 1, [[], true])])
   })
 
   it('a frame that loads anew, as the frame of a block that was moved does, is handed a new port, gets the text after its token and shows again', () => {
@@ -318,7 +334,7 @@ describe('what a block and its frame say to each other', () => {
     expect([stateOf(block), [...block.childNodes]]).toEqual(['shown', [anew.frame]])
   })
 
-  it('what an earlier load of a frame left is heard no more: not a word over its port, not its silence', () => {
+  it('one load of a laying may come over a load that said nothing, as in a browser that says a load for an empty document first: the frame stays, and what the earlier load left is heard no more, not a word over its port, not its silence', () => {
     const body = pageOf(div())
     loadBlocks(body.ownerDocument, STAGE)
     const [block] = [...body.querySelectorAll('div')]
@@ -329,7 +345,18 @@ describe('what a block and its frame say to each other', () => {
     first.says(tokenSaid(first.token))
     first.says('first picture')
     vi.advanceTimersByTime(1)
-    expect([stateOf(block), first.pair.port1.sent, anew.pair.port1.sent.length]).toEqual(['loading', [], 1])
+    expect([stateOf(block), framesOf(block), first.pair.port1.sent, anew.pair.port1.sent.length]).toEqual(['loading', [first.frame], [], 1])
+  })
+
+  it('a second load of a laying over a load that said nothing costs the block its frame, at once', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    const first = loaded(block)
+    loaded(block, true)
+    const spared = framesOf(block)
+    const second = loaded(block, true)
+    expect([spared, framesOf(block).includes(first.frame), stateOf(block), second.pair.port1.closed, block.textContent]).toEqual([[first.frame], false, 'loading', true, 'A sentence.'])
   })
 
   it('a frame that said its token and no word yet is not said to be refused', () => {
@@ -437,66 +464,169 @@ describe('which blocks get their frames, and when', () => {
     watchNearness()
     const { blocks, states, frames } = taken(500)
     watchers[0].says(true, ...blocks.slice(0, 3))
+    for (const block of blocks.slice(0, 3)) mounted(block)
     expect([frames().filter((count) => count > 0).length, states().filter((state) => state === 'waiting').length]).toEqual([3, 497])
   })
 
-  it('at most four frames load at a time: the next is laid when a block has said its state', () => {
-    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 3)
-    const [first, second, third] = blocks
-    expect([LOADING_AT_ONCE, states(), frames()]).toEqual([4, [...times(4, 'loading'), ...times(3, 'waiting')], [1, 1, 1, 1, 0, 0, 0]])
-    const drawing = proven(first)
-    drawing.says('here')
-    expect(frames()).toEqual([1, 1, 1, 1, 0, 0, 0])
-    drawing.says('first picture')
-    expect(frames()).toEqual([1, 1, 1, 1, 1, 0, 0])
-    proven(second).says('no JSON')
-    expect(frames()).toEqual([1, 1, 1, 1, 1, 1, 0])
-    loaded(third)
+  it('until a frame of the page has said its token one frame loads at a time: a frame that goes without a word gives its turn to the next', () => {
+    const { blocks, states, frames } = taken(3)
+    expect([states(), frames()]).toEqual([['loading', 'waiting', 'waiting'], [1, 0, 0]])
+    const silent = loaded(blocks[0])
     vi.advanceTimersByTime(SILENCE_BOUND)
-    expect([stateOf(third), frames().slice(0, LIVE_AT_ONCE)]).toEqual(['refused', times(LIVE_AT_ONCE, 1)])
+    // A frame that is lost gives its turn back: the next block is laid, alone, and the block that lost its frame waits behind it.
+    expect([framesOf(blocks[0]).includes(silent.frame), frames()]).toEqual([false, [0, 1, 0]])
+  })
+
+  it('two frames in a row that loaded alone and said their tokens at once let four load at one time: three are laid beside the second, and the next when a block has said its state', () => {
+    const { blocks, frames } = taken(LIVE_AT_ONCE)
+    expect([LOADING_AT_ONCE, TIMED_ALONE, frames()]).toEqual([4, 2, [1, ...times(5, 0)]])
+    mounted(blocks[0])
+    expect(frames()).toEqual([1, 1, ...times(4, 0)])
+    const drawing = proven(blocks[1])
+    drawing.says('here')
+    expect(frames()).toEqual([...times(5, 1), 0])
+    drawing.says('first picture')
+    expect(frames()).toEqual(times(6, 1))
+  })
+
+  it.each([
+    [0, 4],
+    [666, 4],
+    [667, 3],
+    [1000, 3],
+    [1001, 2],
+    [2000, 2],
+    [2001, 1],
+    [2900, 1],
+  ])('where the slower of two frames that loaded alone said its token after %i ms, %i frames load at one time: as many beside one as are read in two thirds of the silence that it may keep', (took, atOnce) => {
+    const { blocks, frames } = taken(LIVE_AT_ONCE)
+    vi.advanceTimersByTime(took)
+    mounted(blocks[0])
+    mounted(blocks[1])
+    expect([READING_SHARE * SILENCE_BOUND, frames().filter((count) => count > 0).length]).toEqual([2000, 2 + atOnce])
+  })
+
+  /** A page of six blocks with a watcher of nearness, whose first two blocks came near one after the other, loaded alone and said their tokens at once. */
+  function twoTimedQuick() {
+    watchNearness()
+    const page = taken(LIVE_AT_ONCE)
+    const near = (...blocks: Element[]): void => watchers[0].says(true, ...blocks)
+    for (const block of page.blocks.slice(0, TIMED_ALONE)) {
+      near(block)
+      proven(block).says('first picture')
+    }
+    return { ...page, near }
+  }
+
+  it('a frame beside which another was laid is not timed: however late their tokens come, four load at one time still', () => {
+    const { blocks, frames, near } = twoTimedQuick()
+    near(blocks[2], blocks[3])
+    vi.advanceTimersByTime(SILENCE_BOUND - SILENCE_TICK)
+    for (const block of blocks.slice(2, 4)) proven(block).says('first picture')
+    near(blocks[4], blocks[5])
+    expect(frames()).toEqual(times(6, 1))
+  })
+
+  it('once frames are timed quick, a frame that comes to no word holds up no block behind it: the blocks that come near are laid beside it at once', () => {
+    const { blocks, frames, near } = twoTimedQuick()
+    near(blocks[2])
+    near(blocks[3], blocks[4])
+    expect(frames()).toEqual([...times(5, 1), 0])
+  })
+
+  it('the slower of the last two frames that loaded alone counts: one that came late to its token brings the page back to one at a time, until two quick ones have followed it', () => {
+    const { blocks, frames, near } = twoTimedQuick()
+    near(blocks[2])
+    vi.advanceTimersByTime(SILENCE_BOUND - SILENCE_TICK)
+    mounted(blocks[2])
+    near(blocks[3], blocks[4], blocks[5])
+    expect(frames()).toEqual([...times(4, 1), 0, 0])
+    mounted(blocks[3])
+    expect(frames()).toEqual([...times(5, 1), 0])
+    proven(blocks[4])
+    expect(frames()).toEqual(times(6, 1))
+  })
+
+  it('a frame that is lost has the frames timed anew: one loads at a time until two in a row have said their tokens alone', () => {
+    const { blocks, frames, near } = twoTimedQuick()
+    proven(blocks[0]).says(GRAPHICS_LOST)
+    // Four blocks are near and wait, the one that lost its frame among them: one is laid, alone.
+    near(blocks[0], blocks[2], blocks[3], blocks[4])
+    expect(frames()).toEqual([1, 1, 0, 0, 0, 0])
+    mounted(blocks[0])
+    expect(frames()).toEqual([1, 1, 1, 0, 0, 0])
+    proven(blocks[2])
+    expect(frames()).toEqual([...times(5, 1), 0])
+  })
+
+  it('a clock that was set back between a laying and its token leaves one frame at a time, and the next is laid', () => {
+    const { blocks, frames } = taken(4)
+    for (const block of blocks.slice(0, TIMED_ALONE)) {
+      vi.setSystemTime(Date.now() - 5000)
+      mounted(block)
+    }
+    expect(frames()).toEqual([1, 1, 1, 0])
+  })
+
+  it('a document that says another word than its token is not timed: one frame loads at a time still', () => {
+    const { blocks, frames } = taken(4)
+    mounted(blocks[0])
+    loaded(blocks[1]).says('here')
+    expect(frames()).toEqual([1, 0, 1, 0])
+  })
+
+  it('where a frame comes late to its token, no other frame is laid between its load and its token, nor before its turn ends', () => {
+    const { blocks, frames } = taken(2)
+    const first = loaded(blocks[0])
+    vi.advanceTimersByTime(SILENCE_BOUND - SILENCE_TICK)
+    expect(frames()).toEqual([1, 0])
+    first.says(tokenSaid(first.token))
+    expect(frames()).toEqual([1, 0])
+    first.says(STAGE_MOUNTED)
+    expect(frames()).toEqual([1, 1])
   })
 
   it('a frame that says that its stage is mounted gives its turn back, once: the next block is laid, and its own block says loading still', () => {
-    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 2)
+    const { blocks, states, frames } = taken(3)
     const { says } = proven(blocks[0])
     says(STAGE_MOUNTED)
     says(STAGE_MOUNTED)
-    expect([states(), frames(), blocks[0].textContent]).toEqual([[...times(5, 'loading'), 'waiting'], [1, 1, 1, 1, 1, 0], 'A sentence.'])
+    expect([states(), frames(), blocks[0].textContent]).toEqual([['loading', 'loading', 'waiting'], [1, 1, 0], 'A sentence.'])
     says('first picture')
-    expect([states(), frames()]).toEqual([['shown', ...times(4, 'loading'), 'waiting'], [1, 1, 1, 1, 1, 0]])
+    expect([states(), frames()]).toEqual([['shown', 'loading', 'waiting'], [1, 1, 0]])
   })
 
   it('a turn is given back once: a block that says its state twice frees one place', () => {
-    const { blocks, frames } = taken(LOADING_AT_ONCE + 2)
+    const { blocks, frames } = taken(3)
     const { says } = proven(blocks[0])
     says('first picture')
     says('first picture')
-    expect(frames()).toEqual([1, 1, 1, 1, 1, 0])
+    expect(frames()).toEqual([1, 1, 0])
   })
 
   it('a frame that goes on loading holds its turn for ten seconds and no longer', () => {
-    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
-    for (const block of blocks.slice(0, LOADING_AT_ONCE)) proven(block).says('here')
+    const { blocks, states, frames } = taken(2)
+    proven(blocks[0]).says('here')
     vi.advanceTimersByTime(TURN_BOUND - 1)
-    expect([TURN_BOUND, frames()]).toEqual([10_000, [1, 1, 1, 1, 0]])
+    expect([TURN_BOUND, frames()]).toEqual([10_000, [1, 0]])
     vi.advanceTimersByTime(1)
-    expect([states(), frames()]).toEqual([times(5, 'loading'), [1, 1, 1, 1, 1]])
+    expect([states(), frames()]).toEqual([times(2, 'loading'), [1, 1]])
   })
 
   it('a block that came near and went far before its turn gets its frame when it comes near again', () => {
     watchNearness()
-    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
-    const last = blocks[LOADING_AT_ONCE]
+    const { blocks, states, frames } = taken(2)
+    const [, last] = blocks
     watchers[0].says(true, ...blocks)
     watchers[0].says(false, last)
     proven(blocks[0]).says('first picture')
-    expect([states()[LOADING_AT_ONCE], frames()[LOADING_AT_ONCE]]).toEqual(['waiting', 0])
+    expect([states()[1], frames()[1]]).toEqual(['waiting', 0])
     watchers[0].says(true, last)
-    expect([states()[LOADING_AT_ONCE], frames()[LOADING_AT_ONCE]]).toEqual(['loading', 1])
+    expect([states()[1], frames()[1]]).toEqual(['loading', 1])
   })
 
   it('a block whose frame cannot be laid gives its turn to the next', () => {
-    const body = pageOf(...times(LOADING_AT_ONCE + 1, div()))
+    const body = pageOf(...times(3, div()))
     const kind = viewOf(body.ownerDocument).HTMLIFrameElement.prototype
     const lays = Object.getOwnPropertyDescriptor(kind, 'srcdoc')
     let refusals = 1
@@ -508,7 +638,7 @@ describe('which blocks get their frames, and when', () => {
       },
     })
     loadBlocks(body.ownerDocument, STAGE)
-    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['refused', ...times(LOADING_AT_ONCE, 'loading')])
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['refused', 'loading', 'waiting'])
   })
 })
 
@@ -566,19 +696,20 @@ describe('how many frames of a page stand at one time', () => {
     expect([states()[0], blocks[0].textContent, seventh.textContent]).toEqual(['shown', '', 'A sentence.'])
   })
 
-  it('a frame that goes while it loads gives its turn back', () => {
+  it('frames that still load after their turns go for nearer blocks as ones that are shown do', () => {
     watchNearness()
-    const { blocks, states, frames } = taken(LIVE_AT_ONCE + LOADING_AT_ONCE + 1)
+    const { blocks, states, frames } = taken(LIVE_AT_ONCE + 2)
     const six = blocks.slice(0, LIVE_AT_ONCE)
     watchers[0].says(true, ...six)
     for (const block of six.slice(0, 3)) proven(block).says('first picture')
+    for (const block of six.slice(3)) mounted(block)
     expect(states().slice(0, LIVE_AT_ONCE)).toEqual([...times(3, 'shown'), ...times(3, 'loading')])
-    // Three turns are held and one is free. The later a block of the six, the farther it stands: the three that load go first, each giving its turn to the block that took its place.
+    // No turn is held. The later a block of the six, the farther it stands: the two farthest go for the two blocks that come near.
     six.forEach((block, index) => standsAt(block, -1000 * (index + 1)))
     watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))
     expect([states(), frames()]).toEqual([
-      [...times(2, 'shown'), ...times(4, 'waiting'), ...times(4, 'loading'), 'waiting'],
-      [...times(2, 1), ...times(4, 0), ...times(4, 1), 0],
+      [...times(3, 'shown'), 'loading', 'waiting', 'waiting', 'loading', 'loading'],
+      [...times(4, 1), 0, 0, 1, 1],
     ])
   })
 
@@ -590,18 +721,18 @@ describe('how many frames of a page stand at one time', () => {
     for (const block of six) proven(block).says('first picture')
     for (const block of six) block.remove()
     watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))
-    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), ...times(2, 'loading')], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
+    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), 'loading', 'loading'], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
   })
 
   it('a block that the page took away while its frame loads gives its turn back', () => {
     watchNearness()
-    const { blocks, states } = taken(LOADING_AT_ONCE + 1)
+    const { blocks, states } = taken(2)
     watchers[0].says(true, ...blocks)
-    expect(states()).toEqual([...times(LOADING_AT_ONCE, 'loading'), 'waiting'])
+    expect(states()).toEqual(['loading', 'waiting'])
     blocks[0].remove()
     // The watcher of the seen part says that the block left it, which is a walk.
     watchers[1].says(false, blocks[0])
-    expect(states()).toEqual(['waiting', ...times(LOADING_AT_ONCE, 'loading')])
+    expect(states()).toEqual(['waiting', 'loading'])
   })
 
   it('a block that the page took away and put back is laid anew when it comes near again', () => {
@@ -628,7 +759,7 @@ describe('how many frames of a page stand at one time', () => {
       block.remove()
     }
     expect(() => watchers[0].says(true, ...blocks.slice(LIVE_AT_ONCE))).not.toThrow()
-    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), ...times(2, 'loading')], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
+    expect([states(), frames(), six.map((block) => block.textContent)]).toEqual([[...times(6, 'waiting'), 'loading', 'loading'], [...times(6, 0), 1, 1], times(6, 'A sentence.')])
   })
 })
 
@@ -662,11 +793,11 @@ describe('a block out of which the page took its frame', () => {
 
   it('a frame that the page took out while it loaded gives its turn back: the block waits and the next is laid', async () => {
     watchNearness()
-    const { blocks, states, frames } = taken(LOADING_AT_ONCE + 1)
+    const { blocks, states, frames } = taken(2)
     watchers[0].says(true, ...blocks)
-    expect(states()).toEqual([...times(LOADING_AT_ONCE, 'loading'), 'waiting'])
+    expect(states()).toEqual(['loading', 'waiting'])
     await frameTakenOutOf(blocks[0])
-    expect([states(), frames()]).toEqual([['waiting', ...times(LOADING_AT_ONCE, 'loading')], [0, ...times(LOADING_AT_ONCE, 1)]])
+    expect([states(), frames()]).toEqual([['waiting', 'loading'], [0, 1]])
   })
 
   it('is laid anew so many times and no more, as a block whose graphics were taken: then it says refused and keeps its sentence', async () => {
@@ -701,10 +832,11 @@ describe('a frame whose graphics the browser took away', () => {
     expect([states(), block.textContent]).toEqual([['shown'], ''])
   })
 
-  it('a frame that has not said its token is not heard: the word is its one word, and its block says refused', () => {
+  it('a frame that has not said its token is not heard: the word is its one word, and it goes as any document that does not say its token', () => {
     const { blocks, states, frames } = taken(1)
-    loaded(blocks[0]).says(GRAPHICS_LOST)
-    expect([states(), frames()]).toEqual([['refused'], [1]])
+    const { frame, says } = loaded(blocks[0])
+    says(GRAPHICS_LOST)
+    expect([states(), frames(), framesOf(blocks[0]).includes(frame)]).toEqual([['loading'], [1], false])
   })
 
   it('a block is laid anew so many times and no more: then its frame goes for good, it says refused and keeps its sentence', () => {
@@ -726,7 +858,7 @@ describe('a frame whose graphics the browser took away', () => {
   })
 })
 
-describe('a frame that was shown and then holds a document that does not say its token', () => {
+describe('a frame that holds a document that does not say its token', () => {
   /** A page of one block whose frame has drawn. */
   function oneShown() {
     const page = taken(1)
@@ -765,10 +897,191 @@ describe('a frame that was shown and then holds a document that does not say its
     expect([states(), frames(), block.textContent]).toEqual([['refused'], [0], 'A sentence.'])
   })
 
-  it('a frame that never showed keeps its place: its block says refused, with its sentence and its frame', () => {
+  it.each(Object.keys(otherDocuments))('a frame that never showed, where it %s, goes as one that showed: so many times anew and no more, then its block says refused with its sentence and no frame', (how) => {
     const { blocks, states, frames } = taken(1)
-    loaded(blocks[0]).says('first picture')
-    expect([states(), frames(), blocks[0].textContent]).toEqual([['refused'], [1], 'A sentence.'])
+    for (let loss = 0; loss < LOSSES_BOUND; loss++) {
+      otherDocuments[how](blocks[0])
+      expect([states(), frames()]).toEqual([['loading'], [1]])
+    }
+    otherDocuments[how](blocks[0])
+    expect([states(), frames(), blocks[0].textContent]).toEqual([['refused'], [0], 'A sentence.'])
+  })
+
+  it('a silent document that is sent again and again before its silence has lasted so long does not start the wait anew each time: its second sending costs the block its frame', () => {
+    const { block, frame, states, frames } = oneShown()
+    loaded(block, true)
+    vi.advanceTimersByTime(SILENCE_BOUND - 1)
+    loaded(block, true)
+    vi.advanceTimersByTime(SILENCE_BOUND - 1)
+    const spared = framesOf(block)
+    loaded(block, true)
+    expect([spared, framesOf(block).includes(frame.frame), states(), frames(), block.textContent]).toEqual([[frame.frame], false, ['loading'], [1], 'A sentence.'])
+  })
+
+  it.each(Object.keys(otherDocuments))('a frame that was laid anew and is taken before its picture, where it %s, goes too: the block that showed once ends refused with its sentence and no frame', (how) => {
+    const { block, states, frames } = oneShown()
+    otherDocuments[how](block)
+    otherDocuments[how](block)
+    expect([states(), frames()]).toEqual([['loading'], [1]])
+    otherDocuments[how](block)
+    expect([states(), frames(), block.textContent]).toEqual([['refused'], [0], 'A sentence.'])
+  })
+
+  it('documents that say nothing stand in a block for less than twice the bound of silence a laying, under eighteen seconds in all: then the block has no frame', () => {
+    const { blocks, states, frames } = taken(1)
+    let stood = 0
+    const wait = (time: number): void => {
+      vi.advanceTimersByTime(time)
+      stood += time
+    }
+    for (let laying = 0; laying <= LOSSES_BOUND; laying++) {
+      const { frame } = loaded(blocks[0])
+      wait(SILENCE_BOUND - 1)
+      loaded(blocks[0], true)
+      wait(SILENCE_BOUND - 1)
+      expect(framesOf(blocks[0])).toEqual([frame])
+      wait(1)
+      expect(framesOf(blocks[0]).includes(frame)).toBe(false)
+    }
+    expect([states(), frames(), stood, SILENCE_BOUND]).toEqual([['refused'], [0], 17_997, 3000])
+  })
+
+  it('a thousand sendings of documents that say nothing make the ports and the listeners of three layings and no more, and leave no silence waiting', () => {
+    const body = pageOf(div())
+    const frameKind = viewOf(body.ownerDocument).HTMLIFrameElement.prototype
+    const listens = vi.spyOn(frameKind, 'addEventListener')
+    const stops = vi.spyOn(frameKind, 'removeEventListener')
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    let sent = 0
+    for (let turn = 0; turn < 1000; turn++) {
+      if (framesOf(block).length === 0) continue
+      loaded(block, true)
+      sent += 1
+      vi.advanceTimersByTime(5)
+    }
+    // The parser of these rows says the first load of each laying by itself; the timers that still wait are the turns' own, one a laying (./frameTurns.ts).
+    const counted = { sent, ports: pairs.length, open: pairs.filter((pair) => !pair.port1.closed).length, listens: listens.mock.calls.length, stops: stops.mock.calls.length, timers: vi.getTimerCount() }
+    listens.mockRestore()
+    stops.mockRestore()
+    expect([stateOf(block), framesOf(block).length, counted]).toEqual(['refused', 0, { sent: 6, ports: 6, open: 0, listens: 3, stops: 3, timers: LOSSES_BOUND + 1 }])
+  })
+
+  it('a frame that loads anew a thousand times and says its token each time keeps one port open and one listener, and leaves no timer more waiting than before', () => {
+    const body = pageOf(div())
+    const frameKind = viewOf(body.ownerDocument).HTMLIFrameElement.prototype
+    const listens = vi.spyOn(frameKind, 'addEventListener')
+    const stops = vi.spyOn(frameKind, 'removeEventListener')
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = [...body.querySelectorAll('div')]
+    proven(block).says('first picture')
+    const waiting = vi.getTimerCount()
+    for (let turn = 0; turn < 1000; turn++) {
+      const anew = loaded(block, true)
+      anew.says(tokenSaid(anew.token))
+      anew.says('first picture')
+    }
+    const counted = { ports: pairs.length, open: pairs.filter((pair) => !pair.port1.closed).length, listens: listens.mock.calls.length, stops: stops.mock.calls.length, moreTimers: vi.getTimerCount() - waiting }
+    listens.mockRestore()
+    stops.mockRestore()
+    expect([stateOf(block), framesOf(block).length, counted]).toEqual(['shown', 1, { ports: 1001, open: 1, listens: 1, stops: 0, moreTimers: 0 }])
+  })
+})
+
+/**
+ * A made clock and a made thread in the place of the timers of these rows. While the thread is free each timer
+ * comes at its time. While it is held none comes, and each that came due meanwhile comes once when the thread
+ * is free again, as late as that.
+ */
+function madeThread() {
+  vi.useRealTimers()
+  let now = 0
+  let made = 0
+  const waiting = new Map<number, { at: number; run: () => void }>()
+  vi.stubGlobal('setTimeout', (run: () => void, after = 0): number => {
+    made += 1
+    waiting.set(made, { at: now + after, run })
+    return made
+  })
+  vi.stubGlobal('clearTimeout', (timer: number): void => void waiting.delete(timer))
+  /** The timers that have come due, the earliest first. */
+  const due = (): number[] => [...waiting].filter(([, { at }]) => at <= now).sort(([, one], [, other]) => one.at - other.at).map(([timer]) => timer)
+  const comes = (timer: number): void => {
+    const run = waiting.get(timer)?.run
+    waiting.delete(timer)
+    run?.()
+  }
+  return {
+    free(time: number): void {
+      for (const end = now + time; now < end; ) {
+        now += 1
+        due().forEach(comes)
+      }
+    },
+    held(time: number): void {
+      now += time
+      due().forEach(comes)
+    },
+  }
+}
+
+describe('the silence of a frame where the thread of the page is held', () => {
+  /** How long the script of one frame holds the thread of a page on a device of everyday speed, in milliseconds: a made-up figure. */
+  const SCRIPT_HOLDS = 800
+
+  it.each([10, 20])('six diagrams on a device %i times slower all show in their first frames: a frame that could not speak while the scripts of the others held the thread is not lost, and no block says refused', (slower) => {
+    const thread = madeThread()
+    const { blocks, states, frames } = taken(6)
+    const first = new Map<Element, Element>()
+    /** The load of each frame that stands is said, once, and the first frame of each block is kept. */
+    const loadsSaid = (): void => {
+      for (const block of blocks.filter((each) => framesOf(each).length > 0)) first.set(block, first.get(block) ?? loaded(block).frame)
+    }
+    for (const block of blocks) {
+      loadsSaid()
+      const frame = loaded(block)
+      // The script of another frame holds the thread, and then this frame says its token; its own stage is mounted and drawn, and then it says its first picture.
+      thread.held(slower * SCRIPT_HOLDS)
+      frame.says(tokenSaid(frame.token))
+      thread.held(slower * SCRIPT_HOLDS)
+      frame.says('first picture')
+    }
+    const inTheirFirstFrames = blocks.map((block) => framesOf(block)[0] === first.get(block))
+    expect([states(), frames(), inTheirFirstFrames, pairs.length, slower * SCRIPT_HOLDS > SILENCE_BOUND]).toEqual([times(6, 'shown'), times(6, 1), times(6, true), 6, true])
+  })
+
+  it('a document that says nothing on a held thread stands for the time that the thread was held and under three seconds of free time a laying: three layings, then its block says refused with no frame', () => {
+    const thread = madeThread()
+    const { blocks, states, frames } = taken(1)
+    const HELD = 60_000
+    const stood = { free: 0, held: 0 }
+    const free = (time: number): void => {
+      thread.free(time)
+      stood.free += time
+    }
+    for (let laying = 0; laying <= LOSSES_BOUND; laying++) {
+      const { frame } = loaded(blocks[0])
+      free(SILENCE_BOUND / 2)
+      thread.held(HELD)
+      stood.held += HELD
+      free(SILENCE_BOUND / 2 - SILENCE_TICK - 1)
+      expect(framesOf(blocks[0])).toEqual([frame])
+      free(1)
+      expect(framesOf(blocks[0]).includes(frame)).toBe(false)
+    }
+    // The longest stay: the held time and one tick less than the bound of silence a laying.
+    expect([states(), frames(), stood]).toEqual([['refused'], [0], { free: (LOSSES_BOUND + 1) * (SILENCE_BOUND - SILENCE_TICK), held: (LOSSES_BOUND + 1) * HELD }])
+  })
+
+  it('each time that the thread is held counts as one tick of the silence, however long it was held: a document that says nothing through as many holds as the bound has ticks goes with the last of them', () => {
+    const thread = madeThread()
+    const { blocks } = taken(1)
+    const { frame } = loaded(blocks[0])
+    const holds = SILENCE_BOUND / SILENCE_TICK
+    for (let hold = 1; hold < holds; hold++) thread.held(10 * SILENCE_BOUND)
+    const stoodUntilTheLast = framesOf(blocks[0]).includes(frame)
+    thread.held(10 * SILENCE_BOUND)
+    expect([holds, stoodUntilTheLast, framesOf(blocks[0]).includes(frame)]).toEqual([30, true, false])
   })
 })
 
@@ -789,7 +1102,7 @@ describe('a page that stands in the way of the loader', () => {
     expect([...body.querySelectorAll('div')].map((block) => [stateOf(block), framesOf(block).length, block.textContent])).toEqual([
       ['refused', 0, 'A sentence.'],
       ['loading', 1, 'A sentence.'],
-      ['loading', 1, 'A sentence.'],
+      ['waiting', 0, 'A sentence.'],
     ])
   })
 
@@ -800,7 +1113,7 @@ describe('a page that stands in the way of the loader', () => {
     loadBlocks(page, STAGE)
     expect([...body.querySelectorAll('div')].map((block) => [stateOf(block), framesOf(block).length])).toEqual([
       ['loading', 1],
-      ['loading', 1],
+      ['waiting', 0],
     ])
   })
 
@@ -813,7 +1126,7 @@ describe('a page that stands in the way of the loader', () => {
     loadBlocks(page, STAGE)
     body.insertAdjacentHTML('beforeend', div())
     view.EventTarget.prototype.dispatchEvent.call(page, new view.Event('DOMContentLoaded'))
-    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['loading', 'loading'])
+    expect([...body.querySelectorAll('div')].map(stateOf)).toEqual(['loading', 'waiting'])
   })
 
   it('a block that holds a form with fields named remove and hasAttribute is shown, and the form leaves with the sentence', () => {

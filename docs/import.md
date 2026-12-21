@@ -99,14 +99,18 @@ file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file op
 
 A state diagram opens too: each state becomes a rounded box with its description under its name, a state that
 holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.
+A sequence diagram opens as a drawing of who talks to whom, and its messages in their order are a story that
+Play walks.
 Activity diagrams are not opened yet.
-Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and
+A C4 file that draws with the C4 macros, such as `Person`, `Container` and
 `Rel`, opens with the C4 shapes of Superglass: the included library is not read, and a file that draws only
 with other macros is not opened. A C4 sequence file opens too, as a drawing of its shapes and relations: what
 stands between a boundary and `Boundary_End()` is inside that boundary. The rows of `AddProperty` become lines
 under the next shape. Tags, styles, the legend and layout hints are left out.
-A diagram that is only plain arrows between bare names is taken for a sequence diagram: declare one shape
-(`component Shop`) and it opens.
+A diagram that is only plain arrows between bare names opens as a sequence diagram: declare one shape
+(`component Shop`) and it opens as a plain drawing. A very long file of plain arrows alone is refused as
+holding too many connectors. A file that declares its shapes with `actor` or `database` and has no line of
+`participant` still opens as a plain drawing, with no story.
 
 ### D2
 

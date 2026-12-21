@@ -2,22 +2,50 @@ import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../block/blockForm.ts
 import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
-import type { Turns } from './frameTurns.ts'
+import type { Turn, Turns } from './frameTurns.ts'
 import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
 import type { BlockState, Unshown } from './loaderStates.ts'
 import { SENTENCES } from './viewerSentences.ts'
 
 /**
- * How long a frame that has loaded may stay silent before its block is said to be refused, in milliseconds.
- * A page cannot see why a frame's script did not run, only that it says nothing. A frame that speaks later
- * puts the state right.
+ * How long a frame that has loaded may stay silent before it is lost, in milliseconds of time in which the page
+ * could hear it (`silenceOf`). A page cannot see why a frame's script did not run, only that it says nothing.
+ * A frame that speaks later is heard no more.
  */
 export const SILENCE_BOUND = 3000
 
+/** How long one tick of a frame's silence is, in milliseconds. */
+export const SILENCE_TICK = 100
+
+/**
+ * Counts the silence of a frame in ticks and calls `ended` when they make up the bound; it answers with the
+ * way to stop counting. A tick counts once however late it comes. The ticks are the page's own: they tell how
+ * long the thread of the page was free, not how long the frame could speak. Where a page and its frames share
+ * one thread, while a script holds it no frame can speak and the page can hear none, and the tick that waited
+ * comes when the thread is free, as one tick and not as the time that passed. The thread turns between two
+ * ticks, so a word that waited with the tick is heard before the next one counts. Where the frames have a
+ * thread apart from the page's, the ticks come on time and make up the bound by the clock whatever holds the
+ * frames: there only as many frames load at one time as the thread reads within a share of the bound
+ * (./frameTurns.ts), and one at a time where it is slow, so the reading of another frame stands between a load
+ * and its token for longer than the bound only where the thread became slow after it was timed, or where a
+ * frame is still read after the bound of its turn.
+ */
+function silenceOf(ended: () => void): () => void {
+  let left = SILENCE_BOUND / SILENCE_TICK
+  const tick = (): void => {
+    left -= 1
+    if (left > 0) timer = setTimeout(tick, SILENCE_TICK)
+    else ended()
+  }
+  let timer = setTimeout(tick, SILENCE_TICK)
+  return () => clearTimeout(timer)
+}
+
 /**
  * How many times a block is laid anew after its frame was lost: the browser took the graphics of the frame
- * away, or the page took the frame out of its block. A page whose frames are lost again and again must not
- * load frames without end: past this the block says refused and keeps its sentence.
+ * away, the page took the frame out of its block, or what stood in the frame did not say its token. A page
+ * whose frames are lost again and again must not load frames without end: past this the block says refused
+ * and keeps its sentence, with no frame.
  */
 export const LOSSES_BOUND = 2
 
@@ -87,7 +115,7 @@ function standAlone(block: Element, frame: Element): Node[] {
 const turnsOf = new WeakMap<Document, Turns>()
 
 function turnsIn(page: Document): Turns {
-  const turns = turnsOf.get(page) ?? frameTurns(ofItsKind(page, 'defaultView'))
+  const turns = turnsOf.get(page) ?? frameTurns(ofItsKind(page, 'defaultView'), SILENCE_BOUND)
   turnsOf.set(page, turns)
   return turns
 }
@@ -101,19 +129,25 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * stands in it is handed a new port and nothing more, and the port of the load before is closed. The text of the block goes over the port once the first word
  * that comes back is that token; a document that says anything else first has had its one word. The block
  * then says what the frame says, and nothing that the frame says becomes more than one of eight words. Any
- * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted.
+ * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted;
+ * the token is said over the turn, which times the frame by it.
  *
  * It answers with the way to take the frame away again: the frame goes where it still stands in its block, its
  * port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
  * waits. A frame that says, after its token, that the browser took its graphics away is not left standing over
  * a dead picture, a block out of which the page took the frame is not left saying shown over nothing, and a
- * frame that showed the diagram and then holds a document that does not say its token is not left standing in
- * the place of the diagram: `frameLost` is called.
+ * frame that has loaded a document that does not say its token is not left standing in the place of the
+ * diagram, whether it showed the diagram before or never did: `frameLost` is called. Such a document says
+ * another word first, says nothing for as long as a frame may, or loads over a load that said nothing; one such
+ * load of a laying is let be, since a browser may say a load for an empty document before the load of the
+ * frame's page. All of this is heard from a load of the frame on, and nothing is counted before one: a frame
+ * that says no load, at first or after its diagram showed, is handed no port and no text, and stays until it
+ * says a load.
  */
-function layFrame(page: Document, block: Element, text: string, stage: StageLaid, giveBack: () => void, frameLost: () => void): () => void {
+function layFrame(page: Document, block: Element, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
-    if (state !== 'loading') giveBack()
+    if (state !== 'loading') turn.giveBack()
   }
   const token = newToken()
   const frame = ofItsKind(page, 'createElement')('iframe')
@@ -123,50 +157,53 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   frame.setAttribute('scrolling', 'no')
   frame.title = FRAME_TITLE
   frame.style.cssText = FRAME_BOX
-  let endEarlier = (): void => {}
+  /** Ends the hearing of the load before, and answers whether that load had said nothing. */
+  let endEarlier = (): boolean => false
   /** What the frame stood in for since its block said shown. */
   const sentence: Node[] = []
-  let shownOnce = false
-  /** What stands in the frame does not say its token. A frame that never showed keeps its place and its block says refused; one that showed goes. */
-  const notItsOwn = (): void => (shownOnce ? frameLost() : says('refused'))
+  let oneLoadLetBe = false
   const hears = (): void => {
-    endEarlier()
+    if (endEarlier()) {
+      if (oneLoadLetBe) return frameLost()
+      oneLoadLetBe = true
+    }
     let heard: 'nothing' | 'its token' | 'no more' = 'nothing'
     const { port1, port2 } = new MessageChannel()
-    const hearNoMore = (): void => {
+    const silenceEnds = silenceOf(frameLost)
+    const hearNoMore = (): boolean => {
+      const saidNothing = heard === 'nothing'
       heard = 'no more'
+      silenceEnds()
       port1.close()
+      return saidNothing
     }
     endEarlier = hearNoMore
     const afterItsToken = (word: unknown): void => {
       if (word === GRAPHICS_LOST) return frameLost()
       // The stage is mounted: what is left is the picture, which a browser draws only where the frame is seen. The turn is free.
-      if (word === STAGE_MOUNTED) return giveBack()
+      if (word === STAGE_MOUNTED) return turn.giveBack()
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
-      if (state !== 'shown') return
-      shownOnce = true
-      sentence.push(...standAlone(block, frame))
+      if (state === 'shown') sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
       if (heard === 'its token') return afterItsToken(event.data)
       if (heard === 'no more') return
       if (event.data === tokenSaid(token)) {
         heard = 'its token'
+        silenceEnds()
         says('loading')
         port1.postMessage(text)
+        turn.saidItsToken()
       } else {
         hearNoMore()
-        notItsOwn()
+        frameLost()
       }
     }
     says('loading')
     // A sandboxed frame's origin has no name, so the port is handed over under `*`: the port, and never the diagram.
     frame.contentWindow?.postMessage(PORT_WORD, '*', [port2])
-    setTimeout(() => {
-      if (heard === 'nothing') notItsOwn()
-    }, SILENCE_BOUND)
   }
   // Every load is heard: a frame loads anew when its block is moved in the page, and whatever then stands in it is handed over to as at first.
   frame.addEventListener('load', hears)
@@ -208,14 +245,14 @@ function take(page: Document, block: Element, text: string | null, stage: StageL
     turns.frameGoes(block, forGood)
     if (forGood) say(block, 'refused')
   }
-  turns.wait(block, (giveBack) => {
+  turns.wait(block, (turn) => {
     say(block, 'loading')
     try {
-      return layFrame(page, block, text, stage, giveBack, frameLost)
+      return layFrame(page, block, text, stage, turn, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
       say(block, 'refused')
-      giveBack()
+      turn.giveBack()
       return undefined
     }
   })

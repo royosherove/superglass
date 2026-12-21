@@ -269,6 +269,21 @@ test.describe('with a finger', () => {
     await expect(bar(first)).toHaveCSS('opacity', '1')
     await expect(bar(first)).toHaveCSS('opacity', '0', { timeout: TOUCH_STANDS + 4000 })
   })
+
+  test('the touch that brings the bar presses no control: a touch where 3D stands leaves the diagram flat, and the next touch there turns it', async ({ page }) => {
+    const { first, at } = await twoDiagrams(page)
+    await page.mouse.move(at.x, 12)
+    await expect(bar(first)).toHaveCSS('opacity', '0')
+    const place = (await control(first, 'space').boundingBox())!
+    const on3d = { x: place.x + place.width / 2, y: place.y + place.height / 2 }
+    await page.touchscreen.tap(on3d.x, on3d.y)
+    await expect(bar(first)).toHaveCSS('opacity', '1')
+    // The press that a browser makes of a touch comes after the touch has ended.
+    await page.waitForTimeout(A_MOVE)
+    await expect(control(first, 'flat')).toHaveAttribute('aria-pressed', 'true')
+    await page.touchscreen.tap(on3d.x, on3d.y)
+    await expect(control(first, 'space')).toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 /** A block whose attribute holds this text as it stands, with a sentence inside. The text is plain ASCII without a single quotation mark. */

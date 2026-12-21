@@ -1,11 +1,28 @@
 /**
  * Which blocks of a page get their frames, and when: a block when it comes within one screen of the part of
- * the page that is seen, so many at a time, and so many standing at one time. A page of hundreds of diagrams
+ * the page that is seen, a few at a time, and so many standing at one time. A page of hundreds of diagrams
  * then holds the frames of the few that a person is near, not one for each.
  */
 
-/** How many frames may be loading at one time. */
+/**
+ * How many frames may be loading at one time, at the most. The frames of a page share one thread, the page's
+ * own or one of a process apart: while the script of one frame is read there, a frame that has just loaded
+ * cannot say its token, and a frame may stay silent only so long. So the frames that load beside a frame must
+ * be read within a share of that silence (`READING_SHARE`): this many where the thread reads a frame quickly,
+ * fewer where it is slow, and one where it is too slow for two or has not been timed (`TIMED_ALONE`). Frames
+ * that are laid together move the page under a person once, where frames that are laid one after another move
+ * it each time.
+ */
 export const LOADING_AT_ONCE = 4
+
+/** Of the silence that a loaded frame may keep, the share that the reading of the frames beside it may take up: the rest is spare. */
+export const READING_SHARE = 2 / 3
+
+/**
+ * How many frames in a row must have loaded alone and been timed before more than one loads at a time: the
+ * slowest of them counts. The first frame of a page may be read more quickly than those after it.
+ */
+export const TIMED_ALONE = 2
 
 /** How long a frame holds its turn at the most, in milliseconds: a frame that goes on loading must not hold up the blocks that wait. */
 export const TURN_BOUND = 10_000
@@ -17,12 +34,20 @@ export const TURN_BOUND = 10_000
  */
 export const LIVE_AT_ONCE = 6
 
+/** The turn of one frame among those that load. */
+export interface Turn {
+  /** The frame no longer loads: its turn is free. A second call does nothing. */
+  giveBack: () => void
+  /** The frame has said the token of its own page: the thread of the frames has read it. */
+  saidItsToken: () => void
+}
+
 /**
- * Lays the frame of a block whose turn has come. It calls `giveBack` when the frame no longer loads; a second
- * call does nothing. It answers with the way to take that frame away again, after which the block waits as
- * it did before its turn; or with nothing where no frame was laid.
+ * Lays the frame of a block whose turn has come, and says over the turn what becomes of the frame. It answers
+ * with the way to take that frame away again, after which the block waits as it did before its turn; or with
+ * nothing where no frame was laid.
  */
-export type LaysFrame = (giveBack: () => void) => (() => void) | undefined
+export type LaysFrame = (turn: Turn) => (() => void) | undefined
 
 export interface Turns {
   /** A block waits from here on: its frame is laid when the block is near, a turn is free and a frame may stand. */
@@ -50,6 +75,12 @@ function farFromSight(block: Element, view: View | null): number {
  * far again before its turn waits until it comes near again. Among the blocks that are near, the one nearest
  * to the seen part is laid first.
  *
+ * How many load at one time is measured: a frame beside which no other loads is timed from its laying to its
+ * token, which only the page of a frame can say. That is how long the thread takes over one frame. As many
+ * frames then load beside one as are read in the share of `silence`, the time that a loaded frame may stay
+ * silent. One frame loads at a time until so many have been timed, and again after a frame was lost
+ * (`frameGoes`): the thread may have become slower than it was timed.
+ *
  * Where as many frames stand as may, a block that is near gets its frame only in the place of one that stands
  * farther from the seen part than the block itself: the farthest goes, and its block waits to be laid anew.
  * A block that the page took away gives the place and the turn of its frame back at the next walk, and is laid
@@ -57,12 +88,23 @@ function farFromSight(block: Element, view: View | null): number {
  * when the loader says so (`frameGoes`), and is laid anew when it is near.
  * A second watcher says when a block enters or leaves the seen part, which is when that is asked again.
  */
-export function frameTurns(view: View | null): Turns {
+export function frameTurns(view: View | null, silence: number): Turns {
   const waiting = new Map<Element, LaysFrame>()
   const near = new Set<Element>()
   /** The blocks whose frames stand, each with the way to take its frame away and the way to lay it anew. */
   const live = new Map<Element, { away: () => void; lay: LaysFrame }>()
   let loading = 0
+  /** How long the thread took over each of the last frames that loaded alone, in milliseconds, the newest last. */
+  let readings: number[] = []
+  /** The laying that is being timed: the one beside which no other frame loads. */
+  let timed: Turn | undefined
+
+  /** How many frames may be loading now: one, and as many beside it as are read in the share of the silence. A time that is no time, as of a clock that was set back, leaves one. */
+  const atOnce = (): number => {
+    if (readings.length < TIMED_ALONE) return 1
+    const beside = Math.floor((silence * READING_SHARE) / Math.max(...readings))
+    return beside >= 1 ? Math.min(LOADING_AT_ONCE, 1 + beside) : 1
+  }
 
   const far = (block: Element): number => farFromSight(block, view)
 
@@ -103,22 +145,32 @@ export function frameTurns(view: View | null): Turns {
   const walk = (): void => {
     goneFromThePage()
     for (const block of [...near].sort((one, other) => far(one) - far(other))) {
-      if (loading >= LOADING_AT_ONCE) return
+      if (loading >= atOnce()) return
       const lay = waiting.get(block)
       if (lay === undefined || !makesRoomFor(block)) continue
       near.delete(block)
       waiting.delete(block)
       nearness?.unobserve(block)
-      loading += 1
+      const laidAt = Date.now()
       let held = true
-      const giveBack = (): void => {
-        if (!held) return
-        held = false
-        loading -= 1
-        next()
+      const turn: Turn = {
+        giveBack() {
+          if (!held) return
+          held = false
+          loading -= 1
+          next()
+        },
+        saidItsToken() {
+          if (timed !== turn) return
+          timed = undefined
+          readings = [...readings, Date.now() - laidAt].slice(-TIMED_ALONE)
+          next()
+        },
       }
-      setTimeout(giveBack, TURN_BOUND)
-      const away = lay(giveBack)
+      timed = loading === 0 ? turn : undefined
+      loading += 1
+      setTimeout(turn.giveBack, TURN_BOUND)
+      const away = lay(turn)
       if (away) live.set(block, { away, lay })
     }
   }
@@ -163,6 +215,7 @@ export function frameTurns(view: View | null): Turns {
     },
     frameGoes(block, forGood = false) {
       if (!live.has(block)) return
+      readings = []
       goes(block, forGood)
       next()
     },

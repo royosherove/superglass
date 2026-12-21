@@ -62,11 +62,10 @@ describe('a picture that is sent with a gradient', () => {
   const picture = (says: string): string =>
     `<svg viewBox="0 0 100 40"><defs><linearGradient id="sky" ${says}>${stops}</linearGradient></defs><rect width="100" height="40" fill="url(#sky)"/></svg>`
   const KEPT = picture('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"')
-  const ONE_COLOUR = '"artSvg": a gradient is kept and drawn in its middle colour.'
 
-  it('keeps a gradient along a line in the units of the picture, and warns once that it is drawn in one colour', () => {
+  it('keeps a gradient along a line in the units of the picture and warns of nothing: it is drawn as it runs', () => {
     const judged = judgeSentArtwork(KEPT)
-    expect(judged).toEqual({ artSvg: expect.stringContaining('fill="url(#g1)"'), warnings: [ONE_COLOUR] })
+    expect(judged).toEqual({ artSvg: expect.stringContaining('fill="url(#g1)"'), warnings: [] })
     expect(JSON.stringify(judged)).not.toContain('sky')
     expect(JSON.stringify(judged)).not.toContain('black')
   })

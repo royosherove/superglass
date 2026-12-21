@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A gradient in a picture now shows on the drawing. The top of such a picture runs from one colour to the
+  next in 3D and in the flat view, in the embedded viewer, in a PNG and in a film; its sides keep the
+  gradient's middle colour. This goes for every picture with a straight gradient, wherever it comes from:
+  one that an agent sends (`artSvg`), one in a drawing that you open, one that comes with a pack; a very
+  heavy picture keeps some of its tops in one colour.
+  A shape in a colour that you chose, a mark in a mark colour, and icons in one colour or as
+  outlines stay one colour. An SVG file, a PDF, slides, a 3D model file and the small pictures in the
+  shapes list and the panel still show the middle colour.
+- A PlantUML sequence diagram opens as a new diagram, with its messages as a story: a `.puml` or
+  `.plantuml` file, or a block tagged `plantuml` or `puml` in a Markdown file. Each participant
+  becomes a shape, an actor a person, and one connector runs from each sender to each of its
+  receivers, dashed where every message along it is written with a dotted arrow. The messages in the
+  order of the file are the steps of a story: press Play to walk them, and open Story to read their
+  words. The story tells the first 400 messages, and the message after opening says how many more
+  there were. A file of plain arrows between bare names now opens as a sequence diagram; before, it
+  was kept as a file. A Markdown file whose first block is a PlantUML sequence diagram now opens
+  that block; before, the next block that could open was opened.
 - The grid has a third style, Scanlines: only the lines that run from left to right across the drawing,
   in the flat view and in 3D. Choose it in the Design tab, in the row Grid style, beside Lines and
   Dots. An agent sends `setSettings` with `"gridStyle": "scanlines"`, and the drawing file keeps the
@@ -82,7 +99,7 @@
   open was opened.
 - A picture that an agent sends with a gradient (`artSvg`) now stands in the gradient's middle colour where
   it stood black, when the stops give their colours as hex (`#rrggbb`). A straight gradient is also kept in
-  the saved drawing, and drawn in that one colour, when it is written in the picture's own units
+  the saved drawing, and drawn on the stage as it runs, when it is written in the picture's own units
   (`gradientUnits="userSpaceOnUse"`) with plain numbers, or with no `gradientUnits` and its ends as
   fractions or percentages of the element it fills, has two to eight stops, and has no transform, no
   repeat and no borrowing from another gradient. An older copy of the app paints such a fill black and

@@ -3,6 +3,7 @@ import { footprintBounds } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { NAME } from '../../name.mjs'
 import type { ImportProgress, Imported } from '../result'
+import { SEQUENCE_SAYS } from '../sequence/sequenceWords'
 import { openedSays } from '../words'
 import { plantuml } from './format'
 import { head } from './head'
@@ -87,7 +88,7 @@ describe('the reader of a PlantUML file', () => {
       { kind: 'members', count: 1 },
       { kind: 'notes', count: 1 },
     ])
-    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes', 'descriptions'])
+    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes', 'descriptions', ...Object.keys(SEQUENCE_SAYS.leftOut)])
     expect(importer.leftOut?.descriptions.one).toBe('the description of 1 state, cut short')
     expect(importer.leftOut?.descriptions.several('3')).toBe('the descriptions of 3 states, cut short')
     expect(importer.leftOut?.members.one).toBe('the fields and methods of 1 class, cut short')
@@ -144,7 +145,7 @@ describe('the reader of a PlantUML file', () => {
     for (const [key, bytes] of Object.entries(files)) expect(await refused(bytes)).toEqual(own(key))
     expect(Object.keys(importer.refusals ?? {}).sort()).toEqual(Object.keys(files).sort())
     expect(importer.refusals).toMatchObject({
-      sequence: { why: `is a PlantUML sequence diagram, which ${NAME.display} does not open` },
+      sequence: { why: 'is a PlantUML sequence diagram that holds no message' },
       activity: { why: `is a PlantUML activity diagram, which ${NAME.display} does not open yet` },
       mindmap: { why: `is a PlantUML mind map, which ${NAME.display} does not open yet` },
       gantt: { why: `is a PlantUML Gantt chart, which ${NAME.display} does not open` },

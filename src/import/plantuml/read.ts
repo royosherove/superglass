@@ -5,7 +5,8 @@ import type { Refused } from '../result'
 import type { Drawn, End } from '../laid'
 import { c4Macro, c4Said, c4Words, type C4Drawing, type C4Macro, type C4Place, type C4Said } from './c4Macros'
 import { LETTERS_ACROSS } from '../laid/sizes'
-import { GROUP_WORDS, INCLUDES, KIND_WITH_BODY, KIND_WORDS, own, RUNS_TO, SHAPE_WORDS } from './kinds'
+import { looks, passOver, preprocessor, styleBlock, toClosingBrace, toLine, wordFrom, type Passed, type Run } from './everyBlock'
+import { GROUP_WORDS, KIND_WITH_BODY, KIND_WORDS, own, SHAPE_WORDS } from './kinds'
 import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
@@ -40,12 +41,8 @@ interface Body {
   leftOut: Tally
 }
 
-/** Lines that are passed over until one ends them. */
-interface Skipping {
-  /** Whether this line is the last of them. */
-  ends: (line: string) => boolean
-  /** The kind that each of the lines is counted as, where they are counted. */
-  each?: string
+/** Lines that are passed over until one ends them, with what the last of them brings about in this reader. */
+interface Skipping extends Run {
   /** What the last line brings about. */
   then?: () => void
 }
@@ -81,13 +78,6 @@ const DIRECTION_LINES: ReadonlyMap<string, Drawn['direction']> = new Map([
   ['left to right direction', 'right'],
   ['top to bottom direction', 'down'],
 ])
-
-/** The letters `a` to `z` and `_` that a line begins with, from `at`: the word of a line. */
-function wordFrom(line: string, at: number): string {
-  let end = at
-  while ((line.charCodeAt(end) >= 97 && line.charCodeAt(end) <= 122) || line[end] === '_') end++
-  return line.slice(at, end)
-}
 
 /** `<>` at the head of a line is the word `diamond`. */
 const withDiamondWord = (line: string): string => (line.startsWith('<> ') ? `diamond${line.slice(2)}` : line)
@@ -158,15 +148,6 @@ const HEADS: Readonly<Record<Relation['head'], NonNullable<Connector['style']>>>
   first: { arrowStart: 'arrow', arrowEnd: 'none', dash: 'solid' },
   both: { arrowStart: 'arrow', arrowEnd: 'arrow', dash: 'solid' },
 }
-
-/** The word of a line of the preprocessor: `!include` is `include`, `!unquoted procedure` is `procedure`. */
-function preprocessorWord(line: string): string {
-  const word = wordFrom(line, afterBlanks(line, 1))
-  return word === 'unquoted' ? wordFrom(line, afterBlanks(line, afterBlanks(line, 1) + word.length)) : word
-}
-
-/** Whether a line of the preprocessor begins lines that run to an end word. A function with its `!return` on the line is whole. */
-const runsOn = (line: string, word: string): boolean => RUNS_TO.has(word) && !(word === 'function' && line.includes('!return'))
 
 /** The reader of one block of lines: each line once, from the first to the last. */
 export interface BlockReader {
@@ -335,7 +316,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (line === '}') return closeBody(open)
     if (line.endsWith('{')) {
       notRead()
-      return skipBody()
+      return void (skipping = toClosingBrace())
     }
     const written = separatorTitle(line) ?? line
     if (written === '') return
@@ -509,36 +490,11 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     return true
   }
 
-  /** Passes over a body in braces, braces in it too, to the `}` that closes it. */
-  function skipBody(): void {
-    let deep = 1
-    skipping = {
-      ends: (line) => {
-        if (line.endsWith('{')) deep++
-        else if (line === '}') deep--
-        return deep === 0
-      },
-    }
-  }
-
-  const skipTo = (...lines: string[]): void => void (skipping = { ends: (line) => lines.includes(line) })
-
-  function preprocessor(line: string): void {
-    leaveOut(tally, 'preprocessor')
-    const word = preprocessorWord(line)
-    if (INCLUDES.has(word)) drawsElsewhere = true
-    if (!runsOn(line, word)) return
-    const end = RUNS_TO.get(word)
-    let deep = 1
-    skipping = {
-      each: 'preprocessor',
-      ends: (inner) => {
-        const said = inner.startsWith('!') ? preprocessorWord(inner) : ''
-        if (said === end) deep--
-        else if (RUNS_TO.get(said) === end && runsOn(inner, said)) deep++
-        return deep === 0
-      },
-    }
+  /** Keeps the lines that a line which every block passes over begins. False where the line is not passed over. */
+  function passed(over: Passed | undefined): boolean {
+    if (over === undefined) return false
+    if (over.runs !== undefined) skipping = over.runs
+    return true
   }
 
   /** A note: counted, with its lines to `end note` where it says its words on lines of their own. */
@@ -546,30 +502,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     leaveOut(tally, 'notes')
     const alias = ` ${rest}`.lastIndexOf(' as ')
     if (alias >= 0 && !rest.includes(':')) notes.add(rest.slice(alias + 3).trim())
-    if (!rest.includes(':') && !rest.includes('"')) skipTo('end note', 'endnote')
-  }
-
-  /** A line of the looks of a drawing: passed over, with its further lines where it is written over several. */
-  function looks(word: string, rest: string): boolean {
-    switch (word) {
-      case 'hide':
-      case 'show':
-      case 'scale':
-      case 'caption':
-        return true
-      case 'title':
-      case 'header':
-      case 'footer':
-      case 'legend':
-        if (rest === '' || word === 'legend') skipTo(`end ${word}`, `end${word}`)
-        return true
-      case 'skinparam':
-      case 'sprite':
-        if (rest.endsWith('{')) skipBody()
-        return true
-      default:
-        return false
-    }
+    if (!rest.includes(':') && !rest.includes('"')) skipping = toLine('end note', 'endnote')
   }
 
   /** A label that begins on one line and runs on to the line that holds the sign that closes it: the shape is declared there. */
@@ -802,7 +735,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (turned !== undefined) direction = turned
     else if (word === 'note') note(rest)
     else if (word === 'together' && rest === '{') open.push(around())
-    else if (!looks(word, rest)) {
+    else if (!passed(looks(word, rest))) {
       const shape = SHAPE_WORDS.get(word)
       const group = GROUP_WORDS.has(word)
       if (shape === undefined && !group) return false
@@ -819,11 +752,10 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
   function take(written: string): Told {
     const line = body === null ? withDiamondWord(written.trim()) : written.trim()
     if (skipping !== null) {
-      if (skipping.each !== undefined) leaveOut(tally, skipping.each)
-      if (skipping.ends(line)) {
-        const then = skipping.then
+      const run = skipping
+      if (passOver(run, line, tally)) {
         skipping = null
-        then?.()
+        run.then?.()
       }
       return undefined
     }
@@ -833,15 +765,16 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       if (opensComment(line)) skipping = { ends: closesComment }
       return undefined
     }
-    if (line.startsWith('!')) return void preprocessor(line)
+    const directive = preprocessor(line, tally)
+    if (directive !== undefined) {
+      if (directive.namesFile) drawsElsewhere = true
+      return void passed(directive)
+    }
     if (body !== null) return void member(body, line)
     if (line === '}') return void (open.length > 0 ? closeGroup() : notRead())
     if (line.startsWith('==')) return own('sequence')
     if (line.startsWith(':') && line.endsWith(';')) return own('activity')
-    if (line.startsWith('<style>')) {
-      if (!line.includes('</style>')) skipTo('</style>')
-      return undefined
-    }
+    if (passed(styleBlock(line))) return undefined
     const called = macroCalled(line)
     if (called !== undefined) return void macroLine(called, line)
     const word = wordFrom(line, 0)

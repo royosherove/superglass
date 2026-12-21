@@ -33,6 +33,8 @@ export const RUN_LIMITS = {
   bands: 12,
   /** Cuts across the top of one shape at the most. */
   cuts: 20,
+  /** Triangles of all the tops of one picture that run, at the most: a top that would pass it is one colour. */
+  topTriangles: 48_000,
 } as const
 
 const BLACK: Color = '#000000'
@@ -205,4 +207,18 @@ export function sameColour(a: Color, b: Color): boolean {
  */
 export function stillTheMiddle(painted: Color, run: Run): boolean {
   return sameColour(painted, middleOf(run))
+}
+
+/**
+ * A run along a line as a painter of triangles cuts it: how far along the run a point lies, not held between its
+ * ends (0 on the line across its start, 1 on the line across its end), and the places of its stops as they are
+ * kept. Null where such a painter has one colour to paint: a line of no length, and a run outward from a circle.
+ */
+export function runAcross(run: Run): { along: (x: number, y: number) => number; stops: readonly number[] } | null {
+  if (run.kind !== 'linear') return null
+  const dx = run.x2 - run.x1
+  const dy = run.y2 - run.y1
+  const length = dx * dx + dy * dy
+  if (!Number.isFinite(length) || length <= 0) return null
+  return { along: (x, y) => ((x - run.x1) * dx + (y - run.y1) * dy) / length, stops: stopsOf(run).map((stop) => stop.offset) }
 }

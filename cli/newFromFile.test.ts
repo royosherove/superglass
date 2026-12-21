@@ -140,6 +140,17 @@ describe('superglass new --from: every format of the list, by its own sample', (
     const again = await fileOf('sequenceDiagram\nNurse->>Ward: Zinnia\nWard-->>Nurse: Quince\n', 'again.mmd')
     expect(JSON.parse((await from(again, '--dry-run', '--json')).out)).toMatchObject({ made: false, story: { steps: 2 } })
   })
+
+  it('PlantUML: makes of a file that is a sequence diagram a diagram with its messages as a story, and says how many steps it has in a line and under the key "story"', async () => {
+    const file = await fileOf('@startuml\nparticipant Nurse\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\nNurse -> Store: Yarrow\n@enduml\n', 'calls.puml')
+    const made = await from(file)
+    expect(made).toMatchObject({ exit: EXIT.ok, err: '' })
+    expect(made.out.split('\n').slice(0, 2)).toEqual(['Read “calls.puml”: 1 diagram, 3 shapes, 3 connectors.', 'Its 3 steps are a story.'])
+    expect(made.out).not.toContain('Zinnia')
+    expect(await shapesOf(workspaceOf(file), 'calls')).toEqual(['Nurse', 'Ward', 'Store'])
+    const again = await fileOf('@startuml\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\n@enduml\n', 'twice.puml')
+    expect(JSON.parse((await from(again, '--dry-run', '--json')).out)).toMatchObject({ made: false, story: { steps: 2 } })
+  })
 })
 
 describe('superglass new --from: a draw.io file goes the road of --from-drawio', () => {

@@ -47,6 +47,43 @@ describe('the keys of the bar of a reader', () => {
     expect(heldDown).toEqual([undefined, undefined, 'zoomOut', 'zoomIn'])
   })
 
+  /** The number pad: the place of each key, what it types with Num Lock on, and the name that it says with Num Lock off. */
+  const PAD: [place: string, typed: string, named: string][] = [
+    ['Numpad0', '0', 'Insert'],
+    ['Numpad1', '1', 'End'],
+    ['Numpad2', '2', 'ArrowDown'],
+    ['Numpad3', '3', 'PageDown'],
+    ['Numpad4', '4', 'ArrowLeft'],
+    ['Numpad5', '5', 'Clear'],
+    ['Numpad6', '6', 'ArrowRight'],
+    ['Numpad7', '7', 'Home'],
+    ['Numpad8', '8', 'ArrowUp'],
+    ['Numpad9', '9', 'PageUp'],
+    ['NumpadDecimal', '.', 'Delete'],
+    ['NumpadEnter', 'Enter', 'Enter'],
+    ['NumpadAdd', '+', '+'],
+    ['NumpadSubtract', '-', '-'],
+    ['NumpadMultiply', '*', '*'],
+    ['NumpadDivide', '/', '/'],
+  ]
+  const found = (keys: KeyboardEvent[]): string => keys.map((pressed) => controlOfKey(pressed) ?? '.').join(' ')
+
+  it('the number pad with Num Lock off moves and scrolls as the browser has it: only its minus and its plus are the bar’s', () => {
+    expect(found(PAD.map(([place, , named]) => key(named, place)))).toBe('. . . . . . . . . . . . zoomIn zoomOut . .')
+  })
+
+  it('the number pad with Num Lock on types its digits and signs: 1, 2, 3, the minus and the plus are the bar’s, as on the row of digits', () => {
+    expect(found(PAD.map(([place, typed]) => key(typed, place)))).toBe('. fit flat space . . . . . . . . zoomIn zoomOut . .')
+  })
+
+  it('a key that says a name and no letter is left to the browser, whatever its place: a dead key, a key of an input method, an arrow', () => {
+    expect(found([key('Dead', 'Equal'), key('Process', 'Digit2'), key('Unidentified', 'Digit3'), key('ArrowDown', 'Digit2'), key('End', 'Minus')])).toBe('. . . . .')
+  })
+
+  it('an event that says no key at all finds nothing and throws nothing', () => {
+    expect(controlOfKey(new Event('keydown') as KeyboardEvent)).toBeUndefined()
+  })
+
   it('a key that is no key of the bar finds nothing', () => {
     expect([key('4', 'Digit4'), key('f', 'KeyF'), key('Tab', 'Tab'), key(' ', 'Space')].map(controlOfKey)).toEqual([undefined, undefined, undefined, undefined])
   })

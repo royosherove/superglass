@@ -1,9 +1,12 @@
 import { BufferGeometry, Color as LinearColor, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from 'three'
 import { artworkFor, buildRelief, paintOf } from '../art'
 import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
+import { RUN_LIMITS } from '../art/run'
+import type { Run as FillRun } from '../art/run'
 import { wearsPicture } from '../model/pictureFill'
 import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
+import { runBands } from './runBands'
 import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
 import type { DashedOutline, DashPlace } from './zoneWall'
 
@@ -1311,20 +1314,32 @@ function addWalls(out: PaintBuilder, ring: readonly Vec2[], isOuter: boolean, to
   }
 }
 
-/** The top face of a slab region and, with `floor`, its underside. */
-function addCaps(out: PaintBuilder, region: SlabRegion, top: number, color: Rgb, opacity: number, floor: Rgb | null): void {
+/**
+ * The top face of a slab region and, with `floor`, its underside. With `run` the colour of the top runs where
+ * its triangles, cut along lines of one colour, are no more than `mayRun`: each corner then bears the colour of
+ * the run at its place. Gives back the triangles of a top that runs, and nought for a top of one colour.
+ */
+function addCaps(out: PaintBuilder, region: SlabRegion, top: number, color: Rgb, opacity: number, floor: Rgb | null, run: FillRun | undefined, mayRun: number): number {
   const contour = region.outer.map((p) => new Vector2(p.x, p.z))
   const holes = region.holes.map((hole) => hole.map((p) => new Vector2(p.x, p.z)))
   const points = [contour, ...holes].flat()
   // The rings are clean already, so the triangulator leaves them as they are and its indices are into `points`.
   const faces = ShapeUtils.triangulateShape(contour, holes)
   const upper = out.positions.length / 3
-  for (const p of points) out.vertex(p.x, top, p.y, 0, 1, 0, color, opacity)
-  for (const [a, b, c] of faces) out.flat(upper + a, upper + b, upper + c, true)
-  if (!floor) return
-  const lower = out.positions.length / 3
-  for (const p of points) out.vertex(p.x, 0, p.y, 0, -1, 0, floor, opacity)
-  for (const [a, b, c] of faces) out.flat(lower + a, lower + b, lower + c, false)
+  const cut = run && runBands([region.outer, ...region.holes].flat(), faces, run, mayRun)
+  if (cut) {
+    cut.points.forEach((p, k) => out.vertex(p.x, top, p.z, 0, 1, 0, rgbOf(cut.colors[k]), opacity))
+    for (const [a, b, c] of cut.faces) out.flat(upper + a, upper + b, upper + c, true)
+  } else {
+    for (const p of points) out.vertex(p.x, top, p.y, 0, 1, 0, color, opacity)
+    for (const [a, b, c] of faces) out.flat(upper + a, upper + b, upper + c, true)
+  }
+  if (floor) {
+    const lower = out.positions.length / 3
+    for (const p of points) out.vertex(p.x, 0, p.y, 0, -1, 0, floor, opacity)
+    for (const [a, b, c] of faces) out.flat(lower + a, lower + b, lower + c, false)
+  }
+  return cut ? cut.faces.length : 0
 }
 
 type StrokeJoin = ArtElement['lineJoin']
@@ -1472,13 +1487,15 @@ function buildArtwork(art: Artwork, size: Size3, fill: Color | undefined): Artwo
   // Undersides overlap wherever slabs do: one colour for all of them, so it never matters which is drawn.
   const body = relief.layers.find((layer) => layer.role === 'body') ?? relief.layers[0]
   const floor = body ? rgbOf(body.color) : null
+  // The tops that run share what one picture may have of their triangles: each takes its own, in drawing order.
+  let mayRun: number = RUN_LIMITS.topTriangles
 
   relief.layers.forEach((layer, k) => {
     const slab = slabs[k]
     const color = rgbOf(layer.color)
     const out = slab.opaque ? solid : glassSlabs
     for (const region of slab.regions) {
-      addCaps(out, region, slab.top, color, layer.opacity, slab.opaque ? floor : null)
+      mayRun -= addCaps(out, region, slab.top, color, layer.opacity, slab.opaque ? floor : null, layer.run, mayRun)
       const baseOf = (a: Vec2, b: Vec2) => wallBase(slabs, k, a, b)
       addWalls(out, region.outer, true, slab.top, color, layer.opacity, baseOf)
       for (const hole of region.holes) addWalls(out, hole, false, slab.top, color, layer.opacity, baseOf)
@@ -1566,6 +1583,8 @@ function trimArtCache(entries: Map<string, ArtEntry>, { inHand, released }: { in
 function artEntry(art: Artwork, size: Size3, fill: Color | undefined): ArtEntry {
   const rounded = roundSize(size)
   // A repainted artwork is kept with the artwork it was made from, under its paint: one trim for one picture.
+  // Whether a top runs from colour to colour is said by the picture (without its runs it is another object), by
+  // the fill and by the paint: each tells one entry from another.
   const paint = paintOf(art)
   const key = `${rounded.width}|${rounded.depth}|${rounded.height}|${fill?.toLowerCase() ?? ''}${paint ? `|${paint.key}` : ''}`
   const source = paint?.source ?? art

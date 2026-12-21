@@ -160,6 +160,18 @@ describe('create_diagram with "fromFile": every format of the list, by its own s
     const kept = (await call('get_diagram', { id: 'rounds', format: 'json' })).text
     for (const caption of ['Nurse to Ward: Zinnia', 'Ward to Nurse: Quince', 'Nurse to Store: Yarrow']) expect(kept).toContain(`"say":"${caption}"`)
   })
+
+  it('PlantUML: makes of a file that is a sequence diagram a diagram with its messages as a story: the answer says how many steps it has and no word of a message, and the diagram holds the steps', async () => {
+    await written('calls.puml', '@startuml\nparticipant Nurse\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\nNurse -> Store: Yarrow\n@enduml\n')
+    const answer = await call('create_diagram', { name: 'Calls', id: 'calls', fromFile: { path: 'calls.puml' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    const lines = answer.text.split('\n')
+    expect(lines[0]).toBe('Created "calls" ("Calls"): 1 layer, 3 shapes, 3 connectors.')
+    expect(lines).toContain('Its 3 steps are a story.')
+    for (const word of ['Zinnia', 'Quince', 'Yarrow']) expect(answer.text).not.toContain(word)
+    const kept = (await call('get_diagram', { id: 'calls', format: 'json' })).text
+    for (const caption of ['Nurse to Ward: Zinnia', 'Ward to Nurse: Quince', 'Nurse to Store: Yarrow']) expect(kept).toContain(`"say":"${caption}"`)
+  })
 })
 
 describe('create_diagram with "fromFile": a draw.io file goes the road of "fromDrawio"', () => {

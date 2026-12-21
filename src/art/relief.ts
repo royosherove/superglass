@@ -2,6 +2,8 @@ import type { Color, Size3, Vec2 } from '../model/types'
 import { convexHull, flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point } from './flatten'
 import type { ArtRole, Artwork } from './parse'
+import { stillTheMiddle } from './run'
+import type { Run } from './run'
 
 /**
  * From artwork to geometry, as plain data (no three.js): the layered relief a shape becomes in 3D, and the
@@ -20,6 +22,11 @@ export interface ReliefLayer {
   /** Height of the slab's top face above the shape's base. */
   top: number
   color: Color
+  /**
+   * How the colour of the top runs, at the size of the shape, where it does: the layer is painted in the middle
+   * colour of a run along a line. `color` is then that middle, and the colour of the walls.
+   */
+  run?: Run
   role: ArtRole
   opacity: number
   /** The line that runs along the top edge, when the element is stroked. */
@@ -69,6 +76,17 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
+ * The run of an element at the size of the shape, its two ends placed as every point of the picture is; nothing
+ * where the top is one colour: another colour is painted on the element, or the run is not along a line.
+ */
+function runAtSize(run: Run, painted: Color, local: (p: Point) => Vec2): Run | undefined {
+  if (run.kind !== 'linear' || !stillTheMiddle(painted, run)) return undefined
+  const from = local({ x: run.x1, y: run.y1 })
+  const to = local({ x: run.x2, y: run.y2 })
+  return { kind: 'linear', x1: from.x, y1: from.z, x2: to.x, y2: to.z, stops: run.stops }
+}
+
+/**
  * Builds the relief of an artwork for a shape of the given size.
  * `bodyFill` replaces the colour of the body elements (the shape's own fill); omit it to keep the artwork's.
  *
@@ -94,10 +112,13 @@ export function buildRelief(art: Artwork, size: Size3, bodyFill?: Color): Relief
       holes: r.holes.map((h) => h.map(local)),
     }))
     if (regions.length === 0) return
+    const color = e.role === 'body' && bodyFill ? bodyFill : (e.fill as Color)
+    const run = e.run && runAtSize(e.run, color, local)
     layers.push({
       regions,
       top: base + levels[i] * step,
-      color: e.role === 'body' && bodyFill ? bodyFill : (e.fill as Color),
+      color,
+      ...(run ? { run } : {}),
       role: e.role,
       opacity: e.opacity,
       outline: e.stroke ? { color: e.stroke, width: Math.max(0.5, e.strokeWidth * stroke), join: e.lineJoin, cap: e.lineCap } : null,

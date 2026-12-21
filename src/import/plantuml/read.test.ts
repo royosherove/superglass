@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LAID_SIZES, LETTERS_ACROSS } from '../laid/sizes'
 import { SHAPE_WORDS } from './kinds'
 import { PLANTUML_LIMITS } from './limits'
-import { diagramOf, drawnOf, fileOf, leftOutOfFile, refusalOf, walked } from './testing/text'
+import { diagramOf, drawnOf, fileOf, leftOutOfFile, refusalOf, sequenceOf, walked } from './testing/text'
 
 const labels = (bytes: Uint8Array): string[] => drawnOf(bytes).shapes.map((shape) => shape.label)
 const kinds = (bytes: Uint8Array): string[] => drawnOf(bytes).shapes.map((shape) => shape.kind)
@@ -368,7 +368,7 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
 
 describe('a PlantUML file that is not opened', () => {
   it('refuses a sequence and an activity diagram by its name', () => {
-    const sequences = [['participant Bob'], ['Bob -> Alice : hello', 'Alice --> Bob'], ['component a', '== later =='], ['autonumber'], ['activate Bob'], ['alt ok'], ['loop 3 times']]
+    const sequences = [['participant Bob'], ['component a', '== later =='], ['autonumber'], ['activate Bob'], ['alt ok'], ['loop 3 times']]
     for (const lines of sequences) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'sequence' })
     for (const lines of [['start'], ['component a', ':read the order;'], ['(*) --> "First"'], ['stop']]) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'activity' })
   })
@@ -854,8 +854,8 @@ describe('a PlantUML file that draws with the macros of the C4 model', () => {
     expect(drawnOf(file).shapes.every((shape) => shape.kind === 'box')).toBe(true)
   })
 
-  it('is no sequence diagram: a file of relations alone opens, where one of plain arrows between bare names is refused', () => {
-    expect(refusalOf(diagramOf('a -> b : asks'))).toEqual({ kind: 'own', key: 'sequence' })
+  it('is no sequence diagram: a file of relations alone opens as a drawing, where one of plain arrows between bare names is read as a sequence diagram', () => {
+    expect(sequenceOf(diagramOf('a -> b : asks')).sequence.events).toEqual([{ kind: 'message', from: 0, to: 1, words: 'asks' }])
     const drawn = drawnOf(diagramOf('Rel(a, b, "asks")'))
     expect(drawn.shapes).toEqual([{ kind: 'box', label: 'a' }, { kind: 'box', label: 'b' }])
     expect(drawn.connectors).toEqual([{ from: { shape: 0 }, to: { shape: 1 }, label: 'asks', style: ARROW }])

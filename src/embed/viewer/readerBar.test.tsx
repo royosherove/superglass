@@ -37,6 +37,8 @@ const line = () => [...document.querySelectorAll('[role="status"]')].map((said) 
 function heard(kind: string, more: object = {}, at: EventTarget = document.documentElement): void {
   act(() => void at.dispatchEvent(Object.assign(new Event(kind, { bubbles: true, cancelable: true }), more)))
 }
+/** A finger comes down on the frame. */
+const touched = () => heard('pointerdown', { pointerType: 'touch' }, window)
 const keyDown = (typed: string, code: string) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: typed, code, cancelable: true })))
 
 beforeEach(() => {
@@ -111,6 +113,36 @@ describe('the bar of a reader over an embedded diagram', () => {
     expect([entered, touched, stands()]).toEqual([false, true, false])
   })
 
+  it('the touch that brings the bar presses no control: its press on 3D leaves the view as it was, and the press of the next touch turns it', () => {
+    drawn()
+    touched()
+    act(() => controls()[1].click())
+    const first = [stands(), useUI.getState().viewMode]
+    touched()
+    act(() => controls()[1].click())
+    expect([first, useUI.getState().viewMode]).toEqual([[true, '2d'], '3d'])
+  })
+
+  it('one press is let go and no more: the press that follows it without a touch, as a key on a control makes it, is taken', () => {
+    drawn()
+    touched()
+    act(() => controls()[1].click())
+    act(() => controls()[1].click())
+    expect(useUI.getState().viewMode).toBe('3d')
+  })
+
+  it.each([
+    ['a mouse that comes over the frame', () => heard('pointermove')],
+    ['a control that the keyboard gave the focus', () => act(() => controls()[2].focus())],
+    ['the rest of the bar', () => act(() => void vi.advanceTimersByTime(TOUCH_STANDS))],
+  ])('after the touch that brought the bar and %s, a press on a control is taken', (_, then) => {
+    drawn()
+    touched()
+    then()
+    act(() => controls()[1].click())
+    expect(useUI.getState().viewMode).toBe('3d')
+  })
+
   it('says which view is in use to a screen reader, and a press on 3D and on 2D turns it', () => {
     drawn()
     const pressed = () => controls().map((control) => control.getAttribute('aria-pressed'))
@@ -128,6 +160,18 @@ describe('the bar of a reader over an embedded diagram', () => {
     act(() => void window.dispatchEvent(pressed))
     act(() => void window.dispatchEvent(other))
     expect([useUI.getState().viewMode, pressed.defaultPrevented, other.defaultPrevented]).toEqual(['3d', true, false])
+  })
+
+  it('leaves Space and the keys that scroll a page to the browser, and listens to no other word of a key than its coming down', () => {
+    const listened = vi.spyOn(window, 'addEventListener')
+    drawn()
+    const words = listened.mock.calls.map(([word]) => word).filter((word) => word.startsWith('key'))
+    const left = [' ', 'PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp'].map((typed) => {
+      const pressed = new KeyboardEvent('keydown', { key: typed, code: typed === ' ' ? 'Space' : typed, cancelable: true })
+      act(() => void window.dispatchEvent(pressed))
+      return pressed.defaultPrevented
+    })
+    expect([words, left, useUI.getState().viewMode]).toEqual([['keydown'], [false, false, false, false, false, false, false], '2d'])
   })
 
   it('at the first plain wheel the line that says how to zoom stands under the bar, once, and goes after a while', () => {

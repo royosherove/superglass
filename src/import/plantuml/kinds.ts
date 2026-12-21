@@ -55,18 +55,3 @@ export const KIND_WORDS: ReadonlyMap<string, OtherKind> = new Map<string, OtherK
 
 /** The key of the refusal of a block that begins with another word than `@startuml`, by that word. */
 export const blockRefusal = (word: string): OwnKey => (word === 'mindmap' || word === 'gantt' ? word : 'otherKind')
-
-/** The lines of the preprocessor that read another file or an address. None is followed. */
-export const INCLUDES: ReadonlySet<string> = new Set(['include', 'includeurl', 'include_many', 'include_once', 'includesub', 'import'])
-
-/** The words of the preprocessor whose lines run to an end word, with that word. */
-export const RUNS_TO: ReadonlyMap<string, string> = new Map([
-  ['procedure', 'endprocedure'],
-  ['function', 'endfunction'],
-  ['definelong', 'enddefinelong'],
-  ['while', 'endwhile'],
-  ['foreach', 'endfor'],
-  ['if', 'endif'],
-  ['ifdef', 'endif'],
-  ['ifndef', 'endif'],
-])

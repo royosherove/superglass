@@ -3,35 +3,30 @@ import type { Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { letGo, openByKeys, said, TAB, tabs } from './fileKit.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /*
- * A PlantUML file opens as a new diagram where it is let go on the drawing and by File, Open diagram. A file of a
- * kind that is not opened is kept as a file on a drop, and opens nothing in Open; one sentence says which. The
- * files are made here, a few lines each.
+ * A PlantUML file opens as a new diagram where it is let go on the drawing and by File, Open diagram: a sequence
+ * diagram with its messages as a story. A file that is not opened is kept as a file on a drop, and opens nothing
+ * in Open; one sentence says why. The files are made here, a few lines each.
  */
 
 const file = (...lines: string[]): string => ['@startuml', ...lines, '@enduml'].join('\n')
 
 /** A shop: a buyer, a group of three shapes, a class with a body, and three links. */
 const ORDERS = file('left to right direction', 'actor Buyer', 'package Shop {', '  [Checkout] --> (Pay)', '  database Orders', '}', 'class Receipt {', '  +total', '}', 'Buyer --> Checkout', 'Checkout --> Orders : saves')
+/** A PlantUML sequence diagram: a participant, and a message each way. */
 const SEQUENCE = file('participant Buyer', 'Buyer -> Shop : order', 'Shop --> Buyer : receipt')
+/** What the sentence says of the story of the two messages. */
+const STORY_OF_TWO = 'Its 2 steps are a story: press Play to walk them, and open Story to read their words.'
 const MACROS = file('!include /opt/kit/Container.puml', 'Kit_Person(buyer, "Buyer")', 'Kit_Box(shop, "Shop")', 'Kit_Line(buyer, shop, "orders")')
 
 const OPENED = 'Opened “orders.puml” as a new diagram, laid out by Superglass in its own colours. The PlantUML file stays as it is.'
-const WHY = {
-  'seq.puml': 'a PlantUML sequence diagram, which Superglass does not open',
-  'kit.puml': 'draws with included files or macros, which Superglass does not read',
-} as const
-const NOT_OPENED = {
-  'seq.puml': `“seq.puml” is ${WHY['seq.puml']}, so nothing was opened.`,
-  'kit.puml': `“kit.puml” ${WHY['kit.puml']}, so nothing was opened.`,
-} as const
-const KEPT = {
-  'seq.puml': `“seq.puml” was added as the file “Seq”, kept inside this drawing. It is ${WHY['seq.puml']}, so it was kept as a file.`,
-  'kit.puml': `“kit.puml” was added as the file “Kit”, kept inside this drawing. It ${WHY['kit.puml']}, so it was kept as a file.`,
-} as const
+const WHY = 'draws with included files or macros, which Superglass does not read'
+const NOT_OPENED = `“kit.puml” ${WHY}, so nothing was opened.`
+const KEPT = `“kit.puml” was added as the file “Kit”, kept inside this drawing. It ${WHY}, so it was kept as a file.`
 
 /** A warehouse: a table with a key and three columns, a class with a field of each visibility and a static method, a class of twenty-five methods, and a class of a name alone. */
 const ROUND = Array.from({ length: 25 }, (_, at) => `step${at + 1}()`)
@@ -230,7 +225,7 @@ for (const [ui, shell] of [
   ['the classic UI', 'full'],
   ['the simple UI', 'lean'],
 ] as const) {
-  test(`in ${ui} a PlantUML file that is let go on the drawing opens laid out in a tab of its own, with Alt held it is kept as a file, and a sequence diagram and a file of macros are each kept as a file with a sentence that says why`, async ({ page }) => {
+  test(`in ${ui} a PlantUML file that is let go on the drawing opens laid out in a tab of its own, with Alt held it is kept as a file, and a file of macros is kept as a file with a sentence that says why`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     await viewAtRest(page)
     const first = await onStage(page)
@@ -246,12 +241,10 @@ for (const [ui, shell] of [
     await letGo(page, [{ name: 'held.puml', text: ORDERS }], true)
     await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual([...ON_STAGE.labels, 'Held'].sort())
 
-    // A file of a kind that is not opened is kept as a file too, and the sentence says why.
-    for (const [name, text] of [['seq.puml', SEQUENCE], ['kit.puml', MACROS]] as const) {
-      await letGo(page, [{ name, text }])
-      await expect(said(page, shell, name)).toContainText(KEPT[name], { timeout: 60_000 })
-    }
-    await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual([...ON_STAGE.labels, 'Held', 'Kit', 'Seq'].sort())
+    // A file that is not opened is kept as a file too, and the sentence says why.
+    await letGo(page, [{ name: 'kit.puml', text: MACROS }])
+    await expect(said(page, shell, 'kit.puml')).toContainText(KEPT, { timeout: 60_000 })
+    await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual([...ON_STAGE.labels, 'Held', 'Kit'].sort())
     expect(await tabs(page)).toEqual([first.name, 'orders*'])
 
     // The command that opens a diagram is found by typing the name of the format.
@@ -303,7 +296,7 @@ for (const [ui, shell] of [
     expect(errors).toEqual([])
   })
 
-  test(`in ${ui} File, Open diagram opens a PlantUML file laid out in a tab of its own, and says of a sequence diagram and of a file of macros that nothing was opened`, async ({ page }) => {
+  test(`in ${ui} File, Open diagram opens a PlantUML file laid out in a tab of its own, and says of a file of macros that nothing was opened`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     const first = await onStage(page)
 
@@ -312,10 +305,8 @@ for (const [ui, shell] of [
     await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(ON_STAGE)
     expect(await tabs(page)).toEqual([first.name, 'orders*'])
 
-    for (const [name, text] of [['seq.puml', SEQUENCE], ['kit.puml', MACROS]] as const) {
-      await openByKeys(page, name, text)
-      await expect(said(page, shell, name)).toContainText(NOT_OPENED[name], { timeout: 60_000 })
-    }
+    await openByKeys(page, 'kit.puml', MACROS)
+    await expect(said(page, shell, 'kit.puml')).toContainText(NOT_OPENED, { timeout: 60_000 })
     // Nothing was opened and nothing was kept: the diagram in front is as it was.
     expect(await onStage(page)).toEqual(ON_STAGE)
     expect(await tabs(page)).toEqual([first.name, 'orders*'])
@@ -347,6 +338,54 @@ for (const [ui, shell] of [
  * How far the words of a box stand past it on the ground, across and in depth, in whole units of the drawing: 0
  * where they lie inside. Null until the stage has laid the words out.
  */
+test('a PlantUML sequence diagram opens as a new diagram, let go on the drawing and picked in Open diagram: a shape for each participant, a connector for each sender and receiver, the key of Play walks its messages in the order of the file, and Story counts the step in hand', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  const first = await onStage(page)
+  const talk = (name: string) => ({ name, labels: ['Buyer', 'Shop'], connectors: 2, unsaved: true })
+  const openedAs = (name: string): string => `Opened “${name}” as a new diagram, laid out by Superglass in its own colours. ${STORY_OF_TWO} The PlantUML file stays as it is.`
+
+  await letGo(page, [{ name: 'seq.puml', text: SEQUENCE }])
+  await expect(said(page, 'full', 'seq.puml')).toContainText(openedAs('seq.puml'), { timeout: 60_000 })
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(talk('seq'))
+  expect(await tabs(page)).toEqual([first.name, 'seq*'])
+  await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
+
+  await openByKeys(page, 'calls.puml', SEQUENCE)
+  await expect(said(page, 'full', 'calls.puml')).toContainText(openedAs('calls.puml'), { timeout: 60_000 })
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(talk('calls'))
+  const drawn = await page.evaluate(() => {
+    const { doc } = window.__app.useDoc.getState()
+    const edges = Object.values(doc.edges as Record<string, { label: string; style: { dash: string } }>)
+    const stories = (doc.factory?.scenarios ?? []) as Array<{ steps: Array<{ say: string }> }>
+    return { connectors: edges.map((edge) => [edge.label, edge.style.dash]), captions: stories.map((story) => story.steps.map((step) => step.say)) }
+  })
+  expect(drawn).toEqual({
+    connectors: [
+      ['order', 'solid'],
+      ['receipt', 'dashed'],
+    ],
+    captions: [['Buyer to Shop: order', 'Shop to Buyer: receipt']],
+  })
+
+  // The key of Play plays the story of the file: the run has a beat for each message and comes to the last.
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.beats === 2 && run.beat === 1
+    },
+    null,
+    { timeout: 30_000 },
+  )
+
+  // Story counts the step in hand of the steps of the file.
+  await page.keyboard.press('Shift+Digit2')
+  await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('a PlantUML C4 sequence file that is let go on the drawing opens with its components inside the boundary that `Boundary_End()` ends', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   await viewAtRest(page)

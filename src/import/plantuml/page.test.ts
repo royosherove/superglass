@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FACTORY_LIMITS } from '../../model/validate'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { plantuml } from './format'
@@ -24,21 +25,25 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     expect(most).toBe(`${MEGABYTES} MB, with ${OF_EACH} shapes and ${OF_EACH} connectors`)
   })
 
-  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, and that nothing of the file is run, included or asked', () => {
+  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, how many messages of a sequence diagram its story tells, and that nothing of the file is run, included or asked', () => {
     const [said] = rowOf('SECURITY.md', 'What Superglass reads from a file of another diagram tool')
     expect(said).toContain(`A file of up to ${MEGABYTES} MB and ${counted(PLANTUML_LIMITS.lines)} lines is read as text`)
     expect(said).toContain(`Up to ${OF_EACH} shapes and zones together and ${OF_EACH} connectors open`)
-    expect(figuresIn(said).sort()).toEqual([MEGABYTES, counted(PLANTUML_LIMITS.lines), OF_EACH, OF_EACH].sort())
+    const steps = counted(FACTORY_LIMITS.steps)
+    expect(said).toContain(`The first ${steps} messages of a sequence diagram become the steps of its story; the messages after them are counted and left out of it.`)
+    expect(figuresIn(said).sort()).toEqual([MEGABYTES, counted(PLANTUML_LIMITS.lines), OF_EACH, OF_EACH, steps].sort())
     expect(said).toContain('No line of the preprocessor is run, no file that it names is included, and no address is asked.')
   })
 
-  it('the section of docs/import.md says which diagrams open, and of each kind that is refused what its own sentence says: not yet, or not', () => {
+  it('the section of docs/import.md says which diagrams open, and of each kind that is refused what its own sentence says', () => {
     for (const kind of ['component', 'deployment', 'use case', 'class', 'object', 'entity relationship', 'state']) expect(section).toContain(kind)
     expect(section).toContain('A state diagram opens too: each state becomes a rounded box with its description under its name, a state that holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.')
     expect(section).toContain('Activity diagrams are not opened yet.')
     expect(REFUSALS.activity.why.endsWith('does not open yet')).toBe(true)
-    expect(section).toContain('Sequence diagrams are not opened. A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
-    expect(REFUSALS.sequence.why.endsWith('does not open')).toBe(true)
+    expect(section).toContain('A sequence diagram opens as a drawing of who talks to whom, and its messages in their order are a story that Play walks.')
+    expect(section).toContain('A diagram that is only plain arrows between bare names opens as a sequence diagram: declare one shape (`component Shop`) and it opens as a plain drawing.')
+    expect(REFUSALS.sequence.why.endsWith('that holds no message')).toBe(true)
+    expect(section).toContain('A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
     expect(REFUSALS.macros.why).toContain('included files or macros')
     expect(figuresIn(section)).toEqual([])
   })

@@ -13,7 +13,7 @@ import { SILENCE_BOUND } from '../src/embed/loader/blockLoader.ts'
 import { LIVE_AT_ONCE } from '../src/embed/loader/frameTurns.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
-import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
+import { CATCH_PAGE, hastyStrangerPage, strangerPage } from './strangerPages.ts'
 import type { Race } from './strangerPages.ts'
 
 // The loader in pages of a person, as a browser runs it: small pages of this file's own, each with the loader
@@ -32,15 +32,15 @@ async function scriptOf(entry: string): Promise<string> {
   return first.output[0].code
 }
 
-/** The viewer of these pages: the loader with the stand-in laid into it as the stage, and the hash of the stand-in as a policy names it. */
+/** The viewer of these pages: the loader with the stand-in laid into it as the stage, and the hash of the stand-in as a policy names it. `buildViewer` lays `first` at the head of the stand-in's script. */
 interface Viewer {
   code: string
   hash: string
 }
 let built: Promise<Viewer> | undefined
 
-async function buildViewer(folder: string): Promise<Viewer> {
-  const script = await scriptOf(join(ROOT, 'src/embed/loader/standInFrame.ts'))
+async function buildViewer(folder: string, first = ''): Promise<Viewer> {
+  const script = first + (await scriptOf(join(ROOT, 'src/embed/loader/standInFrame.ts')))
   const hash = `sha256-${createHash('sha256').update(script).digest('base64')}`
   const entry = join(folder, 'viewer-entry.ts')
   mkdirSync(folder, { recursive: true })
@@ -235,15 +235,35 @@ for (const from of ['file', 'host'] as const) {
       expect(asked()).toEqual(may)
     })
 
-    test('a page with a strict policy of its own that does not name it says refused and keeps the sentence', async ({ page }) => {
+    test('a page with a strict policy of its own that does not name it says refused once its frames have stayed silent, and keeps the sentence and no frame', async ({ page }) => {
       await page.clock.install()
       await opened(page, () => ({ policy: `default-src 'none'; script-src ${OWN_SCRIPT}`, body: blockHolding('{"diagram":{}}') + SCRIPT_LINE }))
       await page.waitForLoadState('load')
       await expect(blocks(page)).toHaveAttribute(STATE_ATTRIBUTE, 'loading')
-      await page.clock.fastForward(SILENCE_BOUND)
-      await expect(blocks(page)).toHaveAttribute(STATE_ATTRIBUTE, 'refused')
+      // A silent frame goes and the block is laid anew, so many times: each laying is silent in its turn, through every tick of its silence.
+      await expect(async () => {
+        await page.clock.runFor(SILENCE_BOUND)
+        await expect(blocks(page)).toHaveAttribute(STATE_ATTRIBUTE, 'refused', { timeout: 500 })
+      }).toPass()
       await expect(blocks(page)).toHaveText('A sentence.')
-      await expect(framesIn(page)).toHaveCount(1)
+      await expect(framesIn(page)).toHaveCount(0)
+    })
+
+    test('a frame that could not speak while a script of the page held the thread for longer than a frame may stay silent is not lost: one frame is made, and it shows', async ({ page }) => {
+      // The page holds the thread once, at the first load of a frame, after the loader has heard that load.
+      const holds = `<script>
+        window.framesMade = 0
+        new MutationObserver((records) => {
+          for (const { addedNodes } of records) for (const frame of addedNodes) {
+            if (frame.nodeName !== 'IFRAME') continue
+            window.framesMade += 1
+            if (window.framesMade === 1) frame.addEventListener('load', () => { for (const end = performance.now() + ${SILENCE_BOUND + 300}; performance.now() < end; ); }, { once: true })
+          }
+        }).observe(document, { subtree: true, childList: true })
+      </script>`
+      await opened(page, () => ({ head: holds, body: blockNamed('Orders') + SCRIPT_LINE }))
+      await expect(drawnIn(blocks(page))).toHaveText(`${DREW}Orders`)
+      expect(await page.evaluate(() => (window as unknown as { framesMade: number }).framesMade)).toBe(1)
     })
 
     test('a block that is moved in the page is shown again where it stands now', async ({ page }) => {
@@ -374,5 +394,47 @@ test.describe('a page of another origin that frames the page of a person', () =>
     await page.waitForTimeout(500)
     const { tries, steered, ports, texts } = await race()
     expect([tries, steered > 0, ports > 0, texts, stopped]).toEqual([12, true, true, [], []])
+  })
+
+  test('where it sends the frames on without waiting, the block is left no frame: it says refused and shows what its maker wrote', async ({ page }) => {
+    const viewer = await (built ??= buildViewer(test.info().outputPath('site')))
+    const person = await served({ '/page.html': pageOf({ body: blockNamed('Orders') + SCRIPT_LINE }), '/viewer.js': viewer.code })
+    const stranger = await served({ '/top.html': hastyStrangerPage(person, 4000), '/catch.html': CATCH_PAGE })
+    const stopped = await routed(page, person, stranger)
+    await page.goto(`${stranger}top.html`)
+    const block = page.frameLocator('#held').locator(`div.${BLOCK_CLASS.written}`)
+    await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'refused', { timeout: 30_000 })
+    await expect(block.locator('iframe')).toHaveCount(0)
+    const race = (): Promise<Race> => page.evaluate(() => (window as unknown as { race: Race }).race)
+    await expect.poll(async () => (await race()).done, { timeout: 30_000 }).toBe(true)
+    const { steered, texts } = await race()
+    expect([await block.locator('iframe').count(), await block.getAttribute(STATE_ATTRIBUTE), (await block.innerText()).trim() !== '', steered, texts, stopped]).toEqual([0, 'refused', true, 3, [], []])
+  })
+})
+
+test.describe('a browser that gives the frames of a page a process of their own', () => {
+  test('a frame is not lost while the reading of a stage holds the thread of the frames for longer than a frame may stay silent: one frame is made for each block, and both show', async ({ playwright, launchOptions }) => {
+    const browser = await playwright.chromium.launch({ ...launchOptions, args: [...(launchOptions.args ?? []), '--site-per-process'] })
+    try {
+      const page = await browser.newPage()
+      // The stand-in holds the thread of its frame while it is read. The thread of the page is free meanwhile.
+      const viewer = await buildViewer(test.info().outputPath('site'), `for (const end = performance.now() + ${SILENCE_BOUND + 1000}; performance.now() < end; );`)
+      const counts = `<script>
+        window.framesMade = 0
+        new MutationObserver((records) => {
+          for (const { addedNodes } of records) for (const frame of addedNodes) if (frame.nodeName === 'IFRAME') window.framesMade += 1
+        }).observe(document, { subtree: true, childList: true })
+      </script>`
+      const names = ['Orders', 'Billing']
+      const person = await served({ '/page.html': pageOf({ head: counts, body: names.map(blockNamed).join('') + SCRIPT_LINE }), '/viewer.js': viewer.code })
+      const stopped = await routed(page, person)
+      await page.goto(`${person}page.html`)
+      for (const [index, name] of names.entries()) await expect(drawnIn(blocks(page).nth(index))).toHaveText(`${DREW}${name}`, { timeout: 30_000 })
+      const { targetInfos } = await (await browser.newBrowserCDPSession()).send('Target.getTargets')
+      const apart = targetInfos.some(({ type }) => type === 'iframe')
+      expect([apart, await page.evaluate(() => (window as unknown as { framesMade: number }).framesMade), stopped]).toEqual([true, 2, []])
+    } finally {
+      await browser.close()
+    }
   })
 })

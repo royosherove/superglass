@@ -31,9 +31,14 @@ export const BAR_ACTS: Readonly<Record<BarControl, BarAct>> = {
 /** The key of a control as the keyboard at hand shows it. */
 export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[control].keys[0])
 
-/** The control whose key was pressed, or nothing: a key held with Ctrl, Cmd or Alt is the browser's, and a key held down runs only what runs again. */
+/**
+ * The control whose key was pressed, or nothing. A key held with Ctrl, Cmd or Alt is the browser's. So is a key
+ * that says a name and types no letter, wherever it stands: an arrow, End or Page Down of a number pad whose
+ * Num Lock is off, a dead key, a key of an input method. So is an event that says no key at all. A key held
+ * down runs only what runs again.
+ */
 export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
-  if (pressed.ctrlKey || pressed.metaKey || pressed.altKey) return undefined
+  if (pressed.ctrlKey || pressed.metaKey || pressed.altKey || pressed.key?.length !== 1) return undefined
   const chords = chordsFromEvent(pressed)
   const controls = Object.keys(BAR_ACTS) as BarControl[]
   return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, SyntheticEvent } from 'react'
 import { useUI } from '../../store/uiStore'
 import { beAGoodGuest } from './guestManners'
 import { BAR_ACTS, controlOfKey, keyShown } from './readerBarActs'
@@ -13,8 +13,8 @@ import { LINE_PLATE, LINE_STANDS, wheelLine } from './wheelLine'
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
  * 3D, fits the drawing and zooms it, and under it the one line that says how the wheel zooms. The bar is drawn
  * only while the pointer is over the frame, while one of its controls has the keyboard, and for a while after
- * a touch (./readerBarShows.ts); the keyboard reaches it at any time, and its keys are heard while the frame
- * has the keyboard (./readerBarActs.ts).
+ * a touch (./readerBarShows.ts); the touch that brings it presses none of its controls. The keyboard reaches it
+ * at any time, and its keys are heard while the frame has the keyboard (./readerBarActs.ts).
  *
  * It keeps the manners of a guest for as long as it stands (./guestManners.ts), and it stands beside the stage:
  * where the stage throws, the bar, its keys and the manners go with it.
@@ -100,6 +100,12 @@ function useWheelLine(): boolean {
 export function ReaderBar() {
   const in3d = useUI((ui) => ui.viewMode === '3d')
   const [heard, hear] = useReducer(hearing, NOTHING_HEARD)
+  /** The press of the touch that brought the bar goes no further than the bar: the touch is heard on its way down, so the bar stands before a browser makes the press. */
+  const letGo = (press: SyntheticEvent): void => {
+    if (!heard.brought) return
+    press.stopPropagation()
+    hear('press let go')
+  }
   const lineSaid = useWheelLine()
   useLayoutEffect(() => hearTheFrame(window, hear), [])
   useEffect(() => {
@@ -124,7 +130,7 @@ export function ReaderBar() {
   )
   return (
     <div style={PLACE}>
-      <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(barStands(heard) ? STANDS : AWAY) }} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
+      <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
         {control('flat', { inUse: !in3d })}
         {control('space', { inUse: in3d })}
         <span style={RULE} />

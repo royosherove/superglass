@@ -3,6 +3,7 @@ import { leaveOut, leftOutOf } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import { soFar, teller } from '../progress'
 import type { Imported, Importer } from '../result'
+import { sequenceOpened } from '../sequence/sequenceOpened'
 import { walk } from './walk'
 import { LEFT_OUT, REFUSALS } from './words'
 
@@ -18,7 +19,8 @@ const counted = (at: Counts): Counts => soFar(at.shapes, at.connectors, IMPORT_L
  * the body, the fields and methods of a class, as lines of its label. A line that calls a macro of the C4 model
  * is read by the name of the macro: it makes a shape or a zone of the pack of the C4 model, or a connector. Of a
  * state diagram, a state is a rounded box with its description under its name, a state with braces is a zone, and
- * the star in brackets is the start where a transition leaves it and the end where one arrives. The
+ * the star in brackets is the start where a transition leaves it and the end where one arrives. A sequence
+ * diagram becomes a drawing of who talks to whom, with its messages in their order as a story. The
  * reader runs no line of the preprocessor, opens no other file and asks no address.
  */
 async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
@@ -32,6 +34,13 @@ async function read(bytes: Uint8Array, fileName: string, options: Parameters<Imp
   }
   const walked = step.value
   if ('refused' in walked) return walked
+  const part = walked.part > 1 && { part: walked.part }
+  if ('sequence' in walked) {
+    const opened = sequenceOpened(fileName, walked.sequence, walked.tally)
+    if ('refused' in opened) return opened
+    await tell(bytes.byteLength, counted(opened.counts), true)
+    return { ...opened, counts: { ...opened.counts, parts: walked.parts }, ...part }
+  }
   const laid = laidOut(fileName, walked.drawn)
   if ('refused' in laid) return laid
   for (const { kind, count } of laid.leftOut) leaveOut(walked.tally, kind, count)
@@ -41,7 +50,7 @@ async function read(bytes: Uint8Array, fileName: string, options: Parameters<Imp
     connectors: walked.drawn.connectors.length,
   }
   await tell(bytes.byteLength, counted(counts), true)
-  return { doc: laid.doc, counts, ...(walked.part > 1 && { part: walked.part }), leftOut: leftOutOf(walked.tally), laidOut: true }
+  return { doc: laid.doc, counts, ...part, leftOut: leftOutOf(walked.tally), laidOut: true }
 }
 
 export const importer: Importer = { read, leftOut: LEFT_OUT, refusals: REFUSALS }

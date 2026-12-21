@@ -1,5 +1,6 @@
 import { NAME } from '../../name.mjs'
 import type { Importer } from '../result'
+import { SEQUENCE_SAYS } from '../sequence/sequenceWords'
 import type { OwnKey } from './kinds'
 import { PLANTUML_LIMITS } from './limits'
 import { SAID } from './said'
@@ -11,7 +12,7 @@ const notOpened = (kind: string, yet = false): { why: string } => ({
 
 /** Why a file is refused for a reason of this reader's own: the middle of its sentence, by the key of the refusal. */
 export const REFUSALS: Readonly<Record<OwnKey, { why: string }>> = {
-  sequence: notOpened('sequence diagram'),
+  sequence: { why: `is ${SAID.article} ${SAID.name} sequence diagram that holds no message` },
   activity: notOpened('activity diagram', true),
   mindmap: notOpened('mind map', true),
   gantt: notOpened('Gantt chart'),
@@ -26,4 +27,5 @@ export const LEFT_OUT: NonNullable<Importer['leftOut']> = {
   preprocessor: { one: '1 line of the preprocessor, not run', several: (n) => `${n} lines of the preprocessor, not run` },
   notes: { one: '1 note', several: (n) => `${n} notes` },
   descriptions: { one: 'the description of 1 state, cut short', several: (n) => `the descriptions of ${n} states, cut short` },
+  ...SEQUENCE_SAYS.leftOut,
 }
