@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { arrivingFile, carriedFiles, landCarried, withCarried } from './carry'
 import { dataUrl } from './base64'
 import { FILE_LIMITS } from './limits'
+import { DEFAULT_NODE_STYLE } from '../model/defaults'
 import { entry, factsOf, readFiles } from './table'
 import { tableOf } from './tableTestkit'
 
@@ -17,6 +18,33 @@ describe('carriedFiles: a copy travels with the entries its shapes name', () => 
   it('carries nothing for shapes that name no file, or one the table has not', () => {
     expect(carriedFiles({ files: { f1: photo } }, [{}, { file: 'f9' }])).toBeUndefined()
     expect(carriedFiles({}, [{ file: 'f1' }])).toBeUndefined()
+  })
+})
+
+describe('carriedFiles: a copy travels with the picture that a shape wears', () => {
+  const fern = entry('fern.png', factsOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x46, 0x65])))
+  const bark = entry('bark.png', factsOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x42, 0x61])))
+  const deed = entry('deed.pdf', factsOf(new TextEncoder().encode('%PDF-1.4 deed')))
+  const garden = { files: { f12: fern, f15: bark, f18: deed } }
+  const wearing = (picture: string) => ({ style: { ...DEFAULT_NODE_STYLE, picture, pictureTile: 25 } })
+
+  it('carries the entry of the picture that the style of a shape names, under the id it has there', () => {
+    expect(carriedFiles(garden, [wearing('f12')])).toEqual({ f12: fern })
+  })
+
+  it('carries both entries of a picture shape that shows one file and wears another', () => {
+    expect(carriedFiles(garden, [{ ...wearing('f12'), file: 'f15' }])).toEqual({ f12: fern, f15: bark })
+  })
+
+  it('carries one entry for 28 shapes that wear one picture', () => {
+    const carried = carriedFiles(garden, Array.from({ length: 28 }, () => wearing('f15')))
+    expect(Object.keys(carried!)).toEqual(['f15'])
+    expect(carried!.f15).toBe(bark)
+  })
+
+  it('carries nothing for a word that names no entry, a name that every object has, or a file that is no picture', () => {
+    expect(carriedFiles(garden, [wearing('f99'), wearing('toString'), wearing('f18')])).toBeUndefined()
+    expect(carriedFiles({}, [wearing('f12')])).toBeUndefined()
   })
 })
 

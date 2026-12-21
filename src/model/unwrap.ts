@@ -2,6 +2,9 @@ import { conceptById, KINDS } from './defaults'
 import { countLinks, subDiagramsOf, trailOf } from './diagrams'
 import { isBadOutcome, resolveEdgeFactory, resolveNodeFactory, withoutRefs } from './factory'
 import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } from './geometry'
+import { dropHomeLoops } from './homeLoop'
+import { carryHomeLoops, homeLoopsAt, homeLoopsTravel } from './homeLoopTravel'
+import type { HomeLoopsTravel } from './homeLoopTravel'
 import type { Rect2 } from './geometry'
 import { followNewIds } from './decisionsFollow'
 import { newId } from './ids'
@@ -50,6 +53,10 @@ export interface UnwrapPlan {
   shapes: Array<{ from: ID; id: ID; layerId: ID }>
   /** The connectors of G likewise. */
   edges: Array<{ from: ID; id: ID }>
+  /** The loops of G: those that come out with their two shapes, each with the id it comes out under, and those that C has no room for. */
+  homeLoops: HomeLoopsTravel
+  /** The loops of C that leave W or end at it: they go with W. */
+  homeLoopsAtShape: ID[]
   /** The layers C gains, each with the place in C's list it is put at, in the order they are put in. */
   layersAdded: Array<{ layer: Layer; at: number }>
   /** The layers of C that are hidden and take shapes: they are shown. */
@@ -85,8 +92,8 @@ export interface UnwrapHints {
   exitFor?: (edge: EdgeItem) => ID | undefined
   /** The grid step when the diagram snaps: the step of the search for a free place (20 where it does not). */
   grid?: number
-  /** Makes a new id for a shape ('n'), a connector ('e') or a layer ('l'). Absent: `newId`. */
-  id?: (prefix: 'n' | 'e' | 'l') => ID
+  /** Makes a new id for a shape ('n'), a connector ('e'), a layer ('l') or a loop ('h'). Absent: `newId`. */
+  id?: (prefix: 'n' | 'e' | 'l' | 'h') => ID
 }
 
 const has = <T>(map: Record<ID, T>, id: ID): boolean => Object.hasOwn(map, id)
@@ -243,7 +250,7 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
   const shape = content.nodes[shapeId]
   const inner = shape?.explodesTo ? subDiagramsOf(doc)[shape.explodesTo] : undefined
   if (!shape || !inner || Object.keys(inner.nodes).length === 0 || unwrapRefusal(doc, content, shapeId) !== null) return null
-  const make = hints.id ?? ((prefix: 'n' | 'e' | 'l') => newId(prefix))
+  const make = hints.id ?? ((prefix: 'n' | 'e' | 'l' | 'h') => newId(prefix))
   const members = Object.values(inner.nodes)
 
   // U2: each layer of G that holds a shape goes to the layer of C of its name; else C gains it, right above W's layer.
@@ -289,6 +296,10 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
     takenEdges.add(id)
     return { from: edge.id, id }
   })
+  // A loop of G comes out with its two shapes, after the loops of C. One at W goes with W, and leaves its room.
+  const homeLoopsAtShape = homeLoopsAt(content, shapeId)
+  const { [shapeId]: _unwrapped, ...stay } = content.nodes
+  const homeLoops = homeLoopsTravel(inner, { nodes: stay, loops: content.loops }, idAfter, () => make('h'))
 
   // U3: they keep their places when W stands within the box round them (a wrap that was not moved since) and
   // none of them comes to stand on a shape that stays; else they move as one block to the free place nearest
@@ -330,6 +341,8 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
     layerId: shape.layerId,
     shapes,
     edges,
+    homeLoops,
+    homeLoopsAtShape,
     layersAdded,
     layersShown,
     crowded,
@@ -345,8 +358,9 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
 /**
  * Carries a planned Unwrap out in place, on a document and one of its diagrams (`content`: the document itself
  * for the diagram that is open in the store; `diagramId`: null for the main diagram): the shapes and connectors
- * of the diagram inside come onto the diagram, each on the layer the plan says; every connector that ended at
- * the shape ends at a shape that came out; the shape goes and its diagram leaves the document; and every
+ * of the diagram inside come onto the diagram, each on the layer the plan says, and its loops with them, after
+ * the loops that stand there (model/homeLoopTravel.ts); every connector that ended at the shape ends at a shape
+ * that came out; a loop at the shape goes with it; the shape goes and its diagram leaves the document; and every
  * reference follows before this ends: what the scenarios said of the diagram inside they say of this diagram, a
  * start at the shape is a start at the way in, what else named the shape itself goes with it, and a way that
  * the diagram above said into the shape names the way in or the way out.
@@ -400,6 +414,8 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
     const end: EdgeEnd = one.said ? { nodeId: one.to, side, ...(side === was.side && was.offset !== undefined ? { offset: was.offset } : {}) } : { nodeId: one.to, side: 'auto' }
     content.edges[one.edge] = one.end === 'source' ? { ...edge, source: end } : { ...edge, target: end }
   }
+  dropHomeLoops(content, plan.homeLoopsAtShape)
+  carryHomeLoops(inner, content, shapeAfter, plan.homeLoops)
   // What came out is there in the phases it was there in inside the shape, and in no other.
   boundByHolder(doc, content.nodes[plan.shape], [...plan.shapes.map((one) => content.nodes[one.id]), ...plan.edges.map((one) => content.edges[one.id])])
   delete content.nodes[plan.shape]

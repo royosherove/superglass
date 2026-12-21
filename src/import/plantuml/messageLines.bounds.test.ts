@@ -68,7 +68,7 @@ const leftOutOf = (made: Opened, kind: string): number => made.leftOut.find((one
 const readBack = (made: Opened): unknown => parseDocument(JSON.parse(JSON.stringify(made.doc)))
 
 describe('the bounds of a PlantUML sequence diagram', () => {
-  it('hands each line of a block to the reader of blocks once at the most and to the walk of a sequence once, also where the line that tells a sequence is the last of the most lines', () => {
+  it('hands each line of a block to the reader of blocks once and to the walk of a sequence once, and to that walk not at all where the block is none', () => {
     const lines = PLANTUML_LIMITS.lines - 2
     const count = (bytes: Uint8Array): typeof handed => {
       handed.blocks = handed.messages = 0
@@ -76,18 +76,21 @@ describe('the bounds of a PlantUML sequence diagram', () => {
       return { ...handed }
     }
     expect(count(diagramOf(...toAndFro(lines - 1), 'participant Clerk'))).toEqual({ blocks: lines, messages: lines })
-    expect(count(diagramOf('component a', 'participant Clerk', ...toAndFro(40)))).toEqual({ blocks: 2, messages: 42 })
-    expect(count(diagramOf('[*] --> Idle', 'Idle --> Busy', 'participant Clerk', 'Clerk -> Desk'))).toEqual({ blocks: 3, messages: 4 })
+    expect(count(diagramOf('participant Clerk', ...toAndFro(40)))).toEqual({ blocks: 41, messages: 41 })
+    expect(count(diagramOf('component a', 'participant Clerk', ...toAndFro(40)))).toEqual({ blocks: 42, messages: 0 })
+    expect(count(diagramOf('[*] --> Idle', 'Idle --> Busy', 'participant Clerk', 'Clerk -> Desk'))).toEqual({ blocks: 4, messages: 0 })
     expect(count(diagramOf('component a', 'a --> b'))).toEqual({ blocks: 2, messages: 0 })
   })
 
-  it('opens the most lines of a file that begins with a participant as two connectors, and refuses the same messages with no such line as too many', async () => {
+  it('opens the most lines of a file of messages as two connectors, with a participant declared and with none', async () => {
     const lines = PLANTUML_LIMITS.lines - 2
     const made = await opened(diagramOf('participant Clerk', ...toAndFro(lines - 1)))
     expect(made.counts).toEqual({ parts: 1, shapes: 2, connectors: 2 })
     expect(made.storySteps).toBe(STEPS)
     expect(leftOutOf(made, 'untold')).toBe(lines - 1 - STEPS)
-    expect(refusalOf(diagramOf(...toAndFro(lines)))).toEqual({ kind: 'tooMany', shapes: 2, connectors: lines, most: IMPORT_LIMITS.laidOfEach })
+    const bare = await opened(diagramOf(...toAndFro(lines)))
+    expect(bare.counts).toEqual({ parts: 1, shapes: 2, connectors: 2 })
+    expect([bare.storySteps, leftOutOf(bare, 'untold')]).toEqual([STEPS, lines - STEPS])
     expect(refusalOf(fileOf(...toAndFro(PLANTUML_LIMITS.lines + 1)))).toEqual({ kind: 'own', key: 'lines' })
   })
 

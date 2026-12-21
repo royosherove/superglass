@@ -368,13 +368,13 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
 
 describe('a PlantUML file that is not opened', () => {
   it('refuses a sequence and an activity diagram by its name', () => {
-    const sequences = [['participant Bob'], ['component a', '== later =='], ['autonumber'], ['activate Bob'], ['alt ok'], ['loop 3 times']]
+    const sequences = [['participant Bob'], ['== later =='], ['autonumber'], ['activate Bob'], ['alt ok'], ['loop 3 times']]
     for (const lines of sequences) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'sequence' })
     for (const lines of [['start'], ['component a', ':read the order;'], ['(*) --> "First"'], ['stop']]) expect(refusalOf(diagramOf(...lines))).toEqual({ kind: 'own', key: 'activity' })
   })
 
   it('opens links between bare names where anything else is drawn: a declared shape, a short form, a group, another arrow', () => {
-    for (const lines of [['actor Bob', 'Bob -> Alice'], ['[Web] -> Api', 'Api -> Store'], ['package P {', 'a -> b', '}'], ['a ..> b'], ['a -> "b c"']]) {
+    for (const lines of [['component Bob', 'Bob -> Alice'], ['[Web] -> Api', 'Api -> Store'], ['package P {', 'a -> b', '}'], ['a ..> b'], ['a -> "b c"']]) {
       expect(drawnOf(diagramOf(...lines)).connectors.length).toBeGreaterThan(0)
     }
   })

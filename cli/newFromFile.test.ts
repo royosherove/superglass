@@ -151,6 +151,13 @@ describe('superglass new --from: every format of the list, by its own sample', (
     const again = await fileOf('@startuml\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\n@enduml\n', 'twice.puml')
     expect(JSON.parse((await from(again, '--dry-run', '--json')).out)).toMatchObject({ made: false, story: { steps: 2 } })
   })
+
+  it('PlantUML: makes of a file that declares an actor and no participant a diagram with its story, and refuses a class diagram with a line of a sequence in one sentence', async () => {
+    const file = await fileOf('@startuml\nactor Nurse\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\n@enduml\n', 'rounds.puml')
+    expect((await from(file)).out.split('\n').slice(0, 2)).toEqual(['Read “rounds.puml”: 1 diagram, 2 shapes, 2 connectors.', 'Its 2 steps are a story.'])
+    const mixed = await fileOf('@startuml\nclass Zinnia\nclass Quince\nZinnia --> Quince\n== Later ==\n@enduml\n', 'wards.puml')
+    expect(await refused(mixed)).toEqual([EXIT.refused, sentence('“wards.puml” holds lines of a sequence diagram among those of another kind of diagram, so nothing was made.')])
+  })
 })
 
 describe('superglass new --from: a draw.io file goes the road of --from-drawio', () => {

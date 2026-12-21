@@ -1,6 +1,6 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow, TO_ONE_PAGE } from '../api/view'
+import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -42,6 +42,7 @@ import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/breakpoints/ids'
 import { breakpointsSaidNow } from '../ui/breakpoints/onStop'
+import type { InnerTabLanding } from '../ui/docTabs/agentTab'
 import type { TabLanding } from '../ui/docTabs/linked'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
@@ -349,6 +350,18 @@ let showInTab: (id: string) => Promise<TabLanding> = () => Promise.resolve('not'
 /** Says who brings a diagram of the workspace to the stage, for an action that names one. */
 export function openDrawingsBy(opener: (id: string) => Promise<TabLanding>): void {
   showInTab = opener
+}
+
+/**
+ * Gives the diagram inside a shape of the open diagram a tab of its own on the strip of open diagrams. The tabs
+ * are reached through a door for the reason that `showInTab` has one (src/app/boot.ts: `tabForAgent` of
+ * src/ui/docTabs/agentTab.ts); until the start has handed it over, no tab is given.
+ */
+let tabOfInside: (shape: ID) => InnerTabLanding | 'not' = () => 'not'
+
+/** Says who gives the diagram inside a shape its tab, for an action that asks one. */
+export function innerTabsBy(giver: (shape: ID) => InnerTabLanding | 'not'): void {
+  tabOfInside = giver
 }
 
 /**
@@ -680,7 +693,7 @@ export function heldForTalk(actions: readonly unknown[]): boolean {
     if (typeof action !== 'object' || action === null) return false
     const { type, evenPresenting } = action as { type?: unknown; evenPresenting?: unknown }
     // What goes to one page is no part of a talk: it is held back whatever it says.
-    return (HELD_WHILE_PRESENTING as readonly unknown[]).includes(type) && ((TO_ONE_PAGE as readonly unknown[]).includes(type) || evenPresenting !== true)
+    return (HELD_WHILE_PRESENTING as readonly unknown[]).includes(type) && (goesToOnePage(action) || evenPresenting !== true)
   })
 }
 
@@ -1123,6 +1136,13 @@ export const OPEN_DRAWING_SAID: Record<Exclude<TabLanding, object>, string> = {
   not: refusedBecause('The diagram could not be opened on this page.'),
 }
 
+/** What an `openDiagram` action that asks a tab says of the tab on this page (../ui/docTabs/agentTab.ts); where there can be none, it is refused with the sentence of the greyed command. */
+export const INNER_TAB_SAID: Record<Exclude<InnerTabLanding, object> | 'not', string> = {
+  opened: `${DID.done}; the diagram inside has a tab of its own now.`,
+  there: `${DID.done}; the tab of the diagram inside is there already.`,
+  not: refusedBecause('A tab could not be given on this page.'),
+}
+
 /** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
 async function applyOne(action: unknown): Promise<boolean | string> {
   if (typeof action !== 'object' || action === null) return false
@@ -1168,8 +1188,12 @@ async function applyOne(action: unknown): Promise<boolean | string> {
     case 'view':
       return applyView(a, doc, ui)
     case 'openDiagram': {
-      if (typeof a.shape === 'string' && shapeIn(doc.nodes, a.shape)?.explodesTo) await openDiagramOf(a.shape)
-      return true
+      if (typeof a.shape !== 'string' || !shapeIn(doc.nodes, a.shape)?.explodesTo) return true
+      // The tab is laid first, as the person's command lays it: where there can be none, nothing of the action is done.
+      const tab = a.tab === true ? tabOfInside(a.shape) : undefined
+      if (typeof tab === 'object') return refusedBecause(tab.why)
+      if (tab !== 'not') await openDiagramOf(a.shape)
+      return tab === undefined ? true : INNER_TAB_SAID[tab]
     }
     case 'closeDiagram':
       await closeDiagram()

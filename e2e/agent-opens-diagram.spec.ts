@@ -79,15 +79,56 @@ async function workspaceOf(page: Page, holds: Record<string, Drawing>) {
     },
   )
   return {
-    /** Sends the page that has `place` on its stage a list that opens `drawing`, and answers with what the page says of it. */
-    async opens(place: string, drawing: string): Promise<string[]> {
+    /** Sends the page that has `place` on its stage a list of actions, and answers with what the page says of it. */
+    async sends(place: string, actions: object[]): Promise<string[]> {
       const request = ++requests
-      unsaid.set(place, [...(unsaid.get(place) ?? []), `event: ui\ndata: ${JSON.stringify({ id: place, actions: [{ type: 'openDrawing', drawing }], by: 'mcp', revision: files.get(place)!.revision, request })}\n\n`])
+      unsaid.set(place, [...(unsaid.get(place) ?? []), `event: ui\ndata: ${JSON.stringify({ id: place, actions, by: 'mcp', revision: files.get(place)!.revision, request })}\n\n`])
       await expect.poll(() => did.get(request), { timeout: 30_000 }).toBeDefined()
       return did.get(request)!
     },
+    /** Sends the page that has `place` on its stage a list that opens `drawing`, and answers with what the page says of it. */
+    opens(place: string, drawing: string): Promise<string[]> {
+      return this.sends(place, [{ type: 'openDrawing', drawing }])
+    },
   }
 }
+
+test('an action that opens the diagram inside a shape with "tab" goes inside and lays the tab of that diagram right of the tab of its drawing, lit; a second asking says that the tab is there already', async ({ page }) => {
+  // The app is loaded twice here: on an example, and on the workspace's diagram.
+  test.slow()
+  await openApp(page)
+  const example = (await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as never)) as Drawing
+  const workspace = await workspaceOf(page, { ledger: { ...example, name: 'Ledger' } })
+  const errors = await openApp(page, 'doc=ledger&mode=2d')
+  await expect(() => savedToTheWorkspace(page)).toPass({ timeout: 60_000 })
+
+  // A shape with a diagram inside that holds one shape. The stage stays at the top of the drawing.
+  const shape = await page.evaluate(() => {
+    const store = () => window.__app.useDoc.getState()
+    const id = store().addNode({ layerId: store().doc.layers[0].id as string, label: 'Invoices', x: -600, z: -400 }) as string
+    store().createSubDiagram(id)
+    store().enterDiagram(id)
+    store().addNode({ layerId: store().doc.layers[0].id as string, label: 'Sends', x: 0, z: 0 })
+    store().exitDiagram()
+    return id
+  })
+  await savedToTheWorkspace(page)
+  await viewAtRest(page)
+  expect(await tabs(page)).toEqual(['Ledger*'])
+
+  expect(await workspace.sends('ledger', [{ type: 'openDiagram', shape, tab: true }])).toEqual(['done; the diagram inside has a tab of its own now.'])
+  await expect.poll(() => tabs(page), { timeout: 20_000 }).toEqual(['Ledger', 'Inside Invoices*'])
+  await viewAtRest(page)
+  expect(await page.evaluate(() => !!window.__app.useDoc.getState().doc.openDiagramId)).toBe(true)
+
+  // The person goes back out: the tab stays, and a second asking goes inside again and lays no second tab.
+  await page.keyboard.press('Escape')
+  await expect.poll(() => tabs(page), { timeout: 20_000 }).toEqual(['Ledger*', 'Inside Invoices'])
+  await viewAtRest(page)
+  expect(await workspace.sends('ledger', [{ type: 'openDiagram', shape, tab: true }])).toEqual(['done; the tab of the diagram inside is there already.'])
+  await expect.poll(() => tabs(page), { timeout: 20_000 }).toEqual(['Ledger', 'Inside Invoices*'])
+  expect(errors).toEqual([])
+})
 
 for (const [ui, shell] of [
   ['the classic UI', 'full'],

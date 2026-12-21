@@ -13,6 +13,7 @@ const notOpened = (kind: string, yet = false): { why: string } => ({
 /** Why a file is refused for a reason of this reader's own: the middle of its sentence, by the key of the refusal. */
 export const REFUSALS: Readonly<Record<OwnKey, { why: string }>> = {
   sequence: { why: `is ${SAID.article} ${SAID.name} sequence diagram that holds no message` },
+  mixed: { why: 'holds lines of a sequence diagram among those of another kind of diagram' },
   activity: notOpened('activity diagram', true),
   mindmap: notOpened('mind map', true),
   gantt: notOpened('Gantt chart'),

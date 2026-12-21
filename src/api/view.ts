@@ -163,8 +163,11 @@ export type UiAction =
    * (one step round, as the person's key) and `projection` (with or without perspective, as the person's switch).
    */
   | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection } & EvenPresenting)
-  /** Opens the diagram inside a shape (the shape must have one). */
-  | ({ type: 'openDiagram'; shape: ID } & EvenPresenting)
+  /**
+   * Opens the diagram inside a shape (the shape must have one). `tab`: one page alone obeys, the one whose view
+   * the server holds, and gives that diagram a tab of its own on its strip of open diagrams as well.
+   */
+  | ({ type: 'openDiagram'; shape: ID; tab?: true } & EvenPresenting)
   /** Closes the open inner diagram and goes back to the one it belongs to. */
   | ({ type: 'closeDiagram' } & EvenPresenting)
   /**
@@ -335,6 +338,15 @@ export function refusedBecause(sentence: string): string {
 export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'openDrawing', 'breakpoint']
 /** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, and another diagram of the workspace, which opens among the tabs of one page. */
 export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing']
+
+/**
+ * Whether an action, as it came over the network, goes to one page alone: one of `TO_ONE_PAGE`, or the opening
+ * of a diagram inside a shape that asks a tab for it, since a tab stands on the strip of one page.
+ */
+export function goesToOnePage(action: unknown): boolean {
+  if (!isRecord(action)) return false
+  return (TO_ONE_PAGE as readonly unknown[]).includes(action.type) || (action.type === 'openDiagram' && action.tab === true)
+}
 /** What an agent is told of an action that was held back because the person presents. */
 export const HELD_FOR_TALK_SAID = 'The person is presenting: their view was left alone. Use show_scenario to drive the talk.'
 /** `did` of an action held back while the person presents. */
@@ -912,7 +924,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { ...action, ...even() }
       }
       case 'openDiagram': {
-        known(['shape', 'evenPresenting'])
+        known(['shape', 'tab', 'evenPresenting'])
+        if (raw.tab !== undefined && raw.tab !== true) return fail(`"tab" must be true (the diagram inside also gets a tab of its own on the strip of open diagrams, on one page) or left out, not ${show(raw.tab)}.`)
+        if (raw.tab === true && raw.evenPresenting !== undefined) return fail('"tab" and "evenPresenting" do not go together: a tab is given on one page, which is no part of a talk.')
         if (typeof raw.shape !== 'string' || raw.shape.trim() === '') return fail(`"shape" must be the id or the label of a shape that has a sub-diagram, not ${show(raw.shape)}.`)
         // A sub-diagram may be named instead: any shape on the stage that opens it will do.
         const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(doc.diagrams?.[n.explodesTo]?.name ?? '') === normal(raw.shape as string)))
@@ -921,7 +935,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           return fail(`${node.id} ${show(node.label)} has no sub-diagram to open. Give it one with the operation { "op": "createSubDiagram", "shape": "${node.id}" }.`)
         }
         current = node.explodesTo
-        return { type: 'openDiagram', shape: node.id, ...even() }
+        return { type: 'openDiagram', shape: node.id, ...(raw.tab === true ? { tab: true } : {}), ...even() }
       }
       case 'closeDiagram':
         known(['evenPresenting'])

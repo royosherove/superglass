@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectFacts } from '../../api/connect'
 import { SHIPPED_SETS } from '../../art/shippedSets'
 import { customCommands } from '../../commands/defs/custom'
@@ -99,6 +99,11 @@ const COMMANDS = [...customCommands(), ...extendCommands(), ...extendGuideComman
 
 /** The line of “Add more” that leads to how the app is extended: its button is named as that command. */
 const MAKE_YOUR_OWN = `Make your own: | ${EXTEND_GUIDE_TITLE}`
+
+beforeAll(async () => {
+  // The dialog is a chunk of its own, loaded when the tab first stands: here it is at hand before a row asks.
+  await import('../packs/InstallDialog')
+})
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())

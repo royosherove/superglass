@@ -1523,7 +1523,9 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   changed, so that a dialog can say it beforehand), then its carrying-out in place (`applyWrap`,
   `applyUnwrap`): one implementation for the store and for an operation. A wrap keeps where every connector
   led: one that crossed ends at the new shape and says, in its end's `inside`, the shape it had, so a run goes
-  through the new shape as it went through the shapes. `unwrapRefusal` says in one sentence why a shape cannot
+  through the new shape as it went through the shapes. A loop goes with its two shapes, inside at a wrap and
+  back out at an unwrap, and one whose two shapes part is let go and counted in the toast and in the
+  operation's answer (`src/model/homeLoopTravel.ts`). `unwrapRefusal` says in one sentence why a shape cannot
   be unwrapped as things are; the head of `unwrap.ts` lists what an Unwrap does not give back. Tests:
   `src/model/wrap.test.ts` and `unwrap.test.ts` hold the plan and the edit, and that an Unwrap gives the
   document back; `src/store/docStore.wrap.test.ts` and `docStore.unwrap.test.ts` the one undo step; in

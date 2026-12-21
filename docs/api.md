@@ -1631,7 +1631,9 @@ stand on; default: the one that holds most of them). The shapes and the connecto
 diagram inside it under the ids they have, each shape on a copy of its own layer; the connectors to other shapes
 end at the new shape, each saying the shape it led to (`toInside` on one that arrives, `fromInside` on one that
 leaves: see [`connect`](#connect)), so that a run goes on as it went; and what the scenarios say of the shapes
-follows them inside. The result has `id` (the new
+follows them inside. A loop whose home and end are both wrapped goes into the new diagram with them (a shape
+that it passed and that stays outside leaves it); a loop of which only one of the two is wrapped is let go, and
+`say` ends with the count (`1 loop was let go: its two shapes are no longer in one diagram.`). The result has `id` (the new
 shape), `ids` (the shapes inside it) and `say`. Refused, saying what is there, with fewer than two different
 shapes of the diagram, a `layer` none of them stands on, or a concept the catalogue does not have.
 
@@ -1647,8 +1649,10 @@ shape stands on, under the ids they have (one that is taken there gets a new one
 layer's name (a layer the diagram does not have is added above the shape's); every connector that ended at the
 shape ends at the shape inside it said (`toInside`, `fromInside`), and one that said none ends at the shape the
 app let work in at, or starts at the last shape inside (a hand-off that waits for an outcome starts at the shape
-inside where work ends that way, so a run goes on as it went); the scenarios follow; the shape and its diagram
-go. The result has `ids` (the shapes that came out) and `say`:
+inside where work ends that way, so a run goes on as it went); the scenarios follow; the loops of the diagram
+inside come out with their shapes, each under its id or a new one where the diagram has that id (a loop at the
+unwrapped shape goes with it, a loop past the 2,000 that a diagram keeps is let go, and `say` counts both); the
+shape and its diagram go. The result has `ids` (the shapes that came out) and `say`:
 `Unwrapped “Step” (n1): 3 shapes are back on “Agent platform 2027”.`, with one sentence more where connectors
 said no shape inside (`3 connectors that said no shape inside now end at "PR event" and start at "Ready for review" and "Failed build".`, the example below)
 and "…are on “…”, beside where it stood." where the shapes had to be put beside the place they had; then
@@ -4168,7 +4172,7 @@ that has the diagram open:
 | `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
 | `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down", "orbit": "left" \| "right" \| "up" \| "down", "projection": "perspective" \| "orthographic" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key. `orbit`: one step round the diagram in the 3D view, as the person's own key: `left` and `right` go round it, `up` looks more from above, `down` more from the side; one request holds four such steps at the most: for a far turn send `preset` or `saved`. `projection`: the 3D view with perspective, or `orthographic` without it (parallel lines stay parallel). Both are of the 3D view: with `"mode": "2d"` they are refused, and where the person is in the flat view the tab refuses them: nothing changes, and the answer says to send `"mode": "3d"` with them. A step `up` at the top, or `down` at the bottom, turns nothing, and the answer says so |
-| `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press |
+| `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press. With `"tab": true` one page alone goes inside and also gives that diagram a tab of its own on its strip of open diagrams, right of the tab of its drawing, as the command "Open the diagram inside in a new tab" does. Its word says what became of it: `done; the diagram inside has a tab of its own now.`, `done; the tab of the diagram inside is there already.`, or `refused: …` with the reason (four such tabs stand, or a practice drawing has no tabs): the page then stays where it is. A page that an older version of the app loaded does not know the word: it goes inside, gives no tab and says `done`; reload that page. `tab` has no other value, and it does not go with `evenPresenting` |
 | `{ "type": "closeDiagram" }` | goes back one level |
 | `{ "type": "openDrawing", "drawing": "…" }` | brings another diagram of the workspace to the stage, by its id (`GET /api/diagrams` lists them): the tab it has comes to the front, or it opens in a new tab beside the one in front. Nothing the person has open is closed. With every tab taken, or in a practice drawing, nothing opens and the tab's word says why. It is the last action of its list |
 | `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
@@ -4262,7 +4266,9 @@ last." A list that holds a `breakpoint` action goes to that one tab alone, becau
 breakpoints: `sees` then ends "2 pages have it open; a breakpoint is kept by each page, so this list went to
 this one alone.", and where no tab has said its view, or that tab has closed, the request is refused with 409
 and says to read the view first. A list that ends with `openDrawing` goes to that one tab alone as well, and is
-refused in the same way: a diagram opens among the tabs of one page. Where the tab went to the diagram,
+refused in the same way: a diagram opens among the tabs of one page. So does a list that holds an
+`openDiagram` with `"tab": true`: `sees` then ends "2 pages have it open; a tab is given on one page, so this
+list went to this one alone.", and while a person presents it is held back whatever else it says. Where the tab went to the diagram,
 `view`, `text` and `sees` are of that diagram, `sees` begins "The page now shows the diagram checkout." and
 `shows` is its id; the view of the diagram it left is kept only while another tab still shows that diagram. A
 diagram whose file cannot be read is refused with 422 and the sentence of `GET /api/diagrams/<id>`, after

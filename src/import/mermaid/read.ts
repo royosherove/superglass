@@ -1,12 +1,16 @@
 import { walkClasses } from './classes'
 import { walkEntities } from './entities'
 import { headerOf } from './header'
+import type { BodiedKind } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 import { walkSequence } from './sequence'
 import { walkServices } from './services'
 import { walkStates } from './states'
 import { walk } from './walk'
 import type { Walked } from './walk'
+
+/** The walk of each kind that has one of its own. */
+const WALKS: Record<BodiedKind, (text: string, body: number) => Walked | ReturnType<typeof walkSequence>> = { state: walkStates, entity: walkEntities, class: walkClasses, architecture: walkServices, sequence: walkSequence }
 
 /**
  * What the bytes of a Mermaid file draw, each kind by its own walk, or the whole text of one that is a Sankey by its header. A file over the
@@ -22,10 +26,6 @@ export function drawnOf(bytes: Uint8Array): Walked | ReturnType<typeof walkSeque
   }
   const header = headerOf(text, true)
   if (header?.kind === 'sankey') return { sankey: text }
-  if (header?.kind === 'state') return walkStates(text, header.body)
-  if (header?.kind === 'entity') return walkEntities(text, header.body)
-  if (header?.kind === 'class') return walkClasses(text, header.body)
-  if (header?.kind === 'architecture') return walkServices(text, header.body)
-  if (header?.kind === 'sequence') return walkSequence(text, header.body)
-  return walk(text, header)
+  if (header === null || header.kind === 'flowchart' || header.kind === 'other') return walk(text, header)
+  return WALKS[header.kind](text, header.body)
 }

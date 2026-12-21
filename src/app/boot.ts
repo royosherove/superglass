@@ -11,7 +11,7 @@ import { nameNow } from '../factory/words'
 import { initPersistence, inPractice, useKeeping } from '../persistence'
 import { startsEmpty } from '../persistence/startsEmpty'
 import { startRemoteSync } from '../remote'
-import { nameAddedViewsBy, openDrawingsBy, readTheShelfBy } from '../remote/uiActions'
+import { innerTabsBy, nameAddedViewsBy, openDrawingsBy, readTheShelfBy } from '../remote/uiActions'
 import { showOpeningView } from '../samples/browser/open'
 import { bridge } from '../scene/bridge'
 import { startLiveChanges } from '../scene/liveChanges'
@@ -28,6 +28,7 @@ import { fetchLeanInUse } from './leanFolder'
 import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
+import { tabForAgent } from '../ui/docTabs/agentTab'
 import { showInTab } from '../ui/docTabs/linked'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
 import { chooseLayerNames } from '../ui/settings/layerNameChoices'
@@ -134,6 +135,7 @@ export function boot(): void {
   nameAddedViewsBy(viewName)
   readTheShelfBy(readTheWorkspace)
   openDrawingsBy(showInTab)
+  innerTabsBy(tabForAgent)
   layCopiedPacksAtStart()
   startExtensions()
   startStoreSync()

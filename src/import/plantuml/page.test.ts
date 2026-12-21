@@ -3,6 +3,7 @@ import { FACTORY_LIMITS } from '../../model/validate'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { plantuml } from './format'
+import { PARTICIPANT_WORDS, SEQUENCE_WORDS } from './kinds'
 import { PLANTUML_LIMITS } from './limits'
 import { REFUSALS } from './words'
 
@@ -25,10 +26,11 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     expect(most).toBe(`${MEGABYTES} MB, with ${OF_EACH} shapes and ${OF_EACH} connectors`)
   })
 
-  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, how many messages of a sequence diagram its story tells, and that nothing of the file is run, included or asked', () => {
+  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, what bounds a sequence diagram and how many of its messages its story tells, and that nothing of the file is run, included or asked', () => {
     const [said] = rowOf('SECURITY.md', 'What Superglass reads from a file of another diagram tool')
     expect(said).toContain(`A file of up to ${MEGABYTES} MB and ${counted(PLANTUML_LIMITS.lines)} lines is read as text`)
     expect(said).toContain(`Up to ${OF_EACH} shapes and zones together and ${OF_EACH} connectors open`)
+    expect(said).toContain('A sequence diagram draws one connector for each pair of a sender and a receiver, so these bounds hold its participants and those pairs, and the lines of the file alone bound its messages.')
     const steps = counted(FACTORY_LIMITS.steps)
     expect(said).toContain(`The first ${steps} messages of a sequence diagram become the steps of its story; the messages after them are counted and left out of it.`)
     expect(figuresIn(said).sort()).toEqual([MEGABYTES, counted(PLANTUML_LIMITS.lines), OF_EACH, OF_EACH, steps].sort())
@@ -41,7 +43,12 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     expect(section).toContain('Activity diagrams are not opened yet.')
     expect(REFUSALS.activity.why.endsWith('does not open yet')).toBe(true)
     expect(section).toContain('A sequence diagram opens as a drawing of who talks to whom, and its messages in their order are a story that Play walks.')
-    expect(section).toContain('A diagram that is only plain arrows between bare names opens as a sequence diagram: declare one shape (`component Shop`) and it opens as a plain drawing.')
+    expect(section).toContain('A file is a sequence diagram when it has messages and declares only participants: with ')
+    for (const word of PARTICIPANT_WORDS.keys()) expect(section).toContain(`\`${word}\``)
+    expect(section).toContain('A file that declares any other shape (`component Shop`) opens as a plain drawing.')
+    for (const word of SEQUENCE_WORDS) if (word !== 'deactivate') expect(section).toContain(`\`${word}\``)
+    expect(section).toContain('A class, component or state diagram that holds such a line is not opened.')
+    expect(REFUSALS.mixed.why).toContain('among those of another kind of diagram')
     expect(REFUSALS.sequence.why.endsWith('that holds no message')).toBe(true)
     expect(section).toContain('A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
     expect(REFUSALS.macros.why).toContain('included files or macros')

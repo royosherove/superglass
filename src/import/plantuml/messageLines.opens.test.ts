@@ -54,8 +54,8 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
     expect(plain.counts).toEqual({ parts: 1, shapes: 3, connectors: 1 })
   })
 
-  it('opens a file of an actor and arrows as the reader of blocks alone draws it: no line of it is walked a second time', async () => {
-    const lines = ['actor Guest', 'database Ledger', 'Guest -> Ledger: Sign in', 'Ledger --> Guest: Signed']
+  it('opens a file of an actor, a component and arrows as the reader of blocks alone draws it: no line of it is walked a second time', async () => {
+    const lines = ['actor Guest', 'database Ledger', 'Guest -> Ledger: Sign in', 'Ledger --> Guest: Signed', 'component Shed']
     const tally: Tally = new Map()
     const reader = blockReader(tally)
     for (const line of lines) expect(reader.take(line)).toBeUndefined()
@@ -67,7 +67,7 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
     const made = await opened(diagramOf(...lines))
     expect(withoutId(made.doc)).toEqual(withoutId(laid.doc))
     expect(made.storySteps).toBeUndefined()
-    expect(Object.values(made.doc.nodes).map((node) => node.kind)).toEqual(['person', 'cylinder'])
+    expect(Object.values(made.doc.nodes).map((node) => node.kind)).toEqual(['person', 'cylinder', 'box'])
   })
 
   it('refuses a sequence block that holds no message in its own words, and one that draws with an included file as that', async () => {
@@ -143,7 +143,7 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
     expect(read.json).toMatchObject({ format: plantuml.word, parts: [{ number: 1, shapes: 3, connectors: 3 }], partsNotRead: 0, story: { steps: 3 }, leftOut: [] })
   })
 
-  it('tells the listener how far the second pass is, never further than the file is long', async () => {
+  it('tells the listener how far the reading of a sequence is, never further than the file is long, and the counts of the sequence at its end', async () => {
     const bytes = diagramOf('participant Clerk', ...Array.from({ length: 1_200 }, (_, at) => (at % 2 === 0 ? 'Clerk -> Desk' : 'Desk --> Clerk')))
     const told: Array<{ read: number; of: number; shapes: number; connectors: number }> = []
     await importer.read(bytes, 'rounds.puml', { progress: (at) => void told.push({ ...at }) })
@@ -151,13 +151,12 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
     expect(told.map((at) => at.read)).toEqual([...told.map((at) => at.read)].sort((a, b) => a - b))
     expect(told.length).toBeGreaterThan(2)
     expect(told.at(-1)).toEqual({ read: bytes.length, of: bytes.length, shapes: 2, connectors: 2 })
-    expect(told.at(-2)).toMatchObject({ shapes: 2, connectors: 2 })
   })
 
-  it('walks a block that a line of the six words tells as a sequence from its first line, whatever stands before that line', () => {
-    const { sequence, leftOut } = sequenceOf(diagramOf('component Shed', '[*] --> Idle', 'Clerk -> Desk: Sign', 'participant Desk'))
+  it('walks a block that a line of the six words tells as a sequence from its first line, whatever arrow stands before that line', () => {
+    const { sequence, leftOut } = sequenceOf(diagramOf('Clerk <-> Desk: Talk', 'Clerk -> Desk: Sign', 'participant Desk'))
     expect(sequence.participants).toEqual([{ label: 'Clerk' }, { label: 'Desk' }])
-    expect(leftOut).toEqual({ notRead: 2 })
+    expect(leftOut).toEqual({ arrowKinds: 1 })
     expect(walked(diagramOf('component Shed', 'Clerk -> Desk: Sign'))).toHaveProperty('drawn')
   })
 })

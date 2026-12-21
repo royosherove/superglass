@@ -4,15 +4,23 @@
  * cards, with the bytes only where they are inside), and where it lands a file is found by its hash.
  */
 
+import { shapePictureFill } from '../model/pictureFill'
+import type { NodeItem } from '../model/types'
 import { addEntry, entryOf, idOfHash, pastInside } from './table'
 import type { DocFile, FileTable } from './table'
 
-/** The entries these shapes name, by the ids they have in the document the shapes are copied from. */
-export function carriedFiles(doc: { files?: FileTable }, shapes: Iterable<{ file?: string }>): FileTable | undefined {
+/**
+ * The entries these shapes name, by the ids they have in the document the shapes are copied from: the file that
+ * a shape shows, and the picture that it wears (src/model/pictureFill.ts). A word that names no entry carries
+ * nothing, and neither does the word of a picture that names a file of another kind.
+ */
+export function carriedFiles(doc: { files?: FileTable }, shapes: Iterable<Pick<NodeItem, 'file'> & Partial<Pick<NodeItem, 'style'>>>): FileTable | undefined {
   const carried: FileTable = {}
   for (const shape of shapes) {
     const named = entryOf(doc, shape.file)
     if (named && shape.file !== undefined) carried[shape.file] = named
+    const worn = shape.style && shapePictureFill(doc, { style: shape.style })
+    if (worn) carried[worn.id] = worn.entry
   }
   return Object.keys(carried).length > 0 ? carried : undefined
 }

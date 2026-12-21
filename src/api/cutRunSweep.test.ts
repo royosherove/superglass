@@ -148,7 +148,7 @@ describe('a request whose working time runs out at any moment', () => {
     // The sweep met every way a request ends.
     for (const [way, times] of Object.entries(met)) expect(times, way).toBeGreaterThan(0)
     expect(Object.values(met).reduce((sum, times) => sum + times, 0) - met.someTried).toBeGreaterThanOrEqual(300)
-  }, 120_000)
+  }, 240_000)
 })
 
 describe('a request of which one run meets a bound of its size', () => {

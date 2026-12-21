@@ -257,6 +257,40 @@ describe('shape themes for a model', () => {
   })
 })
 
+describe('open_inner_diagram with "tab": the diagram inside a shape in a tab of its own', () => {
+  const IN_TAB = [{ type: 'openDiagram', shape: 'n1', tab: true }]
+
+  it('sends the one action with the word, and answers with what was asked and what the page said became of it', async () => {
+    const page = await answeringPage(base, 'factory', { client: 'browser-tabtool01' })
+    const asking = call('open_inner_diagram', { id: 'factory', shape: 'Planner', tab: true })
+    const taken = await page.takes(() => ['done; the tab of the diagram inside is there already.'])
+    const answer = await asking
+    expect(taken.actions).toEqual(IN_TAB)
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n').slice(0, 3)).toEqual([
+      'Asked for the diagram inside Planner in a tab of its own.',
+      'Done in the tab that has the diagram open.',
+      'What became of it: done; the tab of the diagram inside is there already.',
+    ])
+    page.close()
+  })
+
+  it('says why the page gave no tab: the sentence of the page is the error', async () => {
+    const page = await answeringPage(base, 'factory', { client: 'browser-tabtool02' })
+    const asking = call('open_inner_diagram', { id: 'factory', shape: 'Planner', tab: true })
+    await page.takes(() => ['refused: A practice drawing has no tabs.'])
+    const answer = await asking
+    expect([answer.isError, answer.text.includes('A practice drawing has no tabs.'), answer.text.includes('Asked for')]).toEqual([true, true, false])
+    page.close()
+  })
+
+  it.each([false, 'true', 1, null])('leaves a value that is not true (%j) to the server, which refuses it by its one sentence', async (tab) => {
+    const answer = await call('open_inner_diagram', { id: 'factory', shape: 'Planner', tab })
+    expect(answer.isError).toBe(true)
+    expect(answer.text).toContain('"tab" must be true (the diagram inside also gets a tab of its own on the strip of open diagrams, on one page) or left out, not ')
+  })
+})
+
 describe('set_view with "drawing": another diagram of the workspace', () => {
   const ALONE = '"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.'
 

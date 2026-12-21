@@ -1968,6 +1968,7 @@ describe('activity lines', () => {
     expect(describeToolCall('mcp__superglass__focus_layers', { id: 'flow', layers: ['Data'], hide: ['Tools'], show: ['People', 'Agents'] }).line).toBe('Focused 1 layer, hid 1 layer from view and brought 2 layers back into view')
     expect(describeToolCall('mcp__superglass__focus_layers', { id: 'flow' }).line).toBe('Brought every layer back into focus')
     expect(describeToolCall('mcp__superglass__open_inner_diagram', { id: 'flow', shape: 'Orders' }).line).toBe('Opened the diagram inside Orders')
+    expect(describeToolCall('mcp__superglass__open_inner_diagram', { id: 'flow', shape: 'Orders', tab: true }).line).toBe('Asked for a tab of the diagram inside Orders')
     expect(describeToolCall('Task', { description: 'Draw the\ninner diagram' })).toEqual({ line: 'Started a sub-agent: Draw the inner diagram', kind: 'agent' })
     expect(describeToolCall('Agent', { description: 'Draw inside Orders', run_in_background: true })).toEqual({ line: 'Started a sub-agent in the background: Draw inside Orders', kind: 'agent' })
   })

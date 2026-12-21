@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileTable } from '../files/table'
 import { DEFAULT_NODE_STYLE, DEFAULT_SETTINGS } from './defaults'
-import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, shapePictureFill, shapePictureId, wearsPicture } from './pictureFill'
+import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture } from './pictureFill'
 import type { DocSettings, NodeStyle, ShapeKind } from './types'
 
 const HASH = 'ab'.repeat(32)
@@ -89,5 +89,70 @@ describe('wearsPicture: which kinds of shape draw a picture', () => {
 
   it.each(Object.entries(ALL) as [ShapeKind, boolean][])('%s: %s', (kind, wears) => {
     expect(wearsPicture(kind)).toBe(wears)
+  })
+})
+
+describe('readShapePictureWords: the two words of a style that came from outside', () => {
+  const marks = (...points: number[]) => String.fromCodePoint(...points)
+
+  it('reads an id and a width within the bounds as they stand', () => {
+    expect(readShapePictureWords({ picture: 'f6', pictureTile: 75.5 })).toEqual({ picture: 'f6', pictureTile: 75.5 })
+    expect(readShapePictureWords({ picture: 'f6', pictureTile: PICTURE_TILE.least })).toEqual({ picture: 'f6', pictureTile: PICTURE_TILE.least })
+    expect(readShapePictureWords({ picture: 'f6', pictureTile: PICTURE_TILE.most })).toEqual({ picture: 'f6', pictureTile: PICTURE_TILE.most })
+  })
+
+  it('reads an id of 80 letters and none of 81', () => {
+    expect(readShapePictureWords({ picture: 'k'.repeat(80) })).toEqual({ picture: 'k'.repeat(80) })
+    expect(readShapePictureWords({ picture: 'k'.repeat(81), pictureTile: 75 })).toEqual({})
+  })
+
+  it.each([['a number', 6], ['an object', { id: 'f6' }], ['a list', ['f6']], ['an empty text', ''], ['nothing', undefined], ['null', null]])('reads no picture, and no width beside it, from an id that is %s', (_what, id) => {
+    expect(readShapePictureWords({ picture: id, pictureTile: 75 })).toEqual({})
+  })
+
+  it.each([['4', 4], ['100,001', 100_001], ['a text', '40'], ['not a number', Number.NaN], ['1e308', 1e308], ['minus nought', -0], ['null', null]])('keeps the picture alone where the width is %s: nothing is clamped and the usual width is not written', (_what, side) => {
+    expect(readShapePictureWords({ picture: 'f6', pictureTile: side })).toEqual({ picture: 'f6' })
+  })
+
+  it('reads an id as it stands, whatever it names: the table of the landing is asked of it', () => {
+    const odd = [`${marks(95, 95)}proto${marks(95, 95)}`, 'constructor', `f6${marks(10)}`]
+    expect(odd.map((id) => readShapePictureWords({ picture: id }).picture)).toEqual(odd)
+  })
+})
+
+describe('shapePictureLanded: the style of a copy in the drawing it lands in', () => {
+  const style = (more: Partial<NodeStyle>): NodeStyle => ({ ...DEFAULT_NODE_STYLE, fill: '#445566', ...more })
+
+  it('wears the id that the picture has there, with the width it said', () => {
+    expect(shapePictureLanded(style({ picture: 'f6', pictureTile: 75 }), () => 'f41')).toEqual(style({ picture: 'f41', pictureTile: 75 }))
+    expect(shapePictureLanded(style({ picture: 'f6' }), () => 'f41')).toEqual(style({ picture: 'f41' }))
+  })
+
+  it('loses both words and keeps its fill where the picture is not there', () => {
+    const landed = shapePictureLanded(style({ picture: 'f6', pictureTile: 75 }), () => undefined)
+    expect(landed).toEqual(style({}))
+    expect(Object.keys(landed)).not.toContain('picture')
+    expect(Object.keys(landed)).not.toContain('pictureTile')
+  })
+
+  it('asks with the id as the style names it, and changes nothing of the style it was given', () => {
+    const asked: string[] = []
+    const given = style({ picture: 'f6', pictureTile: 75 })
+    shapePictureLanded(given, (id) => {
+      asked.push(id)
+      return undefined
+    })
+    expect(asked).toEqual(['f6'])
+    expect(given).toEqual(style({ picture: 'f6', pictureTile: 75 }))
+  })
+
+  it('answers the same style where it says nothing of a picture, and asks nothing', () => {
+    const plain = style({})
+    expect(shapePictureLanded(plain, () => 'f41')).toBe(plain)
+  })
+
+  it('reads a style that stands in memory as the text of a copy is read: no width out of its bounds, none beside no picture', () => {
+    expect(shapePictureLanded(style({ picture: 'f6', pictureTile: 4 }), (id) => id)).toEqual(style({ picture: 'f6' }))
+    expect(shapePictureLanded(style({ pictureTile: 75 }), () => 'f41')).toEqual(style({}))
   })
 })

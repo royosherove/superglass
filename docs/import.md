@@ -102,17 +102,21 @@ file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file op
 A state diagram opens too: each state becomes a rounded box with its description under its name, a state that
 holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.
 A sequence diagram opens as a drawing of who talks to whom, and its messages in their order are a story that
-Play walks.
+Play walks. A file is a sequence diagram when it has messages and declares only participants: with
+`participant`, `actor`, `boundary`, `control`, `entity`, `database`, `collections` or `queue`, or not at all.
+An actor becomes a person; any other participant is a box. One connector runs from each sender to each of its
+receivers however many messages they exchange, so a long file of messages opens too.
 Activity diagrams are not opened yet.
 A C4 file that draws with the C4 macros, such as `Person`, `Container` and
 `Rel`, opens with the C4 shapes of Superglass: the included library is not read, and a file that draws only
 with other macros is not opened. A C4 sequence file opens too, as a drawing of its shapes and relations: what
 stands between a boundary and `Boundary_End()` is inside that boundary. The rows of `AddProperty` become lines
 under the next shape. Tags, styles, the legend and layout hints are left out.
-A diagram that is only plain arrows between bare names opens as a sequence diagram: declare one shape
-(`component Shop`) and it opens as a plain drawing. A very long file of plain arrows alone is refused as
-holding too many connectors. A file that declares its shapes with `actor` or `database` and has no line of
-`participant` still opens as a plain drawing, with no story.
+A file that declares any other shape (`component Shop`) opens as a plain drawing. So does one whose arrows
+are not written as plain messages (`<->`, `--|>`, `..>`, an arrow with a colour or with a circle at its end)
+or whose messages name a participant in quotes that no line declares, unless a line of it is one that only
+a sequence diagram has: `participant`, `activate`, `autonumber`, `alt`, `loop` or a divider between `==`
+signs. A class, component or state diagram that holds such a line is not opened.
 
 ### D2
 

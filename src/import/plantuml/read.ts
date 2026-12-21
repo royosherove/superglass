@@ -6,7 +6,7 @@ import type { Drawn, End } from '../laid'
 import { c4Macro, c4Said, c4Words, type C4Drawing, type C4Macro, type C4Place, type C4Said } from './c4Macros'
 import { LETTERS_ACROSS } from '../laid/sizes'
 import { looks, passOver, preprocessor, styleBlock, toClosingBrace, toLine, wordFrom, type Passed, type Run } from './everyBlock'
-import { GROUP_WORDS, KIND_WITH_BODY, KIND_WORDS, own, SHAPE_WORDS } from './kinds'
+import { GROUP_WORDS, KIND_WITH_BODY, MESSAGE_MARKS, own, PARTICIPANT_WORDS, SEQUENCE_WORDS, SHAPE_WORDS } from './kinds'
 import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
@@ -188,8 +188,14 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
   let labelCharacters = 0
   /** A line that reads another file, or a macro: what a block that draws nothing may have drawn with. */
   let drawsElsewhere = false
-  /** Whether anything but a plain arrow between two bare names drew: a block of those alone is a sequence diagram. A line of a state diagram draws. */
-  let onlyMessages = !states
+  /** Whether a line told a sequence diagram on sight: a word that only one writes, or a divider. */
+  let sight = false
+  /** Whether a line drew what a sequence diagram has no word for: a shape by another word, braces, a short form, a macro of the C4 table. A line of a state diagram does. */
+  let foreign = states
+  /** Whether every arrow so far is written as a message is, between two bare names, and no note has a name. */
+  let onlyMessages = true
+  /** Whether a line is a message with a mark after its receiver. Only a sequence diagram writes one, and nothing is drawn of it here. */
+  let marked = false
   /** The start and the end of the top of a state diagram and of each of its zones, by the zone: -1 for the top. */
   const starts = new Map<number, End>()
   const ends = new Map<number, End>()
@@ -501,7 +507,10 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
   function note(rest: string): void {
     leaveOut(tally, 'notes')
     const alias = ` ${rest}`.lastIndexOf(' as ')
-    if (alias >= 0 && !rest.includes(':')) notes.add(rest.slice(alias + 3).trim())
+    if (alias >= 0 && !rest.includes(':')) {
+      notes.add(rest.slice(alias + 3).trim())
+      onlyMessages = false
+    }
     if (!rest.includes(':') && !rest.includes('"')) skipping = toLine('end note', 'endnote')
   }
 
@@ -598,7 +607,10 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       if (!states) return STATE_DIAGRAM
     }
     at = afterBlanks(line, right.next)
-    if (at < line.length && line[at] !== ':') return void notRead()
+    if (at < line.length && line[at] !== ':') {
+      if (Object.values(MESSAGE_MARKS).some((mark) => line.startsWith(mark, at))) marked = true
+      return void notRead()
+    }
     const both = [left, right]
     if (both.some((end) => isName(end) && end.name.length > PLANTUML_LIMITS.name)) return void notRead()
     if (both.some((end) => isName(end) && end.form === 'bare' && notes.has(end.name))) return undefined
@@ -686,7 +698,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       if (shape) shape.concept = macro.concept
     }
     if (lost) leaveOut(tally, lost)
-    onlyMessages = false
+    foreign = true
     return true
   }
 
@@ -728,8 +740,10 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       state(line)
       return true
     }
-    const kind = KIND_WORDS.get(word)
-    if (kind !== undefined) return own(kind)
+    if (SEQUENCE_WORDS.has(word)) {
+      sight = true
+      return true
+    }
     if ((word === 'start' || word === 'stop') && rest === '') return own('activity')
     const turned = word === 'left' || word === 'top' ? DIRECTION_LINES.get(line.split(/\s+/).join(' ')) : undefined
     if (turned !== undefined) direction = turned
@@ -744,7 +758,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       if (first !== null && !('marker' in first)) declared(shape, group, first, line, KIND_WITH_BODY.get(word) ?? shape)
       else if (group && rest === '{') openGroup('', [])
       else return false
-      onlyMessages = false
+      if (!PARTICIPANT_WORDS.has(word) || line.endsWith('{')) foreign = true
     }
     return true
   }
@@ -772,7 +786,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     }
     if (body !== null) return void member(body, line)
     if (line === '}') return void (open.length > 0 ? closeGroup() : notRead())
-    if (line.startsWith('==')) return own('sequence')
+    if (line.startsWith('==')) return void (sight = true)
     if (line.startsWith(':') && line.endsWith(';')) return own('activity')
     if (passed(styleBlock(line))) return undefined
     const called = macroCalled(line)
@@ -790,7 +804,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     }
     const after = afterBlanks(line, left.next)
     const short = left.form !== 'bare' && left.form !== 'quoted'
-    if (short) onlyMessages = false
+    if (short) foreign = true
     if (short && (after === line.length || wordAt(line, after, 'as') || line.startsWith('<<', after) || line[after] === '#')) {
       return void declared(KIND_OF_FORM[left.form], false, left, line)
     }
@@ -801,10 +815,11 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (skipping !== null || body !== null) notRead()
     leaveOut(tally, 'notRead', rows.length)
     if (body !== null) closeBody(body)
+    if (sight && foreign) return own('mixed')
+    if (!foreign && (sight || (onlyMessages && (marked || count.connectors > 0)))) return own('sequence')
     const held = Math.max(peak, made())
     if (held > most || count.connectors > most) return { kind: 'tooMany', shapes: held, connectors: count.connectors, most }
     if (made() === 0) return drawsElsewhere ? own('macros') : { kind: whole ? 'notThis' : 'nothingDrawn' }
-    if (onlyMessages && count.connectors > 0) return own('sequence')
     leaveOut(tally, 'otherShapes', bars.size)
     return { ...settled(), zones, direction }
   }

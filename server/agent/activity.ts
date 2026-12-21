@@ -673,7 +673,8 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
       // The page says what became of it after the call, so the line says what was asked.
       return { line: said(args.drawing) ? `Asked for the diagram ${showWhole(brief(args.drawing, 40))}` : viewLine(args), kind: 'view' }
     case 'open_inner_diagram':
-      return { line: `Opened the diagram inside ${brief(args.shape ?? args.diagram ?? 'a shape', 40)}`, kind: 'view' }
+      // With `tab` the page says what became of it after the call, so the line says what was asked.
+      return { line: `${args.tab === undefined ? 'Opened' : 'Asked for a tab of'} the diagram inside ${brief(args.shape ?? args.diagram ?? 'a shape', 40)}`, kind: 'view' }
     case 'close_inner_diagram':
       return { line: 'Went back out to the main diagram', kind: 'view' }
     case 'say':

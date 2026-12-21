@@ -19,6 +19,8 @@ const file = (...lines: string[]): string => ['@startuml', ...lines, '@enduml'].
 const ORDERS = file('left to right direction', 'actor Buyer', 'package Shop {', '  [Checkout] --> (Pay)', '  database Orders', '}', 'class Receipt {', '  +total', '}', 'Buyer --> Checkout', 'Checkout --> Orders : saves')
 /** A PlantUML sequence diagram: a participant, and a message each way. */
 const SEQUENCE = file('participant Buyer', 'Buyer -> Shop : order', 'Shop --> Buyer : receipt')
+/** A PlantUML sequence diagram as people write one: an actor and a database, no line of a participant, and a message each way. */
+const EVERYDAY = file('actor Buyer', 'database Orders', 'Buyer -> Orders : save', 'Orders --> Buyer : saved')
 /** What the sentence says of the story of the two messages. */
 const STORY_OF_TWO = 'Its 2 steps are a story: press Play to walk them, and open Story to read their words.'
 const MACROS = file('!include /opt/kit/Container.puml', 'Kit_Person(buyer, "Buyer")', 'Kit_Box(shop, "Shop")', 'Kit_Line(buyer, shop, "orders")')
@@ -381,6 +383,30 @@ test('a PlantUML sequence diagram opens as a new diagram, let go on the drawing 
   )
 
   // Story counts the step in hand of the steps of the file.
+  await page.keyboard.press('Shift+Digit2')
+  await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a PlantUML sequence file that declares an actor and a database and no participant opens with its story: a person, a box, the key of Play walks its messages, and Story counts the step in hand', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  await openByKeys(page, 'till.puml', EVERYDAY)
+  await expect(said(page, 'full', 'till.puml')).toContainText(`Opened “till.puml” as a new diagram, laid out by Superglass in its own colours. ${STORY_OF_TWO} Left out: 1 other shape, now a plain box. The PlantUML file stays as it is.`, { timeout: 60_000 })
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'till', labels: ['Buyer', 'Orders'], connectors: 2, unsaved: true })
+  const kinds = await page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { kind: string }>).map((node) => node.kind))
+  expect(kinds).toEqual(['person', 'box'])
+
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.beats === 2 && run.beat === 1
+    },
+    null,
+    { timeout: 30_000 },
+  )
   await page.keyboard.press('Shift+Digit2')
   await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
   expect(errors).toEqual([])

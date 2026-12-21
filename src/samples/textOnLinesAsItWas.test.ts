@@ -1,20 +1,17 @@
 import { createHash } from 'node:crypto'
-import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../api/check'
-import { officialArtReady } from '../art'
-import { buildPptx } from '../export/pptx'
-import { renderSvg } from '../export/svg'
-import { diagramAsDocument, subDiagramsOf } from '../model/diagrams'
+import { subDiagramsOf } from '../model/diagrams'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem } from '../model/types'
 import { EDGE_LABEL, estimateLabel } from '../scene/edges/look'
 import { loadSample, SAMPLES } from './index'
 
 /**
- * Every example as it is drawn, exported and checked while no drawing says a size for the text on its lines:
- * held to the letter against the file beside this one. A change that is meant to move one of these writes the
- * file anew (`vitest run -u` on this file) and shows in its diff which examples it moved.
+ * Every example as it is checked and as the text on its lines is laid out while no drawing says a size for that
+ * text: held to the letter against the file beside this one. A change that is meant to move one of these writes
+ * the file anew (`vitest run -u` on this file) and shows in its diff which examples it moved. The SVG of every
+ * example and the slides of its deck are held by src/export/examplesAsTheyWere.test.ts.
  */
 
 /** The examples that this row walks: those the file was written from. An example that is added later is held by its own rows. */
@@ -36,13 +33,6 @@ function steady(doc: ArchDocument, text: string): string {
   return doc.layers.reduce((all, layer, at) => all.replaceAll(`"${layer.id}"`, `"layer ${at}"`), text)
 }
 
-/** The XML of every slide of the deck, in the order of the slides. */
-async function slidesOf(doc: ArchDocument): Promise<string[]> {
-  const zip = await JSZip.loadAsync(await (await buildPptx(doc)).arrayBuffer())
-  const names = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-  return Promise.all(names.map((_, at) => zip.file(`ppt/slides/slide${at + 1}.xml`)!.async('string')))
-}
-
 /** The block of a connector's text and the plate under it, as the stage reckons them before the text is measured. */
 function textOf(edge: EdgeItem, doc: ArchDocument) {
   const block = estimateLabel(edge.label.trim(), connectorTextSize(edge, doc.settings))
@@ -54,32 +44,24 @@ function textsOf(edges: Readonly<Record<string, EdgeItem>>, doc: ArchDocument) {
   return Object.values(edges).filter((edge) => edge.label.trim() !== '').map((edge) => textOf(edge, doc))
 }
 
-/** The lines of one example: its SVG, the SVG of each diagram inside it, the slides of its deck, what the check finds and the texts on its lines. */
-async function linesOf(id: string): Promise<string[]> {
+/** The lines of one example: what the check finds, and the texts on its lines and on those of each diagram inside it. */
+function linesOf(id: string): string[] {
   const doc = loadSample(id) as ArchDocument
-  const svg = (drawing: ArchDocument) => said(steady(drawing, renderSvg(drawing).svg))
   const inner = Object.keys(subDiagramsOf(doc))
-  // The artwork of a shape is loaded on demand: every drawing is written with its artwork there, whatever ran before.
-  for (const drawn of [doc, ...inner.map((diagram) => diagramAsDocument(doc, diagram) as ArchDocument)]) await officialArtReady(drawn)
-  const inside = inner.map((diagram) => `${id}/inside/${diagram} ${svg(diagramAsDocument(doc, diagram) as ArchDocument)}`)
-  const slides = await slidesOf(doc)
   const findings = checkDocument(doc)
   const texts = [...textsOf(doc.edges, doc), ...inner.flatMap((diagram) => textsOf(subDiagramsOf(doc)[diagram].edges, doc))]
   return [
-    `${id}/drawing ${svg(doc)}`,
-    ...inside,
-    `${id}/slides ${slides.length} ${said(slides.join('\n'))}`,
     `${id}/check ${findings.length} ${said(steady(doc, JSON.stringify(findings)))}`,
     `${id}/texts ${texts.length} ${said(JSON.stringify(texts))}`,
   ]
 }
 
 describe('the examples while no drawing says a size for the text on its lines', () => {
-  it('every drawing and every diagram inside it as an SVG, every slide of its deck, what the check finds and the block and the plate of every text on a line are as the file beside this row says', async () => {
+  it('what the check finds and the block and the plate of every text on a line are as the file beside this row says', async () => {
     const known = new Set(SAMPLES.map(({ id }) => id))
     const lines: string[] = []
-    for (const id of WALKED.filter((walked) => known.has(walked))) lines.push(...(await linesOf(id)))
-    expect(lines.length).toBeGreaterThan(WALKED.length * 4)
+    for (const id of WALKED.filter((walked) => known.has(walked))) lines.push(...linesOf(id))
+    expect(lines.length).toBeGreaterThan(WALKED.length)
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./textOnLinesAsItWas.txt')
-  }, 240_000)
+  })
 })

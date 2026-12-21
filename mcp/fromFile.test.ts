@@ -172,6 +172,15 @@ describe('create_diagram with "fromFile": every format of the list, by its own s
     const kept = (await call('get_diagram', { id: 'calls', format: 'json' })).text
     for (const caption of ['Nurse to Ward: Zinnia', 'Ward to Nurse: Quince', 'Nurse to Store: Yarrow']) expect(kept).toContain(`"say":"${caption}"`)
   })
+
+  it('PlantUML: makes of a file that declares an actor and no participant a diagram with its story, and refuses a class diagram with a line of a sequence in one sentence', async () => {
+    await written('wardround.puml', '@startuml\nactor Nurse\nNurse -> Ward: Zinnia\nWard --> Nurse: Quince\n@enduml\n')
+    const answer = await call('create_diagram', { name: 'Ward round', id: 'wardround', fromFile: { path: 'wardround.puml' } })
+    expect(answer.isError, answer.text).toBeFalsy()
+    expect(answer.text.split('\n')).toContain('Its 2 steps are a story.')
+    await written('wards.puml', '@startuml\nclass Zinnia\nclass Quince\nZinnia --> Quince\n== Later ==\n@enduml\n')
+    expect(await refusal({ name: 'No', fromFile: { path: 'wards.puml' } })).toBe('“wards.puml” holds lines of a sequence diagram among those of another kind of diagram, so nothing was made.')
+  })
 })
 
 describe('create_diagram with "fromFile": a draw.io file goes the road of "fromDrawio"', () => {

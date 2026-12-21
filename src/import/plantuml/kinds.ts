@@ -35,23 +35,39 @@ export const GROUP_WORDS: ReadonlySet<string> = new Set([
 ])
 
 /** The keys of the refusals that are this reader's own. Each has its sentence in the reader's words. */
-export type OwnKey = 'sequence' | 'activity' | 'mindmap' | 'gantt' | 'otherKind' | 'macros' | 'lines'
+export type OwnKey = 'sequence' | 'mixed' | 'activity' | 'mindmap' | 'gantt' | 'otherKind' | 'macros' | 'lines'
 
 /** A refusal of this reader's own, by its key. */
 export const own = (key: OwnKey): Refused => ({ kind: 'own', key })
 
-/** A kind of diagram that is not opened, as the key of its refusal. */
-type OtherKind = Extract<OwnKey, 'sequence'>
+/**
+ * The first word of a line that only a sequence diagram holds: a block with such a line is one, unless it declares
+ * what a sequence diagram has no word for. Which words these are is a guess: no page of the format says how its
+ * own tool tells the kind.
+ */
+export const SEQUENCE_WORDS: ReadonlySet<string> = new Set(['participant', 'activate', 'deactivate', 'autonumber', 'alt', 'loop'])
 
-/** The first word of a line that only a diagram of another kind holds. Which words these are is a guess: no page of the format says how its own tool tells the kind. */
-export const KIND_WORDS: ReadonlyMap<string, OtherKind> = new Map<string, OtherKind>([
-  ['participant', 'sequence'],
-  ['activate', 'sequence'],
-  ['deactivate', 'sequence'],
-  ['autonumber', 'sequence'],
-  ['alt', 'sequence'],
-  ['loop', 'sequence'],
+/**
+ * What a word that declares a participant of a sequence diagram draws: a box, a person, or a plain box that is
+ * counted as another shape. A database is such a box: a store takes no part in a run, so Play could not walk a
+ * message to it.
+ */
+export type Declares = 'box' | 'person' | 'other'
+
+/** The words that declare a participant of a sequence diagram. A block that declares its shapes by these alone, each on one line, may be one. */
+export const PARTICIPANT_WORDS: ReadonlyMap<string, Declares> = new Map<string, Declares>([
+  ['participant', 'box'],
+  ['actor', 'person'],
+  ['boundary', 'other'],
+  ['control', 'other'],
+  ['entity', 'other'],
+  ['database', 'other'],
+  ['collections', 'other'],
+  ['queue', 'other'],
 ])
+
+/** The marks after the receiver of a message, which only a sequence diagram writes. */
+export const MESSAGE_MARKS = { activates: '++', deactivates: '--', creates: '**', destroys: '!!' } as const
 
 /** The key of the refusal of a block that begins with another word than `@startuml`, by that word. */
 export const blockRefusal = (word: string): OwnKey => (word === 'mindmap' || word === 'gantt' ? word : 'otherKind')

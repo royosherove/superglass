@@ -320,14 +320,19 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Open the diagram inside a shape',
       description:
-        'Open, in the user\'s app, the diagram a shape explodes into (its sub-diagram), so they see the inside. The shape must have one: the outline shows "explodes into g1", and the operation createSubDiagram makes one. After this the view tools are about the inner diagram, and operations on it take "diagram": "<its id>". close_inner_diagram goes back.',
+        'Open, in the user\'s app, the diagram a shape explodes into (its sub-diagram), so they see the inside. The shape must have one: the outline shows "explodes into g1", and the operation createSubDiagram makes one. After this the view tools are about the inner diagram, and operations on it take "diagram": "<its id>". close_inner_diagram goes back. With "tab": true the inner diagram also gets a tab of its own on the user\'s strip of open diagrams, and the answer says what became of it.',
       inputSchema: z.strictObject({
         id: diagramId,
         shape: z.string().min(1).describe('The shape to open: its id or label. The id or name of the sub-diagram itself works too.'),
+        tab: z.unknown().optional().describe('true: one page alone obeys (the one whose view get_view reads), goes inside and gives the inner diagram a tab of its own on its strip of open diagrams; the answer says whether the tab opened, was there already, or why there is none. Leave it out and every page that shows the diagram goes inside.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, shape }) => sendView(id, [{ type: 'openDiagram', shape }], undefined, `Opened the diagram inside ${showBare(shape)}.`),
+    // With `tab` the page says what became of it, so the first sentence says what was asked; a value that is not true is the server's to refuse.
+    async ({ id, shape, tab }) =>
+      tab === undefined
+        ? sendView(id, [{ type: 'openDiagram', shape }], undefined, `Opened the diagram inside ${showBare(shape)}.`)
+        : sendView(id, [{ type: 'openDiagram', shape, tab }], undefined, `Asked for the diagram inside ${showBare(shape)} in a tab of its own.`),
   )
 
   server.registerTool(

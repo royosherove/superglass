@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { constants, existsSync } from 'node:fs'
 import { appendFile, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -10,7 +10,7 @@ import { createDocument } from '../src/model/defaults'
 import { FILE_LIMITS } from '../src/files/limits'
 import { LIMITS, serializeDocument } from '../src/model/validate'
 import { CliError, EXIT } from './errors'
-import { bytesOf, cameOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, whatComes, writeDiagramFile } from './files'
+import { awaitedWriter, bytesOf, cameOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, whatComes, writeDiagramFile } from './files'
 import type { PipeBound, Taken } from './files'
 import type { Io } from './io'
 import { textUpTo } from './io'
@@ -321,6 +321,53 @@ describe('a pipe whose reader bounds its silence', () => {
   it('is the time that the page of the command line says for the commands that read a list', async () => {
     const page = await readFile(path.join(import.meta.dirname, '../docs/cli.md'), 'utf8')
     expect(page).toContain(`give up a pipe that nobody wrote to for ${PIPE_WITHIN / 1000} seconds`)
+  })
+})
+
+describe('the wait for a writer of a pipe', () => {
+  const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+  /**
+   * A pipe as the system keeps it, with no file: an opening to read answers while a writer holds the pipe, or
+   * once a writer opens it after the opening has reached the system. Here the opening to read reaches the
+   * system late: a turn after the first writer has opened, when every step that needs no file has been taken.
+   */
+  function pipeReachedLate() {
+    const said: string[] = []
+    const awoken: (() => void)[] = []
+    let writers = 0
+    let writerOpened = (): void => undefined
+    const aWriterOpened = new Promise<void>((resolve) => (writerOpened = resolve))
+    const opening = (who: string, left: () => void) => ({
+      close: async () => {
+        left()
+        said.push(`${who} closes`)
+      },
+    })
+    const toWrite = async () => {
+      writers += 1
+      said.push('the own writer opens')
+      awoken.splice(0).forEach((wake) => wake())
+      writerOpened()
+      return opening('the own writer', () => (writers -= 1))
+    }
+    const toRead = async () => {
+      await aWriterOpened
+      await turn()
+      if (writers === 0) await new Promise<void>((resolve) => awoken.push(resolve))
+      said.push('the awaited opening answers')
+      return opening('the awaited opening', () => undefined)
+    }
+    return { said, opens: (_file: string, flags: number) => (flags & constants.O_WRONLY ? toWrite() : toRead()) }
+  }
+
+  it('ends where the awaited opening reaches the system after the own writer has opened: the own writer is held until it has answered, and closes last', async () => {
+    const pipe = pipeReachedLate()
+    void awaitedWriter('/srv/lists/late', pipe.opens)
+      .ended()
+      .then(() => pipe.said.push('the wait has ended'))
+    for (let turns = 0; turns < 4; turns++) await turn()
+    expect(pipe.said).toEqual(['the own writer opens', 'the awaited opening answers', 'the awaited opening closes', 'the own writer closes', 'the wait has ended'])
   })
 })
 

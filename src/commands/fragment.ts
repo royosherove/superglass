@@ -1,6 +1,6 @@
 import { CLASSIC_THEME, isShapeTheme, packArtwork, parseArtwork, serializeArtwork } from '../art'
 import { arrivingFile, carriedFiles, withCarried } from '../files/carry'
-import { readShapeFile, withRoom } from '../files/refs'
+import { readFileRef, readShapeFile, withRoom } from '../files/refs'
 import { readFiles } from '../files/table'
 import type { FileTable } from '../files/table'
 import { GLOW_BOUNDS } from '../look/glow'
@@ -48,6 +48,7 @@ import type {
   Vec2,
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
+import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
@@ -299,6 +300,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     opacityDrawn: finite(raw.opacityDrawn, 0, 1),
     strokeDrawn: autoColor(raw.strokeDrawn),
     textColorDrawn: autoColor(raw.textColorDrawn),
+    // The picture that the shape wears: which picture that is where the copy lands is settled when the fragment is placed (`retargetFragment`).
+    ...readShapePictureWords(raw),
   })
 }
 
@@ -773,6 +776,15 @@ export function withArrivingExplanations(fragment: ClipboardFragment, doc: ArchD
 }
 
 /**
+ * A shape of a diagram that a paste lays anew, in its colour. The picture that it wore does not come along: the id
+ * is of the table of the drawing that it was copied in, and names nothing in this one, or another file.
+ */
+function withoutPicture(shape: NodeItem): NodeItem {
+  const style = shapePictureLanded(shape.style, () => undefined)
+  return style === shape.style ? shape : { ...shape, style }
+}
+
+/**
  * What pasting the fragment with its anchor layer on `activeLayerId` needs from the document: layers above and
  * below when it has too few to keep the fragment's storeys apart, and the diagrams inside the shapes when it
  * does not have them. Pure: the caller makes the changes, then places the fragment with `retargetFragment`.
@@ -822,7 +834,7 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
     // A document is drawn in one shape theme, the diagrams inside its shapes included.
     const nodes: Record<ID, NodeItem> = {}
     for (const node of Object.values(diagram.nodes)) {
-      const copy = restyleNode(node, from, to)
+      const copy = withoutPicture(restyleNode(node, from, to))
       // A diagram further in that did not come along cannot be opened here.
       if (copy.explodesTo && !diagramIn(have, copy.explodesTo) && !diagramIn(fragment.diagrams, copy.explodesTo)) {
         const { explodesTo: _lost, ...plain } = copy
@@ -849,6 +861,15 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
  */
 function landedFile(shape: Pick<NodeItem, 'kind' | 'file'>, carried: FileTable | undefined, landing: FileTable | undefined): string | undefined {
   return readShapeFile(arrivingFile(shape.file, carried, landing), landing, shape.kind, () => undefined)
+}
+
+/**
+ * The id that the picture of a copied shape has in the table of the document the copy lands in: the entry that
+ * the copy carries under the id that the style names, found there by its bytes, and a picture in that table.
+ * Undefined where the picture did not come along, found no room there, or is a file of another kind there.
+ */
+function landedPicture(id: ID, carried: FileTable | undefined, landing: FileTable | undefined): ID | undefined {
+  return readFileRef(arrivingFile(id, carried, landing), landing, 'picture', () => undefined)
 }
 
 /**
@@ -886,6 +907,12 @@ export function retargetFragment(fragment: ClipboardFragment, doc: ArchDocument,
     const { explainedBy: _lost, ...plain } = item
     return plain as T
   }
+  // Many shapes may wear one picture: the table of the document is asked once for each picture, not once a shape.
+  const pictures = new Map<ID, ID | undefined>()
+  const pictureHere = (id: ID): ID | undefined => {
+    if (!pictures.has(id)) pictures.set(id, landedPicture(id, fragment.files, doc.files))
+    return pictures.get(id)
+  }
   const nodes = fragment.nodes.map((node) => {
     const offset = layersAway(fragment, node)
     const wanted = doc.layers[Math.max(0, Math.min(top, active + offset))]
@@ -897,6 +924,8 @@ export function retargetFragment(fragment: ClipboardFragment, doc: ArchDocument,
     const file = landedFile(copy, fragment.files, doc.files)
     if (file === undefined) delete copy.file
     else copy.file = file
+    // So is the picture that it wears: the id it has here, or the copy stands in its colour. The text of the clipboard and the copy held in the page are read alike.
+    copy.style = shapePictureLanded(copy.style, pictureHere)
     return explained(lostArtwork(copy) ? withoutArtwork(copy, to) : copy)
   })
   const edges = fragment.edges.map(explained)

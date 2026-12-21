@@ -29,12 +29,13 @@ describe('a loop follows its shapes through a batch', () => {
     expect(homeLoopsOf(doc).map((loop) => loop.id)).toEqual(['h_north', 'h_southwest'])
   })
 
-  it('two shapes that are wrapped and unwrapped again do not get their loop back', () => {
-    const wrapped = applyOps(homeLoops(), [{ op: 'wrapShapes', shapes: ['n_home', 'n_east'], label: 'Both', id: 'n_both' }]).doc
+  it('two shapes that are wrapped and unwrapped again get the loop between them back, and no loop that the wrap split', () => {
+    const start = homeLoops()
+    const wrapped = applyOps(start, [{ op: 'wrapShapes', shapes: ['n_home', 'n_east'], label: 'Both', id: 'n_both' }]).doc
     expect('loops' in wrapped).toBe(false)
     const { doc } = applyOps(wrapped, [{ op: 'unwrapShape', shape: 'n_both' }])
     expect(Object.keys(doc.nodes)).toEqual(expect.arrayContaining(['n_home', 'n_east']))
-    expect(homeLoopsOf(doc)).toEqual([])
+    expect(homeLoopsOf(doc)).toEqual(homeLoopsOf(start).filter((loop) => loop.id === 'h_east'))
   })
 })
 
@@ -287,12 +288,12 @@ describe('what the three operations leave in a drawing', () => {
     }
   })
 
-  it('shapes that the same batch unwraps come out without the loop that was laid between them inside, and leave no empty record', () => {
+  it('shapes that the same batch unwraps come out with the loop that was laid between them inside, and leave no empty record', () => {
     const wrapped = applyOps(homeLoops(), [{ op: 'removeShape', shape: 'n_home' }, { op: 'wrapShapes', shapes: ['n_east', 'n_north'], label: 'Both', id: 'n_both' }]).doc
     const within = wrapped.nodes.n_both.explodesTo!
     const { doc } = applyOps(wrapped, [{ op: 'addLoop', home: 'n_east', end: 'n_north', diagram: within }, { op: 'unwrapShape', shape: 'n_both' }])
     expect(Object.keys(doc.nodes)).toEqual(expect.arrayContaining(['n_east', 'n_north']))
-    expect(homeLoopsOf(doc)).toEqual([])
+    expect(homeLoopsOf(doc).map(({ id, home, end }) => ({ id, home, end }))).toEqual([{ id: 'h1', home: 'n_east', end: 'n_north' }])
     sound(doc)
   })
 
@@ -404,8 +405,6 @@ describe('a batch of loops answers as the same loops one batch each', () => {
 })
 
 describe('a batch leaves no more loops than a file keeps', () => {
-  const REFUSED = `ops[0] (batch): ${FULL}`
-
   /** Wraps shapes into one: their loops are out of sight until the shape is unwrapped. */
   const wrap = (shapes: string[]) => ({ op: 'wrapShapes', shapes, label: 'Both', id: 'n_both' })
   const unwrap = { op: 'unwrapShape', shape: 'n_both' }
@@ -419,26 +418,35 @@ describe('a batch leaves no more loops than a file keeps', () => {
     return doc
   }
 
-  it('wrapping shapes, adding loops and unwrapping at a full diagram is refused whole', () => {
+  /** How many loops have one of their two shapes among these: a wrap of these shapes lets go of them. */
+  const split = (doc: ArchDocument, shapes: string[]): number => homeLoopsOf(doc).filter((loop) => shapes.includes(loop.home) !== shapes.includes(loop.end)).length
+
+  it('wrapping shapes, adding loops and unwrapping at a full diagram leaves no more loops than a file keeps', () => {
     const full = shortOfFull(0)
     expect(homeLoopsOf(full)).toHaveLength(LIMITS.loops)
-    expect(refusal(full, [wrap(['s0', 's1']), ...['s2', 's3', 's4', 's5', 's6', 's7'].map(toMany), unwrap])).toBe(REFUSED)
+    const added = ['s2', 's3', 's4', 's5', 's6', 's7'].map(toMany)
+    // The wrap lets go of each loop of which one shape went inside; the loops between the two come back out.
+    expect(homeLoopsOf(applyOps(full, [wrap(['s0', 's1']), ...added, unwrap]).doc)).toHaveLength(LIMITS.loops - split(full, ['s0', 's1']) + added.length)
   })
 
-  it('wrapping shapes, adding loops and unwrapping at a full document is refused whole', () => {
+  it('wrapping shapes, adding loops and unwrapping at a full document leaves no more loops than a document keeps', () => {
     const full = fullDocument()
     expect(loopsInAll(full)).toBe(LIMITS.loopsInAll)
     const two = [{ op: 'addLoop', home: 'n_north', end: 'n_southwest' }, { op: 'addLoop', home: 'n_southwest', end: 'n_north' }]
     expect(refusal(full, two)).toBe(`ops[0] (addLoop): ${FULL}`)
-    expect(refusal(full, [wrap(['n_home', 'n_east']), ...two, unwrap])).toBe(REFUSED)
+    const letGo = split(full, ['n_home', 'n_east'])
+    expect(letGo).toBeGreaterThanOrEqual(two.length)
+    expect(loopsInAll(applyOps(full, [wrap(['n_home', 'n_east']), ...two, unwrap]).doc)).toBe(LIMITS.loopsInAll - letGo + two.length)
   })
 
-  it('what is in order at a full diagram stays in order: a changed loop, one off and one on, a wrap and its unwrap', () => {
+  it('what is in order at a full diagram stays in order: a changed loop, one off and one on; a wrap and its unwrap let go of the loops that the wrap split', () => {
     const full = shortOfFull(0)
     const offAndOn = [{ op: 'removeLoop', loop: 'm100' }, toMany('s2')]
-    for (const ops of [[{ op: 'updateLoop', loop: 'm0', color: 'red' }], offAndOn, [wrap(['s0', 's1']), unwrap], [wrap(['s0', 's1']), ...offAndOn, unwrap]]) {
+    const letGo = split(full, ['s0', 's1'])
+    const batches: Array<[unknown[], number]> = [[[{ op: 'updateLoop', loop: 'm0', color: 'red' }], 0], [offAndOn, 0], [[wrap(['s0', 's1']), unwrap], letGo], [[wrap(['s0', 's1']), ...offAndOn, unwrap], letGo]]
+    for (const [ops, fewer] of batches) {
       const { doc } = applyOps(full, ops)
-      expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
+      expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops - fewer)
       expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
     }
   })
@@ -448,7 +456,7 @@ describe('a batch leaves no more loops than a file keeps', () => {
     const came = homeLoopsOf(over).length
     expect(came).toBeGreaterThan(LIMITS.loops)
     expect(homeLoopsOf(applyOps(over, [{ op: 'updateShape', shape: 'n_home', label: 'Home again' }]).doc)).toHaveLength(came)
-    expect(homeLoopsOf(applyOps(over, [wrap(['s0', 's1']), unwrap]).doc)).toHaveLength(came)
+    expect(homeLoopsOf(applyOps(over, [wrap(['s0', 's1']), unwrap]).doc)).toHaveLength(came - split(over, ['s0', 's1']))
     expect(homeLoopsOf(applyOps(over, [{ op: 'removeLoop', loop: 'm0' }]).doc)).toHaveLength(came - 1)
     expect(refusal(over, [toMany('s0')])).toBe(`ops[0] (addLoop): ${FULL}`)
   })

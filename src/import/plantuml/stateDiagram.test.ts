@@ -187,8 +187,8 @@ describe('a PlantUML state diagram, as a drawing with no places', () => {
 
   it('refuses a state diagram as any other block where it draws nothing, or holds a line of a kind that is not opened', () => {
     expect(refusalOf(diagramOf('state', 'state {'))).toEqual({ kind: 'nothingDrawn' })
-    expect(refusalOf(diagramOf('[*] --> Idle', 'participant Bob'))).toEqual({ kind: 'own', key: 'sequence' })
-    expect(refusalOf(diagramOf('participant Bob', '[*] --> Idle'))).toEqual({ kind: 'own', key: 'sequence' })
+    expect(refusalOf(diagramOf('[*] --> Idle', 'participant Bob'))).toEqual({ kind: 'own', key: 'mixed' })
+    expect(refusalOf(diagramOf('participant Bob', '[*] --> Idle'))).toEqual({ kind: 'own', key: 'mixed' })
     expect(refusalOf(diagramOf('state Idle', '(*) --> Idle'))).toEqual({ kind: 'own', key: 'activity' })
   })
 

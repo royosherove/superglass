@@ -22,19 +22,33 @@ export const OTHER_KINDS: readonly OtherKind[] = [
   { key: 'pie', words: ['pie'], phrase: 'a Mermaid pie chart', yet: false, sure: false },
 ]
 
-/** The header words of a Mermaid state diagram, which opens. No plain text begins with one, so the word alone tells the file. */
+/** The header words of a Mermaid state diagram, which opens. */
 export const STATE_WORDS: readonly string[] = ['stateDiagram', 'stateDiagram-v2']
 
-/** The header word of a Mermaid entity relationship diagram, which opens. No plain text begins with it, so the word alone tells the file. */
+/** The header word of a Mermaid entity relationship diagram, which opens. */
 export const ENTITY_WORDS: readonly string[] = ['erDiagram']
 
-/** The header words of a Mermaid class diagram, which opens. No plain text begins with one, so the word alone tells the file. */
+/** The header words of a Mermaid class diagram, which opens. */
 export const CLASS_WORDS: readonly string[] = ['classDiagram', 'classDiagram-v2']
 
-/** The header words of a Mermaid architecture diagram, which opens. Plain text may begin with one, so the ending of the name tells the file. */
+/** The header words of a Mermaid architecture diagram, which opens. */
 export const ARCHITECTURE_WORDS: readonly string[] = ['architecture', 'architecture-beta']
-/** The header word of a Mermaid sequence diagram, which opens. No plain text begins with it, so the word alone tells the file. */
+
+/** The header word of a Mermaid sequence diagram, which opens. */
 export const SEQUENCE_WORDS: readonly string[] = ['sequenceDiagram']
+
+/**
+ * The kinds of Mermaid diagram that open by a walk of their own over the statements after the header. `sure`: no plain text begins
+ * with a header word of the kind, so the word alone tells the file; where it is false the ending of the name tells it.
+ */
+export const BODIED_KINDS = [
+  { kind: 'state', words: STATE_WORDS, sure: true },
+  { kind: 'entity', words: ENTITY_WORDS, sure: true },
+  { kind: 'class', words: CLASS_WORDS, sure: true },
+  { kind: 'architecture', words: ARCHITECTURE_WORDS, sure: false },
+  { kind: 'sequence', words: SEQUENCE_WORDS, sure: true },
+] as const satisfies ReadonlyArray<{ kind: string; words: readonly string[]; sure: boolean }>
+export type BodiedKind = (typeof BODIED_KINDS)[number]['kind']
 
 /** The header words of a Mermaid Sankey, which opens: the same words that the reader of Sankey tables takes as its heading. */
 export const SANKEY_WORDS: readonly string[] = ['sankey', 'sankey-beta']

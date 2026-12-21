@@ -81,6 +81,7 @@ import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
+import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
@@ -6271,12 +6272,13 @@ const wrapShapes: Handler = (c, f, scope) => {
   sayCameInLook(c, plan.shape, c.doc.settings.palette)
   const inner = c.doc.diagrams?.[made.diagram]
   const ends = plan.crossing.length
+  const loops = homeLoopsLetGoSentence(plan.homeLoops)
   return {
     op: 'wrapShapes',
     id,
     ids: plan.inside,
     say:
-      `Wrapped ${plan.inside.length} shapes in ${nameShape(scope.content.nodes[id])}: they are its diagram inside, ${show(inner?.name ?? '')} (${made.diagram}).${ends === 0 ? '' : ends === 1 ? ' 1 connector now ends at it, and still leads to the shape it led to.' : ` ${ends} connectors now end at it, and each still leads to the shape it led to.`}`,
+      `Wrapped ${plan.inside.length} shapes in ${nameShape(scope.content.nodes[id])}: they are its diagram inside, ${show(inner?.name ?? '')} (${made.diagram}).${ends === 0 ? '' : ends === 1 ? ' 1 connector now ends at it, and still leads to the shape it led to.' : ` ${ends} connectors now end at it, and each still leads to the shape it led to.`}${loops ? ` ${loops}` : ''}`,
   }
 }
 
@@ -6389,6 +6391,8 @@ const unwrapShape: Handler = (c, f, scope) => {
   }
   if (plan.crowded > 0) lines.push(`A diagram holds no more layers, so ${plan.crowded} ${plan.crowded === 1 ? 'shape stands' : 'shapes stand'} on ${layer}.`)
   if (views.length > 0) lines.push(viewsWentWith(views))
+  const loops = homeLoopsUnwrappedSentence(plan)
+  if (loops) lines.push(loops)
   // The stories that have more steps that cannot happen now than they had: a story that went through the shape
   // in one step has none for what came out. Last, as in the toast.
   const stories = cannot ? storiesWorse(cannot, stepsThatCannot(c.doc)) : 0

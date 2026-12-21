@@ -86,7 +86,7 @@ export interface Arrow {
   hidden: boolean
   /** Something of its looks is not carried: a colour, a thickness, an end that became plain. */
   styled: boolean
-  /** One of `->`, `-->`, `<-`, `<--`, as a sequence diagram writes a message. */
+  /** Written as a sequence diagram writes a message: one or two dashes with one head, single or doubled, and a cross where the message is lost. */
   plain: boolean
   next: number
 }
@@ -98,7 +98,7 @@ const END_SIGNS = '<>|*#+^{}'
 const MAYBE_END_SIGNS = 'ox0()'
 const BECOMES_PLAIN = '#+x{}|()'
 const DIRECTIONS: ReadonlySet<string> = new Set(['u', 'up', 'd', 'do', 'down', 'l', 'le', 'left', 'r', 'ri', 'right'])
-const PLAIN: ReadonlySet<string> = new Set(['->', '-->', '<-', '<--'])
+const PLAIN = /^(?:--?>>?x?|x?<<?--?)$/
 const LONGEST_DIRECTION = 5
 
 const holdsAny = (signs: string, any: string): boolean => [...signs].some((sign) => any.includes(sign))
@@ -174,7 +174,7 @@ export function arrowAt(line: string, at: number): Arrow | null {
     dash,
     hidden,
     styled: styled || left.becamePlain || right.becamePlain,
-    plain: PLAIN.has(line.slice(at, next)),
+    plain: PLAIN.test(line.slice(at, next)),
     next,
   }
 }

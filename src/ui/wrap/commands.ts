@@ -4,6 +4,7 @@ import { shortcutLabel } from '../../commands/registry'
 import { readFactory } from '../../factory/engine'
 import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../../factory/storiesCannot'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
+import { homeLoopsLetGoSentence, homeLoopsTravel, homeLoopsUnwrappedSentence } from '../../model/homeLoopTravel'
 import { insideShape, liveDiagrams, lostInsides } from '../../model/insideEnds'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
 import { footprintCorners, nodeBaseY } from '../../model/geometry'
@@ -207,7 +208,9 @@ export function wrapShapes(ids: readonly ID[], as: WrapAs): ID | null {
   keepShown([id])
   useUI.getState().select({ nodeIds: [id], edgeIds: [] })
   revealNodes([id])
-  toast(wrappedToast(inside.length, shape.label.replace(/\s+/g, ' ').trim() || 'the new shape', crossing, shortcutLabel('diagram.open'), shortcutLabel('edit.undo')), 'success')
+  // The loops that the wrap let go, reckoned by the model's one rule on the diagram as it stood.
+  const loops = homeLoopsLetGoSentence(homeLoopsTravel(before, null, new Map(inside.map((one) => [one, one]))))
+  toast(wrappedToast(inside.length, shape.label.replace(/\s+/g, ' ').trim() || 'the new shape', crossing, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), loops), 'success')
   return id
 }
 
@@ -443,6 +446,7 @@ export function unwrapSelected(): ID[] | null {
         stories,
         sides,
         crowded: { shapes: plan.crowded, layer: layerName },
+        homeLoops: homeLoopsUnwrappedSentence(plan),
       },
       shortcutLabel('edit.undo'),
     ),

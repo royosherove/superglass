@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An agent can give a diagram inside a shape a tab of its own, as "Open the diagram inside in a new tab"
+  does for you: `open_inner_diagram` with `tab: true`, or the view action `openDiagram` with
+  `"tab": true`. One page goes inside and shows the tab right of the tab of its drawing, and the agent
+  is told whether the tab opened, was there already, or why there is none.
+- A loop stays with its two shapes: wrap both in a new shape and the loop goes inside with them; unwrap
+  the shape and the loop comes back out. A wrap that takes only one of the two lets the loop go and
+  says so.
 - In the list of kept copies of linked diagrams, the host of a copy that this browser cannot match to
   an address is shown quieter, because only the folder names it.
 - The trace, exported as Markdown, is one fenced block of plain text: a Markdown viewer shows it row
@@ -35,9 +42,12 @@
   receivers, dashed where every message along it is written with a dotted arrow. The messages in the
   order of the file are the steps of a story: press Play to walk them, and open Story to read their
   words. The story tells the first 400 messages, and the message after opening says how many more
-  there were. A file of plain arrows between bare names now opens as a sequence diagram; before, it
-  was kept as a file. A Markdown file whose first block is a PlantUML sequence diagram now opens
-  that block; before, the next block that could open was opened.
+  there were. A file of messages opens as a sequence diagram when it declares only participants,
+  also with `actor` or `database` and no `participant` line, or declares nothing and writes its
+  names without quotes, and a long file of messages opens too; before, a file of plain arrows was
+  kept as a file. A Markdown file whose first
+  block is a PlantUML sequence diagram now opens that block; before, the next block that could open
+  was opened.
 - The grid has a third style, Scanlines: only the lines that run from left to right across the drawing,
   in the flat view and in 3D. Choose it in the Design tab, in the row Grid style, beside Lines and
   Dots. An agent sends `setSettings` with `"gridStyle": "scanlines"`, and the drawing file keeps the

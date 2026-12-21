@@ -9,7 +9,8 @@ import { NOTES } from '../sequence/sequenceWords'
 import type { SequenceKind } from '../sequence/sequenceWords'
 import { looks, passOver, preprocessor, styleBlock, toLine, wordFrom } from './everyBlock'
 import type { Passed, Run } from './everyBlock'
-import { own } from './kinds'
+import { MESSAGE_MARKS, PARTICIPANT_WORDS, own } from './kinds'
+import type { Declares } from './kinds'
 import { firstSigns, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
@@ -25,19 +26,6 @@ export interface MessageReader {
   end(): Sequence | Refused
 }
 
-/** What a word that declares a participant draws: a box, a person, or a plain box that is counted as another shape. */
-type Declares = 'box' | 'person' | 'other'
-
-const DECLARES: ReadonlyMap<string, Declares> = new Map<string, Declares>([
-  ['participant', 'box'],
-  ['actor', 'person'],
-  ['boundary', 'other'],
-  ['control', 'other'],
-  ['entity', 'other'],
-  ['database', 'other'],
-  ['collections', 'other'],
-  ['queue', 'other'],
-])
 const OPENS: ReadonlyMap<string, BlockHead> = new Map(BLOCK_OPENS.map((head) => [head, head]))
 /** The words of a note: its lines run to `end` with the same word where it says no words on its own line. */
 const NOTE_WORDS: ReadonlySet<string> = new Set(['note', 'hnote', 'rnote'])
@@ -45,11 +33,6 @@ const NOTE_WORDS: ReadonlySet<string> = new Set(['note', 'hnote', 'rnote'])
 const LOOKS_OF_ITS_OWN: ReadonlySet<string> = new Set(['mainframe', 'newpage'])
 /** The signs of a half arrowhead, which stand before or after the dashes: two at the most. */
 const HALF_HEADS = '\\/'
-/** The marks after the receiver of a message. */
-const ACTIVATES = '++'
-const DEACTIVATES = '--'
-const CREATES = '**'
-const DESTROYS = '!!'
 /** No participant: the line that declares one was not read. */
 const NONE = -1
 
@@ -211,7 +194,7 @@ export function messageReader(tally: Tally): MessageReader {
   /** `create` with a name, or with a word that declares a participant before it: the participant begins here. */
   function created(rest: string): boolean {
     const word = wordFrom(rest, 0)
-    const as = wordAt(rest, 0, word) ? DECLARES.get(word) : undefined
+    const as = wordAt(rest, 0, word) ? PARTICIPANT_WORDS.get(word) : undefined
     const participant = as === undefined ? declared('box', rest) : declared(as, rest.slice(word.length).trimStart())
     if (participant === NONE) return false
     events.push({ kind: 'created', participant })
@@ -288,7 +271,7 @@ export function messageReader(tally: Tally): MessageReader {
 
   /** A line that begins with a word of the grammar. False where the word begins no such line here: the line may still be a message. */
   function byWord(word: string, rest: string): boolean {
-    const declares = DECLARES.get(word)
+    const declares = PARTICIPANT_WORDS.get(word)
     if (declares !== undefined) return declared(declares, rest) !== NONE
     const opens = OPENS.get(word)
     if (opens !== undefined) {
@@ -346,11 +329,11 @@ export function messageReader(tally: Tally): MessageReader {
     const marks = { activates: false, creates: false, destroys: false, coloured: false }
     let at = afterBlanks(line, right.next)
     for (;;) {
-      if (line.startsWith(ACTIVATES, at)) marks.activates = true
-      else if (line.startsWith(CREATES, at)) marks.creates = true
-      else if (line.startsWith(DESTROYS, at)) marks.destroys = true
+      if (line.startsWith(MESSAGE_MARKS.activates, at)) marks.activates = true
+      else if (line.startsWith(MESSAGE_MARKS.creates, at)) marks.creates = true
+      else if (line.startsWith(MESSAGE_MARKS.destroys, at)) marks.destroys = true
       else if (line[at] === '#') marks.coloured = true
-      else if (!line.startsWith(DEACTIVATES, at)) break
+      else if (!line.startsWith(MESSAGE_MARKS.deactivates, at)) break
       at = afterBlanks(line, line[at] === '#' ? afterSigns(line, at, ':') : at + 2)
     }
     if (at < line.length && line[at] !== ':') return false

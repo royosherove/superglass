@@ -159,11 +159,14 @@ const madeWithItsWriter = (pipe: FileHandle): Promise<boolean> =>
     () => false,
   )
 
+/** An opening of a pipe with a name, as the wait for its writer holds it: it is closed and never read or written. A test hands one that keeps no file. */
+type PipeOpens = (file: string, flags: number) => Promise<Pick<FileHandle, 'close'>>
+
 /** A writer of a pipe with a name, as a second opening of the pipe awaits it. */
 interface AwaitedWriter {
   /** Whether a writer has opened the pipe since the wait began, also one that closed it at once with no byte. */
   came: () => boolean
-  /** Ends the wait, where no writer came by opening the pipe to write and closing it, with no byte, and closes the opening. */
+  /** Ends the wait, where no writer came by opening the pipe to write, with no byte, and closes the opening, then its own writer. */
   ended: () => Promise<void>
 }
 
@@ -172,26 +175,25 @@ interface AwaitedWriter {
  * pipe: it tells a pipe whose writer wrote nothing and has gone from one that no writer has come to, which
  * read alike. The wait is in the system and is never awaited here: `ended` ends it. The opening is held until
  * then and never read: what a writer wrote and left stays in the pipe for the reader that opens it after.
+ * The system answers an opening to read while a writer holds the pipe, whenever the opening reaches it, so
+ * `ended` holds its own writer until the opening has answered.
  */
-function awaitedWriter(file: string): AwaitedWriter {
+export function awaitedWriter(file: string, opens: PipeOpens = open): AwaitedWriter {
   let came = false
-  const waited = open(file, constants.O_RDONLY).then(
+  const waited = opens(file, constants.O_RDONLY).then(
     (opened) => {
       came = true
       return opened
     },
     () => undefined,
   )
-  const ownWriter = (): Promise<void> =>
-    open(file, constants.O_WRONLY | constants.O_NONBLOCK).then(
-      (writer) => writer.close(),
-      () => undefined,
-    )
+  const ownWriter = () => opens(file, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined)
   return {
     came: () => came,
     ended: async () => {
-      if (!came) await ownWriter()
+      const own = came ? undefined : await ownWriter()
       await (await waited)?.close()
+      await own?.close()
     },
   }
 }

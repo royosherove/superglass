@@ -88,13 +88,16 @@ export function noMatch(text: string): string {
   return `No shape is called “${text.trim()}”.`
 }
 
-/** After a wrap. `open` and `undo` are the chords as the registry prints them, when the commands have one. */
-export function wrappedToast(shapes: number, name: string, crossing: number, open: string | undefined, undo: string | undefined): string {
+/**
+ * After a wrap. `open` and `undo` are the chords as the registry prints them, when the commands have one;
+ * `loops` is what the model says of the loops that were let go (`homeLoopsLetGoSentence`), empty when none was.
+ */
+export function wrappedToast(shapes: number, name: string, crossing: number, open: string | undefined, undo: string | undefined, loops = ''): string {
   const ends = crossing === 0 ? '' : crossing === 1 ? ' 1 connector now ends at it.' : ` ${crossing} connectors now end at it.`
   const opens = open ? `${open} opens it, ` : ''
   const back = undo ? `${undo} puts everything back.` : 'Undo puts everything back.'
   const way = opens ? `${opens}${back}` : back
-  return `Wrapped ${count(shapes, 'shape')} in “${name}”.${ends} ${way}`
+  return `Wrapped ${count(shapes, 'shape')} in “${name}”.${ends}${loops ? ` ${loops}` : ''} ${way}`
 }
 
 /**
@@ -171,14 +174,16 @@ export interface Unwrapped {
   sides?: number
   /** How many shapes stand on the shape's own layer because the diagram holds no more layers, and that layer's name. */
   crowded?: { shapes: number; layer: string }
+  /** What the model says of the loops that were let go and of those that went with the shape (`homeLoopsUnwrappedSentence`): empty when there was neither. */
+  homeLoops?: string
 }
 
 /**
  * After an Unwrap: what came out and where it stands; then, only where it is so, the connectors that said no
  * shape inside with the two shapes they end and start at now (so nothing is guessed in silence), the connectors
  * of the diagram above with the shapes they go in at and come out of now, the connectors that say no shape
- * inside a shape that came out, the sides that were not given back, the layers that did not fit, and the
- * stories that cannot tell every step now; last the way back. `undo` is the chord as the registry prints it.
+ * inside a shape that came out, the sides that were not given back, the layers that did not fit, the loops
+ * that were let go or went with the shape, and the stories that cannot tell every step now; last the way back. `undo` is the chord as the registry prints it.
  */
 export function unwrappedToast(name: string, did: Unwrapped, undo: string | undefined): string {
   const where = did.moved ? `${did.shapes === 1 ? 'is' : 'are'} on this diagram, beside where it stood` : `${did.shapes === 1 ? 'is' : 'are'} back on this diagram`
@@ -204,6 +209,7 @@ export function unwrappedToast(name: string, did: Unwrapped, undo: string | unde
   }
   if (did.sides) out.push(`${count(did.sides, 'connector')} did not get ${did.sides === 1 ? 'its' : 'their'} side back.`)
   if (did.crowded && did.crowded.shapes > 0) out.push(`A diagram holds no more layers, so ${count(did.crowded.shapes, 'shape')} ${did.crowded.shapes === 1 ? 'stands' : 'stand'} on ${did.crowded.layer}.`)
+  if (did.homeLoops) out.push(did.homeLoops)
   if (did.stories) out.push(`${count(did.stories, 'story', 'stories')} ${did.stories === 1 ? 'has' : 'have'} steps that cannot happen now.`)
   out.push(undo ? `${undo} wraps ${did.shapes === 1 ? 'it' : 'them'} again.` : `Undo wraps ${did.shapes === 1 ? 'it' : 'them'} again.`)
   return out.join(' ')

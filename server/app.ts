@@ -35,7 +35,7 @@ import { REQUEST_SECONDS } from '../src/api/inTurn'
 import type { Place } from '../src/api/inTurn'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { wellFormed } from '../src/api/fields'
-import { TO_ONE_PAGE, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
+import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
@@ -52,7 +52,7 @@ import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
 import type { UpdateCheck } from './updateCheck'
 import { createVoiceService } from './voice'
-import { NO_PAGE_FOR_BREAKPOINT, NO_PAGE_FOR_DRAWING, NO_PAGE_SAID, OPENS_ON_ONE_PAGE, createViewAnswers, keptOfSaid, keptReportStays, nowShowsSaid, onePageSaid, pagesSaid } from './viewReach'
+import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, nowShowsSaid, onePageSaid, onePageWords, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
 import type { ExtensionShelf } from './extensions'
@@ -924,9 +924,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Another diagram of the workspace, which the last action of a list may name: the workspace is asked for it by its id before any page is told.
       const last = actions.at(-1)
       const coming = last?.type === 'openDrawing' ? await workspace.get(last.drawing).catch(noSuchDrawing(actions)) : undefined
-      // A breakpoint is kept by the page, and a diagram opens among the tabs of one: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
-      const onePage = actions.some((action) => TO_ONE_PAGE.includes(action.type)) ? (views.get(id)?.by ?? null) : undefined
-      if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, coming === undefined ? NO_PAGE_FOR_BREAKPOINT : NO_PAGE_FOR_DRAWING)
+      // A breakpoint is kept by the page, and a diagram or a tab of a diagram inside a shape opens among the tabs of one: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
+      const onePage = actions.some(goesToOnePage) ? (views.get(id)?.by ?? null) : undefined
+      const onePageSays = onePageWords(coming !== undefined, actions)
+      if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, onePageSays.none)
       const following = await followedAfter(stored.document, actions, views.get(id)?.view, () => placeInLine(() => req.socket.destroyed))
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.
@@ -943,7 +944,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         else views.delete(id)
       }
       const shown = (went ?? stored).document
-      const onePageEnds = went !== undefined ? '' : onePageSaid(tabsOn(id), coming === undefined ? undefined : OPENS_ON_ONE_PAGE)
+      const onePageEnds = went !== undefined ? '' : onePageSaid(tabsOn(id), onePageSays.why)
       const toldBack =
         page === undefined || tabs === 0
           ? {}

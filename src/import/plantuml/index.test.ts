@@ -135,6 +135,7 @@ describe('the reader of a PlantUML file', () => {
     expect(await refused(diagramOf(...Array.from({ length: 1_001 }, (_, at) => `component c${at}`)))).toEqual({ kind: 'tooMany', shapes: 1_001, connectors: 0, most: 1_000 })
     const files: Record<string, Uint8Array> = {
       sequence: diagramOf('participant Bob'),
+      mixed: diagramOf('participant Bob', 'component Shop'),
       activity: diagramOf('start'),
       mindmap: fileOf('@startmindmap', '* root'),
       gantt: fileOf('@startgantt'),

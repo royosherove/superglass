@@ -1,6 +1,8 @@
 import { createNode } from './defaults'
 import { subDiagramNameFor } from './diagrams'
 import { resolveEdgeFactory, resolveNodeFactory } from './factory'
+import { carryHomeLoops, homeLoopsTravel } from './homeLoopTravel'
+import type { HomeLoopsTravel } from './homeLoopTravel'
 import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
@@ -59,6 +61,8 @@ export interface WrapPlan {
   between: ID[]
   /** The connectors between one of them and a shape that stays: they stay in C and end at W, each saying its shape. */
   crossing: ID[]
+  /** The loops of C at the shapes that go: those that go inside with their two shapes, and those that are let go. */
+  homeLoops: HomeLoopsTravel
   /**
    * Always empty. Before a connector could say a shape inside, two or more `uses` of one shape that stays were
    * folded into one here (a shape with a diagram inside took a unit for each before work went in, so a run that
@@ -92,7 +96,10 @@ export interface WrapAs {
   layerId?: ID
 }
 
-type Maps = Pick<DiagramContent, 'layers' | 'groundLayerId' | 'nodes' | 'edges'>
+type Maps = Pick<DiagramContent, 'layers' | 'groundLayerId' | 'nodes' | 'edges' | 'loops'>
+
+/** The shapes that go inside go under the ids they have. */
+const underOwnIds = (inside: readonly ID[]): Map<ID, ID> => new Map(inside.map((id) => [id, id]))
 
 const has = <T>(map: Record<ID, T>, id: ID): boolean => Object.hasOwn(map, id)
 
@@ -153,7 +160,8 @@ export function planWrap(content: DiagramContent, ids: readonly ID[], shape: Nod
 
   const placed: NodeItem = { ...shape, layerId, position: at }
   delete placed.explodesTo
-  const plan: WrapPlan = { shape: placed, layerId, at, inside, between, crossing, merged: [], layers, box, roles: { edges: {}, nodes: {} } }
+  const homeLoops = homeLoopsTravel(content, null, underOwnIds(inside))
+  const plan: WrapPlan = { shape: placed, layerId, at, inside, between, crossing, homeLoops, merged: [], layers, box, roles: { edges: {}, nodes: {} } }
   readAsBefore(content, plan)
   return plan
 }
@@ -370,6 +378,7 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
     delete content.nodes[id]
   }
   content.nodes[shape.id] = shape
+  carryHomeLoops(content, inner, underOwnIds(plan.inside), plan.homeLoops)
 
   const stored = (edge: EdgeItem): EdgeItem => (has(plan.roles.edges, edge.id) ? { ...edge, factory: { ...edge.factory, role: plan.roles.edges[edge.id] } } : edge)
   for (const id of plan.between) {
@@ -395,7 +404,8 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
  * Carries a planned wrap out in place, on a document and one of its diagrams (`content`: the document itself
  * for the diagram that is open in the store; `diagramId`: null for the main diagram): the shapes and the
  * connectors between them go into a new diagram of the document under the ids they have, each shape on a copy
- * of its own layer; the new shape stands in their place and opens that diagram; every connector that crossed
+ * of its own layer, and with them each loop whose two shapes go (one of which a single shape goes is let go:
+ * model/homeLoopTravel.ts); the new shape stands in their place and opens that diagram; every connector that crossed
  * ends at it and says the shape it had (`EdgeEnd.inside`); and what the scenarios say of what went inside
  * follows it there, a start among it, so that no start, step, change or expectation is lost (work that begins
  * inside leaves by the ways out said at the shape it is at).

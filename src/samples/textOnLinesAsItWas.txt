@@ -1,231 +1,82 @@
-agent-platform-2027/drawing 126902 6cacd45585ef702b
-agent-platform-2027/slides 12 487654 c555fffd2be715fb
 agent-platform-2027/check 50 21782 0205574b334177aa
 agent-platform-2027/texts 21 2530 9d6417ea3ef5cae2
-ticket-to-pull-request/drawing 35099 d0a90c6ab4740a82
-ticket-to-pull-request/slides 5 85568 5689d7449474c907
 ticket-to-pull-request/check 0 2 4f53cda18c2baa0c
 ticket-to-pull-request/texts 8 931 65ca148174bed501
-review-bottleneck/drawing 36103 2bbf1c5c21426cb6
-review-bottleneck/slides 5 92018 faf5ed41c39c6a84
 review-bottleneck/check 0 2 4f53cda18c2baa0c
 review-bottleneck/texts 9 1039 3c727d86ad2e0b16
-emails-filtered/drawing 27677 c7b3235e734f837b
-emails-filtered/slides 5 64164 e8370e7da80cc1d2
 emails-filtered/check 0 2 4f53cda18c2baa0c
 emails-filtered/texts 5 632 1fcb25e351a7e685
-alarm-at-night/drawing 28830 33b3eaac0cc3aa15
-alarm-at-night/slides 5 72786 3335913f76e1caca
 alarm-at-night/check 0 2 4f53cda18c2baa0c
 alarm-at-night/texts 3 381 4e245aa4d761930c
-agentcore-on-aws/drawing 12356 b8c0972d86e9c4d8
-agentcore-on-aws/slides 5 27827 6285323577c4bbed
 agentcore-on-aws/check 0 2 4f53cda18c2baa0c
 agentcore-on-aws/texts 0 2 4f53cda18c2baa0c
-ticket-in-three-phases/drawing 13834 a7eed2225eb314a0
-ticket-in-three-phases/inside/g_reviewer_agent 6007 d82bac8e164912f1
-ticket-in-three-phases/slides 3 32312 7104d763d6662071
 ticket-in-three-phases/check 0 2 4f53cda18c2baa0c
 ticket-in-three-phases/texts 0 2 4f53cda18c2baa0c
-built-the-old-way/drawing 32207 a883641c9291ef51
-built-the-old-way/inside/g_seat_pipeline 20360 0ad422b0578cc630
-built-the-old-way/inside/g_long_check_inside 12871 ee1d5ca848ff8b74
-built-the-old-way/slides 7 132865 331d46102d261b8c
 built-the-old-way/check 0 2 4f53cda18c2baa0c
 built-the-old-way/texts 9 1103 7a9b42512d288057
-built-the-fast-lane/drawing 39423 c9de66c5fb4b3af0
-built-the-fast-lane/inside/g_workflow_script 17968 c8e9573b1965141b
-built-the-fast-lane/inside/g_short_check_inside 20215 6a00b97e3aa3bc70
-built-the-fast-lane/slides 7 168156 b1c75cb8feb9db8d
 built-the-fast-lane/check 0 2 4f53cda18c2baa0c
 built-the-fast-lane/texts 14 1773 7d3c4ea63d150946
-workflow-3d/drawing 51186 2a66f23d7133a5a1
-workflow-3d/inside/g_inside_agent 44088 93be6662eceb0f19
-workflow-3d/inside/g_inside_ci 17916 36974d533f30c041
-workflow-3d/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
-workflow-3d/slides 12 336631 ee3708e17f05ac11
 workflow-3d/check 0 2 4f53cda18c2baa0c
 workflow-3d/texts 10 1294 d5497186b39cacd9
-dev-workflow/drawing 51008 4b98341783fdaf2f
-dev-workflow/inside/g_inside_agent 44088 93be6662eceb0f19
-dev-workflow/inside/g_inside_ci 17916 36974d533f30c041
-dev-workflow/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
-dev-workflow/slides 9 280929 0ce9ed614fada5cd
 dev-workflow/check 0 2 4f53cda18c2baa0c
 dev-workflow/texts 10 1294 d5497186b39cacd9
-factory-pack/drawing 310324 2c75ab2951e38707
-factory-pack/slides 10 676542 7797c48216be3c1b
 factory-pack/check 8 1613 4cacf385335ba58e
 factory-pack/texts 0 2 4f53cda18c2baa0c
-ai-software-factory/drawing 116996 b30833645d6e71a5
-ai-software-factory/inside/g_inside_agent 44088 b1719704a6953ed1
-ai-software-factory/inside/g_inside_ci 17916 85a443cf2e1f9d5e
-ai-software-factory/inside/g_inside_pipeline 21528 53ed2e8fd3101eb4
-ai-software-factory/slides 15 626027 07328b2eb0e19ef3
 ai-software-factory/check 0 2 4f53cda18c2baa0c
 ai-software-factory/texts 12 1533 32448f9138fa7287
-abstract-one-station/drawing 26393 6b5733a820ab1b16
-abstract-one-station/slides 5 67215 4053cf868d72b2b6
 abstract-one-station/check 0 2 4f53cda18c2baa0c
 abstract-one-station/texts 0 2 4f53cda18c2baa0c
-abstract-factory/drawing 114529 53cfb4848ca64ed4
-abstract-factory/slides 5 237585 d68997405fb8b1c7
 abstract-factory/check 0 2 4f53cda18c2baa0c
 abstract-factory/texts 3 363 e53b281e664d004c
-open-factory-ticket-line/drawing 35351 f804bda96976e3df
-open-factory-ticket-line/slides 6 84697 eff61d3f6b578c3b
 open-factory-ticket-line/check 0 2 4f53cda18c2baa0c
 open-factory-ticket-line/texts 0 2 4f53cda18c2baa0c
-open-factory-page-line/drawing 45670 f22f7a2c02a0998a
-open-factory-page-line/slides 6 109296 d17c2b151f682def
 open-factory-page-line/check 0 2 4f53cda18c2baa0c
 open-factory-page-line/texts 0 2 4f53cda18c2baa0c
-whiteboard-workflow/drawing 45709 b2da4035f8dc1902
-whiteboard-workflow/inside/g_inside_agent 28934 5d205035ababf435
-whiteboard-workflow/inside/g_inside_ci 11603 2335611bea564e18
-whiteboard-workflow/inside/g_inside_pipeline 12667 108746e73aa3a901
-whiteboard-workflow/slides 12 364733 932676e728e1cf8b
 whiteboard-workflow/check 0 2 4f53cda18c2baa0c
 whiteboard-workflow/texts 10 1294 d5497186b39cacd9
-layered-system/drawing 25520 5905a969a7e6422f
-layered-system/slides 5 84138 b61e92a924a892c1
 layered-system/check 0 2 4f53cda18c2baa0c
 layered-system/texts 1 120 5c87f3ce6c040e82
-event-pipeline/drawing 16875 a8558f1f5c552ed3
-event-pipeline/slides 4 50276 681e841c122d09ab
 event-pipeline/check 0 2 4f53cda18c2baa0c
 event-pipeline/texts 0 2 4f53cda18c2baa0c
-when-an-event-fails/drawing 25580 58ff5a1a7e556db9
-when-an-event-fails/slides 4 79229 00f9bac43cbccc20
 when-an-event-fails/check 0 2 4f53cda18c2baa0c
 when-an-event-fails/texts 6 819 fe05804e0c8c6a94
-release-in-steps/drawing 30967 0d325c077fe5b00c
-release-in-steps/slides 2 47633 f8702baf65c9f175
 release-in-steps/check 0 2 4f53cda18c2baa0c
 release-in-steps/texts 0 2 4f53cda18c2baa0c
-threats-and-fixes/drawing 25493 f4405f5c32eb0a8a
-threats-and-fixes/slides 2 45346 e027be8b2966fe8e
 threats-and-fixes/check 0 2 4f53cda18c2baa0c
 threats-and-fixes/texts 0 2 4f53cda18c2baa0c
-threats-in-layers/drawing 25655 89088ad6e21ebfbf
-threats-in-layers/slides 4 80935 8406499ed7ed8c2b
 threats-in-layers/check 0 2 4f53cda18c2baa0c
 threats-in-layers/texts 0 2 4f53cda18c2baa0c
-c4-three-levels/drawing 12206 e661e1a08f253e79
-c4-three-levels/inside/g_containers 23663 82c8e7eecb0001b6
-c4-three-levels/inside/g_components 6447 75105e6163fc57f1
-c4-three-levels/inside/g_c_gateway 4592 19674ec8aa738e8f
-c4-three-levels/inside/g_c_payments 5304 26fb966141b28fee
-c4-three-levels/inside/g_m_dock_events 12650 0f89701e5b025b32
-c4-three-levels/inside/g_t_database 9870 b00adf49b94eb4a9
-c4-three-levels/inside/g_c_riders_app 6797 d6ee91c9472b4d0e
-c4-three-levels/inside/g_c_workshop_page 6191 622dc646a986e4d3
-c4-three-levels/inside/g_c_dock 6521 e27307bfdb6c9bd1
-c4-three-levels/inside/g_p_rider 9495 67b2c5169cecb669
-c4-three-levels/inside/g_p_mechanic 8335 539a43dbe44ad985
-c4-three-levels/inside/g_x_payments 10505 75ee5f2d58b0b5e1
-c4-three-levels/inside/g_x_maps 7915 65a6c6525c19013e
-c4-three-levels/slides 17 400243 369b25b3040fadae
 c4-three-levels/check 0 2 4f53cda18c2baa0c
 c4-three-levels/texts 61 8391 d704b62fa2544789
-c4-deployment/drawing 33263 d1871bb7afa68edf
-c4-deployment/inside/g_components 6447 75105e6163fc57f1
-c4-deployment/inside/g_c_gateway 4592 19674ec8aa738e8f
-c4-deployment/inside/g_c_payments 5304 26fb966141b28fee
-c4-deployment/inside/g_m_dock_events 12650 0f89701e5b025b32
-c4-deployment/inside/g_t_database 9870 b00adf49b94eb4a9
-c4-deployment/inside/g_c_riders_app 6797 d6ee91c9472b4d0e
-c4-deployment/inside/g_c_workshop_page 6191 622dc646a986e4d3
-c4-deployment/inside/g_c_dock 6521 e27307bfdb6c9bd1
-c4-deployment/inside/g_n_phone 5584 1185818216bf1917
-c4-deployment/inside/g_n_laptop 5587 0d9cc7b95532506e
-c4-deployment/inside/g_n_street 9332 e022ef0ee812ae07
-c4-deployment/inside/g_n_balancer 4971 31b7ed46a133e39a
-c4-deployment/inside/g_n_region 10559 83c03b357147d5ec
-c4-deployment/inside/g_n_cluster 9341 e119d943d8537f59
-c4-deployment/inside/g_n_database_server 5999 9d929f7e63e0fd14
-c4-deployment/inside/g_n_payments_server 4411 23ea51e301c4539c
-c4-deployment/slides 18 414737 c3a2b2eb5bceadbb
 c4-deployment/check 0 2 4f53cda18c2baa0c
 c4-deployment/texts 65 8828 337c6f40389f6fbf
-c4-in-layers/drawing 58286 88304041d5054c7b
-c4-in-layers/inside/g_components 6447 75105e6163fc57f1
-c4-in-layers/inside/g_c_gateway 4592 19674ec8aa738e8f
-c4-in-layers/inside/g_c_payments 5304 26fb966141b28fee
-c4-in-layers/inside/g_m_dock_events 12650 0f89701e5b025b32
-c4-in-layers/inside/g_t_database 9870 b00adf49b94eb4a9
-c4-in-layers/inside/g_c_riders_app 6797 d6ee91c9472b4d0e
-c4-in-layers/inside/g_c_workshop_page 6191 622dc646a986e4d3
-c4-in-layers/inside/g_c_dock 6521 e27307bfdb6c9bd1
-c4-in-layers/inside/g_p_rider 9495 67b2c5169cecb669
-c4-in-layers/inside/g_p_mechanic 8335 539a43dbe44ad985
-c4-in-layers/inside/g_x_payments 10505 75ee5f2d58b0b5e1
-c4-in-layers/inside/g_x_maps 7915 65a6c6525c19013e
-c4-in-layers/inside/g_n_phone 5584 1185818216bf1917
-c4-in-layers/inside/g_n_laptop 5587 0d9cc7b95532506e
-c4-in-layers/inside/g_n_street 9332 e022ef0ee812ae07
-c4-in-layers/inside/g_n_balancer 4971 31b7ed46a133e39a
-c4-in-layers/inside/g_n_region 10559 83c03b357147d5ec
-c4-in-layers/inside/g_n_cluster 9341 e119d943d8537f59
-c4-in-layers/inside/g_n_database_server 5999 9d929f7e63e0fd14
-c4-in-layers/inside/g_n_payments_server 4411 23ea51e301c4539c
-c4-in-layers/slides 33 968260 8bc3ac7593379ea3
 c4-in-layers/check 0 2 4f53cda18c2baa0c
 c4-in-layers/texts 88 11909 d937159ffba06330
-five-loops/drawing 24294 bef8c8fe1682670b
-five-loops/slides 2 48556 50d5160b6073b72b
 five-loops/check 0 2 4f53cda18c2baa0c
 five-loops/texts 0 2 4f53cda18c2baa0c
-inner-loop/drawing 24483 8a63a86910c96e19
-inner-loop/slides 2 46210 953bb6c9837f7923
 inner-loop/check 0 2 4f53cda18c2baa0c
 inner-loop/texts 0 2 4f53cda18c2baa0c
-failed-run/drawing 18162 7a73210c6ceeb6fe
-failed-run/slides 2 31212 557e256e67f0a436
 failed-run/check 0 2 4f53cda18c2baa0c
 failed-run/texts 0 2 4f53cda18c2baa0c
-review-by-risk/drawing 16077 3581ea9d157aa408
-review-by-risk/slides 2 25990 60317b527ad34170
 review-by-risk/check 0 2 4f53cda18c2baa0c
 review-by-risk/texts 0 2 4f53cda18c2baa0c
-from-production/drawing 22067 e1c86223a127595d
-from-production/slides 4 58915 7bc80baf75ab8437
 from-production/check 0 2 4f53cda18c2baa0c
 from-production/texts 0 2 4f53cda18c2baa0c
-line-to-finish/drawing 23045 0b3c1ef949546664
-line-to-finish/slides 2 31510 a66990bf19429b18
 line-to-finish/check 0 2 4f53cda18c2baa0c
 line-to-finish/texts 3 333 482563c06f47bef8
-tiny/drawing 2438 2dbe34b59f166d75
-tiny/slides 2 8054 622393575ef1888c
 tiny/check 0 2 4f53cda18c2baa0c
 tiny/texts 0 2 4f53cda18c2baa0c
-kitchen/drawing 22397 94f495befb8af201
-kitchen/slides 4 112765 67a6e85ceab5251b
 kitchen/check 11 2985 307f173ee49ca2ec
 kitchen/texts 5 534 06ffa3d5591d6e65
-art-test/drawing 13642 fea59726bda660db
-art-test/inside/g_inside_robot 3819 e036f108935c09b7
-art-test/slides 5 57770 49427f78676ef0cf
 art-test/check 0 2 4f53cda18c2baa0c
 art-test/texts 3 399 85e526dc9aba7c4a
-loops/drawing 7205 3b90a7b3c39bd593
-loops/slides 2 21881 a72ed97dbe65c43c
 loops/check 0 2 4f53cda18c2baa0c
 loops/texts 0 2 4f53cda18c2baa0c
-loops-nested/drawing 17065 7e2373f92a035341
-loops-nested/slides 2 34464 8e4872b931c930c6
 loops-nested/check 0 2 4f53cda18c2baa0c
 loops-nested/texts 0 2 4f53cda18c2baa0c
-loops-play/drawing 19151 5ab66217ff9b076d
-loops-play/slides 2 37710 cf4b30fbc442470f
 loops-play/check 0 2 4f53cda18c2baa0c
 loops-play/texts 0 2 4f53cda18c2baa0c
-loops-two-flows/drawing 6042 5ea10d852b03c0ff
-loops-two-flows/slides 2 15634 90bb47fed97835cb
 loops-two-flows/check 0 2 4f53cda18c2baa0c
 loops-two-flows/texts 0 2 4f53cda18c2baa0c
-loops-through/drawing 16568 4b3ff0d952eef2ed
-loops-through/slides 2 41586 7823a612dac24ce0
 loops-through/check 0 2 4f53cda18c2baa0c
 loops-through/texts 0 2 4f53cda18c2baa0c

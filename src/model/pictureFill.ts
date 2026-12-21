@@ -9,7 +9,7 @@
 
 import { isPicture } from '../files/kinds'
 import { entryOf, type DocFile, type FileTable } from '../files/table'
-import type { DocSettings, ID, NodeItem, ShapeKind } from './types'
+import type { DocSettings, ID, NodeItem, NodeStyle, ShapeKind } from './types'
 
 /** The width of one tile in the units of the drawing: the least, the most, and the width that is written where none is said (two steps of the usual grid). */
 export const PICTURE_TILE = { least: 5, most: 100_000, usual: 40 } as const
@@ -85,4 +85,41 @@ export function shapePictureFill(doc: { files?: FileTable }, shape: Pick<NodeIte
 /** The picture that the canvas of a drawing wears: see `fillOf`. */
 export function canvasPictureFill(doc: { files?: FileTable }, settings: DocSettings): PictureFill | undefined {
   return fillOf(doc, canvasWords(settings))
+}
+
+/** The longest id that a style names for its picture: the length of an id of the table of files. */
+const PICTURE_ID_LETTERS = 80
+
+/** The two words of a picture as the style of a shape or a zone holds them. */
+export type ShapePictureWords = Pick<NodeStyle, 'picture' | 'pictureTile'>
+
+/**
+ * The two words of a style that came from outside (the text of a copy), read as a file reads them: the id a
+ * text of 1 to 80 letters, the width of a tile a number within its bounds as it stands, and no width beside no
+ * picture. Nothing is clamped, no text is read as a number, and no width is written where none is said. Whether
+ * the id names a picture is asked of the table where the copy lands (`shapePictureLanded`).
+ */
+export function readShapePictureWords(style: { picture?: unknown; pictureTile?: unknown }): ShapePictureWords {
+  const { picture, pictureTile } = style
+  if (typeof picture !== 'string' || picture.length === 0 || picture.length > PICTURE_ID_LETTERS) return {}
+  return isPictureTile(pictureTile) ? { picture, pictureTile } : { picture }
+}
+
+/**
+ * The style of a copy in the drawing it lands in. An id names a file of one drawing's table alone, so `landed`
+ * answers the id that the picture has in this one, or nothing where it is not a picture here: the copy then
+ * wears that id with the width it said, or neither word, and its fill stands. The same style back where it says
+ * nothing of a picture.
+ */
+export function shapePictureLanded(style: NodeStyle, landed: (id: ID) => ID | undefined): NodeStyle {
+  if (style.picture === undefined && style.pictureTile === undefined) return style
+  const { picture, pictureTile } = readShapePictureWords(style)
+  const id = picture === undefined ? undefined : landed(picture)
+  const next = { ...style }
+  delete next.picture
+  delete next.pictureTile
+  if (id === undefined) return next
+  next.picture = id
+  if (pictureTile !== undefined) next.pictureTile = pictureTile
+  return next
 }
