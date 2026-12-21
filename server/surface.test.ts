@@ -50,8 +50,20 @@ async function call(method: string, pathname: string, body?: unknown, headers: R
   return { status: response.status, headers: response.headers, body: type.includes('json') ? await response.json() : await response.text() }
 }
 
+/** A mark that a reader of Markdown reads as more than a letter, by its number. */
+const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+
+/** A run of backticks. */
+const ticks = (count: number): string => sign(96).repeat(count)
+
 /** The fence of a block of plain text around a text that holds no backtick. */
-const FENCE = '`'.repeat(3)
+const FENCE = ticks(3)
+
+/** The lines of a text that are, after their blanks, backticks alone. */
+const backticksAlone = (text: string): string[] => text.split('\n').filter((line) => /^[ \t]*`+[ \t]*$/.test(line))
+
+/** The longest run of backticks in a text. */
+const longestRun = (text: string): number => Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
 
 const document = async (id = 'ticket-line'): Promise<ArchDocument> => (await call('GET', `/api/diagrams/${id}`)).body.document as ArchDocument
 
@@ -195,10 +207,12 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     // The results and a trace of a load are handed the bottleneck of its record, as the app's own are (R7 of the
     // chapter "What work waits for"): what is worth a look is one list wherever it is whole.
     const held = { constraint: constraintOf(load, graph, reader, verdict(load, graph, reader)) }
-    expect(results.body).toBe(resultsText(load, graph, reader, { was: null, whatIf: null, doc, ...held }))
+    // The results name shapes of the drawing: their file is what their writer says in one fenced block of plain
+    // text. The writer's text ends in no line break, so the block adds the one before its closing line.
+    expect(results.body).toBe(`${FENCE}text\n${resultsText(load, graph, reader, { was: null, whatIf: null, doc, ...held })}\n${FENCE}\n`)
     // Of the lead, asked on purpose, no bottleneck is read: one piece of work names none (T4.3).
     const one = simulate(graph, busy, { part: 'lead' })
-    expect((await markdown({ what: 'results', scenario: 'A busy day', part: 'lead' })).body).toBe(resultsText(one, graph, readRun(one, graph), { was: null, whatIf: null, doc }))
+    expect((await markdown({ what: 'results', scenario: 'A busy day', part: 'lead' })).body).toBe(`${FENCE}text\n${resultsText(one, graph, readRun(one, graph), { was: null, whatIf: null, doc })}\n${FENCE}\n`)
 
     // The trace is no Markdown either: its file is what its writer says in one fenced block of plain text.
     const trace = await markdown({ what: 'trace', scenario: 'A busy day' })
@@ -214,8 +228,6 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
   })
 
   it('writes the factory as one block of plain text that no word of the drawing closes or leaves', async () => {
-    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
-    const ticks = (count: number): string => sign(96).repeat(count)
     // Words that a reader of Markdown reads as more than letters: an element, a link, a picture, an entity, two fences.
     const element = `${sign(60)}iframe src=//example.com/vat${sign(62)}`
     const link = '[the dye card](https://example.com/dye)'
@@ -246,8 +258,6 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
   })
 
   it('writes the trace as one block of plain text around what its writer says: of all work, of one piece of work and of a run of one piece', async () => {
-    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
-    const ticks = (count: number): string => sign(96).repeat(count)
     // Words that a reader of Markdown reads as more than letters: an element, a link, a picture, an entity, a
     // star and an underscore at the edge of a word, a tilde, a bar, and runs of three and of five backticks.
     const element = `${sign(60)}marquee${sign(62)}`
@@ -295,7 +305,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
       expect(said.endsWith('\n'), which).toBe(true)
       expect(file.body, which).toBe(`${ticks(fence)}text\n${said}${ticks(fence)}\n`)
       // No line of the text is backticks alone.
-      expect(said.split('\n').filter((line) => /^[ \t]*`+[ \t]*$/.test(line)), which).toEqual([])
+      expect(backticksAlone(said), which).toEqual([])
     }
     const [all, one, run] = [texts['all work'][0], texts['one piece of work'][0], texts['the run of one piece of work'][0]]
     // The sentence of a run of one piece of work begins with its name: that line begins with three backticks and goes on.
@@ -303,6 +313,61 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(all).toContain(`- ${ticks(3)} ${link}: `)
     for (const words of [element, starred, ticks(5), barred, link]) expect(one, words).toContain(words)
     for (const words of [picture, entity, struck, ticks(5), barred]) expect(all, words).toContain(words)
+  })
+
+  it('writes the results and the bottleneck each as one block of plain text around what its writer says, behind a fence longer than any run of backticks in a name', async () => {
+    // Words that a reader of Markdown reads as more than letters: an element, a link, a picture, and a name on three lines.
+    const element = `${sign(60)}details open${sign(62)}`
+    const link = '[the glue chart](https://example.com/glue)'
+    const picture = '![a spine](//example.com/s.png)'
+    const onThreeLines = `Gathering${sign(13, 10)}table${sign(10)}${element}`
+    for (const run of [3, 255, 256, 300]) {
+      const made = await call('POST', '/api/diagrams', {
+        name: `Bindery ${run}`,
+        ops: [
+          { op: 'setWorkKind', id: 'book', name: `book ${picture}` },
+          { op: 'addShape', concept: 'new-ticket', label: onThreeLines },
+          { op: 'addShape', concept: 'reviewer', label: `Sewing frame ${ticks(run)} ${link}` },
+          { op: 'addShape', concept: 'pull-request', label: `Press ${picture}` },
+          { op: 'connect', from: 'n1', to: 'n2', factory: { carries: 'book' } },
+          { op: 'connect', from: 'n2', to: 'n3' },
+          { op: 'setScenario', scenario: `Fair ${element} ${link}`, load: 'stream', starts: [{ at: 'n1', count: 3, kind: 'book' }] },
+          { op: 'setScenario', scenario: `Fair ${element} ${link}`, addWhatIf: { name: `Twice ${picture} ${ticks(3)}`, changes: [{ shape: 'n2', set: { workers: 2 } }] } },
+        ],
+      })
+      expect(made.status, JSON.stringify(made.body)).toBe(201)
+      const id = `bindery-${run}`
+      const doc = await document(id)
+      const graph = readFactory(doc)
+      const scenario = doc.factory!.scenarios[0]
+      const whatIf = scenario.whatIfs![0]
+      const plain = simulate(graph, scenario, { part: 'load' })
+      const reader = readRun(plain, graph)
+      const tried = simulate(graph, scenario, { part: 'load', whatIf: whatIf.id, extra: { changes: whatIf.changes } })
+      const triedReader = readRun(tried, graph)
+      const texts = {
+        'the results': [resultsText(plain, graph, reader, { was: null, whatIf: null, doc, constraint: constraintOf(plain, graph, reader, verdict(plain, graph, reader)) }), {}],
+        'the results of a what-if': [resultsText(tried, graph, triedReader, { was: plain, whatIf, doc, constraint: constraintOf(tried, graph, triedReader, verdict(tried, graph, triedReader)) }), { whatIf: whatIf.name }],
+        'the bottleneck': [bottleneckDocument(plain, graph, reader, verdict(plain, graph, reader), { doc, scenario, trials: whatWasTried(doc, scenario, plain, { whatIf: null }) }), {}],
+      } as const
+      for (const [which, [said, asked]] of Object.entries(texts)) {
+        const what = which === 'the bottleneck' ? 'bottleneck' : 'results'
+        const file = await call('POST', `/api/diagrams/${id}/export`, { format: 'md', options: { what, scenario: scenario.name, ...asked } })
+        expect(file.status, `${which}, ${run}`).toBe(200)
+        expect(file.headers.get('content-type'), which).toBe('text/markdown')
+        // The longest run of the text is the one of the label, and the fence is one backtick longer.
+        expect(longestRun(said), `${which}, ${run}`).toBe(run)
+        // The writer's text ends in no line break: the block adds the one before its closing line.
+        expect(said.endsWith('\n'), which).toBe(false)
+        expect(file.body === `${ticks(run + 1)}text\n${said}\n${ticks(run + 1)}\n`, `${which}, ${run}: the file is the block around the text of the writer`).toBe(true)
+        expect(backticksAlone(said), `${which}, ${run}`).toEqual([])
+      }
+      // Every name stands in a text as it was typed.
+      const [results, withWhatIf, bottleneck] = [texts['the results'][0], texts['the results of a what-if'][0], texts['the bottleneck'][0]]
+      for (const words of [element, link, ticks(run)]) expect(results, words).toContain(words)
+      for (const words of [picture, ticks(3)]) expect(withWhatIf, words).toContain(words)
+      for (const words of [element, link, picture, ticks(run)]) expect(bottleneck, words).toContain(words)
+    }
   })
 
   it('the results of a what-if stand beside the same run without it', async () => {
@@ -316,7 +381,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(results.status).toBe(200)
     // With the bottleneck of the run written of, the one made with the what-if.
     const reader = readRun(now, graph)
-    expect(results.body).toBe(resultsText(now, graph, reader, { was, whatIf, doc, constraint: constraintOf(now, graph, reader, verdict(now, graph, reader)) }))
+    expect(results.body).toBe(`${FENCE}text\n${resultsText(now, graph, reader, { was, whatIf, doc, constraint: constraintOf(now, graph, reader, verdict(now, graph, reader)) })}\n${FENCE}\n`)
   })
 
   it('hands out the design document as text: the maker\'s own Markdown under the name the app gives its file, and refuses an option of a run and another format', async () => {
@@ -743,7 +808,8 @@ describe('what work waits for, and the view Bottleneck, over HTTP (ai-factory-to
     expect(written.headers.get('content-type')).toContain('text/markdown')
     expect(written.headers.get('x-superglass-renderer')).toBe('node')
     expect(written.headers.get('content-disposition')).toContain('filename="Ticket line - A busy day - bottleneck.md"')
-    expect(written.body).toBe(bottleneckDocument(run, graph, reader, verdict(run, graph, reader), { doc, scenario, trials: whatWasTried(doc, scenario, run, { whatIf: null }) }))
+    // The file is what the writer says in one fenced block of plain text.
+    expect(written.body).toBe(`${FENCE}text\n${bottleneckDocument(run, graph, reader, verdict(run, graph, reader), { doc, scenario, trials: whatWasTried(doc, scenario, run, { whatIf: null }) })}\n${FENCE}\n`)
     // For a person: no line of JSON to copy, no seconds after a moment.
     expect(written.body).not.toMatch(/\{"|\d s in\)/)
     const whatIf = scenario.whatIfs![0]
@@ -757,7 +823,7 @@ describe('what work waits for, and the view Bottleneck, over HTTP (ai-factory-to
     // longest with the what-if, so that a line that moved is said with both counts.
     const longest = tried.run.totals.bottleneck!
     const lines = { now: inLineAt(tried.run, graph, tried.reader, longest, tried.run.ended), was: inLineAt(run, graph, reader, longest, run.ended) }
-    expect(beside.body).toBe(bottleneckDocument(tried.run, graph, tried.reader, verdict(tried.run, graph, tried.reader, run), { doc, scenario, trials: whatWasTried(doc, scenario, tried.run, { whatIf, was: readDown(run, graph, { constraint: true, lineAt: null }) }), lines }))
+    expect(beside.body).toBe(`${FENCE}text\n${bottleneckDocument(tried.run, graph, tried.reader, verdict(tried.run, graph, tried.reader, run), { doc, scenario, trials: whatWasTried(doc, scenario, tried.run, { whatIf, was: readDown(run, graph, { constraint: true, lineAt: null }) }), lines })}\n${FENCE}\n`)
     // Of a scenario with no load it is of its one piece of work, as a run request takes the part unasked: the
     // export says what the card and the run's text say of it, never the sentence of a load that keeps up (T4.1, row 1).
     const one = await markdown({ what: 'bottleneck', scenario: 'Ticket to merged pull request' })

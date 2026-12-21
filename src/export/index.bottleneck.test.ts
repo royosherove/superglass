@@ -42,6 +42,20 @@ async function stageAsBottleneck(): Promise<void> {
   await vi.waitFor(() => expect(useRun.getState().status).toBe('ready'), { timeout: 25_000, interval: 50 })
 }
 
+/** The first and the last line of the file: a fence of three backticks, as no name of an example holds a backtick. */
+const FENCE = '`'.repeat(3)
+
+/**
+ * What the writer says, read out of the file of the export: the file is that text in one fenced block of plain
+ * text, and the writer's text ends in no line break (index.runTextBlocks.test.ts holds the block itself).
+ */
+function saidInFile(): string {
+  const file = exportText('bottleneck')
+  const [head, foot] = [`${FENCE}text\n`, `\n${FENCE}\n`]
+  expect([file.slice(0, head.length), file.slice(-foot.length)]).toEqual([head, foot])
+  return file.slice(head.length, -foot.length)
+}
+
 /** The block between the verdict and what follows it: the lines that say what holds work. */
 function block(text: string): string[] {
   return text.split('\n\n')[2].split('\n')
@@ -62,7 +76,7 @@ describe('the export "The bottleneck" of a scenario that sends one piece of work
     // The runtime plays the lead of a scenario with no load, whatever the view asked for.
     expect(run.part).toBe('lead')
 
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     const graph = factoryGraph()
     // The stage's own record, by the one writer, to the letter.
     expect(text).toBe(bottleneckDocument(run, graph, reader, verdict(run, graph, reader, null), { doc: useDoc.getState().doc, scenario: openScenario(), trials: triedRows(openScenario(), useRun.getState().tried) }))
@@ -87,9 +101,9 @@ describe('the export "The bottleneck" of a scenario that sends one piece of work
   it('is the same text with no run on the stage, and from Build, which plays the lead too: the lead is worked out here', async () => {
     open('agent-platform-2027', 'An approval that waits over a weekend')
     await stageAsBottleneck()
-    const staged = exportText('bottleneck')
+    const staged = saidInFile()
     useRun.setState({ run: null, status: 'none' })
-    const none = exportText('bottleneck')
+    const none = saidInFile()
     expect(none).toBe(staged)
     expect(block(none)[0]).toBe(ONE_PIECE)
   })
@@ -99,7 +113,7 @@ describe('the export "The bottleneck" of a scenario that sends one piece of work
     const whatIf = openScenario().whatIfs?.find((one) => one.name === 'Free its place while it waits')
     if (!whatIf) throw new Error('The scenario has no "Free its place while it waits"')
     useRun.getState().setWhatIf(whatIf.id)
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     const graph = factoryGraph()
     const run = engine.simulate(graph, openScenario(), { part: 'lead', whatIf: whatIf.id })
     const reader = engine.readRun(run, graph)
@@ -114,7 +128,7 @@ describe('the export "The bottleneck" of a scenario that sends one piece of work
   it('names no wait and no bottleneck where nothing held the one piece of work: the sentence, and under it at the most what the strip says there', () => {
     open('agent-platform-2027', 'What people see, what the agents did')
     expect(hasLoad(openScenario())).toBe(false)
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     expect(block(text)[0]).toBe(ONE_PIECE)
     // No wait is named. The one line that may stand under the sentence is what the strip and the view's card say
     // of such a lead, by the document's own writer once it says it: this file holds
@@ -140,7 +154,7 @@ describe('the export "The bottleneck" with a what-if on the stage: one text from
     // As from Build, Story or Observe on the lead: the runtime has no row of this load, with or without the what-if.
     expect(useRun.getState().tried).toEqual([])
 
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     const graph = factoryGraph()
     const run = engine.simulate(graph, scenario, { part: 'load', whatIf: whatIf.id })
     const was = engine.simulate(graph, scenario, { part: 'load' })
@@ -183,7 +197,7 @@ describe('the export "The bottleneck" with a what-if on the stage: one text from
     useRun.setState({ tried: trail })
     try {
       const lines = { now: inLineAt(run, graph, reader, longest, run.ended), was: inLineAt(was, graph, engine.readRun(was, graph), longest, was.ended) }
-      expect(exportText('bottleneck')).toBe(bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc: useDoc.getState().doc, scenario, trials: triedRows(scenario, trail), lines }))
+      expect(saidInFile()).toBe(bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc: useDoc.getState().doc, scenario, trials: triedRows(scenario, trail), lines }))
       expect(useRun.getState().tried).toBe(trail)
     } finally {
       useRun.setState({ tried: [] })
@@ -222,7 +236,7 @@ describe('the export "The bottleneck" after rounds that were kept (T3.5)', () =>
     const trail = [row([]), row([six]), row([six, two])]
     useRun.setState({ tried: trail })
     try {
-      const text = exportText('bottleneck')
+      const text = saidInFile()
       // What the rows' writer calls the two rounds before when it is handed the drawing, each a line of the file.
       const named = [...new Set(triedRows(scenario, trail, undefined, graph).map((one) => one.before))].filter((line) => line !== null)
       expect(named).toHaveLength(2)
@@ -244,7 +258,7 @@ describe('the export "The bottleneck" of the other scenarios: as it was', () => 
   it('is of the load where the scenario has one, also while the stage plays its lead: the bottleneck and the five', () => {
     open('review-bottleneck', null)
     expect(hasLoad(openScenario())).toBe(true)
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     const graph = factoryGraph()
     const run = engine.simulate(graph, openScenario(), { part: 'load' })
     const reader = engine.readRun(run, graph)
@@ -257,7 +271,7 @@ describe('the export "The bottleneck" of the other scenarios: as it was', () => 
   it('keeps a tour as the verdict has it: nothing arrives, and a tour has no lead to read', () => {
     open('agent-platform-2027', 'The platform, part by part')
     expect(isTour(openScenario())).toBe(true)
-    const text = exportText('bottleneck')
+    const text = saidInFile()
     const graph = factoryGraph()
     const run = engine.simulate(graph, openScenario(), { part: 'load' })
     const reader = engine.readRun(run, graph)

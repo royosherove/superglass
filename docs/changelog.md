@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The results of a run and the bottleneck, exported as Markdown, are each one fenced block of plain
+  text, like the trace and the factory: a Markdown viewer shows every name of the drawing as it is
+  written. It also shows each line as it is written, so the lists are plain lines and the long lines
+  of the bottleneck no longer wrap like paragraphs.
 - Azure services has eleven more shapes, twenty-three in all: Virtual Machines, Virtual Machine Scale Sets,
   Static Web Apps, Container Instances, Container Registry, Batch, Files, Queue Storage, Disk Storage,
   Database for PostgreSQL and Database for MySQL. Type "/" and a name such as Azure Virtual Machines, or

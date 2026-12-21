@@ -667,8 +667,9 @@ function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequ
   if (what === 'factory' || scenario === null) return asText(asPlainBlock(describeFactory(doc)), filename)
   return function* () {
     const words = yield* factoryText(doc, what, scenario, options)
-    // The trace is rows in columns and no Markdown: its file is that text in one fenced block of plain text.
-    return asText(what === 'trace' ? asPlainBlock(words) : words, filename)
+    // The story is a list in Markdown and is its own file. The results, the trace and the bottleneck say the names
+    // of the drawing as they were typed: the file of each is that text in one fenced block of plain text.
+    return asText(what === 'story' ? words : asPlainBlock(words), filename)
   }
 }
 

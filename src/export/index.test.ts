@@ -111,6 +111,10 @@ vi.mock('../api/factoryText', async (original) => ({ ...(await original<typeof i
 const FACTORY_FILE = '```text\nThe factory, as text.\n```\n'
 /** The file of the trace: what the stand-in for `traceText` says, in one fenced block of plain text. */
 const TRACE_FILE = '```text\nThe trace, as text.\n```\n'
+/** The file of the results: what the stand-in for `resultsText` says, in one fenced block of plain text. */
+const RESULTS_FILE = '```text\nThe results, as text.\n```\n'
+/** The file of the bottleneck: what the stand-in for `bottleneckDocument` says, in one fenced block of plain text. */
+const BOTTLENECK_FILE = '```text\nThe bottleneck, as text.\n```\n'
 // The bottleneck's one writer, and the rows of what was tried it is handed: a row for each record of the trail, by its name.
 vi.mock('../factory/bottleneck', async (original) => ({
   ...(await original<typeof import('../factory/bottleneck')>()),
@@ -671,7 +675,7 @@ describe('exportDiagram, what it is asked to export', () => {
   it('writes the results as text of the load: from the engine while the stage has another run, of the stage when it has the load', async () => {
     // Build plays the lead: the load is worked out here.
     const results = await textOf('md', 'results')
-    expect(results).toEqual({ filename: `${withScenarioName(doc.name, openScenario().name)} - results.md`, type: 'text/markdown;charset=utf-8', text: 'The results, as text.\n' })
+    expect(results).toEqual({ filename: `${withScenarioName(doc.name, openScenario().name)} - results.md`, type: 'text/markdown;charset=utf-8', text: RESULTS_FILE })
     const [run, graph, reader, opts] = calls(resultsText)[0] as [FactoryRun, FactoryGraph, RunReader, { was: unknown; whatIf: unknown; doc: unknown; constraint?: unknown }]
     expect(run.part).toBe('load')
     expect(run.scenario.id).toBe(openScenario().id)
@@ -767,7 +771,7 @@ describe('exportDiagram, what it is asked to export', () => {
     const text = await textOf('md', 'bottleneck')
     // The two names and the word are 83 characters, three more than a file keeps: the names give way, never the word.
     expect(`${withScenarioName(doc.name, openScenario().name)} - bottleneck`).toBe('Ticket to merged pull request - A ticket becomes a merged pull request - bottleneck')
-    expect(text).toEqual({ filename: 'Ticket to merged pull request - A ticket becomes a merged pull requ - bottleneck.md', type: 'text/markdown;charset=utf-8', text: 'The bottleneck, as text.\n' })
+    expect(text).toEqual({ filename: 'Ticket to merged pull request - A ticket becomes a merged pull requ - bottleneck.md', type: 'text/markdown;charset=utf-8', text: BOTTLENECK_FILE })
     expect(calls(bottleneckDocument)).toHaveLength(1)
     const [run, graph, reader, said, opts] = calls(bottleneckDocument)[0] as [FactoryRun, FactoryGraph, RunReader, unknown, { doc: unknown; scenario: unknown; trials: unknown }]
     expect(run.part).toBe('load')
@@ -881,7 +885,7 @@ describe('exportDiagram, what it is asked to export', () => {
   it('writes the bottleneck in Basic too: text needs no stage', async () => {
     useUI.getState().setAppMode('basic')
     try {
-      expect((await textOf('md', 'bottleneck')).text).toBe('The bottleneck, as text.\n')
+      expect((await textOf('md', 'bottleneck')).text).toBe(BOTTLENECK_FILE)
     } finally {
       useUI.getState().setAppMode('factory')
     }

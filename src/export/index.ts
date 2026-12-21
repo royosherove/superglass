@@ -563,8 +563,9 @@ export function storyBoard(steps?: [number, number]): Storyboard {
  * An entry as text, each by its one writer (12.2): the story as a numbered list (`storyScript`), the results
  * (`resultsText`), the trace of the piece of work that is followed or the list of all work (`traceText`), the
  * factory read back in sentences (`describeFactory`), and the bottleneck with what to try and what was tried
- * (`bottleneckDocument`). The same text the commands that copy it give; the trace and the factory, which are no
- * Markdown, stand in the file in one fenced block of plain text around that text (`asPlainBlock`).
+ * (`bottleneckDocument`). The same text the commands that copy it give. The story is a list in Markdown and is
+ * its own file; the results, the trace, the factory and the bottleneck say the names of the drawing as they were
+ * typed, and each stands in the file in one fenced block of plain text around that text (`asPlainBlock`).
  *
  * The results are of the load: the run on the stage when that is what it is of, else one from the engine. With
  * a what-if they are compared with the record the stage holds beside its run, else with the same load and no
@@ -601,7 +602,7 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       // (the one rule, with Simulate's verdict of the run alone). Never of a scenario that sends one piece of
       // work: no bottleneck is read from one piece of work (T4.3).
       const constraint = hasLoad(scenario) ? bottleneckOf({ run, graph, reader }) : null
-      return resultsText(run, graph, reader, { was, whatIf, doc: useDoc.getState().doc, ...(constraint ? { constraint } : {}) })
+      return asPlainBlock(resultsText(run, graph, reader, { was, whatIf, doc: useDoc.getState().doc, ...(constraint ? { constraint } : {}) }))
     }
     case 'trace': {
       const staged = runOnStage()
@@ -651,7 +652,7 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       // in words (T3.5: "Before, on top of Reviewers: works all hours:"). What the view's
       // store kept is not read here: the changes say the same.
       const opts = { doc: useDoc.getState().doc, scenario, trials: triedRows(scenario, trail, undefined, graph), ...(lines ? { lines } : {}) }
-      return bottleneckDocument(run, graph, reader, said, opts)
+      return asPlainBlock(bottleneckDocument(run, graph, reader, said, opts))
     }
   }
 }

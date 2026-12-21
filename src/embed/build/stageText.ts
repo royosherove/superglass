@@ -26,6 +26,7 @@ const REFUSED: readonly (readonly [what: string, found: RegExp])[] = [
   ['a style written as the text of an attribute', /setAttribute\(\s*["'`]style["'`]/],
   ['a peer connection', /RTC(?:Peer|Data)|webkitRTC/],
   ['the address of its own window turned', /location\.(?:assign|replace)\s*\(|location\.href\s*=(?!=)|\b(?:window|self|top|parent|document|globalThis)\.location\s*=(?!=)/],
+  ['an example of the app', /agent-platform-2027/],
 ]
 
 /** What a built text holds that the viewer's file may not hold; empty for a text that may stand. */
@@ -51,7 +52,7 @@ export const notForHandingOut = (viewer: string, builtIn: string): string[] => [
 
 /**
  * The most that the viewer's file may weigh, as written and as gzip packs it. The build fails past either.
- * They stand a little over what the build for production measured (10,228,737 and 3,316,722); a cut of weight
+ * They stand a little over what the build for production measured (9,974,963 and 3,256,301); a cut of weight
  * lowers them, and nothing raises them without a word.
  */
-export const VIEWER_BUDGET = { written: 10_500_000, packed: 3_400_000 } as const
+export const VIEWER_BUDGET = { written: 10_250_000, packed: 3_340_000 } as const

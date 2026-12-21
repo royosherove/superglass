@@ -496,8 +496,11 @@ describe('what work waits for, and the view Bottleneck, on the command line (ai-
     expect(written.code).toBe(EXIT.ok)
     expect(written.json()).toMatchObject({ format: 'md', mime: 'text/markdown', renderer: 'node', out: path.join(root, 'Ticket line - A busy day - bottleneck.md') })
     const words = await readFile(path.join(root, 'Ticket line - A busy day - bottleneck.md'), 'utf8')
-    expect(words.split('\n')[0]).toMatch(/^Scenario: A busy day, /)
-    expect(words).toMatch(/Simulated in Superglass, run \d+\.\s*$/)
+    // The file is one fenced block of plain text around what the writer says, from its first line to its last.
+    const fence = '`'.repeat(3)
+    const lines = words.split('\n')
+    expect(lines.slice(0, 2)).toEqual([`${fence}text`, expect.stringMatching(/^Scenario: A busy day, /)])
+    expect(lines.slice(-3)).toEqual([expect.stringMatching(/^Simulated in Superglass, run \d+\.$/), fence, ''])
     expect(words).not.toMatch(/\{"|\d s in\)/)
     // The format follows from the file's name, as for every entry; and a picture of it is not one.
     expect((await arch3d(['export', 'ticket-line', '--what', 'bottleneck', '--scenario', 'A busy day', '--what-if', 'Two reviewers', '--out', path.join(root, 'tried.md'), '--dir', dir])).code).toBe(EXIT.ok)

@@ -422,8 +422,10 @@ describe('a picture and a file of a run', () => {
     expect(bottleneck.text).toMatch(/^Wrote .*ticket-line-bottleneck\.md \(md, .*, rendered in Node\)\./)
     const words = bottleneck.content[1].text ?? ''
     expect(words).toBe(await readFile(path.join(dir, 'exports', 'ticket-line-bottleneck.md'), 'utf8'))
-    expect(words.split('\n')[0]).toMatch(/^Scenario: A busy day, /)
-    expect(words).toMatch(/Simulated in Superglass, run \d+\.\s*$/)
+    // The file is one fenced block of plain text around what the writer says, from its first line to its last.
+    const lines = words.split('\n')
+    expect(lines.slice(0, 2)).toEqual([`${fence}text`, expect.stringMatching(/^Scenario: A busy day, /)])
+    expect(lines.slice(-3)).toEqual([expect.stringMatching(/^Simulated in Superglass, run \d+\.$/), fence, ''])
     expect(words).not.toMatch(/\{"|\d s in\)/)
     const asPicture = await call('export_diagram', { id: 'ticket-line', format: 'png', what: 'bottleneck' })
     expect(asPicture.isError).toBe(true)

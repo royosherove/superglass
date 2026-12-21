@@ -75,11 +75,12 @@ function farFromSight(block: Element, view: View | null): number {
  * far again before its turn waits until it comes near again. Among the blocks that are near, the one nearest
  * to the seen part is laid first.
  *
- * How many load at one time is measured: a frame beside which no other loads is timed from its laying to its
- * token, which only the page of a frame can say. That is how long the thread takes over one frame. As many
- * frames then load beside one as are read in the share of `silence`, the time that a loaded frame may stay
- * silent. One frame loads at a time until so many have been timed, and again after a frame was lost
- * (`frameGoes`): the thread may have become slower than it was timed.
+ * How many load at one time is measured: a frame that is laid while no frame holds a turn is timed from its
+ * laying to its token, which only the page of a frame can say. That is how long the thread takes over one
+ * frame, or longer where a frame whose turn ended by its bound is still read beside it. As many frames then
+ * load beside one as are read in the share of `silence`, the time that a loaded frame may stay silent. One
+ * frame loads at a time until so many have been timed, and again after a frame was lost (`frameGoes`): the
+ * thread may have become slower than it was timed.
  *
  * Where as many frames stand as may, a block that is near gets its frame only in the place of one that stands
  * farther from the seen part than the block itself: the farthest goes, and its block waits to be laid anew.
@@ -94,9 +95,9 @@ export function frameTurns(view: View | null, silence: number): Turns {
   /** The blocks whose frames stand, each with the way to take its frame away and the way to lay it anew. */
   const live = new Map<Element, { away: () => void; lay: LaysFrame }>()
   let loading = 0
-  /** How long the thread took over each of the last frames that loaded alone, in milliseconds, the newest last. */
+  /** How long the thread took over each of the last frames that were timed, in milliseconds, the newest last. */
   let readings: number[] = []
-  /** The laying that is being timed: the one beside which no other frame loads. */
+  /** The laying that is being timed: the one that was made while no frame held a turn. */
   let timed: Turn | undefined
 
   /** How many frames may be loading now: one, and as many beside it as are read in the share of the silence. A time that is no time, as of a clock that was set back, leaves one. */
