@@ -3,6 +3,7 @@ import type { CompassSide } from '../../geometry/outline'
 import { facedOnStage } from '../../geometry/stageSides'
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { nodeLabelPlacement } from '../../model/defaults'
+import type { LabelPlacement } from '../../model/defaults'
 import { rotateLocal } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { NodeItem, ShapeKind, Size3, Vec2 } from '../../model/types'
@@ -31,6 +32,19 @@ export const CORNER_INSET = zoneTitle({ width: 0, fontSize: 0 }).north
 export const FLOAT_GAP = 10
 /** How far a flat label is raised off the surface it lies on, so the two never share a depth. */
 export const LABEL_LIFT = 0.5
+/**
+ * The tag behind a floating label, as fractions of the label's font size: the room either side of its words,
+ * the room over and under them, and the round of its corners. The scene cuts the tag by them, the inline label
+ * editor lays its box by them and the readable names keep clear of the tag by them.
+ */
+export const TAG_PAD_X = 0.5
+export const TAG_PAD_Y = 0.16
+export const TAG_RADIUS = 0.42
+
+/** How wide the border round a tag is, for a shape whose own border is `strokeWidth` wide: none where the shape has none. */
+export function tagBorder(strokeWidth: number): number {
+  return strokeWidth > 0 ? Math.max(1, Math.min(strokeWidth, 2)) * 0.6 : 0
+}
 
 export interface LabelBox {
   /** Width the text wraps at. */
@@ -85,6 +99,11 @@ export function faceLabelBox(kind: ShapeKind, size: Size3, fontSize: number): La
 /** Wrapping width of a floating label: it is not confined by the face, only kept about as wide as its shape. */
 export function floatingLabelWidth(size: Size3, fontSize: number): number {
   return Math.max(fontSize, size.width - FACE_INSET * 2)
+}
+
+/** How wide the words on a shape's tag may run: a caption is not confined to its shape's width lying down, and is not standing up. */
+export function tagWidth(placement: LabelPlacement, size: Size3, fontSize: number): number {
+  return placement === 'below' ? captionWidth(size) : floatingLabelWidth(size, fontSize)
 }
 
 /**

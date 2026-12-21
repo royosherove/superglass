@@ -55,6 +55,9 @@ Undo, Ctrl+Z (Cmd+Z on a Mac), is the drawing's: adding, changing, switching or 
 
 Where the contract cannot say what you asked, the agent makes the nearest thing it can and says what is missing.
 
+To start from an example instead, open Help, Extend Superglass, open a row and press "Save as a file" beside
+an example: change that file in any editor, then add it with File, Extensions, "Add from a file".
+
 ## Who can add one
 
 **The app's own agent and an agent on the MCP server cannot add an extension without your button.** Their four

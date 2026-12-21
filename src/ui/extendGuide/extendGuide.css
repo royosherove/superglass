@@ -142,3 +142,11 @@
   grid-column: 2;
   color: var(--text-faint);
 }
+
+/* The button that saves an example: under its words. Its sign begins where they begin: the small button of the kit has this much room at its side. */
+.xg__save {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: var(--sp-1);
+  margin-left: calc(-1 * var(--sp-2));
+}

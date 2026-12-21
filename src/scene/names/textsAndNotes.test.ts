@@ -7,8 +7,12 @@ import type { Box } from '../factory/plateLayout'
 import { boxesMeet, layOutNames, NAME_AIR, NAME_CLEAR, namePlaces } from './nameRules'
 import type { NameAsk, NameLayout, NameOptions, NamePlace, NameStage } from './nameRules'
 import drawing from './ShapeNames.tsx?raw'
+import { FLOAT_GAP, LABEL_LIFT, TAG_PAD_X, TAG_PAD_Y, tagBorder } from '../nodes/labelLayout'
+import { fontVariant, layoutText } from '../nodes/textFit'
 import { boxesHeld, walledIn } from './testkit'
-import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
+import { notesStoodOn, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import type { LabelView, WordsShown } from './textsAndNotes'
+import reckoning from './textsAndNotes.ts?raw'
 
 /**
  * The texts and notes that a readable name keeps clear of: which shapes they are, by the one answer that
@@ -19,6 +23,8 @@ import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
  */
 
 const box = (x: number, y: number, width = 24, height = 24): Box => ({ x, y, width, height })
+/** A text or a note whose words lie on it: the box of its words is the box of its body. */
+const lying = (body: Box): WordsShown => ({ body, words: body })
 const LAYER = 'layer'
 const shape = (id: ID, more: Partial<Parameters<typeof createNode>[0]> = {}): NodeItem => createNode({ id, layerId: LAYER, ...more })
 /** The shapes as a drawing sees them, one beside the other, and the document's shapes by their ids. */
@@ -30,9 +36,9 @@ describe('the boxes of the texts and notes that a drawing shows', () => {
   it('a sticky note and a text among the shapes: their two boxes and no other, in the order of the shapes', () => {
     const { shapes, byId } = seen([shape('box', { kind: 'box' }), shape('note', { kind: 'note' }), shape('picture', { kind: 'image' }), shape('text', { kind: 'text' })])
     const boxes = textAndNoteBoxes(shapes, byId)
-    expect(boxes).toEqual([shapes[1].box, shapes[3].box])
+    expect(boxes).toEqual([lying(shapes[1].box), lying(shapes[3].box)])
     // The very boxes of the shapes, not copies: the rule tells a box by itself.
-    expect(boxes[0]).toBe(shapes[1].box)
+    expect(boxes[0].words).toBe(shapes[1].box)
   })
 
   it('a box, a picture and a shape of a pack that its theme draws as a picture: none', () => {
@@ -46,13 +52,13 @@ describe('the boxes of the texts and notes that a drawing shows', () => {
     const plain = shape('secret', { concept: 'secret', theme: CLASSIC_THEME })
     expect(plain.kind).toBe('note')
     const { shapes, byId } = seen([shape('box', { kind: 'box' }), plain])
-    expect(textAndNoteBoxes(shapes, byId)).toEqual([shapes[1].box])
+    expect(textAndNoteBoxes(shapes, byId)).toEqual([lying(shapes[1].box)])
   })
 
   it('a shape that the drawing does not show, and a shape that the document no longer has, give none', () => {
     const { shapes, byId } = seen([shape('note', { kind: 'note' }), shape('text', { kind: 'text' })])
-    expect(textAndNoteBoxes([shapes[1]], byId)).toEqual([shapes[1].box])
-    expect(textAndNoteBoxes(shapes, { text: byId.text })).toEqual([shapes[1].box])
+    expect(textAndNoteBoxes([shapes[1]], byId)).toEqual([lying(shapes[1].box)])
+    expect(textAndNoteBoxes(shapes, { text: byId.text })).toEqual([lying(shapes[1].box)])
   })
 
   it('on a drawing with no text and no note there is no box, in every shape theme: every name is laid among what it was laid among before', () => {
@@ -75,7 +81,7 @@ describe('the names’ drawing', () => {
 
   it('hands the boxes of the texts and notes to the stage once, from the shapes it has seen, with the names that may lie on them', () => {
     expect(drawing.match(/textAndNoteBoxes\(/g)).toHaveLength(1)
-    expect(drawing).toContain('const notes = textAndNoteBoxes(shapes, doc.nodes)\n    before.push(...notes)\n')
+    expect(drawing).toContain('const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)\n    for (const note of notes) before.push(note.words)\n')
     expect(drawing).toContain('ownNotes: notesStoodOn(asks, notes) }')
   })
 })
@@ -91,12 +97,13 @@ const at = (ask: NameAsk, place: NamePlace): Box => namePlaces(ask, true).find((
  * The stage as the names' drawing makes it: the shapes of the names (a zone is none) and the texts and notes
  * among `shapes`, the boxes of the texts and notes after the `plates` in what stands before every name, and the
  * names that may lie on them. `clear: false`: the stage as it was before names kept clear of texts and notes.
+ * `standing`: the boxes of the words that stand up out of their shapes.
  */
-function stage(asks: readonly NameAsk[], words: readonly Words[], given: { plates?: readonly Box[]; clear?: boolean; frame?: NameStage['frame'] } = {}): NameStage {
+function stage(asks: readonly NameAsk[], words: readonly Words[], given: { plates?: readonly Box[]; clear?: boolean; frame?: NameStage['frame']; standing?: ReadonlyMap<ID, Box> } = {}): NameStage {
   const shapes = [...asks.filter((ask) => ask.lies !== 'corner').map((ask) => ({ id: ask.id, box: ask.shape })), ...words.map(({ id, box: where }) => ({ id, box: where }))]
   const nodes = Object.fromEntries([...asks.map((ask) => [ask.id, { kind: 'box' as const }]), ...words.map((each) => [each.id, { kind: each.kind ?? ('note' as const) }])])
-  const notes = given.clear === false ? [] : textAndNoteBoxes(shapes, nodes)
-  return { frame: given.frame ?? FRAME, signs: [], tabs: [], lines: [], shapes, before: [...(given.plates ?? []), ...notes], ownNotes: notesStoodOn(asks, notes) }
+  const notes = given.clear === false ? [] : textAndNoteBoxes(shapes, nodes, given.standing)
+  return { frame: given.frame ?? FRAME, signs: [], tabs: [], lines: [], shapes, before: [...(given.plates ?? []), ...notes.map((note) => note.words)], ownNotes: notesStoodOn(asks, notes) }
 }
 const laid = (asks: readonly NameAsk[], words: readonly Words[], given: Parameters<typeof stage>[2] = {}, opts: NameOptions = {}): NameLayout => layOutNames(asks, stage(asks, words, given), opts)
 const places = (layout: NameLayout): Array<{ id: ID; place: NamePlace; box: Box }> => [...layout.names.values()].map((put) => ({ id: put.id, place: put.place, box: put.box }))
@@ -181,7 +188,7 @@ describe('a shape that stands on a note, or under a text that is laid over it', 
 
   it('the name of another shape keeps clear of that note', () => {
     const other = name('other', box(300, 400))
-    expect(notesStoodOn([home, other], [ground.box])).toEqual(new Map([['home', [ground.box]]]))
+    expect(notesStoodOn([home, other], [lying(ground.box)])).toEqual(new Map([['home', [ground.box]]]))
     expect(laid([home, other], [ground], { clear: false }).names.get('other')!.place).toBe('under')
     const put = laid([home, other], [ground]).names.get('other')!
     expect(put.place).toBe('left')
@@ -190,7 +197,7 @@ describe('a shape that stands on a note, or under a text that is laid over it', 
 
   it('a note beside it that only reaches its edge is no ground of its own: the name keeps clear of it', () => {
     const beside: Words = { id: 'beside', box: box(420, 318, 45, 45) }
-    expect(notesStoodOn([home], [beside.box])?.get('home')).toBeUndefined()
+    expect(notesStoodOn([home], [lying(beside.box)])?.get('home')).toBeUndefined()
     expect(laid([home], [beside]).names.get('home')!.place).not.toBe('under')
   })
 
@@ -234,5 +241,108 @@ describe('what the texts and notes cost the layout', () => {
     expect(places(withNotes.layout)).toEqual(places(plain.layout))
     expect(withNotes.all).toBeGreaterThan(plain.all)
     expect(withNotes.all).toBeLessThanOrEqual(plain.all * 2)
+  })
+})
+
+/** The names float in the 3D view; they lie in it; the flat view, where every name lies; a camera near level, where every name stands. */
+const FLOATS: LabelView = { in3d: true, low: false, floats: true }
+const LIES: LabelView = { in3d: true, low: false, floats: false }
+const FLAT: LabelView = { in3d: false, low: false, floats: true }
+const LOW: LabelView = { in3d: true, low: true, floats: false }
+/** A text of 300 by 200 units and a note of 160 by 120, each with one short line. */
+const ledger = shape('ledger', { kind: 'text', label: 'Ledger', size: { width: 300, height: 0, depth: 200 } })
+const memo = shape('memo', { kind: 'note', label: 'Ask Mira', size: { width: 160, height: 4, depth: 120 } })
+/** The words of a shape as the label font lays them at a width. */
+const laidAt = (node: NodeItem, words: string, width: number) => layoutText(words, node.style.fontSize, width, fontVariant(node.style.bold, node.style.italic), node.style.font)
+
+describe('the words of a text or a note where they stand up', () => {
+  it('a text stands on its own spot: its block is its words from the foot up, not its footprint', () => {
+    const block = wordsStanding(ledger, FLOATS)!
+    const words = laidAt(ledger, 'Ledger', 300 - 16)
+    expect(block).toEqual({ width: words.width, height: words.height, foot: LABEL_LIFT })
+    expect(block.width).toBeLessThan(ledger.size.width / 2)
+    // Seen at 2 px a unit with its foot at 400, 300: centred on the foot and wholly over it.
+    expect(wordsSeen(block, { x: 400, y: 300 }, 2)).toEqual({ x: 400 - words.width, y: 300 - words.height * 2, width: words.width * 2, height: words.height * 2 })
+  })
+
+  it('a note’s words stand on a tag over the note: its block is the whole tag, border and all', () => {
+    const block = wordsStanding(memo, FLOATS)!
+    const words = laidAt(memo, 'Ask Mira', 160 - 16)
+    const border = tagBorder(memo.style.strokeWidth)
+    const padY = memo.style.fontSize * TAG_PAD_Y + border
+    expect(block.width).toBeCloseTo(words.width + (memo.style.fontSize * TAG_PAD_X + border) * 2, 9)
+    expect(block.height).toBeCloseTo(words.height + padY * 2, 9)
+    expect(block.foot).toBeCloseTo(memo.size.height + FLOAT_GAP - padY, 9)
+  })
+
+  it('a note that is a page stands by the tag of its first line', () => {
+    const page: NodeItem = { ...shape('page', { kind: 'note', label: 'Ask Mira\n\nShe keeps the rota of the week and the keys of the store room.', size: memo.size }), labelAs: 'markdown' }
+    expect(wordsStanding(page, FLOATS)).toEqual(wordsStanding(memo, FLOATS))
+  })
+
+  it('where the words lie on their shape there is no block: in the flat view, and in the 3D view while the names lie', () => {
+    for (const node of [ledger, memo]) {
+      expect(wordsStanding(node, FLAT), node.id).toBeNull()
+      expect(wordsStanding(node, LIES), node.id).toBeNull()
+    }
+  })
+
+  it('a camera near level stands them up whatever the drawing says of its names', () => {
+    for (const node of [ledger, memo]) expect(wordsStanding(node, LOW), node.id).toEqual(wordsStanding(node, FLOATS))
+    expect(wordsStanding(ledger, LOW)).not.toBeNull()
+  })
+
+  it('a shape whose words are not all it is, and a text with no words, have none', () => {
+    expect(wordsStanding(shape('box', { kind: 'box', label: 'Ledger' }), FLOATS)).toBeNull()
+    expect(wordsStanding(shape('bare', { kind: 'text', label: '' }), FLOATS)).toBeNull()
+  })
+
+  it('a block is kept by its words and its size: the same text at another place is not laid out again', () => {
+    const block = wordsStanding(ledger, FLOATS)
+    expect(wordsStanding({ ...ledger, id: 'moved', position: { x: 900, z: -40 } }, FLOATS)).toBe(block)
+    expect(wordsStanding({ ...ledger, label: 'Ledger of May' }, FLOATS)).not.toBe(block)
+    expect(wordsStanding({ ...ledger, style: { ...ledger.style, fontSize: ledger.style.fontSize * 2 } }, FLOATS)!.height).toBeCloseTo(block!.height * 2, 6)
+  })
+
+  it('is reckoned from the shape and the view alone: a shape that nothing draws has its block, and nothing of a scene is read', () => {
+    expect(wordsStanding(shape('unseen', { kind: 'text', label: 'Ledger', size: ledger.size }), FLOATS)).toEqual(wordsStanding(ledger, FLOATS))
+    expect(reckoning).not.toMatch(/from 'three'|@react-three|textRenderInfo|blockBounds/)
+  })
+})
+
+describe('the boxes of words that stand up, among the names', () => {
+  const HOME = box(400, 300)
+  const home = name('home', HOME)
+  /** A note of 150 by 150 px under the shape, and its tag of 60 by 20 px that floats over the place above the shape. */
+  const ground: Words = { id: 'ground', box: box(330, 280, 150, 150) }
+  const tag = box(382, 262, 60, 20)
+  const standing = new Map([['ground', tag]])
+
+  it('the box of a text or note whose words stand is the box of those words, and its body’s stays its own', () => {
+    const { shapes, byId } = seen([shape('note', { kind: 'note' }), shape('text', { kind: 'text' })])
+    const shown = textAndNoteBoxes(shapes, byId, new Map([['note', tag]]))
+    expect(shown).toEqual([{ body: shapes[0].box, words: tag }, lying(shapes[1].box)])
+    expect(shown[0].words).toBe(tag)
+  })
+
+  it('which shape stands on a note is asked of the note’s body, and the name may then lie on the note’s words: the very box that stands before the names', () => {
+    const made = stage([home], [ground], { standing })
+    expect(made.before).toEqual([tag])
+    expect(made.ownNotes!.get('home')![0]).toBe(made.before[0])
+    // A shape whose middle lies within the tag and not within the note stands on nothing.
+    expect(notesStoodOn([name('high', box(400, 260))], [{ body: ground.box, words: tag }])!.size).toBe(0)
+  })
+
+  it('the name of another shape keeps clear of the tag and may lie where the note’s body is', () => {
+    /** It stands over the note’s edge, not on the note: its first place, under it, reaches the body of the note and is clear of the tag. */
+    const other = name('other', box(340, 250))
+    expect(laid([other], [ground]).names.get('other')!.place).not.toBe('under')
+    expect(laid([other], [ground], { standing }).names.get('other')!.place).toBe('under')
+    /** Its first place meets the tag alone. */
+    const near = name('near', box(400, 226))
+    expect(laid([near], [ground], { clear: false }).names.get('near')!.place).toBe('under')
+    const put = laid([near], [ground], { standing }).names.get('near')!
+    expect(put.place).not.toBe('under')
+    expect(boxesMeet(put.box, tag, NAME_AIR)).toBe(false)
   })
 })

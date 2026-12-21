@@ -37,8 +37,16 @@ describe('the rows of what a person can add', () => {
     expect(declarations(CSS, '.xg__example').get('grid-template-columns')).toBe('minmax(0, 1fr) minmax(0, 2fr)')
   })
 
+  it('stand the button that saves an example under its words, where they begin, a step of the scale below them: a long name never pushes it out', () => {
+    const save = declarations(CSS, '.xg__save')
+    expect([save.get('grid-column'), save.get('justify-self')]).toEqual(['2', 'start'])
+    expect(save.get('margin-top')).toMatch(/^var\(--sp-[0-9]\)$/)
+    expect(save.get('margin-left')).toMatch(/^calc\(-1 \* var\(--sp-[0-9]\)\)$/)
+    expect(['width', 'min-width', 'position', 'float'].filter((property) => save.has(property))).toEqual([])
+  })
+
   it('set every size and colour by a token', () => {
-    for (const selector of ['.xg__name', '.xg__about', '.xg__who', '.xg__chevron', '.xg__more', '.xg__examples-head', '.xg__example-name', '.xg__found']) {
+    for (const selector of ['.xg__name', '.xg__about', '.xg__who', '.xg__chevron', '.xg__more', '.xg__examples-head', '.xg__example-name', '.xg__found', '.xg__save']) {
       for (const [property, value] of declarations(CSS, selector)) {
         if (property === 'color' || property === 'font-size') expect(value, `${selector} ${property}`).toMatch(/^var\(--[a-z-]+\)$/)
       }

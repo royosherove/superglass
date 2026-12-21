@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { extendPrompt } from '../../api/extendPrompt'
 import { getCommand, runCommand } from '../../commands/registry'
@@ -11,8 +11,9 @@ import { Button, Dialog } from '../kit'
 import { Icon } from '../kit/Icon'
 import { useCopy } from '../kit/useCopy'
 import { EXTEND_GUIDE_TITLE } from './guideCommand'
-import { byItselfSays, CLOSE, COPY_PROMPT, copyFor, doorFor, EXAMPLES, examplesOf, examplesOfSays, guideSays, pageSays, whoMakesSays } from './guideWords'
+import { byItselfSays, CLOSE, COPY_PROMPT, copyFor, doorFor, EXAMPLES, examplesOf, examplesOfSays, guideSays, pageSays, SAVE_EXAMPLE, saveFor, whoMakesSays } from './guideWords'
 import type { RowExample } from './guideWords'
+import { saveExample } from './saveExample'
 import './extendGuide.css'
 
 function close(): void {
@@ -47,7 +48,22 @@ function CopyPrompt({ row }: { row: WayRow }) {
   )
 }
 
-/** The examples of one way under a heading, each with what it shows and where it is found: read when they are first drawn. */
+/**
+ * The quiet button of an example that is one file of a kind: it hands that file to the person, who changes it
+ * and adds it. The dialog and the row stay as they are, and the focus stays on the button.
+ */
+function SaveExample({ name, file }: { name: string; file: NonNullable<RowExample['file']> }) {
+  return (
+    <Button variant="ghost" size="sm" icon={<Download />} className="xg__save" aria-label={saveFor(name)} onClick={() => void saveExample(file)} data-extend-save>
+      {SAVE_EXAMPLE}
+    </Button>
+  )
+}
+
+/**
+ * The examples of one way under a heading, each with what it shows and where it is found, and with a button
+ * that saves it where it is one file of a kind: read when they are first drawn.
+ */
 function Examples({ way, head }: { way: string; head: string }) {
   const [found, setFound] = useState<readonly RowExample[]>([])
   useEffect(() => {
@@ -71,6 +87,7 @@ function Examples({ way, head }: { way: string; head: string }) {
             <span className="xg__example-name">{example.name}</span>
             {example.shows !== undefined && <span>{example.shows}</span>}
             {example.found !== undefined && <span className="xg__found">{example.found}</span>}
+            {example.file !== undefined && <SaveExample name={example.name} file={example.file} />}
           </li>
         ))}
       </ul>
@@ -80,8 +97,8 @@ function Examples({ way, head }: { way: string; head: string }) {
 
 /**
  * What an open row adds under its words: its examples by name, then those of what it brings and is also made
- * alone, and the one line of what it cannot be. Words alone: it has no button and starts nothing. The examples
- * are read when the row is opened.
+ * alone, and the one line of what it cannot be. Words, and one button beside each example that can be saved
+ * as a file. The examples are read when the row is opened.
  */
 function RowMore({ row, id }: { row: WayRow; id: string }) {
   const page = pageSays(row)

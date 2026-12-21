@@ -24,9 +24,13 @@ import {
   cornerTitle,
   faceLabelBox,
   FLOAT_GAP,
-  floatingLabelWidth,
   LABEL_LIFT,
+  TAG_PAD_X,
+  TAG_PAD_Y,
+  TAG_RADIUS,
   tagBlock,
+  tagBorder,
+  tagWidth,
 } from './labelLayout'
 import type { FaceSpot } from './labelLayout'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
@@ -353,9 +357,9 @@ function plateGeometry(width: number, height: number, radius: number): ShapeGeom
   return new ShapeGeometry(shape, 5)
 }
 
-/** How wide the words on a shape's tag may run: a caption is not confined to its shape's width lying down, and is not standing up. */
-function tagWidth({ placement, size, style }: NodeLabelProps): number {
-  return placement === 'below' ? captionWidth(size) : floatingLabelWidth(size, style.fontSize)
+/** How wide the words on this shape's tag may run. */
+function tagWidthOf({ placement, size, style }: NodeLabelProps): number {
+  return tagWidth(placement, size, style.fontSize)
 }
 
 /**
@@ -367,7 +371,7 @@ function tagWidth({ placement, size, style }: NodeLabelProps): number {
 function FloatingLabel(props: NodeLabelProps) {
   const { label, style, tagColor, fill, stroke, standing, opacity, face } = props
   const variant = fontVariant(style.bold, style.italic)
-  const maxWidth = tagWidth(props)
+  const maxWidth = tagWidthOf(props)
   const estimate = useMemo(() => layoutText(label, style.fontSize, maxWidth, variant, style.font), [label, style.fontSize, maxWidth, variant, style.font])
   // The tag is as large as the text on it. For text in the label font that is known before it is drawn, so
   // the tag is right from its first frame. Text painted with the system's fonts is as wide as those fonts make
@@ -388,12 +392,12 @@ function FloatingLabel(props: NodeLabelProps) {
     [key],
   )
   const block = tagBlock(estimate, painted && measured?.key === key ? measured : null)
-  const padX = style.fontSize * 0.5
-  const padY = style.fontSize * 0.16
-  const border = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0
+  const padX = style.fontSize * TAG_PAD_X
+  const padY = style.fontSize * TAG_PAD_Y
+  const border = tagBorder(style.strokeWidth)
   const width = block.width + padX * 2
   const height = block.height + padY * 2
-  const radius = style.fontSize * 0.42
+  const radius = style.fontSize * TAG_RADIUS
   const plate = useMemo(() => plateGeometry(width, height, radius), [width, height, radius])
   const edge = useMemo(
     () => (border > 0 ? plateGeometry(width + border * 2, height + border * 2, radius + border) : null),
@@ -586,7 +590,7 @@ function DocumentLabel(props: NodeLabelProps & { upright: boolean }) {
   const { kind, label, size, style, color, opacity, upright } = props
   const rows = useNoteDocRows(label, style.font, props.pictures)
   if (rows.length === 0) return null
-  if (upright) return <FloatingLabel {...props} label={tagWords(firstLineOf(rows), style, tagWidth(props))} />
+  if (upright) return <FloatingLabel {...props} label={tagWords(firstLineOf(rows), style, tagWidthOf(props))} />
   return (
     <group position={[0, size.height + LABEL_LIFT, 0]} rotation={FLAT}>
       <NoteDocPage rows={rows} room={faceLabelBox(kind, size, style.fontSize)} style={style} color={color} opacity={opacity} turn={turnOf(props)} nodeId={props.nodeId} />

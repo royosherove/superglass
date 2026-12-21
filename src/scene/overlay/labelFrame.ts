@@ -12,11 +12,14 @@ import {
   cornerTitle,
   faceLabelBox,
   FLOAT_GAP,
-  floatingLabelWidth,
   LABEL_LIFT,
   nameTop,
   standingFaceSpot,
   standingSize,
+  TAG_PAD_X,
+  TAG_PAD_Y,
+  TAG_RADIUS,
+  tagWidth,
 } from '../nodes/labelLayout'
 import type { FaceSpot } from '../nodes/labelLayout'
 import { standsUp } from '../nodes/labelView'
@@ -69,10 +72,6 @@ export interface LabelFrame {
 const PAD_X = 4
 const PAD_Y = 3
 const RADIUS = 3
-/** The tag behind a floating label, as fractions of the font size (see FloatingLabel in scene/nodes/NodeLabel.tsx). */
-const TAG_PAD_X = 0.5
-const TAG_PAD_Y = 0.16
-const TAG_RADIUS = 0.42
 
 /** A place counted from the middle of a shape, level with the stage: a name does not turn with its shape. */
 function onPlane(node: NodeItem, dx: number, dz: number, y: number): Vec3 {
@@ -228,7 +227,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
       down: null,
       alignX: 0.5,
       alignY: 1,
-      wrapWidth: caption ? captionWidth(size) : floatingLabelWidth(size, style.fontSize),
+      wrapWidth: tagWidth(placement, size, style.fontSize),
       hug: true,
       padX: style.fontSize * TAG_PAD_X,
       padY: style.fontSize * TAG_PAD_Y,

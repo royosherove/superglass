@@ -113,7 +113,7 @@ export interface ParseOptions {
 type Raw = Record<string, unknown>
 
 /** What an extension says of itself; the five stamps are what its keeper says of it. */
-const SAID = ['format', 'version', 'id', 'kind', 'contract', 'name', 'about', 'content'] as const
+export const SAID = ['format', 'version', 'id', 'kind', 'contract', 'name', 'about', 'content'] as const
 const KNOWN: readonly string[] = [...SAID, 'by', 'made', 'changed', 'accepted', 'on', 'remembered']
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
 /**

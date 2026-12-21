@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Where labels face the camera, the small readable names of the 3D view keep clear of a text and of
+  a note's words where they really stand. A name no longer lies across a standing text or across the
+  tag over a note: it takes another place beside its shape, or stays out where none is free. The flat
+  view and labels that lie flat are as they were.
+- An example of a view, a rule or an icon set can be saved as a file of your own: in Help, Extend
+  Superglass, open a row and press "Save as a file" beside the example. Change the file in any editor
+  and add it with File, Extensions, "Add from a file".
 - After Show only the selection, a Sankey shows the bands between the bars that are shown and the
   names and amounts of those bars.
 - Layers that a drawing file puts at the same height read better. In the 3D view each of their names

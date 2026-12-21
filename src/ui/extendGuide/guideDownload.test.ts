@@ -10,6 +10,7 @@ import { importsOf, loadedWith } from '../../testing/imports'
 
 const BODY = 'src/ui/extendGuide/ExtendGuideBody.tsx'
 const TABLE_OF_EXAMPLES = '../../extend/exampleTable'
+const MAKER_OF_A_FILE = '../../extend/examples'
 const LATE = [BODY, 'src/ui/extendGuide/guideWords.ts', 'src/extend/ways.ts', 'src/api/extendPrompt.ts', 'src/extend/exampleTable.ts']
 
 describe('what of the dialog loads with the app', () => {
@@ -28,6 +29,12 @@ describe('what of the dialog loads with the app', () => {
     const taken = importsOf('src/ui/extendGuide/guideWords.ts').filter((line) => line.from === TABLE_OF_EXAMPLES && line.runs)
     expect(taken.map((line) => line.takes)).toEqual([''])
     expect(importsOf(BODY).filter((line) => line.from === TABLE_OF_EXAMPLES)).toEqual([])
+  })
+
+  it('the words take the maker of the file of an example by `import()` alone, and the body names it nowhere: it comes with the first row that is opened', () => {
+    const taken = importsOf('src/ui/extendGuide/guideWords.ts').filter((line) => line.from === MAKER_OF_A_FILE && line.runs)
+    expect(taken.map((line) => line.takes)).toEqual([''])
+    expect(importsOf(BODY).filter((line) => line.from === MAKER_OF_A_FILE)).toEqual([])
   })
 
   it('the mount takes its body by `import()` alone', () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
@@ -8,12 +9,14 @@ import { openApp } from './helpers.ts'
  * Opened from Help and from the list of commands, in the full and in the simple interface. Three rows, each with
  * one button that opens where its last step is done and a quiet one that copies three lines for an agent; the row of
  * the pack has one line more, for an icon set by itself, with two such buttons of its own; the name of a row opens it
- * to its examples and to what it cannot be; Escape closes and the focus comes back; nothing of the dialog is in the page before it is asked for.
+ * to its examples and to what it cannot be, and an example that is one file has a button that saves it; Escape closes and the focus comes back; nothing of the dialog is in the page before it is asked for.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const COMMAND = 'help.extend'
+/** The example of a view that the app ships, as its file says it. */
+const COSTS = JSON.parse(readFileSync(new URL('../src/extend/view/examples/costs.superglass-ext.json', import.meta.url), 'utf8')) as { id: string; name: string }
 const FULL = 'sample=tiny&mode=2d'
 const SIMPLE = 'shell=lean&app=basic&sample=tiny&mode=2d'
 
@@ -196,9 +199,9 @@ test('the name of a row opens it to its examples and to what it cannot be, and c
   await expect(examplesOf('icons').filter({ hasText: 'Try an example' }).first()).toBeAttached()
   await expect(parts.locator('p').last()).toContainText('runs no code')
 
-  // Its own: the pack to copy and the page that shows its files.
-  await expect(examplesOf('pack')).toHaveCount(1)
-  await expect(examplesOf('pack')).toContainText('examples/packs/hello')
+  // Its own: the packs to copy, each by its folder, and the page that shows their files.
+  await expect(examplesOf('pack').filter({ hasText: 'examples/packs/hello' })).toHaveCount(1)
+  await expect(examplesOf('pack').filter({ hasNotText: /examples\/packs\/[a-z0-9-]+/ })).toHaveCount(0)
   await expect(page.locator(`${GUIDE} [data-extend-page]`)).toContainText('extend.md')
 
   // By the pointer: a kind opens beside it.
@@ -206,8 +209,12 @@ test('the name of a row opens it to its examples and to what it cannot be, and c
   expect(await expanded()).toEqual(['true', 'false', 'true'])
   await expect(examplesOf('rule').first()).toBeVisible()
 
-  // Open, a row adds words alone, and the dialog scrolls inside: it never leaves the window.
-  await expect(page.locator(`${ROWS} button`)).toHaveCount(11)
+  // Open, a row adds words and, beside each example that the app offers as one file, a button that saves it.
+  // The dialog scrolls inside: it never leaves the window.
+  const offered = await page.locator(`${GUIDE} [data-extend-example]`).filter({ hasText: 'Try an example' }).count()
+  expect(offered).toBeGreaterThan(0)
+  await expect(page.locator(`${GUIDE} [data-extend-save]`)).toHaveCount(offered)
+  await expect(page.locator(`${ROWS} button`)).toHaveCount(11 + offered)
   await expect(dialog(page).locator('a, input, pre, code')).toHaveCount(0)
   const box = (await dialog(page).boundingBox())!
   expect(box.y).toBeGreaterThanOrEqual(0)
@@ -286,5 +293,38 @@ test('in the simple interface the row stands under “Menu”, Help, and in the 
   await guideStands(page)
   await page.keyboard.press('Escape')
   await expect(page.locator(GUIDE)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('an example of a view is saved as a file by the keyboard: the download bears its id and holds the example, one message names it, and that file with its name changed is added by File, Extensions', async ({ page }) => {
+  const errors = await openApp(page, FULL)
+  await page.waitForFunction(() => !!window.__app.extend)
+  await page.evaluate((command) => window.__app.runCommand(command), COMMAND)
+  await guideStands(page)
+  const view = page.locator(`${ROWS}[data-extend-way="view"]`)
+  const name = view.locator('[data-extend-opens]')
+  await name.click()
+  const save = view.locator('[data-extend-save]')
+  await expect(save).toHaveCount(1)
+  await expect(save).toHaveAccessibleName(`Save as a file: ${COSTS.name}`)
+
+  await save.focus()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+  const fileName = `${COSTS.id}.superglass-ext.json`
+  expect(download.suggestedFilename()).toBe(fileName)
+  const text = readFileSync(await download.path(), 'utf8')
+  expect(JSON.parse(text)).toEqual(COSTS)
+  // The dialog and the row stand, the focus is on the button, and one message says the name and where a changed file goes.
+  await expect(save).toBeFocused()
+  await expect(name).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.chrome-toast__text')).toHaveText([`Downloaded the example as “${fileName}”: add your changed file with File, Extensions, “Add from a file”.`])
+
+  // The road that the message names, walked: the file under a name of its own stands in File, Extensions as added.
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.__app.runCommand('extend.manage'))
+  const manager = page.getByRole('dialog')
+  await expect(manager.locator('[data-extend-add-file]')).toHaveText(/^Add from a file/)
+  await manager.locator('[data-extend-file]').setInputFiles({ name: fileName, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...JSON.parse(text), name: 'Freight by the mile' })) })
+  await expect(manager.locator(`.xt__row--added[data-extend-row="${COSTS.id}"] .xt__name`)).toHaveText('Freight by the mile')
   expect(errors).toEqual([])
 })

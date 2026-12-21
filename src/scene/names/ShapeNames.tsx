@@ -7,6 +7,7 @@ import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { resolveNodeFactory } from '../../model/factory'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
+import { labelFloats } from '../../model/labelFloats'
 import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
@@ -32,6 +33,7 @@ import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
 import { signEndsAt, signSide } from '../cornerMarks/zoneSignRules'
 import { captionWidth, cornerTitle, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
+import { lowView } from '../nodes/labelView'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
 import { wheelTurnsMade } from '../stage/framings'
@@ -58,7 +60,8 @@ import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
 import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
-import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
+import { notesStoodOn, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import type { LabelView, WordsBlock } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
 /**
@@ -251,6 +254,22 @@ function seenAt(world: Vector3, root: Object3D, camera: Camera, width: number, h
   world.applyMatrix4(root.matrixWorld).project(camera)
   if (!(world.z > -1 && world.z < 1)) return null
   return { x: (world.x * 0.5 + 0.5) * width, y: (0.5 - world.y * 0.5) * height }
+}
+
+/** One unit of the drawing up the page from a block of words, as the camera sees it. */
+const lifted = new Vector3()
+const upward = new Vector3()
+
+/**
+ * Where a block of words that stands and faces the camera is seen; null behind the camera. `foot` is the middle
+ * of its lower edge among the stage's content. Such a block is as large on the page as one unit of the drawing
+ * is at its foot, whichever way the camera looks. Changes `foot`.
+ */
+function standingSeen(foot: Vector3, block: WordsBlock, root: Object3D, camera: Camera, width: number, height: number): Box | null {
+  const scale = upward.setFromMatrixColumn(root.matrixWorld, 1).length()
+  lifted.copy(foot).applyMatrix4(root.matrixWorld).add(upward.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(scale)).project(camera)
+  const at = seenAt(foot, root, camera, width, height)
+  return at && wordsSeen(block, at, at.y - (0.5 - lifted.y * 0.5) * height)
 }
 
 /** The point of the stage at the height `y` that is seen at a place of the frame; null where the line of sight never comes to that height. */
@@ -933,6 +952,9 @@ function Names() {
 
     // Every shape that is drawn, as it is seen; and of those the names that are small.
     const shapes: Array<{ id: ID; box: Box }> = []
+    /** Where the words of a text or a note stand up out of their shape: the box of the words as they are drawn. */
+    const wordsStand = new Map<ID, Box>()
+    const labels: LabelView = { in3d, low: in3d && lowView(), floats: labelFloats(doc) }
     const ranks: Array<NameRank & { ask: NameAsk }> = []
     // The bars of a Sankey that stand by hand, and how far from each the layout lays it, as it is seen.
     const byHand = barsByHand(doc)
@@ -1037,6 +1059,9 @@ function Names() {
       const box: Box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
       const zone = node.kind === 'zone'
       if (!zone) shapes.push({ id, box })
+      const block = wordsStanding(node, labels)
+      const stood = block && standingSeen(point.set(node.position.x, base + block.foot, node.position.z), block, root, camera, width, height)
+      if (stood) wordsStand.set(id, stood)
       const laidBack = byHand.back.get(id)
       const seenBack = laidBack && backAsSeen(node.position, laidBack, (x, z) => seenAt(point.set(x, base, z), root, camera, width, height))
       if (seenBack) back.set(id, seenBack)
@@ -1189,8 +1214,8 @@ function Names() {
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
     // And every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
-    const notes = textAndNoteBoxes(shapes, doc.nodes)
-    before.push(...notes)
+    const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
+    for (const note of notes) before.push(note.words)
     // Every layer's tab that is drawn, by its corners as they are seen.
     const quads: Pt[][] = []
     if (looksForTabs(now, tabs.current.at, single || seen.fresh)) {

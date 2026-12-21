@@ -5,14 +5,20 @@ import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extendPrompt } from '../../api/extendPrompt'
 import { connectFacts } from '../../api/testing/connectFacts'
+import { saidAlone } from '../../drop/words'
 import { registerAllCommands } from '../../commands/defs'
 import { getCommand, runCommand } from '../../commands/registry'
 import { registerBuiltInKinds } from '../../extend/builtInKinds'
 import { examples } from '../../extend/exampleTable'
+import { exampleFile } from '../../extend/examples'
 import { iconsKind } from '../../extend/icons/kind'
-import { noteRow, registerNoteKind } from '../../extend/testKind'
+import { kindOf, kinds, registerKind } from '../../extend/kinds'
+import type { KindRow } from '../../extend/kinds'
+import { note, noteRow, noteWork, registerNoteKind } from '../../extend/testKind'
 import { everyWay, kindsWithRow, PACK_WAY, ways } from '../../extend/ways'
 import { NAME, TECH } from '../../name.mjs'
+import { downloadSaid } from '../../persistence/files'
+import { catchDownloads, diskFile, installPickers, removePickers } from '../../persistence/testing/app'
 import { useUI } from '../../store/uiStore'
 import { connect, useConnect } from '../connect/store'
 import { COPY_PROMPT } from '../connect/words'
@@ -20,7 +26,7 @@ import { useExtendUi } from '../extend/open'
 import { COPIED, NOT_COPIED } from '../kit/useCopy'
 import { ExtendGuideDialog } from './ExtendGuideDialog'
 import { EXTEND_GUIDE } from './guideCommand'
-import { EXAMPLES, examplesOfSays, foundAt, pageSays } from './guideWords'
+import { EXAMPLES, exampleDownloadedAs, exampleDownloadedInstead, exampleNotChanged, exampleSavedAs, examplesOf, examplesOfSays, foundAt, pageSays } from './guideWords'
 
 /** The dialog that says what a person can add of their own, drawn in a page. */
 
@@ -50,7 +56,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   registerBuiltInKinds()
-  useUI.setState({ appMode: 'factory', dialog: null })
+  useUI.setState({ appMode: 'factory', dialog: null, toasts: [] })
   registerAllCommands()
   // No server is asked: what it says of itself is laid by a row, and a look is counted.
   vi.spyOn(connect, 'look').mockResolvedValue()
@@ -68,6 +74,7 @@ afterEach(async () => {
   opener.remove()
   useUI.setState({ dialog: null })
   useConnect.setState({ facts: null })
+  removePickers()
   vi.restoreAllMocks()
 })
 
@@ -79,7 +86,20 @@ const copies = () => rows().map((row) => row.querySelector<HTMLElement>('[data-e
 const packsTitle = () => getCommand(PACK_WAY.door)!.title
 const names = () => rows().map((row) => row.querySelector<HTMLElement>('[data-extend-opens]')!)
 const opened = () => [...document.querySelectorAll<HTMLElement>('[data-extend-more]')]
-const shown = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-extend-example]')].map((line) => [...line.children].map(text))
+/** The words of each line of an example: its button is no word of it. */
+const shown = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-extend-example]')].map((line) => [...line.querySelectorAll(':scope > span')].map(text))
+/** The buttons that save an example. */
+const saves = (within: Element = document.body) => [...within.querySelectorAll<HTMLElement>('[data-extend-save]')]
+/** The name of the example on whose line a button stands. */
+const exampleAt = (button: Element) => text(button.closest('[data-extend-example]')?.querySelector('.xg__example-name'))
+/** What the app said, oldest first. */
+const said = () => useUI.getState().toasts.map((toast) => toast.message)
+/** The examples of a kind that are a file of it, as the registry and the maker of the file answer them. */
+const filesOf = async (kind: string) =>
+  ((await kindOf(kind)?.examples?.()) ?? []).flatMap((example) => {
+    const file = exampleFile(example)
+    return file === null ? [] : [{ name: example.name, file }]
+  })
 /** The line of the icon set on the row of the pack, with its own two buttons. */
 const also = () => rows()[0].querySelector<HTMLElement>('[data-extend-also="icons"]')!
 const alsoDoor = () => also().querySelector<HTMLElement>('[data-extend-door]')!
@@ -90,11 +110,24 @@ const iconsRow = () => ways()[0].madeAlone![0]
 const rowAt = (id: string) => rows().findIndex((row) => row.dataset.extendWay === id || row.querySelector(`[data-extend-also="${id}"]`) !== null)
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
 const press = async (el: Element) => act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-/** A press on the name of a row, and the turns in which the table of examples is read. */
+/** A press on the name of a row, and the turns in which its examples are read: those of every way, asked after the row asked its own. */
 const pressName = async (at: number) => {
   await press(names()[at])
-  await act(async () => void (await examples()))
+  await act(async () => void (await Promise.all(everyWay().map((way) => examplesOf(way.id)))))
 }
+/** A press on a button that saves, and the turns in which the file is placed and the message said. */
+const pressSave = async (el: Element) => {
+  await press(el)
+  await act(async () => new Promise((done) => setTimeout(done, 0)))
+}
+/** The dialog with the row View open, and the first button there that saves: that of the first example of the kind. */
+const openAtView = async () => {
+  await openIt()
+  await pressName(1)
+  return saves(rows()[1])[0]
+}
+/** A kind for these rows alone: its examples are the ones a row hands it. */
+const ledgerRow = (examples: readonly { name: string; extension: unknown }[]): KindRow => ({ ...noteRow, id: 'ledger', name: 'Ledger', plural: 'Ledgers', examples: async () => examples })
 const openIt = async () => {
   opener.focus()
   await act(async () => void runCommand(EXTEND_GUIDE))
@@ -256,12 +289,15 @@ describe('the dialog that says what a person can add', () => {
     await act(async () => back())
   })
 
-  it('starts nothing from an open row: it adds no button, no link and no field; a second press closes it, the focus stays on the name and Escape still closes the dialog', async () => {
+  it('adds to an open row one button for each example that is a file of a kind and nothing else, no link and no field; a second press closes it, the focus stays on the name and Escape still closes the dialog', async () => {
     await openIt()
-    const before = dialog()!.querySelectorAll('button').length
+    const before = [...dialog()!.querySelectorAll('button')]
     names()[2].focus()
     await pressName(2)
-    expect(dialog()!.querySelectorAll('button')).toHaveLength(before)
+    const added = [...dialog()!.querySelectorAll('button')].filter((button) => !before.includes(button))
+    expect(added).toEqual(saves(rows()[2]))
+    expect(added.map(exampleAt)).toEqual((await filesOf(ways()[2].id)).map((one) => one.name))
+    expect(added.length).toBeGreaterThan(0)
     expect(dialog()!.querySelectorAll('input, textarea, select, a, pre, code, ol')).toHaveLength(0)
     expect([useUI.getState().dialog, document.activeElement === names()[2], clipboard]).toEqual(['extendGuide', true, []])
     await pressName(2)
@@ -269,6 +305,108 @@ describe('the dialog that says what a person can add', () => {
     await pressName(2)
     await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
     expect([useUI.getState().dialog, dialog()]).toEqual([null, null])
+  })
+
+  it('gives the open row of the pack the buttons of the examples of an icon set that are files, under their heading: none beside a pack to copy and none beside a set that ships', async () => {
+    const ofIcons = await filesOf('icons')
+    await openIt()
+    await pressName(0)
+    expect(saves(rows()[0].querySelector('[data-extend-examples="pack"]')!)).toEqual([])
+    const lines = [...rows()[0].querySelectorAll<HTMLElement>('[data-extend-examples="icons"] [data-extend-example]')]
+    expect(ofIcons.length).toBeGreaterThan(0)
+    expect(saves(rows()[0]).map(exampleAt).sort()).toEqual(ofIcons.map((one) => one.name).sort())
+    expect(lines.filter((line) => /builtin\//.test(text(line))).flatMap((line) => saves(line))).toEqual([])
+    expect(lines.filter((line) => saves(line).length > 1)).toEqual([])
+  })
+
+  it('names each button that saves by the same three words, and for a hearer with the name of its example', async () => {
+    await openIt()
+    for (const at of [0, 1, 2]) await pressName(at)
+    const all = saves()
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.map(text)).toEqual(all.map(() => 'Save as a file'))
+    expect(all.map((button) => button.getAttribute('aria-label'))).toEqual(all.map((button) => `Save as a file: ${exampleAt(button)}`))
+  })
+
+  it('hands an example to the person as a download where the browser has no dialog: its file once, and one message that names it; the row stays open and the focus stays on the button', async () => {
+    const downloads = catchDownloads()
+    const [first] = await filesOf('view')
+    const save = await openAtView()
+    save.focus()
+    await pressSave(save)
+    expect(downloads.map((one) => one.name)).toEqual([first.file.fileName])
+    expect(await downloads[0].text()).toBe(first.file.text)
+    expect(said()).toEqual([exampleDownloadedAs(downloadSaid(first.file.fileName))])
+    expect(said()[0]).toBe(`Downloaded the example as “${first.file.fileName}”: add your changed file with File, Extensions, “Add from a file”.`)
+    expect([useUI.getState().dialog, names()[1].getAttribute('aria-expanded'), document.activeElement === save]).toEqual(['extendGuide', 'true', true])
+  })
+
+  it('saves again and says again at a second press, and never twice for one', async () => {
+    const downloads = catchDownloads()
+    const save = await openAtView()
+    await pressSave(save)
+    expect([downloads.length, said().length]).toEqual([1, 1])
+    await act(async () => useUI.setState({ toasts: [] }))
+    await pressSave(save)
+    expect([downloads.length, said().length]).toEqual([2, 1])
+  })
+
+  it('saves at the place that the person chooses where the browser asks for one: the dialog is offered the name of the file, the file takes the text, and the message says the name that they chose', async () => {
+    const downloads = catchDownloads()
+    const disk = diskFile('my-tariffs.json')
+    const { save: asked } = installPickers({ save: disk.handle })
+    const [first] = await filesOf('view')
+    await pressSave(await openAtView())
+    expect(asked.mock.calls.map(([options]) => options.suggestedName)).toEqual([first.file.fileName])
+    expect([disk.writes, downloads]).toEqual([[first.file.text], []])
+    expect(said()).toEqual([exampleSavedAs(saidAlone('my-tariffs.json', 'a file'))])
+  })
+
+  it('says nothing and downloads nothing where the person closes the dialog of the browser', async () => {
+    const downloads = catchDownloads()
+    installPickers({ save: null })
+    await pressSave(await openAtView())
+    expect([said(), downloads]).toEqual([[], []])
+    expect(useUI.getState().dialog).toBe('extendGuide')
+  })
+
+  it('says that the file was not changed where the person does not let the page write it, and downloads nothing', async () => {
+    const downloads = catchDownloads()
+    const disk = diskFile('my-tariffs.json', 'as it was')
+    disk.failWith = 'NotAllowedError'
+    installPickers({ save: disk.handle })
+    await pressSave(await openAtView())
+    expect([said(), downloads, disk.contents]).toEqual([[exampleNotChanged(saidAlone('my-tariffs.json', 'The file'))], [], 'as it was'])
+  })
+
+  it('downloads the example where the chosen file cannot be written, and says both names', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const downloads = catchDownloads()
+    const disk = diskFile('my-tariffs.json')
+    disk.failWith = 'InvalidStateError'
+    installPickers({ save: disk.handle })
+    const [first] = await filesOf('view')
+    await pressSave(await openAtView())
+    expect(downloads.map((one) => one.name)).toEqual([first.file.fileName])
+    expect(said()).toEqual([exampleDownloadedInstead(saidAlone('my-tariffs.json', 'The file'), downloadSaid(first.file.fileName))])
+  })
+
+  it('gives the example of a kind that code registers its button where it is a file of that kind, and names one that is not with no button', async () => {
+    await openIt()
+    let back = () => {}
+    await act(async () => {
+      const backNote = registerNoteKind()
+      const backLedger = registerKind(ledgerRow([{ name: 'Harbour dues', extension: note('dues', 'Harbour dues', 'paid') }]), noteWork)
+      back = () => (backNote(), backLedger())
+    })
+    try {
+      await pressName(3)
+      await pressName(4)
+      expect(saves(rows()[3]).map(exampleAt)).toEqual((await noteRow.examples!()).map((example) => example.name))
+      expect([shown(rows()[4]), saves(rows()[4])]).toEqual([[['Harbour dues']], []])
+    } finally {
+      await act(async () => back())
+    }
   })
 
   it('opens File, Extensions from the row of a kind and from the line of the icon set, and Settings at its packs from the row of the pack: the dialog closes first', async () => {
@@ -357,5 +495,36 @@ describe('the dialog that says what a person can add', () => {
     await openIt()
     await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
     expect([useUI.getState().dialog, dialog(), document.activeElement === opener]).toEqual([null, null, true])
+  })
+})
+
+describe('the examples of a row with their files', () => {
+  it('gives every example that the registered kinds ship the file that is made of it, joined by its name, and no pack to copy and no set of builtin a file', async () => {
+    for (const kind of kinds()) {
+      const own = (await kind.examples?.()) ?? []
+      expect(own.length, kind.id).toBeGreaterThan(0)
+      const lines = await examplesOf(kind.id)
+      for (const example of own) expect(lines.find((line) => line.name === example.name)?.file, `${kind.id} ${example.name}`).toEqual(exampleFile(example))
+      expect(lines.filter((line) => line.file !== undefined), kind.id).toHaveLength(own.length)
+    }
+    expect((await examplesOf('pack')).map((line) => line.file)).toEqual((await examplesOf('pack')).map(() => undefined))
+  })
+
+  it('gives the example of a kind that code registers its file, and of two of one name the first alone', async () => {
+    const back = registerKind(ledgerRow([{ name: 'Harbour dues', extension: note('x-dues-first', 'Harbour dues', 'paid') }, { name: 'Harbour dues', extension: note('x-dues-second', 'Harbour dues', 'owed') }]), noteWork)
+    try {
+      expect((await examplesOf('ledger')).map((line) => [line.name, line.file?.fileName])).toEqual([['Harbour dues', exampleFile({ extension: note('x-dues-first', 'Harbour dues', 'paid') })!.fileName], ['Harbour dues', undefined]])
+    } finally {
+      back()
+    }
+  })
+
+  it('names an example whose id is no id of an extension and gives it no file', async () => {
+    const back = registerKind(ledgerRow([{ name: 'Harbour dues', extension: note('dues', 'Harbour dues', 'paid') }]), noteWork)
+    try {
+      expect(await examplesOf('ledger')).toEqual([{ name: 'Harbour dues' }])
+    } finally {
+      back()
+    }
   })
 })
