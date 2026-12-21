@@ -18,6 +18,7 @@ import { ownShapesIn } from './bodies'
 import { layCopiedShapes } from './copiedShapes'
 import type { OwnShape } from './bodies'
 import { isKept, KEEP_SHAPE, TAKE_OUT } from './kept'
+import { ModelFront } from './ModelFrontTile'
 import './myShapes.css'
 import { NO_TILES, noPackYet, packBrings, PACKS_NOT_ANSWERED, packSays, packsAreReadFrom, packTitle, tilesSay, withMoreIcons } from './packs'
 import type { PackTiles } from './packs'
@@ -68,9 +69,11 @@ function Picture({ shape }: { shape: OwnShape }) {
   const { body } = shape
   // A stored file's small picture, where its card has one: a picture's own, a file's page. Its first bytes are asked
   // for the pixels that a shape draws before the tile is handed it: one that breaks the bound leaves the tile empty.
+  // A 3D model whose card bears no small picture shows its front as the stage holds it, where the stage has it.
   if ('file' in body) {
     const { preview } = body.file
-    return preview && brokenBeforeHanded(preview, MOST_PIXELS_OF_A_SHAPE) === null ? <img src={preview} alt="" /> : null
+    if (!preview) return <ModelFront shape={shape} />
+    return brokenBeforeHanded(preview, MOST_PIXELS_OF_A_SHAPE) === null ? <img src={preview} alt="" /> : null
   }
   if ('imageSrc' in body) return <DrawnPicture address={body.imageSrc} />
   if ('parts' in body) return <FigurePicture parts={body.parts} fill={shape.fill ?? PLAIN} size={PICTURE} />

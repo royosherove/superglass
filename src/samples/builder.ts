@@ -3,7 +3,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC, resolveEdgeFactory } from '../model/factory'
 import type { LoopLogic } from '../model/loopLogic'
-import { copyMarks } from '../model/phases'
+import { copyMarks, ranksOf, sortLater, thatChange } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { restyleNode } from '../model/themes'
 import type {
@@ -16,9 +16,11 @@ import type {
   EdgeFactory,
   EdgeItem,
   ID,
+  LaterShape,
   LinkRole,
   MeasureId,
   NodeFactory,
+  NodeItem,
   Phase,
   Scenario,
   ScenarioChange,
@@ -68,8 +70,9 @@ import type {
  * them, and not at all when they are only blanks: a piece of work is never called by three spaces.
  *
  * PHASES (model/phases.ts). `phases` names the drawing's plan in order, and a shape and a connector of any
- * diagram say by a phase's key with which they come in (`phase`) and from which they are gone (`until`). Nothing
- * moves or changes its name from one phase to the next: what replaces a thing is a second thing beside it.
+ * diagram say by a phase's key with which they come in (`phase`) and from which they are gone (`until`). A shape
+ * may say where it stands from a later phase on (`moves`). Nothing changes its name from one phase to the next:
+ * what replaces a thing is a second thing beside it.
  */
 
 /** A point on a layer plane as `[x, z]`: tuples keep long lists of coordinates readable. */
@@ -86,9 +89,19 @@ export interface PhasedSpec {
   until?: string
 }
 
+/** Where a shape stands from a phase on, until a later phase gives it another place. */
+export interface MoveSpec {
+  /** The phase by its key: later than the phase the shape comes in with, and earlier than the phase it is gone from. */
+  from: string
+  /** Centre of the footprint from that phase on: another place than the one just before. */
+  to: Point
+}
+
 export interface ShapeSpec extends ShapeStyle, PhasedSpec {
   /** Centre of the footprint on its layer. */
   at: Point
+  /** Where the shape stands from later phases on, one place a phase. Left out: it stands at `at` in every phase. */
+  moves?: readonly MoveSpec[]
   /** What the shape does in a run, where it differs from what its concept says. */
   factory?: Partial<NodeFactory>
 }
@@ -363,6 +376,27 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
   }
 
   /**
+   * Where a shape stands from later phases on, as a file says it: one entry a phase with the phase's id and the
+   * place, in the order of the phases. What the model would take away or fold into another entry is refused.
+   */
+  const placesOf = (moves: readonly MoveSpec[], node: NodeItem, what: string, where: string): LaterShape[] => {
+    const keyOf = (entry: LaterShape): string => moves.find((move) => phaseId(move.from) === entry.from)?.from ?? entry.from
+    const refuse = (entry: LaterShape | undefined, why: (key: string) => string): void => {
+      if (entry) fail(`${what} ${why(keyOf(entry))}${where}`)
+    }
+    const said = moves.map(({ from, to }): LaterShape => ({ from: phaseId(from), position: { x: to[0], z: to[1] } }))
+    const { early, standing, fell } = sortLater(said, node, ranksOf(phases))
+    refuse(fell.none[0], (key) => `moves from the unknown phase "${key}"`)
+    refuse(early[0], (key) => `moves from the phase "${key}", which is not later than the phase it comes in with`)
+    refuse(fell.gone[0], (key) => `moves from the phase "${key}", which is not earlier than the phase it is gone from`)
+    const twice = fell.twice[0] ?? said.find((entry, at) => said.findIndex((other) => other.from === entry.from) < at)
+    refuse(twice, (key) => `moves twice from the phase "${key}"`)
+    const { kept } = thatChange(node, standing)
+    refuse(standing.find((entry) => !kept.includes(entry)), (key) => `moves from the phase "${key}" to the place where it stands already`)
+    return kept
+  }
+
+  /**
    * The builder for one diagram's content. `scope` is empty for the root and `<diagram key>_` for a
    * sub-diagram; `where` names the diagram in error messages.
    */
@@ -391,14 +425,15 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       shape(layerKey, key, spec) {
         const layerId = layerIds.get(layerKey) ?? fail(`shape "${key}" is on the unknown layer "${layerKey}"${where}`)
         if (nodeIds.has(key)) fail(`shape "${key}" is defined twice${where}`)
-        const { at, factory, phase, until, ...input } = spec
+        const { at, factory, phase, until, moves, ...input } = spec
         const marks = marksOf({ phase, until }, `shape "${key}"`, where)
         // Written for the basic shapes, then drawn in the document's theme the way a theme switch draws it
         // (see the note on shape themes at the top of this file). Shapes that are not concepts are untouched.
-        const basic = createNode({ ...input, theme: CLASSIC_THEME, id: claim(`n_${scope}${key}`), layerId, x: at[0], z: at[1] })
+        const basic = createNode({ ...input, theme: CLASSIC_THEME, id: `n_${scope}${key}`, layerId, x: at[0], z: at[1] })
         const node = Object.assign(restyleNode(basic, CLASSIC_THEME, doc.settings.shapeTheme), marks)
         if (factory && Object.keys(factory).length > 0) node.factory = { ...factory }
-        nodeIds.set(key, node.id)
+        if (moves !== undefined && moves.length > 0) node.later = placesOf(moves, node, `shape "${key}"`, where)
+        nodeIds.set(key, claim(node.id))
         content.nodes[node.id] = node
       },
 

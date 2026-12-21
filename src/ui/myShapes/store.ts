@@ -8,6 +8,7 @@ import { ownShapeOf, sameBody } from './bodies'
 import type { OwnShape } from './bodies'
 import { keep, KEPT_KEY, MY_SHAPES, readKept, writeKept } from './kept'
 import type { KeptShape } from './kept'
+import { withFront } from './modelFront'
 
 /** The browser's side of "Kept" (`kept.ts`): the list as the page holds it, read once and written at every change. */
 
@@ -31,9 +32,16 @@ export interface Said {
   tone?: 'success' | 'error'
 }
 
-/** Keeps a shape, and answers that it is kept or why it cannot be. */
+/**
+ * Keeps a shape, and answers that it is kept or why it cannot be. A 3D model is kept with the small picture of
+ * its front where the stage has one, and without it where the list has no room for the picture too.
+ */
 export function keepShape(shape: OwnShape): Said {
-  const answer = keep(useKept.getState().kept, shape, newId('k'))
+  const { kept } = useKept.getState()
+  const id = newId('k')
+  const pictured = withFront(shape)
+  const first = keep(kept, pictured, id)
+  const answer = first.ok || pictured === shape ? first : keep(kept, shape, id)
   if (!answer.ok) return { words: answer.refusal, tone: 'error' }
   hold(answer.kept)
   return { words: `“${shape.name}” is kept in my shapes, in this browser. Insert › ${MY_SHAPES} places it in any diagram.`, tone: 'success' }

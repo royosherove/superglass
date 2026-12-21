@@ -89,7 +89,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. Align,
   Space evenly and the X and Y fields in the options of a shape count from that phase on too. The options stay
   open when you press another phase, so you can read or set the place of a shape phase by phase. A move that
-  takes a zone along moves the zone and what stands in it in every phase.
+  takes a zone along moves the zone and what stands in it in every phase. To see a shape that moves, open the
+  example "From one server to two regions" (File, Browse examples, the tab "Cloud") and press "Next phase": the
+  server stands in the public subnet on "One server" and in the private subnet from "Balanced" on.
 - **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape
   to": the shape is the new one in that phase and in every phase after it until one makes it another shape, and
   earlier phases keep it as it was. A message says so: 'Review changed to Database from "Pilot" on. Earlier

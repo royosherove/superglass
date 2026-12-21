@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { exampleCard } from './exampleCard.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { drawnAt, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /*
@@ -163,7 +163,7 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
 const CLOUD = 'From one server to two regions'
 /** What the window says of each later phase, in the order the arrow brings them. */
 const GROWS = [
-  { phase: 'Balanced', place: '2 of 3', brings: 'Balanced: 8 new, 3 taken away' },
+  { phase: 'Balanced', place: '2 of 3', brings: 'Balanced: 6 new, 1 taken away' },
   { phase: 'Two regions', place: '3 of 3', brings: 'Two regions: 16 new, 1 taken away' },
 ] as const
 
@@ -382,6 +382,66 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     await page.mouse.move(plain.x, plain.y, { steps: 8 })
     await expect(card).toContainText('A product: open source that a team can run itself.')
     await expect(card).toContainText('Here it fills the slot “Deploy tool”.')
+    expect(errors).toEqual([])
+  })
+}
+
+interface Spot {
+  x: number
+  z: number
+}
+
+/** A rectangle of the drawing, by its four edges. */
+interface Edges {
+  west: number
+  east: number
+  north: number
+  south: number
+}
+
+const inside = ({ west, east, north, south }: Edges, { x, z }: Spot): boolean => x > west && x < east && z > north && z < south
+
+/** The first server of the western region as the drawing in the store has it: where it starts, where it stands from a later phase on, and the two subnets of the west. */
+function serverThatMoves(page: Page): Promise<{ id: string; home: Spot; moved: Spot; open: Edges; closed: Edges }> {
+  return page.evaluate(() => {
+    const shapes: Array<{ id: string; label: string; position: Spot; size: { width: number; depth: number }; later?: Array<{ position: Spot }> }> = Object.values(window.__app.useDoc.getState().doc.nodes)
+    const named = (label: string) => shapes.find((shape) => shape.label === label)!
+    const edges = (label: string): Edges => {
+      const { position, size } = named(label)
+      return { west: position.x - size.width / 2, east: position.x + size.width / 2, north: position.z - size.depth / 2, south: position.z + size.depth / 2 }
+    }
+    const { id, position, later } = named('West server 1')
+    return { id, home: { x: position.x, z: position.z }, moved: later![0].position, open: edges('Public subnet: West'), closed: edges('Private subnet: West') }
+  })
+}
+
+const drawingText = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+const stepsOfUndo = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
+
+for (const { ui, query } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI the first server of “From one server to two regions” is drawn in the public subnet on “One server” and in the private subnet from “Balanced” on: “Next phase” moves it, “Previous phase” puts it back, and nothing is written`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, CLOUD, 'Cloud')
+    const { id, home, moved, open, closed } = await serverThatMoves(page)
+    expect([inside(open, home), inside(closed, home), inside(open, moved), inside(closed, moved)]).toEqual([true, false, false, true])
+    const before = await drawingText(page)
+    await expect.poll(() => drawnAt(page, id), 'on “One server”').toEqual(home)
+
+    const arrow = (name: string) => win(page).getByRole('button', { name, exact: true })
+    const presses = [
+      { press: 'Next phase', brings: 'Balanced', stands: moved },
+      { press: 'Next phase', brings: 'Two regions', stands: moved },
+      { press: 'Previous phase', brings: 'Balanced', stands: moved },
+      { press: 'Previous phase', brings: 'One server', stands: home },
+    ]
+    for (const { press, brings, stands } of presses) {
+      await arrow(press).click()
+      await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText(brings)
+      await expect.poll(() => drawnAt(page, id), `on “${brings}”`).toEqual(stands)
+    }
+    expect(await drawingText(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
     expect(errors).toEqual([])
   })
 }

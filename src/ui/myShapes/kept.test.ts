@@ -6,8 +6,10 @@ import { NOT_WRITTEN_FORMS } from '../../art/testing/notWrittenForms'
 import { buildFragment, parseFragment, serializeFragment } from '../../commands/fragment'
 import { createDocument } from '../../model/defaults'
 import { parseDocument, serializeDocument } from '../../model/validate'
+import { modelOf } from './bodies'
 import type { OwnShape } from './bodies'
-import { isKept, keep, KEPT_FULL, KEPT_LIMITS, readKept, writeKept } from './kept'
+import { isKept, keep, KEPT_FULL, KEPT_LIMITS, readKept, tooLargeToKeep, writeKept } from './kept'
+import { BRACKET, BRACKET_FORM } from './keptModelTestkit'
 import type { KeptShape } from './kept'
 
 const art = (n: number): OwnShape => ({ name: `Shape ${n}`, body: { artSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="${n}" y="10" width="20" height="80" fill="#2f9e44" data-role="body"/></svg>` } })
@@ -142,5 +144,54 @@ describe('a stored file, kept by its card', () => {
 
   it('is left out of a text from anywhere where its card is no entry of a drawing\'s files', () => {
     expect(readKept(JSON.stringify([{ id: 'k1', name: 'Spec', body: { file: { name: 'spec.pdf', hash: 'no hash' } } }]))).toEqual([])
+  })
+})
+
+describe('a stored 3D model, kept by the card of its form', () => {
+  const { solid: _solid, ...fileCard } = BRACKET_FORM
+  const hostile = (file: unknown): string => JSON.stringify([{ id: 'k1', name: 'Bracket', body: { file } }])
+
+  it('written and read again is the same to the letter: its card with its solid and its small picture, its size and its fill', () => {
+    const pictured: OwnShape = { ...BRACKET, body: { file: { ...BRACKET_FORM, preview: PNG_ADDRESS } } }
+    const answer = keep([], pictured, 'k1')
+    if (!answer.ok) throw new Error(answer.refusal)
+    const read = readKept(writeKept(answer.kept))
+    expect(read).toEqual([{ ...pictured, id: 'k1' }])
+    expect(modelOf(read[0].body)?.solid).toEqual(BRACKET_FORM.solid)
+    expect(isKept(read, BRACKET)).toBe(true)
+    expect(isKept(read, { name: 'Bracket', body: { file: fileCard } })).toBe(false)
+  })
+
+  it('is written as the card of a file that says its solid, under no new word: 310 letters where the card bears no bytes', () => {
+    const text = writeKept([{ ...BRACKET, id: 'k1' }])
+    expect(JSON.parse(text)).toEqual([
+      { id: 'k1', name: 'Bracket', body: { file: { name: 'bracket.stl.solid', type: 'application/octet-stream', bytes: 248, hash: 'c4'.repeat(32), solid: { triangles: 12, box: [40, 30, 20], plain: true } } }, size: { width: 80, depth: 60, height: 40 }, fill: '#1971c2' },
+    ])
+    expect(text.length).toBe(310)
+    expect(JSON.parse(writeKept(readKept(text)))).toEqual(JSON.parse(text))
+  })
+
+  it.each([
+    ['a text', 'a cube'],
+    ['100,001 triangles', { triangles: 100_001, box: [40, 30, 20] }],
+    ['a side of nought', { triangles: 12, box: [40, 0, 20] }],
+  ])('whose card says for its solid %s is read as the card of a file', (_what, solid) => {
+    const [read] = readKept(hostile({ ...BRACKET_FORM, solid }))
+    expect(read.body).toEqual({ file: fileCard })
+    expect(modelOf(read.body)).toBeNull()
+  })
+
+  it('is left out where its card has neither bytes nor a hash; 41 are read as 40; a text that is no list is read as nothing', () => {
+    expect(readKept(hostile({ name: 'bracket.stl.solid', solid: BRACKET_FORM.solid }))).toEqual([])
+    const many = Array.from({ length: KEPT_LIMITS.shapes + 1 }, (_one, at) => ({ id: `k${at}`, name: 'Bracket', body: BRACKET.body }))
+    expect(readKept(JSON.stringify(many))).toHaveLength(KEPT_LIMITS.shapes)
+    expect(readKept(JSON.stringify({ body: BRACKET.body }))).toEqual([])
+  })
+
+  it('with its bytes inside past 600,000 letters is refused by its name, and the list holds as many as before', () => {
+    const heavy: OwnShape = { ...BRACKET, body: { file: { ...BRACKET_FORM, data: `data:application/octet-stream;base64,${'A'.repeat(KEPT_LIMITS.characters)}` } } }
+    const kept = keepAll([art(1)])
+    expect(keep(kept, heavy, 'k9')).toEqual({ ok: false, refusal: tooLargeToKeep('Bracket') })
+    expect(kept).toHaveLength(1)
   })
 })

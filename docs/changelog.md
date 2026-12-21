@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the example "From one server to two regions" (File, Browse examples, the tab "Cloud") the server
+  now moves: press "Next phase" and it stands in the private subnet, where a second server joins it.
+- A 3D model that stands in a drawing (a dropped STL, 3MF, OBJ, PLY, AMF, GLB or glTF file) can be
+  kept in My shapes. Select it and choose "Keep in my shapes" in the list of commands, or press
+  "Keep" under its tile in Insert, My shapes. It then shows under "Kept in this browser" in every
+  drawing, with a small picture of its front. Press its tile, or Enter, and the model stands again
+  with its name, its size and its colour. One Undo takes it away.
 - A shape of a pack can come in the monospace font. In the shape's file, write `"font": "mono"`
   under `style`. A text or a note made from that shape shows its words in the monospace font. On
   any other shape the font is ignored.

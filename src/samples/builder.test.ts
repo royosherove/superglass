@@ -12,6 +12,7 @@ import { linkSpec, orbitPose, startDiagram } from './builder'
 import type { ScenarioSpec } from './builder'
 import { call, columns, handOff, on, relation, skipped, uses } from './factory/kit'
 import { background, fill, layerTint, lineColor } from './palette'
+import { themesUnderTest } from './testThemes'
 
 /** A shape theme for these tests: a 100 by 80 badge for two concepts, nothing for the rest. */
 const BADGE =
@@ -892,6 +893,57 @@ describe('phases in the builder', () => {
     expect(parsed.doc).toEqual(doc)
     expect(parsed.doc.phases).toStrictEqual(doc.phases)
     expect(parsed.doc.factory).toStrictEqual(doc.factory)
+  })
+
+  it('says by the key of a phase where a shape stands from that phase on: one entry a phase under the id of the phase, in the order of the phases, with the place and nothing else', () => {
+    const d = phased()
+    d.shape('base', 'desk', { at: [-200, 0], label: 'Desk', moves: [{ from: 'pilot', to: [200, 120] }] })
+    d.shape('base', 'cart', { at: [0, 300], label: 'Cart', moves: [{ from: 'scale', to: [0, 500] }, { from: 'pilot', to: [0, 400] }] })
+    d.shape('base', 'stall', { at: [0, -300], label: 'Stall', phase: 'pilot', moves: [{ from: 'scale', to: [200, -300] }] })
+    const { nodes } = d.build()
+    expect(nodes.n_desk.later).toEqual([{ from: 'p_pilot', position: { x: 200, z: 120 } }])
+    expect(nodes.n_desk.position).toEqual({ x: -200, z: 0 })
+    expect(nodes.n_cart.later).toEqual([{ from: 'p_pilot', position: { x: 0, z: 400 } }, { from: 'p_scale', position: { x: 0, z: 500 } }])
+    expect([marks(nodes.n_stall), nodes.n_stall.later]).toEqual([{ phase: 'p_pilot' }, [{ from: 'p_scale', position: { x: 200, z: -300 } }]])
+  })
+
+  it('refuses a place that the model would take away, each by its sentence, and leaves the key free', () => {
+    const d = phased()
+    const moved = (spec: Partial<Parameters<typeof d.shape>[2]>) => () => d.shape('base', 'a', { at: [0, 0], label: 'A', ...spec })
+    expect(moved({ moves: [{ from: 'later', to: [100, 0] }] })).toThrow(/shape "a" moves from the unknown phase "later"/)
+    const early = (key: string) => new RegExp(`shape "a" moves from the phase "${key}", which is not later than the phase it comes in with`)
+    expect(moved({ moves: [{ from: 'today', to: [100, 0] }] })).toThrow(early('today'))
+    expect(moved({ phase: 'pilot', moves: [{ from: 'pilot', to: [100, 0] }] })).toThrow(early('pilot'))
+    expect(moved({ phase: 'scale', moves: [{ from: 'pilot', to: [100, 0] }] })).toThrow(early('pilot'))
+    const gone = (key: string) => new RegExp(`shape "a" moves from the phase "${key}", which is not earlier than the phase it is gone from`)
+    expect(moved({ until: 'pilot', moves: [{ from: 'pilot', to: [100, 0] }] })).toThrow(gone('pilot'))
+    expect(moved({ until: 'pilot', moves: [{ from: 'scale', to: [100, 0] }] })).toThrow(gone('scale'))
+    expect(moved({ moves: [{ from: 'pilot', to: [100, 0] }, { from: 'pilot', to: [200, 0] }] })).toThrow(/shape "a" moves twice from the phase "pilot"/)
+    expect(moved({ moves: [{ from: 'pilot', to: [100, 0] }, { from: 'pilot', to: [100, 0] }] })).toThrow(/shape "a" moves twice from the phase "pilot"/)
+    const stands = (key: string) => new RegExp(`shape "a" moves from the phase "${key}" to the place where it stands already`)
+    expect(moved({ moves: [{ from: 'pilot', to: [0, 0] }] })).toThrow(stands('pilot'))
+    expect(moved({ moves: [{ from: 'pilot', to: [100, 0] }, { from: 'scale', to: [100, 0] }] })).toThrow(stands('scale'))
+    // A drawing that names no phases has none to move from.
+    expect(() => twoShapes().shape('base', 'c', { at: [0, 300], moves: [{ from: 'pilot', to: [0, 400] }] })).toThrow(/shape "c" moves from the unknown phase "pilot"/)
+    moved({})()
+    expect(Object.keys(d.build().nodes)).toEqual(['n_a'])
+  })
+
+  it('writes no place of a later phase for a shape that says none', () => {
+    const d = phased()
+    d.shape('base', 'a', { at: [-200, 0], label: 'A' })
+    d.shape('base', 'b', { at: [200, 0], label: 'B', phase: 'pilot', until: 'scale', moves: [] })
+    for (const node of Object.values(d.build().nodes)) expect('later' in node, node.id).toBe(false)
+  })
+
+  it.each(themesUnderTest())('keeps the place of a later phase in the %s theme, and the drawing opens from a file as it was saved, with nothing repaired', (theme) => {
+    const d = phased({ shapeTheme: theme })
+    d.shape('base', 'desk', { concept: 'service', at: [-200, 0], label: 'Desk', moves: [{ from: 'pilot', to: [200, 120] }] })
+    const doc = d.build()
+    expect(doc.nodes.n_desk.later).toEqual([{ from: 'p_pilot', position: { x: 200, z: 120 } }])
+    const parsed = parseDocument(serializeDocument(doc))
+    expect([parsed.warnings, parsed.repairs]).toEqual([[], 0])
+    expect(parsed.doc.nodes).toEqual(doc.nodes)
   })
 })
 

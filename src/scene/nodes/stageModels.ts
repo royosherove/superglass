@@ -48,6 +48,22 @@ export function showModels(shown: ReadonlyMap<ID, ModelShown>): void {
   for (const tell of watchers) tell()
 }
 
+/** A model that is here with its flat picture. */
+export type ModelPictured = ModelHere & { picture: ModelPicture }
+
+/**
+ * The door for what is no view of a shape (a tile of My shapes): `by` answers a model that is here with its flat
+ * picture, by the model's hash, and `watch` tells of every change. It asks for nothing: a model that no shape of
+ * the drawing shows is not here.
+ */
+export const modelsHere = {
+  watch,
+  by(hash: string): ModelPictured | null {
+    for (const shown of shownBy.values()) if (shown.state === 'here' && shown.hash === hash && shown.picture) return shown as ModelPictured
+    return null
+  },
+}
+
 /** The holder of the models, once it was asked for; asked for again by the next shape where it did not come. */
 let following: Promise<void> | null = null
 

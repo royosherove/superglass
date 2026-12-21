@@ -8,7 +8,9 @@ import { LIMITS } from '../../model/validate'
 import { previewNode } from '../../scene/interaction/create'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { baseOf, boxOfModel } from '../../solid/solid'
 import type { OwnShape } from './bodies'
+import { BRACKET, BRACKET_FORM } from './keptModelTestkit'
 import { armOwnShape, placeOwnShape } from './place'
 
 const DRAWING = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect data-role="body" x="10" y="40" width="80" height="55" fill="#2f9e44"/></svg>'
@@ -217,5 +219,58 @@ describe('a file whose bytes are kept inside, added where the drawing keeps all 
     useDoc.getState().removeNodes([placeOwnShape(small)!])
     expect(shape(placeOwnShape(large('Second', 2)))).toMatchObject({ file: 'f2' })
     expect(Object.keys(table())).toEqual(['f1', 'f2'])
+  })
+})
+
+describe('a kept 3D model, placed again', () => {
+  const nodes = () => Object.values(useDoc.getState().doc.nodes)
+
+  it('stands as an artwork shape with its name, its size and its fill that names its entry, selected, in 1 undo step, and is not armed', () => {
+    const steps = useDoc.getState().past.length
+    expect(armOwnShape({ ...BRACKET, body: { file: { ...BRACKET_FORM, preview: 'data:image/png;base64,AAAA' } } })).toBe(false)
+    expect(useUI.getState().placing).toBeNull()
+    const [node] = nodes()
+    expect(node).toMatchObject({ kind: 'art', label: 'Bracket', size: BRACKET.size, style: { fill: BRACKET.fill } })
+    // The entry is as a drop lays it: the small picture stays with the kept tile.
+    expect(useDoc.getState().doc.files?.[node.file ?? '']).toEqual(BRACKET_FORM)
+    expect(useUI.getState().selection.nodeIds).toEqual([node.id])
+    expect(useDoc.getState().past.length).toBe(steps + 1)
+    useDoc.getState().undo()
+    expect(nodes()).toEqual([])
+    expect(useDoc.getState().doc.files).toBeUndefined()
+  })
+
+  it('placed twice is 2 shapes on 1 entry', () => {
+    placeOwnShape(BRACKET)
+    placeOwnShape(BRACKET, { x: 400, z: 0 })
+    expect(nodes().map((node) => node.kind)).toEqual(['art', 'art'])
+    expect(new Set(nodes().map((node) => node.file)).size).toBe(1)
+    expect(Object.keys(useDoc.getState().doc.files ?? {})).toHaveLength(1)
+  })
+
+  it('that was kept with no size stands on the base of its box', () => {
+    placeOwnShape({ name: 'Bracket', body: BRACKET.body })
+    expect(nodes()[0].size).toEqual(baseOf(boxOfModel(BRACKET_FORM.solid)))
+    expect(nodes()[0].size).not.toEqual(BRACKET.size)
+  })
+
+  it('is not placed at a full table of files: the drawing is the same and the sentence is the file\'s', () => {
+    useDoc.getState().apply((draft) => void Object.assign(draft, namedTableOf(FILE_LIMITS.entries)))
+    const full = useDoc.getState().doc
+    expect(placeOwnShape(BRACKET)).toBeNull()
+    expect(useDoc.getState().doc).toBe(full)
+    expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([fileWords.tableFullNamed(BRACKET_FORM.name)])
+  })
+
+  it('is not placed where its bytes inside are more than the drawing keeps inside itself: the drawing is the same and the sentence is the file\'s', () => {
+    const inside = (megabytes: number, hash: string): OwnShape => ({
+      ...BRACKET,
+      body: { file: { ...BRACKET_FORM, bytes: megabytes * 1024 * 1024, hash, data: 'data:application/octet-stream;base64,' } },
+    })
+    expect(placeOwnShape(inside(12, 'ab'.repeat(32)))).not.toBeNull()
+    const kept = useDoc.getState().doc
+    expect(placeOwnShape(inside(6, 'cd'.repeat(32)))).toBeNull()
+    expect(useDoc.getState().doc).toBe(kept)
+    expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([fileWords.insideFullKept(BRACKET_FORM.name)])
   })
 })

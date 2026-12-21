@@ -4,7 +4,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { resolveEdgeFlow, SHIPPED_PACKS } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
-import { phasesOf, thereIn } from '../../model/phases'
+import { docAsOf, phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { SAMPLES } from '../index'
 import { flowShape } from '../quality'
@@ -58,16 +58,16 @@ describe('from one server to two regions', () => {
     expect(drawing.factory).toBeUndefined()
   })
 
-  it('draws twenty shapes on one layer, with no saved view and no diagram inside a shape: nine zones, the riders, the first server, two load balancers, four servers, two databases and a router', () => {
+  it('draws nineteen shapes on one layer, with no saved view and no diagram inside a shape: nine zones, the riders, two load balancers, four servers, two databases and a router', () => {
     const drawing = doc()
     expect(drawing.layers.map((layer) => layer.name)).toEqual(['Booking site'])
     expect(labels(zones(drawing))).toEqual([...IN_THE_ACCOUNT, ...NORTH_ZONES, ...SOUTH_ZONES])
-    expect(labels(Object.values(drawing.nodes).filter((node) => node.kind !== 'zone')).sort()).toEqual(['Booking server', ...BALANCED, ...SECOND_REGION].sort())
-    expect(Object.keys(drawing.nodes)).toHaveLength(20)
+    expect(labels(Object.values(drawing.nodes).filter((node) => node.kind !== 'zone')).sort()).toEqual([...BALANCED, ...SECOND_REGION].sort())
+    expect(Object.keys(drawing.nodes)).toHaveLength(19)
     expect([drawing.views, Object.keys(drawing.diagrams ?? {})]).toEqual([[], []])
   })
 
-  it('says on its card the numbers of the drawing: three phases, one layer and twenty shapes; one server first, then a load balancer and two servers, then a second region', () => {
+  it('says on its card the numbers of the drawing: three phases, one layer and nineteen shapes; one server first, then a load balancer and two servers, then a second region', () => {
     expect(SAMPLES.find((sample) => sample.id === 'one-server-to-two-regions')).toMatchObject({
       name: 'From one server to two regions',
       description: "A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.",
@@ -75,7 +75,7 @@ describe('from one server to two regions', () => {
       opens: { mode: '2d' },
     })
     const servers = (phase: string) => asOf(phase).things.filter((name) => /server/.test(name))
-    expect(servers('One server')).toEqual(['Booking server'])
+    expect(servers('One server')).toEqual(['West server 1'])
     expect(asOf('Balanced').things.filter((name) => name !== 'Riders' && name !== 'West database')).toEqual(['West load balancer', 'West server 1', 'West server 2'])
     expect(asOf('Two regions').zones.filter((name) => name.startsWith('Region: '))).toEqual(['Region: West', 'Region: East'])
   })
@@ -94,7 +94,7 @@ describe('from one server to two regions', () => {
     expect(others.filter((node) => node.concept === 'gateway').map((node) => node.label)).toEqual(['Region router'])
   })
 
-  it('nests the zones four deep and names each so that its kind is read first: the account holds a region, the region a virtual network, the network a public and a private subnet', () => {
+  it('nests the zones four deep and names each so that its kind is read first: the account holds a region, the region a virtual network, the network a public and a private subnet; as the file has it the first server of the west stands in the public subnet', () => {
     const drawing = doc()
     for (const zone of zones(drawing)) expect(zone.label).toMatch(/^(Cloud account|Region|Virtual network|Public subnet|Private subnet): [A-Z][a-z ]+$/)
     const within = Object.fromEntries(Object.values(drawing.nodes).map((shape) => [shape.label, standsIn(drawing, shape)]))
@@ -109,12 +109,11 @@ describe('from one server to two regions', () => {
           [`Public subnet: ${region}`, inSubnet('Public', region).slice(1)],
           [`Private subnet: ${region}`, inSubnet('Private', region).slice(1)],
           [`${region} load balancer`, inSubnet('Public', region)],
-          [`${region} server 1`, inSubnet('Private', region)],
+          [`${region} server 1`, inSubnet(region === 'West' ? 'Public' : 'Private', region)],
           [`${region} server 2`, inSubnet('Private', region)],
           [`${region} database`, inSubnet('Private', region)],
         ]),
       ),
-      'Booking server': inSubnet('Public', 'West'),
     })
   })
 
@@ -124,30 +123,46 @@ describe('from one server to two regions', () => {
     for (const phase of phases) expect(phase.about, phase.name).toMatch(/^[A-Z][^.]+\.$/)
   })
 
-  it('starts with the riders, one server and its database inside the western region; brings a load balancer and two servers for the one server; then a second region with a load balancer, two servers and a database of its own, and a router', () => {
-    expect(asOf('One server')).toEqual({ things: ['Booking server', 'Riders', 'West database'], zones: [...IN_THE_ACCOUNT, ...NORTH_ZONES], connectors: 2 })
+  it('starts with the riders, one server and its database inside the western region; brings a load balancer and a second server beside the first; then a second region with a load balancer, two servers and a database of its own, and a router', () => {
+    expect(asOf('One server')).toEqual({ things: ['Riders', 'West database', 'West server 1'], zones: [...IN_THE_ACCOUNT, ...NORTH_ZONES], connectors: 2 })
     expect(asOf('Balanced')).toEqual({ things: BALANCED, zones: [...IN_THE_ACCOUNT, ...NORTH_ZONES], connectors: 5 })
     expect(asOf('Two regions')).toEqual({ things: [...BALANCED, ...SECOND_REGION].sort(), zones: [...IN_THE_ACCOUNT, ...NORTH_ZONES, ...SOUTH_ZONES], connectors: 11 })
   })
 
-  it('moves nothing and lets no zone grow: a shape says one place and one size, and the load balancer stands straight south of the server that it replaces, in the same subnet, from the phase the server is gone from', () => {
+  it('moves one shape and lets no zone grow: the first server of the west alone says where it stands from “Balanced” on, whole inside the public subnet before and whole inside the private one from then on, and the load balancer comes in with that phase, straight south of where the server stood', () => {
     const drawing = doc()
-    for (const node of Object.values(drawing.nodes)) expect(node.later, node.label).toBeUndefined()
-    const named = (label: string): NodeItem => Object.values(drawing.nodes).find((node) => node.label === label) as NodeItem
-    const [server, balancer] = [named('Booking server'), named('West load balancer')]
+    const phases = phasesOf(drawing)
+    const movers = Object.values(drawing.nodes).filter((node) => node.later !== undefined)
+    expect(movers.map((node) => [node.label, node.phase, node.until, node.later?.map((entry) => Object.keys(entry).sort())])).toEqual([['West server 1', undefined, undefined, [['from', 'position']]]])
+    const [server] = movers
+    const from = server.later?.[0].from
+    expect(phases.find((phase) => phase.id === from)?.name).toBe('Balanced')
+
+    const standsAsOf = (phaseName: string): string[] => {
+      const shown = docAsOf(drawing, phases.find((phase) => phase.name === phaseName)?.id ?? null)
+      return standsIn(shown, shown.nodes[server.id])
+    }
+    expect(phases.map((phase) => standsAsOf(phase.name))).toEqual([inSubnet('Public', 'West'), inSubnet('Private', 'West'), inSubnet('Private', 'West')])
+    // Every other shape says one place and one size: as of each phase it is the very shape of the file.
+    for (const phase of phases) {
+      for (const shown of Object.values(docAsOf(drawing, phase.id).nodes)) if (shown.id !== server.id) expect(shown, `${shown.label} as of ${phase.name}`).toBe(drawing.nodes[shown.id])
+    }
+
+    const balancer = Object.values(drawing.nodes).find((node) => node.label === 'West load balancer') as NodeItem
+    expect([balancer.phase, balancer.until]).toEqual([from, undefined])
     expect(balancer.position.x).toBe(server.position.x)
     expect(balancer.position.z).toBeGreaterThan(server.position.z)
-    expect([server.phase, balancer.until]).toEqual([undefined, undefined])
-    expect(balancer.phase).toBe(server.until)
-    expect(phasesOf(drawing).find((phase) => phase.id === server.until)?.name).toBe('Balanced')
   })
 
-  it('lets every connector come and go with the shapes it joins, but the one from the riders straight to the western load balancer: it is gone from “Two regions”, where the router stands between them', () => {
+  it('lets every connector come and go with the shapes it joins, but two that leave the riders: the one straight to the server is gone from “Balanced”, where the load balancer stands between them, and the one straight to the western load balancer from “Two regions”, where the router does', () => {
     const drawing = doc()
+    const phaseName = (id: string | undefined) => phasesOf(drawing).find((phase) => phase.id === id)?.name
     const saying = Object.values(drawing.edges).filter((edge) => edge.phase !== undefined || edge.until !== undefined)
-    expect(saying.map((edge) => [drawing.nodes[edge.source.nodeId].label, drawing.nodes[edge.target.nodeId].label, edge.phase])).toEqual([['Riders', 'West load balancer', undefined]])
-    expect(phasesOf(drawing).find((phase) => phase.id === saying[0].until)?.name).toBe('Two regions')
-    expect(Object.keys(drawing.edges)).toHaveLength(14)
+    expect(saying.map((edge) => [drawing.nodes[edge.source.nodeId].label, drawing.nodes[edge.target.nodeId].label, edge.phase, phaseName(edge.until)])).toEqual([
+      ['Riders', 'West server 1', undefined, 'Balanced'],
+      ['Riders', 'West load balancer', undefined, 'Two regions'],
+    ])
+    expect(Object.keys(drawing.edges)).toHaveLength(13)
   })
 
   it('draws every connector as a request: solid, in the colour that the theme gives a line, with work travelling along it', () => {
@@ -184,5 +199,13 @@ describe.each(THEMES)('from one server to two regions, in the %s theme, with all
     }
     // Everything but the nine zones takes part: a zone only holds.
     expect(flow.reachable.size).toBe(Object.keys(drawing.nodes).length - 9)
+  })
+})
+
+describe.each(THEMES)('from one server to two regions, in the %s theme, as of each phase', (theme) => {
+  it('leaves the check of a drawing nothing to say: where the first server stands in that phase, no shape lies on another and no connector runs through one', () => {
+    const drawing = doc(theme)
+    const said = phasesOf(drawing).map((phase) => [phase.name, checkDocument(docAsOf(drawing, phase.id)).map((finding) => finding.message)])
+    expect(said).toEqual([['One server', []], ['Balanced', []], ['Two regions', []]])
   })
 })

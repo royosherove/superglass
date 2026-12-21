@@ -117,7 +117,7 @@ describe('ExamplesDialog', () => {
     const site = card('one-server-to-two-regions')
     expect(site.querySelector('.ex-card__name')?.textContent).toBe('From one server to two regions')
     expect(site.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.")
-    expect(site.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 20 shapes')
+    expect(site.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 19 shapes')
   })
 
   it('shows the bike stations on the network under “Network” alone, and not on “Start here”, its three phases said first of its facts', () => {

@@ -190,7 +190,7 @@ describe('every route of every example', () => {
       c4-in-layers/inside/g_n_cluster 4 ca45a7320b4ee8d1
       c4-in-layers/inside/g_n_database_server 2 4f50aed2defdda81
       c4-in-layers/inside/g_n_payments_server 2 d2aa037f060d1a6f
-      one-server-to-two-regions 14 2fb1d27c08065d27
+      one-server-to-two-regions 13 510d4132ada88a7f
       stations-on-the-network 17 9d4a93280119bc7e
       five-loops 7 0e7a670a14807ea8
       inner-loop 3 1f0bb962323049e8

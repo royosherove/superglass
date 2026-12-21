@@ -1066,6 +1066,10 @@ from the settings or from what is kept.
   The store's road is loaded when the first file is let go. A file shape gives its file back by src/ui/fileShape (the
   panel's section "File", the command `file.download`), through a blob: address of a type no browser draws. A
   shape of one's own is armed for the place tool whole (`PlacingSpec.own`, src/ui/myShapes/place.ts).
+  A shape that stands by a stored 3D model is one too, by the card of its entry (what tells it from a file is
+  the solid on the card): it is added at once as an artwork shape on that entry with its fill, and the picture
+  on its tile is asked of the stage by the model's hash (`modelsHere` of src/scene/nodes/stageModels.ts), so a
+  tile loads nothing of the reader of models.
 - A pasted shape brings its picture only where opening a file would: `src/commands/fragment.ts` asks
   `isEmbeddedImage` of `src/model/validate.ts`, the rule a file is held to (two doors for outside data, one
   rule). A picture that is not an embedded base64 image comes in as the shape without its picture.

@@ -3,7 +3,8 @@ import type { DocFile } from '../../files/table'
 import { createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { readParts } from '../../solid/parts'
-import { ownShapeOf, ownShapesIn, sameBody } from './bodies'
+import { modelOf, ownShapeOf, ownShapesIn, sameBody } from './bodies'
+import { BRACKET, BRACKET_FORM } from './keptModelTestkit'
 
 const ART = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#2f9e44" data-role="body"/></svg>'
 const read = readParts({ superglass: 'shape/1', name: 'Post', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10], colour: '#d01c1f' }] })
@@ -51,5 +52,40 @@ describe('a shape that names a file of the drawing\'s store', () => {
   it('is listed once for a diagram, by the file\'s hash', () => {
     const doc = { ...docOf(box, stored, { ...stored, label: 'Bell again' }), files: { f1: card } }
     expect(ownShapesIn(doc).map((shape) => shape.name)).toEqual(['Bell icon'])
+  })
+})
+
+describe('a shape that stands by a stored 3D model', () => {
+  const stands: NodeItem = { ...createNode({ layerId: 'l', kind: 'art', label: 'Bracket', size: BRACKET.size, style: { fill: BRACKET.fill } }), file: 'f1' }
+  const files = { f1: BRACKET_FORM }
+
+  it('is a shape of one\'s own by the card of its model with its solid, its name, its size and its fill', () => {
+    const own = ownShapeOf(stands, files)
+    expect(own).toEqual(BRACKET)
+    expect(modelOf(own!.body)).toEqual(BRACKET_FORM)
+  })
+
+  it('is another shape than an image shape on the same entry, whose card is a file\'s and says no solid: 2 tiles', () => {
+    const { solid: _solid, ...card } = BRACKET_FORM
+    const held: NodeItem = { ...createNode({ layerId: 'l', kind: 'image', label: 'Bracket file' }), file: 'f1' }
+    const asFile = ownShapeOf(held, files)!
+    expect(asFile.body).toEqual({ file: card })
+    expect(modelOf(asFile.body)).toBeNull()
+    expect(sameBody(asFile, ownShapeOf(stands, files)!)).toBe(false)
+    expect(ownShapesIn({ ...docOf(stands, held), files }).map((shape) => shape.name)).toEqual(['Bracket', 'Bracket file'])
+  })
+
+  it('is the model where the shape bears artwork too, and its parts where it has them', () => {
+    expect(ownShapeOf({ ...stands, artSvg: ART }, files)?.body).toEqual({ file: BRACKET_FORM })
+    expect(ownShapeOf({ ...figure, file: 'f1' }, files)?.body).toEqual({ parts: read.parts })
+  })
+
+  it('is none where the artwork shape\'s file names no entry, or an entry that says no solid', () => {
+    expect(ownShapeOf(stands, {})).toBeNull()
+    expect(ownShapeOf(stands, { f1: { name: 'notes.pdf', type: 'application/pdf', bytes: 9, hash: 'ab'.repeat(32) } })).toBeNull()
+  })
+
+  it('is listed once for a diagram where 2 shapes stand by the one model', () => {
+    expect(ownShapesIn({ ...docOf(stands, { ...stands, label: 'Bracket again' }), files }).map((shape) => shape.name)).toEqual(['Bracket'])
   })
 })
