@@ -32,6 +32,7 @@ import { edgeTextColors, INK_DARK, INK_LIGHT, inkFor, isDark, mix, parseHex, res
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
+import { labelFloats } from '../model/labelFloats'
 import { layerElevation, visibleEdges } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { nodeStandingHeight } from '../model/nodeStanding'
@@ -887,7 +888,7 @@ function buildLabel(
     )
     return [label.mesh]
   }
-  if (kit.doc.settings.labelMode === 'billboard' && kind !== 'text') {
+  if (labelFloats(kit.doc, node) && kind !== 'text') {
     // "Face the camera" has no camera here: the tag stands above the shape and can be read from front and back.
     const edge = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0
     const spec: LabelSpec = {

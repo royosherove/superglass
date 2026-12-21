@@ -960,7 +960,10 @@ function Names() {
     const shapes: Array<{ id: ID; box: Box }> = []
     /** Where the words of a text or a note stand up out of their shape: the box of the words as they are drawn. */
     const wordsStand = new Map<ID, Box>()
-    const labels: LabelView = { in3d, low: in3d && lowView(), floats: labelFloats(doc) }
+    const lying: LabelView = { in3d, low: in3d && lowView(), floats: false }
+    const floating: LabelView = { ...lying, floats: true }
+    /** How the name of a shape is shown: by the word of the shape, else as the drawing has it. */
+    const labelsOf = (node: NodeItem): LabelView => (labelFloats(doc, node) ? floating : lying)
     const ranks: Array<NameRank & { ask: NameAsk }> = []
     /** In a picture: the names that are large enough on their tags, each with what it is asked with should its tag give way. */
     const onTags: Array<{ id: ID; shape: Box; tag: Box; rank: NameRank & { ask: NameAsk } }> = []
@@ -1019,7 +1022,7 @@ function Names() {
     }
     /** The tag that carries the name of a shape over it, as it is seen; null where the name is not on a tag by the word of the drawing. */
     const tagSeen = (node: NodeItem, base: number): Box | null => {
-      const block = tagStanding(node, labels, doc.settings.background)
+      const block = tagStanding(node, labelsOf(node), doc.settings.background)
       return block && standingSeen(point.set(node.position.x + block.x, base + block.foot, node.position.z + block.z), block, root, camera, width, height)
     }
     /** The shapes that wear their line only because a person has them in hand. */
@@ -1072,7 +1075,7 @@ function Names() {
       const box: Box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
       const zone = node.kind === 'zone'
       if (!zone) shapes.push({ id, box })
-      const block = wordsStanding(node, labels)
+      const block = wordsStanding(node, labelsOf(node))
       const stood = block && standingSeen(point.set(node.position.x, base + block.foot, node.position.z), block, root, camera, width, height)
       if (stood) wordsStand.set(id, stood)
       const laidBack = byHand.back.get(id)

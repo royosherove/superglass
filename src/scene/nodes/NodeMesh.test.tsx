@@ -65,7 +65,7 @@ vi.mock('@react-three/drei', () => ({
 }))
 
 import { createDocument, createNode } from '../../model/defaults'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, LabelMode } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
@@ -775,5 +775,48 @@ describe('shapes that a held drag moves', () => {
     })
     act(() => useDoc.getState().apply((draft) => void (draft.nodes.g1.position.x += 15)))
     expect(shape('g1').position.x).toBe(260 + 15)
+  })
+})
+
+describe('a shape whose style says how its own name is shown', () => {
+  /** Whether a name lies on its shape: a group between the name and the shape is turned onto the ground. */
+  const lies = (group: Object3D | undefined): boolean => {
+    const name = group?.getObjectByName('text')
+    if (!name) throw new Error('the shape has no name')
+    for (let o = name.parent; o && o !== group; o = o.parent) if (o.rotation.x !== 0) return true
+    return false
+  }
+  /** The drawing of these rows with its names shown one way, but for the shapes that say the other of their own. */
+  const drawn = (own: LabelMode, ids: readonly string[]): ArchDocument => {
+    const doc = diagram()
+    doc.settings.labelMode = own === 'flat' ? 'billboard' : 'flat'
+    for (const id of ids) doc.nodes[id].style.labelMode = own
+    return doc
+  }
+
+  it('lays the name that says flat on its shape among names that float', () => {
+    useDoc.getState().setDocument(drawn('flat', ['box']))
+    mount(['box', 'inner'])
+    expect([lies(shape('box')), lies(shape('inner'))]).toEqual([true, false])
+  })
+
+  it('floats the name that says billboard among names that lie', () => {
+    useDoc.getState().setDocument(drawn('billboard', ['box']))
+    mount(['box', 'inner'])
+    expect([lies(shape('box')), lies(shape('inner'))]).toEqual([false, true])
+  })
+
+  it('draws a shape that leaves by its own word too', () => {
+    const doc = drawn('billboard', ['box'])
+    act(() => {
+      store = root.render(
+        <>
+          <LeavingNodeMesh node={doc.nodes.box} doc={doc} leaving={{ progress: 0.2 }} />
+          <LeavingNodeMesh node={doc.nodes.inner} doc={doc} leaving={{ progress: 0.2 }} />
+        </>,
+      )
+    })
+    frame()
+    expect([lies(state().scene.getObjectByName('node-leaving:box')), lies(state().scene.getObjectByName('node-leaving:inner'))]).toEqual([false, true])
   })
 })

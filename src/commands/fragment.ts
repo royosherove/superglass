@@ -8,7 +8,7 @@ import { LOOKS_ASKED } from '../look/kept'
 import type { LookAsked } from '../look/palette'
 import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
-import { ARROW_HEADS, DASHES, ICON_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
+import { ARROW_HEADS, DASHES, ICON_MODES, LABEL_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { sankeysCopied, storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
@@ -16,6 +16,7 @@ import { NO_MARK_COLOUR } from '../model/drawn'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { explanationOf, sameWords } from '../model/explanation'
 import { notArrivedWhole } from '../model/explanationRead'
+import { readShapeFillRunWords } from '../model/fillRun'
 import { markKey, marksRead, markWritten } from '../model/formatMarks'
 import { footprintUnion } from '../model/geometry'
 import { HEADS_SAID } from '../model/headsSaid'
@@ -293,6 +294,7 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     opacity: finite(raw.opacity, 0, 1),
     font: oneOf(raw.font, SHAPE_FONTS),
     iconMode: oneOf(raw.iconMode, ICON_MODES),
+    labelMode: oneOf(raw.labelMode, LABEL_MODES),
     glow: finite(raw.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
     // What a drawing look kept of the shape goes with its copy, so that the two come back alike.
     fillDrawn: color(raw.fillDrawn),
@@ -302,6 +304,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     textColorDrawn: autoColor(raw.textColorDrawn),
     // The picture that the shape wears: which picture that is where the copy lands is settled when the fragment is placed (`retargetFragment`).
     ...readShapePictureWords(raw),
+    // A fill that runs: the two ends and the direction go with the copy, read as a file reads them.
+    ...readShapeFillRunWords(raw),
   })
 }
 

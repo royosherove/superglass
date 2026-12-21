@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { columnOf, recordKept, recordOf, saidByHand } from './testing/sankeysByHand'
+import { columnOf, followedIn, recordKept, recordOf, saidByHand } from './testing/sankeysByHand'
 
 /*
  * What the rows of a steady Sankey hold as "the record by hand" is what somebody set: how far a bar stands
  * from its place and how high it is. Whether an entry says that its place is followed is no part of it.
  */
-
-/** The text of a file with this said of following its place in the entry by hand of each of these bars of `sk1`. */
-function followedIn(text: string, said: Record<string, boolean>): string {
-  const file = JSON.parse(text) as { sankeys: { sk1: { hand: Record<string, object> } } }
-  for (const [bar, followed] of Object.entries(said)) file.sankeys.sk1.hand[bar] = { ...file.sankeys.sk1.hand[bar], followed }
-  return JSON.stringify(file)
-}
 
 describe('the record by hand that the rows of a steady Sankey hold', () => {
   const doc = saidByHand(columnOf(6, 4000), { t1: { z: 30 }, t2: { x: 12, height: 50 }, t4: { x: -9, z: 4 } })

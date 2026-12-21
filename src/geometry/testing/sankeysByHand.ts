@@ -3,7 +3,7 @@ import { SANKEY_LIMITS } from '../../model/sankey'
 import { withSankeyOf, type Link } from '../../model/testing/sankeys'
 import type { ArchDocument, ID, SankeyHand } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { hundredth, sankeyLaid } from '../sankeyLaid'
+import { BY_HAND, hundredth, sankeyLaid } from '../sankeyLaid'
 import { opened } from './sankeys'
 
 /** The makers of Sankeys with bars by hand for the rows that hold what such a Sankey costs and that it is steady. */
@@ -163,3 +163,30 @@ export function sayingSlots(column: ArchDocument, slots: Readonly<Record<number,
 
 /** The two files of a column with entries: every bar by hand where its entry says, and every bar where it is laid. */
 export const bothWays = (column: ArchDocument, hand: Hand): string[] => [serializeDocument(saidByHand(column, hand)), serializeDocument(saidByHand(column, hand, []))]
+
+/** The two files of 22 bars of one length in a frame 400 across, seventeen of which say a slot up to three places away: with the bars where the entries say, and where they are laid. */
+export function the22Bars(): string[] {
+  const column = columnOf(22, 400)
+  return bothWays(column, sayingSlots(column, { 2: 3, 4: -2, 5: 2, 6: -2, 8: -3, 9: 3, 10: -3, 11: -1, 12: -2, 13: -3, 14: 1, 15: 1, 16: 2, 18: -3, 19: 2, 20: -2, 21: -2 }))
+}
+
+/** The text of a file with this said of following its place in the entry by hand of each of these bars of `sk1`. */
+export function followedIn(text: string, said: Record<string, boolean>): string {
+  const file = JSON.parse(text) as { sankeys: { sk1: { hand: Record<string, object> } } }
+  for (const [bar, followed] of Object.entries(said)) file.sankeys.sk1.hand[bar] = { ...file.sankeys.sk1.hand[bar], followed }
+  return JSON.stringify(file)
+}
+
+/** The rules of a bar by hand, as a row turns them for a while. */
+const bound: { heldToRead: number } = BY_HAND
+
+/** What `made` gives while a Sankey is read with so many looks: the looks are put back after. */
+export function withLooks<T>(looks: number, made: () => T): T {
+  const { heldToRead } = bound
+  try {
+    bound.heldToRead = looks
+    return made()
+  } finally {
+    bound.heldToRead = heldToRead
+  }
+}

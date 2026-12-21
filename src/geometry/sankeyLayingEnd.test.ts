@@ -7,7 +7,7 @@ import { countingItems } from '../testing/countingItems'
 import { BY_HAND, hundredth, sankeyLaid } from './sankeyLaid'
 import { withSankeysSettled } from './sankeySettle'
 import { moved, opened } from './testing/sankeys'
-import { bothWays, columnOf, fedOf, pass, saidByHand, sayingSlots, seeded, seededByHand } from './testing/sankeysByHand'
+import { columnOf, fedOf, pass, saidByHand, sayingSlots, seeded, seededByHand, the22Bars, withLooks } from './testing/sankeysByHand'
 
 /**
  * How the laying of a Sankey with bars by hand ends, and that asking it changes no drawing.
@@ -89,12 +89,6 @@ function askings(file: string, count: number): (boolean | undefined)[] {
   return says
 }
 
-/** The two files of 22 bars of one length in a frame 400 across, seventeen of which say a slot up to three places away: with the bars where the entries say, and where they are laid. */
-function the22Bars(): string[] {
-  const column = columnOf(22, 400)
-  return bothWays(column, sayingSlots(column, { 2: 3, 4: -2, 5: 2, 6: -2, 8: -3, 9: 3, 10: -3, 11: -1, 12: -2, 13: -3, 14: 1, 15: 1, 16: 2, 18: -3, 19: 2, 20: -2, 21: -2 }))
-}
-
 /** A mark of texts in their order: another mark where one letter of one text is another. */
 function marker(): { take: (text: string) => void; mark: () => string } {
   let one = 0x9e3779b9
@@ -118,24 +112,10 @@ function withoutMadeNames(file: string, text: string): string {
   return text.replaceAll(id, 'drawing').replaceAll(groundLayerId, 'layer')
 }
 
-/** The rules of a bar by hand, as a row turns them for a while. */
-const bound: { heldToRead: number } = BY_HAND
-
-/** What `made` gives while a Sankey is read with so many looks: the looks are put back after. */
-function withLooks<T>(looks: number, made: () => T): T {
-  const { heldToRead } = bound
-  try {
-    bound.heldToRead = looks
-    return made()
-  } finally {
-    bound.heldToRead = heldToRead
-  }
-}
-
 /** The fewest looks with which the laying of a file says that it ended read as laid, found by halving: with one less it says no. */
 function fewestLooksForYes(file: string): number {
   let no = 0
-  let yes = bound.heldToRead
+  let yes: number = BY_HAND.heldToRead
   while (yes - no > 1) {
     const half = (no + yes) >> 1
     if (withLooks(half, () => endsReadAsLaid(file))) yes = half
@@ -145,19 +125,24 @@ function fewestLooksForYes(file: string): number {
 }
 
 describe('the first and the second pass of the opening of seeded Sankeys with bars by hand', () => {
-  it('write the same texts as ever: one mark over 2,200 files, of several columns and of one whose bars say slots, 300 of them with fewer looks', () => {
+  it('the first writes the same texts as ever but for what 35 files then say of following a place, and the second writes the bytes of the first: one mark over 2,200 files, of several columns and of one whose bars say slots, 300 of them with fewer looks', () => {
     const texts = marker()
-    const twice = (file: string): void => {
+    const turned: string[] = []
+    let saying = 0
+    const twice = (name: string, file: string): void => {
       const first = pass(file)
-      for (const text of [first, pass(first)]) texts.take(withoutMadeNames(file, text))
+      const asEver = first.replace(/,\s*"followed":\s*(true|false)/g, '')
+      if (asEver !== first) saying++
+      texts.take(withoutMadeNames(file, asEver))
+      if (pass(first) !== first) turned.push(name)
     }
-    for (let seed = 1; seed <= 1200; seed++) twice(seededByHand(40_000 + seed, 16))
-    for (let seed = 1; seed <= 700; seed++) twice(slotsSaid(seed))
+    for (let seed = 1; seed <= 1200; seed++) twice(`several columns ${seed}`, seededByHand(40_000 + seed, 16))
+    for (let seed = 1; seed <= 700; seed++) twice(`column ${seed}`, slotsSaid(seed))
     for (let seed = 1; seed <= 300; seed++) {
       const file = seed % 2 === 0 ? seededByHand(70_000 + seed, 16) : slotsSaid(9000 + seed)
-      withLooks(1 + ((seed * 37) % 900), () => twice(file))
+      withLooks(1 + ((seed * 37) % 900), () => twice(`fewer looks ${seed}`, file))
     }
-    expect(texts.mark()).toBe('6a1a74901682f95e')
+    expect({ mark: texts.mark(), saying, turned }).toEqual({ mark: 'bfb2853ad7fcdb64', saying: 35, turned: [] })
   }, 240_000)
 })
 
@@ -177,9 +162,9 @@ describe('whether the laying of a Sankey ended read as laid', () => {
     expect(askings(serializeDocument(columnOf(9, 400)), 2)).toEqual([true, true])
   })
 
-  it('no at the first asking and yes from the second on for 22 bars in a frame 400 across of which seventeen say slots of each other: with the bars where the entries say and where they are laid', () => {
-    const fromTheSecondOn = [false, true, true, true]
-    expect(the22Bars().map((file) => askings(file, 4))).toEqual([fromTheSecondOn, fromTheSecondOn])
+  it('no at every asking for 22 bars in a frame 400 across of which seventeen say slots of each other, with the bars where the entries say and where they are laid: from the first pass on the entries say whether their place is followed, and nothing is read again', () => {
+    const never = [false, false, false, false]
+    expect(the22Bars().map((file) => askings(file, 4))).toEqual([never, never])
   })
 })
 
@@ -219,7 +204,7 @@ describe('a Sankey at rest whose bars stand as they would be written', () => {
 })
 
 describe('a file whose laying says that it ended read as laid', () => {
-  it('is written by the next pass of its opening as this pass wrote it: after a yes none of 1,200 seeded columns whose bars say slots and of 500 Sankeys of several columns turns; the two files of the 22 bars say no and turn', () => {
+  it('is written by the next pass of its opening as this pass wrote it: after a yes none of 1,200 seeded columns whose bars say slots and of 500 Sankeys of several columns turns; the two files of the 22 bars say no at both askings and do not turn', () => {
     const turned: string[] = []
     const no: string[] = []
     let asked = 0
@@ -238,6 +223,6 @@ describe('a file whose laying says that it ended read as laid', () => {
     for (let seed = 1; seed <= 1200; seed++) ask(`column ${seed}`, slotsSaid(30_000 + seed, 60))
     for (let seed = 1; seed <= 500; seed++) ask(`several columns ${seed}`, seededByHand(50_000 + seed, 16))
     the22Bars().forEach((file, nth) => ask(`the 22 bars, file ${nth + 1}`, file))
-    expect({ turned, no, asked }).toEqual({ turned: [], no: ['the 22 bars, file 1 at asking 1, and it turns', 'the 22 bars, file 2 at asking 1, and it turns'], asked: 3382 })
+    expect({ turned, no, asked }).toEqual({ turned: [], no: [1, 2].flatMap((file) => [1, 2].map((asking) => `the 22 bars, file ${file} at asking ${asking}`)), asked: 3382 })
   }, 240_000)
 })

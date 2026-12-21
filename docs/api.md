@@ -1506,6 +1506,9 @@ of a bar that it feeds and of one that feeds it. An entry that would bring it ne
 and the result names the bar: `Set by hand and not followed now: "Rent".` A bar that `columns` gives another
 column, or that `order` moves, is laid again, and the result counts those bars.
 
+In the diagram file an entry of `hand` may also say `followed`, true or false: the app writes it beside a
+place where a Sankey needs it to open as the same drawing every time, and `setSankey` does not take it.
+
 `updateShape` does the same from a place on the page. `position` on one bar holds it there, and the result says
 how far that is from its laid place: `"Rent", a bar of the Sankey sk1, stands by hand now: 90 along, 70 across.`
 A place within half a grid step of the laid place is the laid place. `size.height` on bars makes them that tall.

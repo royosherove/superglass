@@ -3,6 +3,7 @@ import type { Artwork } from '../../art'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeBaseY, nodeStandingHeight } from '../../model/geometry'
+import { labelFloats } from '../../model/labelFloats'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { signSide } from '../cornerMarks/zoneSignRules'
 import { EDGE_LABEL } from '../edges/look'
@@ -148,7 +149,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
   const face = placement === 'face' ? standingArtFace(node) : null
   const in3d = options.in3d === true
   const low = in3d && options.low === true
-  const upright = standsUp(low, in3d, doc.settings.labelMode === 'billboard')
+  const upright = standsUp(low, in3d, labelFloats(doc, node))
   // Free text is its own label, whatever its catalogue entry says.
   const title = kind !== 'text' && placement === 'corner' ? cornerTitle(size, style.fontSize, signSide(node)) : null
   const caption = kind !== 'text' && placement === 'below'

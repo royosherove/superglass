@@ -60,7 +60,7 @@ import { readToday, type Today } from './today'
 import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
-import { FILL_DIRECTION_USUAL, FILL_DIRECTIONS, FILL_RUN_WORDS } from './fillRun'
+import { CANVAS_RUN_WORDS, FILL_DIRECTION_USUAL, FILL_DIRECTIONS, FILL_RUN_WORDS } from './fillRun'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { END_RISE_BOUNDS } from './geometry'
 import { dropLooseWords } from './group'
@@ -1666,6 +1666,8 @@ function buildNode(
   const worn = wears ? readPictureFill(wears, PICTURE_WORDS.shape, files) : {}
   put(node.style, 'picture', worn.picture)
   put(node.style, 'pictureTile', worn.tile)
+  // How the name of a shape is shown is the word of the shape, not of the artwork that is gone: a settled style keeps it too.
+  put(node.style, 'labelMode', wears?.optional('labelMode', choice(LABEL_MODES)))
   // A fill that runs is of the style as it was drawn: a settled style reads none of its words, as it reads no fill.
   if (style) Object.assign(node.style, readFillRun(style))
   if (conceptId !== undefined) node.concept = conceptId
@@ -2316,6 +2318,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   // A file can only turn it on: whatever else stands there is ignored and not written back.
   const bundles = r.optional('bundles', onlyTrue)
   const canvas = readPictureFill(r, PICTURE_WORDS.canvas, files)
+  const canvasRun = readFillRun(r, CANVAS_RUN_WORDS)
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -2335,6 +2338,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   put(settings, 'bundles', bundles)
   put(settings, 'backgroundPicture', canvas.picture)
   put(settings, 'backgroundPictureTile', canvas.tile)
+  Object.assign(settings, canvasRun)
   r.finish(settings)
   return settings
 }
@@ -2581,26 +2585,36 @@ function readPictureFill(r: Reader, words: { picture: string; tile: string }, fi
   return picture === undefined ? {} : { picture, tile }
 }
 
+/** The names of the three words of a run, as a style writes them or as the settings do for the canvas. */
+type RunWords = typeof FILL_RUN_WORDS | typeof CANVAS_RUN_WORDS
+
+/** What a reading keeps of a run, under the names of its seat. */
+type RunRead<Words extends RunWords> = { [Word in Words['from' | 'to']]?: Color } & { [Word in Words['direction']]?: string }
+
 /**
- * The three words of a fill that runs (./fillRun.ts) on a style: both ends as colours and, beside them, the
- * direction as it is written, but for the usual one, which no word says. One end alone, and a direction
- * without both ends, are left out and said. Whether the fill still is the middle of the two ends is not asked:
- * the words are kept either way.
+ * The three words of a run (./fillRun.ts) on a style, or on the settings under the names of the canvas: both
+ * ends as colours and, beside them, the direction as it is written, but for the usual one, which no word says.
+ * One end alone, and a direction without both ends, are left out and said. Whether the one colour of the seat
+ * still is the middle of the two ends is not asked: the words are kept either way.
  */
-function readFillRun(r: Reader): Pick<NodeStyle, 'fillFrom' | 'fillTo' | 'fillDirection'> {
-  const words = FILL_RUN_WORDS
-  const fillFrom = r.optional(words.from, color)
-  const fillTo = r.optional(words.to, color)
+function readFillRun<Words extends RunWords = typeof FILL_RUN_WORDS>(r: Reader, names?: Words): RunRead<Words> {
+  const words: RunWords = names ?? FILL_RUN_WORDS
+  const from = r.optional(words.from, color)
+  const to = r.optional(words.to, color)
   const direction = r.optional(words.direction, fillDirection)
-  if (fillFrom !== undefined && fillTo !== undefined) {
-    return direction === undefined || direction === FILL_DIRECTION_USUAL ? { fillFrom, fillTo } : { fillFrom, fillTo, fillDirection: direction }
+  const kept: Record<string, string> = {}
+  if (from !== undefined && to !== undefined) {
+    kept[words.from] = from
+    kept[words.to] = to
+    if (direction !== undefined && direction !== FILL_DIRECTION_USUAL) kept[words.direction] = direction
+    return kept as RunRead<Words>
   }
   const named = (word: string): string => `"${r.path(word)}"`
   const alone = (word: string, beside: string): void => r.warn(`${named(word)} is kept only beside ${beside}; ignored.`)
-  if (fillFrom !== undefined) alone(words.from, named(words.to))
-  if (fillTo !== undefined) alone(words.to, named(words.from))
+  if (from !== undefined) alone(words.from, named(words.to))
+  if (to !== undefined) alone(words.to, named(words.from))
   if (direction !== undefined) alone(words.direction, `${named(words.from)} and ${named(words.to)}`)
-  return {}
+  return kept as RunRead<Words>
 }
 
 function isTakenName(name: string): boolean {
@@ -4918,7 +4932,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim', 'backgroundPicture', 'backgroundPictureTile'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
@@ -4929,7 +4943,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
@@ -5035,15 +5049,19 @@ function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): 
   return Object.assign(out as object, Object.fromEntries(kept.slice(0, LIMITS.keptProperties))) as T
 }
 
-/** What of a shape's style travels with a look: every property that this build knows but the two words of a picture. */
-const NODE_LOOK_KEYS = NODE_STYLE_KEYS.filter((name) => name !== PICTURE_WORDS.shape.picture && name !== PICTURE_WORDS.shape.tile)
+/** The words of a shape's style that are of the shape and of no look: the two of a picture, and how its own name is shown. */
+const STAYS_WITH_SHAPE: readonly (keyof NodeStyle)[] = [PICTURE_WORDS.shape.picture, PICTURE_WORDS.shape.tile, 'labelMode']
+
+/** What of a shape's style travels with a look: every property that this build knows but those. */
+const NODE_LOOK_KEYS = NODE_STYLE_KEYS.filter((name) => !STAYS_WITH_SHAPE.includes(name))
 
 /**
  * The look of a shape as another shape takes it (a copied style, a new shape made like its source): every
  * property of `from` that this build knows, and no other. A property that is kept without being known stays on
  * the object that the file gave it to: none travels with a look, and those of `own`, the style that the look
  * is laid over, stay. So do the two words of a picture: the id names a file of one drawing's table, so the
- * colour travels and the shape that takes the look keeps the picture it wears, or none.
+ * colour travels and the shape that takes the look keeps the picture it wears, or none. And so does the word
+ * for its own name (`labelMode`): how a name is shown is said of one shape, not of a look.
  */
 export function knownNodeStyle(from: NodeStyle, own?: NodeStyle): NodeStyle {
   return knownLook(from, own, NODE_LOOK_KEYS)

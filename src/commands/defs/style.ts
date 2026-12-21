@@ -24,6 +24,8 @@ import {
   stepFontSize,
   steppedConnectorTextSize,
 } from '../styleOps'
+import { gradientAgain, gradientTitle, turnGradient, whyNoGradient } from './gradientCommand'
+import { GRADIENT_COMMAND, GRADIENT_KEYWORDS } from './gradientWords'
 
 /**
  * The shapes a text-style command acts on: the selected ones, or the one whose label is being typed
@@ -416,6 +418,16 @@ export function styleCommands(): CommandDef[] {
       meta: { unavailable: whyNotPasteStyle },
     },
     ...PALETTE.map(fillCommand),
+    {
+      id: GRADIENT_COMMAND,
+      // The title follows the selection (./gradientCommand.ts registers the command again where it turns).
+      title: gradientTitle(),
+      group: 'Style',
+      keywords: GRADIENT_KEYWORDS,
+      run: turnGradient,
+      enabled: () => whyNoGradient() === undefined,
+      meta: { hint: gradientAgain, unavailable: whyNoGradient },
+    },
     lineCommand('auto', 'Automatic', 'auto'),
     ...LINE_COLORS.map((swatch) => lineCommand(swatch.id, swatch.name, swatch.color)),
     ...TARGET_KINDS.map(shapeCommand),

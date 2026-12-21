@@ -314,3 +314,54 @@ test('a single picture of labels that face the camera: a label whose tag would c
   await onStage()
   expect(errors).toEqual([])
 })
+
+/** Two boxes side by side, each with a name large enough to read where it is drawn. The first says of its own name the other of what the drawing says for all. */
+const PAIR = [
+  { label: 'Usher', x: -190 },
+  { label: 'Teller', x: 190 },
+] as const
+
+/** Whether the name of each shape is drawn on a tag: a plate stands beside its words. Null until the scene has laid the words out. */
+const onTags = (page: Page, shapes: ReadonlyArray<{ id: string; label: string }>): Promise<Array<boolean | null>> =>
+  page.evaluate((asked) => {
+    const { scene } = window.__app.bridge.root!
+    type Part = Object3D & { text?: unknown; isMesh?: boolean; textRenderInfo?: unknown; geometry?: { type: string } }
+    return asked.map(({ id, label }) => {
+      let tag: boolean | null = null
+      scene.getObjectByName(`node:${id}`)?.traverse((object: Object3D) => {
+        const words = object as Part
+        if (words.text !== label || !words.textRenderInfo) return
+        for (let part: Object3D | null = words; part; part = part.parent) if (!part.visible) return
+        tag = [words.parent, words.parent?.parent].some((group) => ((group?.children ?? []) as Part[]).some((plate) => plate.isMesh === true && plate.geometry?.type === 'ShapeGeometry'))
+      })
+      return tag
+    })
+  }, shapes)
+
+test('a shape whose style says its own label mode: one name lies on its shape among names on tags, and one floats on a tag among names that lie', async ({ page }) => {
+  for (const own of ['flat', 'billboard'] as const) {
+    const errors = await openApp(page, 'sample=tiny&mode=3d&theme=dark')
+    await page.evaluate(() => window.__app.runCommand('file.new'))
+    await expect.poll(() => nodeCount(page)).toBe(0)
+    // The word comes in by the document of the store, as a file that says it lays it there.
+    const ids = await page.evaluate(
+      ([pair, word]) => {
+        const { useDoc, runCommand } = window.__app
+        const layerId = useDoc.getState().doc.layers[0].id
+        useDoc.getState().updateSettings({ labelMode: word === 'flat' ? 'billboard' : 'flat' })
+        const made = pair.map((each, at) => useDoc.getState().addNode({ kind: 'box', layerId, x: each.x, z: 0, label: each.label, size: { width: 130, depth: 70 }, style: { fontSize: 26, ...(at === 0 && { labelMode: word }) } }))
+        runCommand('view.fit')
+        return made
+      },
+      [PAIR, own] as const,
+    )
+    await leftAlone(page)
+    const shapes = PAIR.map((each, at) => ({ id: ids[at], label: each.label }))
+    // The shape that says the word goes by it; its neighbour, which says none, goes by the drawing.
+    await expect.poll(() => onTags(page, shapes), { message: `the name that says ${own}, beside one that says nothing` }).toEqual(own === 'flat' ? [false, true] : [true, false])
+    // The drawing says the word of that shape alone, and writes it as the file keeps it.
+    const styles = await page.evaluate((asked) => asked.map((id) => window.__app.useDoc.getState().doc.nodes[id].style.labelMode ?? null), ids)
+    expect(styles).toEqual([own, null])
+    expect(errors).toEqual([])
+  }
+})

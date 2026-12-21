@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, defaultShapeTheme, shapeThemes } from '../../art/registry'
-import { createNode, nodeLabelPlacement } from '../../model/defaults'
-import type { ID, NodeItem } from '../../model/types'
+import { createDocument, createNode, nodeLabelPlacement } from '../../model/defaults'
+import { labelFloats } from '../../model/labelFloats'
+import type { ID, LabelMode, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples/index'
 import type { Box } from '../factory/plateLayout'
 import { boxesMeet, layOutNames, NAME_AIR, NAME_CLEAR, namePlaces } from './nameRules'
@@ -485,5 +486,47 @@ describe('the names on tags that give way to the words of a text or a note', () 
     const home = name('home', HOME, { lies: 'face', upright: true })
     const walls = [at(home, 'over'), at(home, 'under'), at(home, 'right'), at(home, 'left'), HOME].map((where, index) => ({ id: `wall-${index}`, box: where }))
     expect(laid([home], walls).names.has('home')).toBe(false)
+  })
+})
+
+describe('the words and the tag of a shape whose style says how its own name is shown', () => {
+  /** The view of the labels as the names’ drawing makes it for one shape: by the word of the shape, else by the drawing. */
+  const viewOf = (drawing: LabelMode, node: NodeItem, low = false): LabelView => ({ in3d: true, low, floats: labelFloats({ settings: { ...createDocument().settings, labelMode: drawing } }, node) })
+  const saying = (node: NodeItem, own: LabelMode): NodeItem => ({ ...node, style: { ...node.style, labelMode: own } })
+  const tally = shape('tally', { kind: 'text', label: 'Tally', size: { width: 260, height: 0, depth: 180 } })
+  const reminder = shape('reminder', { kind: 'note', label: 'Call Odile', size: { width: 160, height: 4, depth: 120 } })
+  const usher = shape('usher', { kind: 'box', label: 'Usher', size: { width: 110, height: 40, depth: 50 } })
+  const GROUND = '#101418'
+
+  it.each([tally, reminder])('the words of a text or a note stand up by its own word in a drawing whose names lie: the block that such words have where every name floats', (node) => {
+    expect(wordsStanding(node, viewOf('flat', node))).toBeNull()
+    const block = wordsStanding(saying(node, 'billboard'), viewOf('flat', saying(node, 'billboard')))
+    expect(block).not.toBeNull()
+    expect(block).toEqual(wordsStanding(node, FLOATS))
+  })
+
+  it.each([tally, reminder])('the words of a text or a note lie by its own word in a drawing whose names float: no block stands', (node) => {
+    expect(wordsStanding(node, viewOf('billboard', node))).not.toBeNull()
+    expect(wordsStanding(saying(node, 'flat'), viewOf('billboard', saying(node, 'flat')))).toBeNull()
+  })
+
+  it('a low camera stands the words that say flat up all the same', () => {
+    const flat = saying(tally, 'flat')
+    expect(wordsStanding(flat, viewOf('billboard', flat, true))).toEqual(wordsStanding(tally, FLOATS))
+  })
+
+  it('a name is on a tag by its own word, and off it by its own word', () => {
+    const floating = saying(usher, 'billboard')
+    expect(tagStanding(floating, viewOf('flat', floating), GROUND)).toEqual(tagStanding(usher, FLOATS, GROUND))
+    const lying = saying(usher, 'flat')
+    expect(tagStanding(lying, viewOf('billboard', lying), GROUND)).toBeNull()
+  })
+
+  it('the names’ drawing asks the one reader, of each shape, and nowhere compares the setting itself', () => {
+    expect(drawing.match(/labelFloats\(/g)).toHaveLength(1)
+    expect(drawing).toContain('const labelsOf = (node: NodeItem): LabelView => (labelFloats(doc, node) ? floating : lying)\n')
+    expect(drawing).toContain('tagStanding(node, labelsOf(node), doc.settings.background)')
+    expect(drawing).toContain('wordsStanding(node, labelsOf(node))')
+    expect(drawing).not.toMatch(/settings\.labelMode/)
   })
 })

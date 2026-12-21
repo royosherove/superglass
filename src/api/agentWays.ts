@@ -243,6 +243,8 @@ const WAYS: AgentWayTable['ways'] = {
   'style.fill.blue': { op: 'updateShape' },
   'style.fill.violet': { op: 'updateShape' },
   'style.fill.pink': { op: 'updateShape' },
+  // A fill that runs from one colour into another is three words of the style of a shape.
+  'style.gradient': { op: 'updateShape' },
   'style.line.auto': { op: 'updateConnector' },
   'style.line.ink': { op: 'updateConnector' },
   'style.line.white': { op: 'updateConnector' },

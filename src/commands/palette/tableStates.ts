@@ -14,6 +14,7 @@ import { chooseTextSize, resetTextSize } from '../../ui/settings/textSizeChoices
 import { putWindowAway, showWindow } from '../../ui/phases/windowKept'
 import { useWatchWindow } from '../../ui/runWatch/windowKept'
 import { voice } from '../../ui/voice/voice'
+import { GRADIENT_COMMAND } from '../defs/gradientWords'
 import { FIND_A_COMMAND } from '../defs/help'
 import { resetApp, select } from '../defs/testkit'
 import { allCommands, runCommand } from '../registry'
@@ -94,6 +95,13 @@ function atAStop(): void {
   openView('observe', 'lead')
   aBreakpoint()
   runCommand('debug.toBreakpoint')
+}
+
+/** A box added to the layer in hand and selected: a plain shape, where every shape of the example is an icon. With `runs`, the command of the gradient is pressed on it. */
+function aPlainShape(runs: boolean): void {
+  const box = useDoc.getState().addNode({ kind: 'box', layerId: useUI.getState().activeLayerId, x: 0, z: 600, label: 'Ledger' })
+  select([box])
+  if (runs) runCommand(GRADIENT_COMMAND)
 }
 
 /** How each state of the table is reached from the example as it opens: Build, nothing selected, the lowest layer in hand. */
@@ -192,6 +200,16 @@ const ENTER: Record<ListState, () => void> = {
   },
   // The interface's text at its largest (150 per cent), nothing selected: the command that makes it smaller can run, the one that makes it larger cannot.
   TEXT150: () => chooseTextSize(TEXT_STEPS[TEXT_STEPS.length - 1].step),
+  PLAIN: () => aPlainShape(false),
+  PLAIN_BASIC: () => {
+    aPlainShape(false)
+    useUI.getState().setAppMode('basic')
+  },
+  RUNS: () => aPlainShape(true),
+  RUNS_BASIC: () => {
+    aPlainShape(true)
+    useUI.getState().setAppMode('basic')
+  },
 }
 
 /** The commands the dialog offers: every one but the command that opens it (as `listedCommands` of src/ui/CommandPalette.tsx). */

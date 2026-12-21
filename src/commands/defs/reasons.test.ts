@@ -7,9 +7,11 @@ import { useLucks } from '../../factory/lucks/live'
 import { waitingAt } from '../../factory/waits'
 import { NO_LOAD_TO_PLAY } from '../../factory/words/loadTitles'
 import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
+import { shapeOutOfLook } from '../../look/palette'
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
+import { shapeFillRun, withFillRun } from '../../model/fillRun'
 import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
 import { isStickyNote } from '../../model/noteDoc'
@@ -317,6 +319,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "Colours as drawn" (ui/shapeColours) gives an icon back the colours it was drawn in: it rests where no selected shape is such an icon, and where none of them wears a colour someone chose.
   [/^No selected shape is an icon: only an icon has colours it was drawn in$/, () => shapes().length > 0 && shapes().every((n) => asDrawn(n) === null)],
   [/^Every selected icon is in the colours it was drawn in$/, () => shapes().some((n) => asDrawn(n) !== null) && shapes().every((n) => asDrawn(n) === null || n.style.markColor === undefined)],
+  // "Add a gradient to the fill" (./gradientCommand.ts) rests where no selected shape is of a kind that draws one: laid on any of them, a gradient is not drawn.
+  [/^No selected shape takes a gradient: a plain shape, such as a box or an ellipse, does$/, () => shapes().length > 0 && shapes().every((n) => shapeFillRun({ kind: n.kind, style: withFillRun(n.style, { from: '#000000', to: '#ffffff' }) }) === undefined)],
+  // The same command waits where the look of the drawing coloured the fill of a selected shape that draws a gradient: out of the look, that shape has another fill.
+  [/^The look (Dark|Neon) coloured this fill: choose "Drawing look: As drawn" first, then add the gradient$/, () => shapes().some((n) => shapeFillRun({ kind: n.kind, style: withFillRun(n.style, { from: '#000000', to: '#ffffff' }) }) !== undefined && shapeOutOfLook(n, useDoc.getState().doc.settings).style.fill !== n.style.fill)],
   [/^The selected shape holds no picture$/, () => editable().length === 1 && !editable()[0].imageSrc],
   [/^Not every selected shape holds a picture$/, () => editable().length > 1 && editable().some((n) => !n.imageSrc)],
   [/^Select one shape first$/, () => !(shapes().length === 1 && connectors().length === 0)],

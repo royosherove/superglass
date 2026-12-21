@@ -1,12 +1,15 @@
 import { BufferGeometry, Color as LinearColor, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from 'three'
 import { artworkFor, buildRelief, paintOf } from '../art'
 import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
-import { RUN_LIMITS } from '../art/run'
+import { RUN_LIMITS, colourAt, middleOf, runKey } from '../art/run'
 import type { Run as FillRun } from '../art/run'
 import { wearsPicture } from '../model/pictureFill'
 import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
+import { bodyRun, RUN_TOP_TRIANGLES } from './bodyRun'
+import type { BodyRun, SeatRun } from './bodyRun'
 import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
 import { runBands } from './runBands'
+import type { RunTop } from './runBands'
 import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
 import type { DashedOutline, DashPlace } from './zoneWall'
 
@@ -27,7 +30,9 @@ import type { DashedOutline, DashPlace } from './zoneWall'
  * PARTS
  * The surface is split into parts that tile it without overlapping, so each can have its own material and
  * nothing z-fights:
- *   fill  everything painted in the fill colour
+ *   fill  everything painted in the fill colour; where the fill runs from one colour into another, each of its
+ *         corners bears a colour: the top and its rounded edge the colour of the run at that place, the walls and
+ *         the underside the colour at the middle of the run
  *   rim   the border: a band of `strokeWidth` (measured from above) along the top edge, draped over the bevel
  *   trim  small details painted in the stroke colour (database bands, the lid ring, pipe collars)
  * `nodeGeometry` returns the whole body as one geometry (what you get with strokeWidth 0).
@@ -41,7 +46,7 @@ import type { DashedOutline, DashPlace } from './zoneWall'
 export type BodyPart = 'fill' | 'rim' | 'trim'
 
 export interface NodeParts {
-  /** Everything painted in the fill colour. With strokeWidth 0 this is the whole body. */
+  /** Everything painted in the fill colour. With strokeWidth 0 this is the whole body. It has a `color` at each corner where the fill runs. */
   fill: BufferGeometry
   /** The border band along the top edge, painted in the stroke colour. Null when there is none. */
   rim: BufferGeometry | null
@@ -271,12 +276,15 @@ class MeshBuilder {
   readonly positions: number[] = []
   readonly normals: number[] = []
   readonly uvs: number[] = []
+  /** The colour of each corner, where the part bears one: every corner of it then does. */
+  readonly colors: number[] = []
   readonly indices: number[] = []
 
-  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number): number {
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, color?: Rgb): number {
     this.positions.push(x, y, z)
     this.normals.push(nx, ny, nz)
     this.uvs.push(u, v)
+    if (color) this.colors.push(color[0], color[1], color[2])
     return this.positions.length / 3 - 1
   }
 
@@ -293,6 +301,7 @@ class MeshBuilder {
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2))
+    if (this.colors.length > 0) geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3))
     geometry.setIndex(this.indices)
     return geometry
   }
@@ -318,6 +327,8 @@ interface ProfilePoint {
 interface Run {
   part: BodyPart
   points: ProfilePoint[]
+  /** Set for a stretch of the rounded top edge: where the fill runs, each of its corners bears the colour of the run at its place. */
+  edge?: true
 }
 
 /** A flat face closing the body, at one profile position. */
@@ -342,7 +353,29 @@ interface UvBox {
   height: number
 }
 
-function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
+/** What the fill of a body that runs is painted by, corner for corner. */
+interface BodyPaint {
+  run: BodyRun
+  /** The one colour of the walls and the underside: the colour at the middle of the run. */
+  middle: Rgb
+  /** The upper cap, cut along the lines of one colour of the run. */
+  top: RunTop
+}
+
+/**
+ * How the fill of a body runs: its upper cap cut along the run. Null where the body is one colour: it has no
+ * flat top of its fill, or the cut top would have more triangles than one may have.
+ */
+function bodyPaint(recipe: Recipe, run: BodyRun): BodyPaint | null {
+  const cap = recipe.caps.find((c) => c.up && c.part === 'fill')
+  if (!cap) return null
+  const ring = ringAt(recipe.contour, cap.s, cap.i)
+  const faces = ShapeUtils.triangulateShape(ring.map((p) => new Vector2(p.x, p.z)), [])
+  const top = runBands(ring, faces, run, RUN_TOP_TRIANGLES)
+  return top && { run, middle: rgbOf(middleOf(run)), top }
+}
+
+function sweep(out: Builders, recipe: Recipe, box: UvBox, paint: BodyPaint | null = null): void {
   const { contour } = recipe
   const columnCount = contour.columns.length
   const v = (y: number) => (box.height > 0 ? y / box.height : 0)
@@ -350,6 +383,7 @@ function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
   for (const run of recipe.runs) {
     if (run.points.length < 2) continue
     const mesh = out[run.part]
+    const painted = run.part === 'fill' ? paint : null
     const first = mesh.positions.length / 3
     for (const q of run.points) {
       const ring = ringAt(contour, q.s, q.i)
@@ -367,7 +401,8 @@ function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
           ny = 1
           nz = 0
         }
-        mesh.vertex(ring[c.point].x, q.y, ring[c.point].z, nx, ny, nz, c.u, v(q.y))
+        const { x, z } = ring[c.point]
+        mesh.vertex(x, q.y, z, nx, ny, nz, c.u, v(q.y), painted ? (run.edge ? rgbOf(colourAt(painted.run, x, z)) : painted.middle) : undefined)
       }
     }
     for (let k = 0; k + 1 < run.points.length; k++) {
@@ -386,13 +421,17 @@ function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
 
   for (const cap of recipe.caps) {
     const mesh = out[cap.part]
-    const ring = ringAt(contour, cap.s, cap.i).map((p) => new Vector2(p.x, p.z))
+    const painted = cap.part === 'fill' ? paint : null
+    // The upper cap of a fill that runs is the cap cut along the run: its corners first, then those of the cuts.
+    const top = painted && cap.up ? painted.top : null
+    const ring = (top ? top.points : ringAt(contour, cap.s, cap.i)).map((p) => new Vector2(p.x, p.z))
     const first = mesh.positions.length / 3
-    for (const p of ring) {
-      mesh.vertex(p.x, cap.y, p.y, 0, cap.up ? 1 : -1, 0, box.width > 0 ? p.x / box.width + 0.5 : 0, box.depth > 0 ? 0.5 - p.y / box.depth : 0)
-    }
+    ring.forEach((p, k) => {
+      const color = top ? rgbOf(top.colors[k]) : painted?.middle
+      mesh.vertex(p.x, cap.y, p.y, 0, cap.up ? 1 : -1, 0, box.width > 0 ? p.x / box.width + 0.5 : 0, box.depth > 0 ? 0.5 - p.y / box.depth : 0, color)
+    })
     // triangulateShape may drop a duplicated end point from the array it is given, so it gets a copy.
-    for (const [a, b, c] of ShapeUtils.triangulateShape(ring.slice(), [])) {
+    for (const [a, b, c] of top ? top.faces : ShapeUtils.triangulateShape(ring.slice(), [])) {
       const pa = ring[a]
       const pb = ring[b]
       const pc = ring[c]
@@ -514,7 +553,7 @@ function topEdge(runs: Run[], top: number, bevel: number, strokeWidth: number, s
     point(scale, bevel * (1 - Math.cos(angle)), top - bevel + bevel * Math.sin(angle), 0, Math.sin(angle), Math.cos(angle))
   const angles = Array.from({ length: ARC_STEPS + 1 }, (_, k) => (k / ARC_STEPS) * (Math.PI / 2))
   if (strokeWidth <= 0) {
-    runs.push({ part: 'fill', points: angles.map(arcPoint) })
+    runs.push({ part: 'fill', points: angles.map(arcPoint), edge: true })
     return bevel
   }
   if (strokeWidth >= bevel - 1e-3) {
@@ -525,7 +564,7 @@ function topEdge(runs: Run[], top: number, bevel: number, strokeWidth: number, s
   // A stroke narrower than the bevel ends part-way up the quarter-round.
   const split = Math.acos(1 - strokeWidth / bevel)
   runs.push({ part: 'rim', points: [...angles.filter((a) => a < split - 1e-3), split].map(arcPoint) })
-  runs.push({ part: 'fill', points: [split, ...angles.filter((a) => a > split + 1e-3)].map(arcPoint) })
+  runs.push({ part: 'fill', points: [split, ...angles.filter((a) => a > split + 1e-3)].map(arcPoint), edge: true })
   return bevel
 }
 
@@ -810,7 +849,13 @@ function toParts(builders: Builders): NodeParts {
   }
 }
 
-function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined): NodeParts {
+/** Whether the top of a body of this kind may run from one colour into another: a plain shape that wears a picture. A zone's floor is one colour. */
+function topRuns(kind: ShapeKind): boolean {
+  return kind !== 'zone' && wearsPicture(kind)
+}
+
+/** The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more triangles than one may have. */
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null): NodeParts | null {
   const { width, depth, height } = size
   if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
   let parts: NodeParts
@@ -820,6 +865,7 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
     const m = Math.min(width, depth)
     let recipes: Recipe[]
     let dashes: { part: BodyPart; cut: DashedOutline; places: DashPlace[] } | null = null
+    let paint: BodyPaint | null = null
     if (kind === 'cylinder') recipes = [cylinder(size, strokeWidth)]
     else if (kind === 'actor') recipes = [actor(size, strokeWidth)]
     else if (kind === 'person') {
@@ -844,9 +890,16 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
         const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
         recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
       } else recipes = [prism(outline, height, m, strokeWidth)]
-    } else recipes = [prism(shapeOutline(kind, width, depth), height, m, strokeWidth)]
+    } else {
+      const recipe = prism(shapeOutline(kind, width, depth), height, m, strokeWidth)
+      recipes = [recipe]
+      if (run) {
+        paint = bodyPaint(recipe, run)
+        if (!paint) return null
+      }
+    }
     const builders = newBuilders()
-    for (const recipe of recipes) sweep(builders, recipe, size)
+    for (const recipe of recipes) sweep(builders, recipe, size, paint)
     if (dashes) sweepDashes(builders[dashes.part], dashes.cut, dashes.places, size)
     parts = toParts(builders)
   }
@@ -910,13 +963,18 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * `strokeWidth` is the border width in world units, as seen from above; 0 gives a body with no rim or trim.
  * `walls` is how large a zone's walls are (zoneWall.ts): the usual for whoever hands nothing.
  * `dash` is a zone's line in dashes (`style.dash`): a solid line for whoever hands nothing, and on every other kind.
- * Cached by kind, rounded size, stroke width and a zone's walls and dashes: the same arguments return the same
- * objects. Do not modify or dispose them.
+ * `run` is the run of a fill that runs from one colour into another, as the shape says it: the top of a plain
+ * shape and its rounded edge then run and the fill bears a colour at each corner. On any other kind, where both
+ * colours are the same, and where the shape is too large for a run or its top would be cut too often, the body
+ * is the one that no run gives.
+ * Cached by kind, rounded size, stroke width, a zone's walls and dashes and the run: the same arguments return
+ * the same objects. Do not modify or dispose them.
  */
-export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash): NodeParts {
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}`
+  const lays = run && topRuns(kind) ? bodyRun(run, rounded) : null
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}`
   let entry = cache.get(key)
   if (entry) {
     // Re-insert so the entry counts as recently used.
@@ -924,7 +982,9 @@ export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls =
     cache.set(key, entry)
     return entry.parts
   }
-  entry = { parts: buildParts(kind, rounded, stroke, walls, dash), holds: 0 }
+  const parts = buildParts(kind, rounded, stroke, walls, dash, lays)
+  if (!parts) return nodeParts(kind, size, strokeWidth, walls, dash)
+  entry = { parts, holds: 0 }
   entryOf.set(entry.parts, entry)
   cache.set(key, entry)
   trimCache()

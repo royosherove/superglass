@@ -1,5 +1,5 @@
 import { isSankey, readSankeys, sankeyHandOf, withSankey, withoutSankeys } from '../model/sankey'
-import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, Sankey, SankeyHand, Vec2 } from '../model/types'
 import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
 
 /**
@@ -10,7 +10,8 @@ import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid,
  * A bar stands by hand only where a hand put it: a drag that is held, the arrow keys and a row of its options
  * say so (`byHand`), and one function here (`leftByHand`) then works what the record says of the bar: where it
  * stands, and how tall. Every other edit that moves a
- * bar leaves the record as it is, and the bar is laid again.
+ * bar leaves the record as it is, and the bar is laid again. Whether the place of an entry is followed is the
+ * laying's to say: this step writes it beside the place, in the few Sankeys that are read by it (`withFollowed`).
  *
  * It costs nothing where it has nothing to do. A diagram without Sankeys is not read, and neither is one whose
  * shapes, connectors and Sankeys are the very tables that stood before the edit. Only what differs is written:
@@ -177,6 +178,8 @@ interface LeftByHand {
  *
  * - A bar that the hand made taller or less tall stands that tall: the record says the height. A bar that it
  *   did not move stays along and across as the record said it; one that it moved keeps the height that was said.
+ * - The entry of a bar that the hand set anew no longer says whether its place is followed: the laying of the
+ *   bar where the hand has it says that anew (`withFollowed`).
  *
  * Undefined where the hand set no bar anew and where the drawing under the hand no longer holds the Sankey or
  * one of its bars. With `byHand` only those shapes count as moved by the hand: a
@@ -219,13 +222,13 @@ function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reac
   return { bars: ids, record: isSankey(record) ? record : null, carried: false }
 }
 
-/** Whether two records say one corner and the same bars by hand. */
+/** Whether two records say one corner and the same of every bar by hand: its place, its height and whether its place is followed. */
 function sameByHand(one: Sankey, other: Sankey): boolean {
   if (differs(one.at, other.at)) return false
   const said = one.hand ?? {}
   const says = other.hand ?? {}
   const bars = Object.keys(said)
-  return bars.length === Object.keys(says).length && bars.every((bar) => Object.hasOwn(says, bar) && said[bar].x === says[bar].x && said[bar].z === says[bar].z && said[bar].height === says[bar].height)
+  return bars.length === Object.keys(says).length && bars.every((bar) => Object.hasOwn(says, bar) && said[bar].x === says[bar].x && said[bar].z === says[bar].z && said[bar].height === says[bar].height && said[bar].followed === says[bar].followed)
 }
 
 /** A record with the corner and the bars by hand of another: what a hand writes of a Sankey, and nothing else of it. */
@@ -254,6 +257,17 @@ function withBarsByHandAlone<T extends Diagram>(next: T): T {
     made = withSankey(made, { ...rest, ...(columns.kept.length > 0 && { columns: Object.fromEntries(columns.kept) }), ...(hand.kept.length > 0 && { hand: Object.fromEntries(hand.kept) }) })
   }
   return made
+}
+
+/**
+ * The record of a Sankey with what its laying followed in the entry of each of these bars, which all say a
+ * place by hand in it; the record itself where every entry says so already.
+ */
+function withFollowed(sankey: Sankey, followed: ReadonlyMap<ID, boolean>): Sankey {
+  const said = sankey.hand
+  if (!said || [...followed].every(([bar, yes]) => said[bar].followed === yes)) return sankey
+  const entries = Object.entries(said).map(([bar, entry]): [ID, SankeyHand] => [bar, followed.has(bar) ? { ...entry, followed: followed.get(bar) } : entry])
+  return { ...sankey, hand: Object.fromEntries(entries) }
 }
 
 /** What a hand leaves of one Sankey in hand, with the Sankey as it lay at the start and its record under the hand. */
@@ -343,6 +357,10 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
  * The layout forgets what it remembered for these tables first, so it answers for them as they are now even
  * where they were changed in place since somebody last asked with them (the operations change their copy of a
  * drawing in place). What it then works stays remembered for whoever asks after the edit.
+ *
+ * A Sankey whose laying did not end read as laid gets what that laying followed into its record
+ * (`withFollowed`), once the bars and bands of every Sankey were asked: a record that changes is laid anew, and
+ * until then no bar stands where it was laid.
  */
 function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand?: Reach, moved?: ReadonlySet<ID>): T {
   if (before && sameSankeyTables(before, next)) return next
@@ -352,10 +370,15 @@ function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand
   let nodes = asked.nodes
   let edges = asked.edges
   const gone: ID[] = []
+  const records: Sankey[] = []
   for (const { sankey } of sankeysLaid(asked)) {
     const says = settledOf(asked, sankey.id)
     if (!says) continue
     if (says.drop) gone.push(sankey.id)
+    else if (says.followed) {
+      const record = withFollowed(sankey, says.followed)
+      if (record !== sankey) records.push(record)
+    }
     for (const [bar, lies] of says.bars) {
       if (!barDiffers(nodes[bar], lies)) continue
       if (nodes === asked.nodes) nodes = { ...nodes }
@@ -368,7 +391,8 @@ function settled<T extends Diagram>(before: Diagram | undefined, next: T, byHand
       edges[band] = { ...edges[band], ...rest, source: { ...edges[band].source, ...source }, target: { ...edges[band].target, ...target } }
     }
   }
-  const written = nodes === asked.nodes && edges === asked.edges ? asked : { ...asked, nodes, edges }
+  let written = nodes === asked.nodes && edges === asked.edges ? asked : { ...asked, nodes, edges }
+  for (const record of records) written = withSankey(written, record)
   if (gone.length === 0) return written
   // A Sankey without a band is none: its record goes, and a connector that still names it is a plain connector.
   const without = withoutSankeys(written, gone)
@@ -397,9 +421,10 @@ export function withBarsInHand<T extends ArchDocument>(start: ArchDocument, held
  *
  * Into each bar: its place, its size, no turn, and its height on the staircase. Into each band: the side and
  * the place at which it leaves and arrives, its curved course, and the mark that it goes back where the layout
- * newly took it as the return of a ring. Into the record: its corner, where the whole Sankey was carried, and
- * no word by hand and no column of a shape that is no bar of it any more. A record without a band is left out. Numbers are
- * written to a hundredth.
+ * newly took it as the return of a ring. Into the record: its corner, where the whole Sankey was carried,
+ * no word by hand and no column of a shape that is no bar of it any more, and beside each place by hand
+ * whether it is followed, in a Sankey whose record says that already or whose laying did not end read as
+ * laid: no other Sankey gets it. A record without a band is left out. Numbers are written to a hundredth.
  *
  * With `byHand` the edit is a hand's: a drag that was let go, or an arrow key. A bar of the open diagram that
  * it moved stays where it was put, and the record says so (`leftByHand`). Without it such a bar is laid again.

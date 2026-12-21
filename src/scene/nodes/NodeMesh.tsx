@@ -14,7 +14,9 @@ import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
 import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
+import { shapeFillRun } from '../../model/fillRun'
 import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
+import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
 import { readsAsMarkdown } from '../../model/noteDoc'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
@@ -316,6 +318,12 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     step()
   })
 
+  // The run of a fill that runs from one colour into another, asked when one of its words changes and of the shape
+  // as it stands here: a fill that a step of a story or a later phase gives is in it. A style with no fill has none.
+  const { fill, fillFrom, fillTo, fillDirection } = style
+  // oxlint-disable-next-line react/exhaustive-deps -- of `style` the four words alone are read
+  const run = useMemo(() => (typeof fill === 'string' ? shapeFillRun({ kind, style }) : undefined), [kind, fill, fillFrom, fillTo, fillDirection])
+
   const { selected, hovered } = flags
   // The shape that a view starts at is outlined as a selected one is, in the colour of the start; a selection of a person's own comes first.
   const outlinedWhole = selected || flags.start
@@ -352,6 +360,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             kind={kind}
             size={size}
             fill={style.fill}
+            run={run}
             fillOpacity={style.opacity * dim}
             wash={style.opacity}
             stroke={stroke}
@@ -440,7 +449,7 @@ function LiveNode({ node }: { node: NodeItem }) {
   const rank = useDoc((s) => stackRank(s.doc, id))
   const background = useDoc((s) => s.doc.settings.background)
   const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
-  const billboardLabels = useDoc((s) => s.doc.settings.labelMode === 'billboard')
+  const billboardLabels = useDoc((s) => labelFloats(s.doc, node))
   const passes = useDoc((s) => outlinePasses(s.doc, node.kind, node.style.dash))
   const wired = useDoc((s) => wiredByHand(s.doc, node.kind))
   const filled = useDoc((s) => filledByHand(s.doc, node))
@@ -487,7 +496,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       rank: stackRank(doc, node.id),
       background: doc.settings.background,
       layerLocked: true,
-      billboardLabels: doc.settings.labelMode === 'billboard',
+      billboardLabels: labelFloats(doc, node),
       passes: outlinePasses(doc, node.kind, node.style.dash),
       wired: wiredByHand(doc, node.kind),
       filled: filledByHand(doc, node),

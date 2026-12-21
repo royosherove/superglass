@@ -171,8 +171,8 @@ function turnSteps(): void {
 
 export const SANKEY_TIDY = 'sankey.tidy'
 
-/** How far a bar stands across the flow from where the layout lays it, as the record of its Sankey says. */
-const byHand = (sankey: Sankey, bar: ID): number => (sankey.hand && Object.hasOwn(sankey.hand, bar) ? (sankey.hand[bar].z ?? 0) : 0)
+/** How far a bar stands across the flow from where the layout lays it, as the record of its Sankey says: nought where the record says that its place is not followed. */
+const byHand = (sankey: Sankey, bar: ID): number => (sankey.hand && Object.hasOwn(sankey.hand, bar) && sankey.hand[bar].followed !== false ? (sankey.hand[bar].z ?? 0) : 0)
 
 /** Where each bar of a Sankey stands across the flow once it is tidied; nothing where the search finds no order in which fewer bands cross. */
 function tidied(doc: ArchDocument, sankey: Sankey): Map<ID, number> {
@@ -180,7 +180,7 @@ function tidied(doc: ArchDocument, sankey: Sankey): Map<ID, number> {
   const stands = new Map<ID, number>()
   if (!laid) return stands
   const { bars, bands } = laid.layout
-  // The order of a column is where its bars stand, a bar by hand read without its own step; of two that stand at one place the one made first.
+  // The order of a column is where its bars stand, a bar by hand read without its own step unless the record says that its place is not followed; of two that stand at one place the one made first.
   const where = new Map(laid.bars.map((bar) => [bar.id, bar.position.z - byHand(sankey, bar.id)]))
   const columns: ID[][] = Array.from({ length: Math.max(0, ...[...bars.values()].map((place) => place.column + 1)) }, () => [])
   for (const bar of laid.bars) columns[bars.get(bar.id)!.column].push(bar.id)

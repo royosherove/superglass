@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentWayOf } from '../../api/agentWays'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
-import { createNode } from '../../model/defaults'
+import { weightedCrossings } from '../../geometry/sankeyOrder'
+import { createDocument, createNode } from '../../model/defaults'
 import { sankeyOf } from '../../model/sankey'
-import { budget, withSankeyOf } from '../../model/testing/sankeys'
-import type { ArchDocument, ID } from '../../model/types'
+import { budget, type Link, withSankeyOf } from '../../model/testing/sankeys'
+import type { ArchDocument, ID, SankeyHand, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { CommandDef } from '../meta'
 import { SANKEY_BACK, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STRAIGHTEN, SANKEY_TIDY, sankeyCommands } from './sankey'
@@ -100,6 +101,86 @@ describe('Tidy the order', () => {
     void command(SANKEY_TIDY).run()
     expect(steps()).toBe(count + 1)
     expect(toasts()).toEqual([])
+  })
+})
+
+describe('Tidy the order of a Sankey whose record says whether a place by hand is followed', () => {
+  const FARM = 'farm'
+  /** A mill feeds loaves and feed, a dairy curd, a press juice. */
+  const LINKS: readonly Link[] = [['Mill', 'Loaves', 9], ['Mill', 'Feed', 3], ['Dairy', 'Curd', 6], ['Press', 'Juice', 8]]
+  /** The second column in the order made: the bands of the mill cross the other two until Loaves stands above Curd and Juice. */
+  const SECOND: readonly ID[] = ['Juice', 'Feed', 'Curd', 'Loaves']
+  /** A place so far along the flow that the drawing never follows it: the bar stands on its slot, wherever in its column that is. */
+  const NOT_FOLLOWED: SankeyHand = { x: 1500, z: 200 }
+  /** A place beside the column that the drawing follows, more than a slot up. */
+  const FOLLOWED: SankeyHand = { x: 40, z: -200 }
+
+  /** Opens the farm with this entry of Loaves in its record and one of its bars picked; `standsThere` puts the bar that far from its slot, as a drag leaves it. */
+  function farmWith(entry?: SankeyHand, standsThere = false): void {
+    const made = createDocument('Farm')
+    for (const id of ['Mill', 'Dairy', 'Press', ...SECOND]) made.nodes[id] = createNode({ id, layerId: made.layers[0].id, x: 0, z: 0, label: id })
+    resetApp(withSankeyOf(made, LINKS, FARM))
+    if (entry) {
+      useDoc.getState().apply((draft) => {
+        draft.sankeys![FARM].hand = { Loaves: entry }
+        if (!standsThere) return
+        draft.nodes.Loaves.position.x += entry.x ?? 0
+        draft.nodes.Loaves.position.z += entry.z ?? 0
+      })
+    }
+    select(['Mill'])
+  }
+
+  const followedAsLaid = (): boolean | undefined => sankeyLaid(doc(), FARM)?.hand.get('Loaves')?.followed
+  const places = (): Record<ID, Vec2> => Object.fromEntries(SECOND.map((bar) => [bar, doc().nodes[bar].position]))
+  /** What the crossings of the bands cost as the bars stand now. */
+  const crossing = (): number =>
+    weightedCrossings(standing(FARM), (sankeyLaid(doc(), FARM)?.bands ?? []).map((band) => ({ from: band.source.nodeId, to: band.target.nodeId, value: band.value })))
+  const drawn = (): { order: ID[][]; crossing: number; places: Record<ID, Vec2> } => ({ order: standing(FARM), crossing: crossing(), places: places() })
+
+  it('reads a bar whose place is not followed where it stands and writes it where the order puts it, in one step that Undo takes back', () => {
+    farmWith()
+    void command(SANKEY_TIDY).run()
+    const withoutEntry = drawn()
+    const entry = { ...NOT_FOLLOWED, followed: false }
+    farmWith(entry)
+    expect(followedAsLaid()).toBe(false)
+    const before = doc()
+    const count = steps()
+    void command(SANKEY_TIDY).run()
+    expect(drawn()).toEqual(withoutEntry)
+    expect(steps()).toBe(count + 1)
+    expect(toasts()).toEqual([])
+    expect(sankeyOf(doc(), FARM)?.hand).toEqual({ Loaves: entry })
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+  })
+
+  it('finds nothing more to gain once such a Sankey is tidied, and says so', () => {
+    farmWith({ ...NOT_FOLLOWED, followed: false })
+    void command(SANKEY_TIDY).run()
+    const tidied = doc()
+    void command(SANKEY_TIDY).run()
+    expect(doc()).toBe(tidied)
+    expect(toasts()).toEqual([TIDY_NOTHING])
+  })
+
+  it('reads a bar whose entry does not say it less its step and writes it with that step', () => {
+    farmWith(NOT_FOLLOWED)
+    void command(SANKEY_TIDY).run()
+    expect(places()).toEqual({ Feed: { x: 592, z: 21 }, Curd: { x: 592, z: 96 }, Juice: { x: 592, z: 206 }, Loaves: { x: 592, z: 337 } })
+  })
+
+  it('reads a bar whose place is followed less its step and writes it with that step, whether its entry says so or not', () => {
+    const tidied = (entry: SankeyHand): Record<ID, Vec2> => {
+      farmWith(entry, true)
+      expect(followedAsLaid()).toBe(true)
+      void command(SANKEY_TIDY).run()
+      return places()
+    }
+    const said = tidied({ ...FOLLOWED, followed: true })
+    expect(said).toEqual({ Feed: { x: 592, z: 21 }, Loaves: { x: 632, z: -83 }, Curd: { x: 592, z: 234 }, Juice: { x: 592, z: 344 } })
+    expect(tidied(FOLLOWED)).toEqual(said)
   })
 })
 

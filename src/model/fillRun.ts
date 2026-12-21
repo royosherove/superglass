@@ -5,16 +5,36 @@
  * the one colour of the shape and is the MIDDLE of the run: whatever reads a fill reads it as ever, and the run
  * is drawn only while the fill still is that middle. This file is the one place that reads the three words:
  * their names, the directions, the run that a shape draws, and the hands that lay a run and take it off.
+ *
+ * THE CANVAS runs by the same rule under names of its own on the settings: `backgroundFrom`, `backgroundTo` and
+ * `backgroundDirection`, with `background` as the middle. One reading serves both seats.
  */
 
 import { middleOf, sixDigits, stillTheMiddle } from '../art/run'
 import type { Run, RunStop } from '../art/run'
 import { isDark, mix } from './colors'
 import { wearsPicture } from './pictureFill'
-import type { Color, NodeItem, NodeStyle, ShapeKind } from './types'
+import type { Color, DocSettings, NodeItem, NodeStyle, ShapeKind } from './types'
 
 /** The three words of a fill that runs, as a file writes them on a style. */
 export const FILL_RUN_WORDS = { from: 'fillFrom', to: 'fillTo', direction: 'fillDirection' } as const
+
+/** The three words of a canvas that runs, as a file writes them on the settings. */
+export const CANVAS_RUN_WORDS = { from: 'backgroundFrom', to: 'backgroundTo', direction: 'backgroundDirection' } as const
+
+/** The names that a seat gives the one colour it shows and the three words of its run. */
+interface SeatWords {
+  readonly colour: string
+  readonly from: string
+  readonly to: string
+  readonly direction: string
+}
+
+const STYLE_WORDS: SeatWords = { colour: 'fill', ...FILL_RUN_WORDS }
+const CANVAS_WORDS: SeatWords = { colour: 'background', ...CANVAS_RUN_WORDS }
+
+/** A style or the settings as whatever stands under each name: one built in memory may hold anything. */
+type Said = Readonly<Record<string, unknown>>
 
 /** The ways a fill runs, as the flat view shows the shape unturned: toward the lower side, the right, the upper side, the left. */
 export const FILL_DIRECTIONS = ['down', 'right', 'up', 'left'] as const
@@ -48,9 +68,14 @@ export interface RunInSeat extends Ends {
   stops: readonly [RunStop, RunStop]
 }
 
-/** The direction that a word says: one of the four, found among them alone; the usual one for no word and for a word that this build does not know. */
+/** Whether a word is one of the four directions: found among them alone, never as a key of an object. */
+function isFillDirection(word: unknown): word is FillDirection {
+  return FILL_DIRECTIONS.some((direction) => direction === word)
+}
+
+/** The direction that a word says: one of the four; the usual one for no word and for a word that this build does not know. */
 function directionOf(word: unknown): FillDirection {
-  return FILL_DIRECTIONS.find((direction) => direction === word) ?? FILL_DIRECTION_USUAL
+  return isFillDirection(word) ? word : FILL_DIRECTION_USUAL
 }
 
 /** A colour as six digits in lower case, or null for anything that is no `#rgb` or `#rrggbb`. */
@@ -68,6 +93,20 @@ function middle(run: RunInSeat): Color {
   return middleOf({ kind: 'linear', ...run })
 }
 
+/**
+ * The run that a seat says under its names: two ends that are colours, in the direction of its word, while the
+ * one colour of the seat still is their middle. Nothing where that colour is no text.
+ */
+function runSaid(seat: object, words: SeatWords): RunInSeat | undefined {
+  const said = seat as Said
+  const from = hex(said[words.from])
+  const to = hex(said[words.to])
+  const colour = said[words.colour]
+  if (from === null || to === null || typeof colour !== 'string') return undefined
+  const run = runOf(from, to, directionOf(said[words.direction]))
+  return stillTheMiddle(hex(colour) ?? colour, { kind: 'linear', ...run }) ? run : undefined
+}
+
 /** Whether a shape of this kind draws the run that its style says: what wears a picture runs. Any other kind keeps the words and shows the middle. */
 function drawsRun(kind: ShapeKind): boolean {
   // A zone keeps the words and shows its one colour until its floor is drawn running: the piece that draws it takes this line away.
@@ -81,12 +120,20 @@ function drawsRun(kind: ShapeKind): boolean {
  * ends (a look, a step of a story, a colour chosen on purpose wrote another): the shape then shows its fill.
  */
 export function shapeFillRun(shape: Pick<NodeItem, 'kind' | 'style'>): RunInSeat | undefined {
-  const { fill, fillFrom, fillTo, fillDirection } = shape.style
-  const from = hex(fillFrom)
-  const to = hex(fillTo)
-  if (from === null || to === null || !drawsRun(shape.kind)) return undefined
-  const run = runOf(from, to, directionOf(fillDirection))
-  return stillTheMiddle(hex(fill) ?? fill, { kind: 'linear', ...run }) ? run : undefined
+  return drawsRun(shape.kind) ? runSaid(shape.style, STYLE_WORDS) : undefined
+}
+
+/** What the settings say of the canvas: its colour and the three words of its run. */
+export type CanvasSaid = Pick<DocSettings, 'background' | 'backgroundFrom' | 'backgroundTo' | 'backgroundDirection'>
+
+/**
+ * THE QUESTION OF THE CANVAS: the run that the canvas of these settings draws, in the box of the window as the
+ * run of a shape is in the box of its seat. Nothing where an end is missing or is no colour, and where the
+ * background is no longer the middle of the two ends (the ground of a look, a colour chosen since): the canvas
+ * then shows its background. A canvas that wears a picture is answered its run all the same.
+ */
+export function canvasRun(settings: CanvasSaid): RunInSeat | undefined {
+  return runSaid(settings, CANVAS_WORDS)
 }
 
 /** What a hand says of the run that it lays: both colours, and the direction where it changes. */
@@ -100,16 +147,31 @@ export interface FillRunSaid {
 /**
  * THE ONE WRITER: the style with a run laid on it. Both ends are kept as they are written and the fill becomes
  * their middle, so the shape draws the run from that moment. The usual direction takes the word off. The same
- * style back where an end is no `#rgb` or `#rrggbb`.
+ * style back where an end is no `#rgb` or `#rrggbb`, and where a direction is handed that is none of the four.
  */
-export function withFillRun(style: NodeStyle, { from, to, direction }: FillRunSaid): NodeStyle {
+export function withFillRun(style: NodeStyle, said: FillRunSaid): NodeStyle {
+  return withRun(style, STYLE_WORDS, said)
+}
+
+/**
+ * THE WRITER OF THE CANVAS: the settings with a run laid on the canvas, by the rule of `withFillRun`: both ends
+ * as they are written, the background their middle, one of the four directions or the word that stands. The
+ * same settings back where an end is no colour or the direction is none of the four.
+ */
+export function withCanvasRun(settings: DocSettings, said: FillRunSaid): DocSettings {
+  return withRun(settings, CANVAS_WORDS, said)
+}
+
+/** A seat with a run laid under its names; the seat itself where the run cannot be laid. */
+function withRun<Seat extends object>(seat: Seat, words: SeatWords, { from, to, direction }: FillRunSaid): Seat {
   const first = hex(from)
   const last = hex(to)
-  if (first === null || last === null) return style
-  const next: NodeStyle = { ...style, fill: middle(runOf(first, last, FILL_DIRECTION_USUAL)), fillFrom: from.trim(), fillTo: to.trim() }
-  if (direction === FILL_DIRECTION_USUAL) delete next.fillDirection
-  else if (direction !== undefined) next.fillDirection = direction
-  return next
+  if (first === null || last === null) return seat
+  if (direction !== undefined && !isFillDirection(direction)) return seat
+  const next: Record<string, unknown> = { ...seat, [words.colour]: middle(runOf(first, last, FILL_DIRECTION_USUAL)), [words.from]: from.trim(), [words.to]: to.trim() }
+  if (direction === FILL_DIRECTION_USUAL) delete next[words.direction]
+  else if (direction !== undefined) next[words.direction] = direction
+  return next as Seat
 }
 
 /**
@@ -118,15 +180,45 @@ export function withFillRun(style: NodeStyle, { from, to, direction }: FillRunSa
  * draws none (see `shapeFillRun`), the fill that is shown stays. The same style back where no word stands.
  */
 export function withoutFillRun(shape: Pick<NodeItem, 'kind' | 'style'>): NodeStyle {
-  const { style } = shape
-  const { fillFrom } = style
-  if (fillFrom === undefined && style.fillTo === undefined && style.fillDirection === undefined) return style
-  const next = { ...style }
-  if (fillFrom !== undefined && shapeFillRun(shape) !== undefined) next.fill = fillFrom
-  delete next.fillFrom
-  delete next.fillTo
-  delete next.fillDirection
-  return next
+  return withoutRun(shape.style, STYLE_WORDS, shapeFillRun(shape) !== undefined)
+}
+
+/**
+ * THE REMOVER OF THE CANVAS: the settings with the three words taken off, by the rule of `withoutFillRun`. Where
+ * the canvas draws its run, the background is the first colour again, as it was written; where it draws none
+ * (see `canvasRun`), the background that is shown stays. The same settings back where no word stands.
+ */
+export function withoutCanvasRun(settings: DocSettings): DocSettings {
+  return withoutRun(settings, CANVAS_WORDS, canvasRun(settings) !== undefined)
+}
+
+/** A seat with the three words of its run taken off, and its one colour the first end again where the seat draws that run. */
+function withoutRun<Seat extends object>(seat: Seat, words: SeatWords, draws: boolean): Seat {
+  const said = seat as Said
+  const from = said[words.from]
+  if (from === undefined && said[words.to] === undefined && said[words.direction] === undefined) return seat
+  const next: Record<string, unknown> = { ...said }
+  if (draws) next[words.colour] = from
+  delete next[words.from]
+  delete next[words.to]
+  delete next[words.direction]
+  return next as Seat
+}
+
+/** The three words of a run as the style of a shape or a zone holds them. */
+export type ShapeFillRunWords = Pick<NodeStyle, 'fillFrom' | 'fillTo' | 'fillDirection'>
+
+/**
+ * The three words of a style that came from outside (the text of a copy), read as a file reads them: both ends
+ * `#rgb` or `#rrggbb` with the spaces round them taken off, or neither word, and the direction only beside both
+ * ends and only as `right`, `up` or `left`. The usual direction lays no word, and neither does any other word:
+ * this build draws both downward. Whether the fill still is the middle of the two ends is not asked.
+ */
+export function readShapeFillRunWords(style: { fillFrom?: unknown; fillTo?: unknown; fillDirection?: unknown }): ShapeFillRunWords {
+  const { fillFrom, fillTo, fillDirection } = style
+  if (typeof fillFrom !== 'string' || typeof fillTo !== 'string' || hex(fillFrom) === null || hex(fillTo) === null) return {}
+  const ends = { fillFrom: fillFrom.trim(), fillTo: fillTo.trim() }
+  return isFillDirection(fillDirection) && fillDirection !== FILL_DIRECTION_USUAL ? { ...ends, fillDirection } : ends
 }
 
 const WHITE: Color = '#ffffff'

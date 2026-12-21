@@ -5,6 +5,7 @@ import type { Material, Mesh, MeshStandardMaterial } from 'three'
 import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
 import { isWalled, NO_ZONE_WALLS, zoneDashPaint, zoneLinePaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
+import type { RunInSeat } from '../../model/fillRun'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
@@ -13,6 +14,8 @@ export interface NodeBodyProps {
   kind: ShapeKind
   size: Size3
   fill: Color
+  /** The run of a fill that runs from one colour into another, as the shape draws it: `fill` is then its middle. Absent: one colour. */
+  run?: RunInSeat
   /** Opacity of the fill: the shape's own opacity, times the dimming of an out-of-focus layer. */
   fillOpacity: number
   /** The shape's own opacity, undimmed: a zone's wash, which the strength of its wall follows (zoneWall.ts). */
@@ -43,6 +46,8 @@ export interface NodeBodyProps {
 
 /** How rough the surfaces are: matte, so colours stay close to the ones picked, with a soft sheen on edges. */
 const ROUGHNESS = 1
+/** The colour of a material whose geometry bears a colour at each corner: the corners' colours are drawn as they are. */
+const AS_THE_CORNERS: Color = '#ffffff'
 
 /**
  * The solid part of a shape: its body in the fill colour, its border (the band along the top edge) and its
@@ -55,13 +60,21 @@ const ROUGHNESS = 1
  *
  * A data-flow pulse lights the border, and the fill only a little: the fill is what the shape's name is read
  * against, and a busy shape is lit most of the time.
+ *
+ * A fill that runs from one colour into another is in the body itself (shapes3d.ts): its fill part bears a colour
+ * at each corner, and the fill's material, the same kind with the same light, paints by them. A material is told
+ * how it paints when it is first drawn, so a shape that begins or ceases to run gets a material made for it.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, fill, run, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const built = floorOnly ? NO_ZONE_WALLS : walls
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash), [kind, width, depth, height, strokeWidth, built, dash])
+  // The body is kept by the words of the run, so a run that is said anew in the same words is the same body.
+  const runWords = run && `${run.direction} ${run.stops[0].color} ${run.stops[1].color}`
+  // oxlint-disable-next-line react/exhaustive-deps -- `run` is read by its words: `runWords` stands for it
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash, run), [kind, width, depth, height, strokeWidth, built, dash, runWords])
+  const byCorners = parts.fill.hasAttribute('color')
   useEffect(() => {
     retainNodeParts(parts)
     return () => releaseNodeParts(parts)
@@ -121,7 +134,7 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   return (
     <>
       <mesh ref={fillMesh} geometry={parts.fill} renderOrder={wall?.order ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
-        <meshStandardMaterial ref={fillMaterial} color={fill} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
+        <meshStandardMaterial key={byCorners ? 'corners' : 'one'} ref={fillMaterial} color={byCorners ? AS_THE_CORNERS : fill} vertexColors={byCorners} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
       </mesh>
       {parts.rim && (
         <mesh ref={rimMesh} geometry={parts.rim} renderOrder={line.order} castShadow={castsShadow} receiveShadow={!highlight} raycast={noRaycast}>

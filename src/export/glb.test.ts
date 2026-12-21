@@ -840,3 +840,34 @@ describe('a sticky note in the model', () => {
     expect(modelOf().names.filter((name) => name.endsWith(' to Desk') && name.includes('**fresh**'))).toHaveLength(1)
   })
 })
+
+describe('the name of a shape whose style says how it is shown, in the model', () => {
+  const paint: LabelPainter = () => ({ image: {} as HTMLCanvasElement, width: 60, height: 20, padX: 2, padY: 1, textHeight: 18 })
+
+  /** The names of the meshes of two boxes, Ferry and Quay: the drawing shows names one way, and Ferry says the other of its own. */
+  function namesOf(own: 'flat' | 'billboard'): string[] {
+    const doc = createDocument('Harbour')
+    doc.settings.labelMode = own === 'flat' ? 'billboard' : 'flat'
+    const layerId = doc.layers[0].id
+    doc.nodes.ferry = createNode({ id: 'ferry', layerId, x: 0, z: 0, label: 'Ferry', style: { labelMode: own } })
+    doc.nodes.quay = createNode({ id: 'quay', layerId, x: 300, z: 0, label: 'Quay' })
+    const { root, dispose } = buildModel(doc, { sheets: false }, paint)
+    const names = meshes(root).map((mesh) => mesh.name)
+    dispose()
+    return names
+  }
+  /** A tag is written twice, to be read from the front and from the back; a name that lies is written once. */
+  const tags = (names: readonly string[]): string[] => names.filter((name) => name.endsWith(' label (back)'))
+
+  it('writes no tag for the one name that says flat among names that float', () => {
+    const names = namesOf('flat')
+    expect(tags(names)).toEqual(['Quay label (back)'])
+    expect(names.filter((name) => name === 'Ferry label')).toHaveLength(1)
+  })
+
+  it('writes a tag for the one name that says billboard among names that lie', () => {
+    const names = namesOf('billboard')
+    expect(tags(names)).toEqual(['Ferry label (back)'])
+    expect(names.filter((name) => name === 'Quay label')).toHaveLength(1)
+  })
+})

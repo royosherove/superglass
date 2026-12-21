@@ -106,12 +106,15 @@ type KeptName = (typeof SHAPE_DRAWN)[keyof typeof SHAPE_DRAWN]
 type FillRunName = 'fillFrom' | 'fillTo' | 'fillDirection'
 type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName | 'picture' | 'pictureTile' | FillRunName>> & { [K in KeptName | FillRunName]?: never } & { picture?: never; pictureTile?: never }
 
+type CanvasRunName = 'backgroundFrom' | 'backgroundTo' | 'backgroundDirection'
+
 /**
  * The settings of a drawing that leave nothing out but the picture of the canvas (`backgroundPicture`,
  * `backgroundPictureTile`): the fixture has no table of files to name one of. validate.pictureFill.test.ts
- * holds those two words.
+ * holds those two words. And but the three words of a canvas that runs: the canvas of the fixture is one
+ * colour, as the fill of each of its shapes is. validate.canvasRunWords.test.ts holds those three.
  */
-type CompleteSettings = CompleteFields<Omit<DocSettings, 'backgroundPicture' | 'backgroundPictureTile'>> & { backgroundPicture?: never; backgroundPictureTile?: never }
+type CompleteSettings = CompleteFields<Omit<DocSettings, 'backgroundPicture' | 'backgroundPictureTile' | CanvasRunName>> & { backgroundPicture?: never; backgroundPictureTile?: never } & { [K in CanvasRunName]?: never }
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -388,6 +391,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         font: 'mono',
         iconMode: 'mono',
         glow: 0.4,
+        labelMode: 'flat',
       },
       concept: 'service',
       sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
@@ -428,6 +432,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         font: 'mono',
         iconMode: 'mono',
         glow: 1,
+        labelMode: 'billboard',
       },
       concept: 'database',
       sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
@@ -469,6 +474,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         font: 'mono',
         iconMode: 'mono',
         glow: 0.05,
+        labelMode: 'flat',
       },
       concept: 'always-on-agent',
       sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
@@ -598,6 +604,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             font: 'mono',
             iconMode: 'mono',
             glow: 0.6,
+            labelMode: 'billboard',
           },
           concept: 'queue',
           sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
@@ -639,6 +646,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             font: 'mono',
             iconMode: 'mono',
             glow: 0.25,
+            labelMode: 'flat',
           },
           concept: 'cache',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
@@ -680,6 +688,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             font: 'mono',
             iconMode: 'mono',
             glow: 0.8,
+            labelMode: 'billboard',
           },
           concept: 'unit-tests',
           sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
@@ -761,6 +770,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             font: 'mono',
             iconMode: 'mono',
             glow: 0.5,
+            labelMode: 'flat',
           },
           concept: 'user',
           sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
@@ -1459,7 +1469,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode'], true)) {
           const s = node.style
           if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
           if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
@@ -1472,6 +1482,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('iconMode' in s) check(s.iconMode === 'mono' || s.iconMode === 'outline', `${w} icon mode`)
           if ('dash' in s) check(s.dash === 'dashed' || s.dash === 'dotted', `${w} dash`)
           if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
+          if ('labelMode' in s) check(s.labelMode === 'flat' || s.labelMode === 'billboard', `${w} label mode`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
           const colours = !('concept' in node) && node.kind !== 'art'
@@ -1700,8 +1711,10 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'backgroundPicture', 'backgroundPictureTile'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'backgroundPicture', 'backgroundPictureTile', 'backgroundFrom', 'backgroundTo', 'backgroundDirection'], true)) {
     const s = doc.settings
+    if ('backgroundFrom' in s || 'backgroundTo' in s) check(hex(s.backgroundFrom) && hex(s.backgroundTo), 'two colours of a canvas that runs')
+    if ('backgroundDirection' in s) check('backgroundFrom' in s && typeof s.backgroundDirection === 'string' && s.backgroundDirection !== 'down' && THEME_ID.test(s.backgroundDirection) && !(s.backgroundDirection in Object.prototype), 'direction of a canvas that runs')
     if ('backgroundPicture' in s) check(namesPicture(doc, s.backgroundPicture), 'the picture of the canvas')
     if ('backgroundPictureTile' in s) check('backgroundPicture' in s && num(s.backgroundPictureTile, 5, 100_000), 'the width of a tile of the picture of the canvas')
     if ('gridColor' in s) check(hex(s.gridColor), 'the colour of the grid')

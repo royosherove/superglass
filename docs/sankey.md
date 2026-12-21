@@ -70,6 +70,8 @@ A draw.io page drawn as a Sankey and a Mermaid Sankey file open as a Sankey: [dr
 
 - "Save diagram" in the File menu writes the diagram file. It keeps the amounts, the unit, the style, the
   colours and what you did by hand: where a bar stands, how tall it is and how a band bends.
+- A long column whose bars an agent placed, or a text, opens as the same drawing every time: for such a
+  Sankey the file also says, for each bar that was placed, whether the bar stands at that place.
 - A Sankey saved as an SVG, PDF or PowerPoint file looks as it does on the canvas.
 
 A script uses `superglass sankey` ([cli.md](cli.md)), an agent the operation `setSankey` ([api.md](api.md)).

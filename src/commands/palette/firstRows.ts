@@ -12,6 +12,8 @@
  *   B0     as said
  *   MID    the middle layer in hand        TOP    the top layer in hand
  *   B1     one shape selected              B2     two shapes selected
+ *   PLAIN  A PLAIN SHAPE SELECTED: a box added to the layer in hand (the shapes of the example are icons)        PLAIN_BASIC   the same in Basic
+ *   RUNS   the same box with a gradient on its fill, laid by the command of the gradient                    RUNS_BASIC    the same in Basic
  *   C1     one connector selected          ALL    every shape of the layer in hand and their connectors (Ctrl+A)
  *   U      after one change (something to undo)
  *   SV     a start view is set             SIM    Simulate is open, with its run
@@ -31,7 +33,7 @@
  *   IN_WAY inside a diagram that has a way out: one made in the shape the connector “passed” leaves, with one shape in it that the connector says it leaves
  *          from (a way that is said is drawn at the edge in both interfaces); nothing selected                  IN_WAY_BASIC the same in Basic
  */
-export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150' | 'HL1'
+export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150' | 'HL1' | 'PLAIN' | 'PLAIN_BASIC' | 'RUNS' | 'RUNS_BASIC'
 
 export interface FirstRows {
   typed: string
@@ -1469,6 +1471,19 @@ const ONE_LAYER_ARRANGED: FirstRows[] = [
  * its own words; “teams wait”, “who waits for whom” and “waits for another team” are wordings of ./alsoSaid.ts and lead with it (letters led before, and
  * are not listed once the question is found whole). “handoffs” keeps the row that led, the command that gives a connector its next role, this one second.
  */
+/**
+ * The one command of a gradient on the fill stands behind (./stepsAside.ts) until "gradient" is typed whole. There it leads by its title, before the command that
+ * the word found by a keyword before it came. It leads greyed with nothing selected and with a shape of the example selected, which is an icon and draws no
+ * gradient. With a plain shape selected it leads and can run, in both interfaces and under both its titles: where the shape has a gradient the row reads
+ * "Remove the gradient from the fill" and still leads (its second line says what another press does: it is no command that takes something away for good).
+ */
+const A_GRADIENT_BY_ITS_WORD = 'the word of a gradient leads with its command, which stands behind for every other typing'
+const THE_GRADIENT_OF_A_FILL: FirstRows[] = [
+  ...inStates(['B0', 'B1'], 'gradient', ['style.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient', 'insert.asPicture'] }),
+  ...inStates(['B0', 'B1'], 'add a gradient', ['style.gradient'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient'] }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC', 'RUNS', 'RUNS_BASIC'], 'gradient', ['style.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['insert.asPicture'] }),
+]
+
 const THE_HANDOFFS_PHRASES = 'the words and the questions of the hand-offs between teams lead with their command'
 const UNDER_THE_CONNECTORS_ROLE = 'steps aside for the row under it: what led before the command of the hand-offs came leads'
 const THE_HANDOFFS: FirstRows[] = [
@@ -2921,6 +2936,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_DIAGRAMS_TABS,
   ...THE_DOCUMENTS_PHRASES,
   ...THE_FIELDS_OF_A_SHAPES_PHASES,
+  ...THE_GRADIENT_OF_A_FILL,
   ...THE_HANDOFFS,
   ...THE_ICON_SETS,
   ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM,

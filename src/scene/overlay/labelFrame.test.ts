@@ -299,3 +299,49 @@ describe('label frame of a connector', () => {
     }
   })
 })
+
+describe('label frame of a shape whose style says how its own name is shown', () => {
+  /** A shape that says this of its own name, in a drawing whose names are shown the other way. */
+  function against(kind: ShapeKind, own: 'flat' | 'billboard', patch: Partial<NodeItem> = {}): { doc: ArchDocument; node: NodeItem } {
+    const made = docWith(kind, patch)
+    made.doc.settings.labelMode = own === 'flat' ? 'billboard' : 'flat'
+    made.node.style = { ...made.node.style, labelMode: own }
+    return made
+  }
+
+  it('lies on its shape where it says flat, in a drawing whose names float: no tag in the field', () => {
+    const { doc, node } = against('box', 'flat')
+    const frame = nodeLabelFrame(doc, node, { in3d: true })
+    expect(frame.right).not.toBeNull()
+    expect(frame.down).not.toBeNull()
+    expect(frame.backed).toBe(false)
+  })
+
+  it('floats on a tag where it says billboard, in a drawing whose names lie', () => {
+    const { doc, node } = against('box', 'billboard')
+    const frame = nodeLabelFrame(doc, node, { in3d: true })
+    expect([frame.right, frame.down]).toEqual([null, null])
+    expect(frame.anchor).toEqual({ x: 100, y: node.size.height + FLOAT_GAP, z: 40 })
+    expect([frame.hug, frame.backed]).toEqual([true, true])
+  })
+
+  it('still lies in the 2D view, whatever it says', () => {
+    const { doc, node } = against('box', 'billboard')
+    expect(nodeLabelFrame(doc, node).right).not.toBeNull()
+    expect(nodeLabelFrame(doc, node, { in3d: false }).backed).toBe(false)
+  })
+
+  it('stands up from near level all the same where it says flat: nothing flat can be read there', () => {
+    const { doc, node } = against('box', 'flat')
+    const frame = nodeLabelFrame(doc, node, { in3d: true, low: true })
+    expect([frame.right, frame.down]).toEqual([null, null])
+    expect(frame.backed).toBe(true)
+  })
+
+  it.each(['zone', 'text'] as const)('stands the words of a %s up by its own word, and lays them by its own word', (kind) => {
+    const up = against(kind, 'billboard', { label: 'Night shift' })
+    expect(nodeLabelFrame(up.doc, up.node, { in3d: true }).right).toBeNull()
+    const down = against(kind, 'flat', { label: 'Night shift' })
+    expect(nodeLabelFrame(down.doc, down.node, { in3d: true }).right).not.toBeNull()
+  })
+})

@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- A Sankey with a long column of bars that an agent placed, or that was typed as text, opens as the
+  same drawing every time. Before, some bars of such a column could change places each time the file
+  was opened. Dragging bars never made such a column. For the few Sankeys that need it, the diagram
+  file now also says `"followed": true` or `false` beside the place of a bar. An older version of the
+  app keeps every place, leaves that word out and says
+  `Ignored the unknown property "followed" on a bar of a Sankey by hand.` A file that changed at every
+  opening changes once more the first time it is opened, and stays the same once it is saved.
+- A plain shape's fill can now run from one colour into another. Select the shape, open the list of
+  commands and choose "Add a gradient to the fill": the fill runs downward from its colour into a
+  lighter or a darker shade of it. The same command then reads "Remove the gradient from the fill"
+  and gives the shape its one colour back. It works on a box, a rounded box, an ellipse, a hexagon,
+  a diamond and a parallelogram, on several at once, and one Undo takes it back. Over any other
+  shape the command is greyed and says why. While the drawing is in the look Dark or Neon, the
+  command waits over a fill that the look coloured: choose "Drawing look: As drawn" first, then
+  add the gradient.
+- The gradient shows on the top of the shape, in the 3D view and the flat view, in a PNG and while
+  presenting, with the Hand-drawn icon set too. The sides of the shape keep one colour, the middle
+  of the two. A drawing file can say other colours and a direction: in the shape's `style`, a
+  `fillFrom` and a `fillTo`, a `fillDirection` of `right`, `up` or `left` (downward needs no word),
+  and a `fill` that is the colour halfway between the two.
+- A diagram file can say for one shape how its name is shown, whatever "Labels" says for the rest of
+  the drawing. In the shape's `style`, `"labelMode": "flat"` keeps its name lying on the shape where
+  labels face the camera, and `"labelMode": "billboard"` floats it on a tag where labels lie flat.
+  The 3D view, the field where you type the name and a 3D model file follow it. A copy of the shape
+  keeps it; "Copy style" does not carry it. Seen from low down, a name that says `flat` still stands
+  up, as every name does there. No command and no operation sets it yet: it is written in the file.
+
 ## 0.9.0
 
 - In the example "From one server to two regions" (File, Browse examples, the tab "Cloud") the server

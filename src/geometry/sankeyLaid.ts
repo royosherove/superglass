@@ -23,10 +23,12 @@ import { sankeyLayout, type SankeyBarPlace, type SankeyLayout } from './sankeyLa
  * more as it would be written, and laid as it is read then, until it is read as it is laid (`BY_HAND.again`):
  * such a column is laid the same at every asking where that is reached within `BY_HAND.again` readings, with
  * one more layout for each time that it was read otherwise. Every column of nine bars and fewer reaches it; a
- * long column in which many bars say slots of each other may not: what was laid last stands then, and a later
- * asking can lay it another way (every bar is drawn once, and the record is the same). Every reading counts
- * down the same looks (`BY_HAND.heldToRead`): once they are used up, what is laid is not read again, and a
- * reading during which they run out is not laid: what was laid before it stands.
+ * long column in which many bars say slots of each other may not: what was laid last stands then (every bar is
+ * drawn once), and whoever settles the drawing writes into each entry whether its place was followed
+ * (`SankeySettled.followed`). A Sankey whose entries say that is read as they say and never read again: it is
+ * laid the same at every asking, by two layouts at the most. Every reading counts down the same looks
+ * (`BY_HAND.heldToRead`): once they are used up, what is laid is not read again, and a reading during which
+ * they run out is not laid: what was laid before it stands.
  *
  * Nothing is worked twice. An answer is remembered for the very tables it was asked with (the shapes, the
  * connectors and the Sankeys of a diagram), so another object that holds the same three tables is answered from
@@ -100,7 +102,7 @@ export interface SankeyLaid {
   columnLines: ReadonlyMap<number, number>
   /** The bars whose place the record says by hand, by the ids of their shapes. */
   hand: ReadonlyMap<ID, BarByHand>
-  /** Whether the laying ended read as laid: written as it lies here, the Sankey is read as it is laid, so the next asking lays it the same. Not where its readings or its looks were used up first; always where no bar says a place by hand. */
+  /** Whether the laying ended read as laid: written as it lies here, the Sankey is read as it is laid, so the next asking lays it the same. Not where its readings or its looks were used up first, and not where an entry says whether its place is followed (nothing is read again there); always where no bar says a place by hand. */
   readsAsLaid: boolean
 }
 
@@ -125,6 +127,8 @@ export interface BandSettled extends Pick<EdgeItem, 'routing' | 'back'> {
 export interface SankeySettled {
   bars: Map<ID, BarSettled>
   bands: Map<ID, BandSettled>
+  /** Whether the place of each entry by hand is followed, for the record to say: only where the laying did not end read as laid (`SankeyLaid.readsAsLaid`). */
+  followed?: ReadonlyMap<ID, boolean>
   /** The Sankey has no band left: its record goes. */
   drop: boolean
 }
@@ -149,17 +153,27 @@ function memoryOf(content: Tables): Remembered | undefined {
 
 const NO_BAR_BY_HAND: ReadonlyMap<ID, BarByHand> = new Map()
 
-/** How far each bar of a Sankey stands from its laid place, as the record says it, for the bars of which it says so. */
-function placesByHand(sankey: Sankey, bars: readonly NodeItem[]): Map<ID, Vec2> {
+/** What the record says by hand of where the bars of a Sankey stand. */
+interface SaidByHand {
+  /** How far each bar stands from its laid place, for the bars of which the record says so. */
+  places: Map<ID, Vec2>
+  /** Whether that place is followed, for the bars of which the record says that too. */
+  marks: Map<ID, boolean>
+}
+
+function placesByHand(sankey: Sankey, bars: readonly NodeItem[]): SaidByHand {
   const places = new Map<ID, Vec2>()
+  const marks = new Map<ID, boolean>()
   const said = sankey.hand
-  if (!said) return places
+  if (!said) return { places, marks }
   for (const bar of bars) {
     if (!Object.hasOwn(said, bar.id)) continue
-    const { x = 0, z = 0 } = said[bar.id]
-    if (x !== 0 || z !== 0) places.set(bar.id, { x, z })
+    const { x = 0, z = 0, followed } = said[bar.id]
+    if (x === 0 && z === 0) continue
+    places.set(bar.id, { x, z })
+    if (typeof followed === 'boolean') marks.set(bar.id, followed)
   }
-  return places
+  return { places, marks }
 }
 
 /** How far outside the frame of its Sankey the middle of a bar stands by hand at the most: as far as the longer side of the frame. */
@@ -515,8 +529,10 @@ function onTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Readon
 
 /**
  * THE BARS BY HAND THAT ARE READ LESS THEIR ENTRY. The order of a column is read from where its bars stand, and
- * a bar that stands by hand is read where it would stand without its entry. The record does not say whether an
- * entry is followed: the drawing does.
+ * a bar that stands by hand is read where it would stand without its entry. An entry may say whether it is
+ * followed (`marks`; the step that settles a drawing writes it, `SankeySettled.followed`): that bar is read as
+ * its entry says, less its entry where it says yes and where it stands where it says no, and is never open. Of
+ * every other entry the drawing says it:
  *
  * - A bar whose entry says a step along the flow and that stands on the line of its column all the same stands
  *   as it is laid: it is read where it stands.
@@ -533,8 +549,9 @@ function onTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Readon
  * `first` is a layout of the Sankey in any order: the line of a column and the gap of
  * its stack are the same in every order. `looks` are the looks that are left for the Sankey (`BY_HAND.heldToRead`).
  */
-function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], said: ReadonlyMap<ID, Vec2>, first: SankeyLayout, looks: { left: number }): ReadonlyMap<ID, Vec2> {
+function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], { places: said, marks }: SaidByHand, first: SankeyLayout, looks: { left: number }): ReadonlyMap<ID, Vec2> {
   const less = new Map(said)
+  for (const [bar, followed] of marks) if (!followed) less.delete(bar)
   const columns = new Map<number, { bars: BarStanding[]; open: Set<ID>; from: number; to: number; lengths: number }>()
   for (const bar of bars) {
     const place = first.bars.get(bar.id)!
@@ -545,7 +562,7 @@ function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], said: Read
     column.to = Math.max(column.to, place.z + place.length / 2)
     column.lengths += place.length
     const by = said.get(bar.id)
-    if (!by) continue
+    if (!by || (marks.size > 0 && marks.has(bar.id))) continue
     const line = writtenAt(sankey, place).x
     if (writtenAt(sankey, place, by).x === line) column.open.add(bar.id)
     else if (bar.position.x === line) less.delete(bar.id)
@@ -573,14 +590,15 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
       along: sankey.along,
       across: sankey.across,
     })
-  const said = placesByHand(sankey, bars)
+  const byHand = placesByHand(sankey, bars)
+  const { places: said, marks } = byHand
   const first = lay(bars, said)
   const columnLines = new Map<number, number>()
   for (const place of first.bars.values()) columnLines.set(place.column, place.x)
   if (said.size === 0) return { sankey, bars, bands, thickness, course, layout: first, columnLines, hand: NO_BAR_BY_HAND, readsAsLaid: true }
   // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
   const looks = { left: BY_HAND.heldToRead }
-  const less = lessTheirEntry(sankey, bars, said, first, looks)
+  const less = lessTheirEntry(sankey, bars, byHand, first, looks)
   let laid = less.size === said.size ? first : lay(bars, less)
   let stops = new Map<ID, NotFollowed>()
   let followed = followedOf(laid, bands, said, sankey, thickness, stops)
@@ -589,9 +607,10 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const standAs = (written: readonly BarStanding[]): boolean => bars.every(({ position, size }, at) => position.x === written[at].position.x && position.z === written[at].position.z && size.depth === written[at].size.depth)
   // What is laid is read again as it would be written, and laid as it is read then, until it is read as it is laid (the next asking then reads it so) or the readings are used up. A reading during which the looks run out is not laid.
   // Bars that stand as they would be written were read so already: that first reading is the reading again, and no look is spent on a second one.
-  for (let again = 0; again < BY_HAND.again && looks.left > 0; again++) {
+  // Where an entry says whether its place is followed, the bars are laid as they were read and nothing is read again.
+  for (let again = 0; marks.size === 0 && again < BY_HAND.again && looks.left > 0; again++) {
     const written = asWritten(sankey, bars, laid, followed)
-    const read = again === 0 && standAs(written) ? less : lessTheirEntry(sankey, written, said, laid, looks)
+    const read = again === 0 && standAs(written) ? less : lessTheirEntry(sankey, written, byHand, laid, looks)
     if (looks.left <= 0) break
     readsAsLaid = readAsLaid(sankey, written, read, laid)
     if (readsAsLaid) break
@@ -808,6 +827,9 @@ function alongSide(slot: number, bar: { z: number; length: number }): number {
  * and one step higher for each column that follows its own: the step is the Sankey's `fall`, and a smaller one
  * where the whole staircase would else stand higher than a staircase may. A bar whose height the record says
  * by hand is that high.
+ *
+ * Where the laying did not end read as laid, every entry that says a place says whether this laying followed
+ * it (`followed`): written with the bars, the Sankey is read as it lies here at every later asking.
  */
 export function settledOf(content: Tables, id: ID): SankeySettled | undefined {
   const laid = sankeyLaid(content, id)
@@ -842,5 +864,6 @@ export function settledOf(content: Tables, id: ID): SankeySettled | undefined {
       ...(taken.has(band.id) && { back: true }),
     })
   }
-  return { bars, bands, drop: laid.bands.length === 0 }
+  const followed = laid.readsAsLaid ? undefined : new Map([...laid.hand].map(([bar, says]) => [bar, says.followed]))
+  return { bars, bands, ...(followed && { followed }), drop: laid.bands.length === 0 }
 }

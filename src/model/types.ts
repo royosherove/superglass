@@ -107,6 +107,8 @@ export interface NodeStyle {
   fillTo?: Color
   /** Which way that fill runs: `right`, `up` or `left`, or a word of a newer build, which runs downward here. Absent: downward. Never stored as `down`, never without the two colours. */
   fillDirection?: string
+  /** How the name of this shape is shown, whatever the drawing says for the others (./labelFloats.ts). Absent: as the drawing has it. A word equal to the drawing's is kept. */
+  labelMode?: LabelMode
 }
 
 /**
@@ -454,6 +456,12 @@ export interface DocSettings {
   backgroundPicture?: ID
   /** The width of one tile of that picture, in world units. Absent: the picture lies once. Never without `backgroundPicture`. */
   backgroundPictureTile?: number
+  /** The colour where a canvas that runs starts (./fillRun.ts). Absent: the canvas is one colour. Never without `backgroundTo`; `background` is then the middle of the two. */
+  backgroundFrom?: Color
+  /** The colour where that canvas ends. Absent: the canvas is one colour. Never without `backgroundFrom`. */
+  backgroundTo?: Color
+  /** Which way that canvas runs: `right`, `up` or `left`, or a word of a newer build, which runs downward here. Absent: downward. Never stored as `down`, never without the two colours. */
+  backgroundDirection?: string
 }
 
 /** A look that a whole drawing can be turned to. */
@@ -540,8 +548,9 @@ export interface SankeyHand {
   height?: number
   /**
    * Whether the drawing follows the place that `x` and `z` say: true, the bar stands that far from where the
-   * Sankey lays it; false, it stands where the Sankey lays it. Only beside `x` or `z`. A file may say it and
-   * it is kept as said; nothing of the app sets it or reads it yet.
+   * Sankey lays it; false, it stands where the Sankey lays it. Only beside `x` or `z`. The step that settles a
+   * drawing sets it, in a Sankey that is laid the same at every asking only where its entries say it; the
+   * laying and "Tidy the order" read the bar as it says. A file may say it and it is kept as said.
    */
   followed?: boolean
 }
