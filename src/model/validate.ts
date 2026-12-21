@@ -6,7 +6,7 @@ import { sideOnRotatedShape, tiedToStage } from '../geometry/stageSides'
 import { readParts } from '../solid/parts'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, boxOfModel, solidOf } from '../solid/solid'
-import { readShapeFile } from '../files/refs'
+import { readFileRef, readShapeFile } from '../files/refs'
 import { entryOf, readFiles, type FileTable } from '../files/table'
 import { GLOW_BOUNDS } from '../look/glow'
 import {
@@ -78,6 +78,7 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
+import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
@@ -1638,6 +1639,11 @@ function buildNode(
   const dash = style?.optional('dash', choice(DASHES))
   if (dash !== undefined && dash !== 'solid') node.style.dash = dash
   if (style) readDrawn(report, style, node.style, SHAPE_DRAWN)
+  // The picture that a shape wears is of the table of files, not of the artwork that is gone: a settled style keeps it.
+  const wears = style ?? r.nested('style', 'the style of a shape')
+  const worn = wears ? readPictureFill(wears, PICTURE_WORDS.shape, files) : {}
+  put(node.style, 'picture', worn.picture)
+  put(node.style, 'pictureTile', worn.tile)
   if (conceptId !== undefined) node.concept = conceptId
   // How the label reads is the word of a sticky note alone (./noteDoc.ts), and it has one value.
   const labelAs = r.optional('labelAs', choice(['markdown'] as const))
@@ -2252,7 +2258,7 @@ function whyNoEnd(end: 'source' | 'target', reference: unknown): string {
     : `its ${end} shape ${describe(reference)} does not exist`
 }
 
-function buildSettings(report: Report, top: Reader): DocSettings {
+function buildSettings(report: Report, top: Reader, files: FileTable | undefined): DocSettings {
   const value = top.need('settings')
   if (value !== undefined && !isRecord(value)) {
     top.warn(`"settings" was ${describe(value)}, not an object; used the defaults.`)
@@ -2285,6 +2291,7 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
   // A file can only turn it on: whatever else stands there is ignored and not written back.
   const bundles = r.optional('bundles', onlyTrue)
+  const canvas = readPictureFill(r, PICTURE_WORDS.canvas, files)
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -2302,6 +2309,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   put(settings, 'palette', palette)
   if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
   put(settings, 'bundles', bundles)
+  put(settings, 'backgroundPicture', canvas.picture)
+  put(settings, 'backgroundPictureTile', canvas.tile)
   r.finish(settings)
   return settings
 }
@@ -2530,6 +2539,22 @@ function settleDrawn(report: Report, doc: ArchDocument): void {
   }
   if (report.wrongDrawn > 0) report.add(`Dropped ${values(report.wrongDrawn)} kept from before a drawing look that could not be read (the first: ${report.firstWrongDrawn}).`)
   if (dropped > 0) report.add(`Dropped ${values(dropped)} kept from before a drawing look: this drawing is in no look.`)
+}
+
+/** The width of one tile of a picture, as it stands: nothing is clamped and no text is read as a number. */
+const pictureTile = exactly(PICTURE_TILE.least, PICTURE_TILE.most)
+
+/**
+ * The two words of a picture fill (./pictureFill.ts) of a style or of the settings: the id where it names a
+ * picture of the table of files, and the width of a tile where it stands within its bounds beside that picture.
+ * Whatever else is written is left out and said.
+ */
+function readPictureFill(r: Reader, words: { picture: string; tile: string }, files: FileTable | undefined): { picture?: ID; tile?: number } {
+  const id = r.optional(words.picture, anId)
+  const picture = id === undefined ? undefined : readFileRef(id, files, 'picture', (note) => r.warn(note), r.path(words.picture))
+  const tile = r.optional(words.tile, pictureTile)
+  if (tile !== undefined && picture === undefined) r.warn(`"${r.path(words.tile)}" is kept only beside "${r.path(words.picture)}"; ignored.`)
+  return picture === undefined ? {} : { picture, tile }
 }
 
 function isTakenName(name: string): boolean {
@@ -4269,7 +4294,7 @@ function parse(input: unknown): ParsedDocument {
   const sankeys = sharedOut(report, raw, foundDiagrams.items, SANKEYS, SANKEY_LIMITS.sankeysOfDocument, sankeysNamedIn)
   const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops, sankeys, sankeyColumns: { room: LIMITS.nodes }, sankeyHands: { room: LIMITS.nodes }, saved: typeof input === 'string' }
   const drawing = buildDrawing(report, top, null, whole)
-  const settings = buildSettings(report, top)
+  const settings = buildSettings(report, top, files)
   const views = buildViews(report, top)
   top.finish()
 
@@ -4838,7 +4863,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim', 'backgroundPicture', 'backgroundPictureTile'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
@@ -4849,7 +4874,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
@@ -4955,14 +4980,18 @@ function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): 
   return Object.assign(out as object, Object.fromEntries(kept.slice(0, LIMITS.keptProperties))) as T
 }
 
+/** What of a shape's style travels with a look: every property that this build knows but the two words of a picture. */
+const NODE_LOOK_KEYS = NODE_STYLE_KEYS.filter((name) => name !== PICTURE_WORDS.shape.picture && name !== PICTURE_WORDS.shape.tile)
+
 /**
  * The look of a shape as another shape takes it (a copied style, a new shape made like its source): every
  * property of `from` that this build knows, and no other. A property that is kept without being known stays on
  * the object that the file gave it to: none travels with a look, and those of `own`, the style that the look
- * is laid over, stay.
+ * is laid over, stay. So do the two words of a picture: the id names a file of one drawing's table, so the
+ * colour travels and the shape that takes the look keeps the picture it wears, or none.
  */
 export function knownNodeStyle(from: NodeStyle, own?: NodeStyle): NodeStyle {
-  return knownLook(from, own, NODE_STYLE_KEYS)
+  return knownLook(from, own, NODE_LOOK_KEYS)
 }
 
 /** `knownNodeStyle`, for the style of a connector. */

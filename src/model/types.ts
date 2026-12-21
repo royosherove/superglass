@@ -97,6 +97,10 @@ export interface NodeStyle {
   opacityDrawn?: number
   strokeDrawn?: AutoColor
   textColorDrawn?: AutoColor
+  /** The picture that fills the shape: the id of a picture of the document's table of files (./pictureFill.ts). Absent: the fill alone. The fill stays under it. */
+  picture?: ID
+  /** The width of one tile of that picture, in world units. Absent: the picture lies once. Never without `picture`. */
+  pictureTile?: number
 }
 
 /**
@@ -440,6 +444,10 @@ export interface DocSettings {
    */
   bundles?: true
   sim: SimSettings
+  /** The picture of the canvas: the id of a picture of the document's table of files (./pictureFill.ts). Absent: the background alone. The background stays under it. */
+  backgroundPicture?: ID
+  /** The width of one tile of that picture, in world units. Absent: the picture lies once. Never without `backgroundPicture`. */
+  backgroundPictureTile?: number
 }
 
 /** A look that a whole drawing can be turned to. */

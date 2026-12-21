@@ -1,11 +1,12 @@
 /**
- * THE ONE WAY TO NAME A STORED FILE: `{ file: <an id of the document's table> }`, on a shape (`NodeItem.file`),
- * and, for the seats that draw them, on a setting (`settings.backgroundImage.file`) and on a style
- * (`style.tile.file`). `readFileRef` keeps a reference only where its id is in the table; `usedFiles` finds
+ * THE ONE WAY TO NAME A STORED FILE: an id of the document's table, on a shape (`NodeItem.file`) and, for a
+ * picture that fills a shape or lies on the canvas, in the word of its style or of the settings
+ * (src/model/pictureFill.ts). `readFileRef` keeps a reference only where its id is in the table; `usedFiles` finds
  * every reference of a document, so that packing, the autosave, the exports and "unused" all see the same files;
  * the room alone (`withRoom`) asks it of the drawing as it is now, without the kept copies of entered diagrams.
  */
 
+import { canvasPictureId, shapePictureId } from '../model/pictureFill'
 import type { ArchDocument, DiagramContent } from '../model/types'
 import { isPicture } from './kinds'
 import { entryOf, isFull, type FileTable } from './table'
@@ -52,22 +53,25 @@ export function hasNoRoom(doc: ArchDocument): boolean {
 /** What the place that names a file can show: any file, a picture alone, or a 3D model alone. */
 export type FileWanted = 'any' | 'picture' | 'model'
 
-const NOT_WANTED: Record<Exclude<FileWanted, 'any'>, (id: string) => string> = {
+const NOT_WANTED: Record<Exclude<FileWanted, 'any'>, (id: string, word: string) => string> = {
   picture: fileWords.noPicture,
   model: fileWords.noModel,
 }
 
-/** The id a reference names, where the table has it and it is what the place can show; else a warning and nothing. */
-export function readFileRef(value: unknown, files: FileTable | undefined, wanted: FileWanted, warn: (note: string) => void): string | undefined {
+/**
+ * The id a reference names, where the table has it and it is what the place can show; else a warning and nothing.
+ * `word`: the word of the file that names it, as the warning says it.
+ */
+export function readFileRef(value: unknown, files: FileTable | undefined, wanted: FileWanted, warn: (note: string) => void, word = 'file'): string | undefined {
   if (value === undefined) return undefined
   const id = typeof value === 'string' ? value : JSON.stringify(value)
   const found = entryOf({ files }, id)
   if (!found) {
-    warn(fileWords.noSuchEntry(id))
+    warn(fileWords.noSuchEntry(id, word))
     return undefined
   }
   const fits = wanted === 'any' || (wanted === 'picture' ? isPicture(found.type) : found.solid !== undefined)
-  if (!fits) warn(NOT_WANTED[wanted as Exclude<FileWanted, 'any'>](id))
+  if (!fits) warn(NOT_WANTED[wanted as Exclude<FileWanted, 'any'>](id, word))
   return fits ? id : undefined
 }
 
@@ -82,12 +86,6 @@ export function readShapeFile(value: unknown, files: FileTable | undefined, kind
   if (Object.hasOwn(SHAPE_WANTS, kind)) return readFileRef(value, files, SHAPE_WANTS[kind], warn)
   warn(fileWords.wrongKindForFile)
   return undefined
-}
-
-/** The `file` of `holder[key]`, where there is one: how a setting and a style name a file. */
-function named(holder: unknown, key: string): unknown {
-  const inner = (holder as Record<string, unknown> | undefined)?.[key]
-  return (inner as { file?: unknown } | undefined)?.file
 }
 
 /** Every diagram of a document: the one on the stage, those inside shapes, and those under an open one. */
@@ -108,20 +106,20 @@ function diagramsNow(doc: ArchDocument): DiagramContent[] {
 }
 
 /**
- * The ids of the table that something of the document names: a shape, a shape's tile, the background. `diagrams`:
- * the diagrams that are read for it: every one that the document holds, as an export asks, unless the asker
- * names its own.
+ * The ids of the table that something of the document names: a shape, the picture that fills a shape, the picture
+ * of the canvas. `diagrams`: the diagrams that are read for it: every one that the document holds, as an export
+ * asks, unless the asker names its own.
  */
 export function usedFiles(doc: ArchDocument, diagrams: readonly DiagramContent[] = everyDiagram(doc)): Set<string> {
   const used = new Set<string>()
   const take = (id: unknown): void => {
     if (typeof id === 'string' && entryOf(doc, id)) used.add(id)
   }
-  take(named(doc.settings, 'backgroundImage'))
+  take(canvasPictureId(doc.settings))
   for (const diagram of diagrams) {
     for (const node of Object.values(diagram.nodes)) {
       take(node.file)
-      take(named(node.style, 'tile'))
+      take(shapePictureId(node))
     }
   }
   return used

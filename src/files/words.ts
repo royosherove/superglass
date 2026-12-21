@@ -179,12 +179,12 @@ export const fileWords = {
 
   sentNoCard: '"file" must be an id of this document\'s files, or the card an upload answered: { "hash" (64 hex characters), "bytes", "type", "name" }.',
 
-  /** What a document's reader says of a shape whose `file` names no entry of the table. */
-  noSuchEntry: (id: string): string => `"file" names ${JSON.stringify(id)}, which is not in the document's files; ignored.`,
+  /** What a document's reader says of a word that names no entry of the table: a shape's `file`, or the word of a picture fill by its path. */
+  noSuchEntry: (id: string, word = 'file'): string => `"${word}" names ${JSON.stringify(id)}, which is not in the document's files; ignored.`,
 
   wrongKindForFile: '"file" is for picture shapes and for artwork shapes that stand as a model, and this is neither; ignored.',
 
-  noPicture: (id: string): string => `"file" names ${JSON.stringify(id)}, which is no picture (PNG, JPEG, GIF or WebP); ignored.`,
+  noPicture: (id: string, word = 'file'): string => `"${word}" names ${JSON.stringify(id)}, which is no picture (PNG, JPEG, GIF or WebP); ignored.`,
 
   noModel: (id: string): string => `"file" names ${JSON.stringify(id)}, which is no 3D model, and an artwork shape stands only as one; ignored.`,
 } as const

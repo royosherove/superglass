@@ -10,7 +10,7 @@ import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { isState } from '../../model/shapeState'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -44,6 +44,8 @@ type Complete<T> = T extends NodeItem
       ? CompleteStep
       : T extends ExplanationHeading
       ? CompleteHeading
+      : T extends DocSettings
+      ? CompleteSettings
       : T extends readonly unknown[]
       ? { [K in keyof T]: Complete<T[K]> }
       : T extends object
@@ -93,10 +95,19 @@ type CompleteShape =
 /**
  * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
  * a concept, so a shape theme draws it, and such a shape holds nothing that a look kept but the wash of a zone;
- * none of the fixture is a zone. drawingLook.test.ts holds those values on plain shapes and on zones.
+ * none of the fixture is a zone. drawingLook.test.ts holds those values on plain shapes and on zones. Nor does a
+ * shape wear a picture (`picture`, `pictureTile`): the fixture has no table of files to name one of.
+ * validate.pictureFill.test.ts holds those two words.
  */
 type KeptName = (typeof SHAPE_DRAWN)[keyof typeof SHAPE_DRAWN]
-type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName>> & { [K in KeptName]?: never }
+type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName | 'picture' | 'pictureTile'>> & { [K in KeptName]?: never } & { picture?: never; pictureTile?: never }
+
+/**
+ * The settings of a drawing that leave nothing out but the picture of the canvas (`backgroundPicture`,
+ * `backgroundPictureTile`): the fixture has no table of files to name one of. validate.pictureFill.test.ts
+ * holds those two words.
+ */
+type CompleteSettings = CompleteFields<Omit<DocSettings, 'backgroundPicture' | 'backgroundPictureTile'>> & { backgroundPicture?: never; backgroundPictureTile?: never }
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -891,6 +902,13 @@ export function withPlainArtwork(doc: ArchDocument): ArchDocument {
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const SAFE_ID = /^[A-Za-z0-9_.:-]{1,80}$/
 const EMBEDDED_IMAGE = /^data:image\/[a-z0-9.+-]+(;[a-z0-9.+=_-]+)*;base64,[A-Za-z0-9+/]+={0,2}$/i
+/** The types of a picture among the entries of the table of files. */
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+/** Whether a word names a picture of the drawing's table of files. */
+function namesPicture(doc: ArchDocument, value: unknown): boolean {
+  if (typeof value !== 'string' || !SAFE_ID.test(value) || !Object.hasOwn(doc.files ?? {}, value)) return false
+  return PICTURE_TYPES.includes(doc.files?.[value]?.type as string)
+}
 /** The types an entry of the table of files may say, and its bytes as they are kept inside it. */
 const FILE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'model/gltf-binary', 'application/pdf', 'application/zip', 'text/plain', 'application/octet-stream']
 const FILE_DATA = /^data:[a-z0-9.+/-]+;base64,[A-Za-z0-9+/]*={0,2}$/
@@ -1440,8 +1458,10 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN)], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile'], true)) {
           const s = node.style
+          if ('picture' in s) check(namesPicture(doc, s.picture), `${w} picture`)
+          if ('pictureTile' in s) check('picture' in s && num(s.pictureTile, 5, 100_000), `${w} width of a tile of its picture`)
           check(hex(s.fill), `${w} fill`)
           check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
           if ('markColor' in s) check(auto(s.markColor), `${w} mark colour`)
@@ -1675,8 +1695,10 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'backgroundPicture', 'backgroundPictureTile'], true)) {
     const s = doc.settings
+    if ('backgroundPicture' in s) check(namesPicture(doc, s.backgroundPicture), 'the picture of the canvas')
+    if ('backgroundPictureTile' in s) check('backgroundPicture' in s && num(s.backgroundPictureTile, 5, 100_000), 'the width of a tile of the picture of the canvas')
     if ('gridColor' in s) check(hex(s.gridColor), 'the colour of the grid')
     if ('gridStyle' in s) check(typeof s.gridStyle === 'string' && THEME_ID.test(s.gridStyle) && !(s.gridStyle in Object.prototype), 'the style of the grid')
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')

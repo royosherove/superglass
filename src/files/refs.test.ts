@@ -31,9 +31,17 @@ describe('readFileRef: a reference is kept only where its id is in the table', (
     expect(noted((warn) => readFileRef('f1', undefined, 'any', warn))).toEqual({ kept: undefined, notes: 1 })
   })
 
-  it('keeps only a picture where a picture is wanted (a background, a tile)', () => {
+  it('keeps only a picture where a picture is wanted (the canvas, the fill of a shape)', () => {
     expect(noted((warn) => readFileRef('f1', FILES, 'picture', warn))).toEqual({ kept: 'f1', notes: 0 })
     expect(noted((warn) => readFileRef('f2', FILES, 'picture', warn))).toEqual({ kept: undefined, notes: 1 })
+  })
+
+  it('says the word that named the file, and "file" where none is handed', () => {
+    const said: string[] = []
+    readFileRef('f9', FILES, 'picture', (note) => said.push(note), 'style.picture')
+    readFileRef('f2', FILES, 'picture', (note) => said.push(note), 'backgroundPicture')
+    readFileRef('f9', FILES, 'any', (note) => said.push(note))
+    expect(said.map((note) => note.split(' names ')[0])).toEqual(['"style.picture"', '"backgroundPicture"', '"file"'])
   })
 
   it('keeps only a model where a model is wanted', () => {
@@ -67,9 +75,33 @@ describe('usedFiles: every reference of a document', () => {
     expect([...used].sort()).toEqual(['f1', 'f2', 'f3'])
   })
 
-  it('finds the picture tiled on a shape and the picture of the background', () => {
-    const used = usedFiles(doc({ settings: { backgroundImage: { file: 'f1' } }, nodes: { a: { style: { tile: { file: 'f2' } } } } }))
+  it('finds the picture that fills a shape and the picture of the canvas', () => {
+    const used = usedFiles(doc({ settings: { backgroundPicture: 'f1' }, nodes: { a: { style: { picture: 'f2', pictureTile: 40 } } } }))
     expect([...used].sort()).toEqual(['f1', 'f2'])
+  })
+
+  it.each(['plain', '', false, 0, -1.5])('finds the picture of the canvas beside a word "style" that the settings keep without knowing it: %j', (style) => {
+    expect([...usedFiles(doc({ settings: { style, backgroundPicture: 'f1' } }))]).toEqual(['f1'])
+  })
+
+  it('finds the picture that fills a shape in a diagram inside and under an open diagram', () => {
+    const used = usedFiles(doc({ diagrams: { g: { nodes: { b: { style: { picture: 'f1' } } } } }, trail: [{ nodes: { c: { style: { picture: 'f2' } } } }] }))
+    expect([...used].sort()).toEqual(['f1', 'f2'])
+  })
+
+  it('reads no object form: a tile with a file and a background image with a file name nothing', () => {
+    const used = usedFiles(doc({ settings: { backgroundImage: { file: 'f1' } }, nodes: { a: { style: { tile: { file: 'f2' } } } } }))
+    expect([...used]).toEqual([])
+  })
+
+  it.each([['an id the table has not', 'f9'], ['a name every object has', '__proto__'], ['a number', 12], ['an object', { file: 'f1' }]])('never counts %s as the picture of a shape or of the canvas', (_what, word) => {
+    const used = usedFiles(doc({ settings: { backgroundPicture: word }, nodes: { a: { style: { picture: word } } } }))
+    expect([...used]).toEqual([])
+  })
+
+  it('counts one entry once for 20,000 shapes that it fills', () => {
+    const nodes = Object.fromEntries(Array.from({ length: 20_000 }, (_, n) => [`n${n}`, { style: { picture: 'f1', pictureTile: 40 } }]))
+    expect([...usedFiles(doc({ nodes }))]).toEqual(['f1'])
   })
 
   it('counts a file once and never an id the table has not', () => {
@@ -112,8 +144,9 @@ describe('withRoom: the table that a door lays a new file in, where the drawing\
 
   it.each([
     ['a shape of a diagram inside names', { diagrams: { g: { nodes: { a: { style: {}, file: 'f3' } } } } }],
-    ['the tile of a shape names', { diagrams: { g: { nodes: { a: { style: { tile: { file: 'f3' } } } } } } }],
-    ['the background names', { settings: { backgroundImage: { file: 'f3' } } }],
+    ['the picture that fills a shape names', { diagrams: { g: { nodes: { a: { style: { picture: 'f3' } } } } } }],
+    ['the picture of the canvas names', { settings: { backgroundPicture: 'f3' } }],
+    ['the picture of the canvas names, beside a word "style" that the settings keep without knowing it', { settings: { style: 'plain', backgroundPicture: 'f3' } }],
     ['a shape of the trail names, in a diagram under the open one', { trail: [{ nodes: { a: { style: {}, file: 'f3' } } }] }],
   ])('never lets go of the entry that %s: of two that no shape of the stage names, the other alone goes', (_who, names) => {
     expect(letGo(drawing(['f3', 'f6'], names))).toEqual(['f6'])

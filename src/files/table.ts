@@ -1,7 +1,8 @@
 /**
- * The files a document uses: ONE table, by id (`f1`, `f2`, …), named from a shape, a style or a setting by
- * `{ file: <id> }` (`refs.ts`). An entry says what the file is; its bytes lie in the workspace's store under its
- * hash (no `data`) or inside the entry (`data`, a base64 data URL). The same bytes twice are one entry.
+ * The files a document uses: ONE table, by id (`f1`, `f2`, …). A shape names an entry by its id (`file`), and so
+ * do a style (`picture`) and the settings (`backgroundPicture`) (`refs.ts`). An entry says what the file is; its
+ * bytes lie in the workspace's store under its hash (no `data`) or inside the entry (`data`, a base64 data URL).
+ * The same bytes twice are one entry.
  *
  * Nothing of an entry is trusted when a document is read: the name is made plain text, and where the bytes are
  * inside, the type, the size and the hash are reckoned from them and written over what the entry claimed,
