@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - A shape of a pack can come in the monospace font. In the shape's file, write `"font": "mono"`
   under `style`. A text or a note made from that shape shows its words in the monospace font. On
