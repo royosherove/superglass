@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The repository of extra shapes says how a pack brings an icon set. Under "Pack format" its page shows
+  where the files of the set go and how `superglass-pack.json` names them, and says that Superglass
+  0.8.0 and newer reads them. The Starter pack there now brings an icon set, to try and to copy.
 - The story of a Mermaid sequence diagram tells its notes and its blocks too, where they stand in
   the file. A note is a step that says where it stands, such as "Note at Gate and Platform: The bar
   lifts", and lights its one or two shapes. The head of an `alt`, `opt`, `loop` or `par` block, and
