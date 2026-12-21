@@ -182,3 +182,24 @@ describe('a sequence diagram that asks for more than is read', () => {
     expect(made).toEqual({ refused: NO_MESSAGE })
   })
 })
+
+describe('the story of a sequence file of very many blocks', () => {
+  const opened = async (text: string): Promise<{ steps: number; left: Record<string, number>; says: string }> => {
+    const out = await importer.read(bytesOf(text), 'deep.mmd')
+    if ('refused' in out) throw new Error(`refused: ${out.refused.kind}`)
+    return { steps: out.doc.factory?.scenarios[0]?.steps.length ?? 0, left: Object.fromEntries(out.leftOut.map((one) => [one.kind, one.count])), says: openedSays(mermaid, 'deep.mmd', out, importer) }
+  }
+
+  it('tells the heads of blocks sixty-five deep and the two messages: sixty-seven steps, and no message is left untold', async () => {
+    const deep = 65
+    const nested = Array.from({ length: deep }).reduce<string[]>((inside) => block('loop again', inside), [message('Till', 'Cook')])
+    const { steps, left } = await opened(sequenceDiagram([...nested, 'end', message('Cook', 'Till')]))
+    expect([steps, left]).toEqual([deep + 2, { blocks: deep, notRead: 1 }])
+  })
+
+  it(`tells ${FACTORY_LIMITS.steps} steps at the most of 3,000 blocks that never close, and says the message after them that is not in the story`, async () => {
+    const { steps, left, says } = await opened(sequenceDiagram([...many(3_000, () => 'alt never closed'), message('Till', 'Cook')]))
+    expect([steps, left]).toEqual([FACTORY_LIMITS.steps, { blocks: 3_000, untold: 1 }])
+    expect(says).toContain('Left out: 3,000 blocks, read as one run of messages; 1 message after the 400th step, not in the story.')
+  })
+})

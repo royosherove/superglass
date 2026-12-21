@@ -6,10 +6,10 @@ import type { ArchDocument, ID, Scenario, ShapeKind } from '../../model/types'
 import { FACTORY_LIMITS, parseDocument } from '../../model/validate'
 import { checkScenario, readFactory } from '../engine'
 import { sequenceSteps } from './sequenceSteps'
-import type { SequenceMessage } from './sequenceSteps'
+import type { SequenceCaption, SequenceMessage } from './sequenceSteps'
 
 /**
- * The messages of a sequence as the steps of one story. The drawings are made as a reader of a sequence file
+ * The messages and the captions of a sequence as the steps of one story. The drawings are made as a reader of a sequence file
  * makes them: plain boxes and people, one connector for each ordered pair, and nothing of a run stored. The
  * engine is asked here, and only here, whether the story can be told.
  */
@@ -34,6 +34,9 @@ const BOXES = { a: 'roundedBox', b: 'roundedBox', c: 'roundedBox' } as const
 /** A message from one shape to another along the connector of their pair, or to itself along none. */
 const message = (from: ID, to: ID, words = 'made up'): SequenceMessage => (from === to ? { from, to, words } : { from, to, edge: `${from}_${to}`, words })
 
+/** Words that stand at these shapes and move nothing. */
+const caption = (words: string, ...at: ID[]): SequenceCaption => ({ words, at })
+
 /** The drawing with the scenario laid in it, as a caller lays it. */
 const holding = (doc: ArchDocument, scenario: Scenario): ArchDocument => ({ ...doc, factory: { ...factoryOf(doc), scenarios: [scenario] } })
 
@@ -54,13 +57,13 @@ function frozen<T>(value: T): T {
 describe('the messages of a sequence as the steps of one story', () => {
   it('tells a call, its reply and a second call as three hops that the engine finds nothing wrong with', () => {
     const doc = drawing(BOXES, ['a_b', 'b_a', 'a_c'])
-    const { scenario, untold } = sequenceSteps(doc, [message('a', 'b', 'ask'), message('b', 'a', 'answer'), message('a', 'c', 'tell')], 'Made up')
+    const { scenario, untold, taken } = sequenceSteps(doc, [message('a', 'b', 'ask'), message('b', 'a', 'answer'), message('a', 'c', 'tell')], 'Made up')
     expect(scenario.steps).toEqual([
       { id: 'st1', hops: [{ edge: 'a_b' }], say: 'A to B: ask' },
       { id: 'st2', hops: [{ edge: 'b_a' }], say: 'B to A: answer' },
       { id: 'st3', hops: [{ edge: 'a_c' }], say: 'A to C: tell' },
     ])
-    expect(untold).toBe(0)
+    expect([untold, taken]).toEqual([[], 3])
     expect(findings(doc, scenario)).toEqual([])
   })
 
@@ -89,7 +92,7 @@ describe('the messages of a sequence as the steps of one story', () => {
     const { scenario, untold } = sequenceSteps(doc, [message('a', 'b'), message('b', 'b', 'think'), message('b', 'c')], 'Made up')
     expect(scenario.steps[1]).toEqual({ id: 'st2', hops: [], say: 'B: think', at: { node: 'b' }, lights: [{ node: 'b' }] })
     expect(scenario.steps[2].startsAgain).toBeUndefined()
-    expect(untold).toBe(0)
+    expect(untold).toEqual([])
     expect(findings(doc, scenario)).toEqual([])
   })
 
@@ -115,18 +118,18 @@ describe('the messages of a sequence as the steps of one story', () => {
     expect(scenario.steps[0].say).toBe('Front desk to Rounded box: ask')
   })
 
-  it('makes the first 400 messages steps and counts the rest', () => {
+  it('makes the first 400 messages steps and takes no more of the list', () => {
     const doc = drawing(BOXES, ['a_b', 'b_a'])
     const messages = Array.from({ length: FACTORY_LIMITS.steps + 1 }, (_, index) => (index % 2 === 0 ? message('a', 'b') : message('b', 'a')))
-    const { scenario, untold } = sequenceSteps(doc, messages, 'Made up')
+    const { scenario, untold, taken } = sequenceSteps(doc, messages, 'Made up')
     expect(FACTORY_LIMITS.steps).toBe(400)
     expect(scenario.steps).toHaveLength(400)
     expect(scenario.steps[399].id).toBe('st400')
-    expect(untold).toBe(1)
+    expect([untold, taken]).toEqual([[], 400])
     expect(findings(doc, scenario)).toEqual([])
   })
 
-  it('counts a message that names a shape or a connector the drawing has not, or a connector of another pair, and tells the others', () => {
+  it('says the place of a message that names a shape or a connector the drawing has not, or a connector of another pair, and tells the others', () => {
     const doc = drawing(BOXES, ['a_b', 'b_c'])
     const { scenario, untold } = sequenceSteps(
       doc,
@@ -137,7 +140,7 @@ describe('the messages of a sequence as the steps of one story', () => {
       { id: 'st1', hops: [{ edge: 'a_b' }], say: 'A to B: made up' },
       { id: 'st2', hops: [{ edge: 'b_c' }], say: 'B to C: made up' },
     ])
-    expect(untold).toBe(5)
+    expect(untold).toEqual([1, 2, 3, 4, 5])
     expect(findings(doc, scenario)).toEqual([])
   })
 
@@ -145,7 +148,7 @@ describe('the messages of a sequence as the steps of one story', () => {
     const doc = drawing(BOXES, ['a_b'])
     const { scenario, untold } = sequenceSteps(doc, [{ from: 'constructor', to: 'constructor', words: '' }, { from: 'a', to: 'b', edge: 'toString', words: '' }], 'Made up')
     expect(scenario.steps).toEqual([])
-    expect(untold).toBe(2)
+    expect(untold).toEqual([0, 1])
   })
 
   it('cuts a caption of 2,001 characters to 2,000', () => {
@@ -207,5 +210,96 @@ describe('the messages of a sequence as the steps of one story', () => {
     const read = parseDocument(JSON.parse(JSON.stringify(holding(doc, scenario))))
     expect(read.warnings).toEqual([])
     expect(factoryOf(read.doc).scenarios).toEqual([scenario])
+  })
+})
+
+describe('the captions of a sequence between its messages', () => {
+  it('tells a call, a caption at the receiver and the reply as three steps: the caption travels nothing, stands at its shape and lights it, and the reply starts nothing again', () => {
+    const doc = drawing(BOXES, ['a_b', 'b_a'])
+    const { scenario, untold } = sequenceSteps(doc, [message('a', 'b', 'ask'), caption('Weighed twice', 'b'), message('b', 'a', 'answer')], 'Made up')
+    expect(scenario.steps).toEqual([
+      { id: 'st1', hops: [{ edge: 'a_b' }], say: 'A to B: ask' },
+      { id: 'st2', hops: [], say: 'Weighed twice', at: { node: 'b' }, lights: [{ node: 'b' }] },
+      { id: 'st3', hops: [{ edge: 'b_a' }], say: 'B to A: answer' },
+    ])
+    expect(untold).toEqual([])
+    expect(findings(doc, scenario)).toEqual([])
+  })
+
+  it('starts the work again after a caption as if the caption were not there, wherever the caption stands', () => {
+    const doc = drawing(BOXES, ['a_b', 'a_c'])
+    const { scenario } = sequenceSteps(doc, [message('a', 'b'), caption('Elsewhere', 'c'), message('a', 'c'), caption('Before all')], 'Made up')
+    expect(scenario.steps.map((step) => step.startsAgain)).toEqual([undefined, undefined, true, undefined])
+    expect(findings(doc, scenario)).toEqual([])
+  })
+
+  it('lights both shapes of a caption at two and stands at the first; a shape named twice is lit once; of more than two the first two that differ', () => {
+    const doc = drawing(BOXES, ['a_b'])
+    const { scenario, untold } = sequenceSteps(doc, [caption('Between', 'b', 'a'), caption('Twice', 'c', 'c'), caption('Many', 'a', 'a', 'c', 'b', 'nowhere')], 'Made up')
+    expect(scenario.steps).toEqual([
+      { id: 'st1', hops: [], say: 'Between', at: { node: 'b' }, lights: [{ node: 'b' }, { node: 'a' }] },
+      { id: 'st2', hops: [], say: 'Twice', at: { node: 'c' }, lights: [{ node: 'c' }] },
+      { id: 'st3', hops: [], say: 'Many', at: { node: 'a' }, lights: [{ node: 'a' }, { node: 'c' }] },
+    ])
+    expect(untold).toEqual([])
+    expect(findings(doc, scenario)).toEqual([])
+  })
+
+  it('tells a caption at no shape as a step of its words alone, with no place and no light, that a file keeps as it is', () => {
+    const doc = drawing(BOXES, ['a_b'])
+    const { scenario, untold } = sequenceSteps(doc, [caption('Later that day'), message('a', 'b')], 'Made up')
+    expect(scenario.steps[0]).toEqual({ id: 'st1', hops: [], say: 'Later that day' })
+    expect(untold).toEqual([])
+    expect(findings(doc, scenario)).toEqual([])
+    const read = parseDocument(JSON.parse(JSON.stringify(holding(doc, scenario))))
+    expect(read.warnings).toEqual([])
+    expect(factoryOf(read.doc).scenarios).toEqual([scenario])
+  })
+
+  it('says the place of a caption at a shape that the drawing has not, or at a name that every object inherits, and does not tell it', () => {
+    const doc = drawing(BOXES, ['a_b'])
+    const { scenario, untold } = sequenceSteps(doc, [caption('Lost', 'z'), message('a', 'b'), caption('Half lost', 'a', 'z'), caption('Inherited', 'constructor'), caption('Kept', 'a')], 'Made up')
+    expect(scenario.steps.map((step) => step.say)).toEqual(['A to B: made up', 'Kept'])
+    expect(untold).toEqual([0, 2, 3])
+  })
+
+  it('asks a list of a thousand for no more than it tells: 400 are made, and those that it does not tell before them are asked for too', () => {
+    const doc = drawing(BOXES, ['a_b'])
+    let made = 0
+    function* thousand(): Generator<SequenceCaption> {
+      for (let nth = 0; nth < 1000; nth++) {
+        made++
+        yield nth < 5 ? caption('Lost', 'z') : caption('Kept', 'a')
+      }
+    }
+    const { scenario, untold, taken } = sequenceSteps(doc, thousand(), 'Made up')
+    expect([scenario.steps.length, untold, taken, made]).toEqual([400, [0, 1, 2, 3, 4], 405, 405])
+  })
+
+  it('counts a caption as a step of the 400: of 399 messages, a caption and one more message it takes 400, and the last message is not taken', () => {
+    const doc = drawing(BOXES, ['a_b', 'b_a'])
+    const messages = Array.from({ length: FACTORY_LIMITS.steps - 1 }, (_, index) => (index % 2 === 0 ? message('a', 'b') : message('b', 'a')))
+    const { scenario, untold, taken } = sequenceSteps(doc, [...messages, caption('The last word', 'a'), message('b', 'a')], 'Made up')
+    expect(scenario.steps).toHaveLength(400)
+    expect(scenario.steps[399]).toEqual({ id: 'st400', hops: [], say: 'The last word', at: { node: 'a' }, lights: [{ node: 'a' }] })
+    expect([untold, taken]).toEqual([[], 400])
+    expect(findings(doc, scenario)).toEqual([])
+  })
+
+  it('cuts the words of a caption of 2,001 characters at a whole letter', () => {
+    const doc = drawing(BOXES, ['a_b'])
+    const family = String.fromCodePoint(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
+    const { scenario } = sequenceSteps(doc, [caption('x'.repeat(FACTORY_LIMITS.text + 1), 'a'), caption(`${'y'.repeat(FACTORY_LIMITS.text - 3)}${family}`)], 'Made up')
+    expect(scenario.steps.map((step) => step.say)).toEqual(['x'.repeat(2000), 'y'.repeat(1997)])
+  })
+
+  it('makes the same scenario of the same messages and captions twice, and writes nothing in what it is given', () => {
+    const doc = frozen(drawing(BOXES, ['a_b']))
+    const told = frozen([caption('Before'), message('a', 'b'), caption('Between', 'a', 'b'), caption('Lost', 'z')])
+    const first = sequenceSteps(doc, told, 'Made up')
+    expect(sequenceSteps(doc, told, 'Made up')).toEqual(first)
+    expect(first.scenario.steps.map((step) => step.id)).toEqual(['st1', 'st2', 'st3'])
+    expect([first.untold, first.taken]).toEqual([[3], 4])
+    expect(saysWorkBy(holding(doc, first.scenario))).toEqual([])
   })
 })

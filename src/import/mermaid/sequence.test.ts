@@ -282,19 +282,22 @@ describe('a Mermaid sequence file that is opened', () => {
     expect(parseDocument(JSON.parse(JSON.stringify(made.doc)))).toMatchObject({ doc: made.doc, warnings: [] })
   })
 
-  it('tells its messages in the order of the file as the steps of one story, named after the file', async () => {
+  it('tells its messages, the heads of its block and its note in the order of the file as the steps of one story, named after the file', async () => {
     const made = await open()
-    expect(made.storySteps).toBe(5)
+    expect(made.storySteps).toBe(8)
     expect(made.doc.factory?.scenarios).toMatchObject([
       {
         id: 's1',
         name: 'evening',
         steps: [
           { id: 'st1', hops: [{ edge: 'e1' }], say: 'Guest to Till: A table for two' },
-          { id: 'st2', hops: [{ edge: 'e2' }], say: 'Till to Floor: Seat two' },
-          { id: 'st3', hops: [{ edge: 'e3' }], say: 'Floor to Till: Table 4' },
-          { id: 'st4', hops: [{ edge: 'e4' }], say: 'Till to Guest: Come back at nine' },
-          { id: 'st5', hops: [{ edge: 'e4' }], say: 'Till to Guest: This way', startsAgain: true },
+          { id: 'st2', hops: [], say: 'If a table is free:', at: { node: 'n2' }, lights: [{ node: 'n2' }] },
+          { id: 'st3', hops: [{ edge: 'e2' }], say: 'Till to Floor: Seat two' },
+          { id: 'st4', hops: [{ edge: 'e3' }], say: 'Floor to Till: Table 4' },
+          { id: 'st5', hops: [], say: 'Else if the house is full:', at: { node: 'n2' }, lights: [{ node: 'n2' }] },
+          { id: 'st6', hops: [{ edge: 'e4' }], say: 'Till to Guest: Come back at nine' },
+          { id: 'st7', hops: [], say: 'Note at Till and Floor: The floor decides', at: { node: 'n2' }, lights: [{ node: 'n2' }, { node: 'n3' }] },
+          { id: 'st8', hops: [{ edge: 'e4' }], say: 'Till to Guest: This way', startsAgain: true },
         ],
       },
     ])
@@ -305,10 +308,9 @@ describe('a Mermaid sequence file that is opened', () => {
     expect(made.leftOut).toEqual([
       { kind: 'activations', count: 1 },
       { kind: 'blocks', count: 1 },
-      { kind: 'notes', count: 1 },
     ])
     expect(openedSays(mermaid, 'evening.mmd', made, importer)).toBe(
-      'Opened “evening.mmd” as a new diagram, laid out by Superglass in its own colours. Its 5 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 activation; 1 block, read as one run of messages; 1 note. The Mermaid file stays as it is.',
+      'Opened “evening.mmd” as a new diagram, laid out by Superglass in its own colours. Its 8 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 activation; 1 block, read as one run of messages. The Mermaid file stays as it is.',
     )
   })
 
@@ -321,7 +323,42 @@ describe('a Mermaid sequence file that is opened', () => {
     if ('refused' in read) throw new Error(read.refused)
     expect(Object.values(read.doc.nodes).map((node) => node.label)).toEqual(['Guest', 'Till', 'Floor'])
     expect(Object.keys(read.doc.edges)).toHaveLength(4)
-    expect(read.lines).toEqual(['Read “evening.mmd”: 1 diagram, 3 shapes, 4 connectors.', 'Its 5 steps are a story.', 'Left out: 1 activation.', 'Left out: 1 block, read as one run of messages.', 'Left out: 1 note.'])
-    expect(read.json).toMatchObject({ format: mermaid.word, parts: [{ number: 1, shapes: 3, connectors: 4 }], partsNotRead: 0, story: { steps: 5 }, leftOut: [{ kind: 'activations', count: 1, says: '1 activation' }, { kind: 'blocks' }, { kind: 'notes' }] })
+    expect(read.lines).toEqual(['Read “evening.mmd”: 1 diagram, 3 shapes, 4 connectors.', 'Its 8 steps are a story.', 'Left out: 1 activation.', 'Left out: 1 block, read as one run of messages.'])
+    expect(read.json).toMatchObject({ format: mermaid.word, parts: [{ number: 1, shapes: 3, connectors: 4 }], partsNotRead: 0, story: { steps: 8 }, leftOut: [{ kind: 'activations', count: 1, says: '1 activation' }, { kind: 'blocks' }] })
+  })
+})
+
+describe('the notes and the blocks of a Mermaid sequence file in its story', () => {
+  const told = async (statements: readonly string[]): Promise<{ says: string[]; left: Record<string, number> }> => {
+    const out = await importer.read(bytesOf(sequenceDiagram(statements)), 'bakery.mmd')
+    if ('refused' in out) throw new Error(`refused: ${out.refused.kind}`)
+    return { says: (out.doc.factory?.scenarios[0]?.steps ?? []).map((step) => step.say), left: Object.fromEntries(out.leftOut.map((one) => [one.kind, one.count])) }
+  }
+
+  it('tells a note on a side, a note over two and a note that names its participant before any message, each where it stands in the file', async () => {
+    const { says, left } = await told(['Note right of Oven: Lit at four', 'Baker->>Oven: Loaves in', 'Note left of Baker: Flour on the floor', 'Note over Oven,Baker: Forty minutes', 'Oven-->>Baker: Loaves out'])
+    expect(says).toEqual(['Note at Oven: Lit at four', 'Baker to Oven: Loaves in', 'Note at Baker: Flour on the floor', 'Note at Oven and Baker: Forty minutes', 'Oven to Baker: Loaves out'])
+    expect(left).toEqual({})
+  })
+
+  it('tells the head of each kind of block and of each further branch as a sentence, and counts each block once', async () => {
+    const { says, left } = await told([
+      ...block('loop every hour', [message('Baker', 'Oven', 'Look')]),
+      ...block('par the shop opens', [message('Baker', 'Shop', 'Bread'), 'and the van leaves', message('Baker', 'Van', 'Crates')]),
+      ...block('critical the dough rises', [message('Baker', 'Oven', 'Bake'), 'option it does not', message('Baker', 'Shop', 'Sorry')]),
+      ...block('opt', [message('Shop', 'Baker', 'More')]),
+      ...block('break the oven is cold', [message('Oven', 'Baker', 'Stop')]),
+    ])
+    expect(says.filter((caption) => caption.endsWith(':'))).toEqual([
+      'Repeat, every hour:',
+      'At the same time, the shop opens:',
+      'And, the van leaves:',
+      'Critical, the dough rises:',
+      'Option, it does not:',
+      'Optionally:',
+      'Break, the oven is cold:',
+    ])
+    expect(says).toHaveLength(14)
+    expect(left).toEqual({ blocks: 5 })
   })
 })

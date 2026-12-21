@@ -16,6 +16,8 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const PLAN = ['flowchart LR', '  A[Orders] --> B{Paid}', '  B -->|yes| C[(Ledger)]', '  subgraph office [Back office]', '    C', '  end', ''].join('\n')
 /** A Mermaid sequence diagram: an actor and a participant, and a message each way. */
 const SEQUENCE = ['sequenceDiagram', '  actor Shop', '  Shop->>Bank: charge', '  Bank-->>Shop: paid', ''].join('\n')
+/** A Mermaid sequence diagram with a block of two branches and a note over two participants between its messages. */
+const GATE = ['sequenceDiagram', '  actor Rider', '  Rider->>Gate: Ticket', '  alt the ticket is good', '    Gate->>Platform: Open', '    Note over Gate,Platform: The bar lifts', '  else', '    Gate-->>Rider: Try again', '  end', ''].join('\n')
 /** A Mermaid diagram of a kind that is not opened. */
 const GIT_GRAPH = ['gitGraph', '  commit', ''].join('\n')
 /** A text that only has the ending of a Mermaid file. */
@@ -151,5 +153,32 @@ test('the messages of a Mermaid sequence diagram are a story: after the drop Spa
   // Story counts the step in hand of the steps of the file.
   await page.keyboard.press('Shift+Digit2')
   await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the notes and the heads of the blocks of a Mermaid sequence diagram are steps of its story: after the drop its captions stand in the order of the file, Space walks them to the last, and Story counts the step in hand', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  await letGo(page, [{ name: 'gate.mmd', text: GATE }])
+  await expect(said(page, 'full', 'gate.mmd')).toContainText('Its 6 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 block, read as one run of messages. The Mermaid file stays as it is.', { timeout: 60_000 })
+  const steps = () => page.evaluate(() => (window.__app.useDoc.getState().doc.factory?.scenarios ?? []).flatMap((story: { steps: Array<{ say: string; lights?: unknown[] }> }) => story.steps.map((step) => `${step.say} (${step.lights?.length ?? 0})`)))
+  // Each caption with the count of the shapes that it lights: a head stands at the sender of the next message, the note at its two shapes.
+  expect(await steps()).toEqual(['Rider to Gate: Ticket (0)', 'If the ticket is good: (1)', 'Gate to Platform: Open (0)', 'Note at Gate and Platform: The bar lifts (2)', 'Else: (1)', 'Gate to Rider: Try again (0)'])
+
+  // Space plays the story of the file: the run has a beat for each step, a caption too, and comes to the last.
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.beats === 6 && run.beat === 5
+    },
+    null,
+    { timeout: 30_000 },
+  )
+
+  // Story counts the step in hand of the steps of the file.
+  await page.keyboard.press('Shift+Digit2')
+  await expect(page.getByText('Step 6 of 6').first()).toBeVisible()
   expect(errors).toEqual([])
 })

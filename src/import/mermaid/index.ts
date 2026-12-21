@@ -26,7 +26,7 @@ export const importer: Importer = {
     const read = drawnOf(bytes)
     if ('refused' in read) return read
     if ('sankey' in read || 'sequence' in read) {
-      const opened = 'sankey' in read ? sankeyOfFile(fileName, read.sankey) : sequenceOpened(fileName, read.sequence, read.tally)
+      const opened = 'sankey' in read ? sankeyOfFile(fileName, read.sankey) : sequenceOpened(fileName, read.sequence, read.tally, 'captions')
       if (!('refused' in opened)) await tell?.(bytes.length, told(opened.counts.shapes, opened.counts.connectors), true)
       return opened
     }

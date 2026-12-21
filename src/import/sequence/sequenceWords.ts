@@ -4,14 +4,14 @@ import type { Importer } from '../result'
 /**
  * What a reader says of a sequence diagram that neither the drawing nor its story shows: each kind once, for
  * every format. `untold` is counted where the story is laid on the drawing; `blocks`, `created`, `destroyed`,
- * `groups` and `dividers` where the drawing is made; `activations`, `numbering` and `arrowKinds` by the reader
+ * `groups` and `dividers` where the drawing is made (a divider that a story is to tell: where the story is laid); `activations`, `numbering` and `arrowKinds` by the reader
  * that walks the file.
  */
 const LAST_TOLD = `${FACTORY_LIMITS.steps}th`
 
 export const SEQUENCE_SAYS = {
   leftOut: {
-    untold: { one: `1 message after the ${LAST_TOLD}, not in the story`, several: (n: string) => `${n} messages after the ${LAST_TOLD}, not in the story` },
+    untold: { one: `1 message after the ${LAST_TOLD} step, not in the story`, several: (n: string) => `${n} messages after the ${LAST_TOLD} step, not in the story` },
     activations: { one: '1 activation', several: (n: string) => `${n} activations` },
     blocks: { one: '1 block, read as one run of messages', several: (n: string) => `${n} blocks, read as one run of messages` },
     numbering: { one: 'the numbers of the messages', several: () => 'the numbers of the messages' },

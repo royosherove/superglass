@@ -65,20 +65,21 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('A row that cannot be read is left out, and the message after opening says how many.')
   })
 
-  it('docs/import.md says in its section that a sequence diagram opens, what each thing becomes and that its messages are a story', () => {
+  it('docs/import.md says in its section that a sequence diagram opens, what each thing becomes and that its messages, its notes and the heads of its blocks are a story', () => {
     expect(section).toContain('A Mermaid sequence diagram opens too, as a drawing of who talks to whom: each participant is a shape, one connector runs from each sender to each of its receivers, and the messages in their order are a story that Play walks.')
+    expect(section).toContain('Its notes and the heads of its blocks are steps of that story too, each a caption at its shape.')
     expect(section).toContain('Git graphs, Gantt charts and pie charts do not open.')
     expect(section.toLowerCase().split('sequence diagram')).toHaveLength(2)
   })
 
-  it('SECURITY.md says the same bounds, how many messages of a sequence diagram its story tells, and that nothing of a front block, a directive, a click or a style is read, followed or run', () => {
+  it('SECURITY.md says the same bounds, how many messages, notes and heads of blocks of a sequence diagram its story tells, and that nothing of a front block, a directive, a click or a style is read, followed or run', () => {
     const [, said] = rowOf(partUnder(read('SECURITY.md'), 'What Superglass reads from a file of another diagram tool'))
     expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
     expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
     const [characters, rows] = [counted(SANKEY_TABLE_LIMITS.characters), counted(SANKEY_TABLE_LIMITS.rows)]
     expect(said).toContain(`Only a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram, a sequence diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
     const steps = counted(FACTORY_LIMITS.steps)
-    expect(said).toContain(`The first ${steps} messages of a sequence diagram become the steps of its story; the messages after them are counted and left out of it.`)
+    expect(said).toContain(`The first ${steps} messages, notes and heads of blocks of a sequence diagram become the steps of its story; the messages and notes after them are counted and left out of it.`)
     expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach, characters, rows, steps])
   })
 })

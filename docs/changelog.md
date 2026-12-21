@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The story of a Mermaid sequence diagram tells its notes and its blocks too, where they stand in
+  the file. A note is a step that says where it stands, such as "Note at Gate and Platform: The bar
+  lifts", and lights its one or two shapes. The head of an `alt`, `opt`, `loop` or `par` block, and
+  of each `else` and `and`, is a step that reads as a sentence: "If the ticket is good:", "Else:".
+  The message after opening counts a note as left out only where the story does not tell it.
 - The results of a run and the bottleneck, exported as Markdown, are each one fenced block of plain
   text, like the trace and the factory: a Markdown viewer shows every name of the drawing as it is
   written. It also shows each line as it is written, so the lists are plain lines and the long lines
@@ -144,9 +149,9 @@
   its receivers, dashed where every message along it is written with a dotted arrow. The messages in
   the order of the file are the steps of a story: press Play to walk them, and open Story to read
   their words. Both branches of an `alt` are walked, in the order of the file. The story tells the
-  first 400 messages, and the message after opening says how many more there were. A Markdown file
-  whose first block is a sequence diagram now opens that block; before, the next block that could
-  open was opened.
+  first 400 steps, and the message after opening says how many messages and notes come after them.
+  A Markdown file whose first block is a sequence diagram now opens that block; before, the next
+  block that could open was opened.
 - A picture that an agent sends with a gradient (`artSvg`) now stands in the gradient's middle colour where
   it stood black, when the stops give their colours as hex (`#rrggbb`). A straight gradient is also kept in
   the saved drawing, and drawn on the stage as it runs, when it is written in the picture's own units

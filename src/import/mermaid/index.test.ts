@@ -188,7 +188,7 @@ describe('a file that the Mermaid reader does not open', () => {
       groupIcons: ['the icon of 1 group', 'the icons of 3 groups'],
       groupsMerged: ['1 group, merged into the one around it', '3 groups, merged into the one around them'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
-      untold: ['1 message after the 400th, not in the story', '3 messages after the 400th, not in the story'],
+      untold: ['1 message after the 400th step, not in the story', '3 messages after the 400th step, not in the story'],
       activations: ['1 activation', '3 activations'],
       blocks: ['1 block, read as one run of messages', '3 blocks, read as one run of messages'],
       numbering: ['the numbers of the messages', 'the numbers of the messages'],
