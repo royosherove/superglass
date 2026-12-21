@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadedWith, sourcesOf } from '../../testing/imports'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { diagramOf, drawnOf, leftOutOfFile, refusalOf } from './testing/text'
 
 afterEach(() => vi.unstubAllGlobals())
+
+/** The text of a source, by its path from the root of the repository: found from the place of this file, wherever the rows are started. */
+const textOf = (file: string): string => readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), 'utf8')
 
 /** What a source would name to read a file, to ask an address or to run a text. */
 const REACHES_OUT = /\bfetch\b|XMLHttpRequest|\bimport\(|\brequire\(|node:|\beval\b|new Function|\bURL\b|\bprocess\./
@@ -50,11 +54,11 @@ describe('the preprocessor of a PlantUML file', () => {
     expect(files.filter((file) => /^src\/(store|scene|ui|commands|remote|persistence)\//.test(file))).toEqual([])
     // What is loaded beside TypeScript: modules of the app's own, which name no way out either.
     expect([...others.keys()].filter((file) => !/^src\/[\w/]+\.mjs$/.test(file))).toEqual([])
-    for (const other of others.keys()) expect(readFileSync(other, 'utf8')).not.toMatch(REACHES_OUT)
+    for (const other of others.keys()) expect(textOf(other)).not.toMatch(REACHES_OUT)
     const sources = sourcesOf('src/import/plantuml').filter((file) => !file.includes('/testing/') && !file.endsWith('.test.ts'))
     expect(sources).toContain('src/import/plantuml/read.ts')
     // The one line of the folder that loads a file: the row of the list, which loads this reader when the first such file comes.
-    for (const file of sources) expect(readFileSync(file, 'utf8').replace(LOADS_THE_READER, '')).not.toMatch(REACHES_OUT)
+    for (const file of sources) expect(textOf(file).replace(LOADS_THE_READER, '')).not.toMatch(REACHES_OUT)
   })
 
   it('skips the body of `!procedure` to `!endprocedure`, of a function, and of a long definition: none of their lines draws', () => {

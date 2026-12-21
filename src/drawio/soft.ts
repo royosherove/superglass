@@ -1,5 +1,7 @@
 import { conceptById } from '../model/defaults'
 import { isFrame } from './looks'
+import { hasHead, piecesOf } from './pipePieces'
+import type { Cell } from './read'
 import type { Shape } from './shapes'
 import { BOUNDARY, ENTITY, isGate, markOf, signOf, STEP } from './threat'
 
@@ -29,6 +31,33 @@ function softSignOf(shape: Shape, tree: boolean): string {
   if (style.outline === 'text') return markIdOf(shape)
   if (style.bare || conceptById(style.soft || undefined)?.kind !== kind) return ''
   return style.soft === ENTITY && tree ? STEP : style.soft
+}
+
+/** What says a threat model whatever the stores of its page are: a sure sign, a process, or a frame, which is a Trust boundary. */
+function saysMoreThanStores(shape: Shape): boolean {
+  if (saysThreatModel(shape)) return true
+  const soft = shape.cell.style.outline === 'text' ? '' : softSignOf(shape, false)
+  return soft !== '' && soft !== ENTITY
+}
+
+/**
+ * THE STORES THAT ARE THE PIPES OF A DRAWING. A stretch of pipe with its two ends off is drawn as the store of a
+ * data flow drawing is, so a page of loose pieces (`piecesOf`) would be a threat model by its pipes alone. It is one
+ * only where something else says so: a shape that is no piece and is a sure sign, a process or a frame, or a
+ * connector that shows with a head and is tied to a piece, as a flow ends on its store. Where nothing does, the
+ * pieces that were read as stores are answered, for the reader to draw each as its outline. `cells`: of the page,
+ * its connectors among them, not yet made; `madeOf`: the shape that the cell of an id made. One walk of the shapes
+ * and one of the cells: no shape is held against another.
+ */
+export function storesThatArePipes(shapes: readonly Shape[], cells: readonly Cell[], onShape: (cell: Cell) => boolean, madeOf: (id: string) => Shape | undefined): Shape[] {
+  const pieces = piecesOf(shapes, onShape)
+  if (!pieces || shapes.some((shape) => !pieces.has(shape) && saysMoreThanStores(shape))) return []
+  const onPiece = (id: string): boolean => {
+    const shape = madeOf(id)
+    return shape !== undefined && pieces.has(shape)
+  }
+  if (cells.some((cell) => cell.edge && !cell.hidden && hasHead(cell) && (onPiece(cell.source) || onPiece(cell.target)))) return []
+  return [...pieces].filter(saysThreatModel)
 }
 
 /**

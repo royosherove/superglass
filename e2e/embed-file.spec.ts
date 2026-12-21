@@ -9,7 +9,8 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { notForHandingOut } from '../src/embed/build/stageText.ts'
-import { FRAME_ATTRIBUTE, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, TOKEN_META, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { LIVE_AT_ONCE } from '../src/embed/loader/frameTurns.ts'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, TOKEN_META, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
 import { BUDGET, CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND, WEIGHTS } from '../src/embed/viewer/stillBound.ts'
 import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
@@ -371,6 +372,65 @@ test('a page of twenty blocks walked to its foot and back to its head: six frame
   expect(asked()).toEqual(may)
 })
 
+/** What a page keeps of its blocks while it is walked: how far each moved at the most while it said shown, in pixels, and how many times a frame was laid above a block that said shown. */
+interface PlacesKept {
+  moved: number[]
+  laidAbove: number
+}
+
+/** From here on the page reads its blocks at every picture that it draws: where each stands from the head of the page, what it says, and whether it holds a frame. */
+const keepsPlaces = (page: Page): Promise<void> =>
+  page.evaluate(
+    ({ written, state }) => {
+      const all = [...document.querySelectorAll(`div.${written}`)]
+      const kept: PlacesKept = { moved: all.map(() => 0), laidAbove: 0 }
+      /** Where each block stood when it said shown; nothing while it says anything else. */
+      const stoodAt: (number | undefined)[] = all.map(() => undefined)
+      let framed = all.map(() => false)
+      const read = (): void => {
+        const tops = all.map((block) => block.getBoundingClientRect().top + scrollY)
+        const framedNow = all.map((block) => block.querySelector('iframe') !== null)
+        framedNow.forEach((has, above) => {
+          if (has && !framed[above]) kept.laidAbove += stoodAt.filter((stood, at) => stood !== undefined && at > above).length
+        })
+        framed = framedNow
+        all.forEach((block, at) => {
+          const stood = stoodAt[at]
+          if (block.getAttribute(state) !== 'shown') stoodAt[at] = undefined
+          else if (stood === undefined) stoodAt[at] = tops[at]
+          else kept.moved[at] = Math.max(kept.moved[at], Math.abs(tops[at] - stood))
+        })
+        requestAnimationFrame(read)
+      }
+      read()
+      Object.assign(window, { __placesKept: kept })
+    },
+    { written: BLOCK_CLASS.written, state: STATE_ATTRIBUTE },
+  )
+
+test('a page of twenty blocks walked to its foot and back to its head: a block that is shown stands where it stood while frames are laid above it', async ({ page }) => {
+  test.setTimeout(420_000)
+  const names = Array.from({ length: 20 }, (_, index) => `Mill ${index + 1}`)
+  const { said } = await opened(page, pageOf(names.map((name) => `<section style="width: 420px">${kit.blockOf({ ...diagram, name }).div}</section>`).join('<p>Between.</p>')))
+  await expect(blocks(page)).toHaveCount(names.length)
+  await keepsPlaces(page)
+  // To the foot, then back to the head three blocks at a step: the frames of the blocks above went to make room and are laid anew.
+  for (const index of [...names.keys(), 16, 13, 10, 7, 4, 1, 0]) {
+    const block = blocks(page).nth(index)
+    await expect(async () => {
+      await block.scrollIntoViewIfNeeded()
+      await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 500 })
+    }).toPass({ timeout: 60_000 })
+  }
+  // The frames that are near the head are laid before the page is read.
+  await expect.poll(async () => (await inSight(page)).filter(({ state }) => state !== 'shown').length, { timeout: 30_000 }).toBe(0)
+  const kept = await page.evaluate(() => (window as unknown as { __placesKept: PlacesKept }).__placesKept)
+  test.info().annotations.push({ type: 'the places', description: `frames laid above a shown block ${kept.laidAbove} times; the blocks moved ${kept.moved.join(' ')} pixels at the most while shown` })
+  expect(kept.laidAbove, 'times a frame was laid above a block that said shown').toBeGreaterThan(0)
+  expect(Math.max(...kept.moved), `how far a shown block moved at the most, in pixels, block by block: ${kept.moved.join(' ')}`).toBeLessThanOrEqual(1)
+  expect(said).toEqual([])
+})
+
 test('a frame whose graphics are taken away goes and its block is drawn anew in a new frame, twice; after the third time the block says refused and keeps its sentence', async ({ page }) => {
   test.setTimeout(180_000)
   const { asked, may, said } = await opened(page, report)
@@ -679,5 +739,269 @@ test('the page of a frame that holds no token takes no port: handed one and the 
   )
   // After its token the twin says that it is here, that its stage is mounted, and that its first picture is drawn, in that order.
   expect(heard).toEqual({ withoutAToken: [], withItsToken: ['its token', 'here', STAGE_MOUNTED, 'first picture'] })
+  expect(said).toEqual([])
+})
+
+/** A block of the first page's diagram under a name, as its page dressed it: a class of the page beside its own, and words in its tag. */
+const blockOfThePage = (name: string, { word = '', dress = '' } = {}): string => kit.blockOf({ ...diagram, name }).div.replace('<div class="', `<div ${dress} class="${word} `)
+
+/** Whether each block of a page takes room on it: a block that its page hides takes none. */
+const rendered = (page: Page): Promise<boolean[]> => blocks(page).evaluateAll((all) => all.map((block) => block.getClientRects().length > 0))
+
+test('a block that its page hides stays hidden: by a class, by the attribute, by its own style, by its parent and in print, and when the page hides it after it showed; a block that the page shows later is drawn then', async ({ page }) => {
+  test.setTimeout(300_000)
+  const hides = '<style>.folded { display: none } @media print { .unprinted { display: none } }</style>'
+  const body = [
+    blockOfThePage('In sight'),
+    blockOfThePage('By a class', { word: 'folded' }),
+    blockOfThePage('By the attribute', { dress: 'hidden' }),
+    blockOfThePage('By its style', { dress: 'style="display: none"' }),
+    `<section class="folded">${blockOfThePage('By its parent')}</section>`,
+    blockOfThePage('Not in print', { word: 'unprinted' }),
+  ]
+  const { said } = await opened(page, pageOf(`${hides}${body.map((block) => `<section style="width: 420px">${block}</section>`).join('')}`))
+  const [inSightFirst, , , byItsStyle, , notInPrint] = body.map((_, index) => blocks(page).nth(index))
+  // The two that the page shows are drawn; the four that it hides take no room and get no frame.
+  await expect(shown(page)).toHaveCount(2, { timeout: 120_000 })
+  expect([await rendered(page), await framesIn(page).count()]).toEqual([[true, false, false, false, false, true], 2])
+  await page.emulateMedia({ media: 'print' })
+  expect(await rendered(page)).toEqual([true, false, false, false, false, false])
+  await page.emulateMedia({ media: 'screen' })
+  // The page hides the two that show, one by a class and one by the attribute.
+  await inSightFirst.evaluate((block) => block.classList.add('folded'))
+  await notInPrint.evaluate((block) => block.setAttribute('hidden', ''))
+  expect(await rendered(page)).toEqual(body.map(() => false))
+  // The page shows one that it hid: its diagram is drawn then.
+  await byItsStyle.evaluate((block) => void ((block as HTMLElement).style.display = ''))
+  await expect(byItsStyle).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 120_000 })
+  expect(await rendered(page)).toEqual([false, false, false, true, false, false])
+  expect(said).toEqual([])
+})
+
+test('blocks that their page lays as cells, in a line, in a flex row and in a grid stand side by side as the page lays them, and each stands where it stood when its diagram has shown', async ({ page }) => {
+  test.setTimeout(300_000)
+  const lays = '<style>.cell { display: table-cell; width: 300px } .inline { display: inline-block; width: 300px } .row { display: flex } .row > div { width: 300px } .grid { display: grid; grid-template-columns: 300px 300px }</style>'
+  const pair = (kind: string, word = ''): string => [1, 2].map((which) => blockOfThePage(`${kind} ${which}`, { word })).join('')
+  const rows = [`<div style="display: table"><div style="display: table-row">${pair('Cell', 'cell')}</div></div>`, `<div>${pair('Inline', 'inline')}</div>`, `<div class="row">${pair('Flex')}</div>`, `<div class="grid">${pair('Grid')}</div>`]
+  // The rows stand a window apart: all the frames of a page never stand at one time, and a frame goes only when it is out of sight.
+  const { said } = await opened(page, pageOf(`${lays}${rows.join('<p style="height: 1200px">Between.</p>')}`))
+  // Every block is taken: each says a state.
+  await expect(page.locator(`div.${BLOCK_CLASS.written}[${STATE_ATTRIBUTE}]`)).toHaveCount(2 * rows.length)
+  /** Where each block stands in the page, how large it is, and how its page displays it. */
+  const boxes = (): Promise<{ left: number; top: number; width: number; height: number; display: string }[]> =>
+    blocks(page).evaluateAll((all) =>
+      all.map((block) => {
+        const box = block.getBoundingClientRect()
+        return { left: Math.round(box.left + scrollX), top: Math.round(box.top + scrollY), width: Math.round(box.width), height: Math.round(box.height), display: getComputedStyle(block).display }
+      }),
+    )
+  const taken = await boxes()
+  test.info().annotations.push({ type: 'the boxes', description: taken.map(({ left, top, width, height, display }) => `${display} ${left},${top} ${width}x${height}`).join('; ') })
+  expect(taken.map(({ display }) => display)).toEqual(['table-cell', 'table-cell', 'inline-block', 'inline-block', 'block', 'block', 'block', 'block'])
+  for (const first of [0, 2, 4, 6]) expect([taken[first + 1].left, taken[first + 1].top], `the second block of the row of block ${first}`).toEqual([taken[first].left + 300, taken[first].top])
+  // Walked to its foot: every diagram shows once, and no block has moved or changed its size since it was taken.
+  for (const index of taken.keys()) {
+    const block = blocks(page).nth(index)
+    await expect(async () => {
+      await block.scrollIntoViewIfNeeded()
+      await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 500 })
+    }).toPass({ timeout: 60_000 })
+  }
+  expect(await boxes()).toEqual(taken)
+  expect(said).toEqual([])
+})
+
+/** A block walked into sight until its diagram shows. */
+async function walkedTo(block: Locator): Promise<void> {
+  await expect(async () => {
+    await block.scrollIntoViewIfNeeded()
+    await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 500 })
+  }).toPass({ timeout: 60_000 })
+}
+
+/** What each block of a page bears and holds: its style attribute, how many boxes of the loader stand at its foot, and where it, its place and its frame lie in the page. */
+const laid = (page: Page) =>
+  blocks(page).evaluateAll(
+    (all, { place, foot, frame }) =>
+      all.map((block) => {
+        const boxOf = (thing: Element | null) => {
+          if (thing === null) return null
+          const { top, bottom, left, height } = thing.getBoundingClientRect()
+          return { top: Math.round(top + scrollY), bottom: Math.round(bottom + scrollY), left: Math.round(left + scrollX), height: Math.round(height) }
+        }
+        return { style: block.getAttribute('style'), feet: block.querySelectorAll(`[${foot}]`).length, block: boxOf(block)!, place: boxOf(block.querySelector(`[${place}]`)), frame: boxOf(block.querySelector(`iframe[${frame}]`)) }
+      }),
+    { place: PLACE_ATTRIBUTE, foot: FOOT_ATTRIBUTE, frame: FRAME_ATTRIBUTE },
+  )
+
+test('what a page lays over a block stays over it and is pressed: the button of a bar that sticks and an item of its menu, over a block that loads and over its diagram', async ({ page }) => {
+  test.setTimeout(300_000)
+  const bar = `<style>.bar { position: sticky; top: 0; height: 40px; background: #dfe6ee } .bar button { margin: 8px 0 0 260px } .menu { position: absolute; top: 40px; left: 20px; width: 200px; margin: 0; padding: 0; background: #fff7d6 } .menu li { list-style: none; height: 30px }</style>
+<script>heard = { item: 0, button: 0 }</script>
+<div class="bar"><button id="bar-button" onclick="heard.button++">Print</button><ul class="menu"><li id="menu-item" onclick="heard.item++">Chapters</li></ul></div>`
+  const { said } = await opened(page, pageOf(`${bar}<section style="width: 420px; margin-top: -40px">${blockOfThePage('Under the bar')}</section>`))
+  const block = blocks(page).first()
+  await expect(block).toHaveAttribute(STATE_ATTRIBUTE, /^(waiting|loading)$/, { timeout: 120_000 })
+  const middles = await Promise.all(['#menu-item', '#bar-button'].map(async (id) => {
+    const { x, y, width, height } = await boxOf(page.locator(id))
+    return { x: x + width / 2, y: y + height / 2 }
+  }))
+  /** A person presses the item of the menu and the button of the bar, where they lie over the block. */
+  const pressed = async (): Promise<void> => {
+    for (const { x, y } of middles) await page.mouse.click(x, y)
+  }
+  await pressed()
+  const early = await block.getAttribute(STATE_ATTRIBUTE)
+  await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 120_000 })
+  const under = await boxOf(block)
+  await pressed()
+  const heard = await page.evaluate(() => (window as unknown as { heard: { item: number; button: number } }).heard)
+  test.info().annotations.push({ type: 'the presses', description: `the block said ${early} at the first two; heard ${heard.item} of 2 on the item and ${heard.button} of 2 on the button` })
+  // Each press lay over the block, and the first two came before its diagram showed.
+  for (const { x, y } of middles) expect([x > under.x && x < under.x + under.width, y > under.y && y < under.y + under.height]).toEqual([true, true])
+  expect([early === 'shown', heard]).toEqual([false, { item: 2, button: 2 }])
+  expect(said).toEqual([])
+})
+
+test('a block bears no word of the loader, and its diagram and what its page positions in it stand where the page lays them: under a badge, in a cell set to its middle and one to its foot, in blocks of items that end at their foot and in a column of items', async ({ page }) => {
+  test.setTimeout(300_000)
+  const lays =
+    '<style>.badge { position: absolute; right: 4px; top: 4px; width: 46px } .cell { display: table-cell; width: 300px } .middle { vertical-align: middle } .foot { vertical-align: bottom } .tall { height: 520px; width: 420px } .grid { display: grid; align-content: end } .wraps { display: flex; flex-wrap: wrap; align-content: flex-end } .column { display: flex; flex-direction: column; width: 420px }</style>'
+  const rows = [
+    `<div id="wrapper" style="position: relative; width: 700px">${blockOfThePage('Badge', { dress: 'style="width: 420px"' }).replace(/<\/div>$/, '<b class="badge">New</b></div>')}</div>`,
+    `<div style="display: table"><div style="display: table-row; height: 600px">${blockOfThePage('Middle', { word: 'cell middle' })}${blockOfThePage('Foot', { word: 'cell foot' })}</div></div>`,
+    blockOfThePage('Grid', { word: 'tall grid' }),
+    blockOfThePage('Wraps', { word: 'tall wraps' }),
+    blockOfThePage('Column', { word: 'column' }),
+  ]
+  // Every block stands far under the one before, and the first far under the head of the page: each waits until it is walked to.
+  const { said } = await opened(page, pageOf(`${lays}${rows.map((row) => `<p style="height: 4000px">Between.</p>${row}`).join('')}`))
+  await expect(page.locator(`div.${BLOCK_CLASS.written}[${STATE_ATTRIBUTE}="waiting"]`)).toHaveCount(6)
+  const badgeLeft = await page.evaluate(() => Math.round(document.querySelector('.badge')!.getBoundingClientRect().left - document.querySelector('#wrapper')!.getBoundingClientRect().left))
+  const waits = await laid(page)
+  for (const index of waits.keys()) await walkedTo(blocks(page).nth(index))
+  const shows = await laid(page)
+  const middleOf = (box: { top: number; bottom: number } | null): number => (box === null ? Number.NaN : (box.top + box.bottom) / 2)
+  test.info().annotations.push({ type: 'the places', description: `badge ${badgeLeft}; ${shows.map(({ block, frame }, index) => `block ${block.top} to ${block.bottom}: place ${waits[index].place?.top} frame ${frame?.top} to ${frame?.bottom}`).join('; ')}` })
+  // Nothing is written on a block; the block that does not hold its floats alone bears the box at its foot while it waits.
+  expect([waits, shows].map((read) => read.map(({ style }) => style))).toEqual([waits, shows].map(() => ['width: 420px', null, null, null, null, null]))
+  expect([waits, shows].map((read) => read.map(({ feet }) => feet))).toEqual([[1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]])
+  // The badge stands against the box that the page positioned, 4 pixels from its right edge.
+  expect(badgeLeft).toBe(650)
+  const [, middle, foot, grid, wraps, column] = shows
+  // In the cells the room stood where the diagram stands: in the middle of the one and at the foot of the other.
+  expect(Math.abs(middleOf(middle.frame) - middleOf(middle.block))).toBeLessThanOrEqual(1)
+  expect([foot.frame?.bottom, grid.frame?.bottom, wraps.frame?.bottom, column.frame?.top]).toEqual([foot.block.bottom, grid.block.bottom, wraps.block.bottom, column.block.top])
+  expect([waits[1].place?.top, waits[2].place?.top]).toEqual([middle.frame?.top, foot.frame?.top])
+  expect(said).toEqual([])
+})
+
+test('a block beside a float of its page and a block whose height its page fixes keep no room: each waits as its page lays it, and its frame comes to its foot', async ({ page }) => {
+  test.setTimeout(300_000)
+  const rows = [`<div style="float: left; width: 100px; height: 500px"></div>${blockOfThePage('Beside a float')}<p style="clear: both">Under the float.</p>`, blockOfThePage('Fixed', { dress: 'style="height: 150px"' }), blockOfThePage('Plain')]
+  const { said } = await opened(page, pageOf(rows.map((row) => `<p style="height: 4000px">Between.</p><section style="width: 420px">${row}</section>`).join('')))
+  await expect(page.locator(`div.${BLOCK_CLASS.written}[${STATE_ATTRIBUTE}="waiting"]`)).toHaveCount(3)
+  const waits = await laid(page)
+  // The two keep no box of the loader and are as tall as their page makes them; the plain block beside them keeps its room.
+  expect(waits.map(({ style, feet, place }) => [style, feet, place === null])).toEqual([[null, 0, true], ['height: 150px', 0, true], [null, 1, false]])
+  expect([waits[0].block.height < 100, waits[1].block.height, waits[2].block.height >= 240]).toEqual([true, 150, true])
+  for (const index of waits.keys()) await walkedTo(blocks(page).nth(index))
+  const shows = await laid(page)
+  expect(shows.map(({ style, feet, place, frame }) => [style, feet, place === null, frame === null])).toEqual([[null, 0, true, false], ['height: 150px', 0, true, false], [null, 0, true, false]])
+  // The plain block stands as tall as it stood while it waited.
+  expect(shows[2].block.height).toBe(waits[2].block.height)
+  expect(said).toEqual([])
+})
+
+/** A thing that a page puts into the block of a diagram or beside it, and that a person presses. */
+interface Pressed {
+  /** The id of the thing in its page. */
+  name: string
+  /** The section of the thing: its block, with the thing in the sentence of the block or beside it. */
+  section: string
+  /** Where the press lies in the box of the thing: at its middle, or near its right edge, where the thing has no letter. */
+  at: 'middle' | 'right'
+}
+
+/** A block of the first page's diagram with a thing of its page after its sentence. */
+const blockHoldingAThing = (name: string, thing: string, word = ''): string => blockOfThePage(name, { word }).replace(/<\/div>$/, `${thing}</div>`)
+
+/** What a thing of these pages says when it hears a press or takes the focus: its id, and what its block says then. */
+const HEARS = `<script>heard = []; hears = (thing) => { heard.push(thing.id + ' ' + thing.closest('section').querySelector('[${STATE_ATTRIBUTE}]').getAttribute('${STATE_ATTRIBUTE}')); return false }</script>`
+
+/**
+ * A page of as many diagrams as may stand at one time, and under them the blocks of the things: a person
+ * presses each thing with the mouse while its block waits for a frame, and again while its frame loads.
+ * It answers with what the things heard, each with what its block said then, with how tall each of those
+ * blocks stood while it waited, and with what the page wrote as an error.
+ */
+async function pressedWhileItsBlockWaitsAndLoads(page: Page, things: Pressed[], rules = ''): Promise<{ heard: string[]; tall: number[]; said: string[] }> {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  const lays = `<style>.row { display: flex; flex-wrap: wrap } .fills section { width: 200px } .pressed section { width: 300px } ${rules}</style>`
+  const fills = Array.from({ length: LIVE_AT_ONCE }, (_, index) => `<section>${blockOfThePage(`Fills ${index + 1}`)}</section>`)
+  const { said } = await opened(page, pageOf(`${lays}${HEARS}<div class="row fills">${fills.join('')}</div><p style="height: 60px; margin: 0">Between.</p><div class="row pressed">${things.map(({ section }) => `<section>${section}</section>`).join('')}</div><p style="height: 1500px">Under them.</p>`))
+  const blocksSaying = (row: string, state: string): Locator => page.locator(`.${row} div.${BLOCK_CLASS.written}[${STATE_ATTRIBUTE}="${state}"]`)
+  // Every frame that may stand is taken by the diagrams above: the blocks of the things wait, in sight.
+  await expect(blocksSaying('fills', 'shown')).toHaveCount(LIVE_AT_ONCE, { timeout: 180_000 })
+  await expect(blocksSaying('pressed', 'waiting')).toHaveCount(things.length)
+  const tall = await page.locator(`.pressed div.${BLOCK_CLASS.written}`).evaluateAll((all) => all.map((block) => Math.round(block.getBoundingClientRect().height)))
+  /** A person presses a thing with the mouse where the page shows it now; nothing holds the focus before. A thing that left with the sentence of its block, whose diagram shows, is not pressed. */
+  const press = async ({ name, at }: Pressed): Promise<void> => {
+    const point = await page.evaluate(
+      ({ id, where }) => {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        const box = document.getElementById(id)?.getBoundingClientRect()
+        return box && { x: where === 'middle' ? (box.left + box.right) / 2 : box.right - 6, y: (box.top + box.bottom) / 2 }
+      },
+      { id: name, where: at },
+    )
+    if (point) await page.mouse.click(point.x, point.y)
+  }
+  for (const thing of things) await press(thing)
+  // The diagrams above leave the sight and stand farther from it than the blocks of the things: their frames go to those blocks, which load a few at a time.
+  await page.evaluate(() => scrollTo(0, document.querySelector('.pressed')!.getBoundingClientRect().top + scrollY - 20))
+  /** The things whose block says loading and that have heard no press since it does. */
+  const toPress = (): Promise<string[]> =>
+    page.evaluate(
+      ({ names, state }) => names.filter((name) => document.getElementById(name)?.closest('section')?.querySelector(`[${state}]`)?.getAttribute(state) === 'loading' && !(window as unknown as { heard: string[] }).heard.includes(`${name} loading`)),
+      { names: things.map(({ name }) => name), state: STATE_ATTRIBUTE },
+    )
+  await expect(async () => {
+    for (const name of await toPress()) await press(things.find((thing) => thing.name === name)!)
+    expect(await blocksSaying('pressed', 'shown').count()).toBe(things.length)
+  }).toPass({ timeout: 180_000, intervals: [20] })
+  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard)
+  test.info().annotations.push({ type: 'the presses', description: `heard: ${[...new Set(heard)].sort().join(', ')}; the blocks stood ${tall.join(', ')} px tall while they waited` })
+  return { heard: [...new Set(heard)].sort(), tall, said }
+}
+
+/** What every thing of a page hears where each press is heard: one press while its block waits and one while it loads. */
+const heardByAll = (things: Pressed[]): string[] => things.flatMap(({ name }) => [`${name} loading`, `${name} waiting`]).sort()
+
+test('what a page puts into the block of a diagram is pressed while the diagram waits and while it loads: a link floated beside the head of the block, a button in its padding, a text field, the blank part of a summary and a row with a handler in a cell', async ({ page }) => {
+  test.setTimeout(420_000)
+  const things: Pressed[] = [
+    { name: 'floated-link', at: 'middle', section: `<a id="floated-link" href="#" style="float: right" onclick="return hears(this)">Edit</a>${blockOfThePage('A link beside it')}` },
+    { name: 'block-button', at: 'right', section: blockHoldingAThing('A button', '<button id="block-button" style="display: block; width: 100%; padding: 12px" onclick="return hears(this)">Open</button>') },
+    { name: 'text-field', at: 'middle', section: blockHoldingAThing('A field', '<textarea id="text-field" style="display: block; width: 90%; height: 40px" onfocus="hears(this)"></textarea>') },
+    { name: 'summary', at: 'right', section: blockHoldingAThing('A summary', '<details><summary id="summary" onclick="return hears(this)">The source</summary>Text.</details>') },
+    { name: 'row-in-a-cell', at: 'right', section: `<div style="display: table"><div style="display: table-row">${blockHoldingAThing('A cell', '<div id="row-in-a-cell" onclick="return hears(this)">Open</div>', 'cell')}</div></div>` },
+  ]
+  const { heard, tall, said } = await pressedWhileItsBlockWaitsAndLoads(page, things, '.cell { display: table-cell; width: 300px }')
+  expect(heard).toEqual(heardByAll(things))
+  // Each block kept the room of its frame while its thing was pressed.
+  expect(tall.map((height) => height >= 240)).toEqual(things.map(() => true))
+  expect(said).toEqual([])
+})
+
+test('under a rule of the page that positions the spans of its blocks, a link in the sentence of a block is pressed while the diagram waits and while it loads; the block keeps its room unless the rule takes the room out of it', async ({ page }) => {
+  test.setTimeout(420_000)
+  const rules = '.relative span { position: relative } .fixed span { position: fixed; left: 0; top: 0; z-index: 7 } .fixed-for-good span { position: fixed !important; left: 0; top: 0; z-index: 7 }'
+  const linkIn = (name: string, word: string): Pressed => ({ name, at: 'middle', section: blockHoldingAThing(name, ` <a id="${name}" href="#" onclick="return hears(this)">Open</a>`, word) })
+  const things = [linkIn('under-relative', 'relative'), linkIn('under-fixed', 'fixed'), linkIn('under-fixed-for-good', 'fixed-for-good'), linkIn('under-no-rule', '')]
+  const { heard, tall, said } = await pressedWhileItsBlockWaitsAndLoads(page, things, rules)
+  expect(heard).toEqual(heardByAll(things))
+  // A rule that the style of a box of the loader answers leaves the room standing; one that wins over that style leaves none.
+  expect(tall.map((height) => height >= 240)).toEqual([true, true, false, true])
   expect(said).toEqual([])
 })

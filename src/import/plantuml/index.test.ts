@@ -9,7 +9,7 @@ import { plantuml } from './format'
 import { head } from './head'
 import { importer } from './index'
 import { PLANTUML_LIMITS } from './limits'
-import { sample } from './testing/sample'
+import { sample, TAGGED_C4 } from './testing/sample'
 import { diagramOf, fileOf } from './testing/text'
 
 type Opened = Extract<Imported, { doc: ArchDocument }>
@@ -88,7 +88,7 @@ describe('the reader of a PlantUML file', () => {
       { kind: 'members', count: 1 },
       { kind: 'notes', count: 1 },
     ])
-    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes', 'descriptions', ...Object.keys(SEQUENCE_SAYS.leftOut)])
+    expect(Object.keys(importer.leftOut ?? {})).toEqual(['members', 'preprocessor', 'notes', 'descriptions', 'tagLines', ...Object.keys(SEQUENCE_SAYS.leftOut)])
     expect(importer.leftOut?.descriptions.one).toBe('the description of 1 state, cut short')
     expect(importer.leftOut?.descriptions.several('3')).toBe('the descriptions of 3 states, cut short')
     expect(importer.leftOut?.members.one).toBe('the fields and methods of 1 class, cut short')
@@ -124,6 +124,15 @@ describe('the reader of a PlantUML file', () => {
     expect(openedSays(plantuml, 'bikes.puml', read, importer)).toBe(
       `Opened “bikes.puml” as a new diagram, laid out by ${NAME.display} in its own colours. Left out: 1 other thing that was not read; 1 line of the preprocessor, not run. The PlantUML file stays as it is.`,
     )
+  })
+
+  it('says the lines of tags and styles of a C4 file as lines, in words of their own, and the styles of the shapes and relations that gave one', async () => {
+    const read = await opened(diagramOf(...TAGGED_C4), 'tags.puml')
+    expect([Object.keys(read.doc.nodes).length, Object.keys(read.doc.edges).length]).toEqual([6, 5])
+    expect(openedSays(plantuml, 'tags.puml', read, importer)).toBe(
+      `Opened “tags.puml” as a new diagram, laid out by ${NAME.display} in its own colours. Left out: 13 lines that set tags or styles; styles of 6 shapes and labels. The PlantUML file stays as it is.`,
+    )
+    expect(importer.leftOut?.tagLines.one).toBe('1 line that sets a tag or a style')
   })
 
   it('hands on every refusal as it is, and has a sentence for each of its own', async () => {

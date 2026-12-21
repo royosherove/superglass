@@ -6,9 +6,11 @@ import type { Beat, FactoryGraph, FactoryProblem, RunReader, Station } from '../
 import { THRESHOLDS } from '../findings'
 import { WAIT_WORDS, worthTelling } from '../waits'
 import { formatClock, formatMoney, formatSpan } from '../words'
-import { asksAPerson, captionFor, caseView, firstWords, hopsInWords, itemOf, leadOf, readStep, shapeName, spanOf, visitAfter } from './captions'
+import { asksAPerson, captionFor, caseView, firstWords, hopsInWords, itemOf, leadOf, nameWorn, readStep, shapeName, spanOf, visitAfter } from './captions'
 import type { BeatHop } from './captions'
 import { workOf } from './beatLights'
+import { namesWornAt } from './namesWorn'
+import type { NamesWorn } from './namesWorn'
 import { stepsOf } from './path'
 
 /**
@@ -334,14 +336,15 @@ export function journeyOf(run: FactoryRun, reader: RunReader, caseId: number): {
 
 type Band = StepRow['band']
 
-/** What a list calls a step that is told with the step before it: its title, else its hops in words. */
-function foldedTitle(graph: FactoryGraph, step: ScenarioStep): string {
-  return (step.title ?? '').trim() || hopsInWords(graph, step.hops ?? []) || 'A step with no connector'
+/** What a list calls a step that is told with the step before it: its title, else its hops in words, each shape as it is worn at the beat. */
+function foldedTitle(graph: FactoryGraph, step: ScenarioStep, worn: NamesWorn): string {
+  return (step.title ?? '').trim() || hopsInWords(graph, step.hops ?? [], worn) || 'A step with no connector'
 }
 
 /**
  * One row for each beat: the number, the title (the step's, else the first words of its caption), the caption
- * as the stage shows it, the facts, the band over the card and why the step cannot happen. `problems`: what is
+ * as the stage shows it, the facts, the band over the card and why the step cannot happen. The band "Inside …"
+ * and the steps told with the first name each shape as it is worn at the beat, as the caption does. `problems`: what is
  * wrong with the scenario, as the engine's `checkScenario` found it or as advice says it (`useRun.advice`): a
  * problem of the engine's and a finding of advice's both fit, whatever the code.
  */
@@ -374,7 +377,8 @@ export function rowsOf(
     const steps = stepsOf(scenario, beat)
     const caption = captionFor(doc, graph, run, scenario, beat, { reader, beats })
     const reading = readStep(run, graph, beat, reader)
-    if (beat.scope !== '') band = { label: `Inside ${shapeName(graph.stations.get(beat.scope))}`, color: null, inside: true }
+    const worn = namesWornAt(scenario, beats, beat.index)
+    if (beat.scope !== '') band = { label: `Inside ${nameWorn(graph.stations.get(beat.scope), worn)}`, color: null, inside: true }
     else {
       // The layer the step arrives on; a step that did not happen, by the connector it names; a caption, by what it points at.
       const named = steps[0]?.hops?.[0]
@@ -391,7 +395,7 @@ export function rowsOf(
       steps: steps.map((step) => step.id),
       title: caption.title ?? firstWords(caption.text),
       say: caption.text,
-      folded: steps.slice(1).map((step) => ({ id: step.id, title: foldedTitle(graph, step) })),
+      folded: steps.slice(1).map((step) => ({ id: step.id, title: foldedTitle(graph, step, worn) })),
       tone: caption.tone,
       facts: factsOf(run, reader, graph, beat),
       band,

@@ -2024,7 +2024,9 @@ at least one letter: an empty `label` is refused. A state is a short word, as th
 characters at most: the shape wears its mark from that step on and the card States counts it.
 `"state": null` takes the state off a look, as it takes the state off a shape: the look then says nothing of
 the state. The drawing itself is not changed: in
-every other view, and in the file, the shape is as it was drawn. Given `steps` whole, or `looks` in `setStep`, a
+every other view, and in the file, the shape is as it was drawn. The sentences that Story writes for a step
+say that name from that step on, in the app, on a slide, in a film and in the story as text; a caption that
+was typed stays as typed, and the answer of an operation still names a shape as it is drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.
 
@@ -3546,7 +3548,8 @@ is looked at again at every question, so a pack is there at the next one after t
 folder `packs/` when it starts, where nothing stands under that name.
 In the app, "My shapes" in the Insert menu shows the pictures of each pack.
 **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Packs**, lists what is installed: the icon sets and packs that come with
-Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
+Superglass, your packs (one that was installed from an address says under its name the repository, the
+folder, the commit and the day), and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
 shows its folder, with a button that copies the path, and the tab says how to add more. "Install from an
 address…" there takes the address of a repository on GitHub, or of a folder of packs in one, shows what
 would be installed and installs the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "packs".

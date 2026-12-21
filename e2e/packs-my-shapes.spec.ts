@@ -40,6 +40,10 @@ const SHAPE_FILES: Record<string, string> = {
 const FOLDER = '/home/me/superglass-diagrams/packs'
 const pack = (id: string, name: string, icons: string[], faults: string[] = [], left: string[] = []) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes: [], left, faults })
 const HELLO = pack('hello', 'Hello pack', ['router', 'trap', 'only-words'])
+/** Where a pack was installed from, as the server says it of a row: a repository, a folder, a commit and a day of this file's own. */
+const BUOYS_FROM = { host: 'github.com', owner: 'tidewater-yard', repo: 'signal-shapes', folder: 'sets/buoys', asked: 'v3', commit: '5eaf00d2'.repeat(5), at: '2026-10-19T16:45:00.000Z' }
+/** The longest address that the server can say: 300 letters. */
+const FAR_FROM = { ...BUOYS_FROM, owner: 't'.repeat(39), repo: 's'.repeat(100), folder: `${'b'.repeat(79)}/${'u'.repeat(79)}` }
 const MANY = pack('many', 'Many', Array.from({ length: 30 }, (_, index) => `icon-${index + 1}`))
 const BROKEN = pack('broken', '<b>Broken</b>', [], ['“superglass-pack.json” is not JSON: line 3.'])
 /** What the server says of a kind of a pack that it leaves: of this pack it takes nothing else. */
@@ -301,6 +305,43 @@ for (const { where, query } of INTERFACES) {
       await expect.poll(() => nodeCount(page)).toBe(before + 1)
       expect(await lastShape(page)).toMatchObject({ kind: 'art', label: 'Icon 30' })
       expect(errors).toEqual([])
+    })
+
+    test('the open group of a pack that was installed from an address says where it is from in one line with one chip that is cut inside itself, at the usual text and at the largest; a closed group and a part that looks like markup say nothing of it', async ({ page }) => {
+      const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
+      const picture = `${less}img src=x onerror=window.__hit=7${greater}`
+      const far = `${FAR_FROM.owner}/${FAR_FROM.repo}/${FAR_FROM.folder}`
+      await markedForPacks(page)
+      await packRoutes(page, [{ ...pack('buoys', 'Buoys pack', ['router']), from: BUOYS_FROM }, { ...pack('far', 'Far pack', ['router']), from: FAR_FROM }, { ...pack('odd', 'Odd pack', ['router']), from: { ...BUOYS_FROM, folder: picture } }])
+      const looked = async (): Promise<void> => {
+        const dialog = await openMyShapes(page)
+        const lines = dialog.locator('[data-pack-from]')
+        // Closed, no group says where its pack is from.
+        await expect(dialog.getByRole('button', { name: /^Buoys pack/ })).toHaveAttribute('aria-expanded', 'false')
+        await expect(lines).toHaveCount(0)
+        for (const name of [/^Buoys pack/, /^Far pack/, /^Odd pack/]) await dialog.getByRole('button', { name }).click()
+        await expect(dialog.getByRole('region', { name: 'Odd pack', exact: true }).getByRole('button', { name: 'Router', exact: true })).toBeVisible()
+        await expect(lines).toHaveCount(2)
+        expect(await lines.allTextContents()).toEqual(['From “tidewater-yard/signal-shapes/sets/buoys”, commit 5eaf00d, installed on 2026-10-19.', `From “${far}”, commit 5eaf00d, installed on 2026-10-19.`])
+        expect(await dialog.locator('.k-namechip').allTextContents()).toEqual(['tidewater-yard/signal-shapes/sets/buoys', far])
+        await expect(dialog.getByRole('region', { name: 'Odd pack', exact: true }).locator('[data-pack-from]')).toHaveCount(0)
+        // The long address is cut inside its chip and widens nothing: each line stands inside its group.
+        expect(await dialog.locator('.k-namechip').evaluateAll((chips) => chips.map((chip) => chip.scrollWidth > chip.clientWidth))).toEqual([false, true])
+        for (const line of await lines.all()) {
+          const [box, group] = [(await line.boundingBox())!, (await line.locator('xpath=ancestor::section[1]').boundingBox())!]
+          expect(box.x >= group.x && box.x + box.width <= group.x + group.width).toBe(true)
+        }
+        expect(await dialog.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true)
+        await expect(lines.locator('a, button, [tabindex], [title], [aria-label], [href]')).toHaveCount(0)
+        await expect(dialog.locator('img, script, [onerror]')).toHaveCount(0)
+      }
+      await openApp(page, query)
+      await looked()
+
+      await page.evaluate(() => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: '150' })))
+      await openApp(page, query)
+      await looked()
+      expect(await page.evaluate(() => (window as unknown as { __hit?: number }).__hit)).toBeUndefined()
     })
 
     test('a page whose server reads no packs asks nothing; one that reads them and has none says where to copy a pack', async ({ page }) => {

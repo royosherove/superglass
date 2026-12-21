@@ -1,5 +1,5 @@
 import { lookWritten, type ShapeDiffers } from '../../model/shapeDiffers'
-import type { ID, Scenario } from '../../model/types'
+import type { ID, Scenario, StepLook } from '../../model/types'
 import type { Beat } from '../engine/types'
 
 /** What the shapes of one diagram wear at a beat of a story: for each shape that wears something, its name, its state, its fill colour or several of them. */
@@ -11,8 +11,24 @@ export const NOTHING_WORN: LooksWorn = new Map()
 /** The steps told up to and with a beat: a step counts from the beat that first tells it, as a shape that a step shows does. */
 function toldBy(beats: readonly Beat[], beat: number): Set<ID> {
   const told = new Set<ID>()
-  for (const { steps, step } of beats.slice(0, beat + 1)) for (const id of steps.length > 0 ? steps : step === undefined ? [] : [step]) told.add(id)
+  for (const one of beats.slice(0, beat + 1)) for (const id of stepsToldIn(one)) told.add(id)
   return told
+}
+
+/** The steps that a beat tells: the one it shows and those told with it. */
+export function stepsToldIn({ steps, step }: Pick<Beat, 'steps' | 'step'>): readonly ID[] {
+  return steps.length > 0 ? steps : step === undefined ? [] : [step]
+}
+
+/**
+ * What a shape wears once a look is laid over what it wore before: the name, the state and the fill colour
+ * that the look says, each over the one worn so far, and nothing (undefined) after `asDrawn`. The one place
+ * that says what a later look does to an earlier one.
+ */
+export function lookLaid(worn: ShapeDiffers | undefined, look: StepLook): ShapeDiffers | undefined {
+  if (look.asDrawn) return undefined
+  const { label, state, style } = look
+  return { ...worn, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(style === undefined ? {} : { style }) }
 }
 
 /**
@@ -36,12 +52,9 @@ export function looksAt(scenario: Scenario, beats: readonly Beat[], beat: number
     for (const held of step.looks) {
       const look = lookWritten(held)
       if (!look || (look.diagram ?? null) !== open) continue
-      if (look.asDrawn) {
-        worn.delete(look.node)
-        continue
-      }
-      const { label, state, style } = look
-      worn.set(look.node, { ...worn.get(look.node), ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(style === undefined ? {} : { style }) })
+      const laid = lookLaid(worn.get(look.node), look)
+      if (laid) worn.set(look.node, laid)
+      else worn.delete(look.node)
     }
   }
   return worn.size > 0 ? worn : NOTHING_WORN

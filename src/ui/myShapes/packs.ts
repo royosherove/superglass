@@ -90,8 +90,8 @@ export function packNameAmong(pack: Pack, listed: readonly Pack[]): string {
 }
 
 /**
- * What a pack's group is called: its name among the listed packs, and no more. The server tells the page of no
- * pack where it came from, so the group says nothing of it.
+ * What a pack's group is called: its name among the listed packs, and no more. Where a pack is from is no part
+ * of its title: the open group says it in a line of its own (PackFromLine.tsx).
  */
 export function packTitle(pack: Pack, listed: readonly Pack[]): string {
   return packNameAmong(pack, listed)

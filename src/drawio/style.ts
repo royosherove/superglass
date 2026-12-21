@@ -63,7 +63,7 @@ export interface Style {
   /**
    * It is a loose piece of a pipe, by a whole style that names no picture: a stretch, which is an outline of sides
    * with one pair of opposite sides off and the other pair drawn, or a bend, which is a part of a ring. Whether it
-   * stands on its own is asked of its page (`ofLoosePieces`).
+   * stands on its own is asked of its page (`piecesOf`).
    */
   piece: boolean
   /**

@@ -143,3 +143,11 @@
   color: var(--text-muted);
   font-size: var(--text-md);
 }
+
+/* Where a pack is from, a line of the open group: its chip is cut inside itself where the address is longer than the line. */
+.my-shapes__from {
+  display: block;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}

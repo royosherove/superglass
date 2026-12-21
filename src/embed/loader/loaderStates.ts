@@ -86,5 +86,14 @@ export const VIEWER_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-viewer`
 /** The attribute that marks a frame as the loader's own. */
 export const FRAME_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-frame`
 
+/** The attribute that marks the place that a block keeps for its frame as the loader's own. */
+export const PLACE_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-place`
+
+/** The attribute that marks the box that holds one line under the place of a block that is a cell as the loader's own. */
+export const LINE_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-line`
+
+/** The attribute that marks the empty box at the foot of a block, under the place that the block keeps, as the loader's own. */
+export const FOOT_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-foot`
+
 /** The attribute that marks a sentence in a block as the loader's own. */
 export const SAID_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-said`

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { artworkFromText } from '../../art'
 import { drawnApart, tellNobody } from '../../art/drawn'
@@ -26,6 +26,9 @@ import { packToShow, packWasShown } from './shownPack'
 import { keepShape, removeKept, useKept } from './store'
 import type { Said } from './store'
 import { walkTiles } from './tileKeys'
+
+/** The line that says where an installed pack is from: loaded when a pack first carries what the server said of it. Where it does not load, nothing is laid. */
+const PackFromLine = lazy(() => import('./PackFromLine').catch(() => ({ default: () => null })))
 
 /** The side of a tile's picture, in pixels. */
 const PICTURE = 72
@@ -185,6 +188,11 @@ function PackGroup({ pack, title, opens }: { pack: Pack; title: string; opens: b
             </Button>
           )}
         </>
+      )}
+      {open && 'fromSaid' in pack && (
+        <Suspense fallback={null}>
+          <PackFromLine said={pack.fromSaid} className="my-shapes__from" />
+        </Suspense>
       )}
       {open &&
         packSays(pack).map((sentence, index) => (

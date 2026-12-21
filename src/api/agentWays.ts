@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'newFrom' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -818,6 +818,8 @@ const WAYS: AgentWayTable['ways'] = {
   'settings.scrollByDevice': { person: 'hand' },
   // A tool makes a new drawing; it does not put the drawing on a tab of the person.
   'tabs.new': { tool: 'create_diagram', chat: true },
+  // The same tool makes a copy of a whole drawing ("copyOf"); the copy is a new drawing of the workspace.
+  'tabs.duplicate': { tool: 'create_diagram', chat: true },
   // Which tabs stand, which are pinned and which is in front are of the page of the person.
   'tabs.close': { person: 'hand' },
   'tabs.closeOthers': { person: 'hand' },
@@ -930,8 +932,6 @@ const OWED: AgentWayTable['owed'] = {
   'settings.drawingTextSizes': 'open',
   'settings.thisDrawing': 'open',
   'voice.hearing': 'open',
-  // No tool makes a drawing as a copy of another.
-  'tabs.duplicate': 'newFrom',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']

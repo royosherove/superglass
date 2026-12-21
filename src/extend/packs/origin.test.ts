@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { unitsLookedAt } from '../../art/testing/lookedAt'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { passedOver } from './card'
-import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, originSaid, partsOf, readOrigin, writeOrigin } from './origin'
+import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, originLine, originSaid, partsOf, readOrigin, readPackFrom, writeOrigin } from './origin'
+import type { PackFrom } from './manifest'
 import type { PackOrigin } from './origin'
 import { setFilesMost } from './packIconSet'
-import { readPackSource } from './source'
+import { ADDRESS_MOST, readPackAddresses, readPackSource } from './source'
 import type { PackSource } from './source'
 
 const COMMIT = '1a2b3c4d'.repeat(5)
@@ -254,5 +255,98 @@ describe('the note of where a pack came from', () => {
   it('names the note of a pack by the pack\'s id, in one folder that no list of packs reads as a pack', () => {
     expect([ORIGIN_FOLDER, originFile('uml')]).toEqual(['.origin', 'uml.json'])
     expect(passedOver(ORIGIN_FOLDER)).not.toBeNull()
+  })
+})
+
+/** Where a pack came from, as a row of the server's list says it: tables of this file's own. */
+const PARTS: PackFrom = { host: 'github.com', owner: 'harborworks', repo: 'crane-shapes', folder: 'kits/quay', asked: 'v2.1', commit: 'c0de9a71'.repeat(5), at: '2026-11-03T09:30:00.000Z' }
+const KEYS = Object.keys(PARTS) as (keyof PackFrom)[]
+const LINE_BREAK = String.fromCharCode(10)
+
+/** The parts above without one of them. */
+function without(key: keyof PackFrom): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(PARTS).filter(([name]) => name !== key))
+}
+
+/** One part that is not as the app writes it, with what it is. */
+const PART_NOT_SO: [string, Record<string, unknown>][] = [
+  ['a host other than github.com', { host: 'gitlab.com' }],
+  ['an owner with a slash', { owner: 'harbor/works' }],
+  ['a repository with a blank', { repo: 'crane shapes' }],
+  ['a folder with two dots', { folder: 'kits/../quay' }],
+  ['a folder five deep', { folder: 'kits/quay/north/east/berth' }],
+  ['a part of 81 letters', { folder: `kits/${'q'.repeat(81)}` }],
+  ['what was asked with a line break in it', { asked: `v2${LINE_BREAK}.1` }],
+  ['a commit of 39 digits', { commit: PARTS.commit.slice(1) }],
+  ['a commit in capitals', { commit: PARTS.commit.toUpperCase() }],
+  ['a time that toISOString does not write', { at: '2026-11-03T09:30:00Z' }],
+]
+
+/** Each value that is no pack's parts, with what it is. */
+const NOT_PARTS: [string, unknown][] = [
+  ...PART_NOT_SO.map(([what, part]): [string, unknown] => [what, { ...PARTS, ...part }]),
+  ...KEYS.map((key): [string, unknown] => [`no "${key}"`, without(key)]),
+  ...KEYS.flatMap((key): [string, unknown][] => [
+    [`"${key}" a number`, { ...PARTS, [key]: 7 }],
+    [`"${key}" a list`, { ...PARTS, [key]: [PARTS[key]] }],
+    [`"${key}" an object`, { ...PARTS, [key]: { is: PARTS[key] } }],
+  ]),
+  ['null', null],
+  ['a text', JSON.stringify(PARTS)],
+  ['a list', [PARTS]],
+  ['a number', 7],
+  ['an object whose parts stand under "__proto__" alone, as a literal lays it', { __proto__: PARTS }],
+  ['an object whose parts stand under "__proto__" alone, as JSON parses it', JSON.parse(`{ "__proto__": ${JSON.stringify(PARTS)} }`)],
+]
+
+describe('the parts of where a pack came from, read from a value of no known form', () => {
+  it('answers a value with the seven parts as the app writes them part for part, and nothing else of it', () => {
+    expect(readPackFrom(PARTS)).toEqual(PARTS)
+    expect(readPackFrom(partsOf(ORIGIN))).toEqual(partsOf(ORIGIN))
+    expect(readPackFrom({ ...PARTS, files: ORIGIN.files, more: 'words' })).toEqual(PARTS)
+  })
+
+  it('takes what was asked as null (the address named none), and a folder that is the empty text (a whole repository)', () => {
+    expect(readPackFrom({ ...PARTS, asked: null })).toEqual({ ...PARTS, asked: null })
+    expect(readPackFrom({ ...PARTS, folder: '' })).toEqual({ ...PARTS, folder: '' })
+  })
+
+  it('holds 44 values that are no parts', () => {
+    expect(NOT_PARTS).toHaveLength(44)
+  })
+
+  it.each(NOT_PARTS)('answers null for %s', (_, value) => {
+    expect(readPackFrom(value)).toBeNull()
+  })
+
+  it.each(PART_NOT_SO)('holds a part by the rule that the reader of a note holds it by: a note with %s is refused too', (_, part) => {
+    expect(readOrigin(note(part)).ok).toBe(false)
+  })
+})
+
+describe('the line that says where a pack came from, in three', () => {
+  it('answers the word, the text of the chip and the words after it', () => {
+    expect(originLine(PARTS)).toEqual({ word: 'From', chip: 'harborworks/crane-shapes/kits/quay', after: ', commit c0de9a7, installed on 2026-11-03.' })
+  })
+
+  it('says the same repository, folder, seven digits and day as originSaid, in that order', () => {
+    const { word, chip, after } = originLine(PARTS)
+    expect(originSaid(PARTS)).toBe(`${word} github.com/harborworks/crane-shapes, folder "kits/quay"${after}`)
+    expect(chip).toBe('harborworks/crane-shapes/kits/quay')
+    const whole = { ...PARTS, folder: '' }
+    expect(originSaid(whole)).toBe(`${originLine(whole).word} github.com/${originLine(whole).chip}${originLine(whole).after}`)
+  })
+
+  it('lays the repository and the folder in the chip as an address names them: typed again, it reads as the same', () => {
+    expect(readPackAddresses([originLine(PARTS).chip])).toMatchObject({ owner: 'harborworks', repo: 'crane-shapes', folders: ['kits/quay'] })
+    expect(readPackAddresses([originLine({ ...PARTS, folder: '' }).chip])).toMatchObject({ owner: 'harborworks', repo: 'crane-shapes', folders: [] })
+  })
+
+  it('is 300 letters in its chip at the longest: the bound of an address, which the parts reach before their own bounds', () => {
+    const longest = { ...PARTS, owner: 'h'.repeat(39), repo: 'c'.repeat(100), folder: `${'q'.repeat(79)}/${'y'.repeat(79)}` }
+    expect(readPackFrom(longest)).toEqual(longest)
+    expect(originLine(longest).chip).toHaveLength(ADDRESS_MOST)
+    expect(ADDRESS_MOST).toBe(300)
+    expect(readPackFrom({ ...longest, folder: `${longest.folder}y` })).toBeNull()
   })
 })

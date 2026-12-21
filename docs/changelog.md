@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Settings, Packs and the open group of a pack in My shapes say where a pack that you installed from
+  an address on GitHub is from: the repository and the folder, the commit and the day of the install.
+  A pack that you copied in or installed from a folder of this computer has no such line.
+- A PlantUML C4 file opens closer to how it was written: a shape inside a block comment that opens
+  after a call stays out, a shape written after a call with a brace stays inside its boundary, and
+  a label in single quotes that holds an apostrophe and a comma reads whole. The sentence after
+  opening counts the lines that set tags or styles as lines, and no longer as styles of shapes.
+- In Story, when a step gives a shape another name, the words follow: the caption under the drawing,
+  the list of steps, a slide, a film and the story as text say the new name from that step on, and
+  the name as drawn again after a step that puts it back. A caption that you typed stays as typed.
+- An agent that works over MCP can start a new diagram from one of the examples that come with the
+  app, or as a copy of a diagram of the workspace: `create_diagram` takes `example` (the id of an
+  example) or `copyOf` (a diagram by its id or its name). Asked for an example that is not there,
+  it answers with the ids of all the examples. The chat in the app has the same tool.
 - In a sticky note's editor, under "As it looks", the new "Link" button makes a link without typing
   brackets. Select words and press "Link": a row opens with a field for the address. Type or paste
   the address and press Enter. A web address may be typed without `https://`. To change a link or

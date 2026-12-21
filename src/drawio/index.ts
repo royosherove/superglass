@@ -15,6 +15,7 @@ import type { LeftOut } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 import { soFar, stepOf, teller } from './progress'
 import type { DrawioListener } from './progress'
+import { standsOnShape } from './pipePieces'
 import { Reading } from './read'
 import type { Cell, Waiting } from './read'
 import { flowOf, ofLoosePieces, sankeyOf } from './sankey'
@@ -182,11 +183,6 @@ function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefin
   if (ofBands) return ofBands
   // What a page that is made as any other says of the Sankey that it is not: the first of these that holds.
   const laid = (): boolean => flow !== null && sankeyDocumentOf(fileName, flow.bands, placed.layers[0]) !== null
-  /** A cell stands on a shape: the cell that it names as its parent made one. */
-  const onShape = ({ parent }: Cell): boolean => {
-    const above = parent ? reading.byId.get(parent) : undefined
-    return above !== undefined && placed.made.has(above)
-  }
   const said =
     ofTable !== null
       ? { tableNotUsed: true as const }
@@ -196,7 +192,7 @@ function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefin
           ? { noSankey: flow === null ? ('noBands' as const) : ('notLaid' as const) }
           : flow?.turnedDown && laid()
             ? { turnedDown: flow.turnedDown, ...(flow.nearly && { nearly: flow.nearly }) }
-            : ofLoosePieces(told, found, placed.shapes, onShape) && { loosePieces: true as const }
+            : ofLoosePieces(told, found, placed.shapes, standsOnShape(reading.byId, placed.made)) && { loosePieces: true as const }
   leftOutFree(free, reading, placed)
   const counts = { shapes: placed.shapes.length, connectors: connectors.length }
   return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, ...said, leftOut: leftOutOf(reading.tally) }

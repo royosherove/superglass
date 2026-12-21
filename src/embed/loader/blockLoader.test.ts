@@ -7,7 +7,7 @@ import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND, SILENCE_TICK } from './blockLo
 import { LIVE_AT_ONCE, LOADING_AT_ONCE, READING_SHARE, TIMED_ALONE, TURN_BOUND } from './frameTurns'
 import { FRAME_TITLE, framePage } from './framePage'
 import type { StageLaid } from './framePage'
-import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
 import { SENTENCES } from './viewerSentences'
 
 const STAGE: StageLaid = { script: 'void 0', hash: `sha256-${'A'.repeat(43)}=`, version: '0.0.0-row' }
@@ -63,6 +63,55 @@ const handedIn = new WeakMap<Document, unknown[][]>()
 /** The window of a page of these rows, with the kinds of its things. */
 const viewOf = (page: Document) => page.defaultView as Window & typeof globalThis
 
+/** How tall the room of a frame is in the layout of these rows, in pixels. */
+const ROOM = 263
+
+/** How a browser would lay one block of a row out: these rows have no browser. */
+interface Layout {
+  /** Whether the block is laid out at all: a block that its page hides is not. */
+  laidOut: boolean
+  /** Whether the block holds its floats by itself, as a cell of a table does. */
+  holdsItsFloats: boolean
+  /** How far under the head of the block a float of the page reaches beside it. */
+  floatOfThePage: number
+  /** How tall the page makes the block, whatever stands in it; nothing where what stands in it says. */
+  fixed?: number
+}
+const layouts = new WeakMap<Element, Partial<Layout>>()
+const SENTENCE = 45
+
+/** Where the foot of a block, of its place or of the box at its foot lies under the head of the block, in the layout of the block. */
+function footIn(block: Element, thing: Element): number {
+  const { holdsItsFloats = false, floatOfThePage = 0, fixed } = layouts.get(block) ?? {}
+  const children = [...block.children] as HTMLElement[]
+  const room = children.some((child) => child.hasAttribute(PLACE_ATTRIBUTE)) ? ROOM : 0
+  const foot = children.find((child) => child.hasAttribute(FOOT_ATTRIBUTE))
+  const footAt = foot?.style.getPropertyValue('clear') === 'both' ? Math.max(SENTENCE, room, floatOfThePage) : SENTENCE
+  if (thing === foot) return footAt
+  if (thing !== block) return room
+  return fixed ?? (holdsItsFloats ? Math.max(SENTENCE, room) : foot ? footAt : SENTENCE)
+}
+
+/**
+ * The layout of a page of these rows. A block that a row gave a layout is measured by it, with its place and
+ * the box at its foot. Any other block holds what stands in it: its place ends where the block ends. A block
+ * is laid out unless its row or its own style says otherwise.
+ */
+function layOut(page: Document): void {
+  const kind = viewOf(page).Element.prototype
+  const measured = kind.getBoundingClientRect
+  const ofTheLoader = (thing: Element): boolean => thing.hasAttribute(PLACE_ATTRIBUTE) || thing.hasAttribute(FOOT_ATTRIBUTE)
+  kind.getClientRects = function (this: HTMLElement) {
+    return ((layouts.get(this)?.laidOut ?? this.style.display !== 'none') ? [{}] : []) as unknown as DOMRectList
+  }
+  kind.getBoundingClientRect = function (this: Element) {
+    const block = ofTheLoader(this) ? this.parentElement : this
+    if (block === null) return measured.call(this)
+    if (layouts.has(block)) return { bottom: footIn(block, this) } as DOMRect
+    return block === this ? measured.call(this) : block.getBoundingClientRect()
+  }
+}
+
 /**
  * A page of a person with these elements between two paragraphs, read by a real parser; nothing of it runs.
  * A frame in it has a window that keeps what it is handed. The window is laid on the kind of a frame, where
@@ -73,6 +122,7 @@ function pageOf(...elements: string[]): HTMLElement {
   const page = body.ownerDocument
   const handed: unknown[][] = []
   handedIn.set(page, handed)
+  layOut(page)
   Object.defineProperty(viewOf(page).HTMLIFrameElement.prototype, 'contentWindow', {
     configurable: true,
     get(this: Element) {
@@ -108,6 +158,12 @@ function proven(block: Element) {
   const frame = loaded(block)
   frame.says(tokenSaid(frame.token))
   return frame
+}
+
+/** The page takes the frame of a block out of it, and the watcher of the children of the block has said so. */
+async function frameTakenOutOf(block: Element): Promise<void> {
+  framesOf(block)[0].remove()
+  await Promise.resolve()
 }
 
 /** The frame of a block says its token and that its stage is mounted: its turn is free, and its block says loading still. */
@@ -477,15 +533,14 @@ describe('which blocks get their frames, and when', () => {
     expect([framesOf(blocks[0]).includes(silent.frame), frames()]).toEqual([false, [0, 1, 0]])
   })
 
-  it('two frames in a row that loaded alone and said their tokens at once let four load at one time: three are laid beside the second, and the next when a block has said its state', () => {
+  it('two frames in a row that loaded alone and said their tokens at once let four load at one time: four are laid when the second has said that its stage is mounted, and none beside it before', () => {
     const { blocks, frames } = taken(LIVE_AT_ONCE)
     expect([LOADING_AT_ONCE, TIMED_ALONE, frames()]).toEqual([4, 2, [1, ...times(5, 0)]])
     mounted(blocks[0])
     expect(frames()).toEqual([1, 1, ...times(4, 0)])
-    const drawing = proven(blocks[1])
-    drawing.says('here')
-    expect(frames()).toEqual([...times(5, 1), 0])
-    drawing.says('first picture')
+    const second = proven(blocks[1])
+    expect(frames()).toEqual([1, 1, ...times(4, 0)])
+    second.says(STAGE_MOUNTED)
     expect(frames()).toEqual(times(6, 1))
   })
 
@@ -515,7 +570,15 @@ describe('which blocks get their frames, and when', () => {
       near(block)
       proven(block).says('first picture')
     }
-    return { ...page, near }
+    /** These blocks come near and their frames say no load at their laying, as frames that the thread has not read yet. */
+    const nearUnread = (...blocks: Element[]): void => {
+      const unheard = (load: Event): void => load.stopImmediatePropagation()
+      const document = page.blocks[0].ownerDocument
+      document.addEventListener('load', unheard, true)
+      near(...blocks)
+      document.removeEventListener('load', unheard, true)
+    }
+    return { ...page, near, nearUnread }
   }
 
   it('a frame beside which another was laid is not timed: however late their tokens come, four load at one time still', () => {
@@ -534,6 +597,204 @@ describe('which blocks get their frames, and when', () => {
     expect(frames()).toEqual([...times(5, 1), 0])
   })
 
+  /** How many times each of these blocks was handed its text over the newest port of its frame. */
+  const textsHanded = (...blocks: Element[]): number[] => blocks.map((block) => (handedTo.get(framesOf(block)[0]) ?? []).slice(-1)[0]?.port1.sent.length ?? 0)
+
+  it('the text of a frame that has said its token waits while a frame laid beside it has said no load: it is handed when that one says its load, and that one is handed its own at its token', () => {
+    const { blocks, nearUnread } = twoTimedQuick()
+    const pair = blocks.slice(2, 4)
+    nearUnread(...pair)
+    proven(pair[0])
+    expect(textsHanded(...pair)).toEqual([0, 0])
+    loaded(pair[1])
+    expect(textsHanded(...pair)).toEqual([1, 0])
+    proven(pair[1])
+    expect(textsHanded(...pair)).toEqual([1, 1])
+  })
+
+  it('a load that a frame says ends the wait for that frame alone: a text waits on for a frame beside it that has said none', () => {
+    const { blocks, nearUnread } = twoTimedQuick()
+    nearUnread(...blocks.slice(2, 5))
+    proven(blocks[2])
+    loaded(blocks[4])
+    expect(textsHanded(blocks[2])).toEqual([0])
+    loaded(blocks[3])
+    expect(textsHanded(blocks[2])).toEqual([1])
+  })
+
+  it('a load that a frame says lets no more load at one time: where a frame was timed slow and one loads at a time, none is laid at a load', () => {
+    const { blocks, frames, near, nearUnread } = twoTimedQuick()
+    near(blocks[2])
+    vi.advanceTimersByTime(SILENCE_BOUND - SILENCE_TICK)
+    mounted(blocks[2])
+    nearUnread(blocks[3], blocks[4])
+    loaded(blocks[3])
+    expect(frames()).toEqual([...times(4, 1), 0, 0])
+  })
+
+  it('where a browser says a load for an empty document before the load of the page of a frame, the frame beside it is handed its text at that load, as it was at once before, and the frame is heard at its own load', () => {
+    const { blocks, frames, states, near } = twoTimedQuick()
+    near(blocks[2], blocks[3])
+    loaded(blocks[3])
+    proven(blocks[2])
+    expect(textsHanded(blocks[2])).toEqual([1])
+    const itsOwn = loaded(blocks[3], true)
+    itsOwn.says(tokenSaid(itsOwn.token))
+    expect([textsHanded(blocks[3]), frames().slice(2, 4), states().slice(2, 4)]).toEqual([[1], [1, 1], ['loading', 'loading']])
+  })
+
+  it('no frame is laid beside a frame that holds its text until that frame says that its stage is mounted', () => {
+    const { blocks, frames, near } = twoTimedQuick()
+    near(blocks[2])
+    const holdsItsText = proven(blocks[2])
+    near(blocks[3], blocks[4])
+    expect([textsHanded(blocks[2]), frames()]).toEqual([[1], [1, 1, 1, 0, 0, 0]])
+    holdsItsText.says(STAGE_MOUNTED)
+    expect(frames()).toEqual([...times(5, 1), 0])
+  })
+
+  it('a text waits for the frames beside it for the share of the silence in which they are read, and no longer: a frame that says no load holds the text of one laid with it for two seconds', () => {
+    const { blocks, frames, nearUnread } = twoTimedQuick()
+    nearUnread(blocks[2], blocks[3])
+    proven(blocks[2])
+    vi.advanceTimersByTime(READING_SHARE * SILENCE_BOUND - 1)
+    expect([READING_SHARE * SILENCE_BOUND, textsHanded(blocks[2])]).toEqual([2000, [0]])
+    vi.advanceTimersByTime(1)
+    expect([textsHanded(blocks[2]), frames()]).toEqual([[1], [1, 1, 1, 1, 0, 0]])
+  })
+
+  it('the wait is paid once a laying: when it ends, every text that waits beside the frame that said no load is handed, and a frame that says its token after that is handed its text at once', () => {
+    const { blocks, nearUnread } = twoTimedQuick()
+    const [first, second, third] = blocks.slice(2)
+    nearUnread(...blocks.slice(2))
+    proven(first)
+    vi.advanceTimersByTime(1500)
+    proven(second)
+    vi.advanceTimersByTime(499)
+    expect(textsHanded(first, second, third)).toEqual([0, 0, 0])
+    vi.advanceTimersByTime(1)
+    expect(textsHanded(first, second, third)).toEqual([1, 1, 0])
+    proven(third)
+    expect(textsHanded(first, second, third)).toEqual([1, 1, 1])
+  })
+
+  it('a frame pays the wait once for a frame beside it that says its load late and nothing more: when that one is lost and laid anew, the text that was handed is not handed again', () => {
+    const { blocks, frames, near, nearUnread } = twoTimedQuick()
+    nearUnread(blocks[2], blocks[3])
+    const good = proven(blocks[2])
+    vi.advanceTimersByTime(READING_SHARE * SILENCE_BOUND)
+    good.says('first picture')
+    const silent = loaded(blocks[3]).frame
+    vi.advanceTimersByTime(SILENCE_BOUND)
+    expect([frames(), good.pair.port1.sent.length]).toEqual([[1, 1, 1, 0, 0, 0], 1])
+    near(blocks[3])
+    expect([framesOf(blocks[3])[0] === silent, frames(), good.pair.port1.sent.length]).toEqual([false, [1, 1, 1, 1, 0, 0], 1])
+  })
+
+  it('a document that says nothing at the head of a page is alone in its turn: the block behind it is laid when its silence ends, after three seconds, and not before', () => {
+    const { blocks, frames } = taken(2)
+    loaded(blocks[0])
+    vi.advanceTimersByTime(SILENCE_BOUND - 1)
+    expect([SILENCE_BOUND, frames()]).toEqual([3000, [1, 0]])
+    vi.advanceTimersByTime(1)
+    expect(frames()).toEqual([0, 1])
+  })
+
+  it('a page of twenty blocks of which every third holds a document that says nothing shows its fourteen diagrams, none lost and none refused, within the silence of one such document and a tick', () => {
+    watchNearness()
+    const { blocks } = taken(20)
+    const saysNothing = (block: Element): boolean => blocks.findIndex((one) => one === block) % 3 === 2
+    const diagrams = blocks.filter((block) => !saysNothing(block))
+    const shown = new Set<Element>()
+    const laid = new Set<Element>()
+    const lostOrRefused = new Set<Element>()
+    watchers[0].says(true, ...blocks)
+    const began = Date.now()
+    for (let tick = 0; tick < 3000 && shown.size < diagrams.length; tick++) {
+      for (const block of blocks) {
+        if (shown.has(block)) continue
+        if (!saysNothing(block) && stateOf(block) === 'refused') lostOrRefused.add(block)
+        if (stateOf(block) !== 'loading' || framesOf(block).length === 0) continue
+        if (saysNothing(block)) {
+          loaded(block)
+          continue
+        }
+        laid.add(block)
+        const frame = proven(block)
+        if (textsHanded(block)[0] === 0) continue
+        frame.says('first picture')
+        shown.add(block)
+        // A diagram that is shown is left behind: it stands far, and its place is free for a block that waits.
+        standsAt(block, 10_000 + tick)
+      }
+      vi.advanceTimersByTime(SILENCE_TICK)
+      for (const block of diagrams) if (laid.has(block) && !shown.has(block) && stateOf(block) === 'waiting') lostOrRefused.add(block)
+    }
+    expect([shown.size, lostOrRefused.size, Date.now() - began <= SILENCE_BOUND + SILENCE_TICK]).toEqual([14, 0, true])
+  })
+
+  it('a frame that goes before it has said a load holds no text back: the one laid with it is handed its text at once', async () => {
+    const { blocks, nearUnread } = twoTimedQuick()
+    nearUnread(blocks[2], blocks[3])
+    proven(blocks[2])
+    expect(textsHanded(blocks[2])).toEqual([0])
+    await frameTakenOutOf(blocks[3])
+    expect(textsHanded(blocks[2])).toEqual([1])
+  })
+
+  it('a frame that says that its stage is mounted before it was handed its text ends its own turn and no more: its text waits as before, and as many frames load at one time as before', () => {
+    const { blocks, frames, near, nearUnread } = twoTimedQuick()
+    nearUnread(blocks[2], blocks[3])
+    proven(blocks[2]).says(STAGE_MOUNTED)
+    near(blocks[4], blocks[5])
+    expect([textsHanded(blocks[2]), frames()]).toEqual([[0], times(6, 1)])
+    for (const block of blocks.slice(3)) proven(block)
+    expect(textsHanded(...blocks.slice(2))).toEqual(times(4, 1))
+  })
+
+  it('a frame that loads anew while its text waits is handed the text once, over its newest port', () => {
+    const { blocks, nearUnread } = twoTimedQuick()
+    nearUnread(blocks[2], blocks[3])
+    const first = proven(blocks[2])
+    const anew = loaded(blocks[2], true)
+    anew.says(tokenSaid(anew.token))
+    proven(blocks[3])
+    expect([first.pair.port1.sent.length, textsHanded(blocks[2], blocks[3])]).toEqual([0, [1, 1]])
+  })
+
+  it('in a hundred rounds of six blocks whose frames say their words in a made-up order every turn comes back: no block is left waiting, each ends shown or refused, and no timer is left', () => {
+    let chance = 2310
+    const below = (bound: number): number => {
+      chance = (chance * 1103515245 + 12345) % 2147483648
+      return Math.floor((chance / 2147483648) * bound)
+    }
+    const ends: (string | null)[] = []
+    for (let round = 0; round < 100; round++) {
+      const { blocks, states } = taken(LIVE_AT_ONCE)
+      const loading = (): Element[] => blocks.filter((block) => stateOf(block) === 'loading' && framesOf(block).length === 1)
+      for (let step = 0; step < 60 && loading().length > 0; step++) {
+        const block = loading()[below(loading().length)]
+        const says = [
+          () => void proven(block),
+          () => mounted(block),
+          () => proven(block).says('first picture'),
+          () => loaded(block).says('here'),
+          () => proven(block).says(GRAPHICS_LOST),
+          () => void vi.advanceTimersByTime(below(SILENCE_BOUND + SILENCE_TICK)),
+        ]
+        says[below(says.length)]()
+      }
+      // What still loads is brought to its picture, each frame after the bound of the turn before it.
+      for (let step = 0; step < 40 && loading().length > 0; step++) {
+        proven(loading()[0]).says('first picture')
+        vi.advanceTimersByTime(TURN_BOUND)
+      }
+      vi.advanceTimersByTime(TURN_BOUND)
+      ends.push(...states().filter((state) => state !== 'shown' && state !== 'refused'), ...(vi.getTimerCount() > 0 ? ['a timer'] : []))
+    }
+    expect(ends).toEqual([])
+  })
+
   it('the slower of the last two frames that loaded alone counts: one that came late to its token brings the page back to one at a time, until two quick ones have followed it', () => {
     const { blocks, frames, near } = twoTimedQuick()
     near(blocks[2])
@@ -543,7 +804,7 @@ describe('which blocks get their frames, and when', () => {
     expect(frames()).toEqual([...times(4, 1), 0, 0])
     mounted(blocks[3])
     expect(frames()).toEqual([...times(5, 1), 0])
-    proven(blocks[4])
+    mounted(blocks[4])
     expect(frames()).toEqual(times(6, 1))
   })
 
@@ -555,7 +816,7 @@ describe('which blocks get their frames, and when', () => {
     expect(frames()).toEqual([1, 1, 0, 0, 0, 0])
     mounted(blocks[0])
     expect(frames()).toEqual([1, 1, 1, 0, 0, 0])
-    proven(blocks[2])
+    mounted(blocks[2])
     expect(frames()).toEqual([...times(5, 1), 0])
   })
 
@@ -763,13 +1024,253 @@ describe('how many frames of a page stand at one time', () => {
   })
 })
 
-describe('a block out of which the page took its frame', () => {
-  /** The page takes the frame of a block out of it, and the watcher of the children of the block has said so. */
-  async function frameTakenOutOf(block: Element): Promise<void> {
-    framesOf(block)[0].remove()
-    await Promise.resolve()
-  }
+/** The places that a block keeps for its frame. */
+const placesOf = (block: Element) => [...block.querySelectorAll<HTMLElement>(`[${PLACE_ATTRIBUTE}]`)]
 
+/** The boxes at the foot of a block, which end it under its place. */
+const feetOf = (block: Element) => [...block.querySelectorAll<HTMLElement>(`[${FOOT_ATTRIBUTE}]`)]
+
+/** What stands in a block, in its order: a frame, a place, the box at the foot, the box of one line under the place, or the text of anything else. */
+const standsIn = (block: Element): (string | null)[] =>
+  [...block.childNodes].map((node) => (framesOf(block).includes(node as HTMLIFrameElement) ? 'frame' : placesOf(block).includes(node as HTMLElement) ? 'place' : feetOf(block).includes(node as HTMLElement) ? 'foot' : (node as Element).hasAttribute?.(LINE_ATTRIBUTE) ? 'line' : node.textContent))
+
+/** A block as its page dressed it: these words stand in its tag before its class. */
+const dressed = (dress: string): string => div().replace('<div ', `<div ${dress} `)
+
+/** The one block of a page, taken by the loader after the row did this to it. */
+function oneTaken(element: string, first: (block: HTMLElement) => void = () => undefined): HTMLElement {
+  const block = pageOf(element).querySelector('div')!
+  first(block)
+  loadBlocks(block.ownerDocument, STAGE)
+  return block
+}
+
+/** The frames of a block are lost, one after the other, until the block is refused. */
+function refuse(block: Element): void {
+  for (let loss = 0; loss <= LOSSES_BOUND; loss++) proven(block).says(GRAPHICS_LOST)
+}
+
+/** The one block of a page that lets no frame be laid, taken by the loader. */
+const noFrameLaidIn = (element: string): HTMLElement =>
+  oneTaken(element, (block) =>
+    Object.defineProperty(viewOf(block.ownerDocument).HTMLIFrameElement.prototype, 'srcdoc', {
+      configurable: true,
+      set() {
+        throw new TypeError('This page takes markup of its own making alone.')
+      },
+    }),
+  )
+
+describe('what the loader writes on a block of the page', () => {
+  it('how a block is displayed stays with its page: a block that waits, loads and shows bears no display of the loader, and one that its page hides says so still', () => {
+    const body = pageOf(div(), dressed('style="display: none"'), dressed('hidden'))
+    loadBlocks(body.ownerDocument, STAGE)
+    const [plain, byItsStyle, byTheAttribute] = [...body.querySelectorAll('div')]
+    const displays = (): string[] => [plain, byItsStyle, byTheAttribute].map((block) => block.style.display)
+    expect(displays()).toEqual(['', 'none', ''])
+    proven(plain).says('first picture')
+    expect([stateOf(plain), displays(), byTheAttribute.hidden]).toEqual(['shown', ['', 'none', ''], true])
+  })
+
+  it.each([[null], ['color:red'], ['COLOR:red;;  contain : paint'], ['contain:layout']])('nothing is written on a block that keeps its room: while it waits, loads and shows, and when its frame has gone, its style attribute is what its page wrote, to the letter (%s)', (wrote) => {
+    watchNearness()
+    const block = oneTaken(wrote === null ? div() : dressed(`style="${wrote}"`), (block) => layouts.set(block, {}))
+    const written = [block.getAttribute('style')]
+    const stands = [standsIn(block)]
+    const then = (): void => void (written.push(block.getAttribute('style')), stands.push(standsIn(block)))
+    watchers[0].says(true, block)
+    then()
+    proven(block).says('first picture')
+    then()
+    proven(block).says(GRAPHICS_LOST)
+    then()
+    expect(written).toEqual(times(4, wrote))
+    expect(stands).toEqual([['place', 'A sentence.', 'foot'], ['frame', 'A sentence.', 'foot'], ['frame'], ['place', 'A sentence.', 'foot']])
+    expect([block.className, block.attributes.length]).toEqual([BLOCK_CLASS.read[0], wrote === null ? 4 : 5])
+  })
+
+  it.each([[null], ['color:red'], ['display: none']])('a refused block bears nothing of the loader: its style attribute is what its page wrote, to the letter (%s)', (wrote) => {
+    const element = wrote === null ? div() : dressed(`style="${wrote}"`)
+    const lost = oneTaken(element)
+    refuse(lost)
+    expect([lost, noFrameLaidIn(element)].map((block) => [stateOf(block), block.getAttribute('style')])).toEqual(times(2, ['refused', wrote]))
+  })
+
+  it('a refused block in whose style its page wrote after it was taken keeps what its page wrote', () => {
+    const block = oneTaken(div())
+    block.style.color = 'blue'
+    refuse(block)
+    expect([stateOf(block), block.getAttribute('style')]).toEqual(['refused', 'color: blue;'])
+  })
+
+  it.each(['inline', 'contents'])('a block that its page displays as %s has no box that could hold a place: it keeps none and is not written to, and its frame is laid at its foot', (display) => {
+    const block = oneTaken(dressed(`style="display:${display}"`))
+    const [frame] = framesOf(block)
+    expect([standsIn(block), frame.style.getPropertyValue('float'), block.getAttribute('style')]).toEqual([['A sentence.', 'frame'], '', `display:${display}`])
+  })
+
+  it('the box under the sentence asks no width of its block: its width is nothing, and its least width is the whole of the block', () => {
+    watchNearness()
+    const [place] = placesOf(oneTaken(div()))
+    expect([place.style.width, place.style.minWidth]).toEqual(['0px', '100%'])
+  })
+})
+
+describe('the room that a block keeps where the browser lays it so', () => {
+  it('a block that holds its floats by itself, as a cell does, keeps the place alone', () => {
+    watchNearness()
+    const block = oneTaken(div(), (block) => layouts.set(block, { holdsItsFloats: true }))
+    expect(standsIn(block)).toEqual(['place', 'A sentence.'])
+  })
+
+  it('a block that its page sets in a line of text keeps a box at its foot that holds one line of no height', () => {
+    const block = oneTaken(dressed('style="display:inline-block"'), (block) => layouts.set(block, { holdsItsFloats: true }))
+    const [foot] = feetOf(block)
+    expect([standsIn(block), foot.style.lineHeight, foot.children.length, (foot.firstChild as HTMLElement).style.display, block.getAttribute('style')]).toEqual([['frame', 'A sentence.', 'foot'], '0', 1, 'inline-block', 'display:inline-block'])
+    refuse(block)
+    expect(standsIn(block)).toEqual(['A sentence.'])
+  })
+
+  it('a block that its page lays as a cell keeps a box after its place that takes no room and holds one line; the box leaves with the sentence and comes back with it', () => {
+    const block = oneTaken(dressed('style="display:table-cell"'), (block) => layouts.set(block, { holdsItsFloats: true }))
+    const line = block.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!
+    expect([standsIn(block), line.style.height, line.style.lineHeight, line.children.length, block.getAttribute('style')]).toEqual([['frame', 'line', 'A sentence.'], '0px', '0', 1, 'display:table-cell'])
+    proven(block).says('first picture')
+    expect(standsIn(block)).toEqual(['frame'])
+    refuse(block)
+    expect(standsIn(block)).toEqual(['A sentence.'])
+  })
+
+  it('a block that does not hold its floats keeps an empty box at its foot that stands under the place, and both are the loader\'s own', () => {
+    watchNearness()
+    const block = oneTaken(div(), (block) => layouts.set(block, {}))
+    const [foot] = feetOf(block)
+    expect([standsIn(block), foot.tagName, foot.childNodes.length, foot.style.display, foot.style.getPropertyValue('clear'), foot.style.height]).toEqual([['place', 'A sentence.', 'foot'], 'SPAN', 0, 'block', 'both', '0px'])
+  })
+
+  it.each<[string, Partial<Layout>]>([
+    ['beside which a float of the page reaches lower than the room', { floatOfThePage: 900 }],
+    ['beside which a float of the page ends above the foot of the room', { floatOfThePage: 100 }],
+    ['whose height its page fixes under the room', { fixed: 150 }],
+    ['that holds its floats and whose height its page fixes under the room', { holdsItsFloats: true, fixed: 150 }],
+    ['that is not laid out', { laidOut: false }],
+  ])('a block %s keeps no room and bears nothing of the loader for one: its frame is laid at its foot as a box of its own, and leaves nothing', (_, layout) => {
+    const block = oneTaken(dressed('style="color:red"'), (block) => layouts.set(block, layout))
+    const [frame] = framesOf(block)
+    expect([standsIn(block), frame.style.getPropertyValue('float'), frame.style.width, block.getAttribute('style')]).toEqual([['A sentence.', 'frame'], '', '100%', 'color:red'])
+    proven(block).says('first picture')
+    expect(standsIn(block)).toEqual(['frame'])
+    refuse(block)
+    expect([stateOf(block), standsIn(block), block.getAttribute('style')]).toEqual(['refused', ['A sentence.'], 'color:red'])
+  })
+
+  it.each<[string, Partial<Layout>, Partial<Layout>, (string | null)[], (string | null)[]]>([
+    ['one that was not laid out when it was taken keeps its room from then', { laidOut: false }, {}, ['A sentence.'], ['frame', 'A sentence.', 'foot']],
+    ['one that holds its room no more gives it up', {}, { floatOfThePage: 900 }, ['place', 'A sentence.', 'foot'], ['A sentence.', 'frame']],
+  ])('a block is measured again when its frame is laid: %s', (_, taken, laid, waits, loads) => {
+    watchNearness()
+    const block = oneTaken(div(), (block) => layouts.set(block, taken))
+    expect(standsIn(block)).toEqual(waits)
+    layouts.set(block, laid)
+    watchers[0].says(true, block)
+    expect(standsIn(block)).toEqual(loads)
+  })
+
+  it('a refused block keeps neither box: after its last frame was lost, and where the page did not let a frame be laid', () => {
+    const lost = oneTaken(div(), (block) => layouts.set(block, {}))
+    refuse(lost)
+    const unlaid = noFrameLaidIn(div())
+    expect([lost, unlaid].map((block) => [stateOf(block), standsIn(block)])).toEqual(times(2, ['refused', ['A sentence.']]))
+  })
+})
+
+describe('the place that a block keeps for its frame', () => {
+  it('a block that waits holds an empty box as large as a frame at its head, under its sentence, and holds the box whole', () => {
+    watchNearness()
+    const { blocks } = taken(2)
+    const [loads, waits] = blocks as HTMLElement[]
+    watchers[0].says(true, loads)
+    const [place] = placesOf(waits)
+    expect([standsIn(waits), place.tagName, place.childNodes.length]).toEqual([['place', 'A sentence.'], 'SPAN', 0])
+    // The box takes no room beside itself, so the sentence stands over it, and a block that holds the box is as tall as the box.
+    expect([place.style.cssText, place.style.getPropertyValue('float'), place.style.marginRight, waits.getAttribute('style')]).toEqual([framesOf(loads)[0].style.cssText, 'left', '-100%', null])
+  })
+
+  it('a frame is laid in the place that its block kept, and the place is kept again when the frame goes to make room', () => {
+    watchNearness()
+    const { blocks } = taken(LIVE_AT_ONCE + 1)
+    const six = blocks.slice(0, LIVE_AT_ONCE)
+    watchers[0].says(true, ...six)
+    expect(standsIn(six[0])).toEqual(['frame', 'A sentence.'])
+    for (const block of six) proven(block).says('first picture')
+    expect(standsIn(six[0])).toEqual(['frame'])
+    standsAt(six[0], -3000)
+    watchers[0].says(true, blocks[LIVE_AT_ONCE])
+    expect([stateOf(six[0]), standsIn(six[0])]).toEqual(['waiting', ['place', 'A sentence.']])
+  })
+
+  it.each(['first picture', 'no diagram'])('a frame that has said %s stands in its block as a box of its own, no longer under the sentence', (word) => {
+    const { blocks } = taken(1)
+    const { frame, says } = proven(blocks[0])
+    expect(frame.style.getPropertyValue('float')).toBe('left')
+    says(word)
+    expect([frame.style.getPropertyValue('float'), frame.style.marginRight, frame.style.width]).toEqual(['', '', '100%'])
+  })
+
+  /** Whether a box takes presses, and the position that its own style says. */
+  const pressOf = (box: ChildNode | null): string[] => [(box as HTMLElement).style.getPropertyValue('pointer-events'), (box as HTMLElement).style.getPropertyValue('position')]
+
+  it('the place of a block that waits takes no press and says that it stands in the flow of its block', () => {
+    watchNearness()
+    expect(placesOf(taken(1).blocks[0]).map(pressOf)).toEqual([['none', 'static']])
+  })
+
+  it('a frame takes no press while its block says loading, nor does the box at the foot of its block, the box under its room or the line in either; a frame that has said another word takes its presses', () => {
+    const inALine = oneTaken(dressed('style="display:inline-block"'), (block) => layouts.set(block, { holdsItsFloats: true }))
+    const cell = oneTaken(dressed('style="display:table-cell"'), (block) => layouts.set(block, { holdsItsFloats: true }))
+    const [foot] = feetOf(inALine)
+    const line = cell.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!
+    const [frame] = framesOf(cell)
+    expect([frame, foot, foot.firstChild, line, line.firstChild].map(pressOf)).toEqual(times(5, ['none', 'static']))
+    proven(cell).says('first picture')
+    expect(pressOf(frame)).toEqual(['', ''])
+  })
+
+  it('a block in which a rule of the page takes the place out of the flow keeps no room: its frame comes to its foot', () => {
+    const block = oneTaken(div(), (block) => {
+      layouts.set(block, { holdsItsFloats: true })
+      const view = viewOf(block.ownerDocument)
+      const computed = view.getComputedStyle.bind(view)
+      view.getComputedStyle = (thing: Element) => (thing.hasAttribute(PLACE_ATTRIBUTE) ? ({ position: 'fixed' } as CSSStyleDeclaration) : computed(thing))
+    })
+    expect(standsIn(block)).toEqual(['A sentence.', 'frame'])
+  })
+
+  it('a frame is laid at the head of a block out of which the page took the place', () => {
+    watchNearness()
+    const { blocks } = taken(1)
+    blocks[0].textContent = 'Written by the page.'
+    watchers[0].says(true, blocks[0])
+    expect(standsIn(blocks[0])).toEqual(['frame', 'Written by the page.'])
+  })
+
+  it('a block that is refused keeps no place: after its last frame was lost, and where the page did not let a frame be laid', () => {
+    const lost = taken(1).blocks[0]
+    for (let loss = 0; loss <= LOSSES_BOUND; loss++) proven(lost).says(GRAPHICS_LOST)
+    const unlaid = noFrameLaidIn(div())
+    expect([lost, unlaid].map((block) => [stateOf(block), standsIn(block)])).toEqual(times(2, ['refused', ['A sentence.']]))
+  })
+
+  it('a block of a page that was saved while it waited keeps one place: the one that came with the page goes, and the box at the foot with it', () => {
+    watchNearness()
+    const body = pageOf(div().replace('A sentence.', `<span ${PLACE_ATTRIBUTE}></span><span ${LINE_ATTRIBUTE}></span>A sentence.<span ${FOOT_ATTRIBUTE}></span>`))
+    loadBlocks(body.ownerDocument, STAGE)
+    const block = body.querySelector('div')!
+    expect([stateOf(block), standsIn(block)]).toEqual(['waiting', ['place', 'A sentence.']])
+  })
+})
+
+describe('a block out of which the page took its frame', () => {
   it('never says shown over nothing: its sentence is back, the frame that left hears no more, and the block is laid anew with a frame and a token of its own', async () => {
     const { blocks, states, frames } = taken(1)
     const [block] = blocks

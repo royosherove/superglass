@@ -103,6 +103,8 @@ const MAKE_YOUR_OWN = `Make your own: | ${EXTEND_GUIDE_TITLE}`
 beforeAll(async () => {
   // The dialog is a chunk of its own, loaded when the tab first stands: here it is at hand before a row asks.
   await import('../packs/InstallDialog')
+  // So is the line that says where a pack is from, loaded when a pack first carries what the server said of it.
+  await import('../myShapes/PackFromLine')
 })
 
 beforeEach(() => {
@@ -396,5 +398,67 @@ describe('the tab', () => {
   it('is one stop of the Tab key, so that the keys that scroll work on its list: its panel takes the keyboard, and no other tab’s panel does', () => {
     expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => panel.getAttribute('tabindex'))).toEqual([null, null, null, '0'])
     expect(packs().closest('[role="tabpanel"]')?.getAttribute('tabindex')).toBe('0')
+  })
+})
+
+/** Where a pack was installed from, as a row of the server's list says it: a repository, folders, a commit and a day of this file's own. */
+const FROM = { host: 'github.com', owner: 'harborworks', repo: 'crane-shapes', folder: 'kits/quay', asked: null, commit: 'c0de9a71'.repeat(5), at: '2026-11-03T09:30:00.000Z' }
+const HELLO_FROM = (said: unknown) => ({ ...HELLO, from: said })
+const fromLines = () => [...packs().querySelectorAll('[data-pack-from]')]
+const chips = () => [...packs().querySelectorAll('.k-namechip')].map((chip) => chip.textContent)
+const yourPacks = () => listUnder('Your packs')?.innerHTML
+/** How many buttons, links and stops of the Tab key the dialog holds. */
+const controls = () => ['button', 'a', 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'].map((query) => document.querySelectorAll(`.k-dialog ${query}`).length)
+
+/** The tab shown again with another answer of the server; a second turn lets a line that was taken by `import()` come. */
+async function shownAgainWith(list: unknown): Promise<void> {
+  if (tab('Packs').getAttribute('aria-selected') === 'true') press(tab('General'))
+  await shownWith(list)
+  await answered()
+}
+
+describe('where an installed pack is from', () => {
+  it('is said in one line more under the row of the pack, once, with one chip that holds the address as text', async () => {
+    await shownAgainWith(listOf([HELLO_FROM(FROM), BROKEN]))
+    expect(fromLines().map((line) => line.textContent)).toEqual(['From “harborworks/crane-shapes/kits/quay”, commit c0de9a7, installed on 2026-11-03.'])
+    expect(chips()).toEqual(['harborworks/crane-shapes/kits/quay'])
+    const [line] = fromLines()
+    expect(line.closest('.settings-packs__row')?.querySelector('.settings-packs__name')?.textContent).toBe('Hello pack')
+    // Nothing of the address is an attribute, and the line holds nothing to press.
+    expect([line, ...line.querySelectorAll('*')].flatMap((part) => part.getAttributeNames())).toEqual(['class', 'data-pack-from', 'class', 'class', 'class'])
+    expect(line.querySelectorAll('a, button, [tabindex]')).toHaveLength(0)
+  })
+
+  it('names the repository alone in the chip where the pack came from a whole repository', async () => {
+    await shownAgainWith(listOf([HELLO_FROM({ ...FROM, folder: '' })]))
+    expect(fromLines().map((line) => line.textContent)).toEqual(['From “harborworks/crane-shapes”, commit c0de9a7, installed on 2026-11-03.'])
+  })
+
+  it('adds no button, no link and no stop of the Tab key to the dialog', async () => {
+    await shownAgainWith(listOf([HELLO]))
+    const without = controls()
+    await shownAgainWith(listOf([HELLO_FROM(FROM)]))
+    expect(fromLines()).toHaveLength(1)
+    expect(controls()).toEqual(without)
+  })
+
+  it.each([
+    ['a host that is not github.com', { ...FROM, host: 'example.org' }],
+    ['a folder that climbs', { ...FROM, folder: '../kits' }],
+    ['a text', 'harborworks/crane-shapes'],
+    ['no part at all', {}],
+  ])('leaves the row of a pack to the letter as a pack with no note has it where the server says %s', async (_, said) => {
+    await shownAgainWith(listOf([HELLO, BROKEN]))
+    const asToday = yourPacks()
+    await shownAgainWith(listOf([HELLO_FROM(said), BROKEN]))
+    expect(yourPacks()).toBe(asToday)
+    expect(asToday).toContain('Hello pack')
+  })
+
+  it('holds the longest address that a note can say, 300 letters, whole in its one chip', async () => {
+    const longest = { ...FROM, owner: 'h'.repeat(39), repo: 'c'.repeat(100), folder: `${'q'.repeat(79)}/${'y'.repeat(79)}` }
+    await shownAgainWith(listOf([HELLO_FROM(longest)]))
+    expect(chips()).toEqual([`${longest.owner}/${longest.repo}/${longest.folder}`])
+    expect(chips()[0]).toHaveLength(300)
   })
 })

@@ -6,6 +6,8 @@ import { hopAlong, hopsIn, stepsIn, travels } from '../engine/toldSteps'
 import type { Beat, FactoryGraph, Link, RunReader, Station } from '../engine/types'
 import { kindName, outcomeWords } from '../words'
 import { stopWords } from '../words/stops'
+import { namesWornAt, namesWornAtStep } from './namesWorn'
+import type { NamesWorn } from './namesWorn'
 import { comesIn, leadCase, stepsOf } from './path'
 import type { StepContext } from './path'
 
@@ -107,22 +109,37 @@ export function shapeName(station: Pick<Station, 'label'> | undefined): string {
 }
 
 /**
+ * A shape's name in a sentence about a place of a story: the name it wears there (`NamesWorn`: a step may give
+ * a shape another name from that step on), and its label as drawn where no names are handed. A worn name is
+ * said on one line, as the factory holds a drawn one (`labelOf` of engine/graph.ts).
+ */
+export function nameWorn(station: Station | undefined, worn: NamesWorn | undefined): string {
+  return shapeName(station && worn ? { label: worn(station).replace(/\s+/g, ' ') } : station)
+}
+
+/** The names worn at a beat: by the beats where they are handed and hold it, else by the steps that the beat tells. */
+function namesAtBeat(scenario: Scenario, beat: Beat, beats: readonly Beat[] | undefined): NamesWorn {
+  return beats && beat.index < beats.length ? namesWornAt(scenario, beats, beat.index) : namesWornAtStep(scenario, toldIn(beat))
+}
+
+/**
  * The hops of a step in words, from the drawing: "Reviewer approves to Inbox"; a split as "Pull request to
  * Correctness, Security and Tests", parts that come together as "Correctness, Security and Tests to Join";
- * hops that are neither, one after the other. '' when none of its connectors is still there to travel.
+ * hops that are neither, one after the other. '' when none of its connectors is still there to travel. `worn`:
+ * the names that the shapes wear at the place of the story that is told; without it, their names as drawn.
  */
-export function hopsInWords(graph: FactoryGraph, hops: readonly StepHop[]): string {
+export function hopsInWords(graph: FactoryGraph, hops: readonly StepHop[], worn?: NamesWorn): string {
   const ways: Way[] = []
   for (const hop of hops) {
     const way = wayOf(graph, hop)
     if (way) ways.push(way)
   }
   if (ways.length === 0) return ''
-  const names = (ids: Iterable<StationId>): string => listOf([...new Set(ids)].map((id) => shapeName(graph.stations.get(id))))
+  const names = (ids: Iterable<StationId>): string => listOf([...new Set(ids)].map((id) => nameWorn(graph.stations.get(id), worn)))
   const from = new Set(ways.map((way) => way.from.id))
   const to = new Set(ways.map((way) => way.to.id))
   if (from.size === 1 || to.size === 1) return `${names(from)} to ${names(to)}`
-  return ways.map((way) => `${shapeName(way.from)} to ${shapeName(way.to)}`).join('; ')
+  return ways.map((way) => `${nameWorn(way.from, worn)} to ${nameWorn(way.to, worn)}`).join('; ')
 }
 
 /* --------------------------------------------------------------------- the words */
@@ -195,9 +212,9 @@ export function asksAPerson(station: Pick<Station, 'role' | 'by' | 'family'>): b
 }
 
 /** The sentence for a call: who is called decides first, then what the call carries, then the family of what is called. */
-function callSentence(graph: FactoryGraph, way: Way, context: StepContext): string {
-  const from = shapeName(way.from)
-  const to = shapeName(way.to)
+function callSentence(graph: FactoryGraph, way: Way, context: StepContext, worn: NamesWorn | undefined): string {
+  const from = nameWorn(way.from, worn)
+  const to = nameWorn(way.to, worn)
   const carries = way.link.carries
   if (asksAPerson(way.to)) return `${from} asks ${to} and waits for an answer.`
   if (way.to.concept === 'traces' || way.to.concept === 'audit-log' || carries === 'trace') return `${from} leaves a record in ${to}.`
@@ -213,9 +230,9 @@ function callSentence(graph: FactoryGraph, way: Way, context: StepContext): stri
 }
 
 /** The sentence for one hand-off. */
-function handOffSentence(doc: ArchDocument, graph: FactoryGraph, way: Way, context: StepContext): string {
-  const from = shapeName(way.from)
-  const to = shapeName(way.to)
+function handOffSentence(doc: ArchDocument, graph: FactoryGraph, way: Way, context: StepContext, worn: NamesWorn | undefined): string {
+  const from = nameWorn(way.from, worn)
+  const to = nameWorn(way.to, worn)
   const before = kindName(doc, context.before)
   const after = kindName(doc, context.after)
   // Someone takes a call out of the place it waits in: an approver, from the inbox.
@@ -241,33 +258,34 @@ function handOffSentence(doc: ArchDocument, graph: FactoryGraph, way: Way, conte
  * One sentence for a step, from the drawing: a row of the design's 4.3. `hops`: the connectors the step
  * travels; `kinds`: the kind of the work before the hop and after it, and what only the story knows (the first
  * step, a shape the work has been at, a call passed on, the first step inside a shape). Names are the shapes'
- * labels as drawn. No hops, or none whose connector is still in the diagram: ''.
+ * labels as drawn, and with `worn` the names that they wear at the place of the story that is told. No hops,
+ * or none whose connector is still in the diagram: ''.
  */
-export function describeStep(doc: ArchDocument, graph: FactoryGraph, hops: readonly StepHop[], kinds: StepContext): string {
+export function describeStep(doc: ArchDocument, graph: FactoryGraph, hops: readonly StepHop[], kinds: StepContext, worn?: NamesWorn): string {
   const ways: Way[] = []
   for (const hop of hops) {
     const way = wayOf(graph, hop)
     if (way) ways.push(way)
   }
   if (ways.length === 0) return ''
-  const sentence = sentenceOf(doc, graph, ways, kinds)
+  const sentence = sentenceOf(doc, graph, ways, kinds, worn)
   return kinds.inside ? `Inside ${kinds.inside}: ${sentence}` : sentence
 }
 
-function sentenceOf(doc: ArchDocument, graph: FactoryGraph, ways: readonly Way[], context: StepContext): string {
+function sentenceOf(doc: ArchDocument, graph: FactoryGraph, ways: readonly Way[], context: StepContext, worn: NamesWorn | undefined): string {
   const handOffs = ways.filter((way) => way.link.role === 'flow')
   if (handOffs.length > 1) {
     const from = new Set(handOffs.map((way) => way.from.id))
     const to = new Set(handOffs.map((way) => way.to.id))
     if (from.size === 1 && to.size > 1) {
       // One name for each shape it goes to, also when two of them are called the same.
-      const names = [...to].map((id) => shapeName(graph.stations.get(id)))
-      return `${shapeName(handOffs[0].from)} goes ${countWord(to.size)} ways: to ${listOf(names)}.`
+      const names = [...to].map((id) => nameWorn(graph.stations.get(id), worn))
+      return `${nameWorn(handOffs[0].from, worn)} goes ${countWord(to.size)} ways: to ${listOf(names)}.`
     }
-    if (to.size === 1 && from.size > 1) return `The parts come together at ${shapeName(handOffs[0].to)}.`
+    if (to.size === 1 && from.size > 1) return `The parts come together at ${nameWorn(handOffs[0].to, worn)}.`
   }
   const way = ways[0]
-  return way.link.role === 'call' ? callSentence(graph, way, context) : handOffSentence(doc, graph, way, context)
+  return way.link.role === 'call' ? callSentence(graph, way, context, worn) : handOffSentence(doc, graph, way, context, worn)
 }
 
 /* ------------------------------------------------------- a beat, as the record has it */
@@ -636,10 +654,10 @@ export interface CaptionMore {
   draft?: { step: ID; say?: string; title?: string } | null
 }
 
-/** What the record adds to a hop for the sentence about it. */
-function contextOf(run: FactoryRun, graph: FactoryGraph, scenario: Scenario, beat: Beat, reading: StepReading, more: CaptionMore | undefined): StepContext {
+/** What the record adds to a hop for the sentence about it. `worn`: the names that the shapes wear at the beat. */
+function contextOf(run: FactoryRun, graph: FactoryGraph, scenario: Scenario, beat: Beat, reading: StepReading, more: CaptionMore | undefined, worn: NamesWorn): StepContext {
   const context: StepContext = { before: reading.before, after: reading.after }
-  const inside = insideName(graph, scenario, beat, reading, more?.beats)
+  const inside = insideName(graph, scenario, beat, reading, more?.beats, worn)
   if (inside !== undefined) context.inside = inside
   const hop = reading.hop
   if (hop === null) return context
@@ -672,7 +690,7 @@ function isFirstHop(run: FactoryRun, scenario: Scenario, beat: Beat, hop: BeatHo
  * first since the story came into that diagram: steps in a diagram deeper inside are part of the same visit,
  * so coming back out of one is not coming in again.
  */
-function insideName(graph: FactoryGraph, scenario: Scenario, beat: Beat, reading: StepReading, beats: readonly Beat[] | undefined): string | undefined {
+function insideName(graph: FactoryGraph, scenario: Scenario, beat: Beat, reading: StepReading, beats: readonly Beat[] | undefined, worn: NamesWorn): string | undefined {
   if (beat.scope === '') return undefined
   let first: boolean
   if (beats) {
@@ -696,7 +714,7 @@ function insideName(graph: FactoryGraph, scenario: Scenario, beat: Beat, reading
       if (diagram === here || !isInside(graph, diagram, here)) break
     }
   } else first = reading.hop !== null && (graph.stations.get(beat.scope)?.inner?.entries.includes(reading.hop.from.id) ?? false)
-  return first ? shapeName(graph.stations.get(beat.scope)) : undefined
+  return first ? nameWorn(graph.stations.get(beat.scope), worn) : undefined
 }
 
 /** The first words of a caption, as a list shows them when a step has no title. */
@@ -713,6 +731,10 @@ export function firstWords(text: string): string {
  * by itself: the sentence for the beat's moves, with what the record knows about them. `tone`: the tone of the
  * outcome the beat leaves on, 'plain' for none. `more` (optional: the reader, the beats, a draft): see
  * `CaptionMore`; give the reader wherever the tone is shown, so that it is the tone of the plate and of the card.
+ *
+ * A sentence that Story writes names each shape as it is worn at the beat (`ScenarioStep.looks`: with the beats
+ * as the stage wears it, without them by the steps of the story up to the last that the beat tells). A caption
+ * that is typed is said to the letter.
  */
 export function captionFor(
   doc: ArchDocument,
@@ -740,14 +762,17 @@ export function captionFor(
       // still told from the drawing: its caption is shown, nothing moves.
       const own = beatOfStep(run, graph, beat, first.id)
       const read = own === beat ? reading : readStep(run, graph, own, more?.reader)
-      text = describeStep(doc, graph, hopsIn(first), contextOf(run, graph, scenario, own, read, more))
+      const worn = namesAtBeat(scenario, beat, more?.beats)
+      text = describeStep(doc, graph, hopsIn(first), contextOf(run, graph, scenario, own, read, more, worn), worn)
     }
   } else {
+    const worn = namesAtBeat(scenario, beat, more?.beats)
     const written = describeStep(
       doc,
       graph,
       reading.hops.map((hop) => hopAlong(hop.link, hop.back)),
-      contextOf(run, graph, scenario, beat, reading, more),
+      contextOf(run, graph, scenario, beat, reading, more, worn),
+      worn,
     )
     if (beat.step !== undefined) {
       // Told, but the document no longer holds the step: the words the run was made with.
@@ -766,8 +791,10 @@ export function captionFor(
  * of the step before it (4.6): written from the step's hops as drawn, with what the record knows about the
  * moves that step made (what moves and as what, the first hop, a way back, a call passed on, the first step
  * inside a shape). A step that did not happen, and one the run does not tell, is written from the drawing,
- * as the kind of work the lead is when the story gets there. '' for a step the scenario does not have, for a
- * caption with nothing moving, and for a step none of whose connectors is still there to travel.
+ * as the kind of work the lead is when the story gets there. Each shape is named as it is worn at the beat that
+ * tells the step, and for a step that no beat tells as the steps of the story up to and with it leave it. '' for
+ * a step the scenario does not have, for a caption with nothing moving, and for a step none of whose connectors
+ * is still there to travel.
  *
  * It is what `captionFor` shows for a step with no caption that has a beat of its own; `story.fold`, the tab
  * and the recording write it back as the step's caption.
@@ -781,7 +808,8 @@ export function sentenceFor(doc: ArchDocument, graph: FactoryGraph, run: Factory
     ? beatOfStep(run, graph, told, stepId)
     : { index: beats.length, step: stepId, steps: [stepId], title: '', say: '', start: run.ended, end: run.ended, scope: '', nodes: [], edges: [], moves: [] }
   const reading = readStep(run, graph, beat, reader)
-  return describeStep(doc, graph, hopsIn(step), contextOf(run, graph, scenario, beat, reading, { reader }))
+  const worn = namesAtBeat(scenario, beat, beats)
+  return describeStep(doc, graph, hopsIn(step), contextOf(run, graph, scenario, beat, reading, { reader }, worn), worn)
 }
 
 /**

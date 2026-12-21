@@ -8,7 +8,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
-import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
+import type { ArchClient, CheckedDiagram, CreatedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { headOf } from '../cli/commands/newFromFile'
 import { isNone } from '../cli/commands/view'
@@ -38,6 +38,7 @@ import { lightsOf } from '../src/model/stepFields'
 import { phaseNamed, phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
+import { duplicateOf } from '../src/docTabs/duplicate'
 import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
 import { documentAnswered } from '../src/model/validate'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
@@ -558,6 +559,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Create a new diagram. Returns its id and the address where the user can watch it being drawn. Then add to it with add_shapes and connect_shapes.\n' +
         'Give "layers" when the system has tiers or concerns worth separating: they stack in 3D. Leave it out for a simple flow on one layer.\n' +
         '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.\n' +
+        EXAMPLE.tool +
+        '\n' +
+        COPY_OF.tool +
+        '\n' +
         FROM_FILE.tool +
         '\n' +
         FROM_DRAWIO.tool,
@@ -580,19 +585,36 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe(FROM_DRAWIO.key),
         fromFile: z.strictObject({ path: z.string().min(1).max(4000), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() }).optional().describe(FROM_FILE.key),
+        example: z.string().optional().describe(EXAMPLE.key),
+        copyOf: z.string().min(1).optional().describe(COPY_OF.key),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id, fromDrawio, fromFile }) =>
-      backend.call(async (client, connection) => {
-        const drawn = await madeFromAFile(connection.workspace, { fromDrawio, fromFile }, { layers, ops })
-        /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
-        const madeLines = (created: Awaited<ReturnType<typeof client.create>>): string[] => {
-          // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
-          // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
-          const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
-          return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, options.chat ? `The user can watch it at ${created.url}` : outside]
-        }
+    async ({ name, layers, ops, id, fromDrawio, fromFile, example, copyOf }) => {
+      oneSourceAtMost({ fromDrawio, fromFile, example, copyOf }, { layers, ops })
+      /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
+      const madeLines = (created: CreatedDiagram): string[] => {
+        // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
+        // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
+        const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
+        return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, options.chat ? `The user can watch it at ${created.url}` : outside]
+      }
+      /** Keeps a whole document as the new diagram, and says after the two lines what it started from: no word from inside it. */
+      const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => say([...madeLines(await client.create({ name, id, document })), started].join('\n'))
+      if (example !== undefined) {
+        // The example is looked up before a server is asked for: a text that names none reaches no server.
+        const document = await exampleSource(example)
+        return backend.call((client) => startedFrom(client, document, EXAMPLE.started(example)))
+      }
+      if (copyOf !== undefined) {
+        // The first is read from the workspace of this server, by its id or its name as every tool finds a diagram: no path and no address is opened.
+        return onDiagram(copyOf, async (client, first) => {
+          const { document, revision } = await client.get(first)
+          return startedFrom(client, duplicateOf(document, []), COPY_OF.started(first, revision))
+        })
+      }
+      return backend.call(async (client, connection) => {
+        const drawn = await madeFromAFile(connection.workspace, { fromDrawio, fromFile })
         if (drawn) {
           // One after the other, in the order of the file: the first diagram takes the name and the id that were given, each other the name with the number of its page.
           const lines: string[] = []
@@ -612,7 +634,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))
         else if (created.warnings.length > 0) lines.push('', 'Warnings:', ...created.warnings.map((warning) => `- ${warning}`))
         return say(lines.join('\n'))
-      }),
+      })
+    },
   )
 
   server.registerTool(
@@ -1933,9 +1956,20 @@ export async function importSource(workspace: string, given: { path?: string; te
   })
 }
 
-/** Said of a field that builds a diagram and was sent beside a key that makes the diagram from a file: by the names that were given. */
-const aloneSays = (key: string, field: string): string =>
-  `With ${show(key)} the diagram is made from the file alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`
+/**
+ * The keys of `create_diagram` that say what the diagram starts from, in the order in which two that were sent
+ * are named, each with what the diagram is then made from alone. One at the most goes with a call, and no field
+ * that builds a diagram goes with one. One more thing to start from is one more row.
+ */
+const STARTS_FROM = { fromDrawio: 'the file', fromFile: 'the file', example: 'the example', copyOf: 'the copied diagram' } as const
+type StartsFrom = keyof typeof STARTS_FROM
+
+/** Said of a field that builds a diagram and was sent beside a key that says what the diagram starts from: by the names that were given. */
+const aloneSays = (key: StartsFrom, field: string): string =>
+  `With ${show(key)} the diagram is made from ${STARTS_FROM[key]} alone, and ${show(field)} does not go with it: send "name", and "id" where you want one, and change the diagram afterwards with apply_ops.`
+
+/** Said where two of those keys were sent: by the two names. */
+const eitherSays = (one: StartsFrom, other: StartsFrom): string => `Send either ${show(one)} or ${show(other)}, not both.`
 
 /**
  * What the path of a draw.io file ends in that a tool reads: declared once for the tools. draw.io also saves a
@@ -1985,9 +2019,65 @@ interface MadeFromAFile {
   lines: string[]
 }
 
-/** The fields of `create_diagram` that build a diagram, and so go with no key that makes it from a file. */
+/** The fields of `create_diagram` that build a diagram, and so go with no key that says what it starts from. */
 const BUILDS_A_DIAGRAM = ['layers', 'ops'] as const
-type BesideAFile = Partial<Record<(typeof BUILDS_A_DIAGRAM)[number], unknown>>
+
+/**
+ * Holds a call of `create_diagram` to one thing at the most that the diagram starts from. Two are refused by the
+ * names of the first two in the order of `STARTS_FROM`; a field that builds a diagram beside one is refused by
+ * its name. Both before a file, a list or a server is looked at.
+ */
+function oneSourceAtMost(sent: Partial<Record<StartsFrom, unknown>>, beside: Partial<Record<(typeof BUILDS_A_DIAGRAM)[number], unknown>>): void {
+  const [first, second] = (Object.keys(STARTS_FROM) as StartsFrom[]).filter((key) => sent[key] !== undefined)
+  if (second !== undefined) throw new Error(eitherSays(first, second))
+  if (first === undefined) return
+  for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(aloneSays(first, field))
+}
+
+/** What `create_diagram` says of its key "example", by which a diagram starts from an example that comes with the app. */
+export const EXAMPLE = Object.freeze({
+  /** What the key says of itself, and how its ids are found. */
+  key:
+    'The id of an example that comes with the app, such as "layered-system": the diagram starts as a copy of it. ' +
+    'An id that is not of the list is answered with the ids of every example, and nothing is made. ' +
+    'Send it with "name" (and "id") and nothing else.',
+  /** The line of the description of the tool, before the lines of the files. */
+  tool: '"example" starts the diagram from an example that comes with the app instead, by its id: send no "layers" and no "ops" with it.',
+  /** A field that builds a diagram, sent beside the key: by the name that was given. */
+  alone: (field: string): string => aloneSays('example', field),
+  /** A text that names no example of the list: what was sent, and the ids of the list alone. */
+  none: (sent: string, ids: readonly string[]): string => `There is no example called ${show(sent)}. The examples: ${ids.join(', ')}.`,
+  /** The line of the answer after the two of a diagram that was made. */
+  started: (id: string): string => `Started from the example ${show(id)}.`,
+})
+
+/** What `create_diagram` says of its key "copyOf", by which a diagram starts as a copy of a diagram of the workspace. */
+export const COPY_OF = Object.freeze({
+  /** What the key says of itself. */
+  key:
+    'A diagram of the workspace to start as a copy of: its id or its name (list_diagrams shows them). ' +
+    'The copy holds everything that the first holds, takes "name" and starts at revision 1; the first is not changed. ' +
+    'Send it with "name" (and "id") and nothing else.',
+  /** The line of the description of the tool, after the line of "example". */
+  tool: '"copyOf" starts the diagram as a copy of a diagram of the workspace instead, by its id or its name: send no "layers" and no "ops" with it.',
+  /** A field that builds a diagram, sent beside the key: by the name that was given. */
+  alone: (field: string): string => aloneSays('copyOf', field),
+  /** The line of the answer after the two of a diagram that was made: the first by its id, and the revision that was copied. */
+  started: (id: string, revision: number): string => `Started as a copy of ${showId(id)} at revision ${revision}.`,
+})
+
+/**
+ * A fresh document of the example that a text names: its id in the list of examples, to the letter. The list is
+ * loaded here, when a call first names an example: a server that never starts from one loads none.
+ *
+ * @throws Error `EXAMPLE.none` for a text that names no example of the list
+ */
+async function exampleSource(sent: string): Promise<ArchDocument> {
+  const { exampleCalled, exampleDocument, examples } = await import('../src/samples/list')
+  const example = exampleCalled(sent)
+  if (!example) throw new Error(EXAMPLE.none(sent, examples().map(({ id }) => id)))
+  return exampleDocument(example)
+}
 
 /** A draw.io file by its name: a path that ends in one of the endings (`endsIn`). */
 const DRAWIO_AT_PATH: ReadAtPath = { ends: (wanted) => endsIn(wanted, FROM_DRAWIO.endings), ending: FROM_DRAWIO.ending }
@@ -2044,15 +2134,6 @@ function nameOfPage(name: string, number: number): string {
   return `${cutTo(name, DRAWIO_LIMITS.name - numbered.length).trim()}${numbered}`
 }
 
-/**
- * What `create_diagram` makes of "fromDrawio". The file alone makes the diagram: a field beside it that builds
- * one is refused by its name before a file is looked at.
- */
-async function fromDrawioFile(workspace: string, { path: wanted, ...choices }: { path: string } & DrawioChoices, beside: BesideAFile): Promise<MadeFromAFile> {
-  for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_DRAWIO.alone(field))
-  return drawioSource(workspace, wanted, homedir(), choices)
-}
-
 /** What `create_diagram` says of its key "fromFile", by which it reads a file of any format of the list. docs/mcp.md quotes the refusals. */
 export const FROM_FILE = Object.freeze({
   /** What the key says of itself. */
@@ -2071,7 +2152,7 @@ export const FROM_FILE = Object.freeze({
   /** A field that builds a diagram, sent beside the key: by the name that was given. */
   alone: (field: string): string => aloneSays('fromFile', field),
   /** Both keys that make the diagram from a file. */
-  both: 'Send either "fromDrawio" or "fromFile", not both.',
+  both: eitherSays('fromDrawio', 'fromFile'),
 })
 
 /**
@@ -2108,16 +2189,15 @@ export async function fileSource(workspace: string, wanted: string, home: string
 }
 
 /**
- * What `create_diagram` makes of a file: of "fromDrawio" or of "fromFile", one of the two. The file alone makes
- * the diagram: a field beside it that builds one is refused by its name before a file is looked at. Undefined
- * where neither key was sent.
+ * What `create_diagram` makes of a file: of "fromDrawio" or of "fromFile", whichever was sent
+ * (`oneSourceAtMost` has held the call to one). Undefined where neither key was sent.
  */
-async function madeFromAFile(workspace: string, { fromDrawio, fromFile }: { fromDrawio?: { path: string } & DrawioChoices; fromFile?: { path: string } & ReadingChoices }, beside: BesideAFile): Promise<MadeFromAFile | undefined> {
-  if (fromDrawio !== undefined && fromFile !== undefined) throw new Error(FROM_FILE.both)
+async function madeFromAFile(workspace: string, { fromDrawio, fromFile }: { fromDrawio?: { path: string } & DrawioChoices; fromFile?: { path: string } & ReadingChoices }): Promise<MadeFromAFile | undefined> {
   const reading = fromDrawio ?? fromFile
   if (reading?.asShapes && reading.asSankey) throw new Error(AS_SHAPES.both)
-  if (fromDrawio !== undefined) return fromDrawioFile(workspace, fromDrawio, beside)
-  if (fromFile === undefined) return undefined
-  for (const field of BUILDS_A_DIAGRAM) if (beside[field] !== undefined) throw new Error(FROM_FILE.alone(field))
-  return fileSource(workspace, fromFile.path, homedir(), LISTS, fromFile)
+  if (fromDrawio !== undefined) {
+    const { path: wanted, ...choices } = fromDrawio
+    return drawioSource(workspace, wanted, homedir(), choices)
+  }
+  return fromFile && fileSource(workspace, fromFile.path, homedir(), LISTS, fromFile)
 }

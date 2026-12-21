@@ -7,6 +7,7 @@ import { LEFT_OUT_KINDS } from '../kinds'
 import type { LeftOutKind } from '../kinds'
 import { openedSays, refusedSays } from '../words'
 import type { PagesOpened } from '../words'
+import { NO_THREAT_MODEL, THREAT_FIGURES } from './threatFigures'
 
 /** A cell with the elements inside it. */
 export const cell = (attributes: string, inside = ''): string => `<mxCell ${attributes}>${inside}</mxCell>`
@@ -138,6 +139,23 @@ function wordsOf(bytes: Uint8Array): string[] {
 }
 
 /**
+ * The pages of the fixtures of a file that are threat models, and how many shapes of each shape of the pack and of
+ * each kind they hold together, in the order of the names.
+ */
+function threatFigures(): string {
+  const models = seen
+    .flatMap(({ read: answer }) => ('refused' in answer ? [] : answer.pages))
+    .filter(({ doc }) => Object.values(doc.nodes).some(({ concept }) => concept?.startsWith('threat-')))
+  if (models.length === 0) return NO_THREAT_MODEL
+  const counts = new Map<string, number>()
+  for (const { doc } of models) {
+    for (const { kind, concept } of Object.values(doc.nodes)) counts.set(concept ?? kind, (counts.get(concept ?? kind) ?? 0) + 1)
+  }
+  const shapes = [...counts].sort(([one], [other]) => (one < other ? -1 : 1)).map(([name, count]) => `${name} ${count}`)
+  return `${models.length} pages: ${shapes.join(', ')}`
+}
+
+/**
  * The rows that hold of every fixture of a file. They stand last in it. `sankeyPages`: how many pages of its
  * fixtures the file writes to open as a Sankey. `loosePages`: how many it writes to draw one of loose pieces.
  */
@@ -150,6 +168,11 @@ export function holdsOfEveryFixture(sankeyPages = 0, loosePages = 0): void {
   it(`tells ${loosePages === 0 ? 'no page' : `${loosePages} pages`} of its fixtures as a drawing of a Sankey made of loose pieces`, () => {
     const pages = seen.flatMap(({ read: answer }) => ('refused' in answer ? [] : answer.pages))
     expect(pages.filter((one) => one.loosePieces).length).toBe(loosePages)
+  })
+
+  it('reads the threat models of its fixtures to the shapes and the kinds that the table of the figures holds', () => {
+    const file = expect.getState().testPath?.split('/').pop() ?? ''
+    expect(threatFigures()).toBe(THREAT_FIGURES[file] ?? NO_THREAT_MODEL)
   })
 
   it('makes of every fixture a refusal or a diagram that is read back as it is, with no repair and no warning', { timeout: 120_000 }, () => {

@@ -28,5 +28,6 @@ export const LEFT_OUT: NonNullable<Importer['leftOut']> = {
   preprocessor: { one: '1 line of the preprocessor, not run', several: (n) => `${n} lines of the preprocessor, not run` },
   notes: { one: '1 note', several: (n) => `${n} notes` },
   descriptions: { one: 'the description of 1 state, cut short', several: (n) => `the descriptions of ${n} states, cut short` },
+  tagLines: { one: '1 line that sets a tag or a style', several: (n) => `${n} lines that set tags or styles` },
   ...SEQUENCE_SAYS.leftOut,
 }

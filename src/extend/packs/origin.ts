@@ -138,10 +138,15 @@ function sourceOf(raw: Raw, faults: string[]): PackSource | null {
   return null
 }
 
+/** A folder of a repository as an address names it; the repository alone for its top, which is the empty text. */
+function addressNamed({ owner, repo }: Pick<PackFrom, 'owner' | 'repo'>, folder: string): string {
+  return `${owner}/${repo}${folder === '' ? '' : `/${folder}`}`
+}
+
 /** The folder a note names, where an address of this repository could name it and writes it the same; the empty text where the pack came from the top of the repository. */
-function folderOf(raw: Raw, { owner, repo }: PackSource, faults: string[]): string | null {
+function folderOf(raw: Raw, source: PackSource, faults: string[]): string | null {
   const folder = own(raw, 'folder')
-  const read = typeof folder === 'string' ? readPackAddresses([`${owner}/${repo}${folder === '' ? '' : `/${folder}`}`]) : null
+  const read = typeof folder === 'string' ? readPackAddresses([addressNamed(source, folder)]) : null
   if (read && !('refused' in read) && read.folders.length <= 1 && (read.folders[0] ?? '') === folder) return folder
   faults.push(`"folder" must be a folder of the repository, written as an address names one; it is ${describe(folder)}.`)
   return null
@@ -182,6 +187,16 @@ function filesOf(rows: unknown, faults: string[]): OriginFile[] {
   return files
 }
 
+/** Where a note says its pack came from: the repository, the folder, the commit and the time, each by its rule. Null where one of them said a fault. */
+function whereOf(raw: Raw, faults: string[]): Omit<PackOrigin, 'files'> | null {
+  const before = faults.length
+  const from = sourceOf(raw, faults)
+  const folder = from && folderOf(raw, from, faults)
+  const commit = commitOf(raw, faults)
+  const at = timeOf(raw, faults)
+  return from && folder !== null && commit && at && faults.length === before ? { from, folder, commit, at } : null
+}
+
 function refused(fault: string): OriginRead {
   return { ok: false, faults: [fault] }
 }
@@ -205,13 +220,10 @@ export function readOrigin(text: string): OriginRead {
 
   const faults: string[] = []
   if (version !== ORIGIN_VERSION) faults.push(`"version" must be ${ORIGIN_VERSION}; it is ${describe(version)}.`)
-  const from = sourceOf(raw, faults)
-  const folder = from && folderOf(raw, from, faults)
-  const commit = commitOf(raw, faults)
-  const at = timeOf(raw, faults)
+  const where = whereOf(raw, faults)
   const files = filesOf(own(raw, 'files'), faults)
-  if (!from || folder === null || !commit || !at || faults.length > 0) return { ok: false, faults: capProblems(faults) }
-  return { ok: true, origin: { from, folder, commit, at, files } }
+  if (!where || faults.length > 0) return { ok: false, faults: capProblems(faults) }
+  return { ok: true, origin: { ...where, files } }
 }
 
 /**
@@ -226,11 +238,40 @@ export function writeOrigin(origin: PackOrigin): string | null {
 }
 
 /** Where a note says its pack came from, under the names that the note writes: what a pack's row answers as `from`. */
-export function partsOf({ from, folder, commit, at }: PackOrigin): PackFrom {
+export function partsOf({ from, folder, commit, at }: Omit<PackOrigin, 'files'>): PackFrom {
   return { host: from.host, owner: from.owner, repo: from.repo, folder, asked: from.ref, commit, at }
 }
 
+/**
+ * What a pack's row answers as `from`, read from a value of no known form: each of the seven parts is held to
+ * the rule that the reader of a note holds it to. Null where one of them fails, so nothing of such a value is said.
+ */
+export function readPackFrom(value: unknown): PackFrom | null {
+  const where = isRecord(value) ? whereOf(value, []) : null
+  return where && partsOf(where)
+}
+
+const FROM = 'From'
+
+/** The end of both lines: the commit by its first digits and the day it was read. */
+function commitAndDay({ commit, at }: PackFrom): string {
+  return `, commit ${commit.slice(0, 7)}, installed on ${at.slice(0, 10)}.`
+}
+
 /** Where a pack came from, in one line of the app's own words: the repository, the folder where one was named, the commit by its first digits and the day. */
-export function originSaid({ host, owner, repo, folder, commit, at }: PackFrom): string {
-  return `From ${sourceSaid({ host, owner, repo, ref: null, refIs: 'none' })}${folder === '' ? '' : `, folder ${inMarks(folder)}`}, commit ${commit.slice(0, 7)}, installed on ${at.slice(0, 10)}.`
+export function originSaid(from: PackFrom): string {
+  const { host, owner, repo, folder } = from
+  return `${FROM} ${sourceSaid({ host, owner, repo, ref: null, refIs: 'none' })}${folder === '' ? '' : `, folder ${inMarks(folder)}`}${commitAndDay(from)}`
+}
+
+/** The same line for a page, in three: the app's word, what stands in a chip, and the app's words after it. */
+export interface OriginLine {
+  word: string
+  /** The repository and the folder as an address names them, so typed again it reads as the same; the repository alone where the pack came from its top. */
+  chip: string
+  after: string
+}
+
+export function originLine(from: PackFrom): OriginLine {
+  return { word: FROM, chip: addressNamed(from, from.folder), after: commitAndDay(from) }
 }

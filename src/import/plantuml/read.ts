@@ -11,7 +11,7 @@ import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
 import { afterBlanks, afterColour, arrowAt, termAt, wordAt, type Form, type Star, type Term } from './link'
-import { callAt, macroCalled } from './macroCall'
+import { callAt, macroCalled, type Called } from './macroCall'
 import { STATE_WORD, stateSaid } from './stateLine'
 
 type Connector = Drawn['connectors'][number]
@@ -46,6 +46,9 @@ interface Skipping extends Run {
   /** What the last line brings about. */
   then?: () => void
 }
+
+/** The lines of a comment that an earlier line began with `/'`, to the line that closes it. */
+const COMMENT_LINES: Run = { ends: closesComment }
 
 /** A zone that a line of the C4 table wrote with no brace: it holds nothing until a line ends it. */
 interface Unbraced {
@@ -359,21 +362,30 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
 
   /**
    * Opens a group: a zone, the one of that name where it was opened before, or the zone around it past the most
-   * that stand in one another. `concept`: the zone of a pack that a new one is. `leftOut`: as `kept` takes it.
+   * that stand in one another. `label`: the words of a new zone, asked for where one is made and kept. `concept`:
+   * the zone of a pack that a new one is. `leftOut`: as `kept` takes it. Whether a new zone was made.
    */
-  function openGroup(label: string, keys: readonly string[], concept?: string, leftOut: Tally | null = tally): void {
+  function openGroup(label: () => string, keys: readonly string[], concept?: string, leftOut: Tally | null = tally): boolean {
     const known = keys.map(named).find((end) => end !== undefined && 'zone' in end)
+    const merges = known === undefined && around() >= 0 && zoneDepth[around()] >= IMPORT_LIMITS.zonesDeep
     if (known !== undefined && 'zone' in known) open.push(known.zone)
-    else if (around() >= 0 && zoneDepth[around()] >= IMPORT_LIMITS.zonesDeep) {
+    else if (merges) {
       leaveOut(tally, 'merged')
       open.push(around())
     } else {
       const zone = count.zones++
       zoneDepth.push(around() < 0 ? 1 : zoneDepth[around()] + 1)
-      if (withinBound()) zones.push({ label: kept(label, leftOut), ...(concept !== undefined && { concept }), ...inZone() })
+      if (withinBound()) zones.push({ label: kept(label(), leftOut), ...(concept !== undefined && { concept }), ...inZone() })
       open.push(zone)
     }
     for (const key of keys) name(key, { zone: open[open.length - 1] })
+    return known === undefined && !merges
+  }
+
+  /** Counts the rows of properties that wait as not read: no shape, zone or relation keeps them. */
+  function rowsNotRead(): void {
+    leaveOut(tally, 'notRead', rows.length)
+    rows = []
   }
 
   /** Counts a state with braces as cut short, once: the lines of its description are not carried. */
@@ -390,7 +402,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
   function openState(label: string, keys: readonly string[]): void {
     const known = keys.map(named).find((end) => end !== undefined && 'shape' in end)
     if (known !== undefined) gone++
-    openGroup(label, keys)
+    openGroup(() => label, keys)
     stateZones.add(around())
     if (known === undefined || !('shape' in known)) return
     became.set(known.shape, around())
@@ -566,7 +578,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (styled) leaveOut(tally, 'styles')
     const opens = line.endsWith('{') && at < line.length
     if (line.slice(at, opens ? -1 : undefined).trim() !== '') notRead()
-    if (opens && group) openGroup(long ?? label, keys)
+    if (opens && group) openGroup(() => long ?? label, keys)
     else if (kind === undefined || withBody === undefined) notRead()
     else if (opens) openBody(withBody, long ?? label, keys)
     else declare(kind, long ?? label, keys)
@@ -652,8 +664,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
    * zone or relation of the table: the first that says anything, then the others after a colon. A row past the
    * most lines of a box is counted as not read. False where the line is written otherwise or says nothing.
    */
-  function property(line: string, from: number): boolean {
-    const call = callAt(line, from)
+  function property(call: Called | null): boolean {
     if (call === null || call.opens) return false
     if (rows.length >= PLANTUML_LIMITS.memberLines) {
       notRead()
@@ -680,18 +691,18 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
   /**
    * A line that calls a macro of the C4 table. A shape is declared under its alias with its concept, a zone is
    * opened as a group is and, where no `{` follows its call, closed at once until a line ends it, a relation is a
-   * connector. What the line gives beyond that, a colour after its call too, is counted once. False where the
-   * line is written otherwise: it draws nothing.
+   * connector. A zone that is no new one keeps none of the line's words, and the rows that waited count as not
+   * read. What the line gives beyond that, a colour after its call too, is counted once. False where the line is
+   * written otherwise: it draws nothing.
    */
-  function drawsByTheTable(macro: C4Drawing, line: string, from: number): boolean {
-    const call = callAt(line, from)
+  function drawsByTheTable(macro: C4Drawing, call: Called | null): boolean {
     if (call === null || (call.opens && macro.makes !== 'zone')) return false
     const { said, lost = call.coloured ? 'styles' : undefined } = c4Said(macro, call.placed, call.named)
     if (macro.makes === 'relation') {
       if (!relation(macro, said)) return false
     } else if (!said.alias) return false
     else if (macro.makes === 'zone') {
-      openGroup(wordsOf(macro, said), [said.alias], macro.concept, null)
+      if (!openGroup(() => wordsOf(macro, said), [said.alias], macro.concept, null)) rowsNotRead()
       if (!call.opens) unbraced.push({ zone: open.pop() as number, depth: open.length, around: around(), shapes: shapes.length, zones: zones.length })
     } else {
       const shape = declare('box', wordsOf(macro, said), [said.alias], null)
@@ -702,8 +713,8 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     return true
   }
 
-  /** Whether a line that calls a macro of the C4 table is read: it makes what the table says of its name. `from`: where its `(` stands. */
-  function readByTheTable(macro: C4Macro, line: string, from: number): boolean {
+  /** Whether a line that calls a macro of the C4 table is read: it makes what the table says of its name. `call`: its call, where that reads. */
+  function readByTheTable(macro: C4Macro, call: Called | null): boolean {
     switch (macro.makes) {
       case 'direction':
         direction = macro.runs
@@ -711,26 +722,35 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       case 'nothing':
         return true
       case 'look':
-        leaveOut(tally, 'styles')
+        leaveOut(tally, 'tagLines')
         return true
       case 'end':
         return endUnbraced()
       case 'property':
-        return property(line, from)
+        return property(call)
       default:
-        return drawsByTheTable(macro, line, from)
+        return drawsByTheTable(macro, call)
     }
   }
 
   /**
    * A line that calls a macro. One of the C4 table makes what the table says; any other, and one of the table
    * that is written otherwise or ends nothing, is counted as not read: the block draws with what this reader does not read.
+   * Where the call of the line reads and a comment opens after it with `/'`, the lines to the one that closes it are passed over.
+   * A line that ends with `{` and opens no zone with it opens a group that draws nothing, as `together {` does: the
+   * `}` of the line closes that group and no other. The `{` is told by what follows the call where the call reads,
+   * and by the last sign of the line where it does not.
    */
   function macroLine(name: string, line: string): void {
     const macro = c4Macro(name)
-    if (macro !== undefined && readByTheTable(macro, line, name.length)) return
-    drawsElsewhere = true
-    notRead()
+    const call = callAt(line, name.length)
+    const groups = open.length
+    if (macro === undefined || !readByTheTable(macro, call)) {
+      drawsElsewhere = true
+      notRead()
+    }
+    if ((call === null ? line.endsWith('{') : call.opens) && open.length === groups) open.push(around())
+    if (call?.commentRunsOn) skipping = COMMENT_LINES
   }
 
   /** A line that begins with a word of the format. False where the word begins no such line here: it is then a name. */
@@ -756,7 +776,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
       const twoWords = word === 'abstract' && wordAt(rest, 0, 'class')
       const first = termAt(line, afterBlanks(line, twoWords ? line.indexOf('class') + 5 : word.length))
       if (first !== null && !('marker' in first)) declared(shape, group, first, line, KIND_WITH_BODY.get(word) ?? shape)
-      else if (group && rest === '{') openGroup('', [])
+      else if (group && rest === '{') openGroup(() => '', [])
       else return false
       if (!PARTICIPANT_WORDS.has(word) || line.endsWith('{')) foreign = true
     }
@@ -776,7 +796,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (line === '' || isComment(line)) return undefined
     if (line.length > PLANTUML_LIMITS.lineCharacters) return void notRead()
     if (line.startsWith("/'")) {
-      if (opensComment(line)) skipping = { ends: closesComment }
+      if (opensComment(line)) skipping = COMMENT_LINES
       return undefined
     }
     const directive = preprocessor(line, tally)
@@ -813,7 +833,7 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
 
   function end(whole: boolean): Drawn | Refused {
     if (skipping !== null || body !== null) notRead()
-    leaveOut(tally, 'notRead', rows.length)
+    rowsNotRead()
     if (body !== null) closeBody(body)
     if (sight && foreign) return own('mixed')
     if (!foreign && (sight || (onlyMessages && (marked || count.connectors > 0)))) return own('sequence')

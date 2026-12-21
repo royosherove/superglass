@@ -22,12 +22,20 @@ interface Call {
 }
 
 /** Whether a comma or the `)` of a call is the next sign from `at`, blanks apart: an argument ends there. */
-const endsArgument = (line: string, at: number): boolean => line[afterBlanks(line, at)] === ',' || line[afterBlanks(line, at)] === ')'
+function endsArgument(line: string, at: number): boolean {
+  const sign = line[afterBlanks(line, at)]
+  return sign === ',' || sign === ')'
+}
 
-/** Whether the argument at `at` stands in single quotes: one opens there, closes, and the argument ends. Any other `'` is an apostrophe of a bare argument. */
-function inSingleQuotes(line: string, at: number): boolean {
-  const close = line[at] === "'" ? line.indexOf("'", at + 1) : -1
-  return close >= 0 && endsArgument(line, close + 1)
+/**
+ * Where the single quotes of the argument at `at` close: one opens there, and they close at the first later `'`
+ * after which the argument ends, so an apostrophe and a comma between them part nothing. -1 where the argument
+ * stands in none: a `'` is then an apostrophe of a bare argument. One walk over the later ones, from the left.
+ */
+function singleQuotesClose(line: string, at: number): number {
+  let close = line[at] === "'" ? line.indexOf("'", at + 1) : -1
+  while (close >= 0 && !endsArgument(line, close + 1)) close = line.indexOf("'", close + 1)
+  return close
 }
 
 /**
@@ -35,10 +43,13 @@ function inSingleQuotes(line: string, at: number): boolean {
  * sign, parted at each comma outside quotes. An argument is bare or in double or single quotes, where a comma
  * parts nothing and a parenthesis closes nothing. `$name=value` is an argument by keyword and takes no place; the
  * first of a name holds. Nothing where the call is written otherwise: no `)`, a double quote that never closes,
- * signs between a closing double quote and the next comma, or more arguments than a line is read to.
+ * signs between a closing double quote and the next comma, or more arguments than a line is read to. Where no later
+ * apostrophe closes the single quotes of one argument, none closes those of a later one: with `remembers` the line
+ * is not searched for one again.
  */
-function argumentsOf(line: string, open: number): Call | null {
+function argumentsOf(line: string, open: number, remembers: boolean): Call | null {
   const call: Call = { placed: [], named: new Map(), next: open + 1 }
+  let noneCloses = false
   if (line[afterBlanks(line, open + 1)] === ')') return { ...call, next: afterBlanks(line, open + 1) + 1 }
   for (let count = 1; count <= PLANTUML_LIMITS.macroArguments; count++) {
     let at = afterBlanks(line, call.next)
@@ -52,8 +63,10 @@ function argumentsOf(line: string, open: number): Call | null {
         at = afterBlanks(line, equals + 1)
       }
     }
-    const quoted = line[at] === '"' || inSingleQuotes(line, at)
-    let end = quoted ? line.indexOf(line[at], at + 1) : at
+    const single = noneCloses ? -1 : singleQuotesClose(line, at)
+    if (remembers && single < 0 && line[at] === "'") noneCloses = true
+    const quoted = line[at] === '"' || single >= 0
+    let end = single >= 0 ? single : quoted ? line.indexOf('"', at + 1) : at
     if (end < 0) return null
     while (!quoted && end < line.length && !ENDS_BARE.includes(line[end])) end++
     const value = quoted ? line.slice(at + 1, end) : line.slice(at, end).trim()
@@ -67,17 +80,24 @@ function argumentsOf(line: string, open: number): Call | null {
   return null
 }
 
+/** What follows a call. `opens`: a `{`. `coloured`: a colour. `commentRunsOn`: a comment that opens with `/'` and closes on a later line. */
+interface After {
+  opens: boolean
+  coloured: boolean
+  commentRunsOn: boolean
+}
+
 /**
  * What stands after the `)` of a call: colours, the `{` that opens a zone, a semicolon, and a comment, to the end
- * of the line after `'` or between `/'` and `'/`. Nothing where anything else stands there.
+ * of the line after `'` or between `/'` and `'/`, on this line or on a later one. Nothing where anything else stands there.
  */
-function afterCall(line: string, from: number): { opens: boolean; coloured: boolean } | null {
-  const after = { opens: false, coloured: false }
+function afterCall(line: string, from: number): After | null {
+  const after: After = { opens: false, coloured: false, commentRunsOn: false }
   let at = afterBlanks(line, from)
   while (at < line.length && line[at] !== "'") {
     if (line.startsWith("/'", at)) {
       const close = line.indexOf("'/", at + 2)
-      if (close < 0) return null
+      if (close < 0) return { ...after, commentRunsOn: true }
       at = close + 2
     } else if (line[at] === '#') {
       at = afterColour(line, at)
@@ -92,9 +112,16 @@ function afterCall(line: string, from: number): { opens: boolean; coloured: bool
   return after
 }
 
-/** A call with what follows its `)`. Nothing where either is written otherwise. */
-export function callAt(line: string, open: number): (Call & { opens: boolean; coloured: boolean }) | null {
-  const call = argumentsOf(line, open)
+/** A call with what follows its `)`. */
+export type Called = Call & After
+
+/**
+ * The call of a line, from its `(` at `open`. Nothing where the call or what follows it is written otherwise.
+ * `remembers` is false in the rows alone: the call is the same and the line is searched once more for each
+ * argument that opens single quotes which nothing closes.
+ */
+export function callAt(line: string, open: number, remembers = true): Called | null {
+  const call = argumentsOf(line, open, remembers)
   const after = call === null ? null : afterCall(line, call.next)
   return call === null || after === null ? null : { ...call, ...after }
 }

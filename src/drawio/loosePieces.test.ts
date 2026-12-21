@@ -7,6 +7,7 @@ import { DRAWIO_LIMITS } from './limits'
 import type { Cell } from './read'
 import { ofLoosePieces } from './sankey'
 import type { Shape } from './shapes'
+import { storesThatArePipes } from './soft'
 import { NO_STYLE, styleOf } from './style'
 import { arrow, box, bytesOf, drawn, file, holdsOfEveryFixture, line, mermaidPicture, page, point, read, withoutIds } from './testing/file'
 import { sankeysSay } from './words'
@@ -102,7 +103,7 @@ describe('the sentence of a draw.io page that draws a Sankey of loose pieces', (
   it('stands in the message of an opened file after its first sentence and before what was not opened and what was left out', async () => {
     const answer = await pagesOf(file(page(...OUTLINE_PIPES), page(...FILLED_PIPES), page(...PLAIN), page()))
     expect(says(answer)).toBe(
-      `Opened 3 of the 4 pages of “plan.drawio” as tabs. ${TWO} Not opened: page 4, which has nothing drawn. Left out in all: 3 other shapes, now plain boxes; 3 connectors that end on no shape; 2 icons, now plain boxes. The draw.io file stays as it is.`,
+      `Opened 3 of the 4 pages of “plan.drawio” as tabs. ${TWO} Not opened: page 4, which has nothing drawn. Left out in all: 8 other shapes, now plain boxes; 3 connectors that end on no shape; 2 icons, now plain boxes. The draw.io file stays as it is.`,
     )
   })
 
@@ -198,12 +199,11 @@ describe('a draw.io file with pages that draw a Sankey of loose pieces', () => {
     expect(sankeysSay(sankeysAmong(asShapes.pages))).toEqual([])
   })
 
-  it('makes of each page the shapes and connectors that the reader made of it before the mark was told', async () => {
+  it('makes of each page plain boxes and the connectors that are tied, and counts each stretch and each bend with the other shapes', async () => {
     const { pages } = await pagesOf(THREE)
     const kinds = ({ doc }: (typeof pages)[number]): string => Object.values(doc.nodes).map(({ kind, concept }) => concept ?? kind).join(' ')
-    const stores = Array.from({ length: 5 }, () => 'threat-data-store').join(' ')
     expect(pages.map((one) => [one.counts, kinds(one), one.leftOut])).toEqual([
-      [{ shapes: 7, connectors: 4 }, `${stores} threat-external-entity threat-external-entity`, [{ kind: 'looseConnectors', count: 2 }]],
+      [{ shapes: 7, connectors: 4 }, 'box box box box box box box', [{ kind: 'otherShapes', count: 5 }, { kind: 'looseConnectors', count: 2 }]],
       [{ shapes: 6, connectors: 0 }, 'box box box box box box', [{ kind: 'otherShapes', count: 3 }, { kind: 'icons', count: 2 }, { kind: 'looseConnectors', count: 1 }]],
       [{ shapes: 2, connectors: 1 }, 'box box', []],
     ])
@@ -216,21 +216,78 @@ describe('a draw.io file with pages that draw a Sankey of loose pieces', () => {
   })
 })
 
+describe('a draw.io page whose pipes are drawn as outlines', () => {
+  /** What the first page of a drawing is made of: the shape of the catalogue or else the kind of each shape, and whether it bears the mark. */
+  const madeOf = async (...cells: string[]): Promise<{ shapes: string[]; mark: true | undefined }> => {
+    const [first] = (await pagesOf(drawn(...cells))).pages
+    return { shapes: Object.values(first.doc.nodes).map(({ kind, concept }) => concept ?? kind), mark: first.loosePieces }
+  }
+
+  /** Three stretches that touch, each drawn as the store of a data flow drawing is. */
+  const STORES = Array.from({ length: 3 }, (_, at) => box(`t${at}`, '', 120 * at, 0, OUTLINE))
+  const AS_STORES = ['threat-data-store', 'threat-data-store', 'threat-data-store']
+
+  it('opens as plain boxes with no shape of the pack Threat modelling among them, and says the sentence', async () => {
+    const answer = await pagesOf(drawn(...OUTLINE_PIPES))
+    expect(Object.values(answer.pages[0].doc.nodes).map(({ kind, concept }) => concept ?? kind)).toEqual(Array.from({ length: 7 }, () => 'box'))
+    expect(says(answer)).toContain(ONE)
+  })
+
+  it('draws a stretch with its ends off as it draws a stretch with its long sides off, and counts it so', async () => {
+    const withoutEnds = await pagesOf(drawn(...stretches(3)))
+    const withoutSides = await pagesOf(drawn(...stretches(3, 'shape=partialRectangle;top=0;bottom=0;fillColor=none;html=1')))
+    expect(withoutIds(withoutEnds)).toEqual(withoutIds(withoutSides))
+    expect(withoutEnds.pages[0].leftOut).toEqual([{ kind: 'otherShapes', count: 3 }])
+  })
+
+  it.each([
+    ['a process', [box('o', 'Mash', 0, 200, 'ellipse')], 'threat-process'],
+    ['a flow with a head that ends on a store', [box('o', 'Malt', 0, 200), arrow('h', 'o', 't0', HEADED)], 'threat-external-entity'],
+    ['a trust boundary', [box('z', '', 0, 200, 'dashed=1;fillColor=none')], 'threat-trust-boundary'],
+    ['a trust line', [box('l', '', 0, 200, 'shape=requiredInterface;dashed=1')], 'threat-trust-line'],
+    ['a store that its style names', [box('d', 'Orders', 0, 200, 'shape=mxgraph.dfd.dataStoreID')], 'threat-data-store'],
+  ])('stays a threat model, and bears no mark, where three stores touch and the page also has %s', async (_what, more, readAs) => {
+    expect(await madeOf(...STORES, ...more)).toEqual({ shapes: [...AS_STORES, readAs], mark: undefined })
+  })
+
+  it('stays a threat model where its stores are fewer than three, or fewer than half of its shapes', async () => {
+    const plain = Array.from({ length: 4 }, (_, at) => box(`b${at}`, `Vat ${at}`, 160 * at, 200))
+    expect((await madeOf(...STORES.slice(1))).shapes).toEqual(AS_STORES.slice(1))
+    expect((await madeOf(...STORES, ...plain)).shapes).toEqual([...AS_STORES, ...plain.map(() => 'threat-external-entity')])
+  })
+})
+
 describe('the rule that tells a page of loose pieces', () => {
   /** A thing whose cell counts each look at it. */
   const watched = <T extends { cell: Cell }>(thing: T, seen: { looks: number }): T =>
     Object.defineProperty({ ...thing }, 'cell', { enumerable: true, get: () => (seen.looks++, thing.cell) })
 
+  /** A cell of a style: a shape, or else a connector. */
+  const cell = (style: string, vertex: boolean): Cell => ({ ...({ id: '', parent: '1', source: '', target: '', hidden: false, value: '', x: 0, y: 0, width: 120, height: 60, bends: false, sourceAt: null, targetAt: null }), vertex, edge: !vertex, style: styleOf(style, true) })
+
   it('looks at each of 1,000 pieces and of 1,000 connectors that are tied to them once, and at no pair of them', () => {
     const shapes = { looks: 0 }
     const connectors = { looks: 0 }
     const parents = { looks: 0 }
-    const cell = (style: string, vertex: boolean): Cell => ({ ...({ id: '', parent: '1', source: '', target: '', hidden: false, value: '', x: 0, y: 0, width: 120, height: 60, bends: false, sourceAt: null, targetAt: null }), vertex, edge: !vertex, style: styleOf(style, true) })
     const pieces = Array.from({ length: 1_000 }, (_, row): Shape => watched({ cell: cell(OUTLINE, true), row, kind: 'box', x: 0, z: 0, width: 120, depth: 60 }, shapes))
     const joined = pieces.map((source, at): Connector => watched({ cell: cell(CURVE, false), source, target: pieces[(at + 1) % pieces.length], label: '' }, connectors))
     const onShape = (): boolean => (parents.looks++, false)
     expect(ofLoosePieces({ sankey: 'no' }, { joined, free: [] }, pieces, onShape)).toBe(true)
     expect([shapes.looks, connectors.looks, parents.looks]).toEqual([1_000, 1_000, 1_000])
+  })
+
+  it('looks at twice the shapes and the cells of a page twice as often: no shape is held against another', () => {
+    const looksAt = (count: number): number => {
+      const seen = { looks: 0 }
+      const made = new Map<string, Shape>()
+      const stores = Array.from({ length: count }, (_, row): Shape => watched({ cell: cell(OUTLINE, true), row, kind: 'box', concept: 'threat-data-store', x: 0, z: 0, width: 120, depth: 60 }, seen))
+      stores.forEach((store, at) => made.set(`s${at}`, store))
+      const seams = stores.map((_, at): Cell => ({ ...cell(CURVE, false), source: `s${at}`, target: `s${(at + 1) % count}` }))
+      const asked = (id: string): Shape | undefined => (seen.looks++, made.get(id))
+      expect(storesThatArePipes(stores, seams, () => false, asked)).toHaveLength(count)
+      return seen.looks
+    }
+    expect(looksAt(2_000)).toBe(2 * looksAt(1_000))
   })
 
   it('looks at nothing of a page that is told as a Sankey', () => {
@@ -242,4 +299,4 @@ describe('the rule that tells a page of loose pieces', () => {
   })
 })
 
-holdsOfEveryFixture(2, 12)
+holdsOfEveryFixture(2, 15)

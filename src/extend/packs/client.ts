@@ -39,6 +39,8 @@ export interface Pack {
   about?: string
   /** The server says nothing of where the pack came from (`from: null`): a person copied its folder in, it was installed from a folder of this computer, or its files are no longer the ones that were installed. */
   byHand: boolean
+  /** What the server said as `from`, as it came and UNREAD: only its one reader (`readPackFrom` of origin.ts) says whether it is where a pack came from. Left out where the server says null or anything that is no object. */
+  fromSaid?: unknown
   /** Its icons' names, each its file's. */
   icons: string[]
   /** The ids of the shapes it brings, each its file's name: the server read each one's file and took it. */
@@ -100,7 +102,8 @@ function readPack(value: unknown): Pack | null {
   const mark = typeof value.mark === 'string' ? value.mark : ''
   const about = typeof value.about === 'string' && value.about !== '' ? { about: value.about } : {}
   const iconSet = typeof value.iconSet === 'string' && value.iconSet !== '' ? { iconSet: boundedTo(value.iconSet, SENTENCE_MOST) } : {}
-  return { id: value.id, name: value.name, ...about, ...iconSet, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
+  const fromSaid = isRaw(value.from) ? { fromSaid: value.from } : {}
+  return { id: value.id, name: value.name, ...about, ...iconSet, byHand: value.from === null, ...fromSaid, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
 }
 
 /** A folder's path where the server says one; nothing for anything else. */

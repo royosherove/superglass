@@ -1,0 +1,454 @@
+{
+ "format": "superglass",
+ "version": 1,
+ "id": "d_x12xe2ng",
+ "name": "Bakery",
+ "layers": [
+  {
+   "id": "l_main",
+   "name": "Shop",
+   "visible": true,
+   "locked": false,
+   "color": "#8a94a6"
+  }
+ ],
+ "groundLayerId": "l_main",
+ "nodes": {
+  "n_desk": {
+   "id": "n_desk",
+   "layerId": "l_main",
+   "kind": "art",
+   "label": "Order desk",
+   "position": {
+    "x": 0,
+    "z": 0
+   },
+   "lift": 0,
+   "size": {
+    "width": 98,
+    "depth": 90,
+    "height": 24
+   },
+   "rotation": 0,
+   "style": {
+    "fill": "#5b63d6",
+    "stroke": "auto",
+    "strokeWidth": 0,
+    "textColor": "auto",
+    "fontSize": 17,
+    "bold": false,
+    "italic": false,
+    "opacity": 1
+   },
+   "concept": "chat-message",
+   "sim": {
+    "role": "source"
+   },
+   "art": "tiles/chat-message"
+  },
+  "n_oven": {
+   "id": "n_oven",
+   "layerId": "l_main",
+   "kind": "art",
+   "label": "Oven cold",
+   "position": {
+    "x": 240,
+    "z": 0
+   },
+   "lift": 0,
+   "size": {
+    "width": 104,
+    "depth": 110,
+    "height": 14
+   },
+   "rotation": 0,
+   "style": {
+    "fill": "#a8ecc0",
+    "stroke": "auto",
+    "strokeWidth": 0,
+    "textColor": "auto",
+    "fontSize": 17,
+    "bold": false,
+    "italic": false,
+    "opacity": 1
+   },
+   "concept": "ephemeral-agent",
+   "sim": {
+    "delay": 0.7
+   },
+   "art": "tiles/ephemeral-agent",
+   "explodesTo": "g_inside"
+  },
+  "n_shelf": {
+   "id": "n_shelf",
+   "layerId": "l_main",
+   "kind": "art",
+   "label": "Shelf",
+   "position": {
+    "x": 480,
+    "z": 0
+   },
+   "lift": 0,
+   "size": {
+    "width": 104,
+    "depth": 110,
+    "height": 22
+   },
+   "rotation": 0,
+   "style": {
+    "fill": "#2fc55e",
+    "stroke": "auto",
+    "strokeWidth": 0,
+    "textColor": "auto",
+    "fontSize": 17,
+    "bold": false,
+    "italic": false,
+    "opacity": 1
+   },
+   "concept": "agent",
+   "art": "tiles/agent"
+  },
+  "n_counter": {
+   "id": "n_counter",
+   "layerId": "l_main",
+   "kind": "art",
+   "label": "Counter",
+   "position": {
+    "x": 720,
+    "z": 0
+   },
+   "lift": 0,
+   "size": {
+    "width": 104,
+    "depth": 110,
+    "height": 22
+   },
+   "rotation": 0,
+   "style": {
+    "fill": "#2fc55e",
+    "stroke": "auto",
+    "strokeWidth": 0,
+    "textColor": "auto",
+    "fontSize": 17,
+    "bold": false,
+    "italic": false,
+    "opacity": 1
+   },
+   "concept": "agent",
+   "art": "tiles/agent"
+  }
+ },
+ "edges": {
+  "e_desk_to_oven": {
+   "id": "e_desk_to_oven",
+   "source": {
+    "nodeId": "n_desk",
+    "side": "auto"
+   },
+   "target": {
+    "nodeId": "n_oven",
+    "side": "auto"
+   },
+   "routing": "orthogonal",
+   "label": "",
+   "style": {
+    "color": "auto",
+    "width": 2.5,
+    "dash": "solid",
+    "arrowStart": "none",
+    "arrowEnd": "arrow",
+    "opacity": 1
+   }
+  },
+  "e_oven_to_shelf": {
+   "id": "e_oven_to_shelf",
+   "source": {
+    "nodeId": "n_oven",
+    "side": "auto"
+   },
+   "target": {
+    "nodeId": "n_shelf",
+    "side": "auto"
+   },
+   "routing": "orthogonal",
+   "label": "",
+   "style": {
+    "color": "auto",
+    "width": 2.5,
+    "dash": "solid",
+    "arrowStart": "none",
+    "arrowEnd": "arrow",
+    "opacity": 1
+   }
+  },
+  "e_shelf_to_counter": {
+   "id": "e_shelf_to_counter",
+   "source": {
+    "nodeId": "n_shelf",
+    "side": "auto"
+   },
+   "target": {
+    "nodeId": "n_counter",
+    "side": "auto"
+   },
+   "routing": "orthogonal",
+   "label": "",
+   "style": {
+    "color": "auto",
+    "width": 2.5,
+    "dash": "solid",
+    "arrowStart": "none",
+    "arrowEnd": "arrow",
+    "opacity": 1
+   }
+  },
+  "e_counter_to_oven": {
+   "id": "e_counter_to_oven",
+   "source": {
+    "nodeId": "n_counter",
+    "side": "auto"
+   },
+   "target": {
+    "nodeId": "n_oven",
+    "side": "auto"
+   },
+   "routing": "orthogonal",
+   "label": "",
+   "style": {
+    "color": "auto",
+    "width": 2.5,
+    "dash": "solid",
+    "arrowStart": "none",
+    "arrowEnd": "arrow",
+    "opacity": 1
+   }
+  }
+ },
+ "settings": {
+  "background": "#0f2440",
+  "layerSpacing": 240,
+  "showLayerPlanes": true,
+  "showGrid": true,
+  "showShadows": false,
+  "gridSize": 20,
+  "snapToGrid": true,
+  "labelMode": "flat",
+  "shapeTheme": "tiles",
+  "sim": {
+   "speed": 1,
+   "maxPackets": 400,
+   "seed": 1,
+   "showCounters": false
+  }
+ },
+ "views": [],
+ "diagrams": {
+  "g_inside": {
+   "id": "g_inside",
+   "name": "Inside the oven",
+   "layers": [
+    {
+     "id": "l_inside_main",
+     "name": "Oven",
+     "visible": true,
+     "locked": false,
+     "color": "#8a94a6"
+    }
+   ],
+   "groundLayerId": "l_inside_main",
+   "nodes": {
+    "n_inside_rack": {
+     "id": "n_inside_rack",
+     "layerId": "l_inside_main",
+     "kind": "art",
+     "label": "Rack",
+     "position": {
+      "x": 0,
+      "z": 0
+     },
+     "lift": 0,
+     "size": {
+      "width": 98,
+      "depth": 90,
+      "height": 24
+     },
+     "rotation": 0,
+     "style": {
+      "fill": "#5b63d6",
+      "stroke": "auto",
+      "strokeWidth": 0,
+      "textColor": "auto",
+      "fontSize": 17,
+      "bold": false,
+      "italic": false,
+      "opacity": 1
+     },
+     "concept": "chat-message",
+     "sim": {
+      "role": "source"
+     },
+     "art": "tiles/chat-message"
+    },
+    "n_inside_timer": {
+     "id": "n_inside_timer",
+     "layerId": "l_inside_main",
+     "kind": "art",
+     "label": "Timer",
+     "position": {
+      "x": 240,
+      "z": 0
+     },
+     "lift": 0,
+     "size": {
+      "width": 108,
+      "depth": 108,
+      "height": 16
+     },
+     "rotation": 0,
+     "style": {
+      "fill": "#dc2f2f",
+      "stroke": "auto",
+      "strokeWidth": 0,
+      "textColor": "auto",
+      "fontSize": 17,
+      "bold": false,
+      "italic": false,
+      "opacity": 1
+     },
+     "concept": "guardrail",
+     "sim": {
+      "delay": 0.1
+     },
+     "art": "tiles/guardrail"
+    }
+   },
+   "edges": {
+    "e_inside_rack_to_timer": {
+     "id": "e_inside_rack_to_timer",
+     "source": {
+      "nodeId": "n_inside_rack",
+      "side": "auto"
+     },
+     "target": {
+      "nodeId": "n_inside_timer",
+      "side": "auto"
+     },
+     "routing": "orthogonal",
+     "label": "",
+     "style": {
+      "color": "auto",
+      "width": 2.5,
+      "dash": "solid",
+      "arrowStart": "none",
+      "arrowEnd": "arrow",
+      "opacity": 1
+     }
+    }
+   },
+   "views": []
+  }
+ },
+ "factory": {
+  "scenarios": [
+   {
+    "id": "s_day",
+    "name": "A day of bread",
+    "about": "One order, baked twice.",
+    "load": "one",
+    "starts": [
+     {
+      "at": {
+       "node": "n_desk"
+      },
+      "when": 0
+     }
+    ],
+    "steps": [
+     {
+      "id": "k1",
+      "hops": [
+       {
+        "edge": "e_desk_to_oven"
+       }
+      ],
+      "say": ""
+     },
+     {
+      "id": "k2",
+      "hops": [
+       {
+        "edge": "e_inside_rack_to_timer",
+        "diagram": "g_inside"
+       }
+      ],
+      "say": "",
+      "looks": [
+       {
+        "node": "n_oven",
+        "label": "Oven hot"
+       }
+      ]
+     },
+     {
+      "id": "k3",
+      "hops": [
+       {
+        "edge": "e_oven_to_shelf"
+       }
+      ],
+      "say": ""
+     },
+     {
+      "id": "k4",
+      "hops": [
+       {
+        "edge": "e_shelf_to_counter"
+       }
+      ],
+      "say": "The loaf waits at the counter.",
+      "looks": [
+       {
+        "node": "n_oven",
+        "asDrawn": true
+       }
+      ]
+     },
+     {
+      "id": "k5",
+      "hops": [
+       {
+        "edge": "e_counter_to_oven"
+       }
+      ],
+      "say": ""
+     },
+     {
+      "id": "k6",
+      "hops": [
+       {
+        "edge": "e_inside_rack_to_timer",
+        "diagram": "g_inside"
+       }
+      ],
+      "say": ""
+     }
+    ],
+    "changes": [],
+    "expects": [],
+    "clock": {
+     "day": 0,
+     "hour": 9,
+     "lasts": 0,
+     "seed": 1
+    }
+   }
+  ],
+  "kinds": [],
+  "office": {
+   "from": 9,
+   "to": 17,
+   "weekends": false
+  },
+  "kept": []
+ }
+}

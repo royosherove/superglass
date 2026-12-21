@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -31,7 +32,7 @@ interface Drawn {
 }
 
 /** The name that the stage draws on the shape and the fill colour of its body, read from the scene. */
-const drawn = (page: Page) =>
+const drawn = (page: Page, shape = SHAPE) =>
   page.evaluate((id) => {
     const group = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): Drawn | undefined }).getObjectByName(`node:${id}`)
     const names: string[] = []
@@ -42,7 +43,7 @@ const drawn = (page: Page) =>
       if (child.isMesh && child.visible && child.material?.vertexColors && colours) fills.push(`#${new child.material.color.constructor().fromBufferAttribute(colours, 0).getHexString()}`)
     })
     return { name: names[0] ?? null, fill: fills[0] ?? null }
-  }, SHAPE)
+  }, shape)
 
 /** The shape of the file: its name and its fill colour. */
 const inFile = (page: Page) =>
@@ -272,3 +273,56 @@ for (const [ui, query] of [
     expect(errors).toEqual([])
   })
 }
+
+/**
+ * A bakery of this case's own (story-looks/bakery.json): an order goes into the oven, through the
+ * diagram inside it, to the shelf and the counter, and back into the oven. Its story has six steps. Story
+ * writes the caption of four of them: the second gives the oven another name and the fourth puts it back.
+ */
+const bakery = (): unknown => JSON.parse(readFileSync(new URL('./story-looks/bakery.json', import.meta.url), 'utf8'))
+
+test('in Story the caption under the stage and the row of the list say the name that a shape wears at the step, and its name as drawn before that step and after a step that puts it back', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&view=story&mode=2d')
+  await page.waitForFunction(() => !!window.__app.factory?.useRun)
+  await page.evaluate((doc) => {
+    const app = window.__app
+    app.useDoc.getState().setDocument(doc)
+    app.useUI.getState().setScenario('s_day')
+    app.runCommand('view.fit')
+  }, bakery())
+  await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe('s_day')
+  const caption = () => page.evaluate(() => (window.__app.factory.useRun.getState().caption?.text as string | undefined) ?? null)
+  const folded = page.getByTestId('story-tab').locator('.story-steps__list [role="option"][data-folded]')
+  /** At each stop: the caption under the stage, the words of its row, and the name that the stage draws on the oven (null inside it). */
+  const STOPS: Array<[caption: string, row: string, oven: string | null]> = [
+    ['A request comes in at Order desk and goes to Oven cold.', 'A request comes in at Order', 'Oven cold'],
+    ['Inside Oven hot: Rack hands the request to Timer.', 'Inside Oven hot: Rack hands', null],
+    ['Oven hot hands the request to Shelf.', 'Oven hot hands the request to', 'Oven hot'],
+    ['The loaf waits at the counter.', 'The loaf waits at the counter.', 'Oven cold'],
+    ['Inside Oven cold: Rack hands the request to Timer.', 'Inside Oven cold: Rack hands', null],
+  ]
+  const stands = async (at: number): Promise<void> => {
+    const [words, row, oven] = STOPS[at]
+    await expect.poll(() => beat(page)).toBe(at)
+    await viewAtRest(page)
+    await expect.poll(caption).toBe(words)
+    await expect(rows(page).nth(at)).toContainText(row)
+    if (oven !== null) await expect.poll(async () => (await drawn(page, 'n_oven')).name).toBe(oven)
+  }
+
+  await expect(rows(page)).toHaveCount(STOPS.length)
+  // The step that is told with the fourth names the oven as drawn again: the fourth put it back.
+  await expect(folded).toHaveCount(1)
+  await expect(folded).toContainText('Counter to Oven cold')
+  await page.locator('[data-testid="stage"]').click({ position: { x: 8, y: 300 } })
+  for (let at = 0; at < STOPS.length; at++) {
+    await page.keyboard.press("'")
+    await stands(at)
+  }
+  // Stepped back: each stop says what it said.
+  for (let at = STOPS.length - 2; at >= 0; at--) {
+    await page.keyboard.press(';')
+    await stands(at)
+  }
+  expect(errors).toEqual([])
+})

@@ -61,6 +61,23 @@ describe('the list of packs', () => {
     expect(asked).toEqual([PACKS_ADDRESS])
   })
 
+  it('hands on unread what the server said of where a pack came from where it is an object, and leaves the word out for anything else', async () => {
+    markThePage()
+    const said = { host: 'github.com', owner: 'harborworks', repo: 'crane-shapes', folder: 'kits/quay', asked: null, commit: 'c0de9a71'.repeat(5), at: '2026-11-03T09:30:00.000Z' }
+    const notParts = { host: 7, more: ['words'] }
+    const from = (value: unknown) => ({ ...HELLO, from: value })
+    const asked = serverAnswers({ folder: '/w/packs', packs: [from(said), from(notParts), from(null), from('github.com/harborworks/crane-shapes'), from([said]), from(7)] })
+    const packs = (await askPacks())?.packs ?? []
+    expect(packs.map((pack) => ('fromSaid' in pack ? pack.fromSaid : 'left out'))).toEqual([said, notParts, 'left out', 'left out', 'left out', 'left out'])
+    expect(packs[0].fromSaid).toBe(said)
+    // Every such pack is listed with everything else as a pack with no note is, and the list was asked once.
+    const theRest = (pack: object) => Object.fromEntries(Object.entries(pack).filter(([key]) => key !== 'byHand' && key !== 'fromSaid'))
+    expect(packs.map(theRest)).toEqual(Array.from({ length: 6 }, () => theRest(packs[2])))
+    expect(theRest(packs[2])).toMatchObject({ id: 'hello', name: 'Hello pack', icons: ['router', 'queue'] })
+    expect(packs.map((pack) => pack.byHand)).toEqual([false, false, true, false, false, false])
+    expect(asked).toEqual([PACKS_ADDRESS])
+  })
+
   it('holds the sentence of a pack as it came where it is a text that is not empty, and leaves it out for anything else', async () => {
     markThePage()
     const saying = (about: unknown) => ({ ...HELLO, about })
@@ -79,7 +96,7 @@ describe('the list of packs', () => {
   it('leaves out what is no pack, and of a pack what is no text', async () => {
     markThePage()
     serverAnswers({ folder: '/w/packs', packs: [null, 'hello', { id: 7, name: 'No id' }, { id: 'bare', name: 'Bare', from: { repository: 'a/b' }, icons: ['a', 3, null], faults: 'none' }] })
-    expect((await askPacks())?.packs).toEqual([{ id: 'bare', name: 'Bare', byHand: false, icons: ['a'], shapes: [], mark: '', left: [], faults: [] }])
+    expect((await askPacks())?.packs).toEqual([{ id: 'bare', name: 'Bare', byHand: false, fromSaid: { repository: 'a/b' }, icons: ['a'], shapes: [], mark: '', left: [], faults: [] }])
   })
 
   it('holds the shapes a pack brings by their ids: the names the server lists, and none where it lists none', async () => {

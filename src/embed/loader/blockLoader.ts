@@ -3,7 +3,7 @@ import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
 import type { Turn, Turns } from './frameTurns.ts'
-import { FRAME_ATTRIBUTE, GRAPHICS_LOST, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
 import type { BlockState, Unshown } from './loaderStates.ts'
 import { SENTENCES } from './viewerSentences.ts'
 
@@ -49,11 +49,72 @@ function silenceOf(ended: () => void): () => void {
  */
 export const LOSSES_BOUND = 2
 
+/** How tall a frame is: so many parts of its width high, between a least and a most height in pixels. */
+const TALL = { wide: 8, high: 5, least: 240, most: 720 }
+
 /**
  * The box of a frame: as wide as its block and five eighths as tall, from 240 to 720 pixels. It is set as
  * properties, which a page with a policy of its own lets through where it refuses a style written as text.
  */
-const FRAME_BOX = 'display:block;width:100%;aspect-ratio:8/5;min-height:240px;max-height:720px;border:0'
+const FRAME_BOX = `display:block;width:100%;aspect-ratio:${TALL.wide}/${TALL.high};min-height:${TALL.least}px;max-height:${TALL.most}px;border:0`
+
+/**
+ * What every box that keeps the room of a frame says beside its size. It takes no press: a link, a button
+ * or a field that the page puts into the block or lays beside it is pressed through the box, as if the box
+ * were not there. And it stands in the flow of its block, whatever position a rule of the page gives the
+ * boxes of its blocks.
+ */
+const TAKES_NO_PRESS = 'pointer-events:none;position:static'
+
+/**
+ * The same box at the head of a block, under the sentence of the block: it floats and its margin takes its
+ * width back, so it takes no room beside itself and the sentence stands over it from the top. A block that
+ * holds the box is then as tall as the box, with the sentence or without. Its width is nothing and its
+ * least width is the whole of its block: it is as wide as the block, and asks no width of a block that is as
+ * wide as what it holds, as a cell of a table is. A browser draws a box that floats over what stands in the
+ * block beside its letters, so the box takes no press.
+ */
+const BOX_UNDER_THE_SENTENCE = `${FRAME_BOX};float:left;margin-right:-100%;width:0;min-width:100%;${TAKES_NO_PRESS}`
+
+/**
+ * An empty box at the foot of a block that stands under every float before it. A block that does not hold
+ * its floats by itself then ends under the box at its head by what stands in it. A line in it has no height.
+ */
+const BOX_AT_THE_FOOT = `display:block;clear:both;height:0;margin:0;padding:0;border:0;line-height:0;font-size:0;${TAKES_NO_PRESS}`
+
+/** What makes one line in a box of no height: an empty box that stands in a line. */
+const ONE_LINE = `display:inline-block;${TAKES_NO_PRESS}`
+
+/** The height of a frame as a share of the width of its block, in hundredths. */
+const SHARE = (TALL.high / TALL.wide) * 100
+
+/**
+ * A box at the head of a block that takes no room and holds one line of no height where the foot of a frame
+ * lies: its padding makes it as tall as a frame, and its margin takes that height back, so the sentence of
+ * the block stands over it from the top.
+ */
+const LINE_UNDER_THE_ROOM = `display:block;height:0;margin:0;border:0;padding:0;padding-top:clamp(${TALL.least}px,${SHARE}%,${TALL.most}px);margin-bottom:clamp(-${TALL.most}px,-${SHARE}%,-${TALL.least}px);line-height:0;font-size:0;${TAKES_NO_PRESS}`
+
+/**
+ * How a page displays a block that stands in a row of cells. Such a block stands in its row by its first
+ * line, and by its foot where it holds no line, as when its frame stands alone in it.
+ */
+const STANDS_IN_A_ROW = 'table-cell'
+
+/**
+ * How a page displays a block that sits in a line of text. Such a block sits on its last line, and on its
+ * foot where it holds no line, as when its frame stands alone in it.
+ */
+const SITS_IN_A_LINE = 'inline-block'
+
+/** How far apart two edges that a browser measured may lie and still be one edge, in pixels. */
+const ONE_EDGE = 1
+
+/** How a page may display a block so that the block holds no float: as a part of a line, or as no box at all. */
+const BOXES_THAT_HOLD_NOTHING = ['inline', 'contents']
+
+/** The positions that take a box out of the flow of its block: a box that a rule of the page positions so keeps no room. */
+const OUT_OF_THE_FLOW = ['absolute', 'fixed']
 
 /** The key under which an element remembers that a loader took it: one for every copy of the loader in a page. */
 const TAKEN = Symbol.for(FRAME_ATTRIBUTE)
@@ -81,9 +142,9 @@ function ofItsKind<Thing extends object, Name extends keyof Thing & string>(thin
 }
 
 /** The blocks of a page, in its order, each with the text of its attribute as the browser hands it over: no text for a div of the class that has no attribute. Nothing of the text is read. */
-function blocksOf(page: Document): { block: Element; text: string | null }[] {
-  const found: { block: Element; text: string | null }[] = []
-  for (const block of ofItsKind(page, 'querySelectorAll')(BLOCK_CLASS.read.map((word) => `div.${word}`).join(','))) {
+function blocksOf(page: Document): { block: HTMLElement; text: string | null }[] {
+  const found: { block: HTMLElement; text: string | null }[] = []
+  for (const block of ofItsKind(page, 'querySelectorAll')<HTMLElement>(BLOCK_CLASS.read.map((word) => `div.${word}`).join(','))) {
     const name = BLOCK_ATTRIBUTE.read.find((attribute) => block.hasAttribute(attribute))
     found.push({ block, text: name === undefined ? null : block.getAttribute(name) })
   }
@@ -102,6 +163,113 @@ function sayWhy(page: Document, block: Element, state: Unshown): void {
   sentence.setAttribute(SAID_ATTRIBUTE, '')
   sentence.textContent = SENTENCES[state]
   block.appendChild(sentence)
+}
+
+/** The room that a block keeps for its frame. */
+interface Room {
+  /** The place of the frame where it stands in the block; none while the block keeps no room. */
+  place: () => Element | undefined
+  /** The block is measured, and keeps the room where it holds it. */
+  keep: () => void
+  /** The block keeps no room, and bears nothing of the loader for one. */
+  giveUp: () => void
+}
+
+/**
+ * The room of a block's frame, kept from the first: an empty box as large as the frame, at the head of the
+ * block and under its sentence. A block is as tall while it waits as when its diagram shows, so a frame that
+ * is laid or goes moves nothing else on the page. Only a sentence that is taller than the box makes its block
+ * taller until the diagram shows.
+ *
+ * Nothing is written on the block itself: how its page displays it, lays it among its neighbours, draws it
+ * under or over other things and positions what stands in it stays as the page has it. The room is two
+ * empty boxes inside the block at the most. A block that holds its floats by itself, as a cell, a block in a
+ * line or a block of items does, gets the box at its head alone. Any other block gets a second box at its
+ * foot, which stands under the first, so the block ends under the room by what stands in it. A block that
+ * sits in a line of text gets the box at its foot with one line of no height in it: the block then sits in
+ * its line by its foot while it waits, as it does when its diagram shows. A block that its page lays as a
+ * cell gets a box after the one at its head, which takes no room and holds one line at the foot of the
+ * room: the cell then stands in its row by that foot while it waits, as it does when its diagram shows.
+ *
+ * The room is kept only where the browser, measured, lays it so: the block ends at or under the foot of the
+ * box at its head, and the box at its foot stands under that box alone. It would stand under a float of the
+ * page too, so it is measured before the box at the head is there: where it then stands lower than by
+ * itself, a float stands beside the block. Such a block keeps no room, nor does one that is not laid out,
+ * one that its page displays as a part of a line or as no box, one whose height its page fixes under the
+ * room, or one in which a rule of the page that wins over the style of the box takes the box out of the
+ * flow: both boxes go, and the frame is laid at the foot of the block. A block is measured when it is taken
+ * and again each time its frame is laid.
+ *
+ * The boxes take no press, and neither does a frame that stands in the place while its block says loading:
+ * what the page puts into the block is pressed while the diagram waits and loads. A frame takes its presses
+ * from the word that it says after loading.
+ */
+function roomOf(page: Document, block: HTMLElement): Room {
+  const emptyBox = (mark: string, box: string): HTMLElement => {
+    const made = ofItsKind(page, 'createElement')('span')
+    made.setAttribute(mark, '')
+    made.style.cssText = box
+    return made
+  }
+  const place = emptyBox(PLACE_ATTRIBUTE, BOX_UNDER_THE_SENTENCE)
+  const foot = emptyBox(FOOT_ATTRIBUTE, BOX_AT_THE_FOOT)
+  const withALine = (box: HTMLElement): HTMLElement => {
+    const line = ofItsKind(page, 'createElement')('span')
+    line.style.cssText = ONE_LINE
+    box.appendChild(line)
+    return box
+  }
+  const footWithALine = withALine(emptyBox(FOOT_ATTRIBUTE, BOX_AT_THE_FOOT))
+  const lineUnderTheRoom = withALine(emptyBox(LINE_ATTRIBUTE, LINE_UNDER_THE_ROOM))
+  const leaves = (box: Element): void => void (box.parentNode === block && block.removeChild(box))
+  const footOf = (box: Element): number => box.getBoundingClientRect().bottom
+  const styleOf = (thing: Element): CSSStyleDeclaration | undefined => ofItsKind(page, 'defaultView')?.getComputedStyle(thing)
+  const holdsThePlace = (): boolean => !OUT_OF_THE_FLOW.includes(styleOf(place)?.position ?? '') && footOf(block) >= footOf(place) - ONE_EDGE
+  /** The box at the foot comes into the block, and is measured by itself and under the floats before it. */
+  const besideAFloat = (): boolean => {
+    foot.style.setProperty('clear', 'none')
+    block.appendChild(foot)
+    const byItself = footOf(foot)
+    foot.style.setProperty('clear', 'both')
+    return footOf(foot) > byItself + ONE_EDGE
+  }
+  const giveUp = (): void => {
+    for (const box of [place, foot, footWithALine, lineUnderTheRoom]) leaves(box)
+  }
+  const keep = (): void => {
+    giveUp()
+    const display = block.getClientRects().length > 0 ? styleOf(block)?.display : undefined
+    if (display === undefined || BOXES_THAT_HOLD_NOTHING.includes(display)) return
+    block.insertBefore(place, block.firstChild)
+    if (holdsThePlace()) {
+      if (display === SITS_IN_A_LINE) block.appendChild(footWithALine)
+      if (display === STANDS_IN_A_ROW) block.insertBefore(lineUnderTheRoom, place.nextSibling)
+      return
+    }
+    leaves(place)
+    if (besideAFloat()) return leaves(foot)
+    block.insertBefore(place, block.firstChild)
+    if (!holdsThePlace()) giveUp()
+  }
+  return { place: () => (place.parentNode === block ? place : undefined), keep, giveUp }
+}
+
+/** A frame or its place comes to stand where the other stood, or at the head of the block where the page took the other out. */
+function standsFor(block: Element, comes: Element, stood: Element): void {
+  if (stood.parentNode === block) block.replaceChild(comes, stood)
+  else block.insertBefore(comes, block.firstChild)
+}
+
+/** A frame comes into its block: into the place that the block kept, or to the foot of a block that keeps none. */
+function frameComes(block: Element, frame: Element, place: Element | undefined): void {
+  if (place === undefined) block.appendChild(frame)
+  else standsFor(block, frame, place)
+}
+
+/** A frame leaves its block, and the place that the block keeps stands there again. */
+function frameLeaves(block: Element, frame: Element, place: Element | undefined): void {
+  if (place !== undefined) standsFor(block, place, frame)
+  else if (frame.parentNode === block) block.removeChild(frame)
 }
 
 /** What stood in the block before its frame (the sentence of whoever made the block) leaves it, and is answered. The frame is not moved: a frame that is moved loads anew. */
@@ -124,16 +292,18 @@ function turnsIn(page: Document): Turns {
 const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /**
- * One frame in a block, with scripts and nothing more: an origin of its own, so no reach to the page that
- * holds it. Its page holds a token that no other document knows. Each time the frame has loaded, whatever
+ * One frame in a block, in the place that the block kept for it, with scripts and nothing more: an origin of
+ * its own, so no reach to the page that holds it. The frame stands under the sentence of its block while the
+ * block says loading, and takes no press there; a frame that says anything else fills its box, takes its presses, and stands in the block as a box of its
+ * own, as does every frame of a block that keeps no place. Its page holds a token that no other document knows. Each time the frame has loaded, whatever
  * stands in it is handed a new port and nothing more, and the port of the load before is closed. The text of the block goes over the port once the first word
- * that comes back is that token; a document that says anything else first has had its one word. The block
+ * that comes back is that token, when the turn of the frame hands it (./frameTurns.ts); a document that says anything else first has had its one word. The block
  * then says what the frame says, and nothing that the frame says becomes more than one of eight words. Any
  * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted;
  * the token is said over the turn, which times the frame by it.
  *
- * It answers with the way to take the frame away again: the frame goes where it still stands in its block, its
- * port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
+ * It answers with the way to take the frame away again: the frame goes where it still stands in its block and
+ * the place of a block that keeps one is kept again, its port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
  * waits. A frame that says, after its token, that the browser took its graphics away is not left standing over
  * a dead picture, a block out of which the page took the frame is not left saying shown over nothing, and a
  * frame that has loaded a document that does not say its token is not left standing in the place of the
@@ -144,7 +314,7 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * that says no load, at first or after its diagram showed, is handed no port and no text, and stays until it
  * says a load.
  */
-function layFrame(page: Document, block: Element, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
+function layFrame(page: Document, block: Element, place: Element | undefined, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
     if (state !== 'loading') turn.giveBack()
@@ -156,7 +326,7 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
   // The page scrolls, never the frame: a wheel over a diagram must reach the page.
   frame.setAttribute('scrolling', 'no')
   frame.title = FRAME_TITLE
-  frame.style.cssText = FRAME_BOX
+  frame.style.cssText = place === undefined ? FRAME_BOX : BOX_UNDER_THE_SENTENCE
   /** Ends the hearing of the load before, and answers whether that load had said nothing. */
   let endEarlier = (): boolean => false
   /** What the frame stood in for since its block said shown. */
@@ -185,6 +355,7 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
+      if (state !== 'loading') frame.style.cssText = FRAME_BOX
       if (state === 'shown') sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
@@ -194,8 +365,8 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
         heard = 'its token'
         silenceEnds()
         says('loading')
-        port1.postMessage(text)
-        turn.saidItsToken()
+        // The text goes over this port while it is the one that hears: a frame that went or loaded anew meanwhile gets none over it.
+        turn.saidItsToken(() => void (heard === 'its token' && port1.postMessage(text)))
       } else {
         hearNoMore()
         frameLost()
@@ -204,11 +375,13 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
     says('loading')
     // A sandboxed frame's origin has no name, so the port is handed over under `*`: the port, and never the diagram.
     frame.contentWindow?.postMessage(PORT_WORD, '*', [port2])
+    // Said after the port is posted: a text that waited for this load goes out behind the port, and so behind the token that answers it.
+    turn.saidItsLoad()
   }
   // Every load is heard: a frame loads anew when its block is moved in the page, and whatever then stands in it is handed over to as at first.
   frame.addEventListener('load', hears)
   frame.srcdoc = framePage(stage, token)
-  block.appendChild(frame)
+  frameComes(block, frame, place)
   // A page may take the frame out of its block, as one that writes the text of the block anew does: a watcher of the block's children says so.
   const Watcher = ofItsKind(page, 'defaultView')?.MutationObserver
   const children = Watcher && new Watcher(() => void (frame.parentNode !== block && frameLost()))
@@ -217,7 +390,7 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
     children?.disconnect()
     frame.removeEventListener('load', hears)
     endEarlier()
-    if (frame.parentNode === block) block.removeChild(frame)
+    frameLeaves(block, frame, place)
     for (const node of sentence) block.appendChild(node)
     says('waiting')
   }
@@ -225,10 +398,10 @@ function layFrame(page: Document, block: Element, text: string, stage: StageLaid
 
 /** What bears a mark of the loader and came with the text of the page (a page saved while it showed) goes: such a frame has no port, and such a sentence would be said twice. */
 function dropWhatCameWithThePage(block: Element): void {
-  for (const child of [...block.children]) if ([FRAME_ATTRIBUTE, SAID_ATTRIBUTE].some((mark) => ofItsKind(child, 'hasAttribute')(mark))) block.removeChild(child)
+  for (const child of [...block.children]) if ([FRAME_ATTRIBUTE, PLACE_ATTRIBUTE, LINE_ATTRIBUTE, FOOT_ATTRIBUTE, SAID_ATTRIBUTE].some((mark) => ofItsKind(child, 'hasAttribute')(mark))) block.removeChild(child)
 }
 
-function take(page: Document, block: Element, text: string | null, stage: StageLaid): void {
+function take(page: Document, block: HTMLElement, text: string | null, stage: StageLaid): void {
   if (takenBefore(block)) return
   dropWhatCameWithThePage(block)
   block.setAttribute(VIEWER_ATTRIBUTE, stage.version)
@@ -236,6 +409,13 @@ function take(page: Document, block: Element, text: string | null, stage: StageL
   if (text === null) return sayWhy(page, block, 'no JSON')
   if (text.length > BLOCK_BOUND) return sayWhy(page, block, 'too long')
   say(block, 'waiting')
+  const room = roomOf(page, block)
+  room.keep()
+  /** The block gets no frame from here on: it says so, and keeps no room for one. */
+  const refused = (): void => {
+    room.giveUp()
+    say(block, 'refused')
+  }
   const turns = turnsIn(page)
   let losses = 0
   /** The frame of the block is lost and goes, and the block is laid anew when its turn comes: so many times, then it says refused for good. */
@@ -243,15 +423,16 @@ function take(page: Document, block: Element, text: string | null, stage: StageL
     losses += 1
     const forGood = losses > LOSSES_BOUND
     turns.frameGoes(block, forGood)
-    if (forGood) say(block, 'refused')
+    if (forGood) refused()
   }
   turns.wait(block, (turn) => {
     say(block, 'loading')
     try {
-      return layFrame(page, block, text, stage, turn, frameLost)
+      room.keep()
+      return layFrame(page, block, room.place(), text, stage, turn, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
-      say(block, 'refused')
+      refused()
       turn.giveBack()
       return undefined
     }

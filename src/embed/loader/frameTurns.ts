@@ -9,9 +9,13 @@
  * own or one of a process apart: while the script of one frame is read there, a frame that has just loaded
  * cannot say its token, and a frame may stay silent only so long. So the frames that load beside a frame must
  * be read within a share of that silence (`READING_SHARE`): this many where the thread reads a frame quickly,
- * fewer where it is slow, and one where it is too slow for two or has not been timed (`TIMED_ALONE`). Frames
- * that are laid together move the page under a person once, where frames that are laid one after another move
- * it each time.
+ * fewer where it is slow, and one where it is too slow for two or has not been timed (`TIMED_ALONE`).
+ *
+ * A frame that has said its token is handed its text and makes its stage of it, which may hold the thread for
+ * longer than a frame may stay silent: a large diagram takes that long on a slow device. So no frame is read
+ * while another makes its stage: none is laid beside a frame that has said its token until that frame's turn
+ * ends, and a text is handed only when the frames beside its frame have said a load. A frame that has said
+ * its load has been read, and its token is the answer to a port that the page posted before that text.
  */
 export const LOADING_AT_ONCE = 4
 
@@ -38,8 +42,15 @@ export const LIVE_AT_ONCE = 6
 export interface Turn {
   /** The frame no longer loads: its turn is free. A second call does nothing. */
   giveBack: () => void
-  /** The frame has said the token of its own page: the thread of the frames has read it. */
-  saidItsToken: () => void
+  /** The frame has said a load: the thread of the frames has read what stands in it, and no text waits for it from here on. It frees no turn and times nothing. */
+  saidItsLoad: () => void
+  /**
+   * The frame has said the token of its own page. Its text is handed (`hand`) once no frame beside it is still
+   * to be read, at once where none is; or when the time in which the frames beside one are read has passed,
+   * after which no text waits for those frames again. A frame that says its token anew before that has the
+   * newer way to hand its text kept, and the older one dropped.
+   */
+  saidItsToken: (hand: () => void) => void
 }
 
 /**
@@ -82,6 +93,12 @@ function farFromSight(block: Element, view: View | null): number {
  * frame loads at a time until so many have been timed, and again after a frame was lost (`frameGoes`): the
  * thread may have become slower than it was timed.
  *
+ * The frames that load are read first and make their stages after: while one of them has said neither a load
+ * nor its token, the text of another waits, and while one that has said its token holds its turn, no other is
+ * laid. A text waits for the share of the silence at the most, in which the frames beside one are read: a
+ * frame that has said no load by then holds the texts of those laid with it that long, once, and no text
+ * after that.
+ *
  * Where as many frames stand as may, a block that is near gets its frame only in the place of one that stands
  * farther from the seen part than the block itself: the farthest goes, and its block waits to be laid anew.
  * A block that the page took away gives the place and the turn of its frame back at the next walk, and is laid
@@ -95,15 +112,40 @@ export function frameTurns(view: View | null, silence: number): Turns {
   /** The blocks whose frames stand, each with the way to take its frame away and the way to lay it anew. */
   const live = new Map<Element, { away: () => void; lay: LaysFrame }>()
   let loading = 0
+  /** In how long the frames beside a frame must be read, in milliseconds: it says how many load at one time, and how long a text waits for them. */
+  const readBeside = silence * READING_SHARE
   /** How long the thread took over each of the last frames that were timed, in milliseconds, the newest last. */
   let readings: number[] = []
   /** The laying that is being timed: the one that was made while no frame held a turn. */
   let timed: Turn | undefined
+  /** The turns of the frames that have said neither a load nor their tokens and that a text waits for: the thread has them to read still. */
+  const unread = new Set<Turn>()
+  /** The turns of the frames that have said their tokens: each makes its stage, or will once it is handed its text. */
+  const read = new Set<Turn>()
+  /** The texts that wait for the frames that are unread, each with the way to hand it and the timer that ends its wait. */
+  const texts = new Map<Turn, { hand: () => void; waitEnds: ReturnType<typeof setTimeout> }>()
+
+  /** The texts that wait are handed, once no frame is unread. */
+  const handTexts = (): void => {
+    if (unread.size > 0) return
+    const handed = [...texts.values()]
+    texts.clear()
+    for (const { hand, waitEnds } of handed) {
+      clearTimeout(waitEnds)
+      hand()
+    }
+  }
+
+  /** A text has waited as long as one waits: the frames that are unread still were not read in that time, and no text waits for them from here on. */
+  const waitedOut = (): void => {
+    unread.clear()
+    handTexts()
+  }
 
   /** How many frames may be loading now: one, and as many beside it as are read in the share of the silence. A time that is no time, as of a clock that was set back, leaves one. */
   const atOnce = (): number => {
     if (readings.length < TIMED_ALONE) return 1
-    const beside = Math.floor((silence * READING_SHARE) / Math.max(...readings))
+    const beside = Math.floor(readBeside / Math.max(...readings))
     return beside >= 1 ? Math.min(LOADING_AT_ONCE, 1 + beside) : 1
   }
 
@@ -146,7 +188,7 @@ export function frameTurns(view: View | null, silence: number): Turns {
   const walk = (): void => {
     goneFromThePage()
     for (const block of [...near].sort((one, other) => far(one) - far(other))) {
-      if (loading >= atOnce()) return
+      if (loading >= atOnce() || read.size > 0) return
       const lay = waiting.get(block)
       if (lay === undefined || !makesRoomFor(block)) continue
       near.delete(block)
@@ -159,17 +201,30 @@ export function frameTurns(view: View | null, silence: number): Turns {
           if (!held) return
           held = false
           loading -= 1
+          unread.delete(turn)
+          read.delete(turn)
+          handTexts()
           next()
         },
-        saidItsToken() {
-          if (timed !== turn) return
-          timed = undefined
-          readings = [...readings, Date.now() - laidAt].slice(-TIMED_ALONE)
+        saidItsLoad() {
+          unread.delete(turn)
+          handTexts()
+        },
+        saidItsToken(hand) {
+          if (timed === turn) {
+            timed = undefined
+            readings = [...readings, Date.now() - laidAt].slice(-TIMED_ALONE)
+          }
+          unread.delete(turn)
+          if (held) read.add(turn)
+          texts.set(turn, { hand, waitEnds: texts.get(turn)?.waitEnds ?? setTimeout(waitedOut, readBeside) })
+          handTexts()
           next()
         },
       }
       timed = loading === 0 ? turn : undefined
       loading += 1
+      unread.add(turn)
       setTimeout(turn.giveBack, TURN_BOUND)
       const away = lay(turn)
       if (away) live.set(block, { away, lay })

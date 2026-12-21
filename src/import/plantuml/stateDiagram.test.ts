@@ -192,6 +192,18 @@ describe('a PlantUML state diagram, as a drawing with no places', () => {
     expect(refusalOf(diagramOf('state Idle', '(*) --> Idle'))).toEqual({ kind: 'own', key: 'activity' })
   })
 
+  it('opens a file of lines of the preprocessor and a note alone where its last line tells a state diagram, counts those lines, and refuses the same file without that line', () => {
+    const alone = ['!include /opt/kit/states.puml', '!define KIT', 'note "kept apart" as N1']
+    expect(refusalOf(diagramOf(...alone))).toEqual({ kind: 'own', key: 'macros' })
+    const oneState = diagramOf(...alone, 'state Idle')
+    expect(drawnOf(oneState)).toMatchObject({ shapes: [state('Idle')], zones: [], connectors: [] })
+    expect(leftOutOfFile(oneState)).toEqual({ preprocessor: 2, notes: 1 })
+    const started = diagramOf(...alone, '[*] --> Idle')
+    expect(drawnOf(started).shapes).toEqual([start(), state('Idle')])
+    expect(ends(drawnOf(started))).toEqual([[{ shape: 0 }, { shape: 1 }]])
+    expect(leftOutOfFile(started)).toEqual({ preprocessor: 2, notes: 1 })
+  })
+
   it('draws the kinds, the signs, the zones and the ends of connectors that the Mermaid reader draws of the same diagram', () => {
     const lines = ['[*] --> Idle', 'Idle --> Open', 'state Open {', '[*] --> Reading', 'Reading --> [*]', '}', 'state Pick <<choice>>', 'Open --> Pick', 'state Split <<fork>>', 'Pick --> Split', 'Split --> [*]']
     const mermaid = mermaidDrawnOf(bytesOf(stateDiagram(lines)))

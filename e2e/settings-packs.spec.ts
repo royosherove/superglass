@@ -54,6 +54,12 @@ const SCRIPT = '/home/me/app/cli/bin.js'
 /** What the stood-in server says of itself: these cases read the home folder of it. */
 const FACTS: ConnectFacts = { address: 'http://127.0.0.1:4317', reach: 'this-computer', workspace: '/home/me/diagrams', home: '/home/me', command: { script: SCRIPT, built: true }, entry: mcpEntry(SCRIPT), skill: { folder: '/home/me/app/skills' }, open: [] }
 const HELLO = { id: 'hello', name: 'Hello pack', about: '', release: '1.0.0', from: null, mark: '1', icons: ['router', 'trap', 'gate'], shapes: [], left: [], faults: [] }
+/** Where a pack was installed from, as the server says it of a row: a repository, a folder, a commit and a day of this file's own. */
+const QUAY_FROM = { host: 'github.com', owner: 'harborworks', repo: 'crane-shapes', folder: 'kits/quay', asked: null, commit: 'c0de9a71'.repeat(5), at: '2026-11-03T09:30:00.000Z' }
+const QUAY = { ...HELLO, id: 'quay', name: 'Quay pack', from: QUAY_FROM }
+/** The longest address that the server can say: 300 letters. */
+const FAR_FROM = { ...QUAY_FROM, owner: 'h'.repeat(39), repo: 'c'.repeat(100), folder: `${'q'.repeat(79)}/${'y'.repeat(79)}` }
+const FAR = { ...HELLO, id: 'far', name: 'Far pack', from: FAR_FROM }
 
 /**
  * The page as a server that reads packs hands it out, with that server's mark (server/static.ts), or as plain
@@ -301,6 +307,44 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const [name, holds, panel] = await Promise.all([yours.locator('.settings-packs__name').boundingBox(), yours.locator('.settings-packs__holds').boundingBox(), list(page).boundingBox()])
       expect(await yours.locator('.settings-packs__name').evaluate((cell) => cell.scrollWidth <= cell.clientWidth)).toBe(true)
       expect(name && holds && panel && name.x + name.width <= holds.x && holds.x + holds.width <= panel.x + panel.width).toBe(true)
+    })
+
+    test('a pack that was installed from an address says where it is from in one line under its row, with one chip that is cut inside itself, at the usual text and at the largest; a part that looks like markup leaves the line out', async ({ page }) => {
+      const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
+      const picture = `${less}img src=x onerror=hit()${greater}`
+      await page.addInitScript(() => {
+        Object.assign(window, { hits: 0, hit: () => (window as unknown as { hits: number }).hits++ })
+      })
+      await openPacksOf(page, query, { packs: [QUAY, FAR, { ...HELLO, id: 'odd', name: 'Odd pack', from: { ...QUAY_FROM, folder: picture } }, HELLO] })
+      const yours = list(page).getByRole('list', { name: 'Your packs', exact: true })
+      const far = `${FAR_FROM.owner}/${FAR_FROM.repo}/${FAR_FROM.folder}`
+      const looked = async (): Promise<void> => {
+        await expect(yours.locator('[data-pack-from]')).toHaveCount(2)
+        expect(await yours.locator('[data-pack-from]').allTextContents()).toEqual(['From “harborworks/crane-shapes/kits/quay”, commit c0de9a7, installed on 2026-11-03.', `From “${far}”, commit c0de9a7, installed on 2026-11-03.`])
+        expect(await yours.locator('.k-namechip').allTextContents()).toEqual(['harborworks/crane-shapes/kits/quay', far])
+        // A pack whose parts are not as the app writes them is the row that a pack with no note is.
+        expect((await rowsOf(yours)).slice(2)).toEqual(['Odd pack 3 pictures odd/', 'Hello pack 3 pictures hello/'])
+        // The long address is cut inside its chip; no word leaves the tab, and each name keeps its room.
+        expect(await yours.locator('.k-namechip').evaluateAll((chips) => chips.map((chip) => chip.scrollWidth > chip.clientWidth))).toEqual([false, true])
+        expect(await list(page).evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true)
+        const panel = (await list(page).boundingBox())!
+        for (const line of await yours.locator('[data-pack-from], .k-namechip').all()) {
+          const box = (await line.boundingBox())!
+          expect(box.x >= panel.x && box.x + box.width <= panel.x + panel.width).toBe(true)
+        }
+        expect(await yours.locator('.settings-packs__name').evaluateAll((names) => names.every((name) => name.scrollWidth <= name.clientWidth))).toBe(true)
+        // The line holds nothing to press and nothing that a stranger made.
+        await expect(yours.locator('[data-pack-from]').locator('a, button, [tabindex], [title], [aria-label], [href]')).toHaveCount(0)
+        expect(await made(yours)).toEqual([0, []])
+      }
+      await looked()
+
+      await page.evaluate(() => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: '150' })))
+      await openApp(page, query)
+      await showSettings(page)
+      await toSettingsTab(page, PACKS)
+      await looked()
+      expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
     })
 
     test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {

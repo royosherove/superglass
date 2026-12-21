@@ -177,10 +177,10 @@ describe('a PlantUML file with a body of very many or very long lines', () => {
 })
 
 const sign = String.fromCodePoint
-const [COMMA, QUOTE, DOLLAR, EQUALS, OPENS, CLOSES] = [44, 34, 36, 61, 40, 41].map((code) => sign(code))
+const [COMMA, QUOTE, DOLLAR, EQUALS, OPENS, CLOSES, APOSTROPHE] = [44, 34, 36, 61, 40, 41, 39].map((code) => sign(code))
 
 /** What a line that calls a macro of the table may go on as, where a careless walk would read it again and again: each made of its code points. */
-const SLOW_IN_A_CALL: readonly string[] = [COMMA, QUOTE, QUOTE + COMMA, DOLLAR, EQUALS, DOLLAR + 'a' + EQUALS, DOLLAR + 'a' + EQUALS + QUOTE, OPENS, CLOSES, 'x', 'x ', ' ']
+const SLOW_IN_A_CALL: readonly string[] = [COMMA, QUOTE, QUOTE + COMMA, DOLLAR, EQUALS, DOLLAR + 'a' + EQUALS, DOLLAR + 'a' + EQUALS + QUOTE, OPENS, CLOSES, 'x', 'x ', ' ', APOSTROPHE + ' ']
 const CALLED = ['Person', 'Container', 'System_Boundary', 'Node', 'Rel', 'RelIndex', 'LAYOUT_TOP_DOWN', 'Lay_D']
 
 const callsOfLines = (length: number): Uint8Array =>

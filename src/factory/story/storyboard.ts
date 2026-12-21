@@ -3,10 +3,12 @@ import type { Tone } from '../../model/factory'
 import type { ArchDocument, FactoryRun, NodeRef, RunItem, RunTotals, Scenario } from '../../model/types'
 import type { Beat, FactoryGraph, RunReader, Station } from '../engine/types'
 import { doerWords, formatClock, formatSpan, formatTokens, readingSeconds } from '../words'
-import { capital, captionFor, firstWords, leadOf, readStep, shapeName, startCaption } from './captions'
+import { capital, captionFor, firstWords, leadOf, nameWorn, readStep, shapeName, startCaption } from './captions'
 import type { StepReading } from './captions'
 import { endLine, factsOf, journeyOf, tellsWait, waitInWords } from './facts'
 import type { StepFacts } from './facts'
+import { namesWornAt } from './namesWorn'
+import type { NamesWorn } from './namesWorn'
 import { stepsOf, workName } from './path'
 import type { Storyboard, StoryFrame } from './types'
 
@@ -67,9 +69,9 @@ function sentence(text: string): string {
   return text === '' || /[.!?…:]$/.test(text) ? text : `${text}.`
 }
 
-/** The hop of a beat in words: "Bedrock to Pull request"; a split as "Planning to Coding agent and Test agent"; '' when nothing moves. */
-function movesOf(reading: StepReading): string {
-  const hops = reading.hops.map((hop) => ({ from: shapeName(hop.from), to: shapeName(hop.to) }))
+/** The hop of a beat in words, each shape as it is worn at the beat: "Bedrock to Pull request"; a split as "Planning to Coding agent and Test agent"; '' when nothing moves. */
+function movesOf(reading: StepReading, worn: NamesWorn): string {
+  const hops = reading.hops.map((hop) => ({ from: nameWorn(hop.from, worn), to: nameWorn(hop.to, worn) }))
   if (hops.length === 0) return ''
   const from = new Set(hops.map((hop) => hop.from))
   const to = new Set(hops.map((hop) => hop.to))
@@ -77,7 +79,7 @@ function movesOf(reading: StepReading): string {
   return hops.map((hop) => `${hop.from} to ${hop.to}`).join('; ')
 }
 
-/** When and where a piece of work enters, as the record has it: "Monday 09:00 at Chat message". */
+/** When and where a piece of work enters, as the record has it: "Monday 09:00 at Chat message". The shape by its name as drawn: it stands before the first step. */
 function startsOf(run: FactoryRun, graph: FactoryGraph, reader: RunReader, work: RunItem): string {
   const [day, hour] = formatClock(run, work.born).split(' ')
   const when = `${WEEKDAYS[day] ?? day} ${hour}`
@@ -125,11 +127,11 @@ function totalsLine(totals: RunTotals, fate: RunItem['fate'], people: number): s
   return line.endsWith(touched) ? `${line.slice(0, line.length - touched.length)}${tokens}, ${touched}` : `${line}, ${tokens}`
 }
 
-/** The name of the shape a caption points at; '' when it points at none, or at one that is gone. */
-function pointedAt(graph: FactoryGraph, at: NodeRef | undefined): string {
+/** The name of the shape a caption points at, as it is worn at the beat; '' when it points at none, or at one that is gone. */
+function pointedAt(graph: FactoryGraph, at: NodeRef | undefined, worn: NamesWorn): string {
   if (!at) return ''
   for (const station of graph.stations.values()) {
-    if (station.nodeId === at.node && (station.diagram ?? null) === (at.diagram ?? null)) return shapeName(station)
+    if (station.nodeId === at.node && (station.diagram ?? null) === (at.diagram ?? null)) return nameWorn(station, worn)
   }
   return ''
 }
@@ -190,6 +192,7 @@ export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: Fac
     const told = stepsOf(scenario, beat)
     // What the beat is in the record: its hops, and the hop it ends on. A tour's beats move nothing.
     const reading = tour ? null : readStep(run, graph, beat, reader)
+    const worn = namesWornAt(scenario, beats, beat.index)
     frames.push({
       kind: 'step',
       beat: beat.index,
@@ -200,9 +203,9 @@ export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: Fac
         .map((step) => (typeof step.notes === 'string' ? step.notes.trim() : ''))
         .filter((notes) => notes !== '')
         .join('\n'),
-      moves: reading ? movesOf(reading) : '',
+      moves: reading ? movesOf(reading, worn) : '',
       tone: words.tone,
-      facts: reading ? factsLine(factsOf(run, reader, graph, beat), reading.last?.to ?? null) : pointedAt(graph, told.find((step) => step.at !== undefined)?.at),
+      facts: reading ? factsLine(factsOf(run, reader, graph, beat), reading.last?.to ?? null) : pointedAt(graph, told.find((step) => step.at !== undefined)?.at, worn),
     })
     seconds += STORY_PACE.glide + restOn(words.text)
   }

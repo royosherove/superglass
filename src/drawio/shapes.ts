@@ -7,7 +7,9 @@ import { DRAWIO_LIMITS } from './limits'
 import { dashUnseen, wordsUnseen } from './looks'
 import type { Cell, Reading } from './read'
 import { rideOn, seatRiders } from './riders'
-import { isThreatModel, markIdOf, readAsThreatModel } from './soft'
+import { standsOnShape } from './pipePieces'
+import { isThreatModel, markIdOf, readAsThreatModel, storesThatArePipes } from './soft'
+import type { Style } from './style'
 import { turnUnseen } from './turn'
 
 /** A shape that is made of a cell: its kind, the place of its middle and its sides, and which shape of the file it is. */
@@ -93,6 +95,11 @@ function drawnAs({ style }: Cell, holds: boolean): Pick<Shape, 'kind' | 'concept
   if (ours?.kind === 'zone') return { kind: 'zone' }
   if (ours && !holds) return { kind: ours.kind, concept: ours.id }
   if (holds) return style.outline !== 'plain' && style.outline !== 'zone' ? { kind: 'zone', counted: 'nowZones' } : { kind: 'zone' }
+  return byOutline(style)
+}
+
+/** What a shape is drawn as by its outline alone: one that is no shape of the catalogue and on which nothing stands. */
+function byOutline(style: Style): Pick<Shape, 'kind' | 'counted'> {
   switch (style.outline) {
     case 'plain':
       if (style.bare) return { kind: 'text' }
@@ -265,6 +272,17 @@ export function shapesOf(reading: Reading): Placed {
     const made = placed.made.get(cell)
     if (made) made.row = placed.shapes.push(made)
     else if (stands.get(cell)?.leftOut) placed.leftOut.add(cell)
+  }
+  // The pipes of a drawing are no stores: each is drawn as its outline, before the page is asked what it is.
+  const madeOf = (id: string): Shape | undefined => {
+    const cell = id ? reading.byId.get(id) : undefined
+    return cell && placed.made.get(cell)
+  }
+  for (const pipe of storesThatArePipes(placed.shapes, reading.cells, standsOnShape(reading.byId, placed.made), madeOf)) {
+    const plain = byOutline(pipe.cell.style)
+    if (plain.counted) tally[plain.counted]++
+    delete pipe.concept
+    Object.assign(pipe, plain)
   }
   // A mark is told from its own style, so the page is known to be a threat model before a box is held against it.
   const threatModel = isThreatModel(placed.shapes)

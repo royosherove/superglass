@@ -27,6 +27,9 @@ import { TAB_PACKS } from './words'
 /** The dialog that installs packs from an address: loaded when it is first opened. */
 const InstallDialog = lazy(() => import('../packs/InstallDialog'))
 
+/** The line that says where an installed pack is from: loaded when a pack first carries what the server said of it. Where it does not load, nothing is laid. */
+const PackFromLine = lazy(() => import('../myShapes/PackFromLine').catch(() => ({ default: () => null })))
+
 /** The packs that come with the app and hold a shape: a pack that brings an icon set alone holds none. */
 const PACKS_OF_SHAPES = SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
 
@@ -170,10 +173,15 @@ function usePacks(shown: boolean): Looked {
   return { list: answer?.list, looking: asks > 0 && answer?.to !== asks, look: () => setAsks((count) => count + 1) }
 }
 
-/** A pack of the workspace as a row, and under it what the server says of it, whole. */
+/** A pack of the workspace as a row; under it where it is from, for a pack of which the server said so, and what the server says of it, whole. */
 function PackRow({ pack }: { pack: Pack }) {
   return (
     <Row name={packNameOf(pack)} note={packBrings(pack)} where={folderSays(pack.id)}>
+      {'fromSaid' in pack && (
+        <Suspense fallback={null}>
+          <PackFromLine said={pack.fromSaid} className="settings-packs__from" />
+        </Suspense>
+      )}
       {serverSays(pack).map((sentence, index) => (
         <span key={index} className="settings-packs__why">
           {sentence}

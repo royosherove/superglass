@@ -12,8 +12,8 @@ type Places = readonly C4Place[]
 /**
  * `concept`: the shape of the pack, by its id. `kind`: the word in square brackets under the name. `head`: the end
  * that the arrow points at. `end`: the line ends the zone that was last written with no brace. `property`: the
- * line is a row of the next shape, zone or relation. `look`: the line says how shapes, relations or boundaries
- * look, which a drawing does not carry: it counts as a style.
+ * line is a row of the next shape, zone or relation. `look`: the line sets a tag or a style, which says how shapes,
+ * relations or boundaries look and which a drawing does not carry: it counts as such a line.
  */
 export type C4Macro =
   | { makes: 'shape' | 'zone'; concept: string; kind?: string; places: Places }
