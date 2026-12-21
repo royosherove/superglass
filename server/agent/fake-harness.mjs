@@ -8,7 +8,7 @@
 //                                                                                  is the argument after --text
 //
 // The script is the word after "fake:" in the person's message: hello (the default), slow, add, echo, started,
-// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks, wordless, where, names. `add` changes the diagram through the
+// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks, wordless, where, names, drawfile. `add` changes the diagram through the
 // server's API, the way an agent's tools would; `explain` writes an explanation on each shape named after the word
 // ("fake:explain API, Orders DB") in one apply_ops, as an agent asked to explain shapes does; `bottleneck` reports the four calls an agent makes for "What holds
 // this factory back, and what would you try first?" and makes none of them (what is tried is the chat's line for
@@ -36,6 +36,7 @@
 // `where` answers with one line: the folder it stands in, what its environment says of that (PWD, OLDPWD), the
 // folder the app's context names, and whether it was started to take a session up. `names` answers with one line:
 // the names of the variables of its environment, in order, and no value of any.
+// `drawfile` draws the one text file of the message as a new diagram, as the app told it to (./testing/drawsFile.mjs).
 //
 // `leaks` says the value of the variable that SUPERGLASS_FAKE_LEAKS names, cut across two chunks, as a program does
 // that prints its own key. Where SUPERGLASS_FAKE_WRITES names a file, it writes there what it was started with: its
@@ -237,6 +238,9 @@ const play = async () => {
 
   // Two plays that talking is measured on (server/voice/testing/plays.mjs): several changes in one turn, and a diagram made.
   if (script === 'several' || script === 'diagram') return (await import('../voice/testing/plays.mjs')).playVoice({ script, diagram, server, say, tool, toolUse, toolResult, done })
+
+  // The play of a file drawn from the chat (./testing/drawsFile.mjs). Only what stands before the person's message is the app's.
+  if (script === 'drawfile') return (await import('./testing/drawsFile.mjs')).playDrawnFile({ written: prompt.slice(0, prompt.length - message.length), server, say, tool, toolUse, toolResult, done })
 
   switch (script) {
     case 'create': {

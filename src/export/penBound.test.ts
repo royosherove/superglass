@@ -1,24 +1,64 @@
 import { describe, expect, it } from 'vitest'
-import { FREEHAND } from '../freehand/line'
+import { FILL } from '../freehand/fillLines'
+import { CUBIC, FREEHAND } from '../freehand/line'
 import { FREEHAND_FULL, FREEHAND_MOST, freehandLoad, freehandSet } from '../freehand/on'
 import { MOST_PIECES } from '../freehand/run'
 import { exactRoutes } from '../geometry/routing'
 import type { ArchDocument, ShapeKind } from '../model/types'
+import { EXTENT } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
 import { linePasses } from '../scene/edges/byHand'
-import { connectorPoints, drawingOf, EXACT_SET, farConnectors, isExactSvg, lettersOf, manyShapes, outlinePoints, underSet } from './testing/penFiles'
+import { cubicsPath } from './flat/freehand'
+import { toSvgPath } from './flat/path'
+import { renderSvg } from './svg'
+import { connectorPoints, drawingOf, EXACT_SET, farConnectors, fillParts, fillsGetLines, isExactSvg, lettersOf, manyShapes, mostWithFillLines, outlinePoints, shapesAtOnePlace, underSet } from './testing/penFiles'
+import type { NameOnShape } from './testing/penFiles'
 
 /*
  * What the pen adds to the drawings of these rows, each written and read back as a file: connectors far apart
- * and near, longer than their way, over waypoints and with an arrowhead at both ends, zones in dots, and shapes
- * of every kind, at the loads where a pass ends and just under them. A row holds what it measures: that the SVG
- * by hand has no more letters than twelve times the exact SVG of the same drawing and four million, that the
- * lines by hand have no more than three million points on the stage, or that over a bound of
- * src/freehand/on.ts the lines are the exact ones.
+ * and near, longer than their way, over waypoints and with an arrowhead at both ends, zones in dots, shapes of
+ * every kind, at the loads where a pass ends and just under them, and plain shapes with the lines of their fill,
+ * as many as the plan fills. A row holds what it measures: that the SVG by hand has, without its fill parts, no
+ * more letters than twelve times the exact SVG of the same drawing and four million; that each fill part has no
+ * more letters than its pieces and its element can have (`MOST_FILL_PART`), so that the whole SVG has no more
+ * than both together; that the lines by hand have no more than three million points on the stage; or that over
+ * a bound of src/freehand/on.ts the lines are the exact ones. A drawing of bare filled shapes at the budget has
+ * more letters than twelve times its exact SVG and four million: its rows say so.
  */
 
-/** The most letters of an SVG by hand, by the letters of the exact SVG of the same drawing. */
+/**
+ * The most letters of an SVG by hand without its fill parts, by the letters of the exact SVG of the same drawing.
+ * With them a drawing of bare filled shapes at the budget has more: `mostWithFillParts` holds the whole SVG.
+ */
 const mostLetters = (exact: number): number => 12 * exact + 4_000_000
+
+/**
+ * A number as long as the writer lays one in a fill line: a sign, as many digits as the largest size that a
+ * file may say, a point and two decimals. A point of a fill line lies inside the outline of its shape, in the
+ * frame of the shape, but for the push and the bow of the pen, so it has no more digits than that size.
+ */
+const LONGEST_NUMBER = -(10 ** String(EXTENT).length - 0.01)
+
+/**
+ * The most letters of one piece of a fill line: the writer lays a move and a curve for it, which is eight
+ * numbers and the letters between them, and a blank before the next piece.
+ */
+const PIECE_LETTERS = toSvgPath(cubicsPath(new Float64Array(CUBIC).fill(LONGEST_NUMBER))).length + 1
+
+/**
+ * The most letters of the element round the path of a fill part, a line with no fill and round ends, where
+ * every value is as long as it can be: a colour of # and eight digits, a width of five letters (half the widest
+ * line of a file, to two decimals), the strength of the line and of a see-through shape said, to two decimals.
+ * Before it stand the blanks of five groups (the drawing, its layer, the shape, the group that turns the shape
+ * and the group that fades it); after it the end of its line.
+ */
+const ELEMENT_LETTERS = '          <path d="" fill="none" stroke="#00000000" stroke-width="00.00" stroke-opacity="0.00" stroke-linejoin="round" stroke-linecap="round" opacity="0.00"/>\n'.length
+
+/** The most letters of one fill part: as many pieces as the fill of a shape may have, each as long as a piece can be, and its element. */
+const MOST_FILL_PART = FILL.pieces * PIECE_LETTERS + ELEMENT_LETTERS
+
+/** The most letters of an SVG by hand whose shapes have so many fill parts: `mostLetters` without them, and `MOST_FILL_PART` for each. */
+const mostWithFillParts = (exact: number, parts: number): number => mostLetters(exact) + parts * MOST_FILL_PART
 
 /** The most points that the lines by hand of a drawing have on the stage: of all its connectors, and round all its shapes. */
 const MOST_POINTS = 3_000_000
@@ -299,5 +339,90 @@ describe('the lines round the shapes of a drawing, each shape 4,000 a side', () 
     expect(Object.keys(doc.nodes)).toHaveLength(20_000)
     expect(outlinePoints(doc)).toBe(0)
     expect(isExactSvg(doc)).toBe(true)
+  })
+})
+
+describe('plain shapes with the lines of their fill, all at one place, as many as the plan fills', () => {
+  /** A made-up name of forty wide letters, in large letters, on a shape turned by no quarter turn. */
+  const WIDE_NAME: NameOnShape = { name: 'M'.repeat(40), textSize: 1_000, turn: 33.33 }
+
+  interface FillPart {
+    pieces: number
+    letters: number
+  }
+
+  interface Filled {
+    shapes: number
+    filled: boolean
+    exact: number
+    byHand: number
+    /** The fill parts as the flat drawing lays them: the pieces of each and the letters of its path. */
+    parts: FillPart[]
+    /** The letters that the SVG has round the path of a fill part: its element with the blanks before it and the end of its line. */
+    element: number
+  }
+
+  /** The pieces and the letters of the path of every fill part of a drawing. */
+  function fillPartsOf(doc: ArchDocument): { parts: FillPart[]; firstPath: string | undefined } {
+    const paths = fillParts(doc).map((part) => ({ pieces: part.path.filter((command) => command.op === 'C').length, path: toSvgPath(part.path) }))
+    return { parts: paths.map(({ pieces, path }) => ({ pieces, letters: path.length })), firstPath: paths[0]?.path }
+  }
+
+  /** As many such shapes as the plan fills, and `more`: the drawing written once by hand and once exact, with its fill parts. */
+  function filledDrawing(kind: ShapeKind, side: number, named?: NameOnShape, more = 0): Filled {
+    const shapes = mostWithFillLines(shapesAtOnePlace(1, kind, side, named)) + more
+    const doc = shapesAtOnePlace(shapes, kind, side, named)
+    const svg = renderSvg(doc).svg
+    const { parts, firstPath } = fillPartsOf(doc)
+    // The shapes differ by their id alone and an element says none: every element is as long as the first, whose line is found once.
+    const at = firstPath === undefined ? -1 : svg.indexOf(` d="${firstPath}"`)
+    const element = firstPath === undefined || at < 0 ? 0 : svg.indexOf('\n', at) - svg.lastIndexOf('\n', at) - firstPath.length
+    return { shapes, filled: fillsGetLines(doc), exact: lettersOf(underSet(doc, EXACT_SET)), byHand: svg.length, parts, element }
+  }
+
+  /** The letters of all fill parts of a drawing in its SVG. */
+  const fillLetters = (drawing: Filled): number => drawing.parts.reduce((sum, part) => sum + part.letters + drawing.element, 0)
+
+  /** Every shape has one fill part; without them the SVG keeps the bound of its other lines, and whole it keeps the bound with the most of every fill part. */
+  function expectBoundedWithFill(drawing: Filled): void {
+    expect(drawing.filled).toBe(true)
+    expect(drawing.parts).toHaveLength(drawing.shapes)
+    expect(Math.max(...drawing.parts.map((part) => part.pieces))).toBeLessThanOrEqual(FILL.pieces)
+    expect(Math.max(...drawing.parts.map((part) => part.letters / part.pieces))).toBeLessThanOrEqual(PIECE_LETTERS)
+    expect(drawing.element).toBeGreaterThan(0)
+    expect(drawing.element).toBeLessThanOrEqual(ELEMENT_LETTERS)
+    expect(drawing.byHand - fillLetters(drawing)).toBeLessThanOrEqual(mostLetters(drawing.exact))
+    expect(drawing.byHand).toBeLessThanOrEqual(mostWithFillParts(drawing.exact, drawing.parts.length))
+  }
+
+  it('a piece has 92 letters at the most, and a fill part 256 pieces of them and its element', () => {
+    expect(PIECE_LETTERS).toBe(92)
+    expect(MOST_FILL_PART).toBe(FILL.pieces * 92 + ELEMENT_LETTERS)
+  })
+
+  it.each([
+    ['ellipse', 1_754],
+    ['box', 2_777],
+  ] as const)('bare shapes of the kind %s as large as a file may say, %d of them: more letters than twelve times the exact SVG and four million, and no more than that with the most of every fill part', (kind, shapes) => {
+    const drawing = filledDrawing(kind, EXTENT)
+    expect(drawing.shapes).toBe(shapes)
+    expect(drawing.byHand).toBeGreaterThan(mostLetters(drawing.exact))
+    expectBoundedWithFill(drawing)
+  })
+
+  it('one bare ellipse more than the plan fills: no shape has a fill part, and the SVG has no more letters than twelve times the exact one and four million', () => {
+    const drawing = filledDrawing('ellipse', EXTENT, undefined, 1)
+    expect([drawing.filled, drawing.parts]).toEqual([false, []])
+    expect(drawing.byHand).toBeLessThanOrEqual(mostLetters(drawing.exact))
+  })
+
+  it('ellipses 20,000 a side, turned, each under a wide name in large letters: the name cuts the fill lines, 116 pieces in a shape where a bare one has 63, and the bound with the fill parts holds', () => {
+    const drawing = filledDrawing('ellipse', 20_000, WIDE_NAME)
+    const bare = fillPartsOf(shapesAtOnePlace(1, 'ellipse', 20_000)).parts
+    expect(bare.map((part) => part.pieces)).toEqual([63])
+    expect(Math.max(...drawing.parts.map((part) => part.pieces))).toBe(116)
+    expect(drawing.shapes).toBe(1_754)
+    expect(drawing.byHand).toBeGreaterThan(mostLetters(drawing.exact))
+    expectBoundedWithFill(drawing)
   })
 })

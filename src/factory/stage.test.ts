@@ -77,6 +77,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
 import type { Finding } from './advice/types'
+import { driveByMovie } from './movie/driving'
 import { playbackInternals } from './playback'
 import { BEAT_REST, playhead, registerAdvice, useRun } from './runStore'
 import { advancePlayback, connectorLook, hideRun, liveStir, pictureRevision, playbackIsAnimating, runHidden, runIsMoving, stagePicture, stationLook } from './stage'
@@ -2244,6 +2245,30 @@ describe('the camera holds the step in view (6.7)', () => {
     cam.pose = { ...cam.pose, target: [cam.pose.target[0] + 30, 0, cam.pose.target[2]], position: [cam.pose.position[0] + 30, 1000, cam.pose.position[2]] }
     advancePlayback(FRAME, true)
     expect(run().cameraHeld).toBe(false)
+  })
+
+  it('leaves the camera to a movie that drives it: a step that begins under the hold moves nothing, and the hold goes on after', () => {
+    const cam = scene('flat', [360, 0, 0])
+    run().holdCamera(true)
+    run().stepForward()
+    watch(2)
+    driveByMovie(true)
+    try {
+      // The movie's driver puts the camera where its path says, away from the step.
+      void (bridge.camera as CameraApi).setPose({ ...cam.pose, target: [2000, 0, 500], position: [2000, 1000, 500] })
+      const put = cam.moves
+      run().stepForward()
+      watch(2)
+      expect(cam.moves).toBe(put)
+      expect(run().cameraHeld).toBe(true)
+      driveByMovie(false)
+      run().stepForward()
+      watch(2)
+      expect(cam.moves).toBeGreaterThan(put)
+      expect(run().cameraHeld).toBe(true)
+    } finally {
+      driveByMovie(false)
+    }
   })
 
   it('a camera the exporter moved is not the person\'s either: after the capture the hold goes on from where it was put back', () => {

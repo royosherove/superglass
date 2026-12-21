@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A new page, `docs/linked-diagrams.md`, says what a Diagram shape links to, what the app asks before it
+  downloads a diagram from the web, when it checks for changes, where the copies are kept and how to forget
+  one. The README links it.
+- Present in the Movie view shows your movie to a room. With a movie in hand, press "Present" in
+  the top bar, or Shift+5: the film fills the screen and the camera follows the movie's own path.
+  Space plays and pauses it. The arrow keys go a step on or back, and the camera travels to the
+  film's view of that step. The last picture stays when the film ends, and Esc gives you back the
+  view you had.
 - After "Split layer", "Show this layer and those beneath" keeps the layer beside it. Hold the name of
   either of the two, or choose the command with one of them in hand: both stay on the stage and only
   the layers above them go. The status bar names the layer beside, as in "Showing Services,

@@ -118,7 +118,7 @@ open that port to a network. Superglass sends no telemetry. It does ask npm whic
 - [Running Superglass](docs/running.md): check, update and remove it, and where things are kept
 - [Command line](docs/cli.md), [MCP server](docs/mcp.md) and [HTTP API](docs/api.md)
 - [Chat with an agent](docs/agent.md), [extensions](docs/extensions.md) and [your own icons](docs/api.md#packs)
-- [Changelog](docs/changelog.md) and [all docs](docs/README.md)
+- [Changelog](docs/changelog.md), [linked diagrams](docs/linked-diagrams.md) and [all docs](docs/README.md)
 - [Contributing](CONTRIBUTING.md): to report a bug or send a change, open an issue first
 
 ## License

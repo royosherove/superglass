@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { StagePart, Viewport } from '../../../scene/stage/math'
+import { useUI } from '../../../store/uiStore'
 import { cx } from '../../kit'
 import { frameOnStage } from './filmFrame'
 import { useMovie, useMovieInHand } from './store'
@@ -7,8 +8,8 @@ import './movie.css'
 
 /**
  * The film's frame over the stage (the view's brief, rule 7): what is outside the picture of the movie in hand
- * is dimmed while a person works, and put out while the card's Play shows the film, so that the page shows what
- * the file will show. It lies over the stage alone and takes no pointer; ./frameHost.ts puts it there while the
+ * is dimmed while a person works, and put out while the card's Play shows the film or presenting shows it to a
+ * room, so that the page shows what the file will show. It lies over the stage alone and takes no pointer; ./frameHost.ts puts it there while the
  * Movie view is open.
  */
 
@@ -26,7 +27,9 @@ function useSizeOf(stage: HTMLElement): Viewport {
 
 export function Frame({ stage }: { stage: HTMLElement }) {
   const movie = useMovieInHand()
-  const filming = useMovie((s) => s.filming)
+  const playsHidden = useMovie((s) => s.filming)
+  const presenting = useUI((s) => s.presenting)
+  const filming = playsHidden || presenting
   const size = useSizeOf(stage)
   if (!movie || size.width < 1 || size.height < 1) return null
   const { frame, bands } = frameOnStage(movie.shape, size)

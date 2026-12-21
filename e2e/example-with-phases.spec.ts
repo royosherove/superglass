@@ -445,3 +445,42 @@ for (const { ui, query } of STARTS.filter(({ start }) => start === 'Build')) {
     expect(errors).toEqual([])
   })
 }
+
+const presenting = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { presenting: boolean }).presenting)
+
+for (const { ui, query } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI “Present” in the window of phases walks “From one server to two regions” from the phase in hand: the plate names each phase and its place, the first server is drawn where that phase has it, and nothing is written`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, CLOUD, 'Cloud')
+    const { id, home, moved, open, closed } = await serverThatMoves(page)
+    expect([inside(open, home), inside(closed, moved)]).toEqual([true, true])
+    const before = await drawingText(page)
+    const inHand = win(page).locator('[role="radio"][aria-checked="true"]')
+    await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
+    await expect(inHand).toHaveText('Balanced')
+
+    await win(page).locator('button[data-command="factory.present"]').click()
+    await expect(win(page)).toHaveCount(0)
+    const plate = page.getByTestId('phase-plate')
+    const slides = [
+      { key: null, name: 'Balanced', at: '2 of 3', stands: moved },
+      { key: 'ArrowRight', name: 'Two regions', at: '3 of 3', stands: moved },
+      { key: 'ArrowLeft', name: 'Balanced', at: '2 of 3', stands: moved },
+      { key: 'ArrowLeft', name: 'One server', at: '1 of 3', stands: home },
+    ]
+    for (const { key, name, at, stands } of slides) {
+      if (key) await page.keyboard.press(key)
+      await expect(plate.locator('.ph-plate__name')).toHaveText(name)
+      await expect(plate.locator('.ph-plate__at')).toHaveText(at)
+      await expect.poll(() => drawnAt(page, id), `presenting “${name}”`).toEqual(stands)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => presenting(page)).toBe(false)
+    await expect(inHand).toHaveText('One server')
+    expect(await drawingText(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
+    expect(errors).toEqual([])
+  })
+}

@@ -254,7 +254,7 @@ function mostFilled(one: ArchDocument): number {
   return Math.floor(FREEHAND_FULL / (load.all + load.fills))
 }
 
-/** The most letters of an SVG by hand, by the letters of the exact SVG of the same drawing (the bound of src/export/penBound.test.ts). */
+/** The most letters of an SVG by hand without its fill parts, by the letters of the exact SVG of the same drawing (`mostLetters` of src/export/penBound.test.ts): the drawings of these rows keep it with them. */
 const mostLetters = (exact: number): number => 12 * exact + 4_000_000
 
 describe('the letters of an SVG whose shapes keep their fill lines', () => {

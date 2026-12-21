@@ -32,6 +32,7 @@ import { lensBadgeOn } from './lenses'
 import { saysNumbersUnderName, setsNumberOfLine } from './picture'
 import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie, sayWait, sayWorkWaits, signWords, WAIT_WORDS, waitingAt } from './waits'
 import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } from './waits'
+import { movieDrives } from './movie/driving'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
 import { factoryGraph, graphOfRun, openScenario, playhead, runInternals, runReader, stageScope, useRun } from './runStore'
 import { awayWords, formatCount, formatMoney, formatShare, formatSpan, formatTokens, linkTags, outcomeWords, setupLine } from './words'
@@ -1000,13 +1001,14 @@ function keepStepInView(camera: CameraApi, ui: UIState): void {
  * of the wheel from the rig's count of them, before the rig has made the zoom (`wheelTurned`).
  * Another view mode or projection is none of the three: the hold waits for the rig to bring the
  * camera to rest and goes on from there. Not while an export is rendering: the camera is the exporter's then.
+ * Nor while a movie drives the camera: its driver alone places it, also where presenting asks for the hold at every step.
  */
 function keepInView(delta: number): void {
   const ui = useUI.getState()
   noteBeat(ui)
   const { cameraHeld, motion, run } = useRun.getState()
   const camera = bridge.camera
-  if (!cameraHeld || !camera || ui.appMode !== 'factory' || ui.exporting) {
+  if (!cameraHeld || !camera || ui.appMode !== 'factory' || ui.exporting || movieDrives()) {
     stepWaiting = false
     stepMove = null
     poseGiven = null

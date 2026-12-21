@@ -1,5 +1,5 @@
 import { dashesRound } from '../../freehand/dashes'
-import { freehandSet } from '../../freehand/on'
+import { FREEHAND_FULL, freehandLoad, freehandPlan, freehandSet } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { exactRoutes } from '../../geometry/routing'
@@ -11,6 +11,9 @@ import { parseDocument, serializeDocument } from '../../model/validate'
 import { headsByHand, linePasses, linePieces } from '../../scene/edges/byHand'
 import { layoutEdge } from '../../scene/edges/layout'
 import { outlinePasses, zoneDashesByHand } from '../../scene/nodes/freehandLine'
+import { buildFlatDiagram } from '../flat/build'
+import { isFillLines } from '../flat/freehand'
+import type { FlatPart } from '../flat/types'
 import { renderSvg } from '../svg'
 
 /**
@@ -77,6 +80,39 @@ export function manyShapes(count: number, kind: ShapeKind, side: number, dash?: 
       return { ...shape, size: { ...shape.size, width: side, depth: side }, style: { ...shape.style, ...(dash && { dash }) } }
     }),
   )
+}
+
+/** A name on every shape of a drawing: its words, the size of its letters and the degrees that the shape is turned by. */
+export interface NameOnShape {
+  name: string
+  textSize: number
+  turn: number
+}
+
+/** So many shapes of one kind and one size, all at one place: bare, or each named and turned as `named` says. */
+export function shapesAtOnePlace(count: number, kind: ShapeKind, side: number, named?: NameOnShape): ArchDocument {
+  return asRead(
+    Array.from({ length: count }, (_, i) => {
+      const shape = createNode({ id: `s${i}`, kind, layerId: 'any', label: named?.name ?? '' })
+      return { ...shape, size: { ...shape.size, width: side, depth: side }, ...(named && { rotation: named.turn, style: { ...shape.style, fontSize: named.textSize } }) }
+    }),
+  )
+}
+
+/** How many shapes like the one of a drawing the plan fills with lines: the whole budget by what one weighs with its fill lines. */
+export function mostWithFillLines(one: ArchDocument): number {
+  const load = freehandLoad(one)
+  return Math.floor(FREEHAND_FULL / (load.all + load.fills))
+}
+
+/** Whether the plan of a drawing lays lines over the fills of its shapes. */
+export function fillsGetLines(doc: ArchDocument): boolean {
+  return freehandPlan(doc.settings, freehandLoad(doc))?.hatch === true
+}
+
+/** The fill parts of a drawing as the flat drawing lays them: one for every shape whose fill has lines. */
+export function fillParts(doc: ArchDocument): FlatPart[] {
+  return buildFlatDiagram(doc).layers.flatMap((layer) => layer.shapes.flatMap((shape) => shape.parts.filter(isFillLines)))
 }
 
 /** How many letters the SVG of a drawing has. */

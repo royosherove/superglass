@@ -39,6 +39,12 @@ import type { FilmPlace } from './words'
  * set back when the view is left; the card's Play keeps the view that stands when it is pressed, whoever put the
  * camera there, and sets that one back when it ends. While the film moves the camera takes no hand;
  * paused, a camera that is no longer where the driver put it is the person's, and the driver lets go.
+ *
+ * BEFORE A ROOM (rule 8): presenting from the Movie view with a film in hand shows that film. The driver takes
+ * the camera as presenting begins and keeps the view that stands at that press; the hold that presenting asks
+ * for at every step is presenting's own and stands down while a movie drives (src/factory/stage.ts). A step gone
+ * to while paused takes the camera there by the rig's short trip; the last picture stays; when presenting ends,
+ * by whichever way out, the film stops and the person has again what they had.
  */
 
 /** A movie made ready to be played in the place at hand. */
@@ -75,6 +81,8 @@ const LONGEST_FRAME = 0.1
 const FRESH_FRAMES = 60
 /** Frames a placed pose is given to land before a camera elsewhere reads as the person's. */
 const LANDED_FRAMES = 3
+/** The most frames the rig's short trip is waited for; it says itself when it has landed sooner. */
+const TRIP_FRAMES = 120
 /** Frames the stage is given to come back to the size a view was kept on, once the interface is back. */
 const RESIZE_FRAMES = 30
 /** How far, in units of the drawing, the camera may stand from where it was put and still be there. */
@@ -117,6 +125,12 @@ let returning: KeptView | null = null
 /** What the driver changed when it took the camera, to put back when it lets go. */
 let found: { speed: number; held: boolean; fade: boolean } | null = null
 let drawn = { frames: 0, seconds: 0 }
+/** Presenting shows this film to a room. `hidByFilm`: the card's Play had hidden the interface when presenting began, so it comes back when presenting ends. */
+let room: { hidByFilm: boolean } | null = null
+/** A step was gone to while paused before a room: the next pose is reached by the rig's short trip, not placed at once. */
+let tripOwed = false
+/** Frames left to the rig's trip in flight: until it has landed the camera is the film's, wherever it is on its way. */
+let trip = 0
 
 /** The app's own playhead in the film's terms: the beat in hand, how far it has glided, how long it has rested; before the first step, beat -1. */
 function headNow(): { beat: number; progress: number; rested: number } {
@@ -187,6 +201,16 @@ function keepView(): void {
   kept = { pose: camera.getPose(), viewMode: ui.viewMode, projection: ui.projection, width: size.width, height: size.height }
 }
 
+/**
+ * The view that is given back is the one that stands at this press, whoever put the camera there: a view kept
+ * when the driver took the camera earlier (a step gone to, "Back to the path") is older than that. One that is
+ * on its way back is the person's still.
+ */
+function keepViewOfThisPress(): void {
+  if (returning === null) kept = null
+  keepView()
+}
+
 /** The driver takes the camera: the person's view is kept the first time, and the film is played at its own speed, with nobody else at the camera. */
 export function take(): void {
   const camera = bridge.camera
@@ -195,12 +219,14 @@ export function take(): void {
   keepView()
   const ui = useUI.getState()
   const run = useRun.getState()
-  found = { speed: run.speed, held: run.cameraHeld, fade: diveFollowsCamera() }
+  // Before a room the hold is presenting's own, asked at every step and given back by presenting: it is neither
+  // kept nor turned here, and moves nothing while a movie drives.
+  found = { speed: run.speed, held: room === null && run.cameraHeld, fade: diveFollowsCamera() }
   driveByMovie(true)
   driving = true
   run.setSpeed(1)
   // One driver: the hold that keeps a step in view is off while the movie drives, and on again after.
-  if (run.cameraHeld) run.holdCamera(false)
+  if (found.held) run.holdCamera(false)
   setDiveFollowsCamera(true)
   const mode = film.movie.mode ?? MOVIE_DEFAULTS.mode
   if (ui.viewMode !== mode) ui.setViewMode(mode)
@@ -219,6 +245,8 @@ export function letGo(): void {
   if (frame !== null) cancelAnimationFrame(frame)
   frame = null
   placed = null
+  tripOwed = false
+  trip = 0
   setInput(true)
   const run = useRun.getState()
   if (found) {
@@ -287,6 +315,7 @@ export function stopFilm(another = false): void {
   stood = 0
   useMovie.setState({ filming: false, taken: false, asking: null, ...(drew === null ? {} : { drew }) })
   if (filming && !useUI.getState().showUI) useUI.getState().setShowUI(true)
+  room = null
   if (another) {
     kept = null
     returning = null
@@ -325,11 +354,7 @@ export function playFilm(): void {
   stood = 0
   drawn = { frames: 0, seconds: 0 }
   useMovie.setState({ filming: true, taken: false, said: null, drew: null })
-  // The view Play gives back is the one that stands at this press, whoever put the camera there: a view kept
-  // when the driver took the camera earlier (a step gone to, "Back to the path") is older than that. One that is
-  // on its way back is the person's still.
-  if (returning === null) kept = null
-  keepView()
+  keepViewOfThisPress()
   // The camera is taken before the interface goes: the person's view is kept on a stage as large as they have
   // it, and what leaves the stage for a movie that plays hidden (the view cube) reads that a movie drives.
   take()
@@ -408,7 +433,35 @@ function scrubbed(beat: number): void {
   ending = 'none'
   resting = null
   stood = 0
+  tripOwed = room !== null
   backToPath()
+}
+
+/**
+ * Presenting began in the Movie view with a film in hand: the film stands still on the step in hand and the driver
+ * has the camera. The view of this press is kept before the stage follows the interface that presenting hid, so
+ * on a stage as large as the person had it. Where the card's Play showed the film, that Play is over without the
+ * interface coming back (to show it would end presenting), and the view it kept is the one given back.
+ */
+function roomBegins(): void {
+  if (!filmInHand()) return
+  const { filming } = useMovie.getState()
+  if (filming) {
+    window.removeEventListener('keydown', escapeEnds, true)
+    useMovie.setState({ filming: false })
+  }
+  letGo()
+  room = { hidByFilm: filming }
+  if (!filming) keepViewOfThisPress()
+  take()
+}
+
+/** Presenting ended, by whichever way out: the film stops, the driver lets go and the person has again what they had before it. */
+function roomEnds(): void {
+  if (!room) return
+  const { hidByFilm } = room
+  stopFilm()
+  if (hidByFilm && !useUI.getState().showUI) useUI.getState().setShowUI(true)
 }
 
 function filmEnded(): void {
@@ -482,20 +535,41 @@ function tick(now: number): void {
   // The planned poses are for a fade that follows this camera (rule 6): on again where a step turned it off.
   if (!diveFollowsCamera()) setDiveFollowsCamera(true)
   const second = secondNow(film)
-  const stands = placed !== null && placed.film === film && placed.second === second && fresh === 0
-  if (placed && stands) {
+  const same = placed !== null && placed.film === film && placed.second === second
+  if (trip > 0) {
+    // The rig is on its way to where the driver sent it: nothing is placed over the trip and the camera on its way
+    // is no hand of the person's. A film that plays, or another moment asked for, ends the wait.
+    if (same && !moving) {
+      trip -= 1
+      return
+    }
+    trip = 0
+  }
+  if (placed && same && fresh === 0) {
     placed.frames += 1
     // Paused, and the camera is no longer where the driver put it: the person took it.
     if (!moving && placed.frames >= LANDED_FRAMES && !near(camera.getPose().position, placed.position)) {
+      const presenting = room !== null
       letGo()
+      // Presenting's hold lets go with the film, as it does by itself when a person takes the camera; the next step asks it again.
+      if (presenting) useRun.getState().holdCamera(false)
       useMovie.setState({ taken: true, said: null })
     }
     return
   }
   if (fresh > 0) fresh -= 1
   const pose = poseAt(film, second)
-  void camera.setPose(pose, { animate: false })
+  // A step gone to while paused before a room is travelled to; at once where the computer asks for less motion.
+  const travels = tripOwed && !moving && !prefersReducedMotion()
+  tripOwed = false
+  const lands = camera.setPose(pose, { animate: travels })
   placed = { film, second, position: pose.position, frames: 0 }
+  if (!travels) return
+  trip = TRIP_FRAMES
+  const sent = placed
+  void lands.then(() => {
+    if (placed === sent) trip = 0
+  })
 }
 
 /** Watches the playback and the page while the Movie view is open; what it answers stops the watching. */
@@ -506,8 +580,12 @@ export function watch(): () => void {
       else if (state.beat !== before.beat) scrubbed(state.beat)
     }),
     useUI.subscribe((state, before) => {
+      if (state.presenting !== before.presenting) {
+        if (state.presenting) roomBegins()
+        else roomEnds()
+      }
       // The interface came back by its own keys while the film played hidden: Play has ended.
-      if (state.showUI && !before.showUI && useMovie.getState().filming) stopFilm()
+      else if (state.showUI && !before.showUI && useMovie.getState().filming) stopFilm()
     }),
     useDoc.subscribe((state, before) => {
       // Another document came onto the stage: Play stops and the driver lets go before anything else.
