@@ -4,6 +4,7 @@ import type { DefinitionMap } from '../../definition/map'
 import { createNode } from '../../model/defaults'
 import type { NodeItem } from '../../model/types'
 import { MIXED } from '../inspector/mixed'
+import { asData } from '../../definition/kinds'
 import { allSlots, countPasted, needsHasRow, needsShown } from './needs'
 import { TIME_WORDS, unitWord } from './words'
 
@@ -85,11 +86,11 @@ describe('the rows of a slot’s needs', () => {
 describe('how a need is entered', () => {
   const control = (slot: NodeItem, key: string) => needsShown([slot], map).rows.find((row) => row.key === key)?.control
 
-  it('a flag is picked of two, a word of the list that the map closes at that place, a count is a number, an amount is a number with its unit; every other kind is typed as text, and so is a need that the map does not know for the slot', () => {
+  it('a flag is picked of two, a word of the list that the map closes at that place, a count is a number, an amount is a number with its unit, a list whose words the map closes is said word by word; every other kind is typed as text, and so is a need that the map does not know for the slot', () => {
     const said = gate('g', { 'needs.audit-trail': 'true', 'needs.quorum': '2', 'needs.max-wait': '8 h', 'needs.approver': 'x', 'needs.exception-rule': '[]', 'needs.never-heard-of': 'x' })
     expect(['audit-trail', 'quorum', 'max-wait', 'approver', 'exception-rule', 'never-heard-of'].map((key) => control(said, key))).toEqual([{ kind: 'flag' }, { kind: 'count', instead: [] }, expect.objectContaining({ kind: 'amount' }), undefined, undefined, undefined])
     expect(control(store('a', { 'needs.copy-isolation': 'offline' }), 'copy-isolation')).toEqual({ kind: 'word', words: ['same-account', 'cross-account', 'cross-region', 'other-provider', 'offline'] })
-    expect(control(store('a', { 'needs.api-compat': '[s3]' }), 'api-compat')).toBeUndefined()
+    expect(control(store('a', { 'needs.api-compat': '[s3]' }), 'api-compat')).toMatchObject({ kind: 'list', items: ['s3'], unsaid: ['posix'] })
     // A word for which the map closes no list is typed.
     expect(control(shape('w', { is: 'work-tracking', 'needs.exit-path': 'json' }), 'exit-path')).toBeUndefined()
   })
@@ -312,3 +313,156 @@ describe('the facts that the part has a row for', () => {
     expect(needsHasRow([...slots, shape('plain')], 'arity')).toBe(false)
   })
 })
+
+describe('a list is said word by word', () => {
+  const PLATFORMS = ['linux-x64', 'linux-arm64', 'macos', 'windows', 'gpu']
+  /** A build service that says these platforms; with nothing, none. */
+  const runner = (id: string, platforms?: string): NodeItem => shape(id, { is: 'ci-build', ...(platforms === undefined ? {} : { 'needs.platforms': platforms }) })
+  const controlOf = (slots: NodeItem | NodeItem[], key: string, adding = false) => needsShown([slots].flat(), map, adding ? key : undefined).rows.find((row) => row.key === key)?.control
+  /** How the list of a need is entered; `adding`: the need was just picked and nothing is said yet. */
+  const list = (slots: NodeItem | NodeItem[], key: string, adding = false) => {
+    const control = controlOf(slots, key, adding)
+    if (control?.kind !== 'list') throw new Error(`${key} is entered as ${JSON.stringify(control)}`)
+    return control
+  }
+  const platforms = (...said: string[]) => list(said.map((each, at) => runner(`r${at}`, each)), 'platforms')
+  /** Every need of kind list that the map ships, with the kind of slot that lists it; a need of any slot, with a kind that the map does not know. */
+  const everyList = () =>
+    [...Object.entries(map.is).flatMap(([is, entry]) => (entry.needs ?? []).map((need) => [is, need] as const)), ...sharedNeeds(map).map((need) => ['a-kind-of-our-own', need] as const)].filter(([, need]) => need.type === NEED_TYPE.list)
+
+  it('a list just picked has no word, and Add lists every word that the map closes for it, in the map’s order', () => {
+    expect(list(runner('r'), 'platforms', true)).toMatchObject({ kind: 'list', items: [], differ: false, unsaid: PLATFORMS })
+    expect(list(store('a'), 'api-compat', true)).toMatchObject({ items: [], unsaid: ['s3', 'posix'] })
+  })
+
+  it('the words that a slot says are its items in the order said; Add lists the others in the map’s order, and nothing once every word is said', () => {
+    expect(platforms('[windows, linux-x64]')).toMatchObject({ items: ['windows', 'linux-x64'], differ: false, unsaid: ['linux-arm64', 'macos', 'gpu'] })
+    expect(platforms('[gpu, windows, macos, linux-arm64, linux-x64]')).toMatchObject({ items: ['gpu', 'windows', 'macos', 'linux-arm64', 'linux-x64'], unsaid: [] })
+  })
+
+  it('what a slot says already shows as its items however it is spelled: without brackets, with blanks, one word alone, in other capitals; a word said twice is two items', () => {
+    const items = (said: string) => platforms(said).items
+    expect(['macos, gpu', '[ macos ,gpu ]', 'macos,gpu', '[MacOS, GPU]', '["macos", "gpu"]', '[macos,\ngpu]'].map(items)).toEqual(Array.from({ length: 6 }, () => ['macos', 'gpu']))
+    expect(['macos', ' macos ', '[macos]', 'MacOS', '"macos"'].map(items)).toEqual(Array.from({ length: 5 }, () => ['macos']))
+    expect(platforms('[gpu, macos, gpu]')).toMatchObject({ items: ['gpu', 'macos', 'gpu'], unsaid: ['linux-x64', 'linux-arm64', 'windows'] })
+  })
+
+  it('what is no list of the need is typed as text, so that it shows as written: a word that the list does not have, a mapping, a list inside a list, empty brackets; also where one of several slots says it', () => {
+    const written = ['[macos, solaris]', 'solaris', '{ macos: true }', '[[macos], gpu]', '[]', '[macos, { gpu: 2 }]', '[macos', 'macos gpu']
+    expect(written.map((said) => controlOf(runner('r', said), 'platforms'))).toEqual(written.map(() => undefined))
+    expect(controlOf([runner('r', '[macos]'), runner('q', 'solaris')], 'platforms')).toBeUndefined()
+  })
+
+  it('what a stranger’s file may have laid in the fact shows as written, and throws nothing: the names of an object’s own parts as words, two hundred commas, a word of 199 letters, a line break inside a word', () => {
+    const laid = ['__proto__', '[__proto__, constructor]', 'constructor', '[toString]', ','.repeat(200), 'x'.repeat(199), `[${'x'.repeat(197)}]`, 'mac\nos', '[gpu,,macos]']
+    expect(laid.map((said) => controlOf(runner('r', said), 'platforms'))).toEqual(laid.map(() => undefined))
+  })
+
+  /** A compute service that says these regions; with nothing, none. Region is a list for which the map closes no words. */
+  const compute = (id: string, regions?: string): NodeItem => shape(id, { is: 'compute', ...(regions === undefined ? {} : { 'needs.region': regions }) })
+  const regions = (...said: string[]) => list(said.map((each, at) => compute(`c${at}`, each)), 'region')
+
+  it('a list for which the map closes no words is a list too, with no word to pick: its words are typed', () => {
+    expect(list(compute('c'), 'region', true)).toMatchObject({ kind: 'list', open: true, items: [], differ: false, unsaid: [] })
+    expect(regions('[north-yard, south-yard]')).toMatchObject({ open: true, items: ['north-yard', 'south-yard'], unsaid: [] })
+    expect(regions('north-yard, the old quay', '[north-yard, "the old quay"]')).toMatchObject({ items: ['north-yard', 'the old quay'], differ: false })
+    expect(platforms('[macos]').open).toBe(false)
+  })
+
+  it('what is typed is read as a definition file reads a list: one word, several between commas or in brackets, none where nothing is typed', () => {
+    const { typed } = regions('[north-yard]')
+    expect(['south-yard', ' south-yard ', 'south-yard, west-pier', '[south-yard,west-pier]', '["the old quay", west-pier]', '', '   '].map(typed)).toEqual(
+      [['south-yard'], ['south-yard'], ['south-yard', 'west-pier'], ['south-yard', 'west-pier'], ['the old quay', 'west-pier'], [], []].map((words) => ({ words })),
+    )
+  })
+
+  it('a typed word that a definition file cannot say is refused in the reader’s own sentence: a word that reads as a flag, a wish, a comparison, what is no list', () => {
+    const region = sharedNeeds(map).find((need) => need.key === 'region')!
+    const { typed } = regions('[north-yard]')
+    const refused = ['yes', 'south-yard, on', 'preferred', 'more than two', '>= 2', '{ north: yard }', '[[north-yard]]', '[]']
+    expect(refused.map(typed)).toEqual(refused.map((text) => asData(text, region, map.form.units)))
+    expect(refused.map((text) => 'refused' in typed(text))).toEqual(refused.map(() => true))
+    expect(typed('yes')).toEqual({ refused: 'It cannot be on, off, yes or no: some programs read those words as true or false.' })
+  })
+
+  it('what a stranger’s file may have laid in an open list shows as its words or as written, and throws nothing', () => {
+    const long = 'k'.repeat(199)
+    expect([regions('[__proto__, constructor]').items, regions('__proto__').items, regions(long).items, regions('north\nyard').items]).toEqual([['__proto__', 'constructor'], ['__proto__'], [long], ['north yard']])
+    const written = [','.repeat(200), '[]', '{ __proto__: x }', 'yes', '[north-yard, [south-yard]]']
+    expect(written.map((said) => controlOf(compute('c', said), 'region'))).toEqual(written.map(() => undefined))
+    // The writer puts a word that begins with no letter in quotes.
+    expect(regions('[__proto__]').more('[__proto__]', ['constructor', '__proto__'])).toBe('["__proto__", constructor]')
+  })
+
+  it('the list that may be said for each form is typed as text, said or not', () => {
+    const verify = (said?: string) => shape('v', { is: 'station-verify', ...(said === undefined ? {} : { 'needs.enforcement-mode': said }) })
+    expect([controlOf(verify('[deny]'), 'enforcement-mode'), controlOf(verify('{ unit-tests: [deny] }'), 'enforcement-mode'), controlOf(verify(), 'enforcement-mode', true)]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('a word more is said last, as a file writes a list; a slot that says the word already keeps what it says', () => {
+    const { more } = platforms('[macos]')
+    expect([more('', ['gpu']), more('macos', ['gpu']), more('[ macos ,windows ]', ['gpu']), more('MacOS', ['gpu'])]).toEqual(['[gpu]', '[macos, gpu]', '[macos, windows, gpu]', '[macos, gpu]'])
+    expect([more('[gpu]', ['gpu']), more('gpu, macos', ['gpu']), more('solaris', ['gpu']), more('[gpu]', [])]).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it('several words more are said in their order, each once, and only those that the slot lacks', () => {
+    const { more } = platforms('[macos]')
+    expect([more('[macos]', ['gpu', 'macos', 'windows', 'gpu']), more('', ['gpu', 'gpu']), more('[gpu, macos]', ['macos', 'gpu'])]).toEqual(['[macos, gpu, windows]', '[gpu]', undefined])
+  })
+
+  it('a word fewer goes by its place, never by its word, and the others keep their order; without its last word a slot says nothing', () => {
+    const { fewer } = platforms('[macos]')
+    expect([fewer('[gpu, macos, gpu]', 0), fewer('[gpu, macos, gpu]', 2), fewer('gpu, macos, windows', 1)]).toEqual(['[macos, gpu]', '[gpu, macos]', '[gpu, windows]'])
+    expect([fewer('[macos]', 0), fewer('macos', 0)]).toEqual(['', ''])
+    expect([fewer('[macos]', 1), fewer('', 0), fewer('solaris', 0)]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('several slots: one list where they agree, however each spells it; where they differ no item, and Add lists every word that at least one of them does not say', () => {
+    expect(platforms('[macos, gpu]', 'macos,gpu')).toMatchObject({ items: ['macos', 'gpu'], differ: false, unsaid: ['linux-x64', 'linux-arm64', 'windows'] })
+    expect(platforms('[macos]', '[gpu, macos]')).toMatchObject({ items: [], differ: true, unsaid: ['linux-x64', 'linux-arm64', 'windows', 'gpu'] })
+    expect(platforms('[macos, gpu]', '[gpu, macos]')).toMatchObject({ items: [], differ: true, unsaid: ['linux-x64', 'linux-arm64', 'windows'] })
+    // A slot that says nothing yet differs from one that says a word.
+    expect(list([runner('r'), runner('q', '[macos]')], 'platforms')).toMatchObject({ items: [], differ: true, unsaid: PLATFORMS })
+  })
+
+  it('the letters of the longest fact that words more would write, over the slots that lack one of them', () => {
+    const { longest } = platforms('[macos]', '[gpu, macos]', '[windows]')
+    expect([longest(['windows']), longest(['linux-arm64']), longest(['macos']), longest(['macos', 'linux-x64'])]).toEqual(['[gpu, macos, windows]'.length, '[gpu, macos, linux-arm64]'.length, '[windows, macos]'.length, '[windows, macos, linux-x64]'.length])
+    expect([platforms('[macos]').longest(['macos']), platforms('[macos]').longest([])]).toEqual([0, 0])
+  })
+
+  it('every need of kind list that the map ships: where the map closes its words it is a list with nothing said, and its words added one by one are read back as the same items in the same order', () => {
+    const lists = everyList()
+    const closed = lists.filter(([, need]) => (need.words ?? []).length > 0)
+    expect([lists.length, closed.length, lists.length - closed.length]).toEqual([280, 240, 40])
+    let longest = { letters: 0, of: '' }
+    for (const [is, need] of closed.filter(([, each]) => each.each === undefined)) {
+      const words = need.words ?? []
+      const slot = (said?: string) => shape('s', { is, ...(said === undefined ? {} : { [`needs.${need.key}`]: said }) })
+      const picked = list(slot(), need.key, true)
+      expect([picked.items, picked.unsaid], `${is} ${need.key}`).toEqual([[], words])
+      const fact = words.reduce((said, word) => picked.more(said, [word]) ?? said, '')
+      const read = asData(fact, need, map.form.units)
+      expect('value' in read && read.value.kind === 'list' ? read.value.items : read, `${is} ${need.key}`).toEqual(words)
+      expect(list(slot(fact), need.key), `${is} ${need.key}`).toMatchObject({ items: words, unsaid: [] })
+      if (fact.length > longest.letters) longest = { letters: fact.length, of: `${need.key} of ${is}` }
+    }
+    expect(longest).toEqual({ letters: 93, of: 'merge-controls of source-control' })
+  })
+
+  it('every list that the map ships without closed words is a list whose words are typed, and what is typed into it is read back as the same words; the one list that may be said for each form is typed as text', () => {
+    const open = everyList().filter(([, need]) => (need.words ?? []).length === 0)
+    expect(open.length).toBe(40)
+    for (const [is, need] of open) {
+      const slot = (said?: string) => shape('s', { is, ...(said === undefined ? {} : { [`needs.${need.key}`]: said }) })
+      const picked = list(slot(), need.key, true)
+      expect([picked.open, picked.items, picked.unsaid], `${is} ${need.key}`).toEqual([true, [], []])
+      const typed = picked.typed('north-yard, the old quay')
+      const fact = 'words' in typed ? (picked.more('', typed.words) ?? '') : ''
+      expect([fact, list(slot(fact), need.key).items], `${is} ${need.key}`).toEqual(['[north-yard, "the old quay"]', ['north-yard', 'the old quay']])
+    }
+    const each = everyList().filter(([, need]) => need.each !== undefined)
+    expect(each.map(([is, need]) => [is, need.key, controlOf(shape('s', { is }), need.key, true)])).toEqual([['station-verify', 'enforcement-mode', undefined]])
+  })
+})
+

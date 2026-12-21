@@ -171,7 +171,7 @@ test('T3, several in a row by keys alone: the menu opens at the shape with its f
   await page.keyboard.press('Enter')
   await page.keyboard.press('Alt+r')
   await expect(page.getByRole('menu', { name: 'What goes with this shape' })).toBeVisible()
-  await expect(rows(page)).toHaveCount(11)
+  await expect(rows(page)).toHaveCount(13)
   await page.keyboard.press('Enter')
   await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory'])
 
@@ -451,9 +451,9 @@ test('the list of what goes with an agent has the row Identity: by keys alone it
   await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
 
   await page.keyboard.press('Alt+r')
-  await expect(rows(page)).toHaveCount(11)
-  await expect(rows(page).last()).toContainText('Identity')
-  await expect(rows(page).last()).toContainText('who it acts as')
+  await expect(rows(page)).toHaveCount(13)
+  const identity = rows(page).filter({ hasText: 'Identity' })
+  await expect(identity).toContainText('who it acts as')
   await page.keyboard.type('id', { delay: 40 })
   await page.keyboard.press('Enter')
   await expect.poll(() => labels(page)).toEqual(['Ali', 'Identity'])
@@ -463,21 +463,108 @@ test('the list of what goes with an agent has the row Identity: by keys alone it
   expect(built.selected).toEqual(['Ali'])
   await expect(page.getByText('Added “Identity”: “Ali” is connected to it.')).toBeVisible()
   // The Identity stands on the agent's layer, further down it.
-  const [agent, identity] = built.shapes
-  expect(identity.layerId).toBe(agent.layerId)
-  expect(identity.z).toBeGreaterThan(agent.z)
+  const [agent, made] = built.shapes
+  expect(made.layerId).toBe(agent.layerId)
+  expect(made.z).toBeGreaterThan(agent.z)
   // The row is in the menu alone: the offers beside the agent are the six they were.
   await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
 
   await page.keyboard.press('Alt+r')
-  await expect(rows(page).last()).toHaveAttribute('aria-disabled', 'true')
-  await expect(rows(page).last()).toContainText('“Identity” is connected already')
+  await expect(identity).toHaveAttribute('aria-disabled', 'true')
+  await expect(identity).toContainText('“Identity” is connected already')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
 
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => labels(page)).toEqual(['Ali'])
   expect((await drawing(page)).connectors).toEqual([])
+})
+
+test('a new AI model is offered a gateway in front: one press adds an LLM gateway at its left that calls it, and the app says so; the list greys the row; Undo takes the gateway away', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'ai model')
+  await expect.poll(() => offered(page)).toEqual(['model-gateway', 'more'])
+  await expect(offer(page, 'model-gateway')).toHaveText('+Gateway in front')
+
+  await offer(page, 'model-gateway').click()
+  await expect.poll(() => labels(page)).toEqual(['Model', 'LLM gateway'])
+  const built = await drawing(page)
+  // The connector leads from the gateway into the model, with nothing stored for a run.
+  expect(built.connectors).toEqual(['LLM gateway > Model'])
+  expect(built.selected).toEqual(['Model'])
+  const [model, gateway] = built.shapes
+  expect([gateway.x < model.x, gateway.z === model.z]).toEqual([true, true])
+  await expect(page.getByText('Added “LLM gateway”: it calls “Model”.')).toBeVisible()
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual([])
+
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toHaveAttribute('aria-disabled', 'true')
+  await expect(rows(page).first()).toContainText('“LLM gateway” is connected already')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => labels(page)).toEqual(['Model'])
+  expect((await drawing(page)).connectors).toEqual([])
+  await expect.poll(() => offered(page)).toEqual(['model-gateway', 'more'])
+})
+
+test('a new Schedule is offered an agent and a guardrail and takes one of the two; that agent has thirteen rows with Guardrail greyed; a guardrail in front of a lone agent says what is still to draw and is offered a trigger', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'schedule')
+  await expect.poll(() => offered(page)).toEqual(['trigger-agent', 'trigger-guardrail', 'more'])
+
+  await offer(page, 'trigger-agent').click()
+  await expect.poll(() => labels(page)).toEqual(['Schedule', 'Agent'])
+  const built = await drawing(page)
+  expect(built.connectors).toEqual(['Schedule > Agent'])
+  expect(built.selected).toEqual(['Schedule'])
+  const [schedule, agent] = built.shapes
+  expect([agent.x > schedule.x, agent.z === schedule.z]).toEqual([true, true])
+  await expect(page.getByText('Added “Agent”: “Schedule” hands work to it.')).toBeVisible()
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual([])
+
+  // The list of the Schedule: the guardrail would make a fork, so its row is greyed and says why.
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).nth(1)).toHaveAttribute('aria-disabled', 'true')
+  await expect(rows(page).nth(1)).toContainText('It hands work to “Agent” already')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // That agent in hand: the Schedule hands work to it already, so no guardrail goes in front of it.
+  await pressOnStage(page, 'Agent')
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(13)
+  const greyed = rows(page).filter({ hasText: 'Guardrail' })
+  await expect(greyed).toHaveAttribute('aria-disabled', 'true')
+  await expect(greyed).toContainText('“Schedule” hands work to it already')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // A lone agent on a drawing of its own: Guardrail from the list, by keys.
+  await newDrawing(page)
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali', { delay: 20 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(13)
+  await page.keyboard.type('gu', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Ali', 'Guardrail'])
+  const guarded = await drawing(page)
+  expect(guarded.connectors).toEqual(['Guardrail > Ali'])
+  expect(guarded.selected).toEqual(['Ali'])
+  await expect(page.getByText('Added “Guardrail”: it hands work to “Ali”. Still to draw: what starts work at the guardrail, and where denied work goes.')).toBeVisible()
+  // What starts the work is added at the guardrail now: "Trigger" stands beside it, and no longer beside the agent.
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((one) => one !== 'trigger'))
+  await pressOnStage(page, 'Guardrail')
+  await expect.poll(() => offered(page)).toEqual(['guardrail-trigger', 'more'])
+  await expect(offer(page, 'guardrail-trigger')).toHaveText('+Trigger')
 })
 
 for (const [where, query] of [
@@ -497,7 +584,7 @@ for (const [where, query] of [
     await page.waitForTimeout(600)
     expect(await offered(page)).toEqual([])
     await page.keyboard.press('Alt+r')
-    await expect(rows(page)).toHaveCount(11)
+    await expect(rows(page)).toHaveCount(13)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
   })

@@ -179,6 +179,72 @@ describe('choosing an offer', () => {
   })
 })
 
+describe('choosing an offer that leads into the shape, or that makes a shape that decides', () => {
+  const MODEL = 'model-1'
+  const SCHEDULE = 'schedule-1'
+  const said = (host: ID, concept: string, way: 'out' | 'in', reads: 'call' | 'flow'): string | undefined => {
+    select([host])
+    takeOffer(host, concept, way, reads)
+    return toasts().at(-1)
+  }
+
+  beforeEach(() => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes[MODEL] = createNode({ id: MODEL, concept: 'model', label: 'Mo', layerId: draft.layers[0].id, x: 0, z: 600 })
+      draft.nodes[SCHEDULE] = createNode({ id: SCHEDULE, concept: 'schedule', label: 'Nightly', layerId: draft.layers[0].id, x: 0, z: 1200 })
+    })
+  })
+
+  it('adds a gateway in front of a model at its left, joined from it into the model with nothing stored: a run reads a call, one undo step takes it back, and the model stays in hand', () => {
+    select([MODEL])
+    const before = steps()
+    const gateway = takeOffer(MODEL, 'llm-gateway', 'in', 'call')!
+
+    expect(steps()).toBe(before + 1)
+    expect(node(gateway)).toMatchObject({ concept: 'llm-gateway', label: 'LLM gateway', layerId: node(MODEL).layerId })
+    expect([node(gateway).position.x < node(MODEL).position.x, node(gateway).position.z]).toEqual([true, node(MODEL).position.z])
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId, edge.factory]).toEqual([gateway, MODEL, undefined])
+    expect(resolveEdgeFactory(doc(), edge).role).toBe('call')
+    expect(ui().selection).toEqual({ nodeIds: [MODEL], edgeIds: [] })
+    expect(ui().editing).toBeNull()
+
+    useDoc.getState().undo()
+    expect([Object.keys(doc().nodes).includes(gateway), connectors()]).toEqual([false, []])
+  })
+
+  it('says of an item in front that calls the shape what it does to the shape, and never that work starts there', () => {
+    expect(said(MODEL, 'llm-gateway', 'in', 'call')).toBe('Added “LLM gateway”: it calls “Mo”.')
+  })
+
+  it('says that work starts at an item in front only where that item is a source of work, and after a guardrail what is still to draw', () => {
+    expect(said(AGENT, 'guardrail', 'in', 'flow')).toBe('Added “Guardrail”: it hands work to “Ali”. Still to draw: what starts work at the guardrail, and where denied work goes.')
+  })
+
+  it('says that work starts at a user in front of a channel, who is a source of work, and that a tool gateway in front calls its server', () => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.channel = createNode({ id: 'channel', concept: 'slack', label: 'Helpdesk', layerId: draft.layers[0].id, x: 0, z: 1800 })
+      draft.nodes.server = createNode({ id: 'server', concept: 'mcp-server', label: 'Tickets', layerId: draft.layers[0].id, x: 0, z: 2400 })
+    })
+
+    expect(said('channel', 'user', 'in', 'flow')).toBe('Added “User” in front of “Helpdesk”: work starts there now.')
+    expect(said('server', 'tool-gateway', 'in', 'call')).toBe('Added “Tool gateway”: it calls “Tickets”.')
+  })
+
+  it('adds the agent of a trigger at its right, level with it, handed its work', () => {
+    select([SCHEDULE])
+    const agent = takeOffer(SCHEDULE, 'agent', 'out', 'flow')!
+
+    expect([node(agent).position.x > node(SCHEDULE).position.x, node(agent).position.z]).toEqual([true, node(SCHEDULE).position.z])
+    expect(toasts().at(-1)).toBe('Added “Agent”: “Nightly” hands work to it.')
+  })
+
+  it('says after a guardrail behind a trigger and after an evaluator behind an agent what is still to draw there', () => {
+    expect(said(SCHEDULE, 'guardrail', 'out', 'flow')).toBe('Added “Guardrail”: “Nightly” hands work to it. Still to draw: where the guardrail hands work on, and where denied work goes.')
+    expect(said(AGENT, 'evaluator', 'out', 'flow')).toBe('Added “Evaluator”: “Ali” hands work to it. Still to draw: where failed work goes.')
+  })
+})
+
 describe('choosing an offer that the shape hands its work to', () => {
   const INBOX = 'inbox-1'
   const person = (): ID => takeOffer(INBOX, 'human-in-the-loop', 'out', 'flow')!

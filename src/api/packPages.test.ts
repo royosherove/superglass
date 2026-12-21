@@ -110,8 +110,21 @@ describe('the pages of the packs of shapes', () => {
     expect(carried.filter((text) => /[<>[\]`*_|#\\]/.test(text))).toEqual([])
   })
 
-  it('says of each row beside a new shape what kind of shape it goes with: an agent, the workers or the stage of the pack Open Factory Spec, an LLM gateway, a Tool gateway or an Inbox', () => {
-    expect([...new Set(GOES_WITH.filter((row) => row.first).map((row) => row.host.called))]).toEqual(['An agent', 'A Foreman or a Factory worker', 'A Blueprint stage', 'An LLM gateway', 'A Tool gateway', 'An Inbox'])
+  it('says of each row beside a new shape what kind of shape it goes with: an agent, the workers or the stage of the pack Open Factory Spec, a gateway, an Inbox, a model, an MCP server, a trigger, an Event stream, a Guardrail or a channel', () => {
+    expect([...new Set(GOES_WITH.filter((row) => row.first).map((row) => row.host.called))]).toEqual([
+      'An agent',
+      'A Foreman or a Factory worker',
+      'A Blueprint stage',
+      'An LLM gateway',
+      'A Tool gateway',
+      'An Inbox',
+      'A model',
+      'An MCP server',
+      'A trigger',
+      'An Event stream',
+      'A Guardrail',
+      'A channel',
+    ])
   })
 })
 
@@ -171,14 +184,31 @@ describe('what a page says of a pack, from the files that ship', () => {
     ])
   })
 
-  it('says what goes with an LLM gateway in the pack Models, with a Tool gateway in the pack Extensions and with an Inbox in the pack Channels, and nothing of an approval gate, whose inbox is in the menu alone', () => {
-    expect(pack('models').goesWith).toEqual([{ host: 'An LLM gateway', says: 'Model', concept: 'llm-inference', oneOfSeveral: false }])
-    expect(pack('extensions').goesWith).toEqual([{ host: 'A Tool gateway', says: 'Tools', concept: 'mcp-server', oneOfSeveral: false }])
-    expect(pack('channels').goesWith).toEqual([{ host: 'An Inbox', says: 'Person', concept: 'human-in-the-loop', oneOfSeveral: false }])
-    expect(pack('decisions').goesWith).toEqual([])
-    expect(packPage(pack('models'))).toContain('- An LLM gateway here usually goes with: Model (`llm-inference`).')
-    expect(packPage(pack('extensions'))).toContain('- A Tool gateway here usually goes with: Tools (`mcp-server`).')
-    expect(packPage(pack('channels'))).toContain('- An Inbox here usually goes with: Person (`human-in-the-loop`).')
+  it('says what goes with a gateway and with what it stands in front of in the packs Models and Extensions, with an Inbox and a channel in the pack Channels, with a trigger and an Event stream in the pack Triggers and with a Guardrail in the pack Decisions; nothing of an approval gate, whose inbox is in the menu alone', () => {
+    expect(pack('models').goesWith).toEqual([
+      { host: 'An LLM gateway', says: 'Model', concept: 'llm-inference', oneOfSeveral: false },
+      { host: 'A model', says: 'Gateway in front', concept: 'llm-gateway', oneOfSeveral: false },
+    ])
+    expect(pack('extensions').goesWith).toEqual([
+      { host: 'A Tool gateway', says: 'Tools', concept: 'mcp-server', oneOfSeveral: false },
+      { host: 'An MCP server', says: 'Tool gateway in front', concept: 'tool-gateway', oneOfSeveral: false },
+    ])
+    expect(pack('channels').goesWith).toEqual([
+      { host: 'An Inbox', says: 'Person', concept: 'human-in-the-loop', oneOfSeveral: false },
+      { host: 'A channel', says: 'User', concept: 'user', oneOfSeveral: false },
+      { host: 'A channel', says: 'Agent', concept: 'agent', oneOfSeveral: false },
+    ])
+    expect(pack('triggers').goesWith).toEqual([
+      { host: 'A trigger', says: 'Agent', concept: 'agent', oneOfSeveral: false },
+      { host: 'A trigger', says: 'Guardrail', concept: 'guardrail', oneOfSeveral: false },
+      { host: 'An Event stream', says: 'Listener', concept: 'listener', oneOfSeveral: false },
+    ])
+    expect(pack('decisions').goesWith).toEqual([{ host: 'A Guardrail', says: 'Trigger', concept: 'trigger', oneOfSeveral: true }])
+    expect(packPage(pack('models'))).toContain('- An LLM gateway here usually goes with: Model (`llm-inference`). A model here usually goes with: Gateway in front (`llm-gateway`).')
+    expect(packPage(pack('extensions'))).toContain('- A Tool gateway here usually goes with: Tools (`mcp-server`). An MCP server here usually goes with: Tool gateway in front (`tool-gateway`).')
+    expect(packPage(pack('channels'))).toContain('- An Inbox here usually goes with: Person (`human-in-the-loop`). A channel here usually goes with: User (`user`), Agent (`agent`).')
+    expect(packPage(pack('triggers'))).toContain('- A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`). An Event stream here usually goes with: Listener (`listener`).')
+    expect(packPage(pack('decisions'))).toContain('- A Guardrail here usually goes with: a trigger (`trigger`).')
   })
 
   it('says of the C4 model that its shapes look the same in every icon set: the plain ones are outlines, and no set has a picture of the zones', () => {

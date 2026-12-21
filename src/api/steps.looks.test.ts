@@ -224,7 +224,9 @@ describe('setScenario and the looks of a step', () => {
     expect(removed[1]).toMatch(/^Removed step 5 \(st5\): .+\. 1 look of a shape went with it\. $/)
     expect(removed[2].startsWith('Removed step 6 (st6): ')).toBe(true)
     expect(say.match(/went with it/g)).toHaveLength(2)
-    expect(say).not.toMatch(/A: closed|CI: red|Mine|#8a8f98|#ff6b63/)
+    // The sentence of a step may say a name that a shape wore at it; the count after it holds no name, and no answer a colour.
+    expect(say.match(/[^.]* went with it\./g)).toEqual([' 3 looks of shapes went with it.', ' 1 look of a shape went with it.'])
+    expect(say).not.toMatch(/#8a8f98|#ff6b63/)
     expect(said(ticketLine(), { removeSteps: ['st3'] }).say).not.toContain('went with it')
   })
 

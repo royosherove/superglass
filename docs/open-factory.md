@@ -61,6 +61,28 @@ a checker of its own, against a copy of the spec's schemas.
 The check looks at a part of what the spec asks. So the answer does not say whether the factory is valid by
 the spec: it says what this check of the keys found. Where it found nothing, one line of the answer says so.
 
+`--dry-run` also looks for five things that the spec asks for and that no single file shows: a worker that
+the blueprint or a stage names, a runner that a file names, a stage that a transition goes to, a way from
+the start to the end (in the blueprint, and in each stage that holds stages), and the rubric of a scorer.
+Where one is not in the folder, the answer says so in a line with the file and the line of the file. A
+scorer with no rubric has no line:
+
+```
+The keys of these 5 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
+The spec also asks for 5 things that are not in this folder:
+  factory.yaml, line 7: the transitions of the blueprint never lead from start to end.
+  factory.yaml, line 13: the worker "thrower" is named here, and the folder has no worker of that name.
+  factory.yaml, line 15: this transition goes to "yard". No stage at this level has that name, and it is not "end".
+  workers/potter/worker.md, line 4: the runner "barn" is named here, and the folder has no runner of that name.
+  scorers/gloss/scorer.md: this scorer has no rubric: no text follows its settings.
+Nothing was made: --dry-run reads the folder and writes nothing.
+```
+
+Of these too the first 20 are printed and the rest are counted, and `--json` has the first 1,000. Where the
+check finds none, the answer has no such lines. A file that was not read is never said to be missing: where
+the file of a worker could not be read, or you left one out with `--leave-out`, no worker is said to be
+missing, and so it is for a runner. The spec asks for more across files than these five.
+
 ## What is drawn
 
 - The factory itself is one shape, "Factory configuration", with the factory's name.
@@ -242,7 +264,7 @@ you left out.
 ## The answer of --json
 
 `{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`, and with `--dry-run` also
-`spec`. Where a diagram was made, the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays`, `linesLeft`, `kept` and `notKept`:
+`spec` and `acrossFiles`. Where a diagram was made, the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays`, `linesLeft`, `kept` and `notKept`:
 
 - `files`: each file that was read, as `{ path, bytes }`, with `program: true` where the file's permissions
   let it be run. The `bytes` beside `files` is the sum of their sizes.
@@ -273,6 +295,11 @@ you left out.
   the top of a file. `kind` is `unknownKey`, `missingKey` or `otherValue`. A key is cut as a value of
   `factory` is. The keys of one thing are 200 characters together at the most: where they are longer, the
   keys nearest the top are left out and `keysLeftOut` counts them.
+- `acrossFiles`: with `--dry-run`, what the spec asks for that is not in the folder, as `{ found, things }`.
+  `found` is how many things were found: `found: 0` does not say that the spec takes the folder. `things`
+  has the first 1,000, each as `{ file, line, kind, sentence }`. `kind` is `workerNotThere`, `runnerNotThere`,
+  `wayOnToNoStage`, `endNotReached` or `noRubric`. `line` is `null` for `noRubric`, which is of the whole
+  file. The name that a file gives stands in `sentence`, 60 characters of it at the most.
 - `made`: `true` where a diagram was made, else `false`.
 - `stays`: `{ prompts, rubrics, conditions, inputsAndOutputs, descriptions, setupCommands, skills }`: how
   many of each stay in the folder and are not drawn.
@@ -285,7 +312,7 @@ you left out.
 
 | Exit code | Means |
 | --- | --- |
-| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted. What the spec refuses in the keys of the files changes no exit code |
+| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted. What the spec refuses in the keys of the files, and what it asks for that is not in the folder, change no exit code |
 | 1 | failed: the command cannot come back to the folder that it was started in (run it from another folder), or that folder was moved or replaced meanwhile (run it again) |
 | 2 | the options do not go together |
 | 3 | there is no such folder |

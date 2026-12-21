@@ -14,7 +14,7 @@ import { partsShown } from '../inspector/shapeParts'
 import type { PartSelection } from '../inspector/shapeParts'
 import { ADD_MENU } from './NeedsPart'
 import { forgetMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed } from './words'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, removeWord, tooLongSays } from './words'
 
 /*
  * The fields of the part "What it needs" (./NeedsPart.tsx), mounted as a view mounts a part of what a shape has,
@@ -108,6 +108,21 @@ function typed(field: HTMLInputElement, letter: string): boolean {
 const beside = (label: string) => [...fieldOf(label).querySelectorAll<HTMLElement>('[role="radio"]')]
 const byName = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
 const button = (words: string) => [...host.querySelectorAll('button')].find((each) => each.textContent === words)!
+/** A list's row: its words chip by chip, the cross of each chip, and its button "Add". */
+const chips = (label: string) => [...fieldOf(label).querySelectorAll('.bf-chip > span')].map((each) => each.textContent)
+const chipCrosses = (label: string) => [...fieldOf(label).querySelectorAll<HTMLButtonElement>('.bf-chip button')]
+const addWord = (label: string) => [...fieldOf(label).querySelectorAll('button')].find((each) => each.textContent === ADD)!
+/** The words of the open list of a row's "Add". */
+const offered = () => listed().map(([word]) => word)
+/** Adds a word to a list from the list of its "Add". */
+const addTo = (label: string, word: string) => {
+  click(addWord(label))
+  click(listRow(word)!)
+}
+/** A press of the pointer on a place of the page. */
+const press = (place: Element) => act(() => void place.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+/** Says these facts on a shape, as an agent or a file would. */
+const lay = (id: ID, facts: Record<string, string>) => act(() => useDoc.getState().updateNodes([id], () => ({ factory: { facts } })))
 
 beforeEach(() => {
   prepare()
@@ -574,13 +589,13 @@ describe('a need is entered by its kind', () => {
     expect([waits(), undoSteps() - before]).toEqual([['5 d', '5 d'], 2])
   })
 
-  it('a list, a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
+  it('a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
     act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.approver': 'a code owner', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } } })))
-    act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.api-compat': '[s3]' } } })))
+    act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.data-residency': 'the north yard' } } })))
     act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'work-tracking', 'needs.exit-path': 'json' } } })))
     for (const [id, names] of [
       ['gate', ['Approver', 'When a person is asked']],
-      ['store', ['API contract']],
+      ['store', ['Data residency']],
       ['second', ['Exit path']],
     ] as const) {
       unmountAll()
@@ -606,6 +621,244 @@ describe('a need is entered by its kind', () => {
     enter(text('Egress cost'), 'none')
     pickFromList(ANOTHER_NEED)
     for (const field of [byName(KEY_NAME), byName(VALUE_NAME)]) expect([field.getAttribute('autocapitalize'), field.getAttribute('spellcheck')]).toEqual(['off', 'false'])
+  })
+})
+
+describe('a list whose words the map closes is said word by word', () => {
+  const STORE = { is: 'durable-store', team: 'Platform' }
+
+  it('just picked from the list it has the keyboard on its "Add", which lists the words in the map’s order; a pick puts the word last in one undo step, every other fact stays, and with every word said "Add" rests and hands the keyboard to the cross of the last word', async () => {
+    await show('store')
+    pickFromList('API contract')
+    expect([document.activeElement === addWord('API contract'), chips('API contract'), fieldOf('API contract').querySelector('input')]).toEqual([true, [], null])
+    const before = undoSteps()
+    click(addWord('API contract'))
+    expect(offered()).toEqual(['s3', 'posix'])
+    click(listRow('posix')!)
+    expect([facts('store'), chips('API contract'), undoSteps() - before]).toEqual([{ ...STORE, 'needs.api-compat': '[posix]' }, ['posix'], 1])
+    addTo('API contract', 's3')
+    expect([facts('store'), chips('API contract'), undoSteps() - before, addWord('API contract').disabled]).toEqual([{ ...STORE, 'needs.api-compat': '[posix, s3]' }, ['posix', 's3'], 2, true])
+    expect(document.activeElement).toBe(chipCrosses('API contract')[1])
+  })
+
+  it('a row that was just picked stands while the list of its "Add" is open and after a pick in it by keys: the word is said and the keyboard is on "Add"', async () => {
+    await show('store')
+    pickFromList('Platforms')
+    // Enter on the button that has the keyboard: a click that no pointer made.
+    click(addWord('Platforms'))
+    const menu = document.activeElement!
+    expect([labels().includes('Platforms'), menu.getAttribute('role')]).toEqual([true, 'menu'])
+    key(menu, 'ArrowDown')
+    key(menu, 'Enter')
+    expect([facts('store'), chips('Platforms'), document.activeElement === addWord('Platforms')]).toEqual([{ ...STORE, 'needs.platforms': '[linux-arm64]' }, ['linux-arm64'], true])
+  })
+
+  it('a row that was just picked is given up with nothing said: when the keyboard leaves it, also after its open list was closed with Escape, and at a press outside the row and its open list', async () => {
+    await show('store')
+    pickFromList('Platforms')
+    leave(addWord('Platforms'))
+    expect(labels()).not.toContain('Platforms')
+    pickFromList('Platforms')
+    click(addWord('Platforms'))
+    key(document.activeElement!, 'Escape')
+    expect([labels().includes('Platforms'), document.activeElement === addWord('Platforms')]).toEqual([true, true])
+    leave(addWord('Platforms'))
+    expect(labels()).not.toContain('Platforms')
+    pickFromList('Platforms')
+    click(addWord('Platforms'))
+    press(listRow('gpu')!)
+    expect(labels()).toContain('Platforms')
+    press(document.body)
+    expect([labels().includes('Platforms'), facts('store')]).toEqual([false, STORE])
+  })
+
+  it('what a slot says already shows as its chips however it is spelled, a word said twice as two, and nothing is kept anew; the cross of a chip takes that word off by its place in one undo step and the others keep their order', async () => {
+    lay('store', { ...STORE, 'needs.platforms': 'gpu, MacOS, gpu,windows' })
+    await show('store')
+    const before = undoSteps()
+    expect([chips('Platforms'), facts('store')?.['needs.platforms'], chipCrosses('Platforms').map((each) => each.getAttribute('aria-label'))]).toEqual([['gpu', 'macos', 'gpu', 'windows'], 'gpu, MacOS, gpu,windows', ['gpu', 'macos', 'gpu', 'windows'].map(removeWord)])
+    click(chipCrosses('Platforms')[2])
+    expect([facts('store'), chips('Platforms'), undoSteps() - before]).toEqual([{ ...STORE, 'needs.platforms': '[gpu, macos, windows]' }, ['gpu', 'macos', 'windows'], 1])
+    click(chipCrosses('Platforms')[0])
+    expect([facts('store')?.['needs.platforms'], undoSteps() - before]).toEqual(['[macos, windows]', 2])
+  })
+
+  it('a cross that has the keyboard hands it to the next cross, the last one to "Add"; the cross of the last word takes the need off, and the keyboard goes to "Add a need"', async () => {
+    lay('store', { ...STORE, 'needs.platforms': '[gpu, macos, windows]' })
+    await show('store')
+    const before = undoSteps()
+    const crossByKeys = (place: number) => {
+      act(() => chipCrosses('Platforms')[place].focus())
+      click(chipCrosses('Platforms')[place])
+    }
+    crossByKeys(1)
+    expect([chips('Platforms'), document.activeElement === chipCrosses('Platforms')[1]]).toEqual([['gpu', 'windows'], true])
+    crossByKeys(1)
+    expect([chips('Platforms'), document.activeElement === addWord('Platforms')]).toEqual([['gpu'], true])
+    crossByKeys(0)
+    expect([labels().includes('Platforms'), facts('store'), document.activeElement === addButton(), undoSteps() - before]).toEqual([false, STORE, true, 3])
+  })
+
+  it('several slots that agree show one list, however each spells it, and an add or a cross is said to each in one undo step; where they differ the row reads "Mixed" with no chip, "Add" lists every word that one of them lacks and puts it last in the list of each slot that lacks it', async () => {
+    lay('store', { ...STORE, 'needs.platforms': '[macos, gpu]' })
+    lay('second', { ...STORE, 'needs.platforms': 'macos,gpu' })
+    await show('store', 'second')
+    const before = undoSteps()
+    const said = () => ['store', 'second'].map((id) => facts(id)?.['needs.platforms'])
+    expect([chips('Platforms'), said(), fieldOf('Platforms').textContent?.includes(MIXED_WORD)]).toEqual([['macos', 'gpu'], ['[macos, gpu]', 'macos,gpu'], false])
+    addTo('Platforms', 'windows')
+    expect([said(), undoSteps() - before]).toEqual([['[macos, gpu, windows]', '[macos, gpu, windows]'], 1])
+    click(chipCrosses('Platforms')[0])
+    expect([said(), undoSteps() - before, facts('second')?.team]).toEqual([['[gpu, windows]', '[gpu, windows]'], 2, 'Platform'])
+    lay('second', { ...STORE, 'needs.platforms': '[windows]' })
+    expect([chips('Platforms'), fieldOf('Platforms').querySelector('.bf-note')?.textContent]).toEqual([[], MIXED_WORD])
+    click(addWord('Platforms'))
+    expect(offered()).toEqual(['linux-x64', 'linux-arm64', 'macos', 'gpu'])
+    const mixed = undoSteps()
+    click(listRow('gpu')!)
+    expect([said(), undoSteps() - mixed]).toEqual([['[gpu, windows]', '[windows, gpu]'], 1])
+  })
+
+  it('what is no list of the need shows as written in the text field, with no sentence under it: also where one of several slots says it', async () => {
+    lay('store', { ...STORE, 'needs.platforms': '[macos, solaris]' })
+    lay('second', { ...STORE, 'needs.platforms': '[macos]' })
+    await show('store')
+    expect([text('Platforms').value, text('Platforms').maxLength, chips('Platforms'), host.querySelector('.bf-note')]).toEqual(['[macos, solaris]', FACTORY_LIMITS.factValue, [], null])
+    unmountAll()
+    await show('store', 'second')
+    expect([text('Platforms').value, text('Platforms').placeholder, chips('Platforms')]).toEqual(['', MIXED_WORD, []])
+  })
+
+  it('a word that would make the fact longer than a value holds is not added: the row says so with the true numbers, in every selected slot nothing is changed, and the next add that fits takes the sentence away', async () => {
+    const long = `[${Array.from({ length: 15 }, () => 'linux-arm64').join(', ')}]`
+    lay('store', { ...STORE, 'needs.platforms': long })
+    lay('second', { ...STORE, 'needs.platforms': '[linux-arm64]' })
+    await show('store', 'second')
+    const before = undoSteps()
+    const says = () => fieldOf('Platforms').querySelector('.bf-note--bad')?.textContent
+    addTo('Platforms', 'linux-x64')
+    expect(says()).toBe('A value holds 200 letters at the most; this one has 206. It was not changed.')
+    expect(says()).toBe(tooLongSays(FACTORY_LIMITS.factValue, long.length + ', linux-x64'.length))
+    expect([facts('store')?.['needs.platforms'], facts('second')?.['needs.platforms'], undoSteps() - before]).toEqual([long, '[linux-arm64]', 0])
+    addTo('Platforms', 'gpu')
+    expect([facts('store')?.['needs.platforms']?.length, facts('second')?.['needs.platforms'], undoSteps() - before, says()]).toEqual([200, '[linux-arm64, gpu]', 1, undefined])
+  })
+
+  it('"Add" rests where no slot says the need and each holds as many facts as a file keeps', async () => {
+    await show('store')
+    pickFromList('API contract')
+    expect(addWord('API contract').disabled).toBe(false)
+    lay('store', Object.fromEntries([['is', 'durable-store'], ...Array.from({ length: FACTORY_LIMITS.facts - 1 }, (_, at) => [`fact ${at}`, 'x'])]))
+    expect(addWord('API contract').disabled).toBe(true)
+  })
+})
+
+describe('a list for which the map closes no words takes typed words', () => {
+  const STORE = { is: 'durable-store', team: 'Platform' }
+  const region = () => facts('store')?.['needs.region']
+  const says = () => fieldOf('Region').querySelector('.bf-note--bad')?.textContent
+
+  it('just picked from the list it has the keyboard in a short field that shows how a value is stated, and no list to pick from; Enter adds what is typed as a definition file reads a list, two words at once in one undo step; a word that is said already is not said twice, and the field empties', async () => {
+    const stated = (await loadMap()).shared.find((need) => need.key === 'region')?.stated
+    await show('store')
+    pickFromList('Region')
+    expect([document.activeElement === text('Region'), text('Region').placeholder, stated !== undefined && stated !== '', fieldOf('Region').querySelector('[aria-haspopup]')]).toEqual([true, stated, true, null])
+    const before = undoSteps()
+    enter(text('Region'), 'north-yard, the old quay')
+    expect([facts('store'), chips('Region'), text('Region').value, undoSteps() - before]).toEqual([{ ...STORE, 'needs.region': '[north-yard, "the old quay"]' }, ['north-yard', 'the old quay'], '', 1])
+    enter(text('Region'), 'north-yard')
+    expect([region(), text('Region').value, undoSteps() - before]).toEqual(['[north-yard, "the old quay"]', '', 1])
+    enter(text('Region'), 'west-pier, north-yard')
+    expect([region(), chips('Region'), undoSteps() - before]).toEqual(['[north-yard, "the old quay", west-pier]', ['north-yard', 'the old quay', 'west-pier'], 2])
+  })
+
+  it('a word that a definition file cannot say is not added, the reader’s own sentence stands under the row and what was typed stays; Escape empties the field and takes the sentence away', async () => {
+    lay('store', { ...STORE, 'needs.region': '[north-yard]' })
+    await show('store')
+    const before = undoSteps()
+    for (const [typed, sentence] of [
+      ['yes', 'It cannot be on, off, yes or no: some programs read those words as true or false.'],
+      ['south-yard, preferred', 'It cannot be "preferred": a need says what must hold.'],
+      ['more than two', 'It cannot say "up to", "at least", "more than" or the like: say the limit itself.'],
+    ]) {
+      enter(text('Region'), typed)
+      expect([says(), text('Region').value, region(), undoSteps() - before], typed).toEqual([sentence, typed, '[north-yard]', 0])
+    }
+    key(text('Region'), 'Escape')
+    expect([says(), text('Region').value, document.activeElement === text('Region')]).toEqual([undefined, '', true])
+  })
+
+  it('what stands typed when the keyboard leaves the field is added as Enter adds it; the button "Add" adds too and hands the keyboard back to the field', async () => {
+    lay('store', { ...STORE, 'needs.region': '[north-yard]' })
+    await show('store')
+    const before = undoSteps()
+    type(text('Region'), 'south-yard')
+    leave(text('Region'))
+    expect([region(), text('Region').value, undoSteps() - before]).toEqual(['[north-yard, south-yard]', '', 1])
+    type(text('Region'), 'west-pier')
+    click(addWord('Region'))
+    expect([region(), text('Region').value, undoSteps() - before, document.activeElement === text('Region')]).toEqual(['[north-yard, south-yard, west-pier]', '', 2, true])
+  })
+
+  it('a press of the pointer on "Add" adds what is typed at the press, keeps the keyboard in the field, and the click that follows it adds nothing more', async () => {
+    lay('store', { ...STORE, 'needs.region': '[north-yard]' })
+    await show('store')
+    const before = undoSteps()
+    type(text('Region'), 'south-yard')
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    act(() => void addWord('Region').dispatchEvent(down))
+    act(() => void addWord('Region').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+    expect([region(), text('Region').value, undoSteps() - before, down.defaultPrevented, document.activeElement === text('Region')]).toEqual(['[north-yard, south-yard]', '', 1, true, true])
+  })
+
+  it('a row that was just picked and is left with a word typed keeps the word; left with nothing typed it is given up', async () => {
+    await show('store')
+    pickFromList('Region')
+    type(text('Region'), 'south-yard')
+    leave(text('Region'))
+    expect([labels().includes('Region'), region()]).toEqual([true, '[south-yard]'])
+    click(chipCrosses('Region')[0])
+    pickFromList('Region')
+    leave(text('Region'))
+    expect([labels().includes('Region'), facts('store')]).toEqual([false, STORE])
+  })
+
+  it('the cross of a typed word takes it off by its place; with the keyboard on it, the keyboard goes to the next cross and after the last to the field', async () => {
+    lay('store', { ...STORE, 'needs.region': '[north-yard, south-yard]' })
+    await show('store')
+    act(() => chipCrosses('Region')[1].focus())
+    click(chipCrosses('Region')[1])
+    expect([region(), document.activeElement === text('Region')]).toEqual(['[north-yard]', true])
+  })
+
+  it('words that would make the fact longer than a value holds are not added: the row says so with the true numbers, what was typed stays, and nothing is changed', async () => {
+    const long = 'k'.repeat(150)
+    lay('store', { ...STORE, 'needs.region': `[${long}]` })
+    await show('store')
+    const before = undoSteps()
+    enter(text('Region'), 'm'.repeat(60))
+    expect(says()).toBe('A value holds 200 letters at the most; this one has 214. It was not changed.')
+    expect([region(), text('Region').value, undoSteps() - before]).toEqual([`[${long}]`, 'm'.repeat(60), 0])
+    enter(text('Region'), 'm'.repeat(46))
+    expect([region()?.length, says(), text('Region').value]).toEqual([200, undefined, ''])
+  })
+
+  it('several slots that differ read "Mixed" with no chip, and a typed word is said last in the list of each slot that lacks it, in one undo step', async () => {
+    lay('store', { ...STORE, 'needs.region': '[north-yard]' })
+    lay('second', { ...STORE, 'needs.region': '[south-yard, west-pier]' })
+    await show('store', 'second')
+    const before = undoSteps()
+    expect([chips('Region'), fieldOf('Region').querySelector('.bf-note')?.textContent]).toEqual([[], MIXED_WORD])
+    enter(text('Region'), 'west-pier')
+    expect([['store', 'second'].map((id) => facts(id)?.['needs.region']), undoSteps() - before]).toEqual([['[north-yard, west-pier]', '[south-yard, west-pier]'], 1])
+  })
+
+  it('no fact of a stranger’s file throws: words that are names of an object’s own parts show as chips and are crossed like any other', async () => {
+    lay('store', { ...STORE, 'needs.region': '[__proto__, constructor, toString]' })
+    await show('store')
+    expect(chips('Region')).toEqual(['__proto__', 'constructor', 'toString'])
+    click(chipCrosses('Region')[0])
+    expect(region()).toBe('[constructor, toString]')
   })
 })
 

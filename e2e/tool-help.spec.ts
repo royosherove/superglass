@@ -194,8 +194,8 @@ test('all 23 shape buttons say a name and a sentence, and at no moment do two la
     if (lines.some((one) => one.startsWith('with: '))) said.push(pack ?? 'Basic shapes')
   }
 
-  // Only the packs whose first shape runs as an agent say what it goes with.
-  expect(said).toEqual(['Agents', 'Workflows', 'Harnesses', 'Kiro', 'Strands'])
+  // Only the packs whose first shape is offered something beside it say what it goes with: one that runs as an agent, a channel, a trigger or a model.
+  expect(said).toEqual(['Agents', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models'])
   expect(await most()).toBe(1)
   // Nothing of the rail says anything through the browser's own tooltip.
   await expect(page.locator('.app__rail [title]')).toHaveCount(0)

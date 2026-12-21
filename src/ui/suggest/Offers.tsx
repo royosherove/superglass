@@ -43,7 +43,7 @@ function besideOffer(button: HTMLElement): { x: number; y: number } {
 function One({ offer, host, theme }: { offer: Offer; host: NodeItem; theme: string }) {
   const { row } = offer
   const list = opensList(offer)
-  const says = list ? listSays(host) : offerSays(row.says, offer.row.concept, row.way, host)
+  const says = list ? listSays(host) : offerSays(row.says, offer.row.concept, row.way, row.reads, host)
   const press = (event: ReactMouseEvent<HTMLButtonElement>): void => {
     if (list) openOffersMenu({ nodeId: host.id, at: besideOffer(event.currentTarget), byKey: false, listOf: row.id })
     else takeRow(host.id, offer.row)

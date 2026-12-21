@@ -19,7 +19,7 @@ waits for a person collects in the inbox, and an agent console shows every runni
 - What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
-- An Inbox here usually goes with: Person (`human-in-the-loop`).
+- An Inbox here usually goes with: Person (`human-in-the-loop`). A channel here usually goes with: User (`user`), Agent (`agent`).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

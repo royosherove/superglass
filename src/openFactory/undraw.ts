@@ -223,12 +223,12 @@ function patched(text: string, fenced: boolean, changes: readonly YamlChange[]):
   return { text: text.slice(0, from) + settings.text + text.slice(from + parts.settings.length), refused: settings.refused }
 }
 
-/** The names that the keys lead to from a value, each with its steps: `*` is each entry of a mapping and each item of a list, and a list at the end is each of its items. */
-function namesAt(value: YamlValue | undefined, keys: readonly string[], at: readonly YamlStep[]): Array<{ says: string; at: YamlStep[] }> {
+/** The names that the keys lead to from a value, each with its steps and the line that it stands on: `*` is each entry of a mapping and each item of a list, and a list at the end is each of its items. */
+export function namesAt(value: YamlValue | undefined, keys: readonly string[], at: readonly YamlStep[]): Array<{ says: string; at: YamlStep[]; line: number }> {
   if (value === undefined) return []
   if (keys.length === 0) {
     const ones = value.kind === 'list' ? value.items.map((item, nth) => ({ item, at: [...at, nth] })) : [{ item: value, at: [...at] }]
-    return ones.flatMap((one) => (wordOf(one.item) === undefined ? [] : [{ says: one.item.kind === 'text' ? one.item.text : '', at: one.at }]))
+    return ones.flatMap((one) => (wordOf(one.item) === undefined ? [] : [{ says: one.item.kind === 'text' ? one.item.text : '', at: one.at, line: one.item.line }]))
   }
   const [key, ...rest] = keys
   if (key !== '*') return namesAt(valueOf(mapOf(value), key), rest, [...at, key])
@@ -237,7 +237,7 @@ function namesAt(value: YamlValue | undefined, keys: readonly string[], at: read
 }
 
 /** A blueprint and each stage under it, at any depth, each with its steps: a stage that holds stages is a scope of its own. */
-function scopesOf(scope: YamlMap | undefined, at: readonly YamlStep[]): Array<{ scope: YamlMap; at: readonly YamlStep[] }> {
+export function scopesOf(scope: YamlMap | undefined, at: readonly YamlStep[]): Array<{ scope: YamlMap; at: readonly YamlStep[] }> {
   if (scope === undefined) return []
   return [{ scope, at }, ...(mapOf(valueOf(scope, STAGES))?.entries ?? []).flatMap((stage) => scopesOf(mapOf(stage.value), [...at, STAGES, stage.key]))]
 }

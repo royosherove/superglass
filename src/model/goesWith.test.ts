@@ -48,6 +48,10 @@ const GATE = 'approval-gate'
 /** Where what waits for a person collects. */
 const INBOX = 'inbox'
 const AWS_GATEWAYS = GATEWAYS.map((like) => AWS_CONCEPTS.find((concept) => concept.aws?.like === like)!.id)
+/** An AWS shape that runs like a model. */
+const AWS_MODEL = AWS_CONCEPTS.find((concept) => concept.aws?.like === 'llm-inference')!.id
+/** One shape for each kind that stands in the line of the work or is called from it: two models, an MCP server, two triggers, an event stream, a guardrail and two channels. */
+const IN_THE_LINE = ['model', 'bedrock', AWS_MODEL, 'mcp-server', 'trigger', 'schedule', 'event-stream', 'guardrail', 'slack', 'web-chat']
 
 /** Each row in short: its word, what it makes, how it is joined, what a run reads, whether it stands beside the shape. */
 const how = (rows: readonly Row[]): unknown[] => rows.map((row) => ('opens' in row ? row.opens : [row.says, row.concept, row.way, row.reads, row.first]))
@@ -74,7 +78,7 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX, ...AWS_GATEWAYS])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
+  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX, ...AWS_GATEWAYS, ...IN_THE_LINE])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
     const rows = rowsOf(host)
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
@@ -84,21 +88,21 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it('shows five rows beside an agent and all eleven in the menu, in the table\'s order', () => {
+  it('shows five rows beside an agent and all thirteen in the menu, in the table\'s order', () => {
     const { doc, shapes } = drawingOf('agent')
     const offers = offersFor(doc, shapes[0])
 
     expect(said(offers.filter((offer) => offer.row.first))).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools'])
-    expect(said(offers)).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools', 'Knowledge base', 'Computer', 'Skill', 'Traces', 'Person to ask', 'Identity'])
+    expect(said(offers)).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools', 'Knowledge base', 'Computer', 'Skill', 'Traces', 'Person to ask', 'Identity', 'Guardrail', 'Evaluator'])
   })
 
   it.each(AGENTS)('knows %s as an agent', (concept) => {
     const { doc, shapes } = drawingOf(concept)
-    expect(offersFor(doc, shapes[0])).toHaveLength(11)
+    expect(offersFor(doc, shapes[0])).toHaveLength(13)
   })
 
-  it('offers an agent an Identity as the last row of its menu, with what the new shape is to the agent said beside the word', () => {
-    const row = rowsOf('agent').at(-1) as ItemRow
+  it('offers an agent an Identity in its menu alone, with what the new shape is to the agent said beside the word', () => {
+    const row = rowsOf('agent').find((one) => one.says === 'Identity') as ItemRow
     expect(how([row])).toEqual([['Identity', 'identity', 'out', 'link', false]])
     expect([row.id, row.adds, row.alone]).toEqual(['identity', 'who it acts as', undefined])
   })
@@ -136,8 +140,8 @@ describe('the table of what goes with a shape', () => {
     expect(shapes.map(runsAs)).toEqual(['Agents', 'Models', 'Context', 'Agents'])
   })
 
-  it('says the rows of a kind of shape before any drawing holds one: the table\'s eleven for an agent, none for a zone or for an outline made from no concept', () => {
-    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual(GOES_WITH.slice(0, 11))
+  it('says the rows of a kind of shape before any drawing holds one: the table\'s thirteen for an agent, none for a zone or for an outline made from no concept', () => {
+    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual([...GOES_WITH.slice(0, 11), ...GOES_WITH.slice(-2)])
     expect(goesWithKind({ concept: 'agent-runtime', kind: 'zone' })).toEqual([])
     expect(goesWithKind({ kind: 'box' })).toEqual([])
   })
@@ -173,13 +177,16 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
     expect(itemOf(offersFor(doc, stage), 'gate').has).toBeNull()
   })
 
-  it('offers every shape of the catalogue but the workers, the stage, the two gateways, the approval gate and the inbox what goes with an agent, all eleven, or nothing', () => {
-    const eleven = said(rowsOf('agent').map((row) => ({ row }) as Offer))
-    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX].includes(runsLike(concept.id)))
-    const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
-    expect(eleven).toHaveLength(11)
-    expect(offered.filter((rows) => rows.length > 0 && rows.join() !== eleven.join())).toEqual([])
-    expect(offered.filter((rows) => rows.length > 0).length).toBeGreaterThan(20)
+  it('offers every shape of the catalogue the rows of one kind of shape, whole, or nothing: thirteen kinds, and whatever runs as an agent has all thirteen rows of an agent', () => {
+    const offered = CONCEPTS.filter((concept) => concept.kind !== 'zone').map((concept) => rowsOf(concept.id)).filter((rows) => rows.length > 0)
+    const whole = (rows: Row[]): boolean => rows.length === GOES_WITH.filter((row) => row.host === rows[0].host).length && rows.every((row) => row.host === rows[0].host)
+    const kinds = [...new Set(offered.map((rows) => rows[0].host.called))]
+
+    expect(offered.filter((rows) => !whole(rows))).toEqual([])
+    expect(kinds.toSorted()).toEqual([...new Set(GOES_WITH.map((row) => row.host.called))].toSorted())
+    expect(kinds).toHaveLength(13)
+    expect(offered.filter((rows) => rows[0].host.called === 'An agent').length).toBeGreaterThan(20)
+    expect(rowsOf('agent')).toHaveLength(13)
   })
 })
 
@@ -328,7 +335,7 @@ describe('what goes with an inbox', () => {
   const named = (doc: ArchDocument): string[] =>
     readFactory(doc).problems.map((problem) => `${'node' in problem.at ? doc.nodes[problem.at.node].label : 'a connector'}: ${problem.code}`)
 
-  it('offers an Inbox a person beside it, whom the inbox hands its work to: its one row, the last of the table', () => {
+  it('offers an Inbox a person beside it, whom the inbox hands its work to: its one row; the table holds thirty rows in this order', () => {
     expect(how(rowsOf(INBOX))).toEqual([['Person', PERSON, 'out', 'flow', true]])
     expect(GOES_WITH.map((row) => row.id)).toEqual([
       'memory',
@@ -351,6 +358,16 @@ describe('what goes with an inbox', () => {
       'gateway-tools',
       'gate-inbox',
       'inbox-person',
+      'model-gateway',
+      'server-gateway',
+      'trigger-agent',
+      'trigger-guardrail',
+      'stream-listener',
+      'guardrail-trigger',
+      'channel-user',
+      'channel-agent',
+      'guardrail',
+      'evaluator',
     ])
   })
 
@@ -369,7 +386,7 @@ describe('what goes with an inbox', () => {
 
   it('joins by a connector that a run reads every row that is offered only while its place in the line of the work is free', () => {
     const alone = GOES_WITH.filter((row) => 'alone' in row && row.alone)
-    expect(alone.map((row) => row.id)).toContain('inbox-person')
+    expect(alone.map((row) => row.id)).toEqual(['inbox-person', 'model-gateway', 'server-gateway', 'trigger-agent', 'trigger-guardrail', 'stream-listener', 'channel-user', 'channel-agent', 'guardrail', 'evaluator'])
     for (const row of alone) expect([row.way === 'round', row.reads === null], row.id).toEqual([false, false])
   })
 
@@ -422,6 +439,186 @@ describe('what goes with an inbox', () => {
 
     expect(named(doc)).toEqual(after)
     expect(readFactory(doc).problems.filter((problem) => problem.level === 'error')).toEqual([])
+  })
+})
+
+describe('what goes with a model, an MCP server, a trigger, an event stream, a guardrail and a channel', () => {
+  /** The rows that came with these kinds, the two of an agent among them: each but the list of a guardrail makes one item and is offered only while its place is free. */
+  const rows = GOES_WITH.slice(20)
+  const items = rows.filter((row): row is ItemRow => !('opens' in row))
+  /** A host for each of those rows, and a shape that is not the row's item and that a run reads, joined the row's way, as the row reads. */
+  const TRIED: Record<string, { host: string; other: string }> = {
+    'model-gateway': { host: 'model', other: 'agent' },
+    'server-gateway': { host: 'mcp-server', other: 'agent' },
+    'trigger-agent': { host: 'schedule', other: 'queue' },
+    'trigger-guardrail': { host: 'schedule', other: 'queue' },
+    'stream-listener': { host: 'event-stream', other: 'queue' },
+    'channel-user': { host: 'slack', other: 'webhook' },
+    'channel-agent': { host: 'slack', other: 'queue' },
+    guardrail: { host: 'agent', other: 'webhook' },
+    evaluator: { host: 'agent', other: 'queue' },
+  }
+  /** Joins two shapes a row's way: out of the host, or into it. */
+  const joinTheWay = (doc: ArchDocument, row: Row, host: NodeItem, other: NodeItem): void => (row.way === 'in' ? join(doc, other, host) : join(doc, host, other))
+  /** What Build names, each by its code and where: at a shape by the shape's name. */
+  const named = (doc: ArchDocument): string[] =>
+    readFactory(doc).problems.map((problem) => `${'node' in problem.at ? doc.nodes[problem.at.node].label : 'a connector'}: ${problem.code}`)
+
+  it('offers each kind its rows beside it, in the table\'s order, and an agent a guardrail in front and an evaluator after it in its menu alone', () => {
+    expect(how(rowsOf('model'))).toEqual([['Gateway in front', 'llm-gateway', 'in', 'call', true]])
+    expect(how(rowsOf('mcp-server'))).toEqual([['Tool gateway in front', 'tool-gateway', 'in', 'call', true]])
+    expect(how(rowsOf('schedule'))).toEqual([
+      ['Agent', 'agent', 'out', 'flow', true],
+      ['Guardrail', 'guardrail', 'out', 'flow', true],
+    ])
+    expect(how(rowsOf('event-stream'))).toEqual([['Listener', 'listener', 'out', 'flow', true]])
+    expect(how(rowsOf('guardrail'))).toEqual([COMMON_TRIGGERS])
+    expect(rowsOf('guardrail').map((row) => [row.says, row.way, row.reads, row.first])).toEqual([['Trigger', 'in', 'flow', true]])
+    expect(how(rowsOf('slack'))).toEqual([
+      ['User', 'user', 'in', 'flow', true],
+      ['Agent', 'agent', 'out', 'flow', true],
+    ])
+    expect(how(rowsOf('agent').slice(-2))).toEqual([
+      ['Guardrail', 'guardrail', 'in', 'flow', false],
+      ['Evaluator', 'evaluator', 'out', 'flow', false],
+    ])
+  })
+
+  it('offers every model but a gateway and an embedding model the same, an AWS shape that runs like one too, every trigger but a listener, an event stream and the two of the pack Open Factory Spec, and every channel but the inbox', () => {
+    for (const model of ['llm-inference', 'bedrock', 'openrouter', 'ollama', AWS_MODEL]) expect(rowsOf(model), model).toEqual(rowsOf('model'))
+    for (const trigger of COMMON_TRIGGERS) expect(rowsOf(trigger), trigger).toEqual(rowsOf('trigger'))
+    for (const channel of ['teams', 'email', 'web-chat', 'voice']) expect(rowsOf(channel), channel).toEqual(rowsOf('slack'))
+    expect(rowsOf('trigger')).toHaveLength(2)
+  })
+
+  it('offers none of these rows to a queue, a zone, a custom agent, a listener, an embedding model, a RAG DB, an LLM gateway, an inbox or an automation of the pack Open Factory Spec', () => {
+    for (const none of ['queue', 'custom-agent', 'listener', 'embedding-model', 'rag-db', 'open-factory-automation', 'open-factory-webhook']) expect(rowsOf(none), none).toEqual([])
+    expect(goesWithKind({ concept: 'app-container', kind: 'zone' })).toEqual([])
+    expect(rowsOf('llm-gateway').map((row) => row.id)).toEqual(['gateway-model'])
+    expect(rowsOf(INBOX).map((row) => row.id)).toEqual(['inbox-person'])
+  })
+
+  it.each(items)('offers $says to a lone shape and greys it once a connector of its own way and reading touches the shape: $id', (row) => {
+    const { doc, shapes } = drawingOf(TRIED[row.id].host, TRIED[row.id].host, TRIED[row.id].other)
+    const [lone, taken, other] = shapes
+    joinTheWay(doc, row, taken, other)
+
+    expect(row.alone).toBe(true)
+    expect(itemOf(offersFor(doc, lone), row.id).has).toBeNull()
+    expect(itemOf(offersFor(doc, taken), row.id).has).toEqual({ shape: other, by: 'inItsPlace', way: row.way, reads: row.reads })
+  })
+
+  it('leaves one of the two rows of a trigger greyed once the other was taken, in both orders', () => {
+    const { doc, shapes } = drawingOf('schedule', 'agent', 'schedule', 'guardrail')
+    const [first, agent, second, guardrail] = shapes
+    join(doc, first, agent)
+    join(doc, second, guardrail)
+
+    expect(offersFor(doc, first).map((offer) => (offer as ItemOffer).has)).toEqual([
+      { shape: agent, by: 'joined' },
+      { shape: agent, by: 'inItsPlace', way: 'out', reads: 'flow' },
+    ])
+    expect(offersFor(doc, second).map((offer) => (offer as ItemOffer).has)).toEqual([
+      { shape: guardrail, by: 'inItsPlace', way: 'out', reads: 'flow' },
+      { shape: guardrail, by: 'joined' },
+    ])
+  })
+
+  it('counts whatever runs as an agent as the agent of a trigger and of a channel, and whoever runs as one of the People as the user of a channel; a zone that the shape stands in is neither', () => {
+    const { doc, shapes } = drawingOf('schedule', 'claude-code', 'slack', 'reviewer', 'schedule', 'agent-runtime')
+    const [trigger, harness, channel, reviewer, inZone, runtime] = shapes
+    runtime.position = { ...inZone.position }
+    join(doc, trigger, harness)
+    join(doc, reviewer, channel)
+
+    expect(itemOf(offersFor(doc, trigger), 'trigger-agent').has).toEqual({ shape: harness, by: 'joined' })
+    expect(itemOf(offersFor(doc, channel), 'channel-user').has).toEqual({ shape: reviewer, by: 'joined' })
+    expect(itemOf(offersFor(doc, inZone), 'trigger-agent').has).toBeNull()
+  })
+
+  it('takes one of a guardrail and a trigger in front of an agent, in either order, and an evaluator before or after either', () => {
+    const { doc, shapes } = drawingOf('agent', 'guardrail', 'agent', 'schedule', 'agent', 'evaluator')
+    const [guarded, guardrail, started, schedule, judged, evaluator] = shapes
+    const greyedTriggers = (agent: NodeItem): number => triggerOf(offersFor(doc, agent)).choices.filter((choice) => choice.has?.by === 'noWayIn').length
+    expect([guarded, started].map((agent) => itemOf(offersFor(doc, agent), 'evaluator').has)).toEqual([null, null])
+
+    join(doc, guardrail, guarded)
+    join(doc, schedule, started)
+    join(doc, judged, evaluator)
+
+    expect([itemOf(offersFor(doc, guarded), 'guardrail').has, greyedTriggers(guarded), triggerOf(offersFor(doc, guarded)).wanted]).toEqual([{ shape: guardrail, by: 'joined' }, 15, false])
+    expect([itemOf(offersFor(doc, started), 'guardrail').has, greyedTriggers(started)]).toEqual([{ shape: schedule, by: 'inItsPlace', way: 'in', reads: 'flow' }, 0])
+    expect([guarded, started].map((agent) => itemOf(offersFor(doc, agent), 'evaluator').has)).toEqual([null, null])
+    expect([itemOf(offersFor(doc, judged), 'evaluator').has, itemOf(offersFor(doc, judged), 'guardrail').has, greyedTriggers(judged)]).toEqual([{ shape: evaluator, by: 'joined' }, null, 0])
+  })
+
+  it('offers a guardrail that was taken in front of an agent what starts work, the list of fifteen, each free', () => {
+    const { doc, shapes } = drawingOf('agent', 'guardrail')
+    join(doc, shapes[1], shapes[0])
+    const { wanted, choices } = triggerOf(offersFor(doc, shapes[1]))
+
+    expect([wanted, choices.map((choice) => choice.concept), choices.filter((choice) => choice.has !== null)]).toEqual([true, COMMON_TRIGGERS, []])
+  })
+
+  it.each([
+    ['model-gateway', ['Model: noSource'], ['LLM gateway: noSource']],
+    ['server-gateway', ['MCP server: noSource'], ['Tool gateway: noSource']],
+    ['trigger-agent', ['Schedule: noSource', 'Schedule: sourceGoesNowhere'], []],
+    ['trigger-guardrail', ['Schedule: noSource', 'Schedule: sourceGoesNowhere'], ['Guardrail: badEndsHere']],
+    ['stream-listener', ['Event stream: noSource', 'Event stream: sourceGoesNowhere'], []],
+    ['channel-user', ['Slack: noSource'], []],
+    ['channel-agent', ['Slack: noSource'], ['Slack: noSource']],
+    ['guardrail', ['Agent: noSource'], ['Guardrail: noSource', 'Guardrail: badEndsHere']],
+    ['evaluator', ['Agent: noSource'], ['Agent: noSource', 'Evaluator: badEndsHere']],
+  ])('leaves no shape without a way in once the item of %s is joined to a lone shape with nothing stored, and Build names what is still to draw', (id, before, after) => {
+    const row = items.find((one) => one.id === id)!
+    const { doc, shapes } = drawingOf(TRIED[id].host)
+    expect(named(doc)).toEqual(before)
+
+    const made = createNode({ concept: row.concept, layerId: doc.layers[0].id, x: 0, z: 400 })
+    doc.nodes[made.id] = made
+    joinTheWay(doc, row, shapes[0], made)
+
+    expect(named(doc)).toEqual(after)
+    expect(readFactory(doc).problems.filter((problem) => problem.code === 'unreached')).toEqual([])
+  })
+
+  it('leaves no shape without a way in after a guardrail in front of an agent and a trigger then added at the guardrail: Build names only where denied work goes', () => {
+    const { doc, shapes } = drawingOf('agent', 'guardrail', 'schedule')
+    const [agent, guardrail, schedule] = shapes
+    join(doc, guardrail, agent)
+    join(doc, schedule, guardrail)
+
+    expect(named(doc)).toEqual(['Guardrail: badEndsHere'])
+  })
+
+  it('leaves the trigger that is added at a guardrail as what starts the work there', () => {
+    const { doc, shapes } = drawingOf('guardrail')
+    expect(named(doc)).toEqual(['Guardrail: noSource', 'Guardrail: badEndsHere'])
+    const schedule = createNode({ concept: 'schedule', layerId: doc.layers[0].id, x: -400, z: 0 })
+    doc.nodes[schedule.id] = schedule
+    join(doc, schedule, shapes[0])
+
+    expect(named(doc)).toEqual(['Guardrail: badEndsHere'])
+  })
+
+  it('says beside the word of each of these rows what the new shape is to the one in hand, and never the row\'s own word again', () => {
+    expect(items.map((row) => [row.says, row.adds])).toEqual([
+      ['Gateway in front', 'passes calls on to it'],
+      ['Tool gateway in front', 'passes calls on to it'],
+      ['Agent', 'does the work'],
+      ['Guardrail', 'checks the work first'],
+      ['Listener', 'picks its events up'],
+      ['User', 'who writes there'],
+      ['Agent', 'answers there'],
+      ['Guardrail', 'checks what comes in'],
+      ['Evaluator', 'judges what it made'],
+    ])
+    for (const row of items) for (const word of row.says.toLowerCase().split(' ')) expect(row.adds?.toLowerCase().split(/[^a-z]+/), row.id).not.toContain(word)
+  })
+
+  it('names each kind by the words that begin its sentence on the page of a pack', () => {
+    expect([...new Set(rows.map((row) => row.host.called))]).toEqual(['A model', 'An MCP server', 'A trigger', 'An Event stream', 'A Guardrail', 'A channel', 'An agent'])
   })
 })
 

@@ -22,6 +22,7 @@ sends risky ones to an approval gate. There the work waits for a yes: the person
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
   the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
+- A Guardrail here usually goes with: a trigger (`trigger`).
 - Packs with shapes of the same category: [Strands](../strands/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).

@@ -2,11 +2,13 @@ import { LONGEST_SHOWN, show, showWhole } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
 import { yamlRefusedSaid } from '../yaml'
+import type { AcrossFiles, AcrossFinding } from './acrossFiles'
 import { cutMarked } from './cut'
 import type { LinesLeft } from './draw'
+import { END } from './fields'
 import type { Stays } from './fields'
-import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
-import type { FactoryDrawingLimits, FactoryFolderLimits } from './limits'
+import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from './limits'
+import type { FactoryDrawingLimits, FactoryFolderLimits, SpecFindingsLimits } from './limits'
 import { blueprintCounts, isForeman } from './model'
 import type { BlueprintCounts, Factory, FileRefused } from './model'
 import type { LooksSecret } from './secrets'
@@ -296,7 +298,7 @@ export function unreadable(tree: FactoryTree, factory: Factory, limits: FactoryF
   })
 }
 
-/** "runners/box.yaml, line 3: this file uses an anchor (&name). ..." */
+/** "runners/box.yaml, line 3: this file uses an anchor (&name). ..."; so is said whatever is said of a place in a file. */
 const unreadableSaid = ({ path, line, reason }: Unreadable): string => `${nameSaid(path)}${line === null ? '' : `, line ${line}`}: ${reason}`
 
 /** What could not be read, a line each under "Not read": the first few, then how many more there are and where each is named. */
@@ -304,6 +306,48 @@ function unreadableLines(all: readonly Unreadable[]): string[] {
   const named = all.slice(0, MOST_NAMED).map((one) => `  ${unreadableSaid(one)}`)
   return all.length > MOST_NAMED ? [...named, `  and ${formatCount(all.length - MOST_NAMED)} more: --json names them all.`] : named
 }
+
+/** One thing that the folder lacks, as a sentence of its own: a name of a file is said as the app says every text back. */
+function lackSaid(finding: AcrossFinding): string {
+  switch (finding.kind) {
+    case 'workerNotThere':
+      return `the worker ${show(finding.name)} is named here, and the folder has no worker of that name.`
+    case 'runnerNotThere':
+      return `the runner ${show(finding.name)} is named here, and the folder has no runner of that name.`
+    case 'wayOnToNoStage':
+      return `this transition goes to ${show(finding.name)}. No stage at this level has that name, and it is not ${show(END)}.`
+    case 'endNotReached':
+      return `the transitions ${finding.stage === undefined ? 'of the blueprint' : `inside the stage ${show(finding.stage)}`} never lead from start to end.`
+    case 'noRubric':
+      return 'this scorer has no rubric: no text follows its settings.'
+  }
+}
+
+/**
+ * What a folder lacks across its files, as the answer prints it after the check of the keys: how many things,
+ * then a line each for the first of them, then how many more there are and where they are named. Nothing where
+ * the folder lacks nothing.
+ */
+export function acrossFilesSaid({ found, kept }: AcrossFiles, limits: SpecFindingsLimits = SPEC_FINDINGS_LIMITS): string[] {
+  if (found === 0) return []
+  const printed = kept.slice(0, limits.printed)
+  const more = found - printed.length
+  return [
+    `The spec also asks for ${counted(found, 'thing')} that ${found === 1 ? 'is' : 'are'} not in this folder:`,
+    ...printed.map((finding) => `  ${unreadableSaid({ path: finding.file, line: finding.line, reason: lackSaid(finding) })}`),
+    ...(more > 0 ? [`  and ${formatCount(more)} more: --json names ${found > kept.length ? `the first ${formatCount(kept.length)} of them` : 'them'}.`] : []),
+  ]
+}
+
+/** What a folder lacks across its files, as the answer of --json has it: `line` is null where the thing is of the whole file. */
+export interface AcrossFilesAnswer {
+  /** How many things, in all. */
+  found: number
+  /** The first of them: a path is cut as a word of a file is. */
+  things: Array<{ file: string; line: number | null; kind: AcrossFinding['kind']; sentence: string }>
+}
+
+export const acrossFilesAnswer = ({ found, kept }: AcrossFiles): AcrossFilesAnswer => ({ found, things: kept.map((finding) => ({ file: cutAsAPath(finding.file), line: finding.line, kind: finding.kind, sentence: lackSaid(finding) })) })
 
 /** The reasons that --leave-out takes away: the file was listed as one that is read. */
 const CAN_BE_LEFT_OUT: readonly MissedWhy[] = ['tooMany', 'tooLarge', 'tooMuch', 'longPath', 'unopened', 'severalNames', 'unread']

@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { FIRST_DRAWING } from '../src/definition/kept/firstDrawing.ts'
 import { SECOND_DRAWING } from '../src/definition/kept/secondDrawing.ts'
 import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
-import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, YES, removeNeed } from '../src/ui/definition/words.ts'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, YES, removeNeed, removeWord } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
 
@@ -230,6 +230,48 @@ for (const { name, app } of INTERFACES) {
       expect(text).toContain('egress-cost: 0.1 USD per GB')
     } else await page.keyboard.press('Enter')
     await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.recovery-point': '0.5 h', 'needs.egress-cost': '0.1 USD per GB' })
+  })
+
+  test(`${name}: a need that is a list is said word by word: a durable store gains two words of "API contract" by the pointer, each a chip, and one is crossed by keys alone; a word of "Platforms" is added by keys alone`, async ({ page }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, STORE)
+    const view = bar(page)
+    // The button's look puts a plus before its word, and a browser counts the plus into its name.
+    const addOf = (name: string) => row(view, name).getByRole('button', { name: new RegExp(`${ADD}$`) })
+    const chips = (name: string) => row(view, name).locator('.bf-chip > span')
+    await pickNeed(view, 'API contract')
+    await expect(addOf('API contract')).toBeFocused()
+    await addOf('API contract').click()
+    await expect(page.locator('.k-menu').first().locator('.k-menu__label')).toHaveText(['s3', 'posix'])
+    await page.getByRole('menuitem', { name: 'posix' }).click()
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.api-compat': '[posix]' })
+    await addOf('API contract').click()
+    await page.getByRole('menuitem', { name: 's3' }).click()
+    await expect(chips('API contract')).toHaveText(['posix', 's3'])
+    expect(await outline(page)).toContain('needs.api-compat: [posix, s3]')
+    // Every word is said: "Add" rests, and the keyboard is on the cross of the last word.
+    await expect(addOf('API contract')).toBeDisabled()
+    await expect(row(view, 'API contract').getByRole('button', { name: removeWord('s3') })).toBeFocused()
+    // By keys alone: back to the cross of the first word; Enter takes that word off, and the keyboard is on the cross that follows.
+    await page.keyboard.press('Shift+Tab')
+    await expect(row(view, 'API contract').getByRole('button', { name: removeWord('posix') })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(chips('API contract')).toHaveText(['s3'])
+    await expect(row(view, 'API contract').getByRole('button', { name: removeWord('s3') })).toBeFocused()
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.api-compat': '[s3]' })
+    // A list under "More needs", by keys alone from its row on: Enter opens the list of "Add", the arrow goes to its second word, Enter says it; the row stands and the keyboard is on "Add" again.
+    await part(view).getByRole('button', { name: ADD_A_NEED }).click()
+    await page.getByRole('menuitem', { name: MORE_NEEDS }).hover()
+    await page.getByRole('menuitem', { name: 'Platforms' }).click()
+    await expect(addOf('Platforms')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.k-menu').first().locator('.k-menu__label')).toHaveText(['linux-x64', 'linux-arm64', 'macos', 'windows', 'gpu'])
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(chips('Platforms')).toHaveText(['linux-arm64'])
+    await expect(addOf('Platforms')).toBeFocused()
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.api-compat': '[s3]', 'needs.platforms': '[linux-arm64]' })
+    expect(await outline(page)).toContain('needs.platforms: [linux-arm64]')
   })
 
   test(`${name}: "${ADD_A_NEED}" lists a gate's own needs, then "${MORE_NEEDS}" and "${ANOTHER_NEED}"; a word under "${MORE_NEEDS}" is picked from its list, by the pointer and by keys alone`, async ({ page }) => {

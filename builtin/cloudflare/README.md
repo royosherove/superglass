@@ -22,7 +22,7 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
   the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
-- An LLM gateway here usually goes with: Model (`llm-inference`).
+- An LLM gateway here usually goes with: Model (`llm-inference`). A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
   [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Models](../models/README.md), [Network](../network/README.md),

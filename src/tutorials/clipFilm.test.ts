@@ -26,6 +26,8 @@ interface Seen {
   all: Box[]
   /** The words of the open view’s card that the task turned: the card came, or says another thing. */
   said: Box[]
+  /** The list of commands as it stood open with a title typed, its field and its rows, where an act went through it. */
+  list: Box | null
   view: boolean
   run: boolean
 }
@@ -33,9 +35,10 @@ interface Seen {
 interface FilmFile {
   FILM: { width: number; height: number; shown: number }
   partFilmed: (seen: Seen) => Part
+  filmShows: (seen: Seen) => Part[]
 }
 
-const { FILM, partFilmed } = (await import(/* @vite-ignore */ new URL('../../scripts/lib/tutorials-clip-film.mjs', import.meta.url).href)) as FilmFile
+const { FILM, partFilmed, filmShows } = (await import(/* @vite-ignore */ new URL('../../scripts/lib/tutorials-clip-film.mjs', import.meta.url).href)) as FilmFile
 
 const WINDOW = { width: 1280, height: 720 }
 const box = (left: number, top: number, width = 120, height = 60): Box => ({ left, top, right: left + width, bottom: top + height })
@@ -44,7 +47,7 @@ const box = (left: number, top: number, width = 120, height = 60): Box => ({ lef
 const ORDER = box(200, 330)
 const PACK = box(580, 330)
 const SHIP = box(960, 330)
-const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], view: false, run: false, ...over })
+const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], list: null, view: false, run: false, ...over })
 
 const holds = (part: Part, inner: Box): boolean => part.x <= inner.left && part.y <= inner.top && part.x + part.width >= inner.right && part.y + part.height >= inner.bottom
 const middleOf = (part: Part): { x: number; y: number } => ({ x: part.x + part.width / 2, y: part.y + part.height / 2 })
@@ -135,6 +138,51 @@ describe('the part of the window a film shows', () => {
       expect(part.width).toBeGreaterThanOrEqual(FILM.shown)
       expect(part.x >= 0 && part.y >= 0 && part.x + part.width <= WINDOW.width && part.y + part.height <= WINDOW.height).toBe(true)
     }
+  })
+})
+
+describe('what the film of a task done through the list of commands shows', () => {
+  /** A list as a rehearsal measured it, wider and taller than the file, and a task that is answered far from it. */
+  const LIST = box(340, 96, 600, 420)
+  const ANSWERED = seen({ changed: [SHIP] })
+  const boxOf = (part: Part): Box => box(part.x, part.y, part.width, part.height)
+  const inForm = (part: Part): boolean =>
+    part.width / part.height === FILM.width / FILM.height && part.width >= FILM.shown && part.width <= FILM.width && part.x >= 0 && part.y >= 0 && part.x + part.width <= WINDOW.width && part.y + part.height <= WINDOW.height
+
+  it('is the head of the list from its top left corner, and then the part that shows the answer', () => {
+    const parts = filmShows({ ...ANSWERED, list: LIST })
+    expect(parts).toEqual([{ x: LIST.left - 16, y: LIST.top - 16, width: FILM.width, height: FILM.height }, partFilmed(ANSWERED)])
+    expect(parts.every(inForm)).toBe(true)
+  })
+
+  it('shows a list that is wider than the file from its head, not from its middle', () => {
+    const wide = box(100, 60, 1000, 500)
+    const [first] = filmShows({ ...ANSWERED, list: wide })
+    expect(holds(first, box(wide.left, wide.top, 300, 150))).toBe(true)
+    expect(holds(first, box((wide.left + wide.right) / 2, (wide.top + wide.bottom) / 2, 1, 1))).toBe(false)
+    // A list that stands in the corner of the window: its head, moved inside the window.
+    const [corner] = filmShows({ ...ANSWERED, list: box(0, 0, 700, 400) })
+    expect(corner).toEqual({ x: 0, y: 0, width: FILM.width, height: FILM.height })
+  })
+
+  it('is one part and no cut where the list and the answer fit in the file together', () => {
+    const small = box(560, 300, 200, 80)
+    const near = seen({ ringed: { shape: false, box: box(600, 400, 80, 28) } })
+    const parts = filmShows({ ...near, list: small })
+    expect(parts).toHaveLength(1)
+    expect(holds(parts[0], small) && holds(parts[0], boxOf(partFilmed(near)))).toBe(true)
+    expect(inForm(parts[0])).toBe(true)
+  })
+
+  it('is the one part of every other film where no act went through the list', () => {
+    const others = [ANSWERED, seen({ view: true }), seen({ run: true, first: [ORDER, PACK] }), seen({ ringed: { shape: true, box: PACK }, changed: [ORDER, SHIP] }), seen({ said: [box(64, 121, 342, 428)] })]
+    for (const other of others) expect(filmShows(other)).toEqual([partFilmed(other)])
+  })
+
+  it('tells the caps of the key of the list before it goes down, for a command that has no key of its own', () => {
+    // The file drives a browser: read as text. The caps are asked of the page by the key: the command’s, else the list’s.
+    const page = readFileSync(new URL('../../scripts/lib/tutorials-clip.mjs', import.meta.url), 'utf8')
+    expect(page).toMatch(/if \('run' in one\) \{\n\s+await expectCaps\(page, \(await keysFor\(page, one\.run\)\)\[0\] \?\? \(await keysFor\(page, COMMANDS\.palette\)\)\[0\] \?\? null\)/)
   })
 })
 

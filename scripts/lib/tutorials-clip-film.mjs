@@ -54,6 +54,19 @@ function partRound(box, width, win) {
 /** The head of a box, as much of it as the file shows one to one with its margin: the box itself where that is all of it. */
 const headOf = (box) => ({ ...box, right: Math.min(box.right, box.left + MOST - 2 * MARGIN), bottom: Math.min(box.bottom, box.top + (MOST * FILM.height) / FILM.width - 2 * MARGIN) })
 
+/** The part round a box with its margin, within the bound: never narrower than the card shows it, never wider than the file. */
+const partWithin = (box, win) => partRound(box, Math.min(MOST, Math.max(LEAST, widthFor(box))), win)
+
+/** The box of a part of the window. */
+const boxOf = (part) => ({ left: part.x, top: part.y, right: part.x + part.width, bottom: part.y + part.height })
+
+/** The least part of the film's shape that holds two parts whole: wider than the file where the file cannot show both one to one. */
+function partOfBoth(one, other, win) {
+  const both = unionOf([boxOf(one), boxOf(other)])
+  const wide = Math.ceil(Math.max(both.right - both.left, ((both.bottom - both.top) * FILM.width) / FILM.height) / 16) * 16
+  return partRound(both, wide, win)
+}
+
 /**
  * The part of the window a task's film shows, from what its rehearsal saw (`rehearse`); pure, and no list by
  * task. Always 16 to 9; never narrower than the card shows it and never wider than the file, with one case
@@ -74,13 +87,32 @@ const headOf = (box) => ({ ...box, right: Math.min(box.right, box.left + MOST - 
 export function partFilmed(seen) {
   const ringedShape = seen.ringed.shape && seen.ringed.box ? seen.ringed.box : null
   if (!ringedShape && seen.changed.length === 0 && seen.said.length > 0) {
-    const head = headOf(unionOf(seen.said))
-    return partRound(head, Math.min(MOST, Math.max(LEAST, widthFor(head))), seen.window)
+    return partWithin(headOf(unionOf(seen.said)), seen.window)
   }
   const shapes = seen.run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
   if (shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
   const whole = unionOf(about)
   const kept = widthFor(whole) <= MOST || seen.run ? whole : (seen.inHand ?? ringedShape ?? about[0])
-  return partRound(kept, Math.min(MOST, Math.max(LEAST, widthFor(kept))), seen.window)
+  return partWithin(kept, seen.window)
+}
+
+/**
+ * What a task's film shows, in turn: the parts of the window, from what its rehearsal saw. Pure, and no list by
+ * task: the rehearsal says what happened.
+ *
+ * A task of which no act went through the list of commands: the one part of `partFilmed`.
+ * A task that went through the list (`seen.list`: the list's field and its rows as they stood open with the
+ * command's title typed): from the first picture until the list has closed, the place of the list's head, from its
+ * top left corner, where its field and the words of its rows begin, one to one; so the cap of the list's key is
+ * seen where the list then comes. From the moment the list has closed: the part of `partFilmed`, where the app
+ * answers. The film cuts from the one to the other, with no glide and nothing magnified. Where the file shows both
+ * one to one, the film is that one part and has no cut.
+ */
+export function filmShows(seen) {
+  const answer = partFilmed(seen)
+  if (!seen.list) return [answer]
+  const list = partWithin(headOf(seen.list), seen.window)
+  const both = partOfBoth(list, answer, seen.window)
+  return both.width <= MOST ? [both] : [list, answer]
 }

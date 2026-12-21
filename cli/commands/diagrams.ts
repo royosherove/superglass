@@ -14,8 +14,8 @@ import { cleanText, documentAnswered, LIMITS, serializeDocument } from '../../sr
 import { NAME, TECH } from '../../src/name.mjs'
 import { drawnKeepingItsFolder, factoryDrawing, notKept } from '../../src/api/openFactory'
 import { oneReadingOnly, PAGE_NEEDS_THE_FILE, readingNeedsTheFile } from '../../src/drawio/words'
-import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, keptSaid, linesLeftSaid, looksSecret, looksSecretSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
-import type { Factory, FactoryTree } from '../../src/openFactory'
+import { acrossFiles, acrossFilesAnswer, acrossFilesSaid, FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, keptSaid, linesLeftSaid, looksSecret, looksSecretSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
+import type { AcrossFiles, Factory, FactoryTree, NotRead } from '../../src/openFactory'
 import { specAnswer, specChecked, specSaid } from '../../src/openFactory/schema'
 import type { SpecChecked } from '../../src/openFactory/schema'
 import { flag, list, number, readOps, text } from '../args'
@@ -124,6 +124,8 @@ interface FolderRead {
   factory: Factory
   /** The folders of the spec of which not every file was read: a folder with one is not drawn. */
   missing: string[]
+  /** What was not read of the folder: the kinds that miss a file, and the files that the person left out. */
+  notRead: NotRead
   json: Record<string, unknown>
 }
 
@@ -154,15 +156,16 @@ function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): Folde
   // A file that could not be read is left: the answer is of the others, and the exit code says where it is not of every file that the spec names.
   const tree = withoutUnread(read.tree, factory.unread.map((refused) => refused.file))
   const missing = notWhole(tree)
-  return { tree, factory, missing, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
+  return { tree, factory, missing, notRead: { notWhole: missing, leftOut: leaveOut }, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
 }
 
 /**
  * The answer about a folder of which nothing was made: it was only looked at, or it could not be read whole.
- * `spec`: what the Open Factory Spec refuses in the keys of its files, where that was asked: it is said before `why`.
+ * `checked`: what the Open Factory Spec refuses in the keys of its files and what the folder lacks across them,
+ * where that was asked: both are said before `why`.
  */
-function nothingMade({ tree, factory, missing, json }: FolderRead, why: string, spec?: SpecChecked): Outcome {
-  const [said, answer] = spec === undefined ? [[], {}] : [specSaid(spec), { spec: specAnswer(spec) }]
+function nothingMade({ tree, factory, missing, json }: FolderRead, why: string, checked?: { spec: SpecChecked; across: AcrossFiles }): Outcome {
+  const [said, answer] = checked === undefined ? [[], {}] : [[...specSaid(checked.spec), ...acrossFilesSaid(checked.across)], { spec: specAnswer(checked.spec), acrossFiles: acrossFilesAnswer(checked.across) }]
   return { json: { ...json, ...answer, made: false }, text: folderSaid(tree, factory, [...said, why]), ...(missing.length > 0 ? { exit: EXIT.refused } : {}) }
 }
 
@@ -176,7 +179,7 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead): Pr
   if (folder === undefined) {
     if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
     if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-  } else if (flag(args, 'dry-run')) return nothingMade(folder, NOTHING_MADE.dryRun, specChecked(folder.factory))
+  } else if (flag(args, 'dry-run')) return nothingMade(folder, NOTHING_MADE.dryRun, { spec: specChecked(folder.factory), across: acrossFiles(folder.factory, folder.notRead) })
   else if (folder.missing.length > 0) return nothingMade(folder, NOTHING_MADE.notWhole)
   const drawing = folder === undefined ? undefined : factoryDrawing(folder.factory)
   if (drawing !== undefined && 'tooLarge' in drawing) throw new CliError(tooLargeSaid(drawing.shapes, drawing.lines), EXIT.refused)
@@ -286,8 +289,10 @@ Options
                          the folder is run. The diagram is named after the factory unless
                          you give a name
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
-                         what is not read, and what version 0.1 of the spec refuses in the
-                         keys of its files. With --from-drawio: make nothing, and say what the file
+                         what is not read, what version 0.1 of the spec refuses in the keys of
+                         its files, and what the spec asks for that is not in the folder, such
+                         as a worker that a stage names.
+                         With --from-drawio: make nothing, and say what the file
                          holds and what would be left out. With --from: the same
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
                          from the folder's top (workers/reviewer/worker.md); may be given more

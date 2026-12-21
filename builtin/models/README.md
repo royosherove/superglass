@@ -19,7 +19,7 @@ three products for it) or to an inference endpoint you run yourself (the SageMak
 - What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
-- An LLM gateway here usually goes with: Model (`llm-inference`).
+- An LLM gateway here usually goes with: Model (`llm-inference`). A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same category: [Cloudflare services](../cloudflare/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).

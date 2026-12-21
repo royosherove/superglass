@@ -12,8 +12,9 @@ import type { DiagramContent, LinkRole, NodeItem } from './types'
  * "Add what goes with this shape…". The items that are commonly attached to a shape of its kind,
  * such as a memory or a sandbox, are offered next to it where it has none close by, and so is what
  * commonly starts an agent. A gateway is offered what it passes its calls to, an approval gate the inbox
- * where its question waits, an inbox the person it hands its work to. Pure: the window draws the offers and
- * makes the shapes (src/ui/suggest).
+ * where its question waits, an inbox the person it hands its work to. A model and an MCP server are offered the
+ * gateway that stands in front of them, a trigger, an event stream and a channel what their work goes on to, a
+ * guardrail what starts the work. Pure: the window draws the offers and makes the shapes (src/ui/suggest).
  */
 
 /** How the new item is joined: a connector from the shape to it, one from it into the shape, or a zone round the shape and no connector. */
@@ -126,6 +127,28 @@ const INBOX: Host = { ...NOTHING_MORE, called: 'An Inbox', concepts: ['inbox'] }
  */
 const AGENT: Host = { called: 'An agent', families: ['Agents', 'Harnesses'], concepts: ['agent-step'], apart: ['custom-agent', ...FACTORY_WORKERS] }
 
+/**
+ * Whatever runs as a model. An LLM gateway apart: it has a row of its own. An embedding model apart: it is called
+ * by what stores its vectors, and no example draws a gateway in front of one.
+ */
+const MODEL: Host = { ...NOTHING_MORE, called: 'A model', families: ['Models'], apart: ['llm-gateway', 'embedding-model'] }
+const MCP_SERVER: Host = { ...NOTHING_MORE, called: 'An MCP server', concepts: ['mcp-server'] }
+
+/**
+ * What starts work. An event stream apart: it has a row of its own. A listener apart: it starts nothing itself.
+ * The automation and the webhook of the pack Open Factory Spec apart: they start that pack's workers, which are
+ * offered them.
+ */
+const TRIGGER: Host = { ...NOTHING_MORE, called: 'A trigger', families: ['Triggers'], apart: ['event-stream', 'listener', 'open-factory-automation', 'open-factory-webhook'] }
+const EVENT_STREAM: Host = { ...NOTHING_MORE, called: 'An Event stream', concepts: ['event-stream'] }
+const GUARDRAIL: Host = { ...NOTHING_MORE, called: 'A Guardrail', concepts: ['guardrail'] }
+
+/** Where people and agents write to each other. The inbox apart: it has a row of its own. */
+const CHANNEL: Host = { ...NOTHING_MORE, called: 'A channel', families: ['Channels'], apart: ['inbox'] }
+
+/** Whatever runs as an agent, the workers of the pack Open Factory Spec among them. The zone "Agent runtime" apart: a shape that stands in it has no agent yet. */
+const ANY_AGENT: RunsAs = { families: AGENT.families, concepts: AGENT.concepts, apart: ['agent-runtime'] }
+
 /** A row that makes one item. */
 function item(host: Host, id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, countsToo: Partial<RunsAs> = {}): ItemRow {
   return { host, id, says, concept, way, reads, first, countsToo: { ...NOTHING_MORE, ...countsToo } }
@@ -134,6 +157,14 @@ function item(host: Host, id: string, says: string, concept: string, way: Way, r
 /** A row of an agent that makes one item. In the examples 27 shapes run as agents: the counts are of those. */
 function forAgent(id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, countsToo: Partial<RunsAs> = {}): ItemRow {
   return item(AGENT, id, says, concept, way, reads, first, countsToo)
+}
+
+/**
+ * A row that makes one item in the line of the work or in front of the shape: offered only while its place is
+ * free, with what the new shape is to the one in hand said beside its word.
+ */
+function inTheLine(host: Host, id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, adds: string, countsToo: Partial<RunsAs> = {}): ItemRow {
+  return { ...item(host, id, says, concept, way, reads, first, countsToo), adds, alone: true }
 }
 
 /** Every row, in the order the offers and the menu show them. */
@@ -169,6 +200,24 @@ export const GOES_WITH: readonly Row[] = [
   { ...item(APPROVAL_GATE, 'gate-inbox', 'Inbox', 'inbox', 'out', 'call', false), adds: 'where the question waits' },
   // 5 of 6 inboxes of the examples are joined to a person; whoever runs as one of the People counts. In the line of the work: one hand-off out of an inbox.
   { ...item(INBOX, 'inbox-person', 'Person', 'human-in-the-loop', 'out', 'flow', true, { families: ['People'] }), alone: true },
+  // The counts under here are of every example with the diagrams inside its shapes.
+  // 11 of 30 models of the examples are called by an LLM gateway. In front: offered only while nothing calls the model.
+  inTheLine(MODEL, 'model-gateway', 'Gateway in front', 'llm-gateway', 'in', 'call', true, 'passes calls on to it'),
+  // 1 of 8 MCP servers of the examples is called by a tool gateway.
+  inTheLine(MCP_SERVER, 'server-gateway', 'Tool gateway in front', 'tool-gateway', 'in', 'call', true, 'passes calls on to it'),
+  // 10 of 80 triggers of the examples hand their work to a shape that runs as an agent and 8 to a guardrail: one of the two is taken.
+  inTheLine(TRIGGER, 'trigger-agent', 'Agent', 'agent', 'out', 'flow', true, 'does the work', ANY_AGENT),
+  inTheLine(TRIGGER, 'trigger-guardrail', 'Guardrail', 'guardrail', 'out', 'flow', true, 'checks the work first'),
+  // 2 of 3 event streams of the examples hand their events to a listener.
+  inTheLine(EVENT_STREAM, 'stream-listener', 'Listener', 'listener', 'out', 'flow', true, 'picks its events up'),
+  // 4 of 7 guardrails of the examples are led into by a trigger: the list that an agent opens.
+  { host: GUARDRAIL, id: 'guardrail-trigger', says: 'Trigger', opens: COMMON_TRIGGERS, picture: 'trigger', way: 'in', reads: 'flow', first: true },
+  // 1 of 25 channels of the examples is led into by a person and 4 hand their work to an agent; whoever runs as one of the People counts as the user.
+  inTheLine(CHANNEL, 'channel-user', 'User', 'user', 'in', 'flow', true, 'who writes there', { families: ['People'] }),
+  inTheLine(CHANNEL, 'channel-agent', 'Agent', 'agent', 'out', 'flow', true, 'answers there', ANY_AGENT),
+  // No agent of the examples is joined to a guardrail or an evaluator by one hand-off. In the menu alone: a guardrail in front takes the place of a trigger, and what starts the work is then added at the guardrail.
+  inTheLine(AGENT, 'guardrail', 'Guardrail', 'guardrail', 'in', 'flow', false, 'checks what comes in'),
+  inTheLine(AGENT, 'evaluator', 'Evaluator', 'evaluator', 'out', 'flow', false, 'judges what it made'),
 ]
 
 /** The concept a shape runs like; undefined for a shape that was made from none. */

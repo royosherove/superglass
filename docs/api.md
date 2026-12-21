@@ -2049,7 +2049,9 @@ characters at most: the shape wears its mark from that step on and the card Stat
 the state. The drawing itself is not changed: in
 every other view, and in the file, the shape is as it was drawn. The sentences that Story writes for a step
 say that name from that step on, in the app, on a slide, in a film and in the story as text; a caption that
-was typed stays as typed, and the answer of an operation still names a shape as it is drawn. Given `steps` whole, or `looks` in `setStep`, a
+was typed stays as typed. The answers of `addStep` and `removeSteps` say that name too, and after it the id of
+each shape so named; the text of a scenario
+and the sentence that the work starts again still name a shape as it is drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.
 

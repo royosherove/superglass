@@ -1,4 +1,4 @@
-import { conceptById } from '../../model/defaults'
+import { conceptById, runsLike } from '../../model/defaults'
 import type { InItsPlace, LedInto } from '../../model/goesWith'
 import type { Has } from '../../model/hasAlready'
 import { kindName } from '../../model/shapeWords'
@@ -35,11 +35,20 @@ function madeName(concept: string): string {
   return conceptById(concept)?.label ?? concept
 }
 
-/** What an offer's button says to a screen reader and under a resting pointer: what a press will do. */
-export function offerSays(says: string, concept: string, way: 'out' | 'in' | 'round', host: NodeItem): string {
+/** What a shape does to the one its connector leads to, as a run reads the connector. */
+const DOES_TO: Record<LinkRole, string> = { call: 'calls', uses: 'uses', flow: 'hands work to', link: 'is connected to' }
+
+/**
+ * What an offer's button says to a screen reader and under a resting pointer: what a press will do. An item
+ * that leads into the shape stands in front of it where it hands its work in; one that a run reads another way
+ * is said by what it does to the shape.
+ * @param reads what a run reads the new connector as, as the row says it
+ */
+export function offerSays(says: string, concept: string, way: 'out' | 'in' | 'round', reads: LinkRole | null, host: NodeItem): string {
   const made = `“${madeName(concept)}”`
   if (way === 'round') return `${says}: draw a ${made} round ${quoted(host)}`
-  return way === 'in' ? `${says}: add ${made} in front of ${quoted(host)}` : `${says}: add ${made}, connected to ${quoted(host)}`
+  if (way === 'out') return `${says}: add ${made}, connected to ${quoted(host)}`
+  return reads === null || reads === 'flow' ? `${says}: add ${made} in front of ${quoted(host)}` : `${says}: add ${made}, which ${DOES_TO[reads]} ${quoted(host)}`
 }
 
 /** What the offer that opens a list says under a resting pointer. */
@@ -56,9 +65,6 @@ export function listLabel(host: NodeItem): string {
 export function rowAdds(concept: string, way: 'out' | 'in' | 'round'): string {
   return way === 'round' ? `draws a “${madeName(concept)}” round it` : `adds “${madeName(concept)}”`
 }
-
-/** What a shape does to the one its connector leads to, as a run reads the connector. */
-const DOES_TO: Record<LinkRole, string> = { call: 'calls', uses: 'uses', flow: 'hands work to', link: 'is connected to' }
 
 /**
  * Why a row of the menu is greyed: the shape that counts as the item already, and how; or the shape that stands
@@ -81,9 +87,32 @@ export function addedOut(made: NodeItem, host: NodeItem, role: LinkRole): string
   return `Added ${quoted(made)}: ${quoted(host)} ${DOES_TO[role]} it.`
 }
 
-/** Said once after a trigger was added: where nothing led into the shape before, work starts at the trigger now. */
-export function addedIn(made: NodeItem, host: NodeItem, first: boolean): string {
-  return first ? `Added ${quoted(made)} in front of ${quoted(host)}: work starts there now.` : `Added ${quoted(made)}: it hands work to ${quoted(host)}.`
+/**
+ * Said once after an item was added that leads into the shape: what the item does to the shape, as a run reads
+ * the connector; or, for an item that starts work where nothing handed work into the shape before, that work
+ * starts at the item now.
+ */
+export function addedIn(made: NodeItem, host: NodeItem, role: LinkRole, startsWork: boolean): string {
+  return startsWork ? `Added ${quoted(made)} in front of ${quoted(host)}: work starts there now.` : `Added ${quoted(made)}: it ${DOES_TO[role]} ${quoted(host)}.`
+}
+
+/**
+ * What is still to draw at a new shape that decides, by the way it was joined: Build names the same at the
+ * shape until it is drawn. A guardrail denies some of the work and an evaluator fails some.
+ */
+const STILL_TO_DRAW: Record<string, Partial<Record<'out' | 'in', string>>> = {
+  guardrail: {
+    in: 'what starts work at the guardrail, and where denied work goes',
+    out: 'where the guardrail hands work on, and where denied work goes',
+  },
+  evaluator: { out: 'where failed work goes' },
+}
+
+/** The sentence that ends the message after a shape that decides was added; null after every other shape. */
+export function stillToDraw(made: NodeItem, way: 'out' | 'in'): string | null {
+  const like = made.concept === undefined ? undefined : runsLike(made.concept)
+  const left = like !== undefined && Object.hasOwn(STILL_TO_DRAW, like) ? STILL_TO_DRAW[like][way] : undefined
+  return left === undefined ? null : `Still to draw: ${left}.`
 }
 
 /** Said once after a zone was drawn round the shape. */

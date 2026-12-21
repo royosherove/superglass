@@ -22,6 +22,7 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md),
   [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data platforms](../data-platforms/README.md),
   [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),

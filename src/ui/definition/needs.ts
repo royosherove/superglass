@@ -44,12 +44,36 @@ export interface AmountEntry {
   repicked: (said: string, unit: string) => string | undefined
 }
 
+/** A list as its row enters it: its words one by one; then the words of the map's list that are not said yet or, where the map closes none, a word that is typed. */
+export interface ListEntry {
+  kind: 'list'
+  /** The map closes no words for the list: a word is typed. */
+  open: boolean
+  /** The words that every slot says, in the order said, a word that is said twice twice; none where they say nothing, or lists that differ. */
+  items: readonly string[]
+  /** The slots say lists that differ. */
+  differ: boolean
+  /** The words of the map's list that at least one slot does not say, in the map's order. */
+  unsaid: readonly string[]
+  /**
+   * The words that a typed text says, read as a definition file reads a list: one word, or several between
+   * commas or in brackets; none for an empty text. Or the reader's one sentence for a text that a list cannot hold.
+   */
+  typed: (text: string) => { words: readonly string[] } | { refused: string }
+  /** What a slot that says `said` is kept as with these words last, each once and only those that it lacks, as a file writes a list. Nothing for a slot that says them all. */
+  more: (said: string, words: readonly string[]) => string | undefined
+  /** What a slot that says `said` is kept as without the word at this place: '' without its last word. Nothing where it says no word there. */
+  fewer: (said: string, place: number) => string | undefined
+  /** The letters of the longest fact that these words, said last, would make of what the slots say; 0 where every slot says them all. */
+  longest: (words: readonly string[]) => number
+}
+
 /**
  * How a need's value is entered where it is not typed as text: a flag is picked of two, a word of the list that
- * the map closes at that place, a count is a number, with the words that may stand in its place, and an amount
- * is a number with its unit.
+ * the map closes at that place, a count is a number, with the words that may stand in its place, an amount is a
+ * number with its unit, and a list is said word by word.
  */
-export type NeedControl = { kind: 'flag' } | { kind: 'word'; words: readonly string[] } | { kind: 'count'; instead: readonly string[] } | AmountEntry
+export type NeedControl = { kind: 'flag' } | { kind: 'word'; words: readonly string[] } | { kind: 'count'; instead: readonly string[] } | AmountEntry | ListEntry
 
 /** One row of a need. */
 export interface NeedRow {
@@ -149,15 +173,60 @@ function amountEntry(need: Need, each: readonly string[], units: Units): AmountE
 }
 
 /**
+ * The words that a text says as a list of the need, read as a definition file is read: a list in brackets, the
+ * texts between commas, or one word alone, which a file may write for a list of one; none for an empty text.
+ * Nothing for any other text.
+ */
+function wordsIn(text: string, need: Need, units: Units): readonly string[] | undefined {
+  if (text === '') return []
+  const taken = asData(text, need, units)
+  if ('refused' in taken) return undefined
+  return taken.value.kind === 'list' ? taken.value.items : taken.value.kind === 'text' ? [taken.value.text] : undefined
+}
+
+/** How a list is entered, by what each slot says of it. Nothing where a slot says what is no list of the need: that is typed as text. */
+function listEntry(need: Need, each: readonly string[], units: Units): ListEntry | undefined {
+  const read = each.map((said) => wordsIn(said, need, units))
+  const [first] = read
+  if (first === undefined || !read.every((one) => one !== undefined)) return undefined
+  const differ = !read.every((other) => other.length === first.length && other.every((word, place) => word === first[place]))
+  const more = (said: string, last: readonly string[]): string | undefined => {
+    const words = wordsIn(said, need, units)
+    const lacked = words === undefined ? [] : [...new Set(last)].filter((word) => !words.includes(word))
+    return words === undefined || lacked.length === 0 ? undefined : asText({ kind: 'list', items: [...words, ...lacked] })
+  }
+  return {
+    kind: 'list',
+    open: !need.words?.length,
+    items: differ ? [] : first,
+    differ,
+    unsaid: (need.words ?? []).filter((word) => read.some((words) => !words.includes(word))),
+    typed: (text) => {
+      const taken = asData(text, need, units)
+      if ('refused' in taken) return taken
+      return { words: taken.value.kind === 'list' ? taken.value.items : taken.value.kind === 'text' ? [taken.value.text] : [] }
+    },
+    more,
+    fewer: (said, place) => {
+      const words = wordsIn(said, need, units)
+      if (words === undefined || place >= words.length) return undefined
+      return words.length === 1 ? '' : asText({ kind: 'list', items: words.filter((_, at) => at !== place) })
+    },
+    longest: (words) => Math.max(0, ...each.map((said) => more(said, words)?.length ?? 0)),
+  }
+}
+
+/**
  * How a need is entered, by its kind and by what the slots say of it: `said` together, `each` slot by slot. A
  * count of which the slots say what is neither a count nor one of its words is typed as text, so that what is
- * written shows as written, and so is an amount; an amount that may also be yes or no, or a bare count, and one
- * that is said for each form, are typed as text always.
+ * written shows as written, and so are an amount and a list; an amount that may also be yes or no, or a bare
+ * count, and an amount or a list that is said for each form, are typed as text always.
  */
 function controlOf(need: Need, said: MaybeMixed<string>, each: readonly string[], units: Units): NeedControl | undefined {
   if (need.type === NEED_TYPE.flag) return { kind: 'flag' }
   if (need.type === NEED_TYPE.words) return need.words?.length ? { kind: 'word', words: need.words } : undefined
   if (need.type === NEED_TYPE.amount) return need.beside === undefined && need.each === undefined ? amountEntry(need, each, units) : undefined
+  if (need.type === NEED_TYPE.list) return need.each === undefined ? listEntry(need, each, units) : undefined
   if (need.type !== NEED_TYPE.count) return undefined
   const instead = need.instead ?? []
   return isMixed(said) || said === '' || countSaid(said) !== undefined || instead.includes(said) ? { kind: 'count', instead } : undefined

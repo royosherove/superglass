@@ -22,8 +22,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BOOT_TIMEOUT, CHROMIUM_ARGS, keepFlagsOff, MARKER_OFF, ROOT, startApp } from './lib/harness.mjs'
 import { takeSlot } from './lib/slots.mjs'
-import { partFilmed } from './lib/tutorials-clip-film.mjs'
-import { cardAsFilmed, ffmpegPath, film, filmBoxComes, hand, overlay, OVERLAY_HOOKS, rehearse, setFor } from './lib/tutorials-clip.mjs'
+import { filmShows } from './lib/tutorials-clip-film.mjs'
+import { cardAsFilmed, ffmpegPath, film, filmBoxComes, hand, overlay, OVERLAY_HOOKS, rehearse, setFor, showing } from './lib/tutorials-clip.mjs'
 import { appIsUp, KEPT, plural, readTables, rests, ringIsOf, seedIn, taskInHand, TUTORIALS_VIEWPORT as VIEWPORT } from './lib/tutorials-page.mjs'
 
 const CLIPS = path.join(ROOT, 'src/tutorials/clips')
@@ -163,16 +163,17 @@ try {
           untrue.push(`${id}/${clip.task}: the rehearsal did not do the task`)
           continue
         }
-        const part = partFilmed(seen)
+        const parts = filmShows(seen)
         for (const { theme } of mine.filter((made) => made.clip === clip)) {
           const at = await pageAt(browser, base, tutorial, number, theme, true)
           if (!at) {
             untrue.push(`${clip.files[theme]}: the task did not come into hand`)
             continue
           }
-          const still = await setFor(at.page, part, task.keys.some((one) => 'select' in one))
+          const shown = showing(at.page, parts)
+          const still = await setFor(at.page, shown.part(), task.keys.some((one) => 'select' in one))
           const file = path.join(scratch, clip.files[theme])
-          const made = await film(at.page, part, file, ffmpeg, () => hand(at.page, task, part, tables))
+          const made = await film(at.page, shown.part, file, ffmpeg, () => hand(at.page, task, shown, tables))
           // A clip is true or it is not written: the engine has the next task in hand, or the tutorial has ended.
           const isTrue = made.did && made.ok && (await taskInHand(at.page, id, next, 4000))
           await at.context.close()
@@ -182,7 +183,7 @@ try {
             continue
           }
           if (asked.keep) made.pictures.forEach((picture, i) => fs.writeFileSync(file.replace(/\.webm$/, `.${i}.jpg`), picture))
-          say(`${clip.files[theme]}: ${made.seconds} s, ${fs.statSync(file).size} bytes, ${part.width} x ${part.height} of the window at ${part.x},${part.y}${still ? '' : '; THE STAGE HAD NOT COME TO REST as the film began'}`)
+          say(`${clip.files[theme]}: ${made.seconds} s, ${fs.statSync(file).size} bytes, ${parts.map((part) => `${part.width} x ${part.height} of the window at ${part.x},${part.y}`).join(', then ')}${still ? '' : '; THE STAGE HAD NOT COME TO REST as the film began'}`)
         }
       }
       // Between two tutorials the turn is given back: a run of everything is longer than a turn may be held.

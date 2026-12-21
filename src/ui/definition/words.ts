@@ -20,6 +20,12 @@ export const DO_NOT_ADD = 'Do not add this need'
 
 export const removeNeed = (name: string): string => `Remove the need ${name}`
 
+/** The cross of one word of a need that is a list. */
+export const removeWord = (word: string): string => `Remove ${word}`
+
+/** Under a need whose value was not changed, because it would have been longer than a shape keeps. `most`: the most letters of a value; `has`: those it would have had. */
+export const tooLongSays = (most: number, has: number): string => `A value holds ${most} letters at the most; this one has ${has}. It was not changed.`
+
 /** Under a greyed "Add a need": why no need can be added to these shapes. `most`: the most facts that a shape keeps. */
 export const fullSays = (shapes: number, most: number): string =>
   `${shapes === 1 ? 'This shape has' : 'Each of these shapes has'} no room for a need: a shape can have ${most} facts. Remove one first.`

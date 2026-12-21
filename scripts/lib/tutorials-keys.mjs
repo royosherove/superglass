@@ -30,13 +30,31 @@ export const titleOf = (page, command) => page.evaluate((id) => window.__app.all
 
 /*
  * A PACE, the optional last parameter of `pressCommand`, `byPalette` and `carryOut`: how fast a hand goes that is
- * watched (the recorder of the tutorials' clips films these very helpers). In milliseconds: the delay after each
- * typed letter of a text (`letter(text)`), a rest once the list of commands has opened (`opened`) and a rest
- * before Enter (`beforeEnter`). With no pace every helper goes as fast as the page takes it: the walk gives none.
+ * watched (the recorder of the tutorials' clips films these very helpers). In milliseconds: the time from one
+ * typed letter of a text to the next (`letter(text)`), a rest once the list of commands has opened (`opened`) and a rest
+ * before Enter (`beforeEnter`). A pace may also be told two moments of a command done by the list of commands:
+ * `whenOpened()` once the list stands open and has had its rest, `whenTyped()` once the title is typed and its row
+ * was looked for. A pace gives the ones it has. With no pace every helper goes as fast as the page takes it: the
+ * walk gives none.
  */
 const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-/** How a text is typed at a pace; as fast as the page takes it with none. */
-const typing = (text, pace) => (pace ? { delay: pace.letter(text) } : undefined)
+/** How long a watched hand leaves the page between two letters at the least, in milliseconds: a picture can then be taken of each. */
+const BREATH = 20
+
+/**
+ * Types a text. At a pace each letter goes down at its own moment by the clock, so that what a press costs does not
+ * make the text later than the pace says, but for the breath between two letters; with none, as fast as the page
+ * takes it.
+ */
+async function typeText(page, text, pace) {
+  if (!pace?.letter) return page.keyboard.type(text)
+  const step = pace.letter(text)
+  const from = Date.now()
+  for (const [i, letter] of [...text].entries()) {
+    await rest(Math.max(i === 0 ? 0 : BREATH, from + i * step - Date.now()))
+    await page.keyboard.type(letter)
+  }
+}
 
 /** Presses the key the page gives for a command. Where it has none there: the palette's way. Answers what it pressed; null where it could not. */
 export async function pressCommand(page, command, pace = null) {
@@ -53,15 +71,17 @@ export async function byPalette(page, command, pace = null) {
   if (title === null || palette.length === 0) return null
   await page.keyboard.press(physicalKeys(palette[0]))
   if (!(await holds(page, () => window.__app.useUI.getState().dialog === 'palette'))) return null
-  if (pace) await rest(pace.opened)
-  await page.keyboard.type(title, typing(title, pace))
+  if (pace?.opened) await rest(pace.opened)
+  await pace?.whenOpened?.()
+  await typeText(page, title, pace)
   // The row for it is the one in hand, or the arrows find it: a list of its own, read from the page.
   const inHand = (id) => {
     const row = document.querySelector('[role="dialog"] [role="option"][aria-selected="true"], [role="dialog"] [data-active][data-command]')
     return row?.getAttribute('data-command') === id
   }
   for (let presses = 0; presses < 8 && !(await holds(page, inHand, command, presses === 0 ? 3000 : 400)); presses++) await page.keyboard.press('ArrowDown')
-  if (pace) await rest(pace.beforeEnter)
+  await pace?.whenTyped?.()
+  if (pace?.beforeEnter) await rest(pace.beforeEnter)
   await page.keyboard.press('Enter')
   return `the palette (${palette[0]}, “${title}”, Enter)`
 }
@@ -70,7 +90,7 @@ export async function byPalette(page, command, pace = null) {
 export async function carryOut(page, act, pace = null) {
   if ('run' in act) return pressCommand(page, act.run, pace)
   if ('type' in act) {
-    await page.keyboard.type(act.type, typing(act.type, pace))
+    await typeText(page, act.type, pace)
     return `typed “${act.type}”`
   }
   if ('press' in act) {

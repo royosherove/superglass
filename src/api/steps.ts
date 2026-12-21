@@ -1,7 +1,8 @@
 import { readFactory } from '../factory/engine'
 import type { FactoryGraph } from '../factory/engine'
 import { stationAt } from '../factory/engine/toldSteps'
-import { hopsInWords, shapeName } from '../factory/story/captions'
+import { hopsInWords, nameWorn } from '../factory/story/captions'
+import { namesWornAtStep, type NamesWorn } from '../factory/story/namesWorn'
 import { insertSteps, removeSteps } from '../factory/story/path'
 import { idSaid } from '../factory/advice/askedCall'
 import { nameNow } from '../factory/words/callWaits'
@@ -151,7 +152,12 @@ function oneLine(text: string, most = 80): string {
  * mark that a reader or a terminal may obey is written out, and a curly mark among the words is said as the
  * single one: the words read as they were written, and cannot close their own quotation and go on as the app's.
  */
-const quoted = (text: string): string => `“${insideCurlyMarks(showLines(oneLine(text, LONGEST_SHOWN)))}”`
+const quoted = (text: string): string => `“${insideCurlyMarks(nameToSay(text))}”`
+
+/** A name as a sentence says it: one line, sixty units of it, with every mark that a reader or a terminal may obey written out. */
+function nameToSay(name: string): string {
+  return showLines(oneLine(name, LONGEST_SHOWN))
+}
 
 /** "5 steps are left", "1 what-if is left", "No steps are left". */
 function areLeft(count: number, one: string): string {
@@ -162,10 +168,65 @@ function listed(names: readonly string[]): string {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-/** A step in a sentence: its caption with the connectors it travels and the shape it points at, and where it has no caption the connectors, as the person's list calls such a step. */
-function stepWords(graph: FactoryGraph, step: ScenarioStep): string {
-  const moves = hopsInWords(graph, step.hops ?? [])
-  if (step.say.trim()) return `${quoted(step.say)}${moves ? `, along ${moves}` : ''}${step.at ? `, at ${shapeName(stationAt(graph, step.at))}` : ''}`
+/** A shape that a sentence named by a name that it wears, with that name as the look holds it. */
+interface WornShape {
+  node: ID
+  diagram: ID | null
+  name: string
+}
+
+/** The names for the sentence of one step, and the shapes that it named by a worn name: each once, in the order in which the sentence names them. */
+interface NamesSaid {
+  names: NamesWorn
+  worn: ReadonlyMap<string, WornShape>
+}
+
+/**
+ * The names that the shapes wear on the row of a step, for the sentence of that step: the looks of the story
+ * count up to the last step that is told on that row, as the caption of the row and the story as text count
+ * them. `places`: where the steps of `story` stand. A drawn name has been made a name to say when the factory
+ * was read (`withNamesToSay`); a worn one is made one here, once.
+ */
+function namesOnRow(story: Scenario, places: readonly Place[], { row }: Place): NamesSaid {
+  const wornAt = namesWornAtStep(story, places.flatMap((place) => (place.row === row ? [place.id] : [])))
+  const worn = new Map<string, WornShape>()
+  const names: NamesWorn = (shape) => {
+    const name = wornAt(shape)
+    if (name === shape.label) return name
+    const key = JSON.stringify([shape.diagram, shape.nodeId])
+    if (!worn.has(key)) worn.set(key, { node: shape.nodeId, diagram: shape.diagram, name })
+    return nameToSay(name)
+  }
+  return { names, worn }
+}
+
+/** A shape by its id, with its diagram where it is inside a shape: "n3", "n5 in d2". */
+function shapeById(node: ID, diagram: ID | null | undefined): string {
+  return `${idSaid(node)}${diagram === undefined || diagram === null ? '' : ` in ${idSaid(diagram)}`}`
+}
+
+/**
+ * After the sentence of a step: which shape wears each name that the sentence said in place of a drawn one, by
+ * the id of the shape, since a worn name finds no shape in the drawing. Nothing where every name is as drawn.
+ */
+function wornByIdSaid(worn: ReadonlyMap<string, WornShape>): string {
+  if (worn.size === 0) return ''
+  return ` Names worn at that step, by the id of the shape: ${showSome([...worn.values()], ({ node, diagram, name }) => `${shapeById(node, diagram)} ${quoted(name)}`, MOST_IDS_SHOWN)}.`
+}
+
+/** The sentence of a step that was added or removed, and after it the shapes that it named by a worn name. */
+function stepSaid(graph: FactoryGraph, step: ScenarioStep, { names, worn }: NamesSaid): string {
+  return `${stepWords(graph, step, names)}.${wornByIdSaid(worn)}`
+}
+
+/**
+ * A step in a sentence: its caption with the connectors it travels and the shape it points at, and where it has
+ * no caption the connectors, as the person's list calls such a step. `names`: the names that the shapes wear
+ * where the step is told.
+ */
+function stepWords(graph: FactoryGraph, step: ScenarioStep, names: NamesWorn): string {
+  const moves = hopsInWords(graph, step.hops ?? [], names)
+  if (step.say.trim()) return `${quoted(step.say)}${moves ? `, along ${moves}` : ''}${step.at ? `, at ${nameWorn(stationAt(graph, step.at), names)}` : ''}`
   return moves ? `${moves}, with no caption` : 'a step with no connector and no caption'
 }
 
@@ -334,7 +395,7 @@ function looksOfStepWentSaid(was: ScenarioStep, now: ScenarioStep): string {
 
 /** The state that the looks of a step give each shape, by the id of the shape: "n3 the state “closed”, n5 the state “tested”". Nothing where they give none. */
 function statesGiven(step: ScenarioStep): string {
-  const given = statesOfLooks(step.looks).flatMap(({ ref, state }) => (state === undefined ? [] : [`${idSaid(ref.node)}${ref.diagram === undefined ? '' : ` in ${idSaid(ref.diagram)}`} the state ${quoted(state)}`]))
+  const given = statesOfLooks(step.looks).flatMap(({ ref, state }) => (state === undefined ? [] : [`${shapeById(ref.node, ref.diagram)} the state ${quoted(state)}`]))
   return given.length > 0 ? showSome(given, (one) => one, MOST_IDS_SHOWN) : ''
 }
 
@@ -563,10 +624,11 @@ function changedAndMovedWords({ was, now, from, to }: Changed, { fields, after }
   return words.join(' ')
 }
 
-function addedWords(graph: FactoryGraph, steps: readonly ScenarioStep[], place: Place): string {
+function addedWords(graph: FactoryGraph, story: Scenario, places: readonly Place[], place: Place): string {
+  const { steps } = story
   const before = place.number > 1 ? steps[place.number - 2] : undefined
   const where = before ? `after ${before.say.trim() ? quoted(before.say) : `step ${place.number - 1} (${before.id})`}` : steps.length === 1 ? 'as the first step' : 'first'
-  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepWords(graph, steps[place.number - 1])}.${statesGivenSaid(steps[place.number - 1])}`
+  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepSaid(graph, steps[place.number - 1], namesOnRow(story, places, place))}${statesGivenSaid(steps[place.number - 1])}`
 }
 
 /** The ids of all steps in order, which is how an agent learns them, and what a row is where one step has none of its own. */
@@ -579,22 +641,31 @@ function stepsNowWords(places: readonly Place[]): string[] {
 
 /** The story as it was and as it is, each with where its steps stand. */
 interface Told {
-  was: readonly ScenarioStep[]
+  storyWas: Scenario
   placesWas: readonly Place[]
+  story: Scenario
   places: readonly Place[]
 }
 
-/** Each act in a sentence, in the story's numbers after the change: what went (with how many looks of shapes, where a step held some), what changed, what was added, then the ids of all. */
-function saySteps(graph: FactoryGraph, { was, placesWas, places }: Told, named: Named, written: Written): string[] {
+/**
+ * Each act in a sentence, in the story's numbers after the change: what went (with how many looks of shapes,
+ * where a step held some), what changed, what was added, then the ids of all. A step that went is said with the
+ * names that the shapes wore at it in the story as it was, a step that was added with those of the story as it is.
+ */
+function saySteps(graph: FactoryGraph, { storyWas, placesWas, story, places }: Told, named: Named, written: Written): string[] {
+  const was = storyWas.steps
   const placeWas = (id: ID): Place => placesWas.find((one) => one.id === id) as Place
   const placeNow = (id: ID): Place => places.find((one) => one.id === id) as Place
   const held = looksOf(was)
   const wentWith = (looks = 0): string => (looks > 0 ? ` ${looksCounted(looks)} went with it.` : '')
-  const said = named.removed.map((id) => `Removed ${called(placeWas(id))}: ${stepWords(graph, was[placeWas(id).number - 1])}.${wentWith(held.get(id)?.length)}`)
+  const said = named.removed.map((id) => {
+    const place = placeWas(id)
+    return `Removed ${called(place)}: ${stepSaid(graph, was[place.number - 1], namesOnRow(storyWas, placesWas, place))}${wentWith(held.get(id)?.length)}`
+  })
   said.push(...retoldWords(placesWas, places, named.removed))
   if (named.removed.length > 0) said.push(written.leftByRemoval === 0 ? 'No steps are left: the work finds its own way by the rules of the shapes.' : `${areLeft(written.leftByRemoval, 'step')}.`)
   if (named.change && written.changed) said.push(changedAndMovedWords(written.changed, named.change, placeWas(written.changed.was.id).number, placeNow(written.changed.now.id)))
-  if (written.addedId !== undefined) said.push(addedWords(graph, written.steps, placeNow(written.addedId)))
+  if (written.addedId !== undefined) said.push(addedWords(graph, story, places, placeNow(written.addedId)))
   said.push(...stepsNowWords(places))
   return said
 }
@@ -605,16 +676,17 @@ function saySteps(graph: FactoryGraph, { was, placesWas, places }: Told, named: 
  * name a shape by its label as it is drawn.
  */
 export function withNamesToSay(graph: FactoryGraph): FactoryGraph {
-  return { ...graph, stations: new Map([...graph.stations].map(([id, station]) => [id, { ...station, label: showLines(oneLine(station.label, LONGEST_SHOWN)) }])) }
+  return { ...graph, stations: new Map([...graph.stations].map(([id, station]) => [id, { ...station, label: nameToSay(station.label) }])) }
 }
 
 function laySteps(scenario: Scenario, asked: OneAtATime, there: LaidWith): string[] {
   const { doc, fail } = there
   const graph = withNamesToSay(readFactory(doc))
   const was = [...(scenario.steps ?? [])]
-  const placesWas = placesOf(doc, { ...scenario, steps: was })
+  const storyWas = { ...scenario, steps: was }
+  const placesWas = placesOf(doc, storyWas)
   const named = findNamed(was, asked, fail)
   const written = writeSteps(scenario, was, named, there)
   scenario.steps = [...written.steps]
-  return saySteps(graph, { was, placesWas, places: placesOf(doc, scenario) }, named, written)
+  return saySteps(graph, { storyWas, placesWas, story: scenario, places: placesOf(doc, scenario) }, named, written)
 }

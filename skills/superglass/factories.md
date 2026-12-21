@@ -182,7 +182,8 @@ shapes to the stage: a shape comes on at the step that names it and stays, and n
 (`"state": "closed"`), another fill colour or several of them:
 `[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]`. It stays so
 to the end, or until a later step gives it another look or puts it back as the drawing has it:
-`[{ "node": "Account A", "asDrawn": true }]`. The drawing itself is not changed.
+`[{ "node": "Account A", "asDrawn": true }]`. The drawing itself is not changed. The answer of `addStep` or
+`removeSteps` names such a shape by the name it wears at that step and says its id after it.
 `lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while
 the work stays where it is:
 `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`. The list is of that step alone.

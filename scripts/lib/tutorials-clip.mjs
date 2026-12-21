@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { FILM } from './tutorials-clip-film.mjs'
 import { carryOut, keysFor } from './tutorials-keys.mjs'
-import { holds, HOOKS, LIMITS, ringRound, standsStill } from './tutorials-page.mjs'
+import { COMMANDS, holds, HOOKS, LIMITS, ringRound, standsStill } from './tutorials-page.mjs'
 
-/** The hand's pace for the walk's helpers: a letter's delay so that any text is down within `FILM.typed`. */
+/** The hand's pace for the walk's helpers: from one letter to the next so that any text is down within `FILM.typed`. */
 const PACE = { letter: (text) => Math.min(130, FILM.typed / Math.max(1, text.length)), opened: 450, beforeEnter: 700 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -89,6 +89,11 @@ export function overlay(hooks) {
     },
     /** The caps of the key that goes down next. Typed text is told as none: it is seen in the field that takes it. */
     expect: (names) => (next = names),
+    /** Takes the caps down at once: the key that opened a list does not stand through what is typed into it. */
+    clear: () => {
+      clearTimeout(off)
+      caps?.removeAttribute('data-on')
+    },
     /**
      * Neither the card nor the ring is in a film: both are made see-through, and nothing else. The stage keeps the
      * drawing clear of the cards it finds on it, and a card that is hidden or not displayed it does not find
@@ -187,12 +192,20 @@ function cardSays() {
   return words
 }
 
+/** In the page: the box of the list of commands as it stands open, its field and its rows together; null where it is not open. */
+function listBox() {
+  const boxes = [...document.querySelectorAll('[role="dialog"] [role="combobox"], [role="dialog"] [role="option"]')].map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0)
+  if (boxes.length === 0) return null
+  return { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) }
+}
+
 /**
- * Carries a task out once, from a stage at rest, in a page with nothing drawn over it, and answers what `partFilmed` (./tutorials-clip-film.mjs) needs: what the
+ * Carries a task out once, from a stage at rest, in a page with nothing drawn over it, and answers what `filmShows` (./tutorials-clip-film.mjs) needs: what the
  * ring stood round, where the shape in hand stood as the task began, which shapes the task changed (they came,
  * moved, were renamed or were marked) with their
  * boxes as the task ends, every shape's box before and after, the words that the open view's card says and did
- * not say as the task began, and whether the view or a run changed. Null where
+ * not say as the task began, whether the view or a run changed, and, where an act went through the list of
+ * commands, the list's box as it stood open with the command's title typed. Null where
  * the keys did not do the task: `done()` answers whether the engine then has the next task in hand.
  */
 export async function rehearse(page, task, tables, done) {
@@ -203,7 +216,10 @@ export async function rehearse(page, task, tables, done) {
   const all = await every()
   const saidBefore = new Set((await page.evaluate(cardSays)).map((words) => words.text))
   const inHand = (await boxesOf(page, before.marked.map((id) => before.shapes[id].label), tables))[0] ?? null
-  for (const act of task.keys) if ((await carryOut(page, act)) === null) return null
+  let list = null
+  // The walk's helper says when it has typed a title into the list of commands: no act is asked for by its name.
+  const watched = { whenTyped: async () => (list = await page.evaluate(listBox)) }
+  for (const act of task.keys) if ((await carryOut(page, act, watched)) === null) return null
   if (!(await done())) return null
   await cameraRests(page, FILM.answer)
   const after = await page.evaluate(stageIn)
@@ -220,6 +236,7 @@ export async function rehearse(page, task, tables, done) {
     first: run ? await boxesOf(page, after.first, tables) : [],
     all: [...all, ...(await every())],
     said: (await page.evaluate(cardSays)).filter((words) => !saidBefore.has(words.text)),
+    list,
     view: before.view !== after.view,
     run,
   }
@@ -241,34 +258,70 @@ async function glide(page, from, to) {
 /** Tells the page the caps of the key that goes down next: asked of the page, so that they are the ones the digest holds. */
 const expectCaps = (page, chord) => page.evaluate((key) => window.__clip.expect(key === null ? null : window.__app.tutorials.caps(key)), chord)
 
+/** Lays the pointer and the caps for a part: the caps at its foot, both sized so that they read on the card. */
+const lay = (page, part) => page.evaluate(([box, scale]) => window.__clip.place(box, scale), [part, part.width / FILM.shown])
+
+/**
+ * The parts a film shows in turn (`filmShows` of ./tutorials-clip-film.mjs) and the one that is shown now: the
+ * pictures are taken of it, and the pointer and the caps are laid for it.
+ */
+export function showing(page, parts) {
+  let now = 0
+  return {
+    part: () => parts[now],
+    /** The list of commands has closed: the film cuts to the part that shows the answer, where it has one. */
+    async listClosed() {
+      if (now === parts.length - 1) return
+      now++
+      await lay(page, parts[now])
+    },
+  }
+}
+
 /**
  * One act of a task's `keys` at the film's pace. A command and a key by the walk's helpers, their caps told to
- * the page first; a typed text with no cap. THE RECORDER'S OWN HAND: one shape is selected by the pointer, which
+ * the page first; a typed text with no cap. A command that has no key of its own is done by the list of commands:
+ * the caps of the list's key are told, they are taken down as the title is typed (a typed letter is no cap), and
+ * Enter is a cap. THE RECORDER'S OWN HAND: one shape is selected by the pointer, which
  * glides from the corner of the part to the shape and presses it (the walk's `carryOut` marks it by Tab).
  * Answers what it did; null where it could not.
  */
-async function act(page, one, part, tables) {
+async function act(page, one, shown, tables) {
   if ('select' in one && typeof one.select === 'string') {
     const box = (await ringRound(page, { shape: one.select }, tables)).target?.boxes[0]
     if (!box) return null
     const to = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
-    await glide(page, cornerOf(part), to)
+    await glide(page, cornerOf(shown.part()), to)
     await page.mouse.down()
     await sleep(FILM.press)
     await page.mouse.up()
     return `the pointer on ${one.select}`
   }
-  if ('run' in one) await expectCaps(page, (await keysFor(page, one.run))[0] ?? null)
+  if ('run' in one) {
+    await expectCaps(page, (await keysFor(page, one.run))[0] ?? (await keysFor(page, COMMANDS.palette))[0] ?? null)
+    let closed = null
+    const did = await carryOut(page, one, {
+      ...PACE,
+      whenOpened: async () => {
+        await page.evaluate(() => window.__clip.clear())
+        // The page says the moment the list closes: the press of Enter comes back later, once the app has begun its answer.
+        closed = holds(page, () => window.__app.useUI.getState().dialog !== 'palette', null, LIMITS.task).then(() => shown.listClosed())
+      },
+      whenTyped: () => expectCaps(page, 'Enter'),
+    })
+    await closed
+    return did
+  }
   if ('press' in one) await expectCaps(page, one.press)
   return carryOut(page, one, PACE)
 }
 
-/** A task's whole hand, as a film shows it: a rest, each act, what the app does in answer, a rest. False where an act could not be done. */
-export async function hand(page, task, part, tables) {
+/** A task's whole hand, as a film shows it (`shown`: `showing`): a rest, each act, what the app does in answer, a rest. False where an act could not be done. */
+export async function hand(page, task, shown, tables) {
   await sleep(FILM.rest)
   for (const [i, one] of task.keys.entries()) {
     if (i > 0) await sleep(FILM.between)
-    if ((await act(page, one, part, tables)) === null) return false
+    if ((await act(page, one, shown, tables)) === null) return false
   }
   await cameraRests(page, FILM.answer)
   await sleep(FILM.end)
@@ -279,15 +332,13 @@ export async function hand(page, task, part, tables) {
 const cornerOf = (part) => ({ x: part.x + part.width * 0.12, y: part.y + part.height * 0.85 })
 
 /**
- * Lays the pointer and the caps for a part, sized so that on the card a cap's letters are 11 px or more and the
+ * Lays the pointer and the caps for the part a film shows first, sized so that on the card a cap's letters are 11 px or more and the
  * pointer 16, and hides the card and the ring. `pointed`: the hand is the pointer, which then waits in its corner.
  * Answers once the stage rests, so that the film begins on a still picture: whether it came to rest.
  */
 export async function setFor(page, part, pointed) {
-  await page.evaluate(([box, scale]) => {
-    window.__clip.place(box, scale)
-    window.__clip.hide()
-  }, [part, part.width / FILM.shown])
+  await lay(page, part)
+  await page.evaluate(() => window.__clip.hide())
   if (pointed) await page.mouse.move(cornerOf(part).x, cornerOf(part).y)
   return stageRests(page)
 }
@@ -309,8 +360,8 @@ export function ffmpegPath() {
 }
 
 /**
- * Films a part of the page while `doing` runs: a picture every tenth of a second, piped to ffmpeg, which writes
- * VP9 in WebM at the film's size. A picture that came late stands for the moments it missed, so the film keeps
+ * Films the page while `doing` runs: a picture every tenth of a second of the part that is shown at that moment
+ * (`part()`: a film cuts where it changes), piped to ffmpeg, which writes VP9 in WebM at the film's size. A picture that came late stands for the moments it missed, so the film keeps
  * the clock's time. Answers what `doing` answered and three of the pictures (the first, the middle, the last).
  */
 export async function film(page, part, file, ffmpeg, doing) {
@@ -330,7 +381,10 @@ export async function film(page, part, file, ffmpeg, doing) {
   while (!over) {
     const due = from + (slots * 1000) / FILM.fps
     if (Date.now() < due) await sleep(due - Date.now())
-    const picture = await page.screenshot({ type: 'jpeg', quality: 95, clip: part, scale: 'device', caret: 'initial' })
+    const asked = part()
+    const picture = await page.screenshot({ type: 'jpeg', quality: 95, clip: asked, scale: 'device', caret: 'initial' })
+    // The film cut while this picture was on its way: it is of the part that is shown no longer, and the next one stands for its moments.
+    if (asked !== part()) continue
     const upTo = Math.floor(((Date.now() - from) * FILM.fps) / 1000)
     for (; slots <= upTo; slots++) encoder.stdin.write(picture)
     pictures.push(picture)

@@ -12,6 +12,7 @@ import type { MaybeMixed } from '../inspector/mixed'
 import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, TextField } from '../kit'
 import type { MenuItem, SelectOption } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
+import { ListField } from './ListField'
 import { FLAG, MOST_COUNT, countPasted, countSaid, needsShown } from './needs'
 import type { AmountEntry, NeedRow } from './needs'
 import { isToSay, sayToSlots } from './say'
@@ -24,7 +25,8 @@ import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MOR
  * ./needs.ts's; a row writes a fact of the slots as "About it" writes one (./say.ts): every other fact stays.
  * Every row stands under its name: the longest word of a list, and most of what a field says in grey of how a
  * value is stated, are then read whole in the right bar. A need is entered by its kind: a flag and a word are
- * picked, a count is a number, an amount is a number with its unit beside it, every other kind is typed as text.
+ * picked, a count is a number, an amount is a number with its unit beside it, a list is said word by word
+ * (./ListField.tsx), every other kind is typed as text.
  */
 
 /** The menu "Add a need", as `data-menu` names it. */
@@ -144,9 +146,20 @@ function Pick({ say, fact, words, said, rests }: PickProps) {
 }
 
 /**
- * Tells when the keyboard leaves a group of controls: not when it goes from one of them to another, and not for
- * a press inside the group (some browsers leave the keyboard where it was when a button is pressed, and say only
- * that the field lost it).
+ * Whether a place on the page is inside a list that a control of the group has open. An open menu of the kit
+ * takes the keyboard off the button that opened it, and a control names its list while that is open.
+ */
+function inOpenListOf(group: Element, place: EventTarget | null): boolean {
+  if (!(place instanceof Element)) return false
+  const open = [...group.querySelectorAll('[aria-controls]')].map((control) => control.getAttribute('aria-controls'))
+  for (let at: Element | null = place; at !== null; at = at.parentElement) if (at.id !== '' && open.includes(at.id)) return true
+  return false
+}
+
+/**
+ * Tells when the keyboard leaves a group of controls: not when it goes from one of them to another or into a
+ * list that one of them has open, and not for a press inside the group (some browsers leave the keyboard where
+ * it was when a button is pressed, and say only that the field lost it).
  */
 function useLeft(onLeft: () => void) {
   const pressed = useRef(false)
@@ -158,7 +171,7 @@ function useLeft(onLeft: () => void) {
       pressed.current = false
     },
     onBlur: (event: FocusEvent<HTMLElement>) => {
-      if (!pressed.current && !event.currentTarget.contains(event.relatedTarget)) onLeft()
+      if (!pressed.current && !event.currentTarget.contains(event.relatedTarget) && !inOpenListOf(event.currentTarget, event.relatedTarget)) onLeft()
     },
   }
 }
@@ -171,11 +184,28 @@ interface HeldProps {
   children: ReactNode
 }
 
-/** The control of a need that is not typed as text. Just picked from the list it takes the keyboard, and its row is given up when the keyboard leaves it with nothing said. */
+/**
+ * The control of a need that is not typed as text. Just picked from the list it takes the keyboard, and its row
+ * is given up when it is left with nothing said: when the keyboard leaves it, and at a press outside it and its
+ * open list (a menu that holds the keyboard is closed by such a press, and no keyboard is then heard leaving).
+ */
 function Held({ picked, onSettled, children }: HeldProps) {
   const held = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (picked) held.current?.querySelector<HTMLElement>('input, button')?.focus()
+  }, [picked])
+  const settled = useRef(onSettled)
+  useEffect(() => {
+    settled.current = onSettled
+  })
+  useEffect(() => {
+    if (!picked) return
+    const pressed = (event: PointerEvent) => {
+      const group = held.current
+      if (group !== null && event.target instanceof Node && !group.contains(event.target) && !inOpenListOf(group, event.target)) settled.current()
+    }
+    document.addEventListener('pointerdown', pressed, true)
+    return () => document.removeEventListener('pointerdown', pressed, true)
   }, [picked])
   return (
     <div ref={held} style={GROWS} {...useLeft(onSettled)}>
@@ -306,10 +336,12 @@ interface NeedValueProps {
   onSettled: () => void
   /** No slot can keep a pick: none says the need, and each holds as many facts as a file keeps. */
   rests: boolean
+  /** The row goes with the keyboard in it: the keyboard goes on to "Add a need". */
+  onGone: () => void
 }
 
-/** A need's value, entered by its kind (./needs.ts): picked, a number, a number with its unit, or typed as text. What is picked or typed is said to every selected slot. */
-function NeedValue({ say, sayEach, row, picked, onSettled, rests }: NeedValueProps) {
+/** A need's value, entered by its kind (./needs.ts): picked, a number, a number with its unit, word by word, or typed as text. What is picked or typed is said to every selected slot. */
+function NeedValue({ say, sayEach, row, picked, onSettled, rests, onGone }: NeedValueProps) {
   /** The keyboard is in the row's text field: the field is not replaced under it when what is typed there makes a count or an amount, or when the map comes. */
   const [typing, setTyping] = useState(false)
   const { control } = row
@@ -325,6 +357,17 @@ function NeedValue({ say, sayEach, row, picked, onSettled, rests }: NeedValuePro
         <NeedCount say={sayAndSettle} row={row} instead={control.instead} />
       ) : control.kind === 'amount' ? (
         <NeedAmount say={sayAndSettle} sayEach={sayEach} row={row} amount={control} />
+      ) : control.kind === 'list' ? (
+        <ListField
+          list={control}
+          stated={row.stated}
+          sayEach={(next) => {
+            sayEach(needFact(row.key), next)
+            onSettled()
+          }}
+          rests={rests}
+          onGone={onGone}
+        />
       ) : (
         <Pick say={sayAndSettle} fact={needFact(row.key)} words={control.kind === 'flag' ? FLAG_ANSWERS : control.words.map(asWritten)} said={row.said} rests={rests} />
       )}
@@ -412,7 +455,7 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
   /** The row of a need typed by hand is open. */
   const [typing, setTyping] = useState(false)
   const adds = useRef<HTMLDivElement>(null)
-  /** The row of a typed need was just left: the keyboard that was in it goes to "Add a need". */
+  /** The row of a typed need was just left, or a list went with its last word: the keyboard that was in it goes to "Add a need". */
   const left = useRef(false)
   useEffect(() => {
     if (!left.current || typing) return
@@ -444,7 +487,7 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
       {rows.map((row) => (
         <Field key={row.key} label={row.name} stack>
           <div className="bf-fact">
-            <NeedValue say={say} sayEach={sayEach} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} />
+            <NeedValue say={say} sayEach={sayEach} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} onGone={() => (left.current = true)} />
             <Cross say={say} row={row} />
           </div>
         </Field>

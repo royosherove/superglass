@@ -15,6 +15,7 @@ import { offersBox } from './box'
 import { SUGGEST_OPEN } from './commands'
 import { Offers } from './Offers'
 import { useOffers } from './store'
+import { offerSays } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -254,7 +255,7 @@ describe('the offers beside a shape in hand', () => {
     act(() => useOffers.setState({ menu: null }))
     press('more')
     expect(useOffers.getState().menu).toMatchObject({ nodeId: 'agent', listOf: null, byKey: false })
-    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(11)
+    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(13)
   })
 })
 
@@ -297,9 +298,9 @@ describe('the menu of every row', () => {
     expect(rows().map((row) => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([['PersonIt hands work to “Old” already', 'true']])
   })
 
-  it('has Identity as the last row of an agent, with what the new shape is to the agent beside the word', () => {
+  it('has Identity among the rows of an agent, with what the new shape is to the agent beside the word, then a guardrail and an evaluator', () => {
     open(true)
-    expect(rows().at(-1)!.textContent).toMatch(/Identity.*who it acts as/)
+    expect(rows().slice(-3).map((row) => row.textContent)).toEqual([expect.stringMatching(/Identity.*who it acts as/), 'Guardrailchecks what comes in', 'Evaluatorjudges what it made'])
   })
 
   it('opened by a key has its first usable row lit, and Enter takes it', () => {
@@ -331,5 +332,60 @@ describe('the menu of every row', () => {
     act(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
 
     expect(shapes()).toEqual(before)
+  })
+})
+
+describe('the offers beside a new trigger and a new guardrail', () => {
+  const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  /** A shape that a person put in this session, far from every other. */
+  const put = (id: string, concept: string, label: string): void =>
+    act(() => {
+      useDoc.getState().apply((draft) => {
+        draft.nodes[id] = createNode({ id, concept, label, layerId: draft.layers[0].id, x: 0, z: 1800 })
+      })
+      useOffers.setState({ put: new Set([id]) })
+    })
+
+  it('are an agent and a guardrail beside a new trigger; after a press on one the other is gone, and the menu greys both and says why', () => {
+    put('nightly', 'schedule', 'Nightly')
+    inHand('nightly')
+    expect(buttons().slice(0, 2).map((button) => button.textContent)).toEqual(['+Agent', '+Guardrail'])
+    expect(said()).toEqual(['trigger-agent', 'trigger-guardrail', 'more'])
+
+    press('trigger-agent')
+    expect(said()).toEqual([])
+    expect(shapes()).toContain('Agent')
+
+    act(() => useOffers.setState({ menu: { nodeId: 'nightly', at: { x: 10, y: 10 }, byKey: false, listOf: null } }))
+    expect(rows().map((row) => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([
+      ['Agent“Agent” is connected already', 'true'],
+      ['GuardrailIt hands work to “Agent” already', 'true'],
+    ])
+  })
+
+  it('is the one offer "Trigger" beside a new guardrail, which opens the list of fifteen', () => {
+    put('guard', 'guardrail', 'Guard')
+    inHand('guard')
+    expect(buttons()[0].textContent).toBe('+Trigger')
+    expect(said()).toEqual(['guardrail-trigger', 'more'])
+
+    press('guardrail-trigger')
+    expect(useOffers.getState().menu).toMatchObject({ nodeId: 'guard', listOf: 'guardrail-trigger', byKey: false })
+    expect(rows()).toHaveLength(15)
+    expect(rows().every((row) => row.getAttribute('aria-disabled') !== 'true')).toBe(true)
+  })
+})
+
+describe('what an offer says under a resting pointer', () => {
+  const host = createNode({ concept: 'model', label: 'Mo', layerId: 'layer' })
+
+  it('says of an item in front that calls the shape what it does, so that a row whose word ends "in front" says it once', () => {
+    expect(offerSays('Gateway in front', 'llm-gateway', 'in', 'call', host)).toBe('Gateway in front: add “LLM gateway”, which calls “Mo”')
+  })
+
+  it('still says in front of an item that hands its work into the shape, connected of what the shape leads to and round of a zone', () => {
+    expect(offerSays('Automation', 'open-factory-automation', 'in', 'flow', host)).toBe('Automation: add “Automation” in front of “Mo”')
+    expect(offerSays('Memory', 'long-term-memory', 'out', 'call', host)).toBe('Memory: add “Long-term memory”, connected to “Mo”')
+    expect(offerSays('Sandbox', 'sandbox', 'round', null, host)).toBe('Sandbox: draw a “Sandbox” round “Mo”')
   })
 })

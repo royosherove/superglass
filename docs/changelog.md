@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- In the tutorial "Simulate: a verdict and a what-if", the clip of the task that writes the what-if
+  into the drawing now shows the list of commands being opened, the command's name being typed and
+  what the app does next.
+- In Build of AI factory, more new shapes offer what usually goes with them, one press away. A new
+  AI model offers "Gateway in front" and a new MCP server "Tool gateway in front". A new trigger
+  offers "Agent" and "Guardrail", a new event stream "Listener", a new guardrail "Trigger", and a
+  new channel "User" and "Agent". The list "Add what goes with this shape…" of an agent (Alt+R,
+  Option+R on a Mac) gains "Guardrail" and "Evaluator". An offer that would split the line of the
+  work in two is greyed and says why.
+- In "What it needs", a need that is a list, such as the platforms of a build service, shows each of its
+  words as a chip with a cross that removes it. "Add" lists the words that are not said yet; where a list
+  takes any word, such as a region, type the word and press Enter. The definition file writes the list
+  as [macos, gpu].
+- `superglass new --from-open-factory <folder> --dry-run` also looks for five things that the Open
+  Factory Spec asks for and that no single file shows: a worker or a runner that a file names, a stage
+  that a transition goes to, a way from the start to the end, and the rubric of a scorer. Where one is
+  not in the folder, the answer says so in a line with the file and its line, and `--json` has them
+  under `acrossFiles`.
+- When a step of a story gives a shape another name, an agent that adds a step to that story or
+  removes one is now answered with that name, the one you read in the story as text, and with the
+  id of the shape after it. Before, the answer used the name on the drawing.
 - A new page, `docs/linked-diagrams.md`, says what a Diagram shape links to, what the app asks before it
   downloads a diagram from the web, when it checks for changes, where the copies are kept and how to forget
   one. The README links it.

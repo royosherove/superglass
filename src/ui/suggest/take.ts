@@ -1,6 +1,7 @@
 import { addJoinedShape, canAddConnected, shapeAsPicked } from '../../commands/connectedShape'
 import type { JoinedShape } from '../../commands/connectedShape'
 import { currentDoc, onlySelectedNode, phaseForNew, toast, transact } from '../../commands/context'
+import { resolveNodeFactory } from '../../model/factory'
 import { footprintBounds } from '../../model/geometry'
 import type { ItemRow, Row, Way } from '../../model/goesWith'
 import { neighboursOf } from '../../model/neighbours'
@@ -10,7 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
 import { notePut, noteSaid } from './store'
-import { addedIn, addedOut, addedRound } from './words'
+import { addedIn, addedOut, addedRound, stillToDraw } from './words'
 
 /**
  * Choosing an offer: one press makes the item and joins it the right way round, in ONE undo step. The shape in
@@ -86,14 +87,23 @@ function addJoined(concept: string, way: Exclude<Way, 'round'>, reads: Row['read
   })
 }
 
-/** What the app says once about a shape that was joined to the one in hand. */
-function saysJoined(host: NodeItem, made: NodeItem, way: Exclude<Way, 'round'>): string {
+/**
+ * How a shape was joined to the one in hand, as a run reads the new connector. An item in front starts the work
+ * only where it is a source of work that hands its work in and nothing handed work into the shape before.
+ */
+function saysHow(host: NodeItem, made: NodeItem, way: Exclude<Way, 'round'>): string {
   const doc = currentDoc()
   const joins = neighboursOf(doc, host.id)
-  const own = joins.find((neighbour) => neighbour.other.id === made.id)
-  if (way === 'out') return addedOut(made, host, own?.says.role ?? 'flow')
+  const role = joins.find((neighbour) => neighbour.other.id === made.id)?.says.role ?? 'flow'
+  if (way === 'out') return addedOut(made, host, role)
   const others = joins.filter((neighbour) => neighbour.end === 'target' && neighbour.says.role === 'flow' && neighbour.other.id !== made.id)
-  return addedIn(made, host, others.length === 0)
+  return addedIn(made, host, role, role === 'flow' && others.length === 0 && resolveNodeFactory(doc, made).role === 'source')
+}
+
+/** What the app says once about a shape that was joined to the one in hand: how it is joined, then what is still to draw at a shape that decides. */
+function saysJoined(host: NodeItem, made: NodeItem, way: Exclude<Way, 'round'>): string {
+  const left = stillToDraw(made, way)
+  return left === null ? saysHow(host, made, way) : `${saysHow(host, made, way)} ${left}`
 }
 
 /** Says once what a press made for `host`; the message keeps clear of the two for as long as it stands. */
