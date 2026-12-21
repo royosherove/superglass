@@ -7,7 +7,7 @@ import { isEmbeddedImage } from './validate'
  * reader of what comes from outside (`readExplanation`) with its limits, the one rule of a link (`linkOf`)
  * and the one rule of a picture (`pictureOf`). What an explanation is in a document, which items show it and
  * how long it lives is `explanation.ts`. The same reader reads the words of a note, by a note's bounds and in
- * a note's sentences (`ReadAs`).
+ * a note's sentences (`ReadAs`), and reads again what the app holds already (`readHeld`).
  *
  * Nothing here keeps what it was handed: every block and run is a fresh object of the known fields, in the
  * order a file writes them.
@@ -163,18 +163,34 @@ const PICTURE_KINDS: Readonly<Record<string, RegExp>> = { png: /^iVBORw0KGgo/, j
 export const PICTURE_HEADER = /^data:image\/(png|jpeg|gif|webp);base64,/
 /** As many characters of a picture as say its kind, after its header. */
 const KIND_SAID_IN = 16
+/** As many characters as the head of a picture is read in: more than the longest header with the kind after it. */
+const HEAD_READ_IN = 64
+
+/** How a reader asks whether a value is a picture it may keep: the picture, or null. */
+type PictureRule = (value: unknown) => string | null
+
+/**
+ * A picture by its head, or null: no longer than the bound, one of four kinds named plainly, whose first bytes
+ * are that kind's. Never an address of any server. It reads the same few characters whatever the picture
+ * weighs, and nothing of what follows them: the rule for what the app holds already, which came in by `pictureOf`.
+ */
+const pictureByHead: PictureRule = (value) => {
+  if (typeof value !== 'string' || value.length > EXPLAIN_LIMITS.picture) return null
+  const head = value.slice(0, HEAD_READ_IN)
+  const named = PICTURE_HEADER.exec(head)
+  return named && PICTURE_KINDS[named[1]].test(head.slice(named[0].length, named[0].length + KIND_SAID_IN)) ? value : null
+}
 
 /**
  * A picture an explanation may hold, or null. It never throws. The app's rule for an embedded picture
  * (`isEmbeddedImage`), and narrower: one of four kinds named plainly, whose first bytes are that kind's, and no
  * longer than the bound. Never an address of any server (https, http, a path of this one, "//", "file:"):
- * nothing is asked of anybody when a card shows.
+ * nothing is asked of anybody when a card shows. THE RULE WHERE A PICTURE COMES IN (a file, an operation, the
+ * clipboard, a picture that is added) and where one is written out: every letter of it is read.
  */
 export function pictureOf(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > EXPLAIN_LIMITS.picture) return null
-  const named = PICTURE_HEADER.exec(value)
-  if (!named || !PICTURE_KINDS[named[1]].test(value.slice(named[0].length, named[0].length + KIND_SAID_IN))) return null
-  return isEmbeddedImage(value) ? value : null
+  const picture = pictureByHead(value)
+  return picture !== null && isEmbeddedImage(picture) ? picture : null
 }
 
 /** The button of the dialog that adds a picture: said here, where the marks' reader can name it in a sentence of its own. */
@@ -320,15 +336,29 @@ const notRead = (as: ReadAs): ReadExplanation => ({ blocks: [], notes: [`${as.no
  * `as` says what is read where it is no explanation: its bounds, and the noun of its sentences.
  */
 export function readExplanation(raw: unknown, as: ReadAs = AS_EXPLANATION): ReadExplanation {
+  return readBy(pictureOf, raw, as)
+}
+
+/**
+ * Reads again what the app holds already: the blocks of a drawing that is open, the pictures a dialog has in
+ * its hand. As `readExplanation` reads, to the word, but for a picture, which is asked its head alone
+ * (`pictureByHead`): each came in by the whole rule, so that reading it again at every key costs the same
+ * whatever it weighs. NEVER for what comes from outside.
+ */
+export function readHeld(raw: unknown, as: ReadAs = AS_EXPLANATION): ReadExplanation {
+  return readBy(pictureByHead, raw, as)
+}
+
+function readBy(picture: PictureRule, raw: unknown, as: ReadAs): ReadExplanation {
   try {
-    return read(raw, as)
+    return read(raw, as, picture)
   } catch {
     // Only reachable with what never was JSON (a getter that throws, a revoked proxy).
     return notRead(as)
   }
 }
 
-function read(raw: unknown, as: ReadAs): ReadExplanation {
+function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? own(raw, 'blocks') : undefined
   if (!Array.isArray(list)) return notRead(as)
   const { bounds } = as
@@ -421,7 +451,7 @@ function read(raw: unknown, as: ReadAs): ReadExplanation {
   const pictureBlock = (entry: Raw, where: string): ExplanationBlock | null => {
     unknownFields(entry, ['block', 'src', 'alt'], `a block of ${as.named}`)
     const written = own(entry, 'src')
-    const src = written === undefined ? undefined : pictureOf(written)
+    const src = written === undefined ? undefined : picture(written)
     if (src === null) {
       note(`${where} is not an embedded picture (a PNG, JPEG, GIF or WebP of ${EXPLAIN_LIMITS.picture.toLocaleString('en-US')} characters at most): it was left out.`)
       return null

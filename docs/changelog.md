@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Typing in a sticky note that holds large pictures is quick.
 - A Mermaid sequence diagram opens as a new diagram, with its messages as a story: a `.mmd` or
   `.mermaid` file that begins with `sequenceDiagram`, or such a block in a Markdown file. Each
   participant becomes a shape, an actor a person, and one connector runs from each sender to each of

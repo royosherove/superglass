@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { HEAD_BYTES, HEAD_LETTERS, photoRead, sizeOfPhoto } from './photoSize'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { forgetPhotoHeads, HEAD_BYTES, HEAD_LETTERS, KEPT_HEADS, photoRead, sizeOfPhoto } from './photoSize'
 import { unitsLookedAt } from './testing/lookedAt'
 import { avifOf, base64Of, gifFrameAfter, jpegComment, jpegHead, PHOTO_HEADS, photoAddress, pngHead } from './testing/madePhotos'
 
@@ -127,6 +127,9 @@ describe('a head that the bound of letters cuts', () => {
 })
 
 describe('the work of reading a photo’s size, by the letters looked at', () => {
+  // The work of a reading alone: with nothing kept, no letters of an earlier reading are held against the address.
+  beforeEach(forgetPhotoHeads)
+
   it('is some tens of letters of an address of eight million: the head, and no more', () => {
     const address = `${base64Of(pngHead(12_000, 12_000))}${'A'.repeat(8_000_000)}`
     expect(unitsLookedAt(() => expect(sizeOfPhoto(address, 0, true)).toEqual(HUGE))).toBeLessThan(64)
@@ -135,6 +138,23 @@ describe('the work of reading a photo’s size, by the letters looked at', () =>
   it('is no more than the head’s bound of letters, whatever the address holds: line breaks without end', () => {
     const address = `${'\n'.repeat(8_000_000)}${base64Of(pngHead(12_000, 12_000))}`
     expect(unitsLookedAt(() => expect(sizeOfPhoto(address, 0, true)).toBeNull())).toBe(HEAD_LETTERS)
+  })
+
+  it('beside 1,024 kept readings of its length that are alike but for their frame, is a walk of the address as far as they were read and the letters of a few of them', () => {
+    const addresses = Array.from({ length: KEPT_HEADS.addresses }, (_, n) => base64Of(jpegHead(1_000 + n, 700, jpegComment(3_000))))
+    const read = addresses.map((address) => photoRead(address, 0, true))
+    expect(new Set(addresses.map((address) => address.length)).size).toBe(1)
+    expect(read.map(({ said }) => said?.size.width)).toEqual(addresses.map((_, n) => 1_000 + n))
+    // What a reading rests on: the letters it looked at and one more.
+    const rests = read[0].looked + 1
+    expect(rests).toBeGreaterThan(4_000)
+    // The first walk after a reading was kept sums the letters of that reading too.
+    expect(unitsLookedAt(() => photoRead(addresses[0], 0, true))).toBeLessThan(4 * rests)
+    // Found again: walked once, and compared with the reading whose sum agrees; a second would be a sum that agrees by chance.
+    for (const n of [0, 511, KEPT_HEADS.addresses - 1]) expect(unitsLookedAt(() => expect(photoRead(addresses[n], 0, true)).toEqual(read[n]))).toBeLessThan(3 * rests)
+    // One that is new: walked once, then read.
+    const anew = base64Of(jpegHead(640, 700, jpegComment(3_000)))
+    expect(unitsLookedAt(() => expect(sizeOfPhoto(anew, 0, true)).toEqual({ width: 640, height: 700 }))).toBeLessThan(3 * rests)
   })
 
   it('ends with the 4,000 segments that are stepped over in a JPEG of 100,000: no letter beyond them is looked at', () => {

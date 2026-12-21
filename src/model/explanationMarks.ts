@@ -1,6 +1,6 @@
 import { linesOf, neighbours } from './explanation'
 import type { SharedMark } from './explanation'
-import { AS_EXPLANATION, EXPLAIN_LIMITS, linkOf, readExplanation, tooLong, typedTooLong } from './explanationRead'
+import { AS_EXPLANATION, EXPLAIN_LIMITS, linkOf, readHeld, tooLong, typedTooLong } from './explanationRead'
 import type { ReadAs, ReadExplanation } from './explanationRead'
 import { cleanerOf, cutTo } from './line'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from './types'
@@ -248,7 +248,8 @@ const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
 /**
  * What a person typed in the field as an explanation, through the one reader: its blocks, and a sentence for
  * whatever the reader left out or read another way than it was written (`EXPLAIN_LIMITS.notes` at the most). Lines that follow each other are the
- * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture.
+ * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture:
+ * what is in hand came in by the rule of a picture, and is asked its head alone here (`readHeld`), at every key.
  * `as` says what was typed where it is no explanation (a note): the reader's bounds and the noun of every sentence.
  *
  * The bound of what is typed (`bounds.typed`) is held before a mark is read: what was typed is cut to it, marks
@@ -305,7 +306,7 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: R
     } else addItem(mark.begins === 'number', mark.words)
   }
   endParagraph()
-  const read = readExplanation(blocks, as)
+  const read = readHeld(blocks, as)
   const cut = typed.length < text.length && !read.notes.includes(tooLong(as)) ? [typedTooLong(as)] : []
   // One bound for the sentences of one reading: those of the words first, then those of the marks.
   return cut.length + said.length === 0 ? read : { ...read, notes: [...cut, ...read.notes, ...said].slice(0, EXPLAIN_LIMITS.notes) }

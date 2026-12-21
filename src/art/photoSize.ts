@@ -6,13 +6,15 @@
  * as a browser reads them out of the address. An address is megabytes long and the size stands in its head: the
  * bytes are made in one walk forward, as far as they are asked for, and handed to the one reader of a picture's
  * head (src/files/pictureSize.ts). What they say is of the bytes alone, so it is read once and kept by the
- * address (`headOf`): every asker below answers out of the kept reading, whatever bound it then asks of it.
+ * letters it was read off (`headOf`, ./keptByLooked.ts): every asker below answers out of the kept reading,
+ * whatever bound it then asks of it, and the address itself is held by no reading.
  */
 
 import { typeOfBytes } from '../files/kinds'
 import { kindRead, saidRead } from '../files/pictureSize'
 import type { ByteReader, PictureSaid, PictureSize } from '../files/pictureSize'
-import { keptByAddress } from './keptByAddress'
+import { keptByLooked } from './keptByLooked'
+import type { ReadOfLetters } from './keptByLooked'
 import { hex } from './paintCount'
 
 /** As much of a photo's beginning as is read in search of its size: a JPEG's stands after what the camera wrote. */
@@ -162,14 +164,20 @@ interface Head {
 }
 
 /**
- * How many addresses keep what their first bytes say, and how many bytes of addresses together
- * (./keptByAddress.ts). The addresses: a drawing of two hundred picture shapes, or two hundred and fifty
+ * How many addresses keep what their first bytes say, and how many bytes those addresses count together
+ * (./keptByLooked.ts). The addresses: a drawing of two hundred picture shapes, or two hundred and fifty
  * selected shapes that each name an explanation of four pictures, is asked without one address being read
  * twice; what is kept beside an address is a few numbers. The bytes: sixty-four million letters of addresses,
- * so that the pictures of the largest file of a drawing are kept together. Past either bound the address that was asked longest ago goes first, and
- * is read again when it is asked.
+ * so that the pictures of the largest file of a drawing are kept together. The letters: what the readings hold
+ * themselves, the letters that each was read off, together: twice as many as the largest file of a drawing
+ * has, so that the readings of one drawing are kept together whatever its pictures are. A PNG and a JPEG are
+ * read off their first tens or thousands of letters; a photograph that is a file of boxes, as an AVIF is, is
+ * read to its end, and its reading holds as many letters as its address has, as far as a head is read. Twice:
+ * an address behind a broken word of base64 is asked a second way, as it is written out (./imageText.ts), and
+ * keeps a reading for each way, each of its letters at the most. Past any of the bounds the address that was
+ * asked longest ago goes first, and is read again when it is asked.
  */
-export const KEPT_HEADS = { addresses: 1_024, bytes: 128_000_000 } as const
+export const KEPT_HEADS = { addresses: 1_024, bytes: 128_000_000, letters: 64 * 1024 * 1024 } as const
 
 /**
  * What an address counts among the kept readings: two bytes a letter, the most that the page's memory holds of
@@ -178,8 +186,27 @@ export const KEPT_HEADS = { addresses: 1_024, bytes: 128_000_000 } as const
  */
 const bytesOf = (address: string): number => 2 * address.length
 
-/** The readings that are kept for each address, by how its body was read: from where, and whether as base64. */
-const readingsOf = keptByAddress((): Map<string, Head> => new Map(), KEPT_HEADS.bytes, KEPT_HEADS.addresses, bytesOf)
+/**
+ * What the first bytes of the picture in a `data:` address say, read off the address, and how many letters the
+ * reading rests on: those that the size was sought in, those of the first eight bytes, and one more, since the
+ * second half of a letter that is written in two is read where the walk ends on its first.
+ */
+function headRead(address: string, from: number, base64: boolean): ReadOfLetters<Head> {
+  const bytes = firstBytes(address, from, base64)
+  const said = saidRead(bytes.read)
+  const looked = bytes.looked()
+  // A copy: the bytes that were made for the reading are let go with it.
+  const answer: Head = { said: looked < HEAD_LETTERS ? said : null, looked, begins: bytes.read(0, 8).slice() }
+  return { answer, looked: bytes.looked() + 1 }
+}
+
+/**
+ * What the first bytes of the picture in a `data:` address say: read at the first asking, and found again by
+ * the letters it was read off at every later one. A head that the bound of letters cut says nothing: a browser
+ * reads on past the bound, and a GIF whose bytes end before a frame would answer its screen for a frame that
+ * stands behind blanks without end. `from`: where the body of the address begins; `base64`: whether it is written so.
+ */
+const headOf = keptByLooked(headRead, { addresses: KEPT_HEADS.addresses, counted: KEPT_HEADS.bytes, letters: KEPT_HEADS.letters }, bytesOf)
 
 /**
  * Lets every kept reading go. Asked where a drawing is let go, its tab closed or itself replaced on the stage
@@ -187,31 +214,17 @@ const readingsOf = keptByAddress((): Map<string, Head> => new Map(), KEPT_HEADS.
  * picture that is asked after that is read at its first asking.
  */
 export function forgetPhotoHeads(): void {
-  readingsOf.empty()
+  headOf.empty()
 }
 
 /** How many addresses keep a reading, and how many bytes they count together. */
-export const photoHeadsKept = (): { addresses: number; counted: number } => readingsOf.holds()
-
-/**
- * What the first bytes of the picture in a `data:` address say: read at the first asking, and found again by
- * the address at every later one. A head that the bound of letters cut says nothing: a browser reads on past
- * the bound, and a GIF whose bytes end before a frame would answer its screen for a frame that stands behind
- * blanks without end. `from`: where the body of the address begins; `base64`: whether it is written so.
- */
-function headOf(address: string, from: number, base64: boolean): Head {
-  const readings = readingsOf(address)
-  const how = `${from}${base64 ? ' as base64' : ''}`
-  const known = readings.get(how)
-  if (known !== undefined) return known
-  const bytes = firstBytes(address, from, base64)
-  const said = saidRead(bytes.read)
-  const looked = bytes.looked()
-  // A copy: the bytes that were made for the reading are let go with it.
-  const head: Head = { said: looked < HEAD_LETTERS ? said : null, looked, begins: bytes.read(0, 8).slice() }
-  readings.set(how, head)
-  return head
+export function photoHeadsKept(): { addresses: number; counted: number } {
+  const { addresses, counted } = headOf.holds()
+  return { addresses, counted }
 }
+
+/** How many letters the kept readings hold themselves: those they were read off, and none of what follows them in an address. */
+export const photoLettersKept = (): number => headOf.holds().letters
 
 /**
  * The size that the photo of a `data:` address says in its first bytes, as a browser tells a photo: a PNG's, a
@@ -226,10 +239,11 @@ export function sizeOfPhoto(address: string, from: number, base64: boolean): Pic
 /**
  * What those first bytes say, the size with the largest frame that a bound is asked of, and how many letters of
  * the address were looked at for it when it was read: whoever asks many addresses counts them, alike at the
- * first asking and at a later one.
+ * first asking and at a later one. `countedAlready`: the address is asked a second way, and counts among the
+ * kept readings under its first.
  */
-export function photoRead(address: string, from: number, base64: boolean): { said: PictureSaid | null; looked: number } {
-  const { said, looked } = headOf(address, from, base64)
+export function photoRead(address: string, from: number, base64: boolean, countedAlready = false): { said: PictureSaid | null; looked: number } {
+  const { said, looked } = headOf(address, from, base64, countedAlready)
   return { said, looked }
 }
 
@@ -274,10 +288,10 @@ export function sizeIsAskedOfBytes(head: Uint8Array, underSvgType = false): bool
  * True where the first bytes of a `data:` address are of a kind whose size is asked of its bytes
  * (`sizeIsAskedOfBytes`): a browser tells a photo by its bytes, whatever type its address names. `from`: where
  * the body of the address begins; `base64`: whether it is written so; `underSvgType`: whether the address names
- * the type of an SVG picture.
+ * the type of an SVG picture; `countedAlready`: as `photoRead` takes it.
  */
-export function sizeIsAskedOfHead(address: string, from: number, base64: boolean, underSvgType = false): boolean {
-  return sizeIsAskedOfBytes(headOf(address, from, base64).begins, underSvgType)
+export function sizeIsAskedOfHead(address: string, from: number, base64: boolean, underSvgType = false, countedAlready = false): boolean {
+  return sizeIsAskedOfBytes(headOf(address, from, base64, countedAlready).begins, underSvgType)
 }
 
 /**

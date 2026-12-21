@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { neighbours, wordsOfRuns } from '../../model/explanation'
-import { linkOf, linkWords, readExplanation } from '../../model/explanationRead'
+import { linkOf, linkWords, readHeld } from '../../model/explanationRead'
 import type { ReadAs } from '../../model/explanationRead'
 import { headingSize } from '../../model/noteDoc'
 import { measureOf } from '../../model/pictureMeasure'
@@ -22,9 +22,9 @@ import './explain.css'
  * it is a picture and its number), and the picture's own measure: two whole numbers read off its first bytes
  * (`roomOf`).
  *
- * The blocks are read again as they are drawn (`readExplanation`): they may come from a store that something
- * else wrote, and whatever they are, this never throws. The answer is held for as long as the blocks are the
- * same: the card is placed again after every frame, and a megabyte of picture is not scanned sixty times a second.
+ * The blocks are read again as they are drawn (`readHeld`: a picture by its head): they may come from a store
+ * that something else wrote, and whatever they are, this never throws. The answer is held for as long as the
+ * blocks are the same: the card is placed again after every frame.
  */
 export interface ExplanationProps {
   blocks: readonly ExplanationBlock[]
@@ -40,7 +40,7 @@ export interface ExplanationProps {
 }
 
 export function Explanation({ blocks, live, as, picturesBefore = 0 }: ExplanationProps) {
-  const read = useMemo(() => readExplanation(blocks, as).blocks, [blocks, as])
+  const read = useMemo(() => readHeld(blocks, as).blocks, [blocks, as])
   // The number of each picture from the top: what a picture with no words for what it shows says in their place.
   const numbers = useMemo(() => {
     const counted: number[] = []

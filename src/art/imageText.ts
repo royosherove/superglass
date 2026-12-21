@@ -613,10 +613,13 @@ function brokenPhoto(address: string): ImageBound | null {
   return said && tooManyPixels(said.frame) ? 'too-many-pixels' : null
 }
 
+/** The body behind a broken word is asked a second way, as it is written out: the address counts among the kept readings under its first. */
+const COUNTED_ALREADY = true
+
 /** What the first bytes of the body of a photo's address say, as a browser reads the body. */
 function saidIn(address: string, body: { head: string; from: number }): PictureSaid | null {
   const { base64, broken } = writtenAs(body.head)
-  return photoRead(address, body.from, base64).said ?? (broken ? photoRead(address, body.from, false).said : null)
+  return photoRead(address, body.from, base64).said ?? (broken ? photoRead(address, body.from, false, COUNTED_ALREADY).said : null)
 }
 
 /**
@@ -625,7 +628,7 @@ function saidIn(address: string, body: { head: string; from: number }): PictureS
  */
 function sizeIsAskedOf(address: string, body: { head: string; from: number }, underSvgType = false): boolean {
   const { base64, broken } = writtenAs(body.head)
-  return sizeIsAskedOfHead(address, body.from, base64, underSvgType) || (broken && sizeIsAskedOfHead(address, body.from, false, underSvgType))
+  return sizeIsAskedOfHead(address, body.from, base64, underSvgType) || (broken && sizeIsAskedOfHead(address, body.from, false, underSvgType, COUNTED_ALREADY))
 }
 
 /**
