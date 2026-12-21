@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from 'react'
 import type { Phase } from '../../model/types'
 import { Button, Segmented, Tooltip } from '../kit'
+import { turnsPhase } from '../turnsPhase'
 import { showPhase, stepPhase } from './actions'
 import { rename } from './store'
 import * as words from './words'
@@ -36,7 +37,7 @@ export function Picker({ phases, inHand, fits, letters }: { phases: readonly Pha
   const back = <Step by={-1} resting={at === 0} />
   const next = <Step by={1} resting={at === phases.length - 1} />
   return (
-    <div className="ph-picker" onKeyDown={onKeyDown} onDoubleClick={onDoubleClick}>
+    <div className="ph-picker" onKeyDown={onKeyDown} onDoubleClick={onDoubleClick} {...turnsPhase}>
       {fits ? (
         <>
           {back}

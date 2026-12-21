@@ -566,7 +566,8 @@ The rest are in the catalogue, which lists them only when asked: `superglass cat
 {"group": "AWS"}`) gives the ids by category, a category says what each is (`--group "Artificial Intelligence"`,
 `--group storage`), and `--search lambda` finds one by what people call it. A search by words also finds AWS's
 resource icons, the parts of its services (`--search "s3 bucket"` lists `aws-res-simple-storage-service-bucket`
-after the service), forty at the most. A search has 200 letters at the most (an
+after the service), forty at the most; `--search "iam policy"` finds IAM's Permissions icon and
+`--search "sts token"` its Temporary Security Credential. A search has 200 letters at the most (an
 emoji counts as two). A short word is not an id: `"concept":
 "S3"` is refused with `Did you mean "aws-simple-storage-service"?`, and so is a guess such as `"aws-s3"`.
 

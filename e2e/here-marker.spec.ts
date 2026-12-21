@@ -547,3 +547,37 @@ test('with Appears kept at After going to an item the marker stands on the shape
   await expect.poll(async () => (await read(page, toFix)).marker).toBeNull()
   expect(errors).toEqual([])
 })
+
+test('with Appears kept at After going to an item the marker stands on the shape whose name is pressed in the panel of Simulate and on the shape that a Show of Observe goes to; a click on another shape takes it away', async ({ page }) => {
+  await keeps(page, '{"shown":"always","appears":"going"}')
+  // A scenario that sends a stream: the part Load of Simulate's panel then lists the shapes that send work by their names.
+  const errors = await openApp(page, `${EXAMPLE}&view=simulate&scenario=s_mail`)
+  const clickAway = async (): Promise<void> => {
+    await clickShape(page)
+    await expect.poll(async () => (await read(page, SHAPE)).selected).toEqual([SHAPE])
+    await expect.poll(async () => (await read(page, SHAPE)).marker).toBeNull()
+  }
+
+  const load = page.locator('[data-testid="simulate-panel"] .k-section__toggle', { hasText: 'Load' })
+  if ((await load.getAttribute('aria-expanded')) === 'false') await load.click()
+  await page.locator('.sim-panel-name').first().click()
+  await expect.poll(async () => (await read(page, SHAPE)).selected).toHaveLength(1)
+  const [sends] = (await read(page, SHAPE)).selected
+  expect(sends).not.toBe(SHAPE)
+  await expect.poll(async () => (await read(page, sends)).marker, 'a marker is drawn on the shape that Simulate went to').not.toBeNull()
+  // Simulate frames the one shape; `AT_ITS_SHAPE` is measured with the whole drawing in sight, where the other shape can be clicked too.
+  await run(page, 'view.fit')
+  await viewAtRest(page)
+  await standsAt(page, sends)
+  await clickAway()
+
+  // Observe lists the things worth a look while nothing is selected: "Show" on work that waited at one shape selects that shape.
+  await run(page, 'select.none')
+  await run(page, 'factory.view.observe')
+  await page.locator('button[aria-label^="Show: Work waited"]').first().click()
+  await expect.poll(async () => (await read(page, SHAPE)).selected).not.toEqual([SHAPE])
+  const [waits] = (await read(page, SHAPE)).selected
+  await standsAt(page, waits)
+  await clickAway()
+  expect(errors).toEqual([])
+})

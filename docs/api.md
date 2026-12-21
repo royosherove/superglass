@@ -299,7 +299,9 @@ word too (`findAwsResources`: `"s3 bucket"`, `"iam role"`), the nearest first an
 other row. The vendor's word, the possessive's mark and the small words that no icon holds (`a`, `an`, `the`, `of`,
 `in`, `to`, `icon`, `icons`) are passed over (`"an iam role"`, `"bucket of s3"`), and a plural names what its
 singular names (`"buckets"`, `"addresses"`, `"policies"`). The nearest is the icon whose name the search is, then
-those whose part it names whole, then those that hold every word of the search as a word of their own.
+those whose part it names whole, then those that hold every word of the search as a word of their own. A part
+that people call by another name than AWS is found by that name too, after the icons that their own words find:
+`"iam policy"` finds IAM's Permissions, `"sts token"` its Temporary Security Credential.
 
 ```bash
 curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type: application/json' -d '{

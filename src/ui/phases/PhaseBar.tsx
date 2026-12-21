@@ -11,6 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, Dialog, FloatWindow, MenuButton, TextField, Tooltip } from '../kit'
 import { useTextSize } from '../settings/textSizeChoices'
+import { turnsPhase } from '../turnsPhase'
 import type { MenuItem } from '../kit'
 import { comeInWith, keepFresh, nameIt, removePhase, showPhase, takeBackFresh } from './actions'
 import { namesRow, plannedFromTheFirst, windowWidth } from './barMath'
@@ -154,7 +155,7 @@ function Bar({ phases, renaming }: { phases: readonly Phase[]; renaming: Phase |
           {renaming ? <NameField phase={renaming} /> : <Picker phases={phases} inHand={inHand} fits={row !== null} letters={row?.letters} />}
           <AddPhase />
           <Tooltip content={words.ALL_AT_ONCE_TIP}>
-            <Button size="sm" variant="ghost" className="ph-all" aria-pressed={at === null} onClick={() => showPhase(null)} data-testid="phase-all">
+            <Button size="sm" variant="ghost" className="ph-all" aria-pressed={at === null} onClick={() => showPhase(null)} data-testid="phase-all" {...turnsPhase}>
               {ALL_PHASES_AT_ONCE}
             </Button>
           </Tooltip>

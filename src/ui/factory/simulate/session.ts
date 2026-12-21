@@ -1,5 +1,6 @@
 import { toast } from '../../../commands/context'
 import { runCommand } from '../../../commands/registry'
+import { goingSelected } from '../../../commands/selectedByGoing'
 import { editableScenario, factoryGraph, noteTrial, openScenario, pickScenario, runNamesGraph, runReader, useRun } from '../../../factory'
 import type { RunState } from '../../../factory'
 import type { Fix } from '../../../factory/advice'
@@ -1152,6 +1153,7 @@ function arrive(nodeId: ID): boolean {
     toast(`Every shape is shown again, to show ${name}.`)
   }
   useUI.getState().select({ nodeIds: [nodeId] })
+  goingSelected(useUI.getState().selection)
   runCommand('view.fitSelection')
   return true
 }

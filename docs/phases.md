@@ -87,8 +87,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   keys or with the move handle of the 3D view: it stands at the new place in that phase and in every phase after
   it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
   time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. Align,
-  Space evenly and the X and Y fields in the options of a shape count from that phase on too. A move that takes
-  a zone along moves the zone and what stands in it in every phase.
+  Space evenly and the X and Y fields in the options of a shape count from that phase on too. The options stay
+  open when you press another phase, so you can read or set the place of a shape phase by phase. A move that
+  takes a zone along moves the zone and what stands in it in every phase.
 - **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape
   to": the shape is the new one in that phase and in every phase after it until one makes it another shape, and
   earlier phases keep it as it was. A message says so: 'Review changed to Database from "Pilot" on. Earlier

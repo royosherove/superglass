@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { selectedByGoing } from '../../../commands/selectedByGoing'
 import { playhead, REDO_DELAY, useRun } from '../../../factory'
 import { fixesFor } from '../../../factory/advice'
 import { batchWithInbox, ticketToPr } from '../../../factory/engine/testcases'
@@ -1218,6 +1219,33 @@ describe('worth a look', () => {
     expect(ui().selection).toEqual({ nodeIds: ['write'], edgeIds: [] })
   })
 
+  it('a Show and "Show the shape’s properties" are goings: what they select is selected by a going until the store selects, also where a diagram was opened first; a shape that is gone selects nothing', async () => {
+    stage('hour')
+    const byGoing = (): boolean => selectedByGoing(ui().selection)
+    const work = reading()!.work[2]
+    run().follow(work.case)
+    pick({ case: work.case, row: listedAt('ci').id })
+    showProperties()
+    expect(ui().selection.nodeIds).toEqual(['ci'])
+    expect(byGoing()).toBe(true)
+    ui().select({ nodeIds: ['coder'], edgeIds: [] })
+    expect(byGoing()).toBe(false)
+    showFinding(findings().find((candidate) => candidate.code === 'endedBadly')!)
+    expect(ui().selection.nodeIds).toEqual(['ci'])
+    expect(byGoing()).toBe(true)
+    // A shape inside a closed shape: the fact is said when the diagram has landed and the shape is selected.
+    const inside: WorthALook = { id: 'test', code: 'endedBadly', level: 'bad', say: 'A sentence.', show: { select: 'planner/write' } }
+    showFinding(inside)
+    for (let tries = 0; ui().selection.nodeIds[0] !== 'write' && tries < 400; tries++) await vi.advanceTimersByTimeAsync(25)
+    expect(ui().selection.nodeIds).toEqual(['write'])
+    expect(byGoing()).toBe(true)
+    // A shape that is gone: what the store selected stays in hand, and no going is said of it.
+    ui().select({ nodeIds: ['write'], edgeIds: [] })
+    showFinding({ ...inside, show: { select: 'nowhere' } })
+    expect(ui().selection.nodeIds).toEqual(['write'])
+    expect(byGoing()).toBe(false)
+  })
+
   it('a shared finding’s Show selects its shape, narrows the list to its pieces of work and says so, or both; the cross takes it off', () => {
     stage('hour')
     const all = reading()!.cases
@@ -1544,6 +1572,15 @@ describe('a finding’s fix', () => {
     expect(useDoc.getState().doc.nodes).toEqual(before.nodes)
     expect(useDoc.getState().doc.edges).toEqual(before.edges)
     expect(fixOf(endedAt('ci'))).not.toBeNull()
+  })
+
+  it('what a fix made is selected by the store: no going, though the Show before it was one', async () => {
+    stage('hour')
+    showFinding(findings().find((candidate) => candidate.code === 'endedBadly')!)
+    expect(selectedByGoing(ui().selection)).toBe(true)
+    await fixFinding(endedAt('ci'))
+    expect(ui().selection.nodeIds.length + ui().selection.edgeIds.length).toBeGreaterThan(0)
+    expect(selectedByGoing(ui().selection)).toBe(false)
   })
 
   it('with no finding given: of the one whose Show was pressed last when it brings a fix, else of the first that does', async () => {

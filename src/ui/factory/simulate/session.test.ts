@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { selectedByGoing } from '../../../commands/selectedByGoing'
 import { factoryGraph, openScenario, REDO_DELAY, runBeats, useRun } from '../../../factory'
 import type { Finding, Fix } from '../../../factory/advice'
 import { factoryDoc } from '../../../factory/engine/testkit'
@@ -1470,6 +1471,26 @@ describe('going places (10.3, 10.4, 10.8)', () => {
     expect(steps()).toBe(0)
   })
 
+  it('is a going: the shape gone to is selected by a going until the store selects, also where its diagram was opened first; a shape that the document does not have selects nothing', async () => {
+    const byGoing = (): boolean => selectedByGoing(useUI.getState().selection)
+    expect(session.selectStation('review')).toBe(true)
+    expect(byGoing()).toBe(true)
+    useUI.getState().select({ nodeIds: ['review'] })
+    expect(byGoing()).toBe(false)
+    expect(session.selectStation('nowhere')).toBe(false)
+    expect(selected()).toEqual(['review'])
+    expect(byGoing()).toBe(false)
+    session.goToWaitsMost()
+    expect(selected()).toEqual(['agent'])
+    expect(byGoing()).toBe(true)
+    open(nested())
+    enter()
+    vi.useRealTimers()
+    expect(session.selectStation('door/build')).toBe(true)
+    await until(at('in', 'build'))
+    expect(byGoing()).toBe(true)
+  })
+
   it('opens the diagram a shape is in, and the main one again for a shape that is there (10.4)', async () => {
     open(nested())
     enter()
@@ -1830,6 +1851,14 @@ describe('"See", and a fix beside a finding (10.3, 8.5, 5.7)', () => {
     undo()
     expect(docs().doc.edges.back).toBeUndefined()
     expect(steps()).toBe(before)
+  })
+
+  it('what a fix made is selected by the store: no going, though the shape was gone to first', () => {
+    expect(session.selectStation('review')).toBe(true)
+    expect(selectedByGoing(selected())).toBe(true)
+    session.applyFix(wayBack(), 'review')
+    expect(selected()).toEqual({ nodeIds: [], edgeIds: ['back'] })
+    expect(selectedByGoing(selected())).toBe(false)
   })
 
   it('never applies a fix that is a place to go, applies the first choice of one that asks, and says so when a fix fails', () => {

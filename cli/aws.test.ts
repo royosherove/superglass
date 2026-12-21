@@ -383,6 +383,13 @@ describe('superglass catalogue --search lists AWS\'s resource icons after the ot
     expect(found.out).toContain(`\n\n${more} more of AWS's resource icons match. Write another word of the one you look for to see it.\n\n`)
   })
 
+  it('an icon by what people also call its part: "iam policy" lists IAM\'s Permissions', async () => {
+    const found = await arch3d(['catalogue', '--search', 'iam policy'])
+    expect(found.code).toBe(EXIT.ok)
+    expect(icons(found.out)).toEqual(['aws-res-identity-access-management-permissions'])
+    expect(found.out).toMatch(/aws-res-identity-access-management-permissions +picture +\d+x\d+ +#[0-9a-f]{6} +AWS Identity Access Management: Permissions \(AWS resource icon, Security & Identity\)\n/)
+  })
+
   it('a search that finds icons and nothing else is answered, and no longer ends as one that found nothing', async () => {
     const found = await arch3d(['catalogue', '--search', 'lens'])
     expect(found.code).toBe(EXIT.ok)

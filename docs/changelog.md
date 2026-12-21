@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- With the options of a shape or a connector open, pressing another phase keeps them open, and X and Y
+  show where the shape stands in that phase. A number you were typing is kept for the phase that was
+  shown.
+- With Appears set to After going to an item, the marker on what is selected also appears when you press Show
+  on a thing worth a look or show a shape's properties in Observe, when you press a shape's name, its row or
+  See in Simulate or Bottleneck or go to where work waits most or to the bottleneck, and on the connector of
+  a step after you press Change what it becomes in Design in Story.
+- An agent that draws on AWS and searches the catalogue for `iam policy` or `sts token` now finds
+  AWS's own icon for it: IAM's Permissions for a policy, its Temporary Security Credential for a
+  token. The two come after the icons that the search already found, so those keep their place.
 - Typing in a sticky note that holds large pictures is quick.
 - A Mermaid sequence diagram opens as a new diagram, with its messages as a story: a `.mmd` or
   `.mermaid` file that begins with `sequenceDiagram`, or such a block in a Markdown file. Each

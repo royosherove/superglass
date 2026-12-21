@@ -401,6 +401,12 @@ describe('get_catalogue with "search" lists AWS\'s resource icons after the othe
     expect(text).toMatch(/\n\n\d+ more of AWS's resource icons match\. Write another word of the one you look for to see it\.$/)
   })
 
+  it('an icon by what people also call its part: "iam policy" lists IAM\'s Permissions', async () => {
+    const text = await search('iam policy')
+    expect(icons(text)).toEqual(['aws-res-identity-access-management-permissions'])
+    expect(text).toMatch(/\n- aws-res-identity-access-management-permissions \(picture, \d+x\d+, #[0-9a-f]{6}\): AWS Identity Access Management: Permissions \(AWS resource icon, Security & Identity\)(\n|$)/)
+  })
+
   it('none with a group, nor for a search written as a resource type', async () => {
     expect(icons(await search('bucket', 'Storage'))).toEqual([])
     expect(icons(await search('bucket', 'AWS'))).toEqual([])

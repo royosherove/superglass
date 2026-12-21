@@ -37,7 +37,7 @@ const ELSEWHERE: Record<string, { lines: number; is: string }> = {
   'src/scene/layerMotion/changes.ts': { lines: 1, is: 'a copy of the list for the motion of the stage' },
   'src/api/view.ts': { lines: 1, is: 'the names of layers in an action of the view' },
   'cli/commands/view.ts': { lines: 1, is: 'the names of layers in an action of the view' },
-  'mcp/server.ts': { lines: 1, is: 'the names of layers in an action of the view' },
+  'mcp/viewTools.ts': { lines: 1, is: 'the names of layers in an action of the view' },
 }
 
 /** A file that only tests read, by its name: it makes the drawings that they try. */

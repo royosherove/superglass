@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, TextCursorInput, TriangleAlert } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { goingSelected } from '../../../commands/selectedByGoing'
 import { openScenario, runReader, useRun } from '../../../factory'
 import type { Beat, FactoryGraph, Link, Station } from '../../../factory/engine/types'
 import { captionCut } from '../../../factory/story/captionFit'
@@ -171,6 +172,7 @@ function changeInDesign(doc: ArchDocument, moves: readonly Move[], inside: strin
     return
   }
   ui.select({ nodeIds: [], edgeIds })
+  goingSelected(useUI.getState().selection)
   if (!ui.panels.inspector) ui.togglePanel('inspector')
   if (!ui.showUI) ui.setShowUI(true)
   ui.setSidePanel('design')

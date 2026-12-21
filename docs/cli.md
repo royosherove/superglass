@@ -550,7 +550,9 @@ A row of AWS's own ends `(AWS, {category})`. `--search` takes 200 letters at the
 lists, and an AWS concept whose short word, label, name or id was typed whole leads
 ([the search](api.md#get-apicatalogue)). A search by words also lists, after the other rows, AWS's resource icons
 that every word names (a bucket, a role, a table: `--search "s3 bucket"`), the nearest first and forty at the
-most; such a row ends `(AWS resource icon, {category})`. A `--group` that is neither
+most; such a row ends `(AWS resource icon, {category})`. A part that people call by another name than AWS
+is found by that name too: `--search "iam policy"` lists IAM's Permissions icon, `--search "sts token"` its
+Temporary Security Credential. A `--group` that is neither
 a section nor `AWS` nor a category is a usage error that names all three. A shape is added by the concept's id;
 what people call a service is answered with the id (`--concept S3`: `Did you mean "aws-simple-storage-service"?`),
 and so is an id that was guessed (`--concept aws-s3`). A `--fill` given to such a shape is kept and paints nothing:

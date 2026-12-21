@@ -3,8 +3,10 @@ import type { Selection } from '../model/types'
 /**
  * Whether what is selected was selected by a going: the finder, "Go back" and "Go forward", the keys that walk
  * from item to item, and every other road that selects through `selectWhereTheyStand` (./context.ts); a thing
- * to fix gone to in Build, a pressed name in a table of Observe and a diagram closed back to its shape, which
- * select in their own way. A click, a box drawn round shapes, Select all, a paste and an undo are none.
+ * to fix gone to in Build, a pressed name in a table of Observe, a diagram closed back to its shape, a Show of
+ * Observe, a shape that Simulate or Bottleneck goes to and the connector of a step that Story shows in Design,
+ * which select in their own way. A click, a box drawn round shapes, Select all, a paste, an undo and what a fix
+ * made are none.
  *
  * A going leaves its selection here. The store lays a new selection at every change, so the selection in hand
  * is that of a going exactly while it is the very one left here: nothing listens, counts or is kept.

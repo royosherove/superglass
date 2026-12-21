@@ -1708,6 +1708,7 @@ folder.
 | File | |
 | --- | --- |
 | `mcp/server.ts` | `createMcpServer(backend)`: the tools, resources and prompts, with their schemas (zod) and descriptions |
+| `mcp/viewTools.ts` | `registerViewTools` and `registerShowScenario`: the tools that change what the person sees in the app (`get_view` to `say`, and `show_scenario`); `createMcpServer` calls both |
 | `mcp/backend.ts` | `Backend`: finds or starts the Superglass server; `call(action)` runs a request against it |
 | `mcp/text.ts` | the answers, as text for a model (pure) |
 | `mcp/run.ts` | `runMcpServer(options)`: stdio, and shutting down when the client goes away |
@@ -4553,7 +4554,9 @@ selected and in the classic UI both open "Options…": `nameLeads`,
 `src/ui/chrome/leanPlace.ts`) · `edit.text.several` (hidden)
 Shift+Enter, F2: with several things selected says why · `edit.options` Enter ("Options…": everything the selected shapes have, or the
 one selected connector has, in one dialog, `src/ui/shapeOptions`: the lists `SHAPE_PARTS` and `CONNECTOR_PARTS`
-of `src/ui/inspector` drawn a second time, each part through its list's one mount) ·
+of `src/ui/inspector` drawn a second time, each part through its list's one mount; a press beside closes it,
+but for a press on a control that turns the phase shown and wears the mark of `src/ui/turnsPhase.ts`,
+`src/ui/shapeOptions/pressBeside.ts`) ·
 `edit.nudge.left|right|up|down` arrows · `edit.nudgeBig.*` Shift+arrows ·
 `edit.lock` Shift+Mod+L · `edit.unlockAll` · `edit.undo.previousDiagram` Mod+Z (hidden: it answers only when
 there is nothing to undo and a previous diagram to reopen, and says so) · `flags.next` (go to the next thing

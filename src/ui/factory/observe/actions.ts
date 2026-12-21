@@ -1,4 +1,5 @@
 import { toast } from '../../../commands/context'
+import { goingSelected } from '../../../commands/selectedByGoing'
 import { factoryGraph, formatCount, kindName, outcomeWords, pickScenario, playhead, stageScope, useRun } from '../../../factory'
 import { fixesFor } from '../../../factory/advice'
 import type { Fix } from '../../../factory/advice'
@@ -552,6 +553,7 @@ function selectShape(stationId: StationId, then?: () => void): void {
   const select = (): void => {
     if (!useDoc.getState().doc.nodes[where.nodeId]) return
     useUI.getState().select({ nodeIds: [where.nodeId], edgeIds: [] })
+    goingSelected(useUI.getState().selection)
     then?.()
   }
   if (onStage(where.path)) select()

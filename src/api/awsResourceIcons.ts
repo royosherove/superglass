@@ -17,6 +17,8 @@ interface ResourceSearched {
   part: string[]
   /** Every word that it is found by: of its part, of its id, and of its service as AWS names it and as people say it ("S3", "IAM"). */
   words: string[]
+  /** The words of what people also call its part (`ALSO_CALLED`) that are none of its own: found by them too, after every icon that its own words find. */
+  alsoCalled: string[]
   /** Its name by its words ("ec2 instances"): the same words where AWS writes "Amazon" for "AWS". */
   name: string
 }
@@ -29,25 +31,50 @@ function serviceWords(name: string): string {
     .join(' ')
 }
 
-let resourcesSearched: ResourceSearched[] | undefined
+/** A resource icon by its id in AWS's table, with what people also call its part. */
+type AlsoCalledRow = readonly [id: string, ...names: string[]]
+
+/** The other names of parts that a search finds icons by. */
+export type AlsoCalled = Iterable<AlsoCalledRow>
+
+/**
+ * What people also call a part that AWS names otherwise: AWS draws no "policy" of IAM, its sign for one is
+ * "Permissions", and what STS hands out is its "Temporary Security Credential".
+ */
+export const ALSO_CALLED: readonly AlsoCalledRow[] = [
+  ['aws-res-identity-access-management-permissions', 'policy'],
+  ['aws-res-identity-access-management-temporary-security-credential', 'token', 'sts token'],
+]
+
+let resourcesSearched: readonly ResourceSearched[] | undefined
+
+/** What a resource icon is found by (`wordsOfIcons`): for the standing table made once, for another table made for that asking alone. */
+function resourcesForSearch(alsoCalled: AlsoCalled): readonly ResourceSearched[] {
+  if (alsoCalled !== ALSO_CALLED) return wordsOfIcons(alsoCalled)
+  resourcesSearched ??= wordsOfIcons(ALSO_CALLED)
+  return resourcesSearched
+}
 
 /**
  * What a resource icon is found by, in the order of AWS's table. Its service's short word comes from the table of
  * services, where that table has the service under the name or the label that AWS files the icon under ("Amazon
  * Simple Storage Service" is "S3", "Amazon VPC" is "Virtual Private Cloud"); where it does not ("AWS IoT"), the
- * icon is found by the service's name as its file says it. The words do not depend on a shape theme: made once.
+ * icon is found by the service's name as its file says it. The other names of a part become words here, and no
+ * search reads their table again. The words do not depend on a shape theme.
  */
-function resourcesForSearch(): readonly ResourceSearched[] {
-  if (resourcesSearched) return resourcesSearched
+function wordsOfIcons(alsoCalled: AlsoCalled): ResourceSearched[] {
+  const otherNames = new Map<string, string[]>()
+  for (const [id, ...names] of alsoCalled) otherNames.set(id, names)
   const services = new Map<string, string>()
   for (const row of AWS_ROWS) for (const filed of [row[1], row[2]]) if (filed !== '') services.set(serviceWords(filed), `${row[1]} ${row[2]} ${row[3]}`)
-  resourcesSearched = AWS_RESOURCE_ROWS.flatMap(([id, service, part]) => {
+  return AWS_RESOURCE_ROWS.flatMap(([id, service, part]) => {
     const spec = conceptById(id)
     if (!spec) return []
     const said = service === '' ? '' : (services.get(serviceWords(service)) ?? '')
-    return [{ spec, part: iconWords(part), words: [...new Set(iconWords(`${part} ${id} ${service} ${said}`))], name: iconWords(spec.name).join(' ') }]
+    const words = [...new Set(iconWords(`${part} ${id} ${service} ${said}`))]
+    const alsoCalledWords = [...new Set(iconWords((otherNames.get(id) ?? []).join(' ')))].filter((word) => !words.includes(word))
+    return [{ spec, part: iconWords(part), words, alsoCalled: alsoCalledWords, name: iconWords(spec.name).join(' ') }]
   })
-  return resourcesSearched
 }
 
 /**
@@ -112,41 +139,51 @@ function names(word: AskedWord, own: string): boolean {
  * The nearest first: the icon whose name the search is, by its words; then those whose part the search names
  * whole ("s3 bucket" finds the bucket before the bucket with objects); then those of which every word of the
  * search is a word, not the beginning of one ("lens" finds the lens before what "len" begins, "bus" the buses
- * before the business data catalog). Within each, the order of AWS's table.
+ * before the business data catalog). Within each, the order of AWS's table. After them all, in that order, the
+ * icons that are found only with a word of what people also call their part (`alsoCalled`: "iam policy" finds
+ * IAM's Permissions): an answer without those names is the beginning of the answer with them.
  *
  * A search written as AWS writes a resource type's name finds none: the types answer it, each with AWS's picture
  * of that resource. Nor does a search too long to be read.
  */
-export function awsResourcesNamed(query: string): ConceptSpec[] {
-  return searched(query).found.map((entry) => entry.spec)
+export function awsResourcesNamed(query: string, alsoCalled: AlsoCalled = ALSO_CALLED): ConceptSpec[] {
+  const { found, foundAlsoCalled } = searched(query, alsoCalled)
+  return [...found, ...foundAlsoCalled].map((entry) => entry.spec)
 }
 
 /** What a search by words read and found. */
 interface Searched {
   /** The words of the search, each by its forms that name only the word that they are: as it was written first, then what it may be the plural of. */
   words: string[][]
-  /** The icons of which every word of the search names a word, the nearest first. */
+  /** The icons of which every word of the search names a word of their own, the nearest first. */
   found: ResourceSearched[]
+  /** The icons that are found only because a word of the search names what people also call their part, in the order of AWS's table. */
+  foundAlsoCalled: ResourceSearched[]
 }
 
-/** The search itself: what `awsResourcesNamed` hands out, with the words as they were asked. */
-function searched(query: string): Searched {
-  if (isTooLongToSearch(query) || namesCfnType(query)) return { words: [], found: [] }
+const NONE_SEARCHED: Searched = { words: [], found: [], foundAlsoCalled: [] }
+
+/** The search itself: what `awsResourcesNamed` hands out, with the words as they were asked. The icons are walked once. */
+function searched(query: string, alsoCalled: AlsoCalled): Searched {
+  if (isTooLongToSearch(query) || namesCfnType(query)) return NONE_SEARCHED
   const written = iconWords(query)
-  if (written.length === 0) return { words: [], found: [] }
+  if (written.length === 0) return NONE_SEARCHED
   const asked = written.map(askedOf)
   const name = written.join(' ')
   const whole = (entry: ResourceSearched): boolean => entry.part.every((own) => asked.some((word) => names(word, own)))
   const forms = asked.map(wholeForms)
   const inWords = (entry: ResourceSearched): boolean => forms.every((ofWord) => ofWord.some((form) => entry.words.includes(form)))
   const rank = (entry: ResourceSearched): number => (entry.name === name ? 0 : whole(entry) ? 1 : inWords(entry) ? 2 : 3)
-  const found = resourcesForSearch()
-    .filter((entry) => asked.every((word) => entry.words.some((own) => names(word, own))))
-    .map((entry) => ({ entry, rank: rank(entry) }))
-    // Array.prototype.sort is stable: the icons of one rank keep the order of AWS's table.
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ entry }) => entry)
-  return { words: forms, found }
+  const namedBy = (words: readonly string[]): boolean => asked.every((word) => words.some((own) => names(word, own)))
+  const ranked: Array<{ entry: ResourceSearched; rank: number }> = []
+  const foundAlsoCalled: ResourceSearched[] = []
+  for (const entry of resourcesForSearch(alsoCalled)) {
+    if (namedBy(entry.words)) ranked.push({ entry, rank: rank(entry) })
+    else if (entry.alsoCalled.length > 0 && namedBy([...entry.words, ...entry.alsoCalled])) foundAlsoCalled.push(entry)
+  }
+  // Array.prototype.sort is stable: the icons of one rank keep the order of AWS's table.
+  const found = ranked.sort((a, b) => a.rank - b.rank).map(({ entry }) => entry)
+  return { words: forms, found, foundAlsoCalled }
 }
 
 /**
@@ -161,9 +198,10 @@ function searched(query: string): Searched {
  * word of its part, every word written but the service's is a word of its part, and the service's are words that
  * the icon is found by: of its service as the table of services says it ("IAM" for an icon that AWS files under
  * "AWS Identity Access Management"), or of its own part ("Amazon RDS Instance", which AWS files under Aurora).
+ * What people also call a part names no icon here: "IAM policy" is answered as a part that AWS did not draw.
  */
 export function awsResourceDrawn(written: string, services: ReadonlyArray<readonly string[]>): ConceptSpec | undefined {
-  const { words, found } = searched(written)
+  const { words, found } = searched(written, ALSO_CALLED)
   const same = (forms: readonly string[], own: string): boolean => forms.includes(own) || wholeForms(askedOf(own)).includes(forms[0])
   for (const service of services) {
     const ofService = iconWords(service.join(' '))

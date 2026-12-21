@@ -195,6 +195,8 @@ is answered:
 - `get_catalogue { "search": "s3 bucket" }`: a search by words also lists, after the other rows, AWS's resource
   icons that every word names (the parts of its services: a bucket, a role, a table), the nearest first and forty
   at the most, then one line that says how many more. Such a line ends `(AWS resource icon, {category})`.
+  `{ "search": "iam policy" }` finds IAM's Permissions icon and `{ "search": "sts token" }` its Temporary Security
+  Credential: AWS draws no part called policy or token there, so the search knows those two by what people call them.
 
 A shape is made of one as of any concept, by its id: `add_shapes { "id": "checkout", "shapes": [{ "concept":
 "aws-lambda", "label": "Resize" }] }`. What people call a service is not its id: `"concept": "S3"` is refused with

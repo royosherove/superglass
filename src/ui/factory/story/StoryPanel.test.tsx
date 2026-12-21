@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../../../api/ops'
 import { commandDefs } from '../../../commands/defs/index'
 import { isWidget, registerCommands, runCommand, unregisterCommands } from '../../../commands/registry'
+import { selectedByGoing } from '../../../commands/selectedByGoing'
 import { editableScenario, factoryGraph, openScenario, pickScenario, runReader, useRun } from '../../../factory'
 import { ticketToPr, toldTicketSteps } from '../../../factory/engine/testcases'
 import { factoryDoc, scenario as scenarioOf } from '../../../factory/engine/testkit'
@@ -348,6 +349,27 @@ describe('a told story', () => {
     expect(host.querySelector('.story-step__facts')?.textContent).toContain('Mon ')
     expect(host.querySelector('.story-step__facts')?.textContent).toContain('so far')
     expect(cost).toBeGreaterThanOrEqual(0)
+  })
+
+  it('"Change what it becomes in Design" is a going: the connector of the step is selected by a going until the store selects; a step whose connector is gone selects nothing', () => {
+    go(() => run().seekBeat(5))
+    const byGoing = (): boolean => selectedByGoing(useUI.getState().selection)
+    click(button('Change what it becomes in Design'))
+    expect(useUI.getState().selection).toEqual({ nodeIds: [], edgeIds: ['e7'] })
+    expect(byGoing()).toBe(true)
+    const shape = Object.keys(doc().nodes)[0]
+    go(() => useUI.getState().select({ nodeIds: [shape], edgeIds: [] }))
+    expect(byGoing()).toBe(false)
+    // A step whose connector is inside a closed shape: said, and no going is said of what the store selected.
+    open(nested())
+    go(() => useUI.getState().select({ nodeIds: ['chat'], edgeIds: [] }))
+    const ends = (): string | null | undefined => host.querySelector('.story-moves__ends')?.textContent
+    for (let beat = 0; beat < 6 && ends() !== 'Guardrail to Agent loop'; beat++) go(() => run().seekBeat(beat))
+    expect(ends()).toBe('Guardrail to Agent loop')
+    click(button('Change what it becomes in Design'))
+    expect(useUI.getState().toasts.at(-1)?.message).toBe('This connector is inside Agent. Open the diagram inside Agent first.')
+    expect(useUI.getState().selection).toEqual({ nodeIds: ['chat'], edgeIds: [] })
+    expect(byGoing()).toBe(false)
   })
 
   it('follows the stage from step to step', () => {
