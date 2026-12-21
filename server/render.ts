@@ -1423,7 +1423,7 @@ export class Exporter {
     const { run, told, notHeld } = await runAsked(doc, what, format, options, given, filmed, { ...(gone ? { gone } : {}), ...(place ? { place } : {}) })
     if (options.labelMode !== undefined) {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
-      doc = withLabelsAsked(doc, options.labelMode)
+      doc = withLabelsAsked(doc, options.labelMode, format !== 'json')
     }
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)

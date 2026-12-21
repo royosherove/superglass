@@ -6,7 +6,8 @@ import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAME
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
-import { createDocument } from '../src/model/defaults'
+import { createDocument, createNode } from '../src/model/defaults'
+import { newSubDiagram } from '../src/model/diagrams'
 import { serializeDocument } from '../src/model/validate'
 import { LEGO_PERSON } from '../src/solid/testing/figures'
 import { pictureLines, pictureOptions, stepCloseIn, viewWords } from './server'
@@ -286,6 +287,9 @@ describe('the words an agent and a person read', () => {
     const labels: string = shot?.inputSchema.properties?.labels?.description ?? ''
     expect(labels).toContain('"flat" lays every shape name and zone title on the drawing as the diagram has it')
     expect(labels).toContain('the name under a picture shape')
+    expect(labels).toContain('"billboard" (default) turns them to face the camera so they can be read, but a shape whose style sets its own label mode keeps it')
+    expect(labels).toContain('as the diagram has it, also the name of a shape that sets its own label mode')
+    expect(labels).toContain('"document" is as the diagram is set: flat, or facing the camera, and a shape that sets its own label mode keeps it.')
     expect(labels).toContain('A connector\'s label always faces the camera')
     expect(labels).toContain('stands every name up')
     expect(shot?.description).toContain('With "scenario", add "shapes" to close in on a step: the picture shows those shapes with the step lit.')
@@ -296,6 +300,8 @@ describe('the words an agent and a person read', () => {
   it('"superglass screenshot --help" says the tool\'s sentences, in the command line\'s words', async () => {
     const help = (await byCli(await freshWorkspace(), { args: ['screenshot', '--help'] })).text.replace(/\s+/g, ' ')
     expect(help).toContain(LABELS_WAYS)
+    expect(help).toContain('also the name of a shape that sets its own label mode')
+    expect(help).toContain('(--labels document keeps that; a shape that sets its own label mode keeps it)')
     expect(help).toContain(LABELS_NEVER_REACH)
     expect(help).toContain('With --scenario, add --shapes to close in on a step: the picture shows those shapes with the step lit.')
   })
@@ -476,6 +482,41 @@ describe('the words under a picture and what a picture asks the server for (held
       const [first, ...rest] = lines(asked)
       expect(lines({ view: '2d', ...asked })).toEqual([first, A_CAMERA_IS_OF_THE_3D_VIEW, ...rest])
     }
+  })
+
+  it('says that lying names are small only where every name of the diagram pictured lies: always under "flat", under "document" not while a shown shape of that diagram says for itself that its name floats', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }]))
+    document.nodes.n1.position.x -= 5000
+    const room = newSubDiagram('Back room', 'g_back')
+    for (const [id, x] of [['r_left', -4000], ['r_right', 4000]] as const) room.nodes[id] = { ...createNode({ id, layerId: room.layers[0].id, kind: 'box', label: `Crate ${id}` }), position: { x, z: 0 } }
+    document.nodes.B.explodesTo = room.id
+    document.diagrams = { [room.id]: room }
+    const says = (asked: Parameters<typeof pictureLines>[1]): boolean => pictureLines(DIAGRAM, asked, SIZE, false, pictureOptions(asked, SIZE, false), { ...checkReport(document), findings: [] }, { document }).includes(LYING_NAMES_ARE_SMALL)
+    const each = (labels: 'flat' | 'document'): boolean[] => [says({ camera: 'iso', labels }), says({ camera: 'iso', labels, diagram: room.id })]
+    expect(document.settings.labelMode).toBe('flat')
+    expect([each('flat'), each('document')]).toEqual([[true, true], [true, true]])
+    // One shape of the main diagram is pinned to float: the answer for the diagram inside is of its own shapes.
+    document.nodes.B.style.labelMode = 'billboard'
+    expect([each('flat'), each('document')]).toEqual([[true, true], [false, true]])
+    // The pin moves to a shape of the diagram inside.
+    delete document.nodes.B.style.labelMode
+    room.nodes.r_left.style.labelMode = 'billboard'
+    expect([each('flat'), each('document')]).toEqual([[true, true], [true, false]])
+    expect(says({ camera: 'iso', diagram: room.id })).toBe(false)
+  })
+
+  it('says under a picture how many names really stand on plates: none under "flat", also where a shape says for itself that its name floats; that shape alone under "document"; all but a shape pinned flat with no word on labels', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }, { op: 'addShape', id: 'C', label: 'Second box' }]))
+    const names = (asked: Parameters<typeof pictureLines>[1]): string[] => pictureLines(DIAGRAM, asked, SIZE, false, pictureOptions(asked, SIZE, false), { ...checkReport(document), findings: [] }, { document }).filter((line) => line.includes('names written on their shapes') || line.startsWith('Names written on their shapes'))
+    const rest = ' in this picture; the other lies on its shape, and a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".'
+    document.nodes.B.style.labelMode = 'billboard'
+    expect(names({ labels: 'flat' })).toEqual([])
+    expect(names({ labels: 'document' })).toEqual([`1 of the 2 names written on their shapes stands on a plate above its shape${rest}`])
+    expect(names({})).toEqual(['Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".'])
+    document.nodes.B.style.labelMode = 'flat'
+    expect(names({})).toEqual([`1 of the 2 names written on their shapes stands on a plate above its shape${rest}`])
+    expect(names({ labels: 'document' })).toEqual([])
+    expect(document.nodes.B.style.labelMode).toBe('flat')
   })
 
   it('says the lines of the flat view where it was asked alone, or with a saved view that looks straight down without perspective', async () => {

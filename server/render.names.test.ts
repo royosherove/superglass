@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../src/model/defaults'
+import { newSubDiagram } from '../src/model/diagrams'
 import type { ArchDocument, SavedView } from '../src/model/types'
 import { cameraStandsNamesUp, namesShownLying } from './pictureNames'
 import { Exporter } from './render'
@@ -225,6 +226,81 @@ describe('the export finds the app on the page by its handle', () => {
     }
     const app = { bridge: { root: {}, camera: {} } }
     expect([started({ [OWN]: app }), started({ [EARLIER]: app }), started({})]).toEqual([true, true, false])
+  })
+})
+
+/** A drawing whose labels lie with two named boxes on one layer, the first pinned as said, and a diagram inside ("g_side") with one named box pinned to float. */
+function pinned(own: 'flat' | 'billboard', labelMode: 'flat' | 'billboard' = 'flat'): ArchDocument {
+  const doc = drawing(labelMode)
+  const layerId = doc.layers[0].id
+  doc.nodes = { n_own: createNode({ id: 'n_own', layerId, kind: 'box', label: 'Till' }), n_plain: createNode({ id: 'n_plain', layerId, kind: 'box', label: 'Shelf' }) }
+  doc.nodes.n_own.style.labelMode = own
+  const side = newSubDiagram('Side room', 'g_side')
+  side.nodes.s_up = createNode({ id: 's_up', layerId: side.layers[0].id, kind: 'box', label: 'Crate' })
+  side.nodes.s_up.style.labelMode = 'billboard'
+  doc.nodes.n_plain.explodesTo = side.id
+  doc.diagrams = { [side.id]: side }
+  return doc
+}
+
+/** What each shape of a job's document says of its own label mode, in the diagram drawn and in each one inside. */
+function pinsOf(doc: ArchDocument): Record<string, unknown> {
+  const shapes = [doc, ...Object.values(doc.diagrams ?? {})].flatMap((diagram) => Object.values(diagram.nodes))
+  return Object.fromEntries(shapes.filter((node) => 'labelMode' in node.style).map((node) => [node.id, node.style.labelMode]))
+}
+
+describe('a shape whose file says its own label mode, in a picture', () => {
+  it('"flat": the document of the job has no pin, in the main diagram and in the one inside, and the page is told that the names are the document\'s', async () => {
+    const { job, calls } = await pictured(pinned('billboard'), { labelMode: 'flat' })
+    expect(pinsOf(job.doc as ArchDocument)).toEqual({})
+    expect(job.names).toBe('document')
+    expect(calls).toEqual(['setNames(false)', 'setDocument'])
+  })
+
+  it('"flat" of a 3D model file: the document handed to the page has no pin either', async () => {
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await exporter.export(pinned('billboard'), 'glb', { labelMode: 'flat' }).finally(() => exporter.close())
+    expect(page.jobs).toHaveLength(1)
+    expect(pinsOf(page.jobs[0].doc as ArchDocument)).toEqual({})
+    expect((page.jobs[0].doc as ArchDocument).settings.labelMode).toBe('flat')
+  })
+
+  it('"document" on a drawing whose labels lie, with one shown shape pinned to float: the pin stands in the job and the page keeps its readable names', async () => {
+    const { job, calls } = await pictured(pinned('billboard'), { labelMode: 'document' })
+    expect(pinsOf(job.doc as ArchDocument)).toEqual({ n_own: 'billboard', s_up: 'billboard' })
+    expect(Object.keys(job).sort()).toEqual(PLAIN_JOB)
+    expect(calls).toEqual(['setDocument'])
+  })
+
+  it.each<[string, (doc: ArchDocument) => void]>([
+    ['on a hidden layer', (doc) => void (doc.layers = [{ ...doc.layers[0], visible: false }])],
+    ['on a shape with no name', (doc) => void (doc.nodes.n_own.label = ' ')],
+    ['in another diagram than the one pictured', (doc) => void (doc.nodes.n_own.style.labelMode = 'flat')],
+  ])('"document" on that drawing with the pin to float %s: the page is told that the names are the document\'s', async (_where, turn) => {
+    const doc = pinned('billboard')
+    turn(doc)
+    const { job, calls } = await pictured(doc, { labelMode: 'document' })
+    expect(job.names).toBe('document')
+    expect(calls).toEqual(['setNames(false)', 'setDocument'])
+  })
+
+  it('"document" of the diagram inside, whose one shape floats: the page keeps its readable names, whatever the main diagram pins', async () => {
+    const { job } = await pictured(pinned('flat'), { labelMode: 'document', diagram: 'g_side' })
+    expect(job).not.toHaveProperty('names')
+  })
+
+  it('the default "billboard": a shape pinned flat keeps its pin in the job, and the page is told nothing', async () => {
+    const { job, calls } = await pictured(pinned('flat'), { labelMode: 'billboard' })
+    expect(pinsOf(job.doc as ArchDocument)).toEqual({ n_own: 'flat', s_up: 'billboard' })
+    expect((job.doc as ArchDocument).settings.labelMode).toBe('billboard')
+    expect(calls).toEqual(['setDocument'])
+  })
+
+  it('a json file asked with "flat" keeps every pin, in the main diagram and in the one inside', async () => {
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    const written = await exporter.export(pinned('billboard'), 'json', { labelMode: 'flat' }).finally(() => exporter.close())
+    expect(page.jobs).toEqual([])
+    expect(pinsOf(JSON.parse(new TextDecoder().decode(written.bytes)) as ArchDocument)).toEqual({ n_own: 'billboard', s_up: 'billboard' })
   })
 })
 

@@ -272,7 +272,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   `pointInOutline`, `personIcon`, `cornerRadius`, …). **The single source of truth for a shape's silhouette**: the 3D
   extrusion, the outline stroke, connector anchoring and the 2D exporters all use it.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
-  object) and `routeEdge(doc, edge)`. `RoutedEdge` is defined in `geometry/routeTypes.ts`. Scene, simulation and
+  object, for the pictures its shapes have: when a set of pictures or official pictures come under a document
+  that stays, the shapes whose picture is another are made anew (`shapeOf`, `picturesCount`), the lists, the
+  plans that end on them and the routes of that drawing follow, and a drawing none of whose pictures changed
+  keeps its Map) and `routeEdge(doc, edge)`. `RoutedEdge` is defined in `geometry/routeTypes.ts`. Scene, simulation and
   exporters all use the same routes. While shapes are dragged, the route of a connector whose two shapes move
   together is moved with them, no further than a millionth of a unit from the route worked out again
   (`dragOfShapes`); when the drag ends the routes are worked out again. After a drag that moved more than 200
@@ -3191,7 +3194,10 @@ the command line, the bounds and the contract of each kind in full. The app regi
   colour from one a person chose. "Repaint this drawing" (`repaint` in `icons/repaint.ts`) gives those shapes
   the present paper: a person's press, one undo step. An export waits for a set that may still be on its way
   to the page (`holdOutsideSets`, `officialArtReady`), ten seconds from the page's start at the longest
-  (`LONGEST_ON_ITS_WAY_MS` in `src/ui/extend/icons/start.ts`), and then draws with what stands in.
+  (`LONGEST_ON_ITS_WAY_MS` in `src/ui/extend/icons/start.ts`), and then draws with what stands in. The stage
+  does not wait: a drawing in such a set is drawn with what stands in, and when the set comes each shape is
+  drawn with the set's picture and its connectors end on that picture's outline (`useDrawnRoutes` in
+  `scene/handles/carried.ts` hears the pictures and asks the router again).
 - **Icon sets in the window** (`src/ui/extend/icons`). The tab's part loads with the first set that is taken
   in or looked at (`lazyTaker('icons', …)` in `src/extend/start.ts`); `start.ts` of that folder is in the first
   download and only looks. "Look first" on an offered set opens the sheet (`Sheet.tsx`): every concept a set

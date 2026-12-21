@@ -1,4 +1,4 @@
-import { artworkFor, buildRelief } from '../art'
+import { artworkFor, buildRelief, officialArtVersion, shapeThemesVersion } from '../art'
 import type { Artwork, Relief } from '../art'
 import { linesPass } from '../model/crossed'
 import { basesOf, endAttachOver, footprintBounds, topOver, unrotateLocal } from '../model/geometry'
@@ -193,6 +193,8 @@ interface Shape {
   span: { width: number; depth: number }
   /** The artwork a shape of kind 'art' is made of. Null for every other shape. */
   art: Artwork | null
+  /** The count of the pictures (`picturesCount`) at which `art` was last seen to be the picture of the node. */
+  pictures: number
   /** The relief the artwork stands up as in 3D. Built when a connector first lands on top of the shape. */
   relief: Relief | null
   /** The name written under the shape, when there is one (see `Caption`). */
@@ -269,9 +271,33 @@ function pictureExtent(node: NodeItem, outline: readonly Vec2[]): Pick<Shape, 'r
 
 /**
  * Outlines are the costly part of a shape (a cloud has 120 points, artwork is flattened from its curves) and
- * only change when the node does: every edit that changes a shape's kind, size or artwork makes a new node.
+ * only change when the node does, or when the picture that its artwork names is another: every edit that
+ * changes a shape's kind, size or artwork makes a new node, and a set of pictures may come, gain pictures or
+ * go under a node that stays (`picturesCount`).
  */
 const shapes = new WeakMap<NodeItem, Shape>()
+
+/**
+ * Another number whenever a picture may be another: a set came, gained pictures or went, or official pictures
+ * arrived. Whoever keeps something of the routes of a document keeps it for one such number.
+ */
+export function picturesCount(): number {
+  return officialArtVersion() + shapeThemesVersion()
+}
+
+/** The artwork that a shape of kind 'art' is made of now. Null for every other shape. */
+function pictureOf(node: NodeItem): Artwork | null {
+  return node.kind === 'art' ? artworkFor(node) : null
+}
+
+/** True while a kept shape is made from the picture that its node has now: looked up once for each count of the pictures. */
+function pictureStands(shape: Shape): boolean {
+  const now = picturesCount()
+  if (shape.pictures === now) return true
+  if (shape.art !== pictureOf(shape.node)) return false
+  shape.pictures = now
+  return true
+}
 
 /** The name under a shape as the router needs it, or null when the shape has none (or its numbers are no use). */
 function captionOf(node: NodeItem, rect: Rect2): Caption | null {
@@ -295,16 +321,18 @@ function standingExtent(node: NodeItem): Pick<Shape, 'rect' | 'span'> {
 
 function shapeOf(node: NodeItem): Shape {
   let shape = shapes.get(node)
-  if (!shape) {
+  if (!shape || !pictureStands(shape)) {
     const n = usable(node)
+    const pictures = picturesCount()
     const outline = standingOutline(n)
-    const art = n.kind === 'art' ? artworkFor(n) : null
+    const art = pictureOf(n)
     const extent = art && outline.length >= 3 ? pictureExtent(n, outline) : standingExtent(n)
     shape = {
       node: n,
       outline,
       centre: { x: n.position.x, z: n.position.z },
       art,
+      pictures,
       relief: null,
       caption: captionOf(n, extent.rect),
       ...extent,
@@ -567,6 +595,8 @@ function orthogonalEnd(shape: Shape, side: PlanSide, along: Along = null, other:
 
 /** What a connector's route depends on besides its own two shapes. */
 interface Surroundings {
+  /** The lists that `layer` and `between` hand out: the surroundings are made anew where the lists are (`layerShapes`). */
+  lists: LayerShapes
   /**
    * The shapes of a layer that a connector should not run through. The shapes that lines pass are not among
    * them (`linesPass`): a connector has to cross a zone's border to reach what is inside. The list is the same object for as long as the
@@ -589,18 +619,35 @@ interface Surroundings {
 
 const surroundings = new WeakMap<ArchDocument, Surroundings>()
 
-/** The shapes of each layer of a set of nodes: the nodes by layer, and the lists made from them so far, of one layer and of two together. */
+/**
+ * The shapes of each layer of a set of nodes: the nodes by layer, and the lists made from them so far, of one
+ * layer and of two together. `pictures`: the count of the pictures at which every shape of the lists was last
+ * seen to be the shape of its node (`shapeOf`).
+ */
 interface LayerShapes {
   nodes: Map<ID, NodeItem[]>
   shapes: Map<ID, readonly Shape[]>
   pairs: Map<string, readonly Shape[]>
+  pictures: number
+}
+
+/** True while every list holds the shape that its node has now: a shape is made anew where its picture is another, and a list that holds the one before is of no use. */
+function listsStand(lists: LayerShapes): boolean {
+  const now = picturesCount()
+  if (lists.pictures === now) return true
+  for (const [layer, list] of lists.shapes) {
+    const nodes = lists.nodes.get(layer) ?? []
+    if (!list.every((shape, at) => shapeOf(nodes[at]) === shape)) return false
+  }
+  lists.pictures = now
+  return true
 }
 
 const layersOfNodes = new WeakMap<ArchDocument['nodes'], LayerShapes>()
 
 function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
   let known = layersOfNodes.get(nodes)
-  if (!known) {
+  if (!known || !listsStand(known)) {
     const byLayer = new Map<ID, NodeItem[]>()
     for (const node of Object.values(nodes)) {
       if (linesPass(node)) continue
@@ -608,7 +655,7 @@ function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
       if (list) list.push(node)
       else byLayer.set(node.layerId, [node])
     }
-    known = { nodes: byLayer, shapes: new Map(), pairs: new Map() }
+    known = { nodes: byLayer, shapes: new Map(), pairs: new Map(), pictures: picturesCount() }
     layersOfNodes.set(nodes, known)
   }
   return known
@@ -616,8 +663,8 @@ function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
 
 function surroundingsOf(doc: ArchDocument): Surroundings {
   let known = surroundings.get(doc)
-  if (!known) {
-    const layers = layerShapes(doc.nodes)
+  const layers = layerShapes(doc.nodes)
+  if (known?.lists !== layers) {
     const layer = (id: ID): readonly Shape[] => {
       let shapes = layers.shapes.get(id)
       if (!shapes) {
@@ -649,7 +696,7 @@ function surroundingsOf(doc: ArchDocument): Surroundings {
       note(edge.source, '>')
       note(edge.target, '<')
     }
-    known = { layer, between, taken }
+    known = { lists: layers, layer, between, taken }
     surroundings.set(doc, known)
   }
   return known
@@ -3087,7 +3134,7 @@ function movedWith(
   const knownEdge = entries.has(edge) ? edge : from.edges[edge.id]
   const known = knownEdge && entries.get(knownEdge)
   // What the walk answered among shapes that did not make the move is not moved with the two that did.
-  if (!known?.route || known.walk || known.elevationA !== kept.elevationA || known.elevationB !== kept.elevationB || known.taken !== kept.taken) return null
+  if (!known?.route || known.walk || known.elevationA !== kept.elevationA || known.elevationB !== kept.elevationB || known.taken !== kept.taken || !endsStand(known)) return null
   const was = known.moved ?? { a: known.a, b: known.b, edge: knownEdge, route: known.route }
   const by = moveOf(was.a, a)
   const byOther = moveOf(was.b, b)
@@ -3119,6 +3166,11 @@ function movedWith(
   }
   entries.set(edge, entry)
   return entry
+}
+
+/** True while the two ends of a kept entry are the shapes of its two nodes as they are made now (`shapeOf`): a plan that ends on the outline of a picture that is no longer drawn is worked out afresh. */
+function endsStand(known: Entry): boolean {
+  return known.source.shape === shapeOf(known.a) && known.target.shape === shapeOf(known.b)
 }
 
 /**
@@ -3155,7 +3207,7 @@ function entryFor(
   const kept = entries.get(edge)
   // A connector that changed is held to the entry of the object it was as a kept one is held to its own.
   const known = kept ?? entryOfWas(edge, a)
-  if (known && known.a === a && known.b === b && known.taken === taken) {
+  if (known && known.a === a && known.b === b && known.taken === taken && endsStand(known)) {
     const atItsHeights = known.elevationA === elevationA && known.elevationB === elevationB
     const raised = atItsHeights ? null : endsAtNewHeight(known, edge, baseOf)
     // Outside the steps of a drag no route stands that was only moved.
@@ -3265,6 +3317,15 @@ function layerElevations(doc: ArchDocument): Map<ID, number> {
 
 const routesByDocument = new WeakMap<ArchDocument, Map<ID, RoutedEdge>>()
 
+/** The lists of shapes that a Map of routes was worked out among. */
+const routedAmong = new WeakMap<Map<ID, RoutedEdge>, LayerShapes>()
+
+/** The routes kept for a document, while its shapes are the ones they were worked out among: none where a picture of the drawing is another now. */
+function keptRoutes(doc: ArchDocument): Map<ID, RoutedEdge> | undefined {
+  const routes = routesByDocument.get(doc)
+  return routes && routedAmong.get(routes) === layerShapes(doc.nodes) ? routes : undefined
+}
+
 /** The step of a drag of shapes that was said last: the document, and the document the step was made from. */
 let stepOfDrag: { doc: ArchDocument; from: ArchDocument } | null = null
 
@@ -3354,7 +3415,7 @@ export const dragOfShapes = {
   },
   /** For what the stage draws: `getRoutes(doc)`, and while the parts of `doc` last, its routes as the last part left them. */
   drawn(doc: ArchDocument): Map<ID, RoutedEdge> {
-    const left = partsOfEnd?.doc === doc && routesByDocument.get(doc)
+    const left = partsOfEnd?.doc === doc && keptRoutes(doc)
     return left ? textsApart(doc, cabled(doc, left)) : getRoutes(doc)
   },
   /**
@@ -3481,7 +3542,7 @@ function cableHands(doc: ArchDocument, whileWorking?: () => void): CableHands {
 /** The routes as the router worked them out, kept by their document. */
 function ownRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
   const from = stepOfDrag?.doc === doc ? stepOfDrag.from : null
-  const known = routesByDocument.get(doc)
+  const known = keptRoutes(doc)
   if (known && (from || !withMovedRoutes.has(known))) return known
   // Asked for before the last part: every route is worked out now, and the parts are over.
   if (partsOfEnd?.doc === doc) {
@@ -3625,6 +3686,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
     routedNow(entry.a, edge)
   })
   routesByDocument.set(doc, routes)
+  routedAmong.set(routes, around.lists)
   return routes
 }
 
@@ -3683,6 +3745,7 @@ function inTheAir(left: End, point: Vec3): End {
       centre,
       span: { width: 0, depth: 0 },
       art: null,
+      pictures: picturesCount(),
       relief: null,
       caption: null,
     },

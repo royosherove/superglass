@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { dragOfShapes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
+import { useOfficialArt } from '../../art/official/useOfficialArt'
+import { dragOfShapes, lineToPoint, picturesCount, routesRisen, routeToPoint } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../../model/types'
 import { withShapesOnStage } from '../../store/shapeOnStage'
@@ -23,6 +24,11 @@ import type { EndPreview, HandleState } from './handleStore'
  * THE DOCUMENT's ROUTES ARE THOSE OF ITS SHAPES AS THE STAGE DRAWS THEM (store/shapeOnStage.ts): while a phase
  * is shown from which a shape is another shape, its connectors end on that shape's outline and go round it, as
  * an export of the phase draws them.
+ *
+ * AND THEY END ON THE PICTURES THAT ARE DRAWN: a set of pictures may come after a drawing in it was first
+ * drawn, and a shape then has another outline under the same document; the routes are asked of the router
+ * again for each count of the pictures (`picturesCount`), and it answers the same Map while no picture of
+ * the drawing is another.
  *
  * THE ONE RULE: whatever is DRAWN on or along a connector asks here, so that it travels with the line: the line
  * with its arrowheads and text (EdgesView), its handles (EdgeHandles), its tags, the work and the data flow on
@@ -74,11 +80,11 @@ function drawnWith(doc: ArchDocument, carried: InTheAir | null, rises: Rises): D
 }
 
 /**
- * What was last answered, and for what: the same document, the same end in the air and the same shapes in hand are
- * the same routes, until a drag of shapes ends: its last document then has its routes worked out anew, after a
+ * What was last answered, and for what: the same document, the same end in the air, the same shapes in hand and
+ * the same count of the pictures are the same routes, until a drag of shapes ends: its last document then has its routes worked out anew, after a
  * drag of many shapes a part at a time (`dragOfShapes.drawn`), and each part is another answer.
  */
-let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises; dragsEnded: number } & Drawn) | null = null
+let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises; dragsEnded: number; pictures: number } & Drawn) | null = null
 
 function drawnNow(asked: ArchDocument): Drawn {
   // A connector ends on its shapes, and goes round them, as the stage draws them.
@@ -86,8 +92,9 @@ function drawnNow(asked: ArchDocument): Drawn {
   const carried = endInTheAir(useHandleState.getState())
   const rises = shapesInHand()
   const dragsEnded = dragOfShapes.ended()
-  if (last?.doc !== doc || last.carried !== carried || last.rises !== rises || last.dragsEnded !== dragsEnded) {
-    last = { doc, carried, rises, dragsEnded, ...drawnWith(doc, carried, rises) }
+  const pictures = picturesCount()
+  if (last?.doc !== doc || last.carried !== carried || last.rises !== rises || last.dragsEnded !== dragsEnded || last.pictures !== pictures) {
+    last = { doc, carried, rises, dragsEnded, pictures, ...drawnWith(doc, carried, rises) }
   }
   return last
 }
@@ -114,12 +121,14 @@ export function lineUnderShape(doc: ArchDocument, edgeId: ID): boolean {
 /**
  * `drawnRoutes` for a component: it is drawn again whenever an end in the air moves, lands or is put down,
  * whenever a frame has drawn a shape in hand elsewhere, whenever a press on a phase makes a shape another,
- * when a drag of shapes ends, and after a drag of many shapes once for each part of its routes.
+ * when a drag of shapes ends, after a drag of many shapes once for each part of its routes, and whenever a
+ * picture comes that a shape may be drawn with.
  */
 export function useDrawnRoutes(doc: ArchDocument): ReadonlyMap<ID, RoutedEdge> {
   useHandleState(endInTheAir)
   useSyncExternalStore(onShapesInHand, shapesInHand)
   useSyncExternalStore(dragOfShapes.onEnd, dragOfShapes.ended)
   useUI(() => withShapesOnStage(doc))
+  useOfficialArt()
   return drawnRoutes(doc)
 }

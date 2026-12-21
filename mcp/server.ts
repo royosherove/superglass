@@ -26,8 +26,9 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
+import { diagramAsDocument } from '../src/model/diagrams'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { cutTo } from '../src/model/line'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
@@ -260,7 +261,8 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const shownAlone = alone === undefined ? '' : `, ${alone} ${alone === 1 ? 'shape alone, where it stands' : 'shapes alone, where they stand'} in the whole diagram`
   const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : shownAlone
   const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
-  const inside = (shown?.diagram ? innerDiagram(fetched.document, shown.diagram) : undefined) ?? fetched.document
+  // The diagram that the picture shows, as a document: its own shapes, layers and views with the settings of the drawing.
+  const inside = (shown?.diagram ? diagramAsDocument(fetched.document, shown.diagram) : null) ?? fetched.document
   const picture = { mode: view, camera, views: inside.views }
   const flat = isFlatView(picture)
   const noPerspective = drawnWithoutPerspective(projection, picture) ? ', without perspective' : ''
@@ -275,7 +277,7 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
   if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
     lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')
-    if (namesShownLying(exportOptions.labelMode, picture, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
+    if (namesShownLying(exportOptions.labelMode, picture, inside)) lines.push(LYING_NAMES_ARE_SMALL)
   }
   const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
   // A check of the whole drawing that stopped at its bound says nothing of the diagrams after the stop: no finding there is not "nothing wrong".
@@ -286,7 +288,9 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
   const named = (node: { id: string; label: string; layerId: string }): boolean =>
     shapes !== undefined ? shapes.some((one) => one === node.id || plain(one) === plain(node.label)) : inside.layers.some((one) => one.id === node.layerId && (one.id === layer || one.name === layer))
-  const names = staged ? null : pictureNames(fetched.document, { diagram: shown?.diagram ?? null, ...size, flat, facing: !flat && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
+  // The sentence reads the copy that the page is handed: under "flat" no shape of it says a label mode of its own.
+  const drawn = flat ? fetched.document : withLabelsAsked(fetched.document, labels ?? 'billboard')
+  const names = staged ? null : pictureNames(drawn, { diagram: shown?.diagram ?? null, ...size, flat, facing: !flat && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
   if (names) lines.push(names)
   const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
   if (litStep) lines.push(litStep)

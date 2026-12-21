@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The example pack with an icon set, `examples/packs/chalk`, has a README. Open the folder and you
+  read the pack's name and its sentence, how to install it, how many pictures the set has of its own
+  and where you choose the set once the pack is installed.
+- A drawing in the icon set of a pack shows every connector with its arrowhead as soon as the set
+  has loaded: each connector ends on the picture that is drawn, flat and in 3D. A picture or an
+  export of that drawing shows the same.
+- A picture taken with labels `flat` (`screenshot --labels flat`, `"labels": "flat"` of
+  `screenshot_diagram`, the export option `labelMode`) now lays every name on the drawing, also the
+  name of a shape whose file says `"labelMode": "billboard"`. In every other picture a shape that
+  says its own label mode keeps it, and the lines under a picture of `screenshot_diagram` count the
+  names that stand on plates.
 - A Sankey with a long column of bars that an agent placed, or that was typed as text, opens as the
   same drawing every time. Before, some bars of such a column could change places each time the file
   was opened. Dragging bars never made such a column. For the few Sankeys that need it, the diagram

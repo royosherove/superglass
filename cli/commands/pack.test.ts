@@ -16,6 +16,10 @@ const HELLO = path.resolve(__dirname, '../../examples/packs/hello')
 const SMALL = 'superglass-pack.json'
 /** Nobody writes the page of the example pack by hand: it is what `pack check --page` prints, and one command writes it anew. */
 const HELLO_PAGE_OLD = `examples/packs/hello/${PACK_PAGE} no longer says what the pack's files say. Its words are the files' (${SMALL}, shapes/): change them there, then write the page anew with "npx vitest run --config server/vitest.config.ts cli/commands/pack.test.ts -u" and read the difference before you commit it.`
+/** The folder of the example packs: a pack that is added there is held to its page with no new line here. */
+const EXAMPLE_PACKS = path.dirname(HELLO)
+const examplePageOld = (pack: string): string =>
+  `examples/packs/${pack}/${PACK_PAGE} is not the page that the files of the pack make: write what "superglass pack check examples/packs/${pack} --page" prints into it, and read the difference before you commit it.`
 
 let root: string
 
@@ -292,6 +296,18 @@ describe('superglass pack check', () => {
     expect(said).toMatchObject({ code: EXIT.ok, err: '' })
     await expect(`${said.out}\n`, HELLO_PAGE_OLD).toMatchFileSnapshot(path.join(HELLO, PACK_PAGE))
     expect(said.out).not.toContain(HELLO_CARD.split('\n')[0])
+  })
+
+  it('holds every example pack to the page of its files: the README.md of each folder under examples/packs is what --page prints for it', async () => {
+    const packs = (await readdir(EXAMPLE_PACKS, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    expect(packs.length).toBeGreaterThan(1)
+    for (const pack of packs) {
+      const said = await check(path.join(EXAMPLE_PACKS, pack), '--page')
+      expect.soft(said, pack).toMatchObject({ code: EXIT.ok, err: '' })
+      const lies = await readFile(path.join(EXAMPLE_PACKS, pack, PACK_PAGE), 'utf8').catch(() => '')
+      // A file ends with a line break; on a terminal it comes after the last line that is printed.
+      expect.soft(lies, examplePageOld(pack)).toBe(`${said.out}\n`)
+    }
   })
 
   it('heads the page of a folder of pictures that has no pack file by the name of the folder, written as code', async () => {

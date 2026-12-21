@@ -4586,8 +4586,10 @@ export. Pictures also take `shapes` (ids or labels): the picture closes in on th
 picture shows those shapes alone and keeps the frame of the whole diagram, so each stands where the picture of the
 whole diagram has it; and `labelMode` (`flat`,
 `billboard` or `document`): how shape names and zone titles are drawn in a 3D picture. `flat` lays every one on the
-drawing as the diagram has it, `billboard` turns them to face the camera, `document` is as the diagram is set. Where
-it says that they lie (`flat`, or `document` on a diagram whose labels are flat) no name is drawn a second time
+drawing as the diagram has it, also the name of a shape whose `style` sets its own `labelMode`; `billboard` turns
+them to face the camera and `document` is as the diagram is set, and with both a shape that sets its own
+`labelMode` keeps it. Where every name lies (`flat`, or `document` on a diagram whose labels are flat and that shows
+no shape with its own `"labelMode": "billboard"`) no name is drawn a second time
 facing the screen, so a small name stays small; with no `labelMode` the picture is as the app draws it, readable
 names and all. Whatever is asked: where labels face the camera, the name under a picture shape (a person, a
 standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer (one

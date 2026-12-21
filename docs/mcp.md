@@ -468,13 +468,17 @@ Notes on a few of them:
 - **`only`** of `screenshot_diagram` and of the options of `export_diagram` needs a server that knows it. Where
   the server runs an older build than the tools, no picture is handed back and no file is written: the answer
   says to stop that server and start it again. The same holds for `phase`.
-- **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"`, and
-  `"document"` on a diagram whose labels are flat, lays every one on the drawing as the diagram has it, with no
+- **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"` lays every
+  one on the drawing as the diagram has it, also the name of a shape whose `style` sets its own `labelMode`.
+  `"document"` on a diagram whose labels are flat does the same, unless a shape that is shown sets
+  `"labelMode": "billboard"` for itself: that name stands on a tag, and the readable copies stay. Where every
+  name lies there is no
   readable copy facing the screen: a small name stays small, and for a wide diagram seen from above (not from
   `front`, `side` or a saved view lower than 20 degrees, which stand every name up) the answer says `Names lie as
   the document has them, and some are too small to read in a picture this wide: "labels": "billboard" turns them
   to the camera.` With `"billboard"` (the default), and with `"document"` on a diagram whose labels face the
-  camera, the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape
+  camera, a shape that sets `"labelMode": "flat"` for itself keeps its name lying, and the sentence under the
+  picture says how many names stand on plates; the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape
   theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the
   screen: such a picture shows names both ways. A connector's label always faces the camera in 3D, a layer's name
   always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up, whatever

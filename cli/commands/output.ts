@@ -453,7 +453,8 @@ const screenshotCommand: Command = {
 The whole diagram is shown unless you close in. In a picture of a large diagram the labels are too small to
 read: look at it one layer at a time (--layer), or close in on some shapes (--shapes). In the 3D view shape
 labels are turned to face the camera so that they can be read, whatever the diagram's own setting
-(--labels document keeps that). "${NAME.command} check" says in words what a picture may be too small to show.
+(--labels document keeps that; a shape that sets its own label mode keeps it). "${NAME.command} check"
+says in words what a picture may be too small to show.
 
 With --scenario the picture is of the stage with that scenario's run on it, its caption among it.
 With --movie or --second the picture is ONE FRAME OF A MOVIE'S FILM, as the film's file has it at that

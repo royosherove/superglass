@@ -1,5 +1,7 @@
 import { PROJECTIONS } from '../src/model/choices'
-import type { ArchDocument, Projection, SavedView } from '../src/model/types'
+import { labelFloats } from '../src/model/labelFloats'
+import { visibleNodes } from '../src/model/layers'
+import type { ArchDocument, ID, NodeItem, Projection, SavedView } from '../src/model/types'
 
 /**
  * How the names of a picture are drawn, in one place: what a caller may ask of a picture's labels, when the
@@ -19,21 +21,50 @@ export function isLabelsAsked(value: unknown): value is LabelsAsked {
   return LABELS_ASKED.some((one) => one === value)
 }
 
-/** The document as the picture draws it: its labels as they were asked. */
-export function withLabelsAsked(doc: ArchDocument, asked: LabelsAsked): ArchDocument {
-  return asked === 'document' ? doc : { ...doc, settings: { ...doc.settings, labelMode: asked } }
+/** The shape without a label mode of its own; the shape itself where it says none. */
+function withoutPin(node: NodeItem): NodeItem {
+  if (!('labelMode' in node.style)) return node
+  const { labelMode: _own, ...style } = node.style
+  return { ...node, style }
+}
+
+/** The shapes of one diagram, none with a label mode of its own. Each is taken out of its record once. */
+function withoutPins(nodes: Record<ID, NodeItem>): Record<ID, NodeItem> {
+  return Object.fromEntries(Object.entries(nodes).map(([id, node]) => [id, withoutPin(node)]))
+}
+
+/**
+ * The document as the picture draws it: its labels as they were asked. "billboard" turns the setting of the
+ * drawing and leaves what a shape says for itself; "flat" lays every name, so in its copy no shape says a label
+ * mode of its own, in the main diagram and in each one inside; "document" is the drawing as it is. The drawing
+ * handed in is never written. `drawn`: false for the file that is the drawing itself, which keeps what each
+ * shape says.
+ */
+export function withLabelsAsked(doc: ArchDocument, asked: LabelsAsked, drawn = true): ArchDocument {
+  if (asked === 'document') return doc
+  const turned = { ...doc, settings: { ...doc.settings, labelMode: asked } }
+  if (asked === 'billboard' || !drawn) return turned
+  const inside = doc.diagrams && Object.fromEntries(Object.entries(doc.diagrams).map(([id, diagram]) => [id, { ...diagram, nodes: withoutPins(diagram.nodes) }]))
+  return { ...turned, nodes: withoutPins(doc.nodes), ...(inside ? { diagrams: inside } : {}) }
 }
 
 /** The view and the camera that a picture was asked with, and the saved views of the diagram it is of. */
 type Pictured = { mode: unknown; camera?: unknown; views: readonly SavedView[] }
 
+/** Whether a shape that the picture of this diagram shows has a name that floats: a shape with a name, on a layer that is not hidden. */
+function showsFloatingName(doc: ArchDocument): boolean {
+  return visibleNodes(doc).some((node) => node.label.trim() !== '' && labelFloats(doc, node))
+}
+
 /**
- * Whether the caller wrote that the labels of this picture lie: a picture of the 3D view asked with "flat", or with
- * "document" where the document says flat. With no word on labels nothing was written, whatever the document says.
+ * Whether the caller wrote that the labels of this picture lie, and every name it shows does: a picture of the 3D
+ * view asked with "flat", which lays every name, or with "document" where the document says flat and no shown
+ * shape says for itself that its name floats. With no word on labels nothing was written, whatever the document
+ * says. `doc`: the diagram that the picture is of, with the settings of the drawing.
  */
 export function namesLie(asked: LabelsAsked | undefined, picture: Pictured, doc: ArchDocument): boolean {
-  if (asked === undefined || isFlatView(picture)) return false
-  return withLabelsAsked(doc, asked).settings.labelMode !== 'billboard'
+  if (asked === undefined || asked === 'billboard' || isFlatView(picture)) return false
+  return asked === 'flat' || (doc.settings.labelMode !== 'billboard' && !showsFloatingName(doc))
 }
 
 /** What the job handed to the page says of the names: that they are the document's, or nothing, and the page's own switch stands. */
@@ -122,10 +153,10 @@ export const A_CAMERA_IS_OF_THE_3D_VIEW = 'A camera is of the 3D view, so this i
 
 /** What each value of "labels" does to shape names and zone titles in a 3D picture. */
 export const LABELS_WAYS =
-  '"billboard" (default) turns them to face the camera so they can be read, but the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the screen: such a picture shows names both ways. ' +
+  '"billboard" (default) turns them to face the camera so they can be read, but a shape whose style sets its own label mode keeps it, the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the screen: such a picture shows names both ways. ' +
   'In a still picture a name whose tag would cover a text or a sticky note is plain words on or beside its shape instead. ' +
-  '"flat" lays every shape name and zone title on the drawing as the diagram has it, with no readable copy facing the screen, so a small name stays small. ' +
-  '"document" is as the diagram is set: flat, or facing the camera.'
+  '"flat" lays every shape name and zone title on the drawing as the diagram has it, also the name of a shape that sets its own label mode, with no readable copy facing the screen, so a small name stays small. ' +
+  '"document" is as the diagram is set: flat, or facing the camera, and a shape that sets its own label mode keeps it.'
 
 /** What "layerNames" does to a picture: said by both doors. */
 export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'

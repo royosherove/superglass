@@ -3,6 +3,7 @@ import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds, leastAndMost } from '../model/geometry'
+import { labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
@@ -98,10 +99,13 @@ function faceNamedIn(doc: ArchDocument, diagramId: ID | null, framed?: (node: No
  * than one line above the shape: such a plate is tall, and lies over what stands behind it.
  */
 export function standingNames(doc: ArchDocument, diagramId: ID | null, framed?: (node: NodeItem) => boolean): NodeItem[] {
-  return faceNamedIn(doc, diagramId, framed).filter((node) => {
-    const size = node.style.fontSize
-    return wrapLines(displayText(node.label), floatingLabelWidth(node.size, size), (text) => lineWidth(text, size, fontVariant(node.style.bold, node.style.italic))).length > 1
-  })
+  return faceNamedIn(doc, diagramId, framed).filter(tallOnPlate)
+}
+
+/** Whether the name of a shape, turned to face the camera, has more than one line on its plate. */
+function tallOnPlate(node: NodeItem): boolean {
+  const size = node.style.fontSize
+  return wrapLines(displayText(node.label), floatingLabelWidth(node.size, size), (text) => lineWidth(text, size, fontVariant(node.style.bold, node.style.italic))).length > 1
 }
 
 /** How many names a sentence under a picture spells out. */
@@ -125,6 +129,18 @@ function showsTextOrNote(doc: ArchDocument, diagramId: ID | null): boolean {
   return view !== null && visibleNodes(view).some((node) => wordsAreAll(node) && node.label.trim() !== '')
 }
 
+/** How many of the names written on shapes stand on plates: `3 of the 4 names written on their shapes stand on plates above them`. */
+function standWords(standing: number, of: number): string {
+  if (standing === of) return 'Names written on their shapes stand on plates above them'
+  return `${standing} of the ${of} names written on their shapes ${standing === 1 ? 'stands on a plate above its shape' : 'stand on plates above them'}`
+}
+
+/** What the names written on shapes that do not stand do, before the words of a name under a picture shape; nothing where every one stands. */
+function lieWords(lying: number): string {
+  if (lying === 0) return ''
+  return `${lying === 1 ? 'the other lies on its shape' : 'the others lie on their shapes'}, and `
+}
+
 /** One picture of a diagram, as far as its names go. */
 export interface Pictured {
   /** The diagram it shows: null for the main one. */
@@ -133,7 +149,11 @@ export interface Pictured {
   height: number
   /** True for the flat view from above; false for the 3D view. */
   flat: boolean
-  /** In 3D: true where the names are turned to face the camera (they stand on plates above their shapes). */
+  /**
+   * In 3D: true where the names were asked turned to face the camera: a shape that says no label mode of its own
+   * stands on a plate above its shape, whatever the drawing handed in says. False: the drawing handed in says it.
+   * A shape that says its own label mode is drawn by that word either way.
+   */
   facing: boolean
   /** The shapes it closes in on; absent for a picture of the whole diagram. */
   framed?: (node: NodeItem) => boolean
@@ -152,9 +172,12 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
     return small.length === 0 ? null : `In this picture ${smallWords(small.length)} Among them: ${namesSaid(small)}. Take the picture in parts ("shapes", "layer") or shorten the names.`
   }
   // Only a name written on its shape's face is turned to the camera: one under a picture shape lies on its layer, and nothing is said of it.
-  if (!picture.facing || faceNamedIn(flat, picture.diagram, picture.framed).length === 0) return null
-  const tall = standingNames(flat, picture.diagram, picture.framed)
+  const faces = faceNamedIn(flat, picture.diagram, picture.framed)
+  const drawn = picture.facing ? { settings: { ...flat.settings, labelMode: 'billboard' as const } } : flat
+  const standing = faces.filter((node) => labelFloats(drawn, node))
+  if (standing.length === 0) return null
+  const tall = standing.filter(tallOnPlate)
   const more = tall.length === 0 ? '' : `; ${tall.length === 1 ? '1 has' : `${tall.length} have`} more than one line and may lie over what stands behind: ${namesSaid(tall)}`
   const givesWay = showsTextOrNote(flat, picture.diagram) ? ` ${PLATES_GIVE_WAY}` : ''
-  return `Names written on their shapes stand on plates above them in this picture${more}; a name under a picture shape lies on its layer.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
+  return `${standWords(standing.length, faces.length)} in this picture${more}; ${lieWords(faces.length - standing.length)}a name under a picture shape lies on its layer.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
 }
