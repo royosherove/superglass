@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useUI } from '../store/uiStore'
 import { Button, cx, Dialog, Progress, Segmented } from '../ui/kit'
 import './dialog/export-dialog.css'
+import { COPIES_THE_BLOCK, EmbedPanel } from './dialog/embed/EmbedPanel'
+import { useEmbedRow } from './dialog/embed/embedRow'
+import { EMBED_WORDS } from './dialog/embed/embedWords'
 import { FileNames } from './dialog/FileNames'
 import { FormatList } from './dialog/FormatList'
-import { formatEntry, neighbourFormat, WHAT_ORDER, whatName } from './dialog/formats'
+import { formatEntry, formatList, neighbourFormat, WHAT_ORDER, whatName } from './dialog/formats'
 import { useExportContext, useMovieRefused, useUnavailableFormats } from './dialog/hooks'
 import { entryWithMovie } from './dialog/movieChosen'
 import { OptionsPanel } from './dialog/OptionsPanel'
@@ -38,9 +41,18 @@ import type { ExportFormat } from './index'
  *
  * Focus lands on Cancel because of the key that started the export, so for a moment Enter and Space do not press
  * it: a double tap of Enter must not throw away the recording it has just begun. Esc cancels at any time.
+ *
+ * Under the formats of the diagram stands one row that is no format, Embed in HTML. In hand, the right side shows
+ * the block of the open document in the place of the options, the foot holds Close alone, and the keys that
+ * export copy the block. The row is not kept: it is let go when the dialog closes, when What to export leaves the
+ * diagram, and when the dialog shows a run; the two fields of its panel are at rest again when the dialog closes. The dialog opens on it only where `useEmbedRow` said so before.
  */
 export function ExportDialog() {
   const open = useUI((s) => s.dialog === 'export')
+  // Here and not where the open dialog unmounts: this component stands for as long as the app does.
+  useEffect(() => {
+    if (!open) useEmbedRow.getState().rest()
+  }, [open])
   return open ? <OpenExportDialog /> : null
 }
 
@@ -59,7 +71,7 @@ function OpenExportDialog() {
   useState(() => {
     const ui = useUI.getState()
     const run = useExportRun.getState()
-    const entry = run.phase === 'running' && run.what ? run.what : entryOnOpen(ui.appMode === 'factory' ? ui.factoryView : null)
+    const entry = run.phase === 'running' && run.what ? run.what : useEmbedRow.getState().inHand ? 'diagram' : entryOnOpen(ui.appMode === 'factory' ? ui.factoryView : null)
     useExportSettings.getState().openOn(entryWithMovie(entry))
     return entry
   })
@@ -85,6 +97,12 @@ function OpenExportDialog() {
   const blocked = restsBecause(making, format, cannot, what)
   /** The settings as they are with another format in hand: what a ticked format is named and made with. */
   const withInHand = (one: ExportFormat) => ({ ...settings, format: one })
+  /** The row under the formats is of the diagram, and of a dialog at rest. */
+  const embedListed = what === 'diagram'
+  const embed = useEmbedRow((s) => s.inHand) && embedListed && !running
+  useEffect(() => {
+    if (!embedListed || running) useEmbedRow.getState().letGo()
+  }, [embedListed, running])
 
   const root = useRef<HTMLDivElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -93,10 +111,21 @@ function OpenExportDialog() {
 
   const focusFormat = () => root.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus()
 
+  /** With the row Embed in HTML in hand, what exports elsewhere copies the block: by the button that does, so nothing where it rests. */
+  const copyBlock = () => root.current?.querySelector<HTMLButtonElement>(`[${COPIES_THE_BLOCK}]`)?.click()
+  /** A format taken in hand lets the row go. */
+  const leavingEmbed =
+    (take: (format: ExportFormat) => void) =>
+    (format: ExportFormat): void => {
+      useEmbedRow.getState().letGo()
+      take(format)
+    }
+
   /** Whether the run that is on was started here: its formats are not taken in hand as they are made. */
   const ownRun = useRef(false)
 
   const start = () => {
+    if (embed) return copyBlock()
     if (useExportRun.getState().phase === 'running' || blocked) return
     ownRun.current = true
     // A number that is still being typed is handed over when its field loses focus, which it is about to
@@ -161,9 +190,9 @@ function OpenExportDialog() {
 
   // Keys that work anywhere in the dialog. On `document`, like the kit's own dialog handling, so they are seen
   // whichever part of the dialog has focus, and after a control inside has had its say.
-  const latest = useRef({ start, format, what, setFormat: settings.setFormat })
+  const latest = useRef({ start, format, what, setFormat: settings.setFormat, embed, embedListed })
   useEffect(() => {
-    latest.current = { start, format, what, setFormat: settings.setFormat }
+    latest.current = { start, format, what, setFormat: settings.setFormat, embed, embedListed }
   })
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -206,7 +235,11 @@ function OpenExportDialog() {
         }
       } else if (loose && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
-        latest.current.setFormat(neighbourFormat(latest.current.format, e.key === 'ArrowDown' ? 1 : -1, latest.current.what))
+        const { format: now, what: of, embed: onEmbed, embedListed: listed } = latest.current
+        const next = neighbourFormat(now, e.key === 'ArrowDown' ? 1 : -1, of)
+        // The row under the formats is the stop after the last of them, as in the list itself.
+        if (e.key === 'ArrowDown' && (onEmbed || (listed && next === now))) useEmbedRow.getState().take()
+        else leavingEmbed(latest.current.setFormat)(onEmbed ? formatList(of).at(-1)!.id : next)
         requestAnimationFrame(focusFormat)
       }
     }
@@ -245,6 +278,8 @@ function OpenExportDialog() {
         Cancel
       </Button>
     </>
+  ) : embed ? (
+    <Button onClick={close}>{EMBED_WORDS.close}</Button>
   ) : (
     <>
       <div className="xd__file">
@@ -276,8 +311,18 @@ function OpenExportDialog() {
         </div>
       )}
       <div className={cx('xd', context.factory && 'xd--switch')} ref={root} inert={running}>
-        <FormatList what={what} value={format} onChange={settings.setFormat} ticked={making} onPick={settings.pickFormat} onTick={settings.turnTick} onExport={start} unavailable={unavailable} />
-        <OptionsPanel settings={settings} context={context} error={error} rests={blocked} unavailable={cannot[format]} busy={running} />
+        <FormatList
+          what={what}
+          value={format}
+          onChange={leavingEmbed(settings.setFormat)}
+          ticked={making}
+          onPick={leavingEmbed(settings.pickFormat)}
+          onTick={settings.turnTick}
+          onExport={start}
+          unavailable={unavailable}
+          under={embedListed ? { group: EMBED_WORDS.group, name: EMBED_WORDS.row, about: EMBED_WORDS.about, inHand: embed, onTake: useEmbedRow.getState().take, onDouble: copyBlock } : undefined}
+        />
+        {embed ? <EmbedPanel /> : <OptionsPanel settings={settings} context={context} error={error} rests={blocked} unavailable={cannot[format]} busy={running} />}
       </div>
       {/* Always there, so that what it comes to say is announced; outside the part that is inert while running. */}
       <p className="xd__status" role="status">

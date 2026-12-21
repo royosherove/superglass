@@ -30,11 +30,11 @@ import type { StillStageTells } from './StillStage'
  * so has a stage that throws while it draws. Where the browser takes the graphics of the stage away the frame
  * says that too, and the page that holds it lays the block anew.
  *
- * A diagram that is shown is a guest in the page that holds it (./guestManners.ts): the page scrolls under a
- * plain wheel and under one finger, and at the first such wheel the diagram says once how it is zoomed. Its
- * reader has a bar over it that turns the view between 2D and 3D, fits the drawing and zooms it
- * (./readerBar.tsx). The bar and the manners are kept for as long as the stage stands: a frame that says a
- * sentence has no bar, hears no wheel and says no line.
+ * A diagram that is shown is a guest in the page that holds it (./guestManners.ts): the wheel over it zooms
+ * it, as on the canvas of the app, while the page stands still, and one finger scrolls the page. Its reader
+ * has a bar over it that turns the view between 2D and 3D, fits the drawing and zooms it (./readerBar.tsx).
+ * The bar and the manners are kept for as long as the stage stands: a frame that says a sentence has no bar
+ * and hears no wheel, so the wheel over it scrolls the page.
  */
 
 // The line about THREE.Clock is about the code of react-three-fiber, as the start of the app says (main.tsx).

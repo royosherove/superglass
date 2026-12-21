@@ -893,7 +893,10 @@ Exports in the AI factory interface (§4.20):
   `'md'`, is a format of the story, the results, the trace, the factory and the bottleneck). In Basic it is
   always the diagram: the dialog
   draws the switch only in AI factory, and lists the diagram's formats (`FORMAT_GROUPS` in
-  `src/export/dialog/formats.ts`), which have no Markdown. The dialog
+  `src/export/dialog/formats.ts`), which have no Markdown. Under the diagram's formats stands one row that is
+  no format, Embed in HTML (`src/export/dialog/embed`): in hand, the dialog shows the block that puts the open
+  document into a page of a person's own, made by `src/embed/block`, and its buttons copy it; two fields
+  set the options of the block, the view that it opens in and its height (`embedFields.ts`). The dialog
   opens on the entry of the view that is open (`entryOnOpen` in `src/export/dialog/settings.ts`: Build the
   diagram, Story the story, Simulate the results, Observe the trace, Bottleneck the bottleneck, Movie the
   movie where the document has one, Phases the diagram; a view that was added has none and opens on the

@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BLOCK_BOUND } from '../../../embed/block/blockForm'
+import { HOSTILE } from '../../../embed/block/blockTestkit'
+import { makeBlock } from '../../../embed/block/makeBlock'
+import { createDocument, createNode } from '../../../model/defaults'
+import type { ArchDocument } from '../../../model/types'
+import { useDoc } from '../../../store/docStore'
+import { COPIED, NOT_COPIED } from '../../../ui/kit/useCopy'
+import { FIELDS_AT_REST, fieldsAsk, VIEW_CHOICES } from './embedFields'
+import { EmbedPanel } from './EmbedPanel'
+import { useEmbedRow } from './embedRow'
+import { embedSaid, FIELD_SHOWS } from './embedSaid'
+import type { EmbedMade } from './embedSaid'
+import { EMBED_WORDS } from './embedWords'
+
+vi.mock('../../../embed/block/makeBlock', async (original) => {
+  const real = await original<typeof import('../../../embed/block/makeBlock')>()
+  return { ...real, makeBlock: vi.fn(real.makeBlock) }
+})
+
+/** The panel of the row Embed in HTML as a window draws it: the field, the three buttons and what a press copies. */
+
+let host: HTMLDivElement
+let root: Root
+/** What the clipboard of the test holds, and whether it takes a text. */
+let clipboard: { held: string | null; takes: boolean }
+
+/** A made-up drawing of two shapes, with a name of so many letters. */
+function quay(name = 'Quay at dawn'): ArchDocument {
+  const doc = createDocument(name)
+  for (const id of ['crane', 'barge']) doc.nodes[id] = createNode({ id, kind: 'box', layerId: doc.layers[0].id })
+  return doc
+}
+
+function draw(doc: ArchDocument): EmbedMade {
+  act(() => useDoc.setState({ doc }))
+  act(() => root.render(<EmbedPanel />))
+  return embedSaid(doc) as EmbedMade
+}
+
+const field = () => host.querySelector<HTMLElement>(`[aria-label="${EMBED_WORDS.field}"]`)
+/** The three buttons that copy: the choices of Opens in are buttons too, and are asked for apart. */
+const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('button:not([role="radio"])')]
+const choices = () => [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+/** The sentences of the panel, without what stands under a field. */
+const sentences = () => [...host.querySelectorAll('p:not(.k-field__hint)')].map((p) => p.textContent)
+const height = () => host.querySelector<HTMLInputElement>('input[type="text"]')!
+const underHeight = () => host.querySelector('.k-field__hint')
+const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+/** Types a text into Height, as a person does: the field holds it at once. */
+const type = (text: string) =>
+  act(() => {
+    setValue.call(height(), text)
+    height().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+const button = (index: number) => buttons()[index]
+const press = async (index: number) => {
+  await act(async () => {
+    button(index).click()
+    await Promise.resolve()
+  })
+}
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  clipboard = { held: null, takes: true }
+  const writeText = (text: string): Promise<void> => {
+    if (!clipboard.takes) return Promise.reject(new Error('refused'))
+    clipboard.held = text
+    return Promise.resolve()
+  }
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  window.getSelection()?.removeAllRanges()
+  useEmbedRow.getState().rest()
+  vi.mocked(makeBlock).mockClear()
+})
+
+describe('the panel of the block', () => {
+  it('says its lead and its two sentences, then draws the block as its div and its script line in a field with a name', () => {
+    const made = draw(quay())
+    expect(sentences()).toEqual([EMBED_WORDS.lead, EMBED_WORDS.loads, EMBED_WORDS.holds])
+    expect([...field()!.querySelectorAll('code')].map((part) => part.textContent)).toEqual([made.div, made.scriptLine])
+    expect([field()!.getAttribute('role'), field()!.getAttribute('aria-readonly'), field()!.tabIndex]).toEqual(['textbox', 'true', 0])
+    expect(buttons().map((one) => one.textContent)).toEqual([EMBED_WORDS.copyBlock, EMBED_WORDS.copyScriptLine, EMBED_WORDS.copyDiv])
+  })
+
+  it('copies with each button its part to the letter, and the button says so', async () => {
+    const made = draw(quay())
+    for (const [index, part] of [made.block, made.scriptLine, made.div].entries()) {
+      await press(index)
+      expect(clipboard.held).toBe(part)
+      expect(button(index).textContent).toBe(COPIED)
+    }
+  })
+
+  it('selects the part of a button where the clipboard refuses, and says the sentence of the kit', async () => {
+    const made = draw(quay())
+    clipboard.takes = false
+    for (const [index, part] of [`${made.div}${made.scriptLine}`, made.scriptLine, made.div].entries()) {
+      await press(index)
+      expect(window.getSelection()!.toString()).toBe(part)
+      expect(button(index).textContent).toBe(NOT_COPIED.selected)
+    }
+    expect(clipboard.held).toBeNull()
+  })
+
+  it('draws the lines that hold under the buttons', () => {
+    const doc = quay()
+    doc.files = { f_gull: { name: 'gull.png', type: 'image/png', bytes: 5120, hash: '7'.repeat(64) } }
+    doc.nodes.crane = { ...doc.nodes.crane, file: 'f_gull' }
+    const made = draw(doc)
+    expect(made.lines).toHaveLength(1)
+    expect(sentences().slice(3)).toEqual(made.lines)
+  })
+})
+
+describe('the two fields of the panel', () => {
+  it('stand between the sentences and the block: Opens in on the view of the diagram itself, and Height empty', () => {
+    draw(quay())
+    expect([...host.querySelectorAll('.k-field__label')].map((label) => label.textContent)).toEqual([EMBED_WORDS.opensIn, EMBED_WORDS.height])
+    expect(choices().map((choice) => [choice.textContent, choice.getAttribute('aria-checked')])).toEqual(VIEW_CHOICES.map((choice, index) => [choice.label, String(index === 0)]))
+    expect([height().value, underHeight()!.textContent]).toEqual(['', fieldsAsk(FIELDS_AT_REST).underHeight!.says])
+    const places = [...host.querySelectorAll('p:not(.k-field__hint), .k-field, [role="textbox"]')].map((part) => part.className.split(' ')[0])
+    expect(places).toEqual(['xd__lead', 'xd__embed-says', 'xd__embed-says', 'k-field', 'k-field', 'xd__embed-field'])
+  })
+
+  it('write a chosen view and a typed height into the block: the field draws it and the buttons copy it', async () => {
+    const doc = quay()
+    const bare = draw(doc)
+    act(() => choices()[2].click())
+    type('480')
+    const made = embedSaid(doc, { view: '3d', height: 480 }) as EmbedMade
+    expect(made.div).not.toBe(bare.div)
+    expect([field()!.textContent, underHeight()]).toEqual([`${made.div}${made.scriptLine}`, null])
+    await press(0)
+    expect(clipboard.held).toBe(made.block)
+    await press(2)
+    expect(clipboard.held).toBe(made.div)
+  })
+
+  it('say a height outside its bounds under the field, and the block is written without it', async () => {
+    const bare = draw(quay())
+    type('4001')
+    expect(underHeight()!.textContent).toBe(fieldsAsk({ ...FIELDS_AT_REST, height: '4001' }).underHeight!.says)
+    expect([height().value, height().getAttribute('aria-invalid'), height().getAttribute('aria-describedby')]).toEqual(['4001', 'true', underHeight()!.id])
+    expect(field()!.textContent).toBe(`${bare.div}${bare.scriptLine}`)
+    await press(0)
+    expect(clipboard.held).toBe(bare.block)
+  })
+
+  it('rest where the drawing has no block', () => {
+    draw(quay('k'.repeat(BLOCK_BOUND)))
+    expect([choices().map((choice) => choice.disabled), height().disabled]).toEqual([[true, true, true], true])
+  })
+})
+
+describe('a block longer than the field shows', () => {
+  it('is cut in the field and whole in the clipboard', async () => {
+    const made = draw(quay('k'.repeat(FIELD_SHOWS * 3)))
+    const drawn = field()!.textContent
+    expect(drawn.length).toBeLessThan(FIELD_SHOWS + 400)
+    expect(drawn).toContain('letters in the middle are not shown here. The buttons copy the whole block.')
+    expect([drawn.startsWith(made.div.slice(0, FIELD_SHOWS / 2)), drawn.endsWith(made.scriptLine)]).toEqual([true, true])
+    await press(0)
+    expect(clipboard.held).toBe(made.block)
+    await press(2)
+    expect(clipboard.held).toBe(made.div)
+  })
+
+  it('is never taken for the block: a refused copy selects nothing and says that the browser did not allow it', async () => {
+    const made = draw(quay('k'.repeat(FIELD_SHOWS * 3)))
+    clipboard.takes = false
+    for (const index of [0, 2]) {
+      await press(index)
+      expect([window.getSelection()!.toString(), button(index).textContent]).toEqual(['', NOT_COPIED.refused])
+    }
+    await press(1)
+    expect([window.getSelection()!.toString(), button(1).textContent]).toEqual([made.scriptLine, NOT_COPIED.selected])
+  })
+})
+
+describe('a drawing past the bound of a block', () => {
+  it('shows no block: the sentence stands as an alert and the three buttons rest', async () => {
+    const said = embedSaid(quay('k'.repeat(BLOCK_BOUND)))
+    draw(quay('k'.repeat(BLOCK_BOUND)))
+    expect(field()).toBeNull()
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe('refused' in said ? said.refused : '')
+    expect(buttons().map((one) => one.disabled)).toEqual([true, true, true])
+    await press(0)
+    expect(clipboard.held).toBeNull()
+  })
+})
+
+describe('the cost of the block', () => {
+  it('is one call of the maker for twenty drawings of the panel over one document, and one more when the document changes', () => {
+    act(() => useDoc.setState({ doc: quay() }))
+    for (let again = 0; again < 20; again++) act(() => root.render(<EmbedPanel />))
+    expect(makeBlock).toHaveBeenCalledTimes(1)
+    act(() => useDoc.setState({ doc: quay('Quay at dusk') }))
+    expect(makeBlock).toHaveBeenCalledTimes(2)
+    expect(field()!.textContent).toContain('Quay at dusk')
+  })
+
+  it('is one more call for an option that changes, and none while the height that is typed is none that a block takes', () => {
+    act(() => useDoc.setState({ doc: quay() }))
+    act(() => root.render(<EmbedPanel />))
+    for (const typed of ['6', '64']) type(typed)
+    expect(makeBlock).toHaveBeenCalledTimes(1)
+    type('640')
+    expect(makeBlock).toHaveBeenCalledTimes(2)
+    act(() => choices()[1].click())
+    expect(makeBlock).toHaveBeenCalledTimes(3)
+    expect(makeBlock).toHaveBeenLastCalledWith(expect.anything(), { view: '2d', height: 640 })
+  })
+})
+
+describe('names of a stranger in the drawing', () => {
+  it.each(HOSTILE)('%s: the field holds the block as text alone, and a press copies it whole', async (_what, text) => {
+    const doc = quay(text)
+    doc.nodes.crane = { ...doc.nodes.crane, label: text }
+    const made = draw(doc)
+    expect(field()!.querySelectorAll('*')).toHaveLength(2)
+    expect(field()!.textContent).toBe(`${made.div}${made.scriptLine}`)
+    expect(host.querySelectorAll('img, script, iframe, a')).toHaveLength(0)
+    await press(0)
+    expect(clipboard.held).toBe(made.block)
+  })
+})

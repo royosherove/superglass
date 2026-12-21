@@ -1,0 +1,243 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { build } from 'vite'
+import { VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
+import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
+import { STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { EMBED_WORDS } from '../src/export/dialog/embed/embedWords.ts'
+import { openApp } from './helpers.ts'
+import { pressChord } from './keys.ts'
+
+// The row Embed in HTML of the Export window, as a person uses it: the block of a made-up drawing is copied by
+// each of the three buttons, and the copied block, not a letter of it changed, shows the drawing in a page of
+// this file's own. That page meets a stand-in of the viewer: the loader of the tree with a stand-in for the
+// stage. The address of the viewer is answered by this file, and nothing is asked of any other host.
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const NAME = 'Ferry timetable'
+const DREW = 'A stand-in for the stage drew: '
+
+/**
+ * The maker of blocks. It is loaded while this file runs: the test kit of the block imports its neighbours
+ * without their endings, which the type check of this folder does not follow.
+ */
+interface Made {
+  block: string
+  div: string
+  scriptLine: string
+}
+let blockOf: (diagram: object, options?: object) => Made
+let marks: (...points: number[]) => string
+/** What the two fields of the panel ask of a block, loaded as the maker is. */
+let fieldsAsk: (fields: { view: string; height: string }) => { underHeight?: { says: string } }
+let bodyOf: (html: string) => HTMLElement
+const words = EMBED_WORDS
+test.beforeAll(async () => {
+  ;({ blockOf, bodyOf, marks } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
+  ;({ fieldsAsk } = await import(pathToFileURL(join(ROOT, 'src/export/dialog/embed/embedFields.ts')).href))
+})
+
+/** One classic script made of a source file and all that it imports. */
+async function scriptOf(entry: string): Promise<string> {
+  const made = await build({ root: ROOT, configFile: false, logLevel: 'silent', publicDir: false, build: { write: false, minify: true, lib: { entry, formats: ['iife'], name: 'made' } } })
+  const [first] = Array.isArray(made) ? made : [made]
+  if (!('output' in first)) throw new Error(`Nothing was built of ${entry}.`)
+  return first.output[0].code
+}
+
+/** A stand-in of the viewer: the loader of the tree, with a stand-in for the stage laid into it. */
+async function standInViewer(folder: string): Promise<string> {
+  const script = await scriptOf(join(ROOT, 'src/embed/loader/standInFrame.ts'))
+  const hash = `sha256-${createHash('sha256').update(script).digest('base64')}`
+  const entry = join(folder, 'viewer-entry.ts')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(entry, `import { loadBlocks } from ${JSON.stringify(join(ROOT, 'src/embed/loader/blockLoader.ts'))}\nloadBlocks(document, ${JSON.stringify({ script, hash, version: '0.0.0-stand-in' })})\n`)
+  return scriptOf(entry)
+}
+
+const servers: Server[] = []
+test.afterEach(() => {
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+/** A server of one page and nothing else, on this machine alone: the address of its folder. */
+async function served(page: string): Promise<string> {
+  const server = createServer((request, answer) => {
+    if (request.url === '/report.html') answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page)
+    else answer.writeHead(404).end()
+  })
+  servers.push(server)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+}
+
+type App = { __app: { useDoc: { getState: () => { newDocument: (name: string) => void; addNode: (input: object) => unknown; doc: { layers: { id: string }[] } } } } }
+
+/** Lays a made-up drawing of three shapes into the app. */
+const drawn = (page: Page, name: string): Promise<void> =>
+  page.evaluate((title) => {
+    const { useDoc } = (window as unknown as App).__app
+    useDoc.getState().newDocument(title)
+    const layerId = useDoc.getState().doc.layers[0].id
+    for (const [index, label] of ['Pier', 'Ferry', 'Island'].entries()) useDoc.getState().addNode({ kind: 'box', layerId, x: index * 6, z: 0, label })
+  }, name)
+
+const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText())
+
+/** What the attribute of a copied block holds: the diagram and the options beside it. */
+const heldBy = (block: string): Record<string, unknown> => JSON.parse(bodyOf(block).querySelector('div')!.getAttribute(BLOCK_ATTRIBUTE.written)!) as Record<string, unknown>
+
+/** The Export window with the row Embed in HTML in hand, over a made-up drawing. */
+async function rowInHand(page: Page, name: string) {
+  await drawn(page, name)
+  await pressChord(page, 'Mod+E', 'windows')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await dialog.getByRole('option', { name: new RegExp(`^${words.row}`) }).click()
+  const copyBlock = async (): Promise<string> => {
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await dialog.getByRole('button', { name: words.copyBlock, exact: true }).click()
+    await expect.poll(() => clipboard(page)).not.toBe('')
+    return clipboard(page)
+  }
+  return { dialog, field: dialog.getByRole('textbox', { name: words.field }), copyBlock }
+}
+
+test('the block of a drawing is copied whole and in its two parts, and the copied block shows the drawing in a page of its own', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  await drawn(page, NAME)
+
+  // First the drawing as a file: what the block must hold.
+  await pressChord(page, 'Mod+E', 'windows')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  await dialog.locator('[role="option"][data-format="json"]').click()
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: /^Export JSON/ }).click()])
+  const made = blockOf(JSON.parse(readFileSync(await download.path(), 'utf8')) as object)
+  await expect(dialog).toBeHidden()
+
+  // The row in hand: the panel stands, the foot holds Close alone, and each button copies its part to the letter.
+  await pressChord(page, 'Mod+E', 'windows')
+  await dialog.getByRole('option', { name: new RegExp(`^${words.row}`) }).click()
+  await expect(dialog.getByRole('textbox', { name: words.field })).toContainText(made.scriptLine)
+  await expect(dialog.getByRole('button', { name: /^Export/ })).toHaveCount(0)
+  await expect(dialog.getByText(words.close, { exact: true })).toBeVisible()
+  const copied: Record<string, string> = {}
+  for (const [button, part] of [[words.copyBlock, made.block], [words.copyScriptLine, made.scriptLine], [words.copyDiv, made.div]] as const) {
+    await dialog.getByRole('button', { name: button, exact: true }).click()
+    await expect.poll(() => clipboard(page)).toBe(part)
+    copied[button] = await clipboard(page)
+  }
+  await page.screenshot({ path: test.info().outputPath('row-in-hand.png') })
+  expect(errors).toEqual([])
+
+  // The copied block in a page of its own, between two paragraphs. The address of its script line is answered
+  // here, by the stand-in, once the sentence of the block was read; any other address outside this machine is stopped.
+  const block = copied[words.copyBlock]
+  const base = await served(`<!doctype html><meta charset="utf-8"><title>Harbour notes</title><body><p>Before.</p>${block}<p>After.</p>`)
+  const viewer = await standInViewer(test.info().outputPath('stand-in'))
+  const report = await context.newPage()
+  const asked: [address: string, answered: string][] = []
+  const stopped: string[] = []
+  let viewerMayCome = (): void => {}
+  const sentenceRead = new Promise<void>((resolve) => (viewerMayCome = resolve))
+  await report.route('**/*', async (route) => {
+    const address = route.request().url()
+    if (address === VIEWER_ADDRESS) {
+      asked.push([address, 'this file, with the stand-in'])
+      await sentenceRead
+      return route.fulfill({ contentType: 'text/javascript', body: viewer })
+    }
+    if (address.startsWith(base)) {
+      asked.push([address, 'the server of this file'])
+      return route.continue()
+    }
+    stopped.push(address)
+    return route.abort()
+  })
+  await report.goto(`${base}report.html`, { waitUntil: 'domcontentloaded' })
+  const shown = report.locator(`div.${BLOCK_CLASS.written}`)
+  await expect(shown).toHaveText(bodyOf(made.div).querySelector('div')!.textContent)
+  await expect(shown).not.toHaveAttribute(STATE_ATTRIBUTE, 'shown')
+  viewerMayCome()
+  await expect(shown).toHaveAttribute(STATE_ATTRIBUTE, 'shown')
+  const standIn = shown.frameLocator('iframe').locator('body')
+  await expect(standIn).toHaveText(`${DREW}${NAME}`)
+  expect(asked.filter(([address]) => address === VIEWER_ADDRESS)).toHaveLength(1)
+  expect(stopped).toEqual([])
+  await report.screenshot({ path: test.info().outputPath('page-of-its-own.png') })
+
+  const said = {
+    blockLength: block.length,
+    clipboard: Object.entries(copied).map(([button, text]) => ({ button, length: text.length, begins: text.slice(0, 80) })),
+    state: await shown.getAttribute(STATE_ATTRIBUTE),
+    standInDrew: await standIn.innerText(),
+    asked: asked.map(([address, answered]) => ({ address: address === VIEWER_ADDRESS ? 'the address of the script line' : address.slice(base.length - 1), answered })),
+    stopped,
+  }
+  writeFileSync(test.info().outputPath('said.json'), JSON.stringify(said, null, 2))
+})
+
+test('the two fields write the view and the height into the copied block, and a height outside its bounds is said and not written', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  const { dialog, field, copyBlock } = await rowInHand(page, NAME)
+  const height = dialog.getByRole('textbox', { name: words.height })
+
+  // At rest the block holds the diagram alone.
+  const bare = heldBy(await copyBlock())
+  expect(Object.keys(bare)).toEqual(['diagram'])
+
+  await dialog.getByRole('radio', { name: '3D', exact: true }).click()
+  await height.fill('480')
+  await expect(field).toContainText('"height":480')
+  const withBoth = await copyBlock()
+  expect(heldBy(withBoth)).toEqual({ ...bare, view: '3d', height: 480 })
+  expect(withBoth).toBe(blockOf(bare.diagram as object, { view: '3d', height: 480 }).block)
+  await page.screenshot({ path: test.info().outputPath('two-fields.png') })
+
+  // A height that a block does not take: the sentence stands under the field, and the block keeps the view alone.
+  await height.fill('4001')
+  await expect(dialog.getByText(fieldsAsk({ view: '3d', height: '4001' }).underHeight!.says, { exact: true })).toBeVisible()
+  await expect(field).not.toContainText('"height":480')
+  expect(heldBy(await copyBlock())).toEqual({ ...bare, view: '3d' })
+  await page.screenshot({ path: test.info().outputPath('height-refused.png') })
+
+  // An empty field asks for the usual box again.
+  await height.fill('')
+  await dialog.getByRole('radio', { name: 'Its own view', exact: true }).click()
+  expect(heldBy(await copyBlock())).toEqual(bare)
+  expect(errors).toEqual([])
+})
+
+test('a name with markup is drawn as text and copied to the letter, and the block follows a drawing that changes under the open panel', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  const name = `${marks(0x27, 0x3e, 0x3c)}img src=x onerror=alert(1)${marks(0x3e, 0x3c)}/div${marks(0x3e, 0x3c)}script${marks(0x3e)}`
+  const { field, copyBlock } = await rowInHand(page, name)
+
+  await expect(field.locator('*')).toHaveCount(2)
+  await expect(field.locator('img, script, iframe, a')).toHaveCount(0)
+  const copied = await copyBlock()
+  expect((heldBy(copied).diagram as { name: string }).name).toBe(name)
+  expect(await field.innerText()).toBe(copied)
+
+  // A shape laid into the drawing while the panel is open, as an agent lays one.
+  await expect(field).not.toContainText('Lighthouse')
+  await page.evaluate(() => {
+    const { useDoc } = (window as unknown as App).__app
+    useDoc.getState().addNode({ kind: 'box', layerId: useDoc.getState().doc.layers[0].id, x: 18, z: 0, label: 'Lighthouse' })
+  })
+  await expect(field).toContainText('Lighthouse')
+  expect(JSON.stringify(heldBy(await copyBlock()).diagram)).toContain('Lighthouse')
+  expect(errors).toEqual([])
+})

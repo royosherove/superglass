@@ -9,7 +9,6 @@ import { ReaderBar } from './readerBar'
 import { TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME } from './readerBarWords'
 import { StageBoundary } from './stageBoundary'
-import { LINE_STANDS, wheelLine } from './wheelLine'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -31,7 +30,14 @@ function drawn(stage: React.ReactNode = <p>A drawing.</p>): void {
 const bar = () => document.querySelector<HTMLElement>('[role="toolbar"]')
 const controls = () => [...document.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')]
 const stands = () => bar()?.style.opacity === '1'
-const line = () => [...document.querySelectorAll('[role="status"]')].map((said) => said.textContent)
+/** What stands in the frame beside the stage, by its role. */
+const beside = () => [...(bar()?.parentElement?.children ?? [])].map((part) => part.getAttribute('role'))
+/** A wheel turned in the frame with no key held, and whether its default was refused by the time it left the frame. */
+function wheelRefused(): boolean {
+  const wheel = new Event('wheel', { bubbles: true, cancelable: true })
+  act(() => void document.body.dispatchEvent(wheel))
+  return wheel.defaultPrevented
+}
 
 /** The frame hears a thing of its reader: on its root, or on its window where `at` says so. */
 function heard(kind: string, more: object = {}, at: EventTarget = document.documentElement): void {
@@ -174,22 +180,18 @@ describe('the bar of a reader over an embedded diagram', () => {
     expect([words, left, useUI.getState().viewMode]).toEqual([['keydown'], [false, false, false, false, false, false, false], '2d'])
   })
 
-  it('at the first plain wheel the line that says how to zoom stands under the bar, once, and goes after a while', () => {
+  it('keeps the page from scrolling under a plain wheel for as long as it stands, and says nothing at any wheel: the bar stands alone', () => {
     drawn()
-    const wheel = () => act(() => void window.dispatchEvent(new Event('wheel', { cancelable: true })))
-    wheel()
-    const said = [line(), bar()?.nextElementSibling?.getAttribute('role')]
-    act(() => void vi.advanceTimersByTime(LINE_STANDS))
-    wheel()
-    expect([said, line()]).toEqual([[[wheelLine()], 'status'], []])
+    const refused = [wheelRefused(), wheelRefused()]
+    expect([refused, beside()]).toEqual([[true, true], ['toolbar']])
   })
 
-  it('goes with a stage that throws: the sentence stands alone, a wheel says no line and a key turns nothing', () => {
+  it('goes with a stage that throws: the sentence stands alone, a wheel is left to the page and a key turns nothing', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     drawn(<Throws />)
-    act(() => void window.dispatchEvent(new Event('wheel', { cancelable: true })))
+    const refused = wheelRefused()
     keyDown('3', 'Digit3')
-    expect([document.body.textContent, bar(), line(), useUI.getState().viewMode]).toEqual([SENTENCES['no diagram'], null, [], '2d'])
+    expect([document.body.textContent, bar(), refused, useUI.getState().viewMode]).toEqual([SENTENCES['no diagram'], null, false, '2d'])
   })
 })
 

@@ -8,18 +8,17 @@ function frame() {
     addEventListener: (kind: string, hears: (event: never) => void, how: unknown) => void laid.set(kind, { hears, how }),
     removeEventListener: (kind: string, hears: (event: never) => void) => void (laid.get(kind)?.hears === hears && laid.delete(kind)),
   }
-  const first = vi.fn()
-  const stop = beAGoodGuest(window as unknown as Window, first)
+  const stop = beAGoodGuest(window as unknown as Window)
   /** Hands the frame an event, and answers with what the frame did with it. */
   const hand = (kind: string, held: object = {}) => {
     const event = { ...held, preventDefault: vi.fn(), stopPropagation: vi.fn() }
     laid.get(kind)?.hears(event as never)
     return { refused: event.preventDefault.mock.calls.length, stopped: event.stopPropagation.mock.calls.length }
   }
-  return { laid, first, stop, hand }
+  return { laid, stop, hand }
 }
 
-const LEFT_TO_THE_PAGE = { refused: 0, stopped: 1 }
+/** The wheel goes on down to the stage, and the page neither scrolls nor zooms. */
 const THE_STAGES = { refused: 1, stopped: 0 }
 
 describe('a diagram as a guest in a page', () => {
@@ -31,8 +30,8 @@ describe('a diagram as a guest in a page', () => {
     ['a plain wheel', {}],
     ['a wheel with Shift', { shiftKey: true }],
     ['a wheel with Alt', { altKey: true }],
-  ])('%s is the page’s: nothing under the window hears it and nobody refuses it', (_what, held) => {
-    expect(frame().hand('wheel', held)).toEqual(LEFT_TO_THE_PAGE)
+  ])('%s is the stage’s, as on the canvas of the app: it goes on down, and the page is kept from scrolling', (_what, held) => {
+    expect(frame().hand('wheel', held)).toEqual(THE_STAGES)
   })
 
   it.each([
@@ -43,12 +42,9 @@ describe('a diagram as a guest in a page', () => {
     expect(frame().hand('wheel', held)).toEqual(THE_STAGES)
   })
 
-  it('says the first wheel that it left to the page, once', () => {
-    const { first, hand } = frame()
-    hand('wheel', { ctrlKey: true })
-    expect(first).toHaveBeenCalledTimes(0)
-    for (let turn = 0; turn < 5; turn += 1) hand('wheel')
-    expect(first).toHaveBeenCalledTimes(1)
+  it('keeps the page still at every plain wheel, the sixth as the first', () => {
+    const { hand } = frame()
+    expect(Array.from({ length: 6 }, () => hand('wheel'))).toEqual(Array.from({ length: 6 }, () => THE_STAGES))
   })
 
   it('a right press that did not drag gives the menu of the browser: nothing under the window hears the ask', () => {

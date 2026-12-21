@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer } from 'react'
 import type { CSSProperties, SyntheticEvent } from 'react'
 import { useUI } from '../../store/uiStore'
 import { beAGoodGuest } from './guestManners'
@@ -7,23 +7,22 @@ import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShow
 import type { Heard } from './readerBarShows'
 import { BAR_NAME, BAR_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
-import { LINE_PLATE, LINE_STANDS, wheelLine } from './wheelLine'
 
 /**
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
- * 3D, fits the drawing and zooms it, and under it the one line that says how the wheel zooms. The bar is drawn
- * only while the pointer is over the frame, while one of its controls has the keyboard, and for a while after
- * a touch (./readerBarShows.ts); the touch that brings it presses none of its controls. The keyboard reaches it
- * at any time, and its keys are heard while the frame has the keyboard (./readerBarActs.ts).
+ * 3D, fits the drawing and zooms it. The bar is drawn only while the pointer is over the frame, while one of its
+ * controls has the keyboard, and for a while after a touch (./readerBarShows.ts); the touch that brings it
+ * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
+ * the keyboard (./readerBarActs.ts).
  *
  * It keeps the manners of a guest for as long as it stands (./guestManners.ts), and it stands beside the stage:
  * where the stage throws, the bar, its keys and the manners go with it.
  */
 
-/** The top of the frame, from side to side: the bar in its middle, the line under the bar. No press meets the place itself. */
-const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '0 12px', pointerEvents: 'none' }
+/** The top of the frame, from side to side: the bar in its middle. No press meets the place itself. */
+const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right: 0, display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }
 
-/** A plate of the browser's own colours, light or dark as the reader has set them, as the line and the sentences are. */
+/** A plate of the browser's own colours, light or dark as the reader has set them, as the sentences are. */
 const BAR: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -85,18 +84,6 @@ function fromTheKeyboard(control: Element): boolean {
   }
 }
 
-/** Whether the line of the wheel is said: from the first plain wheel that was left to the page, for a while. The manners of a guest are kept here. */
-function useWheelLine(): boolean {
-  const [said, say] = useState(false)
-  useLayoutEffect(() => beAGoodGuest(window, () => say(true)), [])
-  useEffect(() => {
-    if (!said) return
-    const gone = setTimeout(() => say(false), LINE_STANDS)
-    return () => clearTimeout(gone)
-  }, [said])
-  return said
-}
-
 export function ReaderBar() {
   const in3d = useUI((ui) => ui.viewMode === '3d')
   const [heard, hear] = useReducer(hearing, NOTHING_HEARD)
@@ -106,7 +93,7 @@ export function ReaderBar() {
     press.stopPropagation()
     hear('press let go')
   }
-  const lineSaid = useWheelLine()
+  useLayoutEffect(() => beAGoodGuest(window), [])
   useLayoutEffect(() => hearTheFrame(window, hear), [])
   useEffect(() => {
     if (heard.touches === 0) return
@@ -139,11 +126,6 @@ export function ReaderBar() {
         {control('zoomOut', { sign: true })}
         {control('zoomIn', { sign: true })}
       </div>
-      {lineSaid && (
-        <p role="status" style={LINE_PLATE}>
-          {wheelLine()}
-        </p>
-      )}
     </div>
   )
 }

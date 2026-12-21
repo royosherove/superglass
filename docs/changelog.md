@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- A diagram can stand in a web page of your own, and you no longer write its block by hand. Open
+  Export (in the File menu, or by a right click on an empty place of the drawing), choose "Embed in
+  HTML" at the foot of the list of formats, press "Copy the block" and paste it into your page. Two
+  more buttons copy its two parts on their own, its div and its script line, for a page that wants
+  them in different places. "Opens in" sets whether the diagram shows flat or in 3D first, and
+  "Height" how tall it stands in the page, in pixels; left as they are, the diagram opens in its own
+  view in a box of the usual size. In the page people can look around and cannot change the
+  diagram. Scrolling the mouse wheel over the diagram zooms it, as in the app; to scroll the page,
+  move the pointer off the diagram. The block holds the whole diagram, also the layers and notes
+  that are hidden at first. The script line names the address of the viewer, which
+  answers only from the next release on; from then on the page needs the internet, for it loads the
+  viewer when it opens. To try it on this computer before that: run `node scripts/build-viewer.mjs`,
+  which writes `dist/v1/viewer.min.js`, copy that file next to your page, and in the script line of
+  your page put the name of that file, `viewer.min.js`, where the address stands. The page then
+  shows the diagram, opened from the disk or from a local web server.
 - Your agent or a script gives a shape a gradient and takes it off again. In the `style` of `addShape`,
   `updateShape` and `updateWhere`, `fillFrom` and `fillTo` are the two colours and `fillDirection` is
   `down`, `right`, `up` or `left`. `fillTo` alone starts at the colour the shape has, and

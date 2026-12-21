@@ -1,11 +1,12 @@
 /**
- * The manners of a diagram that is a guest in a page of a person's own. The page scrolls under a plain wheel
- * and under one finger, as it does over its text; the diagram zooms under a pinch and under the wheel with
- * Ctrl or Cmd held. A right press that did not drag gives the menu of the browser.
+ * The manners of a diagram that is a guest in a page of a person's own. The wheel over the diagram is the
+ * diagram's, as on the canvas of the app: it zooms with no key held, and so do a pinch and the wheel with
+ * Ctrl or Cmd. The page stands still meanwhile, at the two ends of the zoom too, and scrolls under a wheel
+ * beside the diagram and under one finger. A right press that did not drag gives the menu of the browser.
  *
  * The stage itself takes every wheel and every right press for the drawing, as it must in the app. Nothing
  * of the stage changes here: each event is heard at the window of the frame on its way down, before the
- * canvas hears it, and stopped there where it is the page's.
+ * canvas hears it, and the ask for a menu is stopped there where it is the page's.
  */
 
 /** How far a right press must move, in pixels, to be a drag of the camera and not a press for the menu. */
@@ -16,21 +17,10 @@ type FrameWindow = Pick<Window, 'addEventListener' | 'removeEventListener'>
 
 const ON_THE_WAY_DOWN = { capture: true, passive: false } as const
 
-/**
- * Keeps the manners in a frame, and answers with the way to stop. `firstPlainWheel` is called once, at the
- * first wheel that was left to the page.
- */
-export function beAGoodGuest(frame: FrameWindow, firstPlainWheel: () => void): () => void {
-  let leftToThePage = false
-  const onWheel = (wheel: WheelEvent): void => {
-    // A pinch comes as a wheel with Ctrl. It is refused here too, wherever in the frame it is turned: a browser would zoom the whole page.
-    if (wheel.ctrlKey || wheel.metaKey) return wheel.preventDefault()
-    // Nobody refuses a plain wheel: the canvas never hears it, and the frame has nothing of its own to scroll.
-    wheel.stopPropagation()
-    if (leftToThePage) return
-    leftToThePage = true
-    firstPlainWheel()
-  }
+/** Keeps the manners in a frame, and answers with the way to stop. */
+export function beAGoodGuest(frame: FrameWindow): () => void {
+  // Every wheel goes on down to the stage. It is refused here, wherever in the frame it is turned, as the stage hears none over a control of the bar: the page would scroll, and at a pinch, which comes as a wheel with Ctrl, a browser would zoom the whole page.
+  const onWheel = (wheel: WheelEvent): void => wheel.preventDefault()
 
   let rightPress: { x: number; y: number } | undefined
   const onPointerDown = (press: PointerEvent): void => {

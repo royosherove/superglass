@@ -8,8 +8,8 @@
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr);
   column-gap: var(--sp-4);
-  /* Tall enough to show every format without scrolling; shorter only when the window is. */
-  height: min(566px, calc(100vh - 180px));
+  /* Tall enough to show every format, and the row under them, without scrolling; shorter only when the window is. */
+  height: min(638px, calc(100vh - 180px));
   min-height: 240px;
   transition: opacity var(--dur) var(--ease);
 }
@@ -42,7 +42,7 @@
 }
 
 .xd--switch {
-  height: min(566px, calc(100vh - 180px - 28px - var(--sp-2)));
+  height: min(638px, calc(100vh - 180px - 28px - var(--sp-2)));
 }
 
 /* Said, not shown: the line that tells a screen reader an export started and how far along it is. */
@@ -233,6 +233,43 @@
     );
     animation: xd-cut linear both;
     animation-timeline: scroll(self);
+  }
+}
+
+/* The row under the formats has no tick box: its icon stands under the icons of the formats. */
+.xd__formats--ticks .xd__format--no-tick .xd__format-icon {
+  grid-column: 2;
+}
+
+/*
+ * In a window too short for the whole list the row under the formats is still in sight with every format: the
+ * rows sit as close as they do under the switch, and that row stands as its name alone, without the title of
+ * its group and the line under its name. Under the switch it stands closer again.
+ */
+@media (max-height: 860px) {
+  .xd__formats--under .xd__format {
+    padding-block: 1px 2px;
+  }
+
+  .xd__formats--under .xd__group + .xd__group {
+    margin-top: 2px;
+  }
+
+  .xd__formats--under .xd__group-title {
+    padding-bottom: 0;
+  }
+
+  .xd__group--under .xd__group-title,
+  .xd__group--under .xd__format-about {
+    display: none;
+  }
+
+  .xd--switch .xd__formats--under .xd__group--under {
+    margin-top: 0;
+  }
+
+  .xd--switch .xd__formats--under .xd__group--under .xd__format {
+    padding-block: 0 1px;
   }
 }
 
@@ -481,4 +518,56 @@
 .xd__progress {
   flex: 1;
   min-width: 0;
+}
+
+/* ------------------------------------------------------------------ embed in HTML */
+
+.xd__embed-says {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* The block to paste: it takes the room that the panel has left, and scrolls. */
+.xd__embed-field {
+  flex: 1 1 72px;
+  min-height: 72px;
+  padding: var(--sp-2) var(--sp-3);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.xd__embed-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.xd__embed-field code {
+  display: block;
+  font: inherit;
+}
+
+.xd__embed-between {
+  display: block;
+  padding: var(--sp-1) 0;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.xd__embed-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
