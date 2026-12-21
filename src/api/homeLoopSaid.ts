@@ -139,6 +139,36 @@ export const noHomeLoopRef = (field: string, written: string): string => `"${fie
 /** A loop in a list of the loops that are there. */
 export const homeLoopListed = (id: ID, home: string, end: string): string => `${id} (${home} to ${end})`
 
+/** How many loops a refusal lists of the loops that are there, before it counts the rest. */
+export const MOST_LOOPS_LISTED = 8
+
+/** What the action that selects answers where `loops` holds more than one loop, or shapes or connectors stand beside it. */
+export const LOOPS_TAKES_ONE = '"loops" takes one loop, and no shapes or connectors beside it.'
+
+/** What the action that selects answers where `loops` is no list of ids; `written` is what was sent, as a sentence shows it. */
+export const noLoopsList = (written: string): string => `"loops" must be a list with the id of one loop, not ${written}.`
+
+/** How a refusal begins where a click of the person would pick nothing either. */
+const NO_CLICK_EITHER = 'The loop was not picked: the person could not click it on this page either.'
+
+/**
+ * Why a page did not pick the loop that the action that selects names. Nothing is picked then, and what was
+ * selected stays: `gone` where the diagram on its stage has no loop of this id (`id` as a sentence says one),
+ * `aside` where a shape of the loop is on a layer that the page has put away (`why` names it), `heldBack` while
+ * other things stand out on the page, `otherTool` while the person holds a tool that does not select.
+ */
+export const LOOP_NOT_PICKED = {
+  gone: (id: string): string => `This page has no loop ${id} on its stage.`,
+  presenting: 'The person is presenting: no loop is picked on a page that presents.',
+  aside: (why: string): string => `The loop was not picked: ${why}.`,
+  heldBack: `${NO_CLICK_EITHER} Other things stand out there for now, and every loop is held back with the rest.`,
+  otherTool: `${NO_CLICK_EITHER} They hold a tool that does not select: a click picks a loop only with the tool that selects.`,
+  outOfReach: `${NO_CLICK_EITHER} One of its two shapes is not shown, or one of their layers is hidden or out of focus, or both layers are locked.`,
+} as const
+
+/** The loop that is picked, in the line of what is selected: `said` is the loop as a list says one, or its id alone where the diagram no longer holds it. */
+export const homeLoopPicked = (said: string): string => `loop ${said}`
+
 /** No loop has this id in the diagram (`where`); `there` lists the loops that it has, or is empty. */
 export const noHomeLoopCalled = (written: string, where: string, there: string): string =>
   `there is no loop ${written} in ${where}. ${there === '' ? 'There are no loops there yet.' : `Loops there: ${there}.`}`

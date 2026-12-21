@@ -1,6 +1,6 @@
 import type { ID, Seconds, StationId } from '../model/types'
 import { pieceInHand } from '../runDebug/inHand'
-import { afterRing, arrivingAt, atWork, beatAt, lastShownAtWork, ownShapes, restBeat, shownAtWork, workedSince, workingLook } from '../runDebug/working'
+import { afterRing, afterShare, arrivingAt, atWork, beatAt, lastShownAtWork, ownShapes, restBeat, ringGone, shownAtWork, workedSince, workingLook } from '../runDebug/working'
 import type { WorkingLook } from '../runDebug/working'
 import { useDoc } from '../store/docStore'
 import type { RunFrame, RunReader, StationNow } from './engine'
@@ -35,6 +35,8 @@ const lastAtWork = new Map<ID, number>()
 const workBegan = new Map<ID, number>()
 /** The shapes the picture before showed at work. */
 let atWorkBefore: ReadonlySet<ID> = new Set()
+/** Until when a ring is left of the work noted so far, whole or fading, in the same seconds: reckoned with each picture (`ringGone`). */
+let ringsUntil = Number.NEGATIVE_INFINITY
 /** When a live event last came to each shape, in seconds of watching (`playbackInternals.watch`). */
 const lastLive = new Map<ID, number>()
 /** The shapes at which the piece of work in hand is worked on in the picture in hand. */
@@ -66,6 +68,7 @@ export function noteWork(frame: RunFrame, reader: RunReader, scope: StationId, w
   }
   const played = playbackInternals.played()
   const atWorkNow = new Set<ID>()
+  ringsUntil = Number.NEGATIVE_INFINITY
   for (const [id, now] of frame.stations) {
     const working = atWork(now)
     if (working) atWorkNow.add(id)
@@ -76,8 +79,18 @@ export function noteWork(frame: RunFrame, reader: RunReader, scope: StationId, w
     if (working || (visitEnded && workEnded(reader, stationIdOf(id, scope), before, frame.time))) lastAtWork.set(id, played)
     // Work this picture is the first to show: the beat it is shown for begins here.
     if (working && !atWorkBefore.has(id)) workBegan.set(id, played)
+    ringsUntil = Math.max(ringsUntil, ringGone(lastAtWork.get(id), workBegan.get(id)))
   }
   atWorkBefore = atWorkNow
+}
+
+/**
+ * Whether any shape of the picture in hand is shown at work, whole or fading: answered from what `noteWork`
+ * reckoned as it walked the shapes of that picture, so asking costs no walk. At rest the picture says its own
+ * moment alone, as its rings do.
+ */
+export function workShows(): boolean {
+  return atWorkBefore.size > 0 || (useRun.getState().playing && playbackInternals.played() < ringsUntil)
 }
 
 /**
@@ -142,13 +155,34 @@ function liveRing(nodeId: ID): number {
  * picture has it, as with no run on the stage); none where it is not shown at work.
  */
 export function workingAt(nodeId: ID, now: StationNow | null): WorkingLook | undefined {
+  const { shown, since } = workNoted(nodeId)
+  const after = Math.max(since === undefined ? 0 : afterRing(since), liveRing(nodeId))
+  return workingLook(shown && !atWork(now) ? SHOWN_AT_WORK : now, after, own.has(nodeId), inHand)
+}
+
+/**
+ * How far a shape is at work in the picture in hand, 0 to 1, where `now` is what that picture says of it: 1 for
+ * as long as its ring of work is shown whole, then evenly down to 0 through the moment in which the ring after
+ * its work fades. A live event from outside is no work of a run and counts for nothing here.
+ */
+export function workShare(nodeId: ID, now: StationNow | null): number {
+  const { shown, since } = workNoted(nodeId)
+  if (shown || atWork(now)) return 1
+  return since === undefined ? 0 : afterShare(since)
+}
+
+/**
+ * What the pictures under the clock noted of the work at a shape, at this moment: whether work that a picture
+ * showed is still shown for its beat, and the seconds of watching since the shape was last shown at work
+ * (undefined: never).
+ */
+function workNoted(nodeId: ID): { shown: boolean; since: number | undefined } {
   const { playing } = useRun.getState()
   const played = playbackInternals.played()
   // At rest the picture says its own moment alone: nothing is left there of the work shown before, whole or fading.
   const began = playing ? workBegan.get(nodeId) : undefined
   const last = lastShownAtWork(playing ? lastAtWork.get(nodeId) : undefined, began, played)
-  const after = Math.max(last === undefined ? 0 : afterRing(played - last), liveRing(nodeId))
-  return workingLook(shownAtWork(began, played) && !atWork(now) ? SHOWN_AT_WORK : now, after, own.has(nodeId), inHand)
+  return { shown: shownAtWork(began, played), since: last === undefined ? undefined : played - last }
 }
 
 /** What a picture says of a shape that is at work: for the shape whose work is over and still shown (`shownAtWork`). */

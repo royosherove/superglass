@@ -895,7 +895,7 @@ describe('dynamic lists', () => {
     expect(kinds(basic.slice(-3))).toEqual(['separator', ...IN_BASIC])
     expect(basic[basic.length - 1]).toMatchObject({ title: 'Present', chord: 'Shift+5', enabled: true })
     expect(basic[basic.length - 4]).toMatchObject({ type: 'submenu', title: 'Interface' })
-    // Where a run goes in time the spotlight cannot be turned: no row for it, the three modes stand.
+    // Where the spotlight cannot be turned there is no row for it: the three modes stand.
     const inTime = foot(FOOT.map((id) => command(id, { enabled: () => id !== 'factory.present.spotlight' })))
     expect(kinds(inTime.slice(-3))).toEqual(FOOT.slice(0, 3))
     // No rule stands between "Names" and "Icon set": the row more keeps the menu inside a window 720 px tall.

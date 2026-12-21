@@ -150,7 +150,7 @@ function notAnId(packs: string, id: string): string | null {
 const inside = (folder: string, as: string): string => path.join(folder, ...as.split('/'))
 
 /** The bytes of a file of the look, read again; null where it is not the file that the look read any more: by what its listing said of it, or by its bytes. */
-function again(file: LookedFile<LookEntry>): Buffer | null {
+export function again(file: LookedFile<LookEntry>): Buffer | null {
   const bytes = listedBytes(file)
   return bytes !== null && sha256Of(bytes) === file.sha256 ? bytes : null
 }
@@ -291,7 +291,7 @@ async function land(incoming: string, as: string): Promise<void> {
 }
 
 /** Takes away what one step made, the last first: a file by its name, a folder only where it is empty. */
-function takeAway(made: readonly string[]): void {
+export function takeAway(made: readonly string[]): void {
   for (const name of made.toReversed()) {
     try {
       if (standingAt(name)?.isDirectory()) rmdirSync(name)

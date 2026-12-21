@@ -4065,6 +4065,8 @@ curl http://127.0.0.1:4317/api/diagrams/checkout/ui
 }
 ```
 
+While the person has a loop picked, `selection` also has `"loops"` with the id of that one loop, and nothing else is selected: `{ "shapes": [], "connectors": [], "loops": ["h1"] }`. The text then says the loop by its id and its two end shapes: `Selected: loop h1 (n1 "Coding agent" to n4 "Tests")`. With no loop picked there is no `"loops"`.
+
 A tab also says what is being watched in the AI factory interface. `view` has:
 
 | field | |
@@ -4160,6 +4162,7 @@ that has the diagram open:
 | action | does |
 | --- | --- |
 | `{ "type": "select", "shapes": [..], "connectors": [..] }` | selects them (both empty: clears the selection) |
+| `{ "type": "select", "loops": ["h1"] }` | picks that one loop on the person's page, as a click on its line does; nothing else stays selected. `loops` takes the id of one loop of the diagram on the stage, with no shapes or connectors beside it. Only this HTTP API takes `loops`: the MCP tool `select` and the command line take no loop yet. Where the person could not click it (one of its shapes is not shown or is on a hidden layer, a layer is out of focus, both layers are locked, other things stand out for a while, or they hold a tool that does not select) or while they present, nothing is picked and the answer says why |
 | `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them. In the place of `shapes`, `"where": { "family": "Agents" }` shows every shape that matches a rule with `concept`, `kind`, `family`, `does` or `state`, as in the table of rules for shapes under [`updateWhere`](#updatewhere). A `state` that no shape of the diagram has is refused, and the refusal names the states that are there. The `actions` of the answer name the shapes that matched; a rule that matches no shape is refused and the view stays as it is |
 | `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
 | `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |

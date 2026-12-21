@@ -820,6 +820,8 @@ class Session {
       useUI.subscribe((state, previous) => {
         if (
           state.selection !== previous.selection ||
+          // A picked loop that is let go leaves the selection as it was.
+          state.pickedHomeLoopId !== previous.pickedHomeLoopId ||
           state.shownNodeIds !== previous.shownNodeIds ||
           state.focusLayerIds !== previous.focusLayerIds ||
           state.activeLayerId !== previous.activeLayerId ||

@@ -59,7 +59,17 @@ const WORK_AFTER = 0.55
  * shown whole.
  */
 export function afterRing(since: number): number {
-  return since >= 0 && since < WORK_LEAST ? WORK_AFTER * (1 - since / WORK_LEAST) : 0
+  return WORK_AFTER * afterShare(since)
+}
+
+/**
+ * How far through the moment after its work a shape still is, `since` seconds of watching after it was last at
+ * work: 1 at that moment, evenly down to 0 at `WORK_LEAST`. The ring after the work is this share of
+ * `WORK_AFTER`; whoever lets the rest of a drawing step back for the shapes at work lets the shape follow them by
+ * it, with no step where its work ends.
+ */
+export function afterShare(since: number): number {
+  return since >= 0 && since < WORK_LEAST ? 1 - since / WORK_LEAST : 0
 }
 
 /**
@@ -86,6 +96,16 @@ export function lastShownAtWork(last: number | undefined, began: number | undefi
   const shown = began === undefined ? undefined : Math.min(now, began + WORK_BEAT)
   if (last === undefined || shown === undefined) return last ?? shown
   return Math.max(last, shown)
+}
+
+/**
+ * The moment from which nothing is left of a shape's ring, whole or fading, when no later picture shows it at
+ * work: `WORK_LEAST` after it was last shown at work (`lastShownAtWork`). Before every moment for a shape that
+ * neither worked nor was shown. All in seconds of watching.
+ */
+export function ringGone(last: number | undefined, began: number | undefined): number {
+  const shown = lastShownAtWork(last, began, Number.POSITIVE_INFINITY)
+  return shown === undefined ? Number.NEGATIVE_INFINITY : shown + WORK_LEAST
 }
 
 const NO_SHAPES: ReadonlySet<ID> = new Set()

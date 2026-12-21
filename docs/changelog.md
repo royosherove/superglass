@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `superglass pack new ./my-pack` starts a pack of your own: it writes the files of the starter pack into
+  a new folder, for you to change. `superglass pack check ./my-pack` then says whether Superglass takes it.
+  The command never writes over a folder or a file that is already there, and it installs nothing.
+- An agent can see which loop you have picked, and can point at one for you. When you click a loop,
+  the view that an agent reads names it by its id and its two end shapes. An agent that uses the HTTP
+  API can also pick a loop on your page, so that you see which one it means; the MCP tools and the
+  command line cannot pick a loop yet. Where you could not click that loop yourself (for example one
+  of its shapes is hidden, or both of its layers are locked) or while you present, nothing is picked
+  and the agent is told why.
+- Presenting from Simulate, Observe or Bottleneck now follows "Spotlight" too: the shapes that are at
+  work stand out and the rest of the drawing steps back a little. Where the view lights something of
+  its own, such as the chain of a bottleneck, that stands out instead. Untick "Spotlight" on the line at
+  the top right, or "Spotlight while presenting" in the View menu, to see the whole drawing.
 - In the example "A bike share in layers" under "C4", the seven machines of the bottom layer and the load
   balancer each open a diagram of what is inside them, as they do in "Where a bike share runs". There, the
   title of the payments server fits in two lines, clear of the box inside it.

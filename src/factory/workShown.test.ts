@@ -14,7 +14,7 @@ import { playhead, runBeats, useRun } from './runStore'
 import type { RunPart } from './runStore'
 import { advancePlayback, hideRun, liveStir, playbackIsAnimating, stagePicture, stationLook, stillPicture } from './stage'
 import { leadCase } from './story/path'
-import { noteWork, workBeat, workingAt } from './workShown'
+import { noteWork, workBeat, workingAt, workShare, workShows } from './workShown'
 
 /**
  * What the stage shows of a shape at work (`StationLook.working`) and the beat its ring goes by, on records the
@@ -336,6 +336,69 @@ describe('a record whose totals cannot be told', () => {
     noteWork(picture(10, 0), reader, '', false)
     expect(() => noteWork(picture(20, 1), reader, '', true)).not.toThrow()
     expect(workingAt('desk', now(1))).toBeUndefined()
+  })
+})
+
+describe('how far a shape is at work, and whether any is: what stands out in front of a room', () => {
+  const now = (working: number): StationNow => ({ waiting: 0, working, held: 0, inside: 0, load: 0, state: 'idle', oldest: 0, finished: 0, last: null, stirred: null })
+  /** The shapes of a picture, counting how often they are walked. */
+  class Walked extends Map<string, StationNow> {
+    walks = 0
+    override [Symbol.iterator](): MapIterator<[string, StationNow]> {
+      this.walks++
+      return super[Symbol.iterator]()
+    }
+  }
+  const picture = (time: number, stations: Map<string, StationNow>): RunFrame => ({ time, moving: [], resting: [], stations, links: new Map(), counts: { started: 0, done: 0, failed: 0, dropped: 0, inside: 0, cost: 0, tokens: 0 } })
+  const reader = { station: () => ({ worked: 0 }) } as unknown as RunReader
+  const vats = (atWork: number | null): Walked => {
+    const stations = new Walked()
+    for (let i = 0; i < 400; i++) stations.set(`vat${i}`, now(i === atWork ? 1 : 0))
+    return stations
+  }
+
+  it('is reckoned as the picture is noted: one walk of 400 shapes a picture, however often the two are asked', () => {
+    const stations = vats(137)
+    noteWork(picture(10, stations), reader, '', false)
+    expect(stations.walks).toBe(1)
+    for (let asked = 0; asked < 1000; asked++) expect(workShows()).toBe(true)
+    for (const [id, at] of stations.entries()) expect(workShare(id, at), id).toBe(id === 'vat137' ? 1 : 0)
+    expect(stations.walks).toBe(1)
+    const quiet = vats(null)
+    noteWork(picture(20, quiet), reader, '', false)
+    for (let asked = 0; asked < 1000; asked++) expect(workShows()).toBe(false)
+    expect(quiet.walks).toBe(1)
+  })
+
+  it('under the clock a shape is whole while it works, goes down evenly through 0.6 s after, and for that long some shape is still shown at work', () => {
+    const spec = waitInLine()
+    inTime(spec, told(spec), 99)
+    const share = (): number => workShare('desk', stagePicture()?.stations.get('desk') ?? null)
+    expect(share()).toBe(1)
+    expect(workShows()).toBe(true)
+    expect(workShare('out', stagePicture()?.stations.get('out') ?? null)).toBe(0)
+    run().play()
+    const read: number[] = []
+    for (let frame = 0; frame < 0.4 / FRAME; frame++) {
+      advancePlayback(FRAME, true)
+      stagePicture()
+      read.push(share())
+    }
+    for (let i = 1; i < read.length; i++) expect(read[i - 1] - read[i], `frame ${i}`).toBeLessThanOrEqual(FRAME / LEAST + 1e-9)
+    // The ring the stage shows at that moment is the faint one, and the share goes with it.
+    const ringNow = ring('desk')
+    if (ringNow && ringNow.strength < 1) expect(ringNow.strength).toBeCloseTo(AFTER * share(), 9)
+    // At a pause the picture says its own moment alone.
+    run().pause()
+    expect(workShare('out', stagePicture()?.stations.get('out') ?? null)).toBe(0)
+  })
+
+  it('a live event from outside is no work of a run: its faint ring brings nothing forward', () => {
+    const spec = waitInLine()
+    inTime(spec, told(spec), 50)
+    liveStir({ node: 'out' })
+    expect(ring('out')).toBeDefined()
+    expect(workShare('out', stagePicture()?.stations.get('out') ?? null)).toBe(0)
   })
 })
 

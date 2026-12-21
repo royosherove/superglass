@@ -571,8 +571,8 @@ superglass extend --page    # the page of the skill that says how to make each (
 superglass extend --json    # { rows, whoAdds, page }: the rows as data, each with the examples that ship, by name
 ```
 
-It reads no workspace, asks no server and writes nothing. `superglass extension` and `superglass pack`, below,
-check and add what was made.
+It reads no workspace, asks no server and writes nothing. `superglass pack new`, below, starts a pack;
+`superglass extension` and `superglass pack` check and add what was made.
 
 #### Extensions: `superglass extension`
 
@@ -601,7 +601,25 @@ workspace: "An extension is kept in a workspace: name its folder with --dir, or 
 `superglass view <diagram> scenario <name> --view x-costs` takes the tab to a view that was added: the id is passed
 on and the server takes it while that view is added and on, and says why not otherwise.
 
-#### Packs: `superglass pack check`, `install`, `list` and `remove`
+#### Packs: `superglass pack new`, `check`, `install`, `list` and `remove`
+
+`superglass pack new <folder>` starts a pack of your own. It writes the files of the starter pack
+(`examples/packs/hello`: a small file that says what the pack is, shapes and pictures) into a new folder, for
+you to change.
+
+    superglass pack new ./my-pack
+    superglass pack check ./my-pack
+
+The folder must not be there yet, and the folder that holds it must be: the command makes one folder and
+replaces nothing. The folder's name is the id of the pack: lower-case letters, digits and hyphens, 30 at most.
+It refuses to make a folder inside one named `packs`, because a folder in `packs/` of a workspace is an
+installed pack: make the pack somewhere else and install it. It prints how many files it wrote and where
+(`--json`: `{ folder, id, files }`). Nothing is installed, no workspace is read and no server is asked.
+
+The exit code is 0 when the folder was written, 1 when the disk refused (nothing of the pack is left), 2 when
+the command line is wrong, 3 when the folder that would hold the new one is not there, 4 when the name cannot
+be the id of a pack, something is already at the path, or the folder that would hold it is a file or is named
+`packs`, and 5 when this copy of Superglass has no starter pack.
 
 `superglass pack check <folder>` looks at a pack in a folder of this computer and says whether Superglass takes
 it, as the app would when the folder is copied into `packs/` of a workspace ([api.md](api.md), "Packs"). It

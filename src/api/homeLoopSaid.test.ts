@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { homeLoopRefusalSays } from '../ui/chrome/hints'
 import type { HomeLoopParts } from '../flags/whatChanged'
 import type { HomeLoop } from '../model/types'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopChangedLine, homeLoopLine, homeLoopListedChange, homeLoopRefused, homeLoopsCounted, homeLoopUnseen, homeLoopUpdated, noHiddenTrip, noLoopWide, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopChangedLine, homeLoopLine, homeLoopListed, homeLoopListedChange, homeLoopPicked, LOOP_NOT_PICKED, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noLoopsList, homeLoopRefused, homeLoopsCounted, homeLoopUnseen, homeLoopUpdated, noHiddenTrip, noLoopWide, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
 
 /** A sentence as a person reads it on a line of its own: with a capital letter first. */
 const capital = (sentence: string): string => sentence[0].toUpperCase() + sentence.slice(1)
@@ -126,6 +126,27 @@ describe('a loop in the check and in the list of what changed', () => {
     expect(homeLoopChangedLine({ ...loop, wide: 0.3 }, { ...NOTHING, wide: true }, name)).toBe('changed loop h1: wide 0.3')
     expect(homeLoopChangedLine(loop, { ...NOTHING, wide: true, other: true }, name)).toBe('changed loop h1: the usual width, other properties')
     expect(homeLoopChangedLine(loop, { ...NOTHING, other: true }, name)).toBe('changed loop h1: other properties')
+  })
+
+  it('the action that selects refuses what is not one loop alone, and what is no list of ids', () => {
+    expect(LOOPS_TAKES_ONE).toBe('"loops" takes one loop, and no shapes or connectors beside it.')
+    expect(noLoopsList('a list')).toBe('"loops" must be a list with the id of one loop, not a list.')
+    expect(MOST_LOOPS_LISTED).toBe(8)
+  })
+
+  it('a page says why it did not pick the loop that an action names', () => {
+    expect(LOOP_NOT_PICKED.gone('r9')).toBe('This page has no loop r9 on its stage.')
+    expect(LOOP_NOT_PICKED.presenting).toBe('The person is presenting: no loop is picked on a page that presents.')
+    expect(LOOP_NOT_PICKED.aside('"Sink" is on a layer hidden here')).toBe('The loop was not picked: "Sink" is on a layer hidden here.')
+    expect(LOOP_NOT_PICKED.heldBack).toBe('The loop was not picked: the person could not click it on this page either. Other things stand out there for now, and every loop is held back with the rest.')
+    expect(LOOP_NOT_PICKED.otherTool).toBe('The loop was not picked: the person could not click it on this page either. They hold a tool that does not select: a click picks a loop only with the tool that selects.')
+    expect(LOOP_NOT_PICKED.outOfReach).toBe(
+      'The loop was not picked: the person could not click it on this page either. One of its two shapes is not shown, or one of their layers is hidden or out of focus, or both layers are locked.',
+    )
+  })
+
+  it('the picked loop is said by the word and by what follows it', () => {
+    expect([homeLoopPicked(homeLoopListed('h1', 'a "A"', 'b "B"')), homeLoopPicked('h1')]).toEqual(['loop h1 (a "A" to b "B")', 'loop h1'])
   })
 
   it('the list counts many of a sort', () => {

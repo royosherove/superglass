@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -25,7 +25,7 @@ import { COMMANDS, run } from './run'
  * can be added and its line for each kind are MADE from the one table of the ways (src/extend/ways.ts), and
  * its line of where the examples are listed from the name of that page: nobody types them, and
  * `WRITES_THE_PAGE` writes them anew. Its fences are files of the starter pack, its
- * commands are the command line's, and the check of the starter ends as the page says.
+ * commands are the command line's, and the check of the folder that its first step writes ends as the page says.
  */
 const FILE = 'extend.md'
 const PAGE = path.join(skillDir(), FILE)
@@ -82,6 +82,9 @@ function withMade(text: string | undefined, name: string, made: string): string 
 /** Every fence of the page with the file that the words before it name: the last span of code of the line that ends in a colon. */
 const fences = (text: string): { file: string; body: string }[] =>
   [...text.matchAll(/`([^`\n]+)`:\n\n```[a-z]*\n([\s\S]*?)```\n/g)].map(([, file, body]) => ({ file, body }))
+
+/** The words of the command of the first step of a pack, after the command's own name: it writes the starter into a new folder. */
+const makesTheFolder = (): string[] => new RegExp(`\\*\\*Make the folder\\*\\*: \`${NAME.pattern.command} (pack new [^\`\\n]+)\` writes the starter into a new folder`).exec(sentences())?.[1].split(' ') ?? []
 
 /** Every command line that the page shows, as its words after the command's own name. */
 const typed = (text: string): string[][] => [...text.matchAll(new RegExp(`\`${NAME.pattern.command} ([^\`\\n]+)\``, 'g'))].map(([, words]) => words.split(/\s+/))
@@ -153,6 +156,11 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(read.artwork?.elements.map(({ fill, stroke }) => [fill, stroke])).toEqual([['#000000', '#16335f'], ['#2f6fde', null]])
   })
 
+  it('says of the files that the first step wrote that they are changed, and of the page of the pack, which it did not write, that it is written', () => {
+    expect(['**Change the small file**', '**Change or add a shape file**', '**Write the page of the pack**'].filter((step) => !sentences().includes(step))).toEqual([])
+    expect(/\*\*Write (the small file|a file for each shape)\*\*/.test(sentences())).toBe(false)
+  })
+
   it('says that the page of a pack is written only after the check took the pack, and that the pictures of an icon set are the maker\'s own', () => {
     expect(sentences()).toContain('**Write the page of the pack**, only after step 7 ends as said:')
     expect(sentences()).toContain('Draw every picture of an icon set yourself: copy no icon and no logo of a product.')
@@ -163,12 +171,8 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(sentences()).toContain(`**An icon set** is \`my-pack/iconSet/grammar.json\`, \`iconSet/<concept id>.svg\` or both, with \`iconSet\` in \`brings\`: \`${NAME.command} extension contract icons\` says the rules.`)
   })
 
-  it('says where the starter lies: two folders above the folder that "skill path" prints', async () => {
-    expect(sentences()).toContain(`two folders above what \`${NAME.command} skill path\` prints`)
-    const out: string[] = []
-    const io: Io = { out: (text) => out.push(text), err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: HELLO, home: HELLO }
-    expect(await run(['skill', 'path'], io)).toBe(EXIT.ok)
-    expect(path.resolve(out.join(''), '../..', 'examples/packs/hello')).toBe(HELLO)
+  it('makes the folder of a pack by the command that writes the starter into a new one', () => {
+    expect(makesTheFolder()).toEqual(['pack', 'new', 'my-pack'])
   })
 
   it('sends a reader whose command is not on the PATH to the first page of the skill, which says how to run it', async () => {
@@ -182,29 +186,44 @@ describe('the page of the skill that says how the app is extended', () => {
   })
 })
 
-describe('the check of the starter pack, as the page of the skill says it ends', () => {
+describe('the folder that the first step of the page writes, and its check as the page says it ends', () => {
   let root: string
+  /** The names under the new pack as the command left them. */
+  let asWritten: string[]
   const [pack, workspace, home] = ['my-pack', 'workspace', 'home']
 
-  /** `pack check` of a folder, in process: no server is asked and none is started. */
-  async function checkOf(folder: string, ...options: string[]): Promise<{ code: number; out: string }> {
+  /** A line of `pack`, in process: no server is asked and none is started. */
+  async function packLine(...words: string[]): Promise<{ code: number; out: string }> {
     const out: string[] = []
     const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: path.join(root, home) }
-    const code = await run(['pack', 'check', folder, '--dir', path.join(root, workspace), ...options], io)
+    const code = await run([...words, '--dir', path.join(root, workspace)], io)
     return { code, out: out.join('\n') }
   }
 
-  /** `pack check` of the copy of the starter. */
+  /** `pack check` of a folder. */
+  const checkOf = (folder: string, ...options: string[]): Promise<{ code: number; out: string }> => packLine('pack', 'check', folder, ...options)
+
+  /** Every name under a folder of these cases. */
+  const lies = async (folder: string): Promise<string[]> => (await readdir(path.join(root, folder), { recursive: true })).sort()
+
+  /** `pack check` of the new pack. */
   const check = (...options: string[]): Promise<{ code: number; out: string }> => checkOf(pack, ...options)
 
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'skill-extend-'))
-    await cp(HELLO, path.join(root, pack), { recursive: true })
     for (const folder of [workspace, home]) await mkdir(path.join(root, folder))
+    expect((await packLine(...makesTheFolder())).code).toBe(EXIT.ok)
+    asWritten = await lies(pack)
   })
 
   afterAll(async () => {
     await rm(root, { recursive: true, force: true })
+  })
+
+  it('holds every file that the page shows between its fences, to the byte', async () => {
+    const shown = fences(page())
+    expect(shown.length).toBeGreaterThan(2)
+    for (const { file, body } of shown) expect(await readFile(path.join(root, pack, file), 'utf8'), file).toBe(body)
   })
 
   it('takes a pack of shapes alone whose one shape has no picture, written as the page says: the small file with its three musts, the shape with its four', async () => {
@@ -257,8 +276,8 @@ describe('the check of the starter pack, as the page of the skill says it ends',
   })
 
   it('writes nothing: not into the pack, not into the workspace, not into the home', async () => {
-    const lies = async (folder: string): Promise<string[]> => (await readdir(path.join(root, folder), { recursive: true })).sort()
-    expect(await lies(pack)).toEqual((await readdir(HELLO, { recursive: true })).sort())
+    expect(asWritten.length).toBeGreaterThan(3)
+    expect(await lies(pack)).toEqual(asWritten)
     expect([await lies(workspace), await lies(home)]).toEqual([[], []])
   })
 })

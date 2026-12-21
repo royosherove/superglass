@@ -391,6 +391,50 @@ test('Basic: presenting keeps the screen awake with the browser’s wake lock, a
   expect(errors).toEqual([])
 })
 
+test('AI factory, from Simulate with a run on the stage: "Spotlight" is not greyed; a shape at work stands whole and a shape at rest steps back a little; unticked, every shape stands whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'sample=ticket-to-pull-request&view=simulate&theme=dark')
+  const box = page.locator(`${LINE} [role="checkbox"]`, { hasText: 'Spotlight' })
+  await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().run !== null), { message: 'Simulate has its run on the stage', timeout: 20_000 }).toBe(true)
+  await pressPresent(page)
+  // The run stands still at a moment at which some shapes work and some do not: found on the record itself.
+  const moment = await page.evaluate(() => {
+    const { factory } = window.__app
+    const run = factory.useRun.getState()
+    if (run.playing) run.pause()
+    for (let time = 0; time <= 7200; time += 20) {
+      run.seek(time)
+      const stations = [...(factory.stage.stagePicture()?.stations.values() ?? [])]
+      const working = stations.filter((now) => now.working > 0).length
+      if (working > 0 && working < stations.length) return time
+    }
+    return null
+  })
+  expect(moment, 'a moment at which some shapes work and some do not').not.toBeNull()
+  /** How strongly the stage draws the shapes at work and the shapes at rest, each number once. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const { factory } = window.__app
+      const atWork = new Set<number>()
+      const atRest = new Set<number>()
+      for (const [id, now] of factory.stage.stagePicture()?.stations ?? []) (now.working > 0 ? atWork : atRest).add(factory.stage.stationLook(id).emphasis)
+      return { atWork: [...atWork], atRest: [...atRest] }
+    })
+  await expect.poll(drawn, { message: 'the shapes at work stand whole and the rest steps back a little' }).toEqual({ atWork: [1], atRest: [0.7] })
+  await lineComes(page)
+  await expect(box).toHaveAttribute('aria-checked', 'true')
+  await expect(box, 'the checkbox can be turned while a run goes in time').toHaveAttribute('aria-disabled', 'false')
+  await box.click()
+  await expect(box).toHaveAttribute('aria-checked', 'false')
+  await expect.poll(drawn, { message: 'unticked, the whole drawing stands' }).toEqual({ atWork: [1], atRest: [1] })
+  await box.click()
+  await expect.poll(drawn, { message: 'ticked again, the rest steps back again' }).toEqual({ atWork: [1], atRest: [0.7] })
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  await expect.poll(drawn, { message: 'after presenting the whole drawing stands' }).toEqual({ atWork: [1], atRest: [1] })
+  expect(errors).toEqual([])
+})
+
 /*
  * Esc inside the diagram of a shape, while presenting. A person goes into it by the mark on the shape; there Esc
  * goes back out to the diagram around it, one level a press, and presenting goes on. On the top diagram Esc ends

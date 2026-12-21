@@ -37,8 +37,9 @@ const LIT_SECONDS = 0.2
 const DIMMED = DIM_FLOOR
 /**
  * The same in front of a room, with the spotlight on (2.8: what is active stands out strongly and the rest
- * is dimmed only slightly): what is lit is MARKED there (`playbackInternals.lit`), so the
- * rest steps back a little and the room still reads the whole factory.
+ * is dimmed only slightly): what is lit is MARKED there (`playbackInternals.lit`), and in a run that goes in
+ * time the shapes at work wear their ring, so the rest steps back a little and the room still reads the whole
+ * factory.
  */
 const ROOM_DIMMED = DIM_MOST
 /**
@@ -62,6 +63,10 @@ let signsMove = false
 let standsStill: () => boolean = () => false
 /** The chain of the wait whose card shows, as the stage worked it out; null for none. */
 let chainOfCard: () => { nodes: readonly ID[]; edges: readonly ID[] } | null = () => null
+/** How far a shape or a connector is at work in the picture on the stage, 0 to 1 (the stage says so). */
+let workOn: (id: ID, edge: boolean) => number = () => 0
+/** Whether any shape of that picture is shown at work. */
+let workShows: () => boolean = () => false
 /**
  * The rest this clock itself has counted on the step in hand: found otherwise, somebody set it (Play makes the
  * first step leave at once by calling its rest over).
@@ -141,8 +146,20 @@ function isLit(lit: Lit, id: ID, edge: boolean): boolean {
   return (edge ? lit.edges : lit.nodes).has(id)
 }
 
-/** How strongly it is drawn: 1 as usual, the others' share while something else is lit. */
-const emphasisIn: Reading = ({ lit, light }, id, edge) => (lit === null || isLit(lit, id, edge) ? 1 : light.others)
+/**
+ * What is lit where the work of a run that goes in time decides: no set of ids. Each shape and connector stands
+ * as far forward as it is at work at that moment (`workOn`), and none is marked: a shape at work wears its ring
+ * of work, a connector that carries its glow.
+ */
+const WORK_WANTED = Object.freeze({ nodes: [], edges: [] })
+const AT_WORK: Lit = Object.freeze({ nodes: new Set<ID>(), edges: new Set<ID>(), glows: new Set<ID>() })
+
+/** How strongly it is drawn: 1 as usual; while something else is lit the others' share, and from there up to 1 by how far it is at work where the work decides. */
+const emphasisIn: Reading = ({ lit, light }, id, edge) => {
+  if (lit === null) return 1
+  if (lit === AT_WORK) return light.others + (1 - light.others) * workOn(id, edge)
+  return isLit(lit, id, edge) ? 1 : light.others
+}
 
 /**
  * How strongly it is marked as lit: the light's mark for what is of the lit set; 0 for the rest, and with nothing
@@ -202,13 +219,12 @@ function readNow(read: Reading, id: ID, edge: boolean): number {
 
 /**
  * The light of this moment, and the ONE place that says where a room is looked after (2.8): someone presents, in
- * AI factory, a run that goes in steps (Build and Story), and no picture is being taken. A capture shows the stage
- * as it is without a room ("a picture, a video and the screen agree", story/dress.ts), and a run that goes in time
- * has no step to mark.
+ * AI factory, and no picture is being taken; a run that goes in steps and one that goes in time alike. A capture
+ * shows the stage as it is without a room ("a picture, a video and the screen agree", story/dress.ts).
  */
 function lightWanted(): Light {
   const ui = useUI.getState()
-  if (!ui.presenting || ui.exporting || ui.appMode !== 'factory' || useRun.getState().motion !== 'beats') {
+  if (!ui.presenting || ui.exporting || ui.appMode !== 'factory') {
     // Without a room the rest steps back to the drawing's level: reckoned from its background in AI factory (a
     // picture being made included), the quarter in Basic; a number the drawing says holds in both.
     const { background, dimLevel: said } = useDoc.getState().doc.settings
@@ -315,7 +331,8 @@ function lensOnStage(): LensOnStage {
  * in hand touches, when that is asked for. The first lies over the others and ends with the card: nothing of
  * theirs is changed by it. While a picture is taken the first is not read: the card of what is pointed at is in
  * no capture (T2.7), and neither is what it lit. In front of a room with the spotlight
- * on, the beat in hand is lit whether or not that was asked for (2.8).
+ * on, the beat in hand is lit whether or not that was asked for (2.8), and a run that goes in time, which has
+ * no beat in hand, has the last term in its place: the work, wherever a shape is shown at work.
  */
 function litWanted(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
   const ui = useUI.getState()
@@ -338,7 +355,8 @@ function litWanted(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
   // Neither does a lens: it reads the drawing.
   const lens = lensOnStage().lit
   if (lens) return lens
-  if (!state.run || state.motion !== 'beats') return null
+  if (!state.run) return null
+  if (state.motion !== 'beats') return lightWanted() === ROOM_ON && workShows() ? WORK_WANTED : null
   // Build turns the light of a step off ("the person is still building") and Story's own switch may be off: in
   // front of a room the spotlight decides, and neither of them is written to.
   if (!state.lightBeats && lightWanted() !== ROOM_ON) return null
@@ -416,6 +434,7 @@ let dropsSeen = 0
 /** The lit set of what should be lit, without the stubs of what steps light, and with the connectors of it that glow. */
 function litOf(wanted: { nodes: readonly ID[]; edges: readonly ID[] } | null, { stubs, glows }: Beside): Lit | null {
   if (!wanted) return null
+  if (wanted === WORK_WANTED) return AT_WORK
   const edges = new Set(wanted.edges)
   for (const id of stubs) edges.delete(id)
   return { nodes: new Set(wanted.nodes), edges, glows: new Set(glows) }
@@ -690,14 +709,15 @@ export const playbackInternals = {
   glow: (edgeId: ID): number => fade(edgeStruck.get(edgeId), GLOW_SECONDS),
   /**
    * 1 = drawn as usual; the drawing's level (./dim.ts) = stepped back because something else is lit (the most in
-   * front of a room with the spotlight on, where what is lit is marked); in between while it eases.
+   * front of a room with the spotlight on, where what is lit is marked); in between while it eases, and for a
+   * shape or a connector whose work is ending where the work of a run that goes in time decides.
    */
   emphasis: (id: ID, edge: boolean): number => {
     syncLit()
     return readNow(emphasisIn, id, edge)
   },
   /**
-   * 0 = not marked; 1 = of the lit set while someone presents a run that goes in steps with the spotlight on,
+   * 0 = not marked; 1 = of the lit set while someone presents with the spotlight on,
    * and, with or without a room, a connector that the step in hand lights beside the work: the scene marks it
    * (a ring round a shape, a connector that glows in the ring's colour); in between while it eases, so the mark
    * comes as the rest goes. A capture, whose frames may stand still, shows the mark whole from its first frame.
@@ -720,6 +740,11 @@ export const playbackInternals = {
   readWaits: (still: () => boolean, chain: () => { nodes: readonly ID[]; edges: readonly ID[] } | null): void => {
     standsStill = still
     chainOfCard = chain
+  },
+  /** The stage hands in two readings of the work in its picture: how far a shape or a connector is at work, 0 to 1, and whether any shape is shown at work. */
+  readWork: (share: (id: ID, edge: boolean) => number, shows: () => boolean): void => {
+    workOn = share
+    workShows = shows
   },
   /** Another run, or none: what was fading belonged to the one before. */
   forget: (): void => {

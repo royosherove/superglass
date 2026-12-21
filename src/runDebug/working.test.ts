@@ -5,7 +5,7 @@ import { doorway, heldByTimer, waitingPlace, waitInLine } from '../factory/engin
 import type { CaseSpec, ScenarioSpec } from '../factory/engine/testcases'
 import { factory, scenario } from '../factory/engine/testkit'
 import type { StationId } from '../model/types'
-import { afterRing, arrivingAt, atWork, beatAt, lastShownAtWork, ownShapes, restBeat, shownAtWork, workedSince, workingLook } from './working'
+import { afterRing, afterShare, arrivingAt, atWork, beatAt, lastShownAtWork, ownShapes, restBeat, ringGone, shownAtWork, workedSince, workingLook } from './working'
 
 /** A fixture of the engine worked out: its reader, and the picture of a diagram of it at a moment. */
 function worked(spec: CaseSpec & { scenario?: ScenarioSpec }): { reader: RunReader; at: (time: number, scope?: StationId) => RunFrame } {
@@ -105,6 +105,28 @@ describe('the ring a shape keeps after its work', () => {
   it('is none for a shape that was never seen at work', () => {
     expect(afterRing(Number.POSITIVE_INFINITY)).toBe(0)
     expect(afterRing(-1)).toBe(0)
+  })
+
+  it('is a share of that moment that goes down evenly from 1 to none: a sixtieth of a second takes a thirty-sixth of it', () => {
+    expect(afterShare(0)).toBe(1)
+    expect(afterShare(LEAST / 2)).toBeCloseTo(0.5, 12)
+    expect(afterShare(LEAST)).toBe(0)
+    expect(afterShare(-1)).toBe(0)
+    for (let since = 0; since + 1 / 60 < LEAST; since += 1 / 60) expect(afterShare(since) - afterShare(since + 1 / 60)).toBeCloseTo(1 / 36, 9)
+    for (const since of [0, 0.1, 0.35, 0.59]) expect(afterRing(since)).toBe(0.55 * afterShare(since))
+  })
+
+  it('is gone 0.6 s after the shape was last shown at work: after its work, or after the beat its work is shown for, whichever is later', () => {
+    expect(ringGone(undefined, undefined)).toBe(Number.NEGATIVE_INFINITY)
+    expect(ringGone(7, undefined)).toBeCloseTo(7 + LEAST, 12)
+    expect(ringGone(undefined, 7)).toBeCloseTo(7 + BEAT + LEAST, 12)
+    expect(ringGone(7.02, 7)).toBeCloseTo(7 + BEAT + LEAST, 12)
+    expect(ringGone(9, 7)).toBeCloseTo(9 + LEAST, 12)
+    for (const [last, began] of [[7, undefined], [7.02, 7], [9, 7]] as const) {
+      const gone = ringGone(last, began)
+      expect(afterRing(gone - 0.001 - lastShownAtWork(last, began, gone - 0.001)!)).toBeGreaterThan(0)
+      expect(afterRing(gone + 0.001 - lastShownAtWork(last, began, gone + 0.001)!)).toBe(0)
+    }
   })
 })
 

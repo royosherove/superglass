@@ -17,7 +17,7 @@ import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/p
 import { asideLines, cardLines, cardLinesToInstall, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
-import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
+import { PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { originSaid } from '../../src/extend/packs/origin'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
@@ -34,10 +34,17 @@ import { choiceOf } from '../host/choice'
 import { onThisComputer } from '../host/found'
 import { numberSaid } from '../host/list'
 import { atTerminal } from '../io'
+import { newPackFolder, packStarterIn } from '../packNewFolder'
+import type { NewPackRefused } from '../packNewFolder'
+import { packageRoot } from '../paths'
 import { pathInMarks } from '../pathSaid'
 import { expandHome, resolveWhere } from '../where'
 
 /**
+ * `superglass pack new <folder>`: the files of the starter pack of this copy of the app, written into one folder
+ * that was not there (`newPackFolder`). The folder's name is the id of the pack and stands in no file. Nothing
+ * is installed, no workspace is read, no program is started and no network is asked.
+ *
  * `superglass pack check <folder>`: the card of a pack that lies in a folder of this computer, and whether
  * the app takes it; with `--page`, the pack's page in place of the card. A look: nothing is written, no program
  * is started and no network is asked.
@@ -71,7 +78,7 @@ import { expandHome, resolveWhere } from '../where'
  */
 
 const NAME = 'pack'
-const VERBS = ['check', 'install', 'list', 'remove'] as const
+const VERBS = ['new', 'check', 'install', 'list', 'remove'] as const
 /** The verbs that each option of the command goes with. */
 const GOES_WITH: Record<string, readonly (typeof VERBS)[number][]> = { page: ['check'], only: ['install'], 'dry-run': ['install'], yes: ['install', 'remove'], replace: ['install'] }
 
@@ -557,6 +564,41 @@ async function remove(ctx: Context, args: Parsed, typed: string | undefined): Pr
   throw removed.why === 'refused' ? new CliError(removed.said, EXIT.refused) : new CliError(REMOVE_SAYS.failed(typed, removed.said), EXIT.failed)
 }
 
+const NEW_SAYS = {
+  needs: `"pack new" needs the path of a folder that is not there yet: ${PRODUCT_NAME.command} pack new ./my-pack`,
+  wrote: (files: number, folder: string): string => `Wrote ${counted(files, 'file')} into ${pathInMarks(folder)}.`,
+  stopped: (typed: string, left: string): string => `An empty folder stands at ${shown(typed)} and the folder ${pathInMarks(left)} beside it, as a "pack new" that was stopped before its end leaves them: remove both, then run the command again.`,
+  next: `The pack is not installed. To check it, type ${PRODUCT_NAME.command} pack check and the path of this folder, then change its files: name, author and license in ${PACK_FILE} are still the starter's.`,
+} as const
+
+/** Why no new pack was made at the path that was typed, with the exit code of the refusal. */
+function newRefused(typed: string, refusal: NewPackRefused): CliError {
+  switch (refusal.refused) {
+    case 'name':
+      return new CliError(`No pack was made at ${shown(typed)}. ${refusal.why}`, EXIT.refused)
+    case 'no-holder':
+      return new CliError(`The folder that would hold ${shown(typed)} is not there: "pack new" makes one folder, never the folders on the way to it.`, EXIT.notFound)
+    case 'holder-is-a-file':
+      return new CliError(`What would hold ${shown(typed)} is a file, and a pack is made in a folder.`, EXIT.refused)
+    case 'in-packs':
+      return new CliError(`${shown(typed)} would lie in a folder named ${PACKS_FOLDER}, where every folder is an installed pack: make the pack elsewhere, then install it with "${PRODUCT_NAME.command} pack install".`, EXIT.refused)
+    case 'stands':
+      if (refusal.left !== undefined) return new CliError(NEW_SAYS.stopped(typed, refusal.left), EXIT.refused)
+      return new CliError(`A ${refusal.what} stands at ${shown(typed)} already: "pack new" writes into a folder that is not there yet.`, EXIT.refused)
+    case 'no-starter':
+      return new CliError(`This copy of ${PRODUCT_NAME.display} has no starter pack to write (examples/packs/hello).`, EXIT.unavailable)
+    case 'disk':
+      return new CliError(`The pack could not be written, and nothing of it was left: ${refusal.said}`, EXIT.failed)
+  }
+}
+
+function makeNew(ctx: Context, typed: string | undefined): Outcome {
+  if (typed === undefined || typed === '') usage(NEW_SAYS.needs)
+  const made = newPackFolder(path.resolve(ctx.io.cwd, expandHome(typed, ctx.io.home)), packStarterIn(packageRoot()))
+  if ('refused' in made) throw newRefused(typed, made)
+  return { json: made, text: [NEW_SAYS.wrote(made.files.length, made.folder), NEW_SAYS.next].join('\n') }
+}
+
 function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
@@ -600,12 +642,15 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   if (verb === 'list') return list(ctx, typed)
   if (words.length > 1) usage(`"pack ${verb}" takes one ${verb === 'remove' ? 'id' : 'folder'}: ${shown(words[1])} is one too many.`)
   if (verb === 'remove') return remove(ctx, args, typed)
+  if (verb === 'new') return makeNew(ctx, typed)
   return check(ctx, args, typed)
 }
 
-const HELP = `Checks or installs a pack of shapes or pictures from a folder of this computer, installs one from a
-folder of a repository on GitHub, and lists or removes the packs of a workspace.
+const HELP = `Starts a new pack, checks or installs a pack of shapes or pictures from a folder of this computer,
+installs one from a folder of a repository on GitHub, and lists or removes the packs of a workspace.
 
+  new <folder>           writes the files of the starter pack into a new folder, to change from there. The
+                         folder's name is the id of the pack. Nothing is installed.
   check <folder>         prints the card of the pack and says whether ${PRODUCT_NAME.display} takes it, as the app
                          would when the folder is copied into packs/ of a workspace. Nothing is written.
   install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
@@ -622,9 +667,10 @@ folder of a repository on GitHub, and lists or removes the packs of a workspace.
   remove <id>            asks once, then moves the pack out of packs/ into packs/.removed/. It is never deleted.
 
 <folder> is the folder of one pack, or a folder that holds several. For install, start its path with ./, / or ~
-(./my-pack, not my-pack). <address> is owner/repo/folder, or owner/repo for the whole repository, or the
-address that GitHub shows for either. To name a branch, a tag or a commit, add @ and its name or the commit's
-40 digits: owner/repo/folder@v2.
+(./my-pack, not my-pack). For new, it is a folder that is not there yet, in a folder that is and is not named
+packs; its name is lower-case letters, digits and hyphens, 30 at most. <address> is owner/repo/folder, or
+owner/repo for the whole repository, or the address that GitHub shows for either. To name a branch, a tag or
+a commit, add @ and its name or the commit's 40 digits: owner/repo/folder@v2.
 One line takes up to 12 addresses of one repository. If one names a branch, write the same after each.
 <id> is the first word of a pack's line in the list: its folder's name.
 
@@ -652,6 +698,10 @@ of --dir, else on the workspace of the app that runs on this computer, else on .
 pack back, install it from where remove says it is.
 The packs that come with ${PRODUCT_NAME.display} are not in the list: "${PRODUCT_NAME.command} catalogue --packs" prints those.
 
+Exit code of new: 0 when the folder was written; 1 when the disk refused, and nothing of the pack is left; 2
+when the command line is wrong; 3 when the folder that would hold the new one is not there; 4 when the name
+cannot be the id of a pack, something stands at the path, or the folder that would hold it is a file or is
+named packs; 5 when this copy of ${PRODUCT_NAME.display} has no starter pack.
 Exit code of check: 0 when the app takes everything of every pack that the check can judge, 1 when one has a
 fault or something was left out, when packs of the folder were not looked at, or when the folder is a link or a
 file, 3 when the folder is not there. A line that begins with To look at names a picture that the app redraws:
@@ -669,6 +719,7 @@ when the pack or the workspace is not there; 4 when you said no, nobody could be
 where a folder should be.
 
 Examples
+  ${PRODUCT_NAME.command} pack new ./my-pack
   ${PRODUCT_NAME.command} pack check examples/packs/hello
   ${PRODUCT_NAME.command} pack check examples/packs/hello --page > examples/packs/hello/README.md
   ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams
@@ -681,8 +732,8 @@ Examples
 const packCommand: Command = {
   name: NAME,
   group: 'Reference',
-  summary: 'packs of shapes: check one in a folder, install it, list the packs of a workspace, remove one',
-  usage: `${PRODUCT_NAME.command} pack <check|install|list|remove> [<folder>|<address>...|<id>] [options]`,
+  summary: 'packs of shapes: start one in a new folder, check one in a folder, install it, list the packs of a workspace, remove one',
+  usage: `${PRODUCT_NAME.command} pack <new|check|install|list|remove> [<folder>|<address>...|<id>] [options]`,
   help: HELP,
   options: { page: { type: 'boolean' }, only: { type: 'string' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, replace: { type: 'boolean' } },
   // The verb and the words after it. An install reads up to 13, so that one address over the 12 of one install is answered by the reader of addresses.

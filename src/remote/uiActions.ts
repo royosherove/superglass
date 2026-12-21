@@ -1,6 +1,6 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow, TO_ONE_PAGE } from '../api/view'
+import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow, TO_ONE_PAGE } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -21,6 +21,7 @@ import { connectorIn, shapeIn } from '../model/neighbours'
 import { cleared, clearedAll, inBasicPlay, NONE_AHEAD, putBack, tooMany } from '../runDebug/words'
 import { bridge } from '../scene/bridge'
 import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
+import { homeLoopReacts } from '../scene/interaction/reach'
 import { stageShowsFrom } from '../scene/poseShows'
 import { useLoopsAlone } from '../sim/loopsPlay'
 import { wouldPlayAlone } from '../sim/playsAlone'
@@ -31,6 +32,8 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { recordedInHand } from './recordedInHand'
+import { LOOP_NOT_PICKED } from '../api/homeLoopSaid'
+import { homeLoopsOf, ringOf } from '../model/homeLoop'
 import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, orbitView, panView, setLayersAside, shapesNotAside, shapesOfArea, stepsBegin, viewSeen, withWindowKept, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -225,7 +228,7 @@ export function currentViewState(): ViewState {
   const flow = flowWords()
   const slides = ui.presenting ? slidesWords() : undefined
   const view: ViewState = {
-    selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
+    selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds], ...(ui.pickedHomeLoopId === null ? {} : { loops: [ui.pickedHomeLoopId] }) },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
     focusLayers: [...ui.focusLayerIds],
     activeLayer: ui.activeLayerId || null,
@@ -642,7 +645,7 @@ function told(result: boolean | string, waited: boolean): Applied {
 function stateNow(): string {
   const ui = useUI.getState()
   const run = useRun.getState()
-  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords()])
+  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords(), ui.pickedHomeLoopId])
 }
 
 /** True for an action that moves the camera or says something: it is done whatever the stores hold afterwards. */
@@ -732,6 +735,26 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
 export async function applyUiAction(action: unknown): Promise<boolean> {
   const [understood] = await applyUiActions([action])
   return understood
+}
+
+/**
+ * Picks the loop that a `select` names, where a click of the person could: a loop of the diagram on the stage
+ * with no shape of its ring on a layer put away here, that reacts to the pointer (`homeLoopReacts`, the rule
+ * the stage asks), while the person holds the tool that selects. Else nothing is picked, what was selected
+ * stays, and the answer says why.
+ */
+function pickLoop(doc: ArchDocument, id: ID): true | string {
+  const loop = homeLoopsOf(doc).find((one) => one.id === id)
+  if (!loop) return refusedBecause(LOOP_NOT_PICKED.gone(idSaid(id)))
+  const ui = useUI.getState()
+  if (ui.presenting) return refusedBecause(LOOP_NOT_PICKED.presenting)
+  const { leftOut } = shapesNotAside(doc, ringOf(loop))
+  if (leftOut.length > 0) return refusedBecause(LOOP_NOT_PICKED.aside(leftOut.join('; ')))
+  // A press picks a loop with the tool that selects alone: every other tool starts a gesture of its own, or none.
+  if (ui.tool !== 'select') return refusedBecause(LOOP_NOT_PICKED.otherTool)
+  if (!homeLoopReacts(doc, loop)) return refusedBecause(ui.standOut === null ? LOOP_NOT_PICKED.outOfReach : LOOP_NOT_PICKED.heldBack)
+  ui.pickHomeLoop(id)
+  return true
 }
 
 /** What a branch answers that was done but for what it left out: said, where there is any. */
@@ -1108,6 +1131,9 @@ async function applyOne(action: unknown): Promise<boolean | string> {
   const ui = useUI.getState()
   switch (a.type) {
     case 'select': {
+      const { loops } = a
+      const [loop] = ids(loops)
+      if (loop !== undefined) return pickLoop(doc, loop)
       const named = shapesNotAside(doc, ids(a.shapes))
       ui.select({ nodeIds: named.shapes, edgeIds: ids(a.connectors).filter((id) => connectorIn(doc.edges, id)) })
       return doneBut(named.leftOut)

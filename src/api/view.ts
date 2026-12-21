@@ -6,6 +6,7 @@ import { known, knownById } from '../extend/known'
 import { packOfSetId } from '../extend/packs/packIconSet'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import { homeLoopsOf } from '../model/homeLoop'
 import { diagramIn } from '../model/ownEntry'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
@@ -17,6 +18,7 @@ import { nameKey, shapeTest } from '../model/shapeFilter'
 import { isUsableId } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
+import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
 
 /**
@@ -141,8 +143,8 @@ interface EvenPresenting {
 }
 
 export type UiAction =
-  /** Selects shapes and connectors (both empty: clears the selection). */
-  | ({ type: 'select'; shapes?: ID[]; connectors?: ID[] } & EvenPresenting)
+  /** Selects shapes and connectors (both empty: clears the selection), or picks the one loop of `loops`, with nothing beside it. */
+  | ({ type: 'select'; shapes?: ID[]; connectors?: ID[]; loops?: ID[] } & EvenPresenting)
   /** Shows only these shapes and the connectors between them. An empty list shows everything again. */
   | ({ type: 'showOnly'; shapes: ID[] } & EvenPresenting)
   | { type: 'showAll' }
@@ -445,7 +447,8 @@ export interface BreakpointsSaid {
 }
 
 export interface ViewState {
-  selection: { shapes: ID[]; connectors: ID[] }
+  /** `loops`: the one loop that is picked, by its id. It is there only while a loop is picked, and then nothing else is selected on the page. */
+  selection: { shapes: ID[]; connectors: ID[]; loops?: ID[] }
   /** The shapes "show only" is limited to, or null when everything is shown. */
   shown: ID[] | null
   /** Layers in focus (the others are dimmed); empty when focus is off. */
@@ -803,12 +806,26 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
 
     switch (type) {
       case 'select': {
-        known(['shapes', 'connectors', 'evenPresenting'])
+        known(['shapes', 'connectors', 'loops', 'evenPresenting'])
         const connectors = raw.connectors === undefined ? [] : strings(raw.connectors)
         if (!connectors) return fail(`"connectors" must be a list of connector ids, not ${show(raw.connectors)}.`)
         const missing = connectors.find((id) => !Object.hasOwn(content.edges, id))
         if (missing !== undefined) return fail(`"connectors": ${show(missing)} is not the id of a connector in ${where}.`)
-        return { type: 'select', shapes: raw.shapes === undefined ? [] : shapes(raw.shapes, 'shapes'), connectors, ...even() }
+        const selected = raw.shapes === undefined ? [] : shapes(raw.shapes, 'shapes')
+        const { loops: written } = raw
+        const loops = written === undefined ? [] : strings(written)
+        if (!loops) return fail(noLoopsList(show(written)))
+        if (loops.length === 0) return { type: 'select', shapes: selected, connectors, ...even() }
+        if (loops.length > 1 || selected.length + connectors.length > 0) return fail(LOOPS_TAKES_ONE)
+        // Each diagram has its own loops: the one that is named is a loop of the diagram on the stage at this place of the list.
+        const there = homeLoopsOf(content)
+        const loop = there.find((one) => one.id === loops[0])
+        if (!loop) {
+          const shapeName = shapeSaidIn(content)
+          const listed = there.slice(0, MOST_LOOPS_LISTED).map((one) => homeLoopListed(idSaid(one.id), shapeName(one.home), shapeName(one.end)))
+          return fail(noHomeLoopCalled(show(loops[0]), where, named(listed, MOST_LOOPS_LISTED, there.length)))
+        }
+        return { type: 'select', shapes: [], connectors: [], loops: [loop.id], ...even() }
       }
       case 'showOnly': {
         known(['shapes', 'where', 'evenPresenting'])
@@ -1179,6 +1196,9 @@ export function readViewState(input: unknown): ViewState {
   const list = (value: unknown): ID[] => (Array.isArray(value) ? value.filter((v): v is ID => typeof v === 'string').slice(0, MAX_IDS) : [])
   const text = (value: unknown): ID | null => (typeof value === 'string' && value !== '' ? value.slice(0, 120) : null)
   const selection = isRecord(raw.selection) ? raw.selection : {}
+  // One loop is picked at a time: the first id that a drawing may have is kept, and nothing after it.
+  const { loops: pickedLoops } = selection
+  const pickedLoop = Array.isArray(pickedLoops) ? pickedLoops.slice(0, MAX_IDS).find((id): id is ID => typeof id === 'string' && isUsableId(id)) : undefined
   const run = isRecord(raw.run) ? raw.run : {}
   const steps = typeof raw.steps === 'number' && Number.isInteger(raw.steps) && raw.steps >= 0 ? raw.steps : undefined
   const bottleneck = line(raw.bottleneck, 600)
@@ -1213,7 +1233,8 @@ export function readViewState(input: unknown): ViewState {
   }
   return {
     ...reach,
-    selection: { shapes: list(selection.shapes), connectors: list(selection.connectors) },
+    // A page with a loop picked has nothing else selected: a report that says both keeps the loop alone.
+    selection: pickedLoop === undefined ? { shapes: list(selection.shapes), connectors: list(selection.connectors) } : { shapes: [], connectors: [], loops: [pickedLoop] },
     shown: Array.isArray(raw.shown) ? list(raw.shown) : null,
     focusLayers: list(raw.focusLayers),
     activeLayer: text(raw.activeLayer),
@@ -1309,6 +1330,12 @@ export const innerDiagram = (doc: ArchDocument | undefined, id: ID) => diagramIn
  * (`quoted`), on one line, cut and in quotation marks, so that it never reads on as words of the sentence.
  */
 export const idSaid = (id: string): string => (isUsableId(id) ? id : quoted(id))
+
+/** A shape as the lines of a view say one: its id and what is written on it, or the id alone where the diagram has no such shape. */
+const shapeSaidIn =
+  (content: DiagramContent | undefined) =>
+  (id: ID): string =>
+    content && Object.hasOwn(content.nodes, id) ? `${id} ${quoted(content.nodes[id].label)}` : idSaid(id)
 
 /** What `POST …/ui` adds to its answer for a request that asked for a report (`"report": true`) and that a page answered. */
 export interface ViewReport {
@@ -1505,7 +1532,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
   const doc = document ? flattenToRoot(document) : undefined
   const sub = view.openDiagram ? innerDiagram(doc, view.openDiagram) : undefined
   const content: DiagramContent | undefined = view.openDiagram ? sub : doc
-  const shapeName = (id: ID): string => (content && Object.hasOwn(content.nodes, id) ? `${id} ${quoted(content.nodes[id].label)}` : idSaid(id))
+  const shapeName = shapeSaidIn(content)
   const layerName = (id: ID): string => {
     const layer = content?.layers.find((l) => l.id === id)
     return layer ? `${quoted(layer.name)} (${id})` : idSaid(id)
@@ -1515,12 +1542,17 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     const id = idSaid(view.openDiagram)
     lines.push(`On the stage: sub-diagram ${id}${sub ? ` ${quoted(sub.name)}` : ''} (ids below are of that diagram; operations on it take "diagram": ${id.startsWith('"') ? id : `"${id}"`})`)
   } else lines.push('On the stage: the main diagram')
-  const { shapes, connectors } = view.selection
-  if (shapes.length + connectors.length === 0) lines.push('Selected: nothing')
+  const { shapes, connectors, loops = [] } = view.selection
+  if (shapes.length + connectors.length + loops.length === 0) lines.push('Selected: nothing')
   else {
     const parts: string[] = []
     if (shapes.length > 0) parts.push(`${shapes.length === 1 ? 'shape' : `${shapes.length} shapes:`} ${named(shapes.map(shapeName))}`)
     if (connectors.length > 0) parts.push(`${connectors.length === 1 ? 'connector' : `${connectors.length} connectors:`} ${named(connectors.map(idSaid))}`)
+    if (loops.length > 0) {
+      // By its two ends alone: the shapes that it passes between them are the outline's to say.
+      const loop = content ? homeLoopsOf(content).find((one) => one.id === loops[0]) : undefined
+      parts.push(homeLoopPicked(loop ? homeLoopListed(loop.id, shapeName(loop.home), shapeName(loop.end)) : idSaid(loops[0])))
+    }
     lines.push(`Selected: ${parts.join('; ')}`)
   }
   lines.push(view.shown === null ? 'Shown: everything' : `Shown: only ${view.shown.length} ${view.shown.length === 1 ? 'shape' : 'shapes'}: ${named(view.shown.map(shapeName))}`)

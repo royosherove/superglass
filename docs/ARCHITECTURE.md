@@ -2691,13 +2691,18 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   one list, one key (9), one legend. The legend stands at the bottom left of the stage, names
   the lens and its groups, and is drawn in the scene while a picture is taken and while presenting, so an
   export carries its key. Presenting (`useUI.presenting`) is the same in every view: the stage alone, full
-  screen. While someone presents a run that goes in steps (Build and Story), the step in hand is lit and the
+  screen. While someone presents, what is active is lit and the
   rest steps back a little, for as long as "Spotlight while presenting" is on, as it is at first
   (`factory.present.spotlight` in `src/commands/defs/roomLight.ts`): one switch, kept in this browser
   (`useUI.roomLight`), with no key. What the look is and where it holds is the playback's: `lightWanted` of
   `src/factory/playback.ts` is the one place that says where a room is looked after (someone presents, in AI
-  factory, a run that goes in steps, and no picture is being taken), and in front of a room with the spotlight on
-  the beat in hand is lit whether or not the view asked for it (`litWanted`). A lit shape wears a ring of its own
+  factory, and no picture is being taken), and in front of a room with the spotlight on the beat in hand of a run
+  that goes in steps (Build and Story) is lit whether or not the view asked for it (`litWanted`). A run that goes
+  in time (Simulate, Observe, Bottleneck) has no beat in hand: there the last term of `litWanted` is the work. Where
+  no card, no spotlight of a view and no lens lights anything, each shape and connector stands as far forward as it
+  is at work, unmarked, for a shape at work wears its ring of work already (the stage hands the playback that
+  number by `readWork`: 1 while a shape's ring of work is whole, evenly down as it fades; a connector's glow); with
+  no shape shown at work the whole drawing stands. A lit shape wears a ring of its own
   outside the place of a lens's ring (`scene/nodes/NodeRing.tsx` with `lit`; `litBand` of `ring.ts` beside it: 8 px
   wide on a stage of 1920 px, in proportion on another and never under 4), and the rest is drawn at 70 per cent. The
   name under a lit shape steps south, out of the way of the ring the shape wears: `src/scene/nodes/nameStep.ts`
@@ -4708,7 +4713,7 @@ panel; again goes back to Design) · `factory.dock` Y (the dock under the stage)
 (presents on a bare stage, in every view and in Basic; again stops. `src/commands/present.ts` holds the one way in,
 `startPresenting()`, and the one answer to presenting being over: whatever ends it only sets `useUI.presenting` to
 false) · `factory.present.spotlight` ("Spotlight while presenting": a switch with no key, kept in this browser;
-greyed while the run on the stage goes in time, §4.20) · `factory.lens.next` 9 (the next lens: what the shapes show
+for a run in steps and a run in time alike, §4.20) · `factory.lens.next` 9 (the next lens: what the shapes show
 and what is lit; a lens that needs a run is passed over while no run is on the stage) ·
 `factory.lens.none|setup|by|memory|unattended|record|people|waiting|load|cost|time|outcomes|teams` (the thirteen
 lenses, one list for every view; each view remembers its own) · `factory.waits` Alt+W (what work waits for:

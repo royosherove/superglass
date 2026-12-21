@@ -846,6 +846,23 @@ describe('what a linked tab says it is looking at', () => {
     return told
   }
 
+  it('says its view again when a picked loop is let go, which leaves the selection as it was', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useUI.getState().pickHomeLoop('r4')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.at(-1)?.selection).toEqual({ shapes: [], connectors: [], loops: ['r4'] })
+    const before = told.length
+    const selection = useUI.getState().selection
+
+    useUI.getState().pickHomeLoop(null)
+    expect(useUI.getState().selection).toBe(selection)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told.at(-1)?.selection).toEqual({ shapes: [], connectors: [] })
+  })
+
   it('looks again while a step still glides: what waits at a step is laid when the glide is over, which changes no store', async () => {
     fakeServer(workspaceDiagram())
     const told = reports()

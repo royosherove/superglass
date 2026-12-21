@@ -80,7 +80,7 @@ describe('the command "Spotlight while presenting"', () => {
     expect(command().keys).toBeUndefined()
     expect(command().hidden).toBeFalsy()
     expect(commandMeta(SPOTLIGHT)?.only).toBe('factory')
-    expect(commandHint(SPOTLIGHT)).toBe('What the step touches stands out, the rest steps back a little')
+    expect(commandHint(SPOTLIGHT)).toBe('What is active stands out, the rest steps back a little')
     const factory = allCommands().filter((c) => c.group === 'Factory').map((c) => c.id)
     expect(factory.indexOf(SPOTLIGHT)).toBeGreaterThan(factory.indexOf('factory.present'))
   })
@@ -100,7 +100,7 @@ describe('the command "Spotlight while presenting"', () => {
     runCommand(SPOTLIGHT)
     expect(toasts()).toEqual(['Spotlight is off: while you present, the whole drawing is shown as it is.'])
     runCommand(SPOTLIGHT)
-    expect(toasts()).toEqual(['Spotlight is on: while you present, the shapes of each step stand out and the rest steps back a little.'])
+    expect(toasts()).toEqual(['Spotlight is on: while you present, what is active stands out and the rest steps back a little.'])
   })
 
   it('in front of a room says nothing: the stage shows what changed', () => {
@@ -110,12 +110,28 @@ describe('the command "Spotlight while presenting"', () => {
     expect(toasts()).toEqual([])
   })
 
-  it('is greyed with a run that goes in time, and says where it marks something', () => {
+  it('is turned with a run that goes in time as with one that goes in steps: not greyed, and its tick follows', () => {
     useRun.setState({ motion: 'time' })
-    expect(isEnabled(command())).toBe(false)
-    expect(commandUnavailable(SPOTLIGHT)).toBe('Spotlight marks the steps of a story: present from Build or Story')
+    expect(isEnabled(command())).toBe(true)
+    expect(commandUnavailable(SPOTLIGHT)).toBeUndefined()
     runCommand(SPOTLIGHT)
-    expect(useUI.getState().roomLight).toBe(true)
+    expect(useUI.getState().roomLight).toBe(false)
+    expect(command().checked?.()).toBe(false)
+    runCommand(SPOTLIGHT)
+    expect(command().checked?.()).toBe(true)
+  })
+
+  it('says nothing that is true of a story alone: its words name no step', () => {
+    const words = [commandHint(SPOTLIGHT) ?? '']
+    for (let turned = 0; turned < 2; turned++) {
+      runCommand(SPOTLIGHT)
+      words.push(...toasts())
+    }
+    expect(words).toHaveLength(3)
+    for (const sentence of words) expect(sentence).not.toMatch(/\bsteps? (of|in)\b|\bstory\b|each step/i)
+    // No longer than the words they take the place of.
+    expect(words[0].length).toBeLessThanOrEqual(62)
+    expect(Math.max(words[1].length, words[2].length)).toBeLessThanOrEqual(101)
   })
 
   it('is greyed in Basic with the app’s own sentence', () => {

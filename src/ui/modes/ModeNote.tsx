@@ -157,9 +157,9 @@ function CommandOfLine({ command, shortcut }: { command: string; shortcut?: stri
 }
 
 /**
- * The checkbox "Spotlight" (a live switch, in sight while presenting): the look of the step in
- * hand, turned live by its own command, wherever that command is registered. Where the command cannot run (a
- * run that goes in time has no step to mark) the box is greyed and says the command's own reason; it stays
+ * The checkbox "Spotlight" (a live switch, in sight while presenting): the look of what is active (the step
+ * in hand, the shapes at work of a run that goes in time), turned live by its own command, wherever that command
+ * is registered. Where the command cannot run the box is greyed and says the command's own reason; it stays
  * under the pointer for that, which a disabled button would not.
  */
 function SpotlightBox() {

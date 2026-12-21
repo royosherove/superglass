@@ -33,13 +33,13 @@ Examples of each: `extend-examples.md`.
 
 A pack is a folder: one small file that says what the pack is, a `.json` file for each shape, and pictures as
 `.svg` files. Write every file inside the folder of the pack and nowhere else. The starter is the pack
-`examples/packs/hello`, which comes with Superglass. It lies in the Superglass folder, two folders above what
-`superglass skill path` prints. If the command is not on the PATH: `SKILL.md`.
+`examples/packs/hello`, which comes with Superglass. If the command is not on the PATH: `SKILL.md`.
 
-1. **Make the folder**, such as `my-pack`, where the person says or in the folder you work in. Never make it
-   inside `packs/` of a workspace: a folder there is an installed pack. Its name is the id of the pack:
-   lower-case letters, digits and hyphens, 30 at most. Saved diagrams keep it, so pick one that will not change.
-2. **Write the small file**, `my-pack/superglass-pack.json`. `format`, `version` and `brings` must be there;
+1. **Make the folder**: `superglass pack new my-pack` writes the starter into a new folder `my-pack`, where
+   the person says or in the folder you work in. Never make it inside `packs/` of a workspace: a folder there
+   is an installed pack. Its name is the id of the pack: lower-case letters, digits and hyphens, 30 at most.
+   Saved diagrams keep it, so pick one that will not change. The steps below change its files.
+2. **Change the small file**, `my-pack/superglass-pack.json`. `format`, `version` and `brings` must be there;
    the rest may be left out. `brings` names the folders that are read: `shapes`, `icons`, `iconSet`. For
    shapes alone it is `{ "shapes": { "contract": 1 } }`. `samples` names up to six shapes by id: the pack's
    card shows them. This is the starter's `superglass-pack.json`:
@@ -58,7 +58,7 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
 }
 ```
 
-3. **Write a file for each shape**, `my-pack/shapes/<id>.json`. The file's name is the shape's id:
+3. **Change or add a shape file**, `my-pack/shapes/<id>.json`. The file's name is the shape's id:
    lower-case letters, digits and hyphens. `name` (40 characters at most), `hint` (one sentence, 120 at
    most), `group` and `kind` must be there; `style`, `size`, `words` and `order` may. For a shape that is only
    drawn and does nothing in a run, add `"run": { "role": "none" }`. This is the starter's

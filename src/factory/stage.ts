@@ -37,7 +37,7 @@ import { factoryGraph, graphOfRun, openScenario, playhead, runInternals, runRead
 import { awayWords, formatCount, formatMoney, formatShare, formatSpan, formatTokens, linkTags, outcomeWords, setupLine } from './words'
 import { lineSigns } from './words/lineSigns'
 import type { LineSigns } from './words/lineSigns'
-import { noteLive, noteWork, workingAt, workStill } from './workShown'
+import { noteLive, noteWork, workingAt, workShare, workShows, workStill } from './workShown'
 
 /**
  * The stage contract (docs/design/ai-factory-core.md, 5.1; docs/design/ai-factory-spec.md, 6): what the scene
@@ -1611,7 +1611,7 @@ export function connectorLook(edgeId: ID): ConnectorLook {
     const drawn = drawnLink(edgeId)
     const tie = tieAt(waitsNow(ui), edgeId)
     const emphasis = playbackInternals.emphasis(edgeId, true)
-    const glow = now && now.carrying > 0 ? 1 : playbackInternals.glow(edgeId)
+    const glow = carryGlow(edgeId, now)
     const tint = playbackInternals.lens().edgeTint.get(edgeId) ?? null
     const tags = ui.factoryView === 'build' || ui.lens[ui.factoryView] === 'setup' ? drawn.tags : NO_TAGS
     const lit = playbackInternals.lit(edgeId, true)
@@ -1623,6 +1623,19 @@ export function connectorLook(edgeId: ID): ConnectorLook {
     connectorLooks.set(edgeId, look)
   }
   return look
+}
+
+/** The glow of a connector: whole while the picture shows work on it, then what is left of it as it settles. */
+function carryGlow(edgeId: ID, now: { carrying: number } | null): number {
+  return now && now.carrying > 0 ? 1 : playbackInternals.glow(edgeId)
+}
+
+/**
+ * How far a shape or a connector is at work in the picture last made, 0 to 1: a shape by its ring of work
+ * (./workShown.ts), a connector by its glow. Asked by the clock while it makes the looks of that picture.
+ */
+function workOn(id: ID, edge: boolean): number {
+  return edge ? carryGlow(id, picture?.links.get(id) ?? null) : workShare(id, picture?.stations.get(id) ?? null)
 }
 
 /* ------------------------------------------------------ what work waits for (ai-factory-toc.md, T9.3) */
@@ -2826,3 +2839,6 @@ function cardChain(): { nodes: readonly ID[]; edges: readonly ID[] } | null {
 // The clock asks two things of what work waits for: whether work stands still at the step in hand (the rest of
 // a step in Build, R9), and the chain of the card that shows (what is lit, R8).
 playbackInternals.readWaits(() => dressing !== null && dressing.still && useRun.getState().motion === 'beats', cardChain)
+// And two of the work in the picture: how far a shape or a connector is at work, and whether any shape is shown
+// at work: what stands out in front of a room while a run goes in time.
+playbackInternals.readWork(workOn, workShows)

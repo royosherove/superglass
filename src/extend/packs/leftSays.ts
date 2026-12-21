@@ -24,7 +24,7 @@ export const foldersPassedSaid = (count: number): string => `${formatCount(count
 const MB = 1024 * 1024
 
 /** What a folder's name is not, where a drawing cannot keep a thing of the pack under it (`canNameShapes`). */
-const NOT_A_NAME_TO_KEEP = 'this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.'
+export const NOT_A_NAME_TO_KEEP = 'this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.'
 const A_LINK_POINTS_AWAY = 'a pack brings its own files, and a link points at another place.'
 
 /** How many of the pictures that an install leaves are named. */
