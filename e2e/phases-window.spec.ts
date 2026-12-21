@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { at, holds as boxHolds, lieOn } from '../src/stageRoom/tries/judge.ts'
+import { drawingSaysNoWork } from './drawingSaysNoWork.ts'
 import { openApp, pressIsOver, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 import { selected, stageBox, win, zoomSaid } from './phasesWindow.ts'
@@ -1063,9 +1064,10 @@ const newsRead = (page: Page) =>
     })
 
 for (const { ui } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720, the window says what the phase brings, whole, and nothing about a number; the top bar says nothing of the mark`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720, on a drawing in which nothing says how work runs, the window says what the phase brings, whole, and nothing about a number; the top bar says nothing of the mark`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
+    await drawingSaysNoWork(page)
     await inInterface(page, ui)
     await win(page).locator('[role="radio"]', { hasText: PHASES[0] }).click()
     await viewAtRest(page)

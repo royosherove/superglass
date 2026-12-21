@@ -620,8 +620,13 @@ function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   // A page is made of one pack that the app takes. What is not taken is answered as without the option: its card says why.
   if (args.values.page === true && taken) {
     if (cards.length > 1) throw new CliError(SAYS.onePage(cards.length))
-    // The page counts and names the pictures as the card of the check does.
-    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { icons: looked[0].icons, ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
+    // The page counts and names the pictures as the card of the check does. Of an icon set that was taken it says what the files of the set hold.
+    const set = packs[0].iconSet?.files
+    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, {
+      icons: looked[0].icons,
+      ...(set && { iconSet: { pictures: set.pictures.length, grammar: set.grammar !== null } }),
+      ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }),
+    })
     // The page ends with a line break, as a file does; the terminal's own ends the last line that is printed.
     return { json: { ...json, page }, text: page.trimEnd(), warnings: [...cards[0].notes, ...asideLines(cards[0]), ...said], exit }
   }

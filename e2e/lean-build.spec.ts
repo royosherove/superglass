@@ -1032,12 +1032,15 @@ test('“Play” is live where the one piece of work would start at a shape that
   expect([coder.said, tests.said, await nodeCount(page), await edgeCount(page)], 'the second shape lands joined to nothing, and the third connected from it').toEqual([landsInTheMiddle(ENTER_WORD), connectsFrom('Coder'), 3, 1])
 
   const dots = (): Promise<number> => page.evaluate(() => window.__app.sim.flowEngine.packets.length)
-  const said = (): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))
+  const messages = (): Promise<Array<{ id: number; message: string }>> => page.evaluate(() => window.__app.useUI.getState().toasts.map(({ id, message }: { id: number; message: string }) => ({ id, message })))
   expect(await playIsGrey(page), 'the work would start at the first shape, which nothing leaves, and a dot would travel from the second to the third: “Play” is live').toBe(false)
+  // A message of a step before the press may still be on the page (it stays for some seconds): what the press says is what was not there before it.
+  const stood = (await messages()).map((one) => one.id)
+  const said = async (): Promise<string[]> => (await messages()).filter((one) => !stood.includes(one.id)).map((one) => one.message)
   await press(page, play)
   await expect.poll(dots, { message: 'a press plays the flows: a dot is on the connector' }).toBeGreaterThan(0)
   await expect(play, 'the button is lit while they play').toHaveAttribute('aria-pressed', 'true')
-  expect([await runNow(page), await page.locator(RUN_BAR).count(), await said()], 'no run was made, no run bar is on the drawing, and nothing was said').toEqual([[false, false], 0, []])
+  expect([await runNow(page), await page.locator(RUN_BAR).count(), await said()], 'no run was made, no run bar is on the drawing, and the press said nothing').toEqual([[false, false], 0, []])
   await press(page, play)
   await expect.poll(dots, { message: 'a second press ends them' }).toBe(0)
   await expect(play).toHaveAttribute('aria-pressed', 'false')

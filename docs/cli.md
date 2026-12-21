@@ -650,7 +650,8 @@ says how many pictures the set has of its own and how many its grammar draws:
 
 `--page` prints the pack's page in place of its card: a README in Markdown, made from the pack's own files, so
 you do not write it by hand. It has the pack's name, what it is about, how to install it, a table of its
-shapes, the names of its icons and, where the folder holds `example.superglass.json`, how to open that drawing.
+shapes, the names of its icons, what its icon set holds and where you choose it and, where the folder
+holds `example.superglass.json`, how to open that drawing.
 A pack with a fault gets no page: its card says the fault. Where something was left out of the pack, the page
 is printed, standard error says what was left out, and the exit code is 1. The page counts and names the
 pictures as the card does.

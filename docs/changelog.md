@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The page that `superglass pack check <folder> --page` makes for a pack says the pack's icon set. Its
+  line of counts ends with "and an icon set", and a short part "Icon set" says how many pictures the set
+  has of its own, what draws the rest, and where you choose the set after you install the pack.
 - In a picture with labels that face the camera, a label no longer covers a text or the words of a
   sticky note: where its tag would lie on them, the name is plain words on or beside its shape and
   the tag is left out, and a label of three or more lines shows its first line. This holds for the

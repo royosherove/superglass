@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, settled, viewAtRest } from './helpers.ts'
+import { openApp, pictureAtRest, settled, viewAtRest } from './helpers.ts'
 import { HELPERS } from './sankeyLayKit.ts'
 
 /**
@@ -120,10 +120,13 @@ const largestStep = (page: Page, one: Buffer, other: Buffer): Promise<number> =>
 test('from straight above a Sankey that steps down is the Sankey laid flat: no pixel of the stage is another colour', async ({ page }) => {
   await openApp(page, 'sample=tiny&mode=2d')
   const stage = page.locator('canvas').first()
+  // Each picture is taken once the page stands still: the readable names come in for a moment after the camera rests.
   await layBudget(page, 0)
+  await pictureAtRest(page)
   const flat = await stage.screenshot()
   await layBudget(page, 40)
   expect((await gapsSeen(page)).gaps).toHaveLength(2)
+  await pictureAtRest(page)
   // A band that lay one pixel elsewhere would turn its edge by tens of steps; the card rounds a few pixels by one.
   expect(await largestStep(page, flat, await stage.screenshot())).toBeLessThanOrEqual(2)
 })

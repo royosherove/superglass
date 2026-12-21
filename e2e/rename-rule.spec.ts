@@ -19,6 +19,8 @@ import { openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const OPTIONS = 'shapeOptions'
+/** The dialog of a sticky note, as the interface's store names it. */
+const NOTE_DOC = 'noteDoc'
 const NEEDS_ONE = 'Select one shape or one connector first'
 /** The two chords that rename: the one that is taught, and the function key for the keyboards that have it. */
 const RENAMES = ['Shift+Enter', 'F2'] as const
@@ -308,7 +310,7 @@ for (const app of ['factory', 'basic'] as const) {
       await expect(page.locator('body')).toBeFocused()
     })
 
-    test('a text and a note keep their double click: the words open in place; Enter opens their options; Shift+Enter the words in place', async ({ page }) => {
+    test('a double click opens the words of a text in place and a sticky note in its dialog, with no field in place; on both Enter opens their options and Shift+Enter the words in place', async ({ page }) => {
       await openApp(page, QUERY)
       const layer = await ui<string>(page, 'activeLayerId')
       for (const kind of ['text', 'note'] as const) {
@@ -319,8 +321,9 @@ for (const app of ['factory', 'basic'] as const) {
         const at = await shapeOnPage(page, id)
         await select(page, [])
         await page.mouse.dblclick(at.x, at.y)
-        await expect.poll(() => editing(page), kind).toEqual({ type: 'node', id })
-        expect(await dialog(page), kind).toBeNull()
+        // A sticky note is a document: its double click opens it as Markdown in a dialog. A text is typed where it stands.
+        const opens = kind === 'note' ? { editing: null, dialog: NOTE_DOC } : { editing: { type: 'node', id }, dialog: null }
+        await expect.poll(async () => ({ editing: await editing(page), dialog: await dialog(page) }), kind).toEqual(opens)
         await atRest(page)
 
         await select(page, [id])

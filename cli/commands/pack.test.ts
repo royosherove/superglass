@@ -509,3 +509,73 @@ describe('superglass pack check', () => {
     })
   })
 })
+
+describe('superglass pack check --page of a pack that brings an icon set', () => {
+  const CHALK = path.resolve(__dirname, '../../examples/packs/chalk')
+  const PAPER_AND_INK = JSON.stringify({ paper: '#f6efe2', ink: '#3b2a1a' })
+  const BRINGS_A_SET = { iconSet: { contract: 1 } }
+
+  /** A pack named Kiln under the root of these cases that brings an icon set alone: the files of the set, each by its name. */
+  async function kiln(name: string, files: Record<string, string>): Promise<string> {
+    const folder = path.join(root, name)
+    await mkdir(path.join(folder, 'iconSet'), { recursive: true })
+    await writeFile(path.join(folder, SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Kiln', brings: BRINGS_A_SET }))
+    for (const [file, text] of Object.entries(files)) await writeFile(path.join(folder, 'iconSet', file), text)
+    return folder
+  }
+
+  /** The paragraphs of a page under its heading "Icon set": none where the page has no such part. */
+  function setSaid(page: string): string[] {
+    const blocks = page.split('\n\n')
+    return blocks.includes('## Icon set') ? blocks.slice(blocks.indexOf('## Icon set') + 1, blocks.indexOf('## Icon set') + 3) : []
+  }
+
+  /** A picture of the example set, as a set keeps one. */
+  const picture = (concept: string): Promise<string> => readFile(path.join(CHALK, 'iconSet', `${concept}.svg`), 'utf8')
+
+  it('says of a set that is a grammar alone that it has no picture of its own, and the id that the folder makes', async () => {
+    const said = await check(await kiln('kiln-grammar', { 'grammar.json': PAPER_AND_INK }), '--page')
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    expect(said.out.split('\n\n').slice(0, 2)).toEqual(['# Kiln', '0 shapes and an icon set.'])
+    const [holds, chosen] = setSaid(said.out)
+    expect(holds).toContain(' It has no pictures of its own: its grammar draws every picture. ')
+    expect(chosen.endsWith(' A script or an agent chooses it with the operation `setSettings` and `"shapeTheme": "x-kiln-grammar"`.')).toBe(true)
+  })
+
+  it('counts the pictures of a set that has no grammar, and says that Icon tiles draw the rest', async () => {
+    const said = await check(await kiln('kiln-pictures', { 'computer.svg': await picture('computer'), 'checkpoint.svg': await picture('checkpoint') }), '--page')
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    expect(setSaid(said.out)[0]).toContain(' It has 2 pictures of its own: Icon tiles draw the rest. ')
+  })
+
+  it('says nothing of a set that was left out: the page has the shapes and the icons alone, standard error says what was left, and the exit code is 1', async () => {
+    const folder = await copyOfHello('kiln-stray', { brings: { icons: { contract: 1 }, shapes: { contract: 1 }, ...BRINGS_A_SET } })
+    await mkdir(path.join(folder, 'iconSet'))
+    await writeFile(path.join(folder, 'iconSet', 'grammar.json'), PAPER_AND_INK)
+    await writeFile(path.join(folder, 'iconSet', 'notes.txt'), 'fire at dawn')
+    const said = await check(folder, '--page')
+    expect(said.code).toBe(EXIT.failed)
+    expect(said.err).toContain('Left out: The icon set of this pack was left')
+    expect(said.out).toBe((await check(await copyOfHello('kiln-none'), '--page')).out)
+    expect(said.out).not.toMatch(/icon set/i)
+  })
+
+  it('says with --json the page that --page prints of a pack with a set, letter for letter', async () => {
+    const folder = await kiln('kiln-json', { 'grammar.json': PAPER_AND_INK, 'conversation.svg': await picture('conversation') })
+    const { page } = JSON.parse((await check(folder, '--json', '--page')).out) as { page: string }
+    expect(page).toBe(`${(await check(folder, '--page')).out}\n`)
+    expect(setSaid(page)[0]).toContain(' It has 1 picture of its own: its grammar draws the rest. ')
+  })
+
+  it('counts the pictures of the example pack that brings a set as its folder holds them, and writes nothing there', async () => {
+    const pictures = (await readdir(path.join(CHALK, 'iconSet'))).filter((file) => file.endsWith('.svg')).length
+    expect(pictures).toBeGreaterThan(1)
+    const before = await asItLies(CHALK)
+    const said = await check(CHALK, '--page')
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    expect(said.out).toContain('\n\n0 shapes and an icon set.\n\n')
+    expect(setSaid(said.out)[0]).toContain(` It has ${pictures} pictures of its own: its grammar draws the rest. `)
+    expect(setSaid(said.out)[1]).toContain('`"shapeTheme": "x-chalk"`')
+    expect(await asItLies(CHALK)).toEqual(before)
+  })
+})

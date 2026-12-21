@@ -1,15 +1,19 @@
 import { byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/card'
 import type { CardShape, PackCard } from '../extend/packs/card'
 import { inMarks } from '../extend/format'
+import { SET_WAITS } from '../extend/icons/kind'
 import { counted } from '../extend/packs/leftSays'
-import { nameOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
+import { AN_ICON_SET, nameOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
 import { packSetId } from '../extend/packs/packIconSet'
 import { boundedTo } from '../extend/packs/sentence'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
+import { MORE, MORE_ICON_SET } from '../factory/words/leanNamed'
+import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames'
 import { NAME } from '../name.mjs'
 import { copiedShapeId } from '../packs/id'
 import { showLines } from './fields'
+import { PAGE_SAYS } from './packPage'
 
 /**
  * The page of a pack that a person made: its README as Markdown, made from what the pack's own files say, so
@@ -22,6 +26,7 @@ import { showLines } from './fields'
  * typed. What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
  * The names of its icons are file names that a stranger chose: they stand alone in a quotation of their own.
+ * Of its icon set the page says numbers and the app's own words, and the id that the folder's name makes.
  * A mark that nobody sees or that a terminal obeys stands on the page by its number (`showLines`), so the page
  * is the same text wherever it is printed, written to a file or sent as JSON.
  *
@@ -41,6 +46,16 @@ export interface PageExtra {
   example?: string
   /** The names of the pack's icons, in any order. */
   icons?: readonly string[]
+  /** What the files of the pack's icon set hold. It is said only of a set that the card says was taken. */
+  iconSet?: PageSet
+}
+
+/** The icon set of a pack as its files say it: a count and a yes or no, and no text of the pack. */
+export interface PageSet {
+  /** How many pictures the set has of its own. */
+  pictures: number
+  /** Whether the set has a grammar, which then draws what the set has no picture of. */
+  grammar: boolean
 }
 
 /** How many icons a page names at the most: a pack may bring thousands, and a person reads the page. */
@@ -93,6 +108,12 @@ const quoted = (words: string): string => `> ${plain(words)}`
 
 const section = (title: string, words: string | undefined): string[] => (words ? [`## ${title}`, quoted(words)] : [])
 
+/** How much the pack brings, in one sentence: its shapes, then its icons where it has some, and last an icon set where one was taken. */
+function counts(card: PackCard): string {
+  const more = [...(card.icons > 0 ? [counted(card.icons, 'icon')] : []), ...(card.iconSet ? [AN_ICON_SET] : [])]
+  return `${[counted(card.shapes, 'shape'), ...more.slice(0, -1)].join(', ')}${more.length > 0 ? ` and ${more.at(-1)}` : ''}.`
+}
+
 /** The author, the version and the license of the pack, a short sentence each on one line, and how much it brings; what it does not say is left out. */
 function facts(card: PackCard): string[] {
   const says = [
@@ -100,7 +121,7 @@ function facts(card: PackCard): string[] {
     ...(card.release ? [`Version: ${plain(inMarks(card.release))}.`] : []),
     ...(card.license ? [`License: ${plain(inMarks(card.license))}.`] : []),
   ]
-  return [...(says.length > 0 ? [says.join(' ')] : []), `${counted(card.shapes, 'shape')}${card.icons > 0 ? ` and ${counted(card.icons, 'icon')}` : ''}.`]
+  return [...(says.length > 0 ? [says.join(' ')] : []), counts(card)]
 }
 
 /** How a person installs the pack. The same on every page: it holds no text of the pack, and the page does not know where the folder lies. */
@@ -116,6 +137,27 @@ function icons(names: readonly string[]): string[] {
   const first = named.slice(0, PAGE_ICONS_MOST)
   const ofHowMany = named.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'icon')}:` : ''
   return ['## Icons', `Place an icon on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.join(', ')}`]
+}
+
+/** Where a person chooses an icon set, in the words that the page of a set of the app says it with. */
+const SET_IS_CHOSEN = `${MORE} > ${MORE_ICON_SET} in the ${SIMPLE_UI}, ${PAGE_SAYS.library} > ${PAGE_SAYS.iconSet} in the ${FULL_UI}`
+
+/**
+ * The icon set of the pack: what such a set is, what its files hold, and where it is chosen once the pack is
+ * installed. Every number here is of the pack's own files: the page of a pack stays true while the app gains
+ * shapes. The id is made of the folder's name; of a folder whose name cannot stand in an id it is not said.
+ */
+function iconSet(card: PackCard, set: PageSet | undefined): string[] {
+  if (!card.iconSet || set === undefined) return []
+  const draws = set.grammar ? 'its grammar draws' : 'Icon tiles draw'
+  const holds = set.pictures === 0 ? `It has no pictures of its own: ${draws} every picture.` : `It has ${counted(set.pictures, 'picture')} of its own: ${draws} the rest.`
+  const id = packSetId(card.id)
+  const byScript = id === null ? '' : ` A script or an agent chooses it with the operation \`setSettings\` and \`"shapeTheme": "${id}"\`.`
+  return [
+    '## Icon set',
+    `A new look for the shapes that ${NAME.display} already has. ${holds} ${SET_WAITS}`,
+    `After you install this pack, the set has a row with the pack's name wherever an icon set is chosen: ${SET_IS_CHOSEN}.${byScript}`,
+  ]
 }
 
 /**
@@ -156,6 +198,7 @@ export function copiedPackPage(card: PackCard, shapes: readonly PageShape[], ext
     ...INSTALL,
     ...(shapes.length > 0 ? ['## Shapes', table(shapes)] : []),
     ...icons(extra.icons ?? []),
+    ...iconSet(card, extra.iconSet),
     ...(extra.example ? ['## Example', `This folder holds ${plain(extra.example)}. Open it in ${NAME.display} with File > Open diagram.`] : []),
   ]
   return showLines(`${parts.join('\n\n')}\n`)

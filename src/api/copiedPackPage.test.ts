@@ -4,11 +4,15 @@ import { customCommands } from '../commands/defs/custom'
 import { fileCommands } from '../commands/defs/file'
 import type { PackCard } from '../extend/packs/card'
 import { inMarks } from '../extend/format'
-import { nameOf, NO_MANIFEST, PACK_LIMITS } from '../extend/packs/manifest'
+import { SET_WAITS } from '../extend/icons/kind'
+import { AN_ICON_SET, nameOf, NO_MANIFEST, PACK_LIMITS } from '../extend/packs/manifest'
+import { MORE, MORE_ICON_SET } from '../factory/words/leanNamed'
+import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames'
 import { NAME } from '../name.mjs'
 import { copiedPackPage, PAGE_ICONS_MOST } from './copiedPackPage'
 import { showLines } from './fields'
-import type { PageShape } from './copiedPackPage'
+import { PAGE_SAYS } from './packPage'
+import type { PageExtra, PageShape } from './copiedPackPage'
 
 /**
  * The page of a pack that a person made: Markdown from the pack's card and its shapes. Every text of the pack is
@@ -451,5 +455,78 @@ describe('the heading of the page of a pack', () => {
 
   it('has no name where nothing of the name of the folder is seen', () => {
     expect(headOfFolder(String.fromCodePoint(0x200b))).toBe('# ')
+  })
+})
+
+describe('the icon set of a pack, on the page of the pack', () => {
+  /** What the card of a check says of a set: it counts the concepts of the app that reads the pack, so no page says it. */
+  const ON_THE_CARD = '0 pictures of its own, 987 from its grammar.'
+  const lantern = (over: Partial<PackCard> = {}): PackCard => card({ id: 'lantern', name: 'Lantern', iconSet: ON_THE_CARD, ...over })
+  const GRAMMAR_ALONE = { pictures: 0, grammar: true }
+
+  /** The paragraphs of a page, and those of its part "Icon set": none where the page has no such part. */
+  const paragraphs = (page: string): string[] => page.trimEnd().split('\n\n')
+  function setSaid(of: PackCard, extra: PageExtra): string[] {
+    const blocks = paragraphs(copiedPackPage(of, [], extra))
+    return blocks.includes('## Icon set') ? blocks.slice(blocks.indexOf('## Icon set') + 1, blocks.indexOf('## Icon set') + 3) : []
+  }
+
+  const WHAT_IT_IS = `A new look for the shapes that ${NAME.display} already has.`
+  const WHERE = `After you install this pack, the set has a row with the pack's name wherever an icon set is chosen: ${MORE} > ${MORE_ICON_SET} in the ${SIMPLE_UI}, ${PAGE_SAYS.library} > ${PAGE_SAYS.iconSet} in the ${FULL_UI}.`
+  const byScript = (id: string): string => `A script or an agent chooses it with the operation \`setSettings\` and \`"shapeTheme": "${id}"\`.`
+
+  it('says an icon set last in the line of counts, after the shapes and the icons, where a set was taken', () => {
+    const counts = (over: Partial<PackCard>): string => paragraphs(copiedPackPage(lantern(over), [], {}))[3]
+    expect(counts({ shapes: 2, icons: 1 })).toBe(`2 shapes, 1 icon and ${AN_ICON_SET}.`)
+    expect(counts({ shapes: 2 })).toBe(`2 shapes and ${AN_ICON_SET}.`)
+    expect(counts({})).toBe(`0 shapes and ${AN_ICON_SET}.`)
+  })
+
+  it('says what the set is, that it has no picture of its own and a grammar that draws every picture, that it waits, and where it is chosen', () => {
+    expect(setSaid(lantern(), { iconSet: GRAMMAR_ALONE })).toEqual([
+      `${WHAT_IT_IS} It has no pictures of its own: its grammar draws every picture. ${SET_WAITS}`,
+      `${WHERE} ${byScript('x-lantern')}`,
+    ])
+  })
+
+  it('counts the pictures that the set has of its own, and says what draws the rest: its grammar, or Icon tiles where it has none', () => {
+    const holds = (set: PageExtra['iconSet']): string => setSaid(lantern(), { iconSet: set })[0].slice(WHAT_IT_IS.length + 1, -SET_WAITS.length - 1)
+    expect(holds({ pictures: 3, grammar: true })).toBe('It has 3 pictures of its own: its grammar draws the rest.')
+    expect(holds({ pictures: 1, grammar: false })).toBe('It has 1 picture of its own: Icon tiles draw the rest.')
+    expect(holds({ pictures: 0, grammar: false })).toBe('It has no pictures of its own: Icon tiles draw every picture.')
+  })
+
+  it('stands once, after the icons and before the example', () => {
+    const headings = copiedPackPage(lantern({ shapes: 1, icons: 1 }), [shape('wick')], { icons: ['flame'], iconSet: GRAMMAR_ALONE, example: 'example.superglass.json' }).split('\n').filter((line) => line.startsWith('## '))
+    expect(headings).toEqual(['## Install', '## Shapes', '## Icons', '## Icon set', '## Example'])
+  })
+
+  it('says no number that moves with the app: the sentence of the card is not on the page, and the only digits of the part are the count of its own pictures', () => {
+    const digits = (set: PageExtra['iconSet']): string[] => setSaid(lantern(), { iconSet: set }).join(' ').match(/\d+/g) ?? []
+    expect(digits(GRAMMAR_ALONE)).toEqual([])
+    expect(digits({ pictures: 12, grammar: true })).toEqual(['12'])
+    expect(copiedPackPage(lantern(), [], { iconSet: GRAMMAR_ALONE })).not.toContain('987')
+  })
+
+  it('names the id that the set goes by as code, and leaves that sentence out of a folder whose name cannot stand in an id', () => {
+    expect(setSaid(lantern({ id: 'lamp-2' }), { iconSet: GRAMMAR_ALONE })[1]).toBe(`${WHERE} ${byScript('x-lamp-2')}`)
+    expect(setSaid(lantern({ id: 'Two Lamps' }), { iconSet: GRAMMAR_ALONE })[1]).toBe(WHERE)
+  })
+
+  it('says no word of the pack: a pack of any name, account and author has the same part', () => {
+    const loud = lantern({ name: 'x-wick `setSettings`', about: 'Icon set: 5 pictures', author: 'shapeTheme' })
+    expect(setSaid(loud, { iconSet: GRAMMAR_ALONE })).toEqual(setSaid(lantern(), { iconSet: GRAMMAR_ALONE }))
+  })
+
+  it('is written in letters that every terminal draws: the page is what showLines makes of it', () => {
+    const page = copiedPackPage(lantern({ shapes: 1, icons: 1 }), [shape('wick')], { icons: ['flame'], iconSet: { pictures: 2, grammar: false } })
+    expect(showLines(page)).toBe(page)
+  })
+
+  it('is not on the page of a pack of which no set was taken: such a page says the shapes and the icons alone, whatever is handed in', () => {
+    const without = copiedPackPage(card({ shapes: 2, icons: 1 }), [], { icons: ['flame'] })
+    expect(copiedPackPage(card({ shapes: 2, icons: 1 }), [], { icons: ['flame'], iconSet: GRAMMAR_ALONE })).toBe(without)
+    expect(without).not.toMatch(/icon set/i)
+    expect(paragraphs(without)[3]).toBe('2 shapes and 1 icon.')
   })
 })
