@@ -4,12 +4,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
-import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
+import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 
 // The options of a block in a page of a person's own: a made-up page opened by its file address with the
 // viewer's file beside it. A block that asks a height stands that tall from the first measure, so nothing under
-// it moves when its diagram comes; a block that asks a view opens in it. The build of this file is the build of
+// it moves when its diagram comes; a block that asks a view opens in it; a block whose diagram cannot be shown
+// says why in a frame as tall as that of a block that asks no height, and is that tall from then on, so a page
+// of many such blocks comes to rest. The build of this file is the build of
 // `npm run build:viewer` with one thing more: the script of its frame ends with a handle that says which camera
 // the stage draws through, the lens of the 3D view or the flat one.
 
@@ -31,6 +33,7 @@ const [THROUGH_A_LENS, FLAT] = ['PerspectiveCamera', 'OrthographicCamera']
 /** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
 let blockOf: (diagram: object, options?: { view?: '2d' | '3d'; height?: number }) => { div: string }
 let diagram: { name: string; views: unknown[] }
+let sentences: { 'no JSON': string }
 
 test.beforeAll(async () => {
   test.setTimeout(300_000)
@@ -40,6 +43,7 @@ test.beforeAll(async () => {
   const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
   await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
   ;({ blockOf } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
+  ;({ SENTENCES: sentences } = await import(pathToFileURL(join(ROOT, 'src/embed/loader/viewerSentences.ts')).href))
   diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
 })
 
@@ -124,5 +128,83 @@ test('a block that asks the flat view of a drawing whose start view is in 3D ope
   expect([await cameraOf(asked), await inUse(asked, 'flat'), await inUse(asked, 'space')]).toEqual([FLAT, 'true', 'false'])
   const plain = await shown(blocks(page).nth(1))
   expect([await cameraOf(plain), await inUse(plain, 'space')]).toEqual([THROUGH_A_LENS, 'true'])
+  expect(errors).toEqual([])
+})
+
+/** How tall a line of text stands in the part of the page that holds the block of the next case, in pixels. */
+const LINE = 24
+
+/** A block as no maker writes it: its attribute holds this text as it stands, with a sentence of its maker inside. The text is plain ASCII without a single quotation mark. */
+const blockHolding = (attribute: string): string => `<div class="${BLOCK_CLASS.written}" ${BLOCK_ATTRIBUTE.written}='${attribute}'>Kept by the gate keeper.</div>`
+
+test('a block whose text is no JSON and says a height at its foot waits that tall, then says why in a frame five eighths as tall as it is wide: the text under it stands at two places and no third', async ({ page }) => {
+  const ASKED = 2000
+  const errors = await opened(page, pageOf(`<section style="line-height: ${LINE}px">${blockHolding(`the ferry did not sail,"height":${ASKED}}`)}${below('under-the-unread')}</section>`))
+  const block = blocks(page).nth(0)
+  // Out of sight the block waits at the height that its text says, and no frame is laid yet.
+  await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'waiting')
+  expect(await frameIn(block).count()).toBe(0)
+  const waiting = await measured(block, 'under-the-unread')
+  expect([waiting.tall, waiting.wide]).toEqual([ASKED, 1000])
+
+  await watchUnder(page, 'under-the-unread')
+  await block.scrollIntoViewIfNeeded()
+  await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'no JSON', { timeout: 60_000 })
+  await expect((await stageOf(block)).locator('body')).toHaveText(sentences['no JSON'])
+  const frame = (await frameIn(block).boundingBox())!
+  const said = await measured(block, 'under-the-unread')
+  // The block holds its frame and, under it, the one line of its maker.
+  expect([frame.width, frame.height, said.tall, waiting.under - said.under]).toEqual([1000, 625, 625 + LINE, ASKED - 625 - LINE])
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)))
+  // The page moved once: at the word of the frame.
+  expect(await watchedUnder(page)).toEqual([waiting.under, said.under])
+  expect(errors).toEqual([])
+})
+
+/** From here on the page counts every frame of the loader that comes into it, with those that stand in it now. */
+const countFrames = (page: Page): Promise<void> =>
+  page.evaluate((mark) => {
+    const kept = { laid: document.querySelectorAll(`iframe[${mark}]`).length }
+    Object.assign(window, { __frames: kept })
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node instanceof HTMLIFrameElement && node.hasAttribute(mark)) kept.laid += 1
+    }).observe(document.body, { childList: true, subtree: true })
+  }, FRAME_ATTRIBUTE)
+
+interface Look {
+  /** How many frames the page has laid since it was opened. */
+  laid: number
+  /** How tall the page is, in pixels. */
+  tall: number
+}
+const look = (page: Page): Promise<Look> => page.evaluate(() => ({ laid: (window as unknown as { __frames: { laid: number } }).__frames.laid, tall: document.documentElement.scrollHeight }))
+
+/** Three looks at the page, a second apart. */
+async function threeLooks(page: Page): Promise<Look[]> {
+  const looks: Look[] = []
+  for (let nth = 0; nth < 3; nth += 1) {
+    await page.waitForTimeout(1000)
+    looks.push(await look(page))
+  }
+  return looks
+}
+
+test('a page of sixty blocks that cannot be read and ask a height comes to rest: scrolled once into its middle and then left alone, it lays no frame more and stays as tall as it is', async ({ page }) => {
+  test.setTimeout(150_000)
+  const sixty = Array.from({ length: 60 }, (_, index) => blockHolding(`crossing ${index + 1} was not logged,"height":2000}`)).join('')
+  // The page keeps no scroll anchor, as a browser without scroll anchoring lays every page: a block that changes its height above the seen part moves what is seen.
+  const errors = await opened(page, `<!doctype html><meta charset="utf-8"><title>The ferry in week twelve</title><body style="margin: 0; overflow-anchor: none"><div style="width: 300px">${sixty}</div>${SCRIPT_LINE}`)
+  await expect(blocks(page).nth(59)).toHaveAttribute(STATE_ATTRIBUTE, 'waiting')
+  await countFrames(page)
+  await blocks(page).nth(30).evaluate((block) => block.scrollIntoView())
+  // The blocks near the seen part get their frames a few at a time, so the page is looked at until it stands: of three looks a second apart, the second and the third are the same.
+  await expect(async () => {
+    const [, second, third] = await threeLooks(page)
+    expect(third).toEqual(second)
+  }).toPass({ timeout: 90_000 })
+  // Left alone for longer, it stands as it stood, with as many frames as may stand at one time or fewer.
+  const atRest = await look(page)
+  await page.waitForTimeout(3000)
+  expect([await look(page), (await page.locator(`iframe[${FRAME_ATTRIBUTE}]`).count()) <= 6]).toEqual([atRest, true])
   expect(errors).toEqual([])
 })

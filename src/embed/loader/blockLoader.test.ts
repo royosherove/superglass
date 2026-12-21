@@ -1644,6 +1644,9 @@ describe('a page that stands in the way of the loader', () => {
 })
 
 describe('the box of a block that asks a height', () => {
+  /** The styles that were written as texts on each thing, in their order, as they were written. */
+  const writtenOn = new WeakMap<CSSStyleDeclaration, string[]>()
+
   /** Every style that is written as a text in a page from here on, as it was written. */
   function stylesWrittenIn(page: Document): string[] {
     const written: string[] = []
@@ -1653,11 +1656,17 @@ describe('the box of a block that asks a height', () => {
       ...said,
       set(this: CSSStyleDeclaration, text: string) {
         written.push(text)
+        writtenOn.set(this, [...(writtenOn.get(this) ?? []), text])
         said.set!.call(this, text)
       },
     })
     return written
   }
+
+  /** Every box that a thing of the loader was given, to the letter, the newest last. */
+  const boxesOn = (thing: HTMLElement): string[] => writtenOn.get(thing.style) ?? []
+  /** The box of a thing of the loader as it stands: the style that was last written on it. */
+  const boxOf = (thing: HTMLElement): string | undefined => boxesOn(thing).at(-1)
 
   const NO_PRESS = 'pointer-events:none;position:static'
   /** The boxes that say no height of a frame, as the loader writes them: the box at the foot of a block and the line in a box. */
@@ -1668,28 +1677,47 @@ describe('the box of a block that asks a height', () => {
     `display:block;width:100%;${tall};border:0;float:left;margin-right:-100%;width:0;min-width:100%;${NO_PRESS}`,
     `display:block;height:0;margin:0;border:0;padding:0;padding-top:${room};margin-bottom:${roomBack};line-height:0;font-size:0;${NO_PRESS}`,
   ]
-  /** Every style of a block that asks no height: five eighths of its width, from 240 to 720 pixels. */
-  const AS_WITH_NONE_ASKED = new Set([...boxesWith('aspect-ratio:8/5;min-height:240px;max-height:720px', 'clamp(240px,62.5%,720px)', 'clamp(-720px,-62.5%,-240px)'), ...OF_NO_HEIGHT])
-  /** Every style of a block that asks this height: so many pixels, and no share of its width. */
-  const tall = (height: number): Set<string> => new Set([...boxesWith(`height:${height}px`, `${height}px`, `-${height}px`), ...OF_NO_HEIGHT])
+  /** Where each box stands in what `boxesWith` answers. */
+  const [FRAME, UNDER_THE_SENTENCE, LINE_UNDER_THE_ROOM] = [0, 1, 2]
+  /** The three boxes of a block that asks no height: five eighths of its width, from 240 to 720 pixels. */
+  const NONE_ASKED = boxesWith('aspect-ratio:8/5;min-height:240px;max-height:720px', 'clamp(240px,62.5%,720px)', 'clamp(-720px,-62.5%,-240px)')
+  /** The three boxes of a block that asks this height: so many pixels, and no share of its width. */
+  const asked = (height: number): string[] => boxesWith(`height:${height}px`, `${height}px`, `-${height}px`)
+  /** Every style of a block that asks no height. */
+  const AS_WITH_NONE_ASKED = new Set([...NONE_ASKED, ...OF_NO_HEIGHT])
+  /** Every style of a block that asks this height. */
+  const tall = (height: number): Set<string> => new Set([...asked(height), ...OF_NO_HEIGHT])
+  /** The box of the frame of a block that asks no height, which the frame of every block takes when it says a sentence. */
+  const FRAME_WITH_NONE_ASKED = NONE_ASKED[FRAME]
+  /** Every style of a block that asks this height and whose frame says a sentence: those of the height and, from the sentence on, those of a block that asks none. */
+  const tallUntilASentence = (height: number): Set<string> => new Set([...tall(height), ...NONE_ASKED])
 
   const asks = (height: unknown): string => JSON.stringify({ diagram: DIAGRAM, height })
   const dressedAs = (text: string, dress: string): string => div(text).replace('<div ', `<div ${dress} `)
 
   /**
-   * One block with this text, which its page lays as a cell, from its first measure to a frame that is laid
-   * anew after a loss and says a sentence: every style that the loader wrote on the way, and how tall each box
-   * said it was at its moment (the place and the line under the room while the block waits; the frame while it
-   * loads and when it shows; the frame laid anew while it loads and when it says a sentence).
+   * One block with this text, which its page lays as a cell, at its first measure and far from what is seen:
+   * every style that the loader writes from here on, and how tall its place and the line under its room say
+   * they are while it waits.
    */
-  function walked(text: string) {
+  function waitingAsACell(text: string) {
     watchNearness()
     let written: string[] = []
     const block = oneTaken(dressedAs(text, 'style="display:table-cell"'), (taken) => {
       layouts.set(taken, { holdsItsFloats: true })
       written = stylesWrittenIn(taken.ownerDocument)
     })
-    const heights = [placesOf(block)[0].style.height, block.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!.style.paddingTop]
+    return { block, written, heights: [placesOf(block)[0].style.height, block.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!.style.paddingTop] }
+  }
+
+  /**
+   * Such a block from its first measure to a frame that is laid anew after a loss and says a sentence: every
+   * style that the loader wrote on the way, and how tall each box said it was at its moment (the place and the
+   * line under the room while the block waits; the frame while it loads and when it shows; the frame laid anew
+   * while it loads and when it says a sentence, where it bears a height in pixels no more).
+   */
+  function walked(text: string) {
+    const { block, written, heights } = waitingAsACell(text)
     watchers[0].says(true, block)
     const first = proven(block)
     heights.push(first.frame.style.height)
@@ -1704,16 +1732,177 @@ describe('the box of a block that asks a height', () => {
     return { block, written, heights, laidAnew: anew.frame !== first.frame }
   }
 
-  it('stands that many pixels tall from the first measure: its place, the line under its room, its frame while it loads, shows and says a sentence, and the frame that is laid anew, with no share of its width', () => {
+  it('stands that many pixels tall from the first measure: its place, the line under its room, its frame while it loads and shows, and the frame that is laid anew while it loads, with no share of its width; the frame that says a sentence bears no height in pixels', () => {
     const { written, heights, laidAnew } = walked(asks(480))
-    expect([heights, laidAnew]).toEqual([times(6, '480px'), true])
-    expect(new Set(written)).toEqual(tall(480))
+    expect([heights, laidAnew]).toEqual([[...times(5, '480px'), ''], true])
+    expect(new Set(written)).toEqual(tallUntilASentence(480))
   })
 
-  it.each([100, 4000])('has the bounds of the option alone: a block that asks %s stands that tall, whatever its width', (height) => {
+  it.each([100, 4000])('has the bounds of the option alone: a block that asks %s stands that tall, whatever its width, until its frame says a sentence', (height) => {
     const { written, heights } = walked(asks(height))
-    expect(heights).toEqual(times(6, `${height}px`))
-    expect(new Set(written)).toEqual(tall(height))
+    expect(heights).toEqual([...times(5, `${height}px`), ''])
+    expect(new Set(written)).toEqual(tallUntilASentence(height))
+  })
+
+  /** Such a block comes near, and its frame says its token and then this word: the frame, and how tall the boxes of the block said they were while it waited and loaded. */
+  function saidByItsFrame(text: string, word: string) {
+    const { block, written, heights } = waitingAsACell(text)
+    watchers[0].says(true, block)
+    const { frame, says } = proven(block)
+    heights.push(frame.style.height)
+    says(word)
+    return { frame, written, heights }
+  }
+
+  it.each(Object.keys(SENTENCES))('a block that asks a height and whose frame says "%s" shows the sentence in the box of a block that asks none, to the letter: the frame bears no height in pixels, and that box is written once', (word) => {
+    const { frame, written } = saidByItsFrame(asks(1380), word)
+    expect([frame.style.height, written.at(-1), written.filter((style) => style === FRAME_WITH_NONE_ASKED).length]).toEqual(['', FRAME_WITH_NONE_ASKED, 1])
+    // The frame goes from the box under the sentence of its block to that box: the frame box of the asked height is not written on this way.
+    const itsOwn = tallUntilASentence(1380)
+    expect(written.filter((style) => !itsOwn.has(style))).toEqual([])
+  })
+
+  it('the same block stands as tall as it asks at its first picture, and every style written is of that height', () => {
+    const { frame, written } = saidByItsFrame(asks(1380), 'first picture')
+    expect(frame.style.height).toBe('1380px')
+    expect(new Set(written)).toEqual(tall(1380))
+  })
+
+  it.each<[string, string, string]>([
+    ['an open text with a height at its foot', '{"diagram":{"format":"made-up","name":"Looms","height":2600}', 'no JSON'],
+    ['letters that are no JSON with a height at the foot', 'seven looms and a dye vat,"height":2600}', 'no JSON'],
+    ['a height at the head and nothing after', '{"height":2600,', 'no JSON'],
+    ['an object with a height and no diagram', '{"looms":7,"height":2600}', 'no diagram'],
+    ['a thing that is no diagram with the least height', '{"diagram":"seven looms","height":100}', 'no diagram'],
+  ])('%s: the block keeps the room of that height while it waits and loads, since its text is not read here, and its frame takes the box of a block that asks none when it says why', (_what, text, word) => {
+    const { frame, written, heights } = saidByItsFrame(text, word)
+    const asked = /"height":(\d+)/.exec(text)![1]
+    expect(heights).toEqual(times(3, `${asked}px`))
+    expect([frame.style.height, written.at(-1)]).toEqual(['', FRAME_WITH_NONE_ASKED])
+  })
+
+  it('a block that its page lays as a cell keeps the boxes of a block that asks none from the first sentence of its frame on: the line under its room is written anew, and no box in the block says the asked number', () => {
+    const { block } = waitingAsACell(asks(2000))
+    const line = block.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!
+    watchers[0].says(true, block)
+    const { says } = proven(block)
+    const whileItLoads = boxOf(line)
+    says('no diagram')
+    expect([whileItLoads, boxOf(line), standsIn(block)]).toEqual([asked(2000)[LINE_UNDER_THE_ROOM], NONE_ASKED[LINE_UNDER_THE_ROOM], ['frame', 'line', 'A sentence.']])
+    expect([...block.querySelectorAll<HTMLElement>('*')].map(boxOf).filter((box) => box?.includes('2000'))).toEqual([])
+  })
+
+  /**
+   * Seven blocks with a watcher of nearness, of which the first asks 2000. Six came near: the frame of the
+   * first said this word, and the five others show. `again` walks the page away and back: the first block
+   * stands farthest while the seventh comes near, so its frame goes; then it comes near while the seventh
+   * stands farthest, and is laid anew. It answers with the box of the place that stood again in the first
+   * block, the box of the frame laid anew while it loads, and that frame once it has said its token.
+   */
+  function firstOfSeven(word: string) {
+    watchNearness()
+    const body = pageOf(div(asks(2000)), ...times(LIVE_AT_ONCE, div()))
+    stylesWrittenIn(body.ownerDocument)
+    loadBlocks(body.ownerDocument, STAGE)
+    const blocks = [...body.querySelectorAll('div')]
+    const [first, seventh] = [blocks[0], blocks[LIVE_AT_ONCE]]
+    const [place] = placesOf(first)
+    const near = (...those: Element[]): void => watchers[0].says(true, ...those)
+    near(...blocks.slice(0, LIVE_AT_ONCE))
+    proven(first).says(word)
+    for (const block of blocks.slice(1, LIVE_AT_ONCE)) proven(block).says('first picture')
+    const again = () => {
+      standsAt(first, -3000)
+      standsAt(seventh, 0)
+      near(seventh)
+      const stoodAgain = placesOf(first).map(boxOf)
+      proven(seventh).says('first picture')
+      standsAt(first, 0)
+      standsAt(seventh, 4000)
+      near(first)
+      return { stoodAgain, whileItLoads: boxOf(framesOf(first)[0]), anew: proven(first) }
+    }
+    return { place, again }
+  }
+
+  it('a block whose frame said a sentence and went for a nearer block keeps the place of a block that asks none; the frame that is laid anew is of that box while it loads and when it says its sentence again', () => {
+    const { stoodAgain, whileItLoads, anew } = firstOfSeven('no JSON').again()
+    anew.says('no JSON')
+    expect([stoodAgain, whileItLoads, boxOf(anew.frame)]).toEqual([[NONE_ASKED[UNDER_THE_SENTENCE]], NONE_ASKED[UNDER_THE_SENTENCE], NONE_ASKED[FRAME]])
+  })
+
+  it('where the frame that is laid anew says a first picture after all, the block stands as tall as it asks again: its frame, and its place when that frame goes', () => {
+    const { again } = firstOfSeven('no JSON')
+    const { anew } = again()
+    anew.says('first picture')
+    expect([boxOf(anew.frame), again().stoodAgain]).toEqual([asked(2000)[FRAME], [asked(2000)[UNDER_THE_SENTENCE]]])
+  })
+
+  it('a block comes back to the height that it asks once: where its frames say a sentence and a picture by turns, its boxes turn three times and no more, and from the second sentence on every frame of it takes the box of a block that asks none', () => {
+    const { place, again } = firstOfSeven('no graphics')
+    const frames = ['first picture', 'no graphics', 'first picture', 'no graphics', 'first picture'].map((word) => {
+      const { anew } = again()
+      anew.says(word)
+      return boxOf(anew.frame)
+    })
+    expect(frames).toEqual([asked(2000)[FRAME], ...times(4, NONE_ASKED[FRAME])])
+    expect(boxesOn(place)).toEqual([asked(2000), NONE_ASKED, asked(2000), NONE_ASKED].map((boxes) => boxes[UNDER_THE_SENTENCE]))
+  })
+
+  /**
+   * A page of twenty blocks in one column, each of which asks 2000 and has a frame that says a sentence, laid
+   * out as a browser lays it. A block is as tall as the box of its frame, or of its place, says: that many
+   * pixels, or 240 where the box bears no number; a frame that fills its box has the one line of the block
+   * under it. `turns` lets the page be for so many turns: at each, the watcher says which blocks stand within
+   * one window of the seen part, and every frame that loads says its token and its sentence.
+   */
+  function twentyThatSayASentence() {
+    watchNearness()
+    const body = pageOf(...times(20, div(asks(2000))))
+    const page = body.ownerDocument
+    const view = viewOf(page)
+    let laid = 0
+    const make = view.Document.prototype.createElement
+    view.Document.prototype.createElement = function (this: Document, name: string) {
+      if (name === 'iframe') laid += 1
+      return make.call(this, name)
+    } as Document['createElement']
+    loadBlocks(page, STAGE)
+    const blocks = [...body.querySelectorAll('div')]
+    const [BARE, ONE_LINE_OF_TEXT] = [240, 24]
+    const tallOf = (block: Element): number => {
+      const box = framesOf(block)[0] ?? placesOf(block)[0]
+      if (box === undefined) return ONE_LINE_OF_TEXT
+      const says = Number.parseFloat(box.style.height)
+      const tall = Number.isNaN(says) ? BARE : says
+      return box.style.getPropertyValue('float') === '' ? tall + ONE_LINE_OF_TEXT : tall
+    }
+    let scrolled = 0
+    const headOf = (block: Element): number => blocks.slice(0, blocks.indexOf(block as HTMLDivElement)).reduce((sum, above) => sum + tallOf(above), 0)
+    for (const block of blocks) block.getBoundingClientRect = () => ({ top: headOf(block) - scrolled, bottom: headOf(block) + tallOf(block) - scrolled, left: 0, right: 300 }) as DOMRect
+    const isNear = (block: Element): boolean => {
+      const { top, bottom } = block.getBoundingClientRect()
+      return top < 2 * view.innerHeight && bottom > -view.innerHeight
+    }
+    const turns = (count: number): void => {
+      for (let turn = 0; turn < count; turn += 1) {
+        const near = blocks.filter(isNear)
+        watchers[0].says(false, ...blocks.filter((block) => !near.includes(block)))
+        watchers[0].says(true, ...near)
+        for (let loads = blocks.find((block) => stateOf(block) === 'loading'); loads; loads = blocks.find((block) => stateOf(block) === 'loading')) proven(loads).says('no JSON')
+      }
+    }
+    return { blocks, turns, laid: () => laid, scrollTo: (block: Element) => void (scrolled = headOf(block)) }
+  }
+
+  it('a page of twenty blocks that ask a height and say a sentence comes to rest: walked once to its middle and then left alone, it lays no frame more', () => {
+    const { blocks, turns, laid, scrollTo } = twentyThatSayASentence()
+    turns(20)
+    scrollTo(blocks[10])
+    turns(20)
+    const afterTheWalk = laid()
+    turns(40)
+    expect([laid() - afterTheWalk, blocks.flatMap(framesOf).length <= LIVE_AT_ONCE]).toEqual([0, true])
   })
 
   it.each<[string, string]>([

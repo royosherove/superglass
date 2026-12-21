@@ -101,7 +101,9 @@ interface Boxes {
  * The boxes of a block that asks this height, or none. A block that asks none is as wide as it stands and
  * five eighths as tall, from 240 to 720 pixels. One that asks a height is as wide as it stands and that many
  * pixels tall, whatever its width: the bounds of the option are its only bounds. The height is a number,
- * written here in the digits of the loader: no letter of the text of a block stands in a style.
+ * written here in the digits of the loader: no letter of the text of a block stands in a style. A frame that
+ * says why its diagram is not shown takes the frame box of a block that asks none, whatever its block asks,
+ * and its block keeps the boxes of a block that asks none from then on (`take`).
  */
 function boxesOf(height: number | undefined): Boxes {
   const [tall, room, roomBack] =
@@ -115,6 +117,16 @@ function boxesOf(height: number | undefined): Boxes {
     lineUnderTheRoom: `display:block;height:0;margin:0;border:0;padding:0;padding-top:${room};margin-bottom:${roomBack};line-height:0;font-size:0;${TAKES_NO_PRESS}`,
   }
 }
+
+/** The boxes of a block that asks no height. */
+const NONE_ASKED = boxesOf(undefined)
+
+/**
+ * How many times a block changes its boxes at the most: to those of a block that asks none when a frame of it
+ * first says why its diagram is not shown, back to its own when a later frame shows the diagram, and to those
+ * of a block that asks none for good when a frame after that says why again.
+ */
+const BOX_TURNS = 3
 
 /**
  * How a page displays a block that stands in a row of cells. Such a block stands in its row by its first
@@ -194,6 +206,8 @@ interface Room {
   keep: () => void
   /** The block keeps no room, and bears nothing of the loader for one. */
   giveUp: () => void
+  /** The room is of these boxes from here on: its place and the line under it, where they stand in the block and when they come to stand in it again. */
+  bear: (boxes: Boxes) => void
 }
 
 /**
@@ -272,7 +286,11 @@ function roomOf(page: Document, block: HTMLElement, boxes: Boxes): Room {
     block.insertBefore(place, block.firstChild)
     if (!holdsThePlace()) giveUp()
   }
-  return { place: () => (place.parentNode === block ? place : undefined), keep, giveUp }
+  const bear = (other: Boxes): void => {
+    place.style.cssText = other.underTheSentence
+    lineUnderTheRoom.style.cssText = other.lineUnderTheRoom
+  }
+  return { place: () => (place.parentNode === block ? place : undefined), keep, giveUp, bear }
 }
 
 /** A frame or its place comes to stand where the other stood, or at the head of the block where the page took the other out. */
@@ -321,7 +339,9 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * that comes back is that token, when the turn of the frame hands it (./frameTurns.ts); a document that says anything else first has had its one word. The block
  * then says what the frame says, and nothing that the frame says becomes more than one of eight words. Any
  * state but loading ends the frame's turn among those that load, and so does the word that its stage is mounted;
- * the token is said over the turn, which times the frame by it.
+ * the token is said over the turn, which times the frame by it. The frame is laid in the boxes that its block
+ * has now, and at a word that is not loading it takes the frame box that the block has after that word
+ * (`boxesAfter`).
  *
  * It answers with the way to take the frame away again: the frame goes where it still stands in its block and
  * the place of a block that keeps one is kept again, its port is closed, the sentence that the frame stood in for is back in the block, and the block says that it
@@ -335,7 +355,7 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * that says no load, at first or after its diagram showed, is handed no port and no text, and stays until it
  * says a load.
  */
-function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
+function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, boxesAfter: (state: BlockState) => Boxes, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
     if (state !== 'loading') turn.giveBack()
@@ -376,7 +396,7 @@ function layFrame(page: Document, block: Element, place: Element | undefined, bo
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
-      if (state !== 'loading') frame.style.cssText = boxes.frame
+      if (state !== 'loading') frame.style.cssText = boxesAfter(state).frame
       if (state === 'shown') sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
@@ -430,10 +450,28 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
   if (text === null) return sayWhy(page, block, 'no JSON')
   if (text.length > BLOCK_BOUND) return sayWhy(page, block, 'too long')
   say(block, 'waiting')
-  // Asked once: the room and every frame of the block are of this one height, from the first measure on.
-  const boxes = boxesOf(heightAtTheEnds(text))
+  // Asked once: the room of the block and every frame of it that loads or shows are of this one height, from the first measure on. The text is not read here, so a block whose frame will say why it shows no diagram keeps this room until then.
+  const asked = boxesOf(heightAtTheEnds(text))
+  let boxes = asked
+  let turned = 0
   const room = roomOf(page, block, boxes)
   room.keep()
+  /**
+   * The boxes of the block after this word of a frame of it. They follow the word: those of a block that asks
+   * none after a sentence that says why the diagram is not shown, and the asked ones after a picture. So from
+   * its first sentence on the block is as tall without its frame as with it: the place that stands again when
+   * the frame goes, the line under the room and a frame that is laid anew are of the same boxes. Where the
+   * boxes change, the room is written anew, so many times at the most.
+   */
+  const boxesAfter = (state: BlockState): Boxes => {
+    const said = state === 'shown' ? asked : NONE_ASKED
+    if (said.frame !== boxes.frame && turned < BOX_TURNS) {
+      turned += 1
+      boxes = said
+      room.bear(boxes)
+    }
+    return boxes
+  }
   /** The block gets no frame from here on: it says so, and keeps no room for one. */
   const refused = (): void => {
     room.giveUp()
@@ -452,7 +490,7 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
     say(block, 'loading')
     try {
       room.keep()
-      return layFrame(page, block, room.place(), boxes, text, stage, turn, frameLost)
+      return layFrame(page, block, room.place(), boxes, boxesAfter, text, stage, turn, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
       refused()
@@ -470,8 +508,10 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
  * often this runs and from however many copies of the script. The text of a block is measured against the
  * bound and handed on. It is not parsed here: its two ends are looked at, so many letters each, for one whole
  * number, the height that the block asks (../block/heightAtTheEnds.ts). A block that asks one stands that
- * tall from the first measure, while it waits, loads, shows or says a sentence. The number is written in the
- * digits of the loader: no letter of the text enters a style, a markup or a script.
+ * tall from the first measure, while it waits, loads and shows. A block whose diagram cannot be shown says
+ * why in a frame as tall as that of a block that asks no height, and is as tall as such a block from then
+ * on, with its frame and without. The number is written in the digits of the
+ * loader: no letter of the text enters a style, a markup or a script.
  */
 export function loadBlocks(page: Document, stage: StageLaid): void {
   // A stage that cannot be laid stops here, before a block is touched.
