@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - In the example "From one server to two regions" (File, Browse examples, the tab "Cloud") the server
   now moves: press "Next phase" and it stands in the private subnet, where a second server joins it.
