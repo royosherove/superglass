@@ -19,7 +19,7 @@ const MIDDLE = middleOf(RUN)
 const BLACK = '#000000'
 const BLACK_SAID = 'A <rect> element had a fill that is not a hex colour; black was used.'
 const notReadSaid = (used: string): string => `A <rect> element had a fill that names a gradient past the first ${ART_LIMITS.elements}, which was not read; ${used} was used.`
-const NO_UNITS = 'A gradient without gradientUnits="userSpaceOnUse"'
+const BORROWS = 'A gradient that borrows from another (href)'
 const BORROWS_FAR_SAID = 'A gradient that borrows its stops through more than 5 others is not followed; it paints nothing.'
 const middleUsed = (what: string): string => `${what} is not kept; its middle colour was used.`
 
@@ -211,11 +211,9 @@ describe('a gradient that is not kept is its middle colour and one sentence, nev
   const radial = `<radialGradient id="a" gradientUnits="userSpaceOnUse" cx="50" cy="20" r="20">${RED_TO_BLUE}</radialGradient>`
   it.each([
     ['is radial', radial, middleUsed('A <radialGradient>')],
-    ['runs in the box of its element', gradient('a', 'x1="0%" x2="100%"'), middleUsed('A gradient without gradientUnits="userSpaceOnUse"')],
-    ['says the box by name', gradient('a', 'gradientUnits="objectBoundingBox"'), middleUsed('A gradient without gradientUnits="userSpaceOnUse"')],
     ['is moved', gradient('a', `${ALONG} gradientTransform="rotate(45)"`), middleUsed('A gradient with a gradientTransform')],
     ['repeats', gradient('a', `${ALONG} spreadMethod="repeat"`), middleUsed('A gradient with a spreadMethod')],
-    ['borrows', `<linearGradient id="b">${RED_TO_BLUE}</linearGradient><linearGradient id="a" ${ALONG} xlink:href="#b"/>`, middleUsed('A gradient that borrows from another (href)')],
+    ['borrows', `<linearGradient id="b">${RED_TO_BLUE}</linearGradient><linearGradient id="a" ${ALONG} xlink:href="#b"/>`, middleUsed(BORROWS)],
     ['has an end that is no number', gradient('a', 'gradientUnits="userSpaceOnUse" x2="wide"'), middleUsed(`A gradient whose x1, y1, x2 or y2 is not a number within ${RUN_LIMITS.reach}`)],
     ['has an end too large to be a number', gradient('a', 'gradientUnits="userSpaceOnUse" x2="1e999"'), middleUsed(`A gradient whose x1, y1, x2 or y2 is not a number within ${RUN_LIMITS.reach}`)],
     ['has an end out of reach', gradient('a', 'gradientUnits="userSpaceOnUse" x2="-10000.5"'), middleUsed(`A gradient whose x1, y1, x2 or y2 is not a number within ${RUN_LIMITS.reach}`)],
@@ -249,10 +247,10 @@ describe('a gradient that is not kept is its middle colour and one sentence, nev
     Array.from({ length: count }, (_, at) => (at < count - 1 ? `<linearGradient id="n${at}" href="#n${at + 1}"/>` : `<linearGradient id="n${at}">${stops}</linearGradient>`)).join('')
 
   it('follows stops that are five gradients away; six away it says that it borrows too far, not that there is no stop', () => {
-    expect(read(`${borrowing(6, RED_TO_BLUE)}${rect('url(#n0)')}`)).toMatchObject({ elements: [{ fill: MIDDLE }], problems: [middleUsed(NO_UNITS)] })
+    expect(read(`${borrowing(6, RED_TO_BLUE)}${rect('url(#n0)')}`)).toMatchObject({ elements: [{ fill: MIDDLE }], problems: [middleUsed(BORROWS)] })
     const far = read(`${borrowing(7, RED_TO_BLUE)}${rect('url(#n0)', ' stroke="#222222"')}${rect('url(#n1)')}`)
     expect(far.elements.map((element) => element.fill)).toEqual([null, MIDDLE])
-    expect(far.problems).toEqual([BORROWS_FAR_SAID, middleUsed(NO_UNITS)])
+    expect(far.problems).toEqual([BORROWS_FAR_SAID, middleUsed(BORROWS)])
   })
 
   it('a chain that ends in a gradient of no stop, in a name of nothing or in a ring says that no stop paints nothing, however long it is', () => {

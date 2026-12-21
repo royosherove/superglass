@@ -46,6 +46,32 @@ describe('the row "Grid style" of the Diagram panel', () => {
     expect(Object.keys(settings())).not.toEqual(expect.arrayContaining(['gridColor']))
   })
 
+  it('offers three styles in the order of the list: Lines, Dots, Scanlines', () => {
+    const offered = [...host.querySelectorAll(`[role="radiogroup"][aria-label="${GRID_STYLE}"] [role="radio"]`)].map((el) => el.textContent)
+    expect(offered).toEqual(['Lines', 'Dots', 'Scanlines'])
+  })
+
+  it('"Scanlines" writes the word in one step that Undo takes back; "Lines" leaves the drawing without the setting', () => {
+    const steps = () => useDoc.getState().past.length
+    const before = steps()
+    click(radio('Scanlines'))
+    expect(settings().gridStyle).toBe('scanlines')
+    expect(steps()).toBe(before + 1)
+    expect(radio('Scanlines')?.getAttribute('aria-checked')).toBe('true')
+    act(() => useDoc.getState().undo())
+    expect('gridStyle' in settings()).toBe(false)
+    expect(radio('Lines')?.getAttribute('aria-checked')).toBe('true')
+    act(() => useDoc.getState().redo())
+    expect(settings().gridStyle).toBe('scanlines')
+    click(radio('Lines'))
+    expect('gridStyle' in settings()).toBe(false)
+  })
+
+  it('a drawing that says scanlines reads as Scanlines', () => {
+    act(() => useDoc.getState().updateSettings({ gridStyle: 'scanlines' }))
+    expect(['Lines', 'Dots', 'Scanlines'].map((name) => radio(name)?.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+  })
+
   it('"Dots" writes the style in one step that Undo takes back; "Lines" leaves the drawing without the setting', () => {
     click(radio('Dots'))
     expect(settings().gridStyle).toBe('dots')
@@ -99,9 +125,9 @@ describe('the row "Grid style" of the Diagram panel', () => {
   })
 
   it('a style of a file that this build does not draw reads as Lines, and stands until a style is chosen', () => {
-    act(() => useDoc.getState().updateSettings({ gridStyle: 'scanlines' }))
+    act(() => useDoc.getState().updateSettings({ gridStyle: 'herringbone' }))
     expect(radio('Lines')?.getAttribute('aria-checked')).toBe('true')
-    expect(settings().gridStyle).toBe('scanlines')
+    expect(settings().gridStyle).toBe('herringbone')
     click(radio('Dots'))
     expect(settings().gridStyle).toBe('dots')
   })

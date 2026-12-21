@@ -111,12 +111,13 @@ A diagram that is only plain arrows between bare names is taken for a sequence d
 ### D2
 
 A D2 file opens with its shapes, its containers as zones and the connections between them. A D2 file does not
-say where a shape stands, so Superglass lays the diagram out. A table or a class opens as one box, and a block
-of text as plain text. Icons, styles, imports of other files and every board but the first are left out, and
-the message says how many. A file is D2 when its name ends in `.d2`: D2 text has no first words that tell it,
-so text from a pipe is not read as D2. The ending is all that tells it: any text file named `.d2` is read as
-D2, and its lines can become the labels of shapes. A file with a zero byte in its first kilobyte is not text,
-and is not read as D2.
+say where a shape stands, so Superglass lays the diagram out. A table or a class opens as one box, with its
+rows or its fields and methods as lines under its name, and a block of text as plain text. Icons, styles,
+imports of other files, the rows of a long table past its first lines and every board but the first are left
+out, and the message says how many. A file is D2 when its name ends in `.d2`: D2 text has no first words that
+tell it, so text from a pipe is not read as D2. The ending is all that tells it: any text file named `.d2` is
+read as D2, and its lines can become the labels of shapes. A file with a zero byte in its first kilobyte is
+not text, and is not read as D2.
 
 ### Excalidraw
 

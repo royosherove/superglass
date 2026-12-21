@@ -4,6 +4,7 @@ import { IMPORT_LIMITS } from '../limits'
 import { soFar, teller } from '../progress'
 import type { Importer } from '../result'
 import { NAME } from '../../name.mjs'
+import { CUT_SHORT } from './drawn'
 import { D2_LIMITS } from './limits'
 import { drawnFrom } from './read'
 import { PAST_READING, PAST_SETTING } from './walk'
@@ -27,6 +28,7 @@ export const importer: Importer = {
   leftOut: {
     merged: { one: '1 container, merged into the one around it', several: (n) => `${n} containers, merged into the ones around them` },
     rows: { one: '1 row of a table or a class', several: (n) => `${n} rows of tables and classes` },
+    [CUT_SHORT]: { one: 'the lines of 1 box, cut short', several: (n) => `the lines of ${n} boxes, cut short` },
     sequences: { one: '1 sequence diagram, drawn as plain shapes', several: (n) => `${n} sequence diagrams, drawn as plain shapes` },
     wildcards: { one: '1 entry with a wildcard', several: (n) => `${n} entries with wildcards` },
     imports: { one: '1 import of another file', several: (n) => `${n} imports of other files` },

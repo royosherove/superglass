@@ -58,7 +58,9 @@ export function GridPlane({ layerId, rect, rim = null, step, background, gridCol
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
-  const dots = gridStyleOf(gridStyle) === 'dots'
+  const style = gridStyleOf(gridStyle)
+  const dots = style === 'dots'
+  const rows = style === 'scanlines'
   // The flat view's whiteboard is the bare canvas; in the 3D view the grid may lie on a sheet and reach past it.
   const looks = useMemo(() => {
     const flat = gridColors(background, gridColor)
@@ -80,12 +82,13 @@ export function GridPlane({ layerId, rect, rim = null, step, background, gridCol
     const u = gridUniforms(material.current)
     layLook(u)
     u.uDots.value = dots ? 1 : 0
+    u.uRows.value = rows ? 1 : 0
     u.uStep.value = Math.max(step, 1)
     u.uRect.value.set(rect.minX, rect.minZ, rect.maxX, rect.maxZ)
     const sides = rimSides(rim, rect).slice(0, RIM_SIDES * 3)
     u.uSides.value.set(sides)
     u.uSideCount.value = sides.length / 3
-  }, [layLook, dots, step, rect, rim])
+  }, [layLook, dots, rows, step, rect, rim])
 
   useFrame(() => {
     const plane = mesh.current

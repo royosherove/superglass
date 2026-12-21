@@ -16,6 +16,14 @@ export interface Ring {
   closed: boolean
 }
 
+/** A box in artwork units: its corner nearest the origin, its width and its height. */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 /** Curves are approximated so that no chord is further than this from the true curve, in artwork units. */
 const TOLERANCE = 0.35
 const MAX_SEGMENTS = 48
@@ -394,6 +402,47 @@ export function flattenElement(tag: string, attrs: Readonly<Record<string, strin
       ]
     default:
       return []
+  }
+}
+
+function boxWithRoom(x: number, y: number, width: number, height: number): Box | null {
+  return width > 0 && height > 0 ? { x, y, width, height } : null
+}
+
+/**
+ * The box that a fill of an element spreads across: the box of its geometry, without the width of its line; null
+ * where it has no width or no height. A rect, a circle and an ellipse say it by their own numbers. Any other
+ * element is walked once over the points it flattens to: its box is that of the outline that is drawn for it,
+ * which for a large curve lies a little inside the curve.
+ */
+export function fillBox(tag: string, attrs: Readonly<Record<string, string>>): Box | null {
+  switch (tag) {
+    case 'rect':
+      return boxWithRoom(n(attrs.x), n(attrs.y), n(attrs.width), n(attrs.height))
+    case 'circle': {
+      const r = n(attrs.r)
+      return boxWithRoom(n(attrs.cx) - r, n(attrs.cy) - r, 2 * r, 2 * r)
+    }
+    case 'ellipse': {
+      const rx = n(attrs.rx)
+      const ry = n(attrs.ry)
+      return boxWithRoom(n(attrs.cx) - rx, n(attrs.cy) - ry, 2 * rx, 2 * ry)
+    }
+    default: {
+      let left = Number.POSITIVE_INFINITY
+      let top = Number.POSITIVE_INFINITY
+      let right = Number.NEGATIVE_INFINITY
+      let bottom = Number.NEGATIVE_INFINITY
+      for (const ring of flattenElement(tag, attrs)) {
+        for (const point of ring.points) {
+          left = Math.min(left, point.x)
+          top = Math.min(top, point.y)
+          right = Math.max(right, point.x)
+          bottom = Math.max(bottom, point.y)
+        }
+      }
+      return boxWithRoom(left, top, right - left, bottom - top)
+    }
   }
 }
 

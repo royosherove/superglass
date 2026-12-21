@@ -1,5 +1,6 @@
 import type { Color } from '../model/types'
-import { keptRun, middleOf, RUN_LIMITS, runKey, runSvg, sixDigits, stillTheMiddle } from './run'
+import { fillBox } from './flatten'
+import { keptRun, middleOf, RUN_LIMITS, runInBox, runKey, runSvg, sixDigits, stillTheMiddle } from './run'
 import type { Run, RunStop } from './run'
 
 /**
@@ -22,7 +23,8 @@ import type { Run, RunStop } from './run'
  *   event handler, style or reference can. The name of a gradient is not kept: the writer names each anew, g
  *   with a number.
  * - No text keeps the parser busy: it takes time in proportion to the length of the text (at most
- *   `ART_LIMITS.text` characters), whatever the text is made of. See `plainMarkup`.
+ *   `ART_LIMITS.text` characters), whatever the text is made of. See `plainMarkup`. An element under a gradient
+ *   that is said in its box is walked once over the points it flattens to, a bounded few for each curve.
  * - What is written is canonical: plain ASCII with no character that XML forbids, numbers to three decimals,
  *   and it reads back as exactly itself (`serializeArtwork(parseArtwork(text).artwork) === text` for any text
  *   `serializeArtwork` wrote).
@@ -183,12 +185,12 @@ const MIDDLE_USED = ' is not kept; its middle colour was used.'
 /** Every sentence about gradients. Each is said once a picture, and one about a gradient only where a fill uses it. */
 const RUN_SAYS = {
   radial: `A <radialGradient>${MIDDLE_USED}`,
-  units: `A gradient without gradientUnits="userSpaceOnUse"${MIDDLE_USED}`,
   moved: `A gradient with a gradientTransform${MIDDLE_USED}`,
   spread: `A gradient with a spreadMethod${MIDDLE_USED}`,
   borrows: `A gradient that borrows from another (href)${MIDDLE_USED}`,
   ends: `A gradient whose x1, y1, x2 or y2 is not a number within ${RUN_LIMITS.reach}${MIDDLE_USED}`,
   noLength: `A gradient of no length${MIDDLE_USED}`,
+  noBox: `A gradient across an element with no width or no height${MIDDLE_USED}`,
   stopsDropped: `A gradient keeps ${RUN_LIMITS.maxStops} colours; later ones were dropped.`,
   stopColour: 'A <stop> had a colour that is not a hex colour; black was used.',
   stopOpacity: 'A <stop> had a stop-opacity; it is read as opaque.',
@@ -203,10 +205,18 @@ type Line = Pick<Extract<Run, { kind: 'linear' }>, 'x1' | 'y1' | 'x2' | 'y2'>
 const LINE_ENDS = ['x1', 'y1', 'x2', 'y2'] as const
 const NO_LINE: Line = { x1: 0, y1: 0, x2: 0, y2: 0 }
 
-/** What a fill that names a gradient is painted with: one colour or none, and how it runs where that is kept. */
+/** A run as a gradient says it in the box of an element: its ends as fractions of the box, and its stops as they are kept. */
+type SaidInBox = Line & Pick<Run, 'stops'>
+
+/**
+ * What a fill that names a gradient is painted with: one colour or none, and how it runs where that is kept. A
+ * gradient in the picture's own units runs alike under every element (`run`); one in the box of its element
+ * (`inBox`) runs by the box of each.
+ */
 interface Painted {
   fill: Color | null
   run?: Run
+  inBox?: SaidInBox
   says: readonly string[]
 }
 
@@ -218,8 +228,10 @@ interface Gradient {
   saysOfStops: string[]
   /** The gradient of this picture whose stops it shows while it has none of its own. */
   borrows: string | undefined
+  /** Whether its ends are said in the box of each element that names it, as fractions, and not in the picture's own units. */
+  inBox: boolean
   /** The line it runs along, where it says one that is kept. */
-  line: Line | null
+  line: Line
   /** Why it is one colour, where its own tag says so. */
   notKept: string | null
   /** What is owed for what its tag holds that the format has no word for. */
@@ -235,10 +247,15 @@ function plainNumber(text: string): number {
   return PLAIN_NUMBER.test(said) ? Number(said) : Number.NaN
 }
 
+/** A plain number, or one with the percent sign after it, which is its hundredth; no number otherwise. */
+function numberOrPercent(text: string): number {
+  const said = text.trim()
+  return said.endsWith('%') ? plainNumber(said.slice(0, -1)) / 100 : plainNumber(said)
+}
+
 /** Why a gradient is one colour by what its tag says: the first reason that holds, or null. */
 function whyNotKept(said: GradientName, attrs: Record<string, string>): string | null {
   if (said === 'radialGradient') return RUN_SAYS.radial
-  if (attrs.gradientunits?.trim() !== 'userSpaceOnUse') return RUN_SAYS.units
   if (attrs.gradienttransform !== undefined) return RUN_SAYS.moved
   if (attrs.spreadmethod !== undefined && attrs.spreadmethod.trim() !== 'pad') return RUN_SAYS.spread
   if (attrs.href !== undefined || attrs['xlink:href'] !== undefined) return RUN_SAYS.borrows
@@ -247,11 +264,16 @@ function whyNotKept(said: GradientName, attrs: Record<string, string>): string |
 
 function readGradient(said: GradientName, attrs: Record<string, string>, width: number): Gradient {
   let notKept = whyNotKept(said, attrs)
-  let line: Line | null = null
+  let line = NO_LINE
+  // Only the picture's own units are said by name: with no word of units, or any other, a gradient runs in the box of its element.
+  const inBox = attrs.gradientunits?.trim() !== 'userSpaceOnUse'
   if (notKept === null) {
-    // An end that is not said is SVG's own: nought, and for x2 the whole width.
-    const [x1, y1, x2, y2] = LINE_ENDS.map((end) => (attrs[end] === undefined ? (end === 'x2' ? width : 0) : plainNumber(attrs[end])))
-    if ([x1, y1, x2, y2].every((end) => Math.abs(end) <= RUN_LIMITS.reach)) line = { x1, y1, x2, y2 }
+    // An end that is not said is SVG's own: nought, and for x2 the whole width, of the picture or of the box.
+    const [whole, read] = inBox ? [1, numberOrPercent] : [width, plainNumber]
+    const [x1, y1, x2, y2] = LINE_ENDS.map((end) => (attrs[end] === undefined ? (end === 'x2' ? whole : 0) : read(attrs[end])))
+    // A fraction of a box is held to the reach once the box of an element has carried it into the picture.
+    const reach = inBox ? Number.MAX_VALUE : RUN_LIMITS.reach
+    if ([x1, y1, x2, y2].every((end) => Math.abs(end) <= reach)) line = { x1, y1, x2, y2 }
     else notKept = RUN_SAYS.ends
   }
   // Only a name of this picture is followed: an address is not.
@@ -260,6 +282,7 @@ function readGradient(said: GradientName, attrs: Record<string, string>, width: 
     stops: [],
     saysOfStops: [],
     borrows: lender?.startsWith('#') ? lender.slice(1) : undefined,
+    inBox,
     line,
     notKept,
     says: notOfTheFormat(said, attrs, (name) => GRADIENT_SAYS.has(name)),
@@ -268,8 +291,7 @@ function readGradient(said: GradientName, attrs: Record<string, string>, width: 
 
 /** Where a stop stands along its gradient, as a number or in percent; nought where it says neither, as SVG has it. */
 function placeOf(said: string | undefined): number {
-  const text = (said ?? '').trim()
-  const place = text.endsWith('%') ? plainNumber(text.slice(0, -1)) / 100 : plainNumber(text)
+  const place = numberOrPercent(said ?? '')
   return Number.isFinite(place) ? place : 0
 }
 
@@ -356,13 +378,28 @@ function paintOf(gradient: Gradient, named: ReadonlyMap<string, Gradient>): Pain
   }
   // SVG paints nothing for a gradient of no stops; stops that are further away than is followed are not found.
   if (lender.stops.length === 0) return { fill: null, says: [...gradient.says, tooFar ? RUN_SAYS.borrowsFar : RUN_SAYS.noStops] }
-  const run = keptRun({ kind: 'linear', ...(gradient.line ?? NO_LINE), stops: lender.stops })
+  const run = keptRun({ kind: 'linear', ...gradient.line, stops: lender.stops })
   const fill = middleOf(run)
   const says = [...gradient.says, ...lender.saysOfStops]
   if (gradient.notKept !== null) return { fill, says: [gradient.notKept, ...says] }
-  if (isKept(run)) return { fill, run, says }
-  // A gradient of one stop is that colour, exactly; one of no length is not what SVG paints for it.
-  return { fill, says: run.stops.length < RUN_LIMITS.minStops ? says : [RUN_SAYS.noLength, ...says] }
+  // A gradient of one stop is that colour, exactly.
+  if (run.stops.length < RUN_LIMITS.minStops) return { fill, says }
+  if (gradient.inBox) return { fill, inBox: { ...gradient.line, stops: run.stops }, says }
+  // A gradient of no length is not what SVG paints for it.
+  return isKept(run) ? { fill, run, says } : { fill, says: [RUN_SAYS.noLength, ...says] }
+}
+
+/**
+ * A gradient of the box under one element: the run in the picture's own units as it is kept, or the sentence of
+ * why the element is one colour.
+ */
+function runAcross(said: SaidInBox, tag: ArtTag, geometry: Readonly<Record<string, string>>): { run: Run } | { not: string } {
+  const box = fillBox(tag, geometry)
+  if (box === null) return { not: RUN_SAYS.noBox }
+  const worked = runInBox(said, box)
+  if (worked === null) return { not: RUN_SAYS.ends }
+  const run = keptRun(worked)
+  return isKept(run) ? { run } : { not: RUN_SAYS.noLength }
 }
 
 /** A fill that names something of its picture, `url(#name)` with the name bare or in quotes, and what is written after it. */
@@ -608,6 +645,12 @@ export function readArtwork(text: string): ParsedArtwork {
       spoken.add(painted)
       painted.says.forEach(sayOnce)
     }
+    let run = painted?.run
+    if (painted?.inBox) {
+      const across = runAcross(painted.inBox, artTag, geometry)
+      if ('run' in across) run = across.run
+      else sayOnce(across.not)
+    }
     if (notRead) {
       problems.push(`A <${tag}> element had a fill that names a gradient past the first ${ART_LIMITS.elements}, which was not read; ${fill.ok ? 'the colour after it' : 'black'} was used.`)
     } else if (!fill.ok) {
@@ -635,7 +678,7 @@ export function readArtwork(text: string): ParsedArtwork {
     }
     if (element.fill === null && element.stroke === null) continue // draws nothing
     if (element.stroke && attrs['data-line'] === 'canvas') element.line = 'canvas'
-    if (painted?.run) element.run = painted.run
+    if (run) element.run = run
     elements.push(element)
   }
   for (const tag of refused) problems.push(`<${tag.slice(0, 30)}> is not part of the artwork format and was ignored.`)

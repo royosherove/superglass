@@ -7,9 +7,11 @@ import type { FormName } from '../cornerMark/forms'
 import { marksOf } from '../cornerMark/worn'
 import { NAME } from '../name.mjs'
 import { decodedPicture } from './decodedPicture'
+import { homeLoopName } from './flat/homeLoops'
 import { flatten } from './flat/path'
 import { pictureInOneColour } from './flat/runsOff'
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
+import { soundHomeLoopColor } from './flat/sound'
 import { marksWritten } from './flat/symbols'
 import type { FlatBand } from './flat/types'
 import { modelMesh, solidMesh } from './glbModel'
@@ -17,6 +19,8 @@ import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
 import { paneCutBy } from './sheetGlass'
 import type { Artwork } from '../art'
+import type { LoopTrip } from '../geometry/homeLoopArch'
+import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import { nodeFootprint } from '../geometry/outline'
 import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
@@ -40,7 +44,12 @@ import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
 import type { HeadPlacement } from '../scene/edges/layout'
 import { EDGE_LABEL, edgeLook, strokeWidth } from '../scene/edges/look'
+import type { DashPattern } from '../scene/edges/look'
 import { LABEL_FONTS } from '../scene/fonts'
+import { archedTrip } from '../scene/homeLoops/arched'
+import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from '../scene/homeLoops/drawn'
+import { drawLoop, loopsToDraw } from '../scene/homeLoops/sheaves'
+import type { LoopToDraw } from '../scene/homeLoops/sheaves'
 import {
   artFaceSpot,
   CAPTION_GAP,
@@ -78,6 +87,13 @@ import { barSeat } from '../ui/connectors/look/barFacing'
  * flat files stand them. Every square of one form, and every square of one sign, is in one mesh with one
  * material, so a drawing of two thousand shapes with states adds six meshes at the most. They are left out
  * where the text is.
+ *
+ * Loops: each loop of the drawing is in the file as the 3D view draws it at rest (`scene/homeLoops`): the trip
+ * that stands as its arch or its hops, the other trip as a dashed line on the floor of the layer of its home,
+ * their arrowheads, and the upright pieces of the dashed line between two layers. How a loop lies, how high it
+ * stands, where a side is bent and which trip a loop hides is asked of the functions that the stage asks, and the
+ * tubes, dashes and arrowheads are those of a connector: nothing of a loop is worked out here. The loops are one
+ * group beside the connectors, a group a loop, with a line and a dashed line at the most. Its texts are not in the file.
  */
 
 export interface GlbOptions {
@@ -1034,13 +1050,17 @@ function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometr
   return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, 18)).applyMatrix4(place)
 }
 
-/** The line of a connector as one mesh: its runs as tubes, cut into dashes or beads for the dashed styles, and its heads. Null where nothing of it is seen. */
-function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>, name: string): THREE.Mesh | null {
+/**
+ * The tubes of a line that arrives as pairs of points: the pairs that follow on are joined into runs, and each
+ * run is one tube, or its dashes or beads where the line has a pattern. `carried`: the pattern is counted along
+ * the whole line and carries on from one run to the next; else it begins anew where each run begins.
+ */
+function tubesAlong(segments: readonly Vec3[], radius: number, dash: DashPattern | null, carried: boolean): THREE.BufferGeometry[] {
   // The visible line arrives as pairs of points; join the pairs that follow on into runs.
   const runs: THREE.Vector3[][] = []
-  for (let i = 0; i + 1 < layout.segments.length; i += 2) {
-    const from = layout.segments[i]
-    const to = layout.segments[i + 1]
+  for (let i = 0; i + 1 < segments.length; i += 2) {
+    const from = segments[i]
+    const to = segments[i + 1]
     const run = runs[runs.length - 1]
     const last = run?.[run.length - 1]
     if (last && Math.abs(last.x - from.x) + Math.abs(last.y - from.y) + Math.abs(last.z - from.z) < 1e-6) {
@@ -1051,14 +1071,11 @@ function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge
   }
 
   const pieces: THREE.BufferGeometry[] = []
-  const radius = Math.max(MIN_TUBE_RADIUS, strokeWidth(edge.style.dash, look.width) / 2)
   const tube = (path: THREE.Vector3[]) => {
     const swept = sweepTube(path, radius)
     if (swept) pieces.push(swept)
   }
-  const dash = layout.dash
   const period = dash ? dash.dash + dash.gap : 0
-  // The pattern is counted along the visible line and carries on across the gap the label leaves, as on the stage.
   let travelled = 0
   for (const run of runs) {
     const length = pathLength(run)
@@ -1079,19 +1096,80 @@ function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge
         }
       }
     }
-    travelled += length
+    if (carried) travelled += length
   }
-  for (const head of layout.heads) pieces.push(headGeometry(head, kit.doc.nodes[(head.of?.end === 'source' ? edge.source : edge.target).nodeId]))
+  return pieces
+}
 
+/** The pieces of a line as one mesh of one colour, in metres. The pieces are used up. Null where there is none. */
+function piecesMesh(kit: Kit, pieces: THREE.BufferGeometry[], color: string, name: string): THREE.Mesh | null {
   if (pieces.length === 0) return null
   const merged = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, false)
   if (!merged) return null
   if (merged !== pieces[0]) for (const piece of pieces) piece.dispose()
   kit.owned.push(scaled(merged))
-  // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
-  const mesh = new THREE.Mesh(merged, kit.solid(look.line))
-  mesh.name = `${name} line`
+  const mesh = new THREE.Mesh(merged, kit.solid(color))
+  mesh.name = name
   return mesh
+}
+
+/** The line of a connector as one mesh: its runs as tubes, cut into dashes or beads for the dashed styles, and its heads. Null where nothing of it is seen. */
+function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>, name: string): THREE.Mesh | null {
+  const radius = Math.max(MIN_TUBE_RADIUS, strokeWidth(edge.style.dash, look.width) / 2)
+  // The pattern is counted along the visible line and carries on across the gap the label leaves, as on the stage.
+  const pieces = tubesAlong(layout.segments, radius, layout.dash, true)
+  for (const head of layout.heads) pieces.push(headGeometry(head, kit.doc.nodes[(head.of?.end === 'source' ? edge.source : edge.target).nodeId]))
+  // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
+  return piecesMesh(kit, pieces, look.line, `${name} line`)
+}
+
+const finitePoints = (points: readonly Vec3[]): boolean => points.every(({ x, y, z }) => Number.isFinite(x + y + z))
+
+/**
+ * One loop as the 3D view draws it at rest, with `trip` standing: a group of its name with its line (the arch or
+ * the hops of the trip that stands and the arrowheads, in the colour of the loop) and its dashed line (the trip
+ * that lies and its upright pieces, in the colour of its shadow), each where the stage draws something of it. The
+ * dashes begin anew where each stretch begins, as on the stage. Null for a loop of which nothing is drawn or a
+ * number is not finite: nothing reaches a file unchecked.
+ */
+function buildLoop(kit: Kit, loop: LoopToDraw, trip: LoopTrip): THREE.Group | null {
+  const drawn = drawLoop({ ...loop, color: soundHomeLoopColor(loop.color) }, trip)
+  const dashed = drawn.shadow?.pieces ?? []
+  const heads = drawn.heads.every((head) => finitePoints([head.at, head.direction]) && Number.isFinite(head.length + head.width + head.thickness))
+  if (!heads || !finitePoints(drawn.segments) || !finitePoints(dashed)) return null
+  const called = (node: NodeItem): string => plainName(labelWords(node), 'Shape')
+  const name = homeLoopName(called(loop.home), called(loop.end))
+  const group = new THREE.Group()
+  group.name = name
+  const solid = tubesAlong(drawn.segments, Math.max(MIN_TUBE_RADIUS, HOME_LOOP_LOOK.width / 2), null, false)
+  for (const head of drawn.heads) solid.push(headGeometry(head))
+  const line = piecesMesh(kit, solid, drawn.color, `${name} line`)
+  if (line) group.add(line)
+  const { width } = HOME_LOOP_SHADOW
+  const dashes = { dash: SHADOW_DASHES.dash * width, gap: SHADOW_DASHES.gap * width, round: false }
+  const under = drawn.shadow ? piecesMesh(kit, tubesAlong(dashed, Math.max(MIN_TUBE_RADIUS, width / 2), dashes, false), drawn.shadow.color, `${name} dashed line`) : null
+  if (under) group.add(under)
+  return group.children.length > 0 ? group : null
+}
+
+/**
+ * The loops of the file: those that the 3D view draws among the shapes that the file holds (`loopsToDraw` over
+ * `layoutHomeLoops`, as the stage asks them), so a loop of which a shape is not in the file is left out and takes
+ * no room among the others. The trip that stands is asked once for the file. Null where no loop is drawn.
+ */
+function buildLoops(kit: Kit, layers: readonly Layer[], isShown: (nodeId: ID) => boolean): THREE.Group | null {
+  const inSight = new Set(layers.map((layer) => layer.id))
+  const shown = new Set(Object.values(kit.doc.nodes).flatMap((node) => (inSight.has(node.layerId) && isShown(node.id) ? [node.id] : [])))
+  const laid = layoutHomeLoops(kit.doc, { shown })
+  if (laid.size === 0) return null
+  const trip = archedTrip()
+  const loops = new THREE.Group()
+  loops.name = 'Loops'
+  for (const loop of loopsToDraw(kit.doc, laid, 1, true)) {
+    const built = buildLoop(kit, loop, trip)
+    if (built) loops.add(built)
+  }
+  return loops.children.length > 0 ? loops : null
 }
 
 /** How high a way lies at the point of it that is nearest a place, as seen from above. */
@@ -1339,6 +1417,8 @@ export function buildModel(
     if (built) connectors.add(built)
   }
   if (connectors.children.length > 0) root.add(connectors)
+  const loops = buildLoops(kit, layers, isShown)
+  if (loops) root.add(loops)
   const worn = buildMarks(kit)
   if (worn) root.add(worn)
 

@@ -6,8 +6,9 @@ import type { GridColors } from './gridLook'
 import type { Color } from './types'
 
 describe('the style that a grid is drawn in', () => {
-  it('is the word of the drawing where it is lines or dots, and lines for any other value and for none', () => {
-    expect(['dots', 'lines', undefined, 'hatch', 'DOTS', 'constructor', null, 7].map(gridStyleOf)).toEqual(['dots', 'lines', 'lines', 'lines', 'lines', 'lines', 'lines', 'lines'])
+  it('is the word of the drawing where it is lines, dots or scanlines, and lines for any other value and for none', () => {
+    expect(['dots', 'lines', 'scanlines'].map(gridStyleOf)).toEqual(['dots', 'lines', 'scanlines'])
+    for (const stranger of [undefined, 'hatch', 'DOTS', 'Scanlines', 'scanline', 'constructor', null, 7]) expect(gridStyleOf(stranger), String(stranger)).toBe('lines')
   })
 })
 

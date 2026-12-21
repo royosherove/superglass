@@ -72,10 +72,10 @@ describe('a picture that is sent with a gradient', () => {
   })
 
   it('says why another gradient is one colour, and never black', () => {
-    const judged = judgeSentArtwork(picture('x1="0%" x2="100%"'))
+    const judged = judgeSentArtwork(picture('x2="100%" gradientTransform="rotate(45)"'))
     expect(judged).toEqual({
       artSvg: expect.stringContaining('fill="#800080"'),
-      warnings: ['"artSvg": A gradient without gradientUnits="userSpaceOnUse" is not kept; its middle colour was used.'],
+      warnings: ['"artSvg": A gradient with a gradientTransform is not kept; its middle colour was used.'],
     })
   })
 

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
+import { LETTERS_ACROSS } from '../laid/sizes'
 import { IMPORT_LIMITS } from '../limits'
+import { PLANTUML_LIMITS } from '../plantuml/limits'
+import { importer } from './index'
 import { D2_LIMITS } from './limits'
 import { Walk } from './walk'
 import { atEveryBound, bytesOf, drawing, labels, readBytes, refusal } from './testing/d2'
@@ -157,5 +160,109 @@ describe('a hostile D2 file', () => {
       return () => walkedTo(text)
     }
     expect(quickestOf(5, walked(20_000), steadyMs)).toBeLessThan(quickestOf(5, walked(1000), steadyMs) * 4)
+  })
+})
+
+describe('a hostile D2 file: the rows of a table as lines of its box', () => {
+  const MOST = { lines: PLANTUML_LIMITS.memberLines, characters: PLANTUML_LIMITS.memberCharacters }
+  const table = (...rows: string[]): string => `t: { shape: sql_table; ${rows.join('; ')} }`
+  const linesOf = (label: string | undefined): string[] => (label ?? '').split('\n').slice(1)
+
+  it('writes rows that are named as what every object has as lines like any other', async () => {
+    const drawn = await drawing(table('__proto__: int', 'constructor: text', 'toString', 'hasOwnProperty: flag'))
+    expect(linesOf(drawn.shapes[0]?.label)).toEqual(['__proto__: int', 'constructor: text', 'toString', 'hasOwnProperty: flag'])
+    expect(drawn.leftOut).toEqual({})
+  })
+
+  it('cuts a name with no blank in it to one line of the widest box, and counts the box once however many of its lines are cut', async () => {
+    const [first, second] = ['n', 'm'].map((letter) => letter.repeat(D2_LIMITS.step))
+    const drawn = await drawing(table(first, `${second}: int`, `${'k'.repeat(LETTERS_ACROSS + 1)}: ${'w'.repeat(LETTERS_ACROSS + 1)}`, 'plain: int'))
+    const cut = (letter: string): string => `${letter.repeat(LETTERS_ACROSS - 3)}...`
+    expect(linesOf(drawn.shapes[0]?.label)).toEqual([cut('n'), cut('m'), `${cut('k')}: ${cut('w')}`, 'plain: int'])
+    expect(drawn.leftOut).toEqual({ boxLines: 1 })
+  })
+
+  it('keeps the first signs of a row that is longer than a line of a box keeps, and cuts no sign in two', async () => {
+    const words = 'ab '.repeat(100)
+    const long = await drawing(table(`note: ${words}`))
+    expect(linesOf(long.shapes[0]?.label)).toEqual([`note: ${words}`.slice(0, MOST.characters)])
+    expect(long.leftOut).toEqual({ boxLines: 1 })
+    const upTo = `note: ${'ab '.repeat(64)}x`
+    expect(upTo).toHaveLength(MOST.characters - 1)
+    const halved = await drawing(table(`${upTo}${String.fromCodePoint(0x1f600)} and more`))
+    expect(linesOf(halved.shapes[0]?.label)).toEqual([upTo])
+  })
+
+  it('keeps a row whose name or words hold a separator of lines or of paragraphs on one line of the diagram that opens', async () => {
+    const [line, paragraph] = [0x2028, 0x2029].map((code) => String.fromCodePoint(code))
+    const rows = Array.from({ length: MOST.lines }, (_, nth) => `"a${line}b${nth}": "c${paragraph}d"`)
+    const read = await importer.read(bytesOf(table(...rows)), 'plan.d2')
+    const label = 'refused' in read ? undefined : Object.values(read.doc.nodes)[0]?.label
+    expect(linesOf(label)).toEqual(rows.map((_, nth) => `a b${nth}: c d`))
+  })
+
+  it('makes no blank line of a row whose name is marks of direction alone, and counts it as a row', async () => {
+    const drawn = await drawing(table('first: int', `"${String.fromCodePoint(0x200e, 0x202e)}"`, 'last: int'))
+    expect(linesOf(drawn.shapes[0]?.label)).toEqual(['first: int', 'last: int'])
+    expect(drawn.leftOut).toEqual({ rows: 1 })
+  })
+
+  it('makes no line of a row that has words and whose name is marks of direction alone, and counts it as a row', async () => {
+    const drawn = await drawing(table('first: int', `"${String.fromCodePoint(0x200e, 0x202e)}": int`, 'last: int'))
+    expect(linesOf(drawn.shapes[0]?.label)).toEqual(['first: int', 'last: int'])
+    expect(drawn.leftOut).toEqual({ rows: 1 })
+  })
+
+  /** As many rows as a box keeps, every line as long as the others: `words` words after its name. */
+  const rowsOf = (words: number): string[] => Array.from({ length: MOST.lines }, (_, nth) => `r${String(nth).padStart(2, '0')}: ${Array.from({ length: words }, () => 'word').join(' ')}`)
+  const tables = (count: number, rows: readonly string[]): string[] => Array.from({ length: count }, (_, nth) => `t${nth}: { shape: sql_table; ${rows.join('; ')} }`)
+  const signsOf = (texts: readonly string[]): number => texts.join('').length
+  /** How many whole lines, each after a line break, find room beside names and words of connectors that take `taken` signs. */
+  const linesWithRoom = (taken: number, line: string | undefined, most: number = IMPORT_LIMITS.labelCharactersInAll): number => Math.floor((most - taken) / (1 + (line ?? '').length))
+
+  it.each([
+    [300, 37],
+    [900, 37],
+    [950, 11],
+  ])('names every one of %i tables before any row, keeps whole rows alone and counts those that find no room (rows of %i words)', async (count, words) => {
+    const rows = rowsOf(words)
+    const names = Array.from({ length: count }, (_, nth) => `t${nth}`)
+    const drawn = await drawing(tables(count, rows).join('\n'))
+    expect(labels(drawn).map((label) => label.split('\n')[0])).toEqual(names)
+    const kept = drawn.shapes.map((shape) => linesOf(shape.label))
+    expect(kept.filter((lines) => lines.some((line, nth) => line !== rows[nth]))).toEqual([])
+    const room = linesWithRoom(signsOf(names), rows[0])
+    expect(kept.flat()).toHaveLength(room)
+    expect(drawn.leftOut).toEqual({ rows: count * rows.length - room })
+  })
+
+  it('keeps under a name nearly as long as a label the first whole rows that the label still holds, and counts the others', async () => {
+    const name = Array.from({ length: 1960 }, () => 'name').join(' ')
+    const rows = rowsOf(8)
+    const drawn = await drawing(`t: "${name}" { shape: sql_table; ${rows.join('; ')} }`)
+    const fit = linesWithRoom(name.length, rows[0], IMPORT_LIMITS.labelCharacters)
+    expect(fit).toBeGreaterThan(0)
+    expect(drawn.shapes[0]?.label).toBe([name, ...rows.slice(0, fit)].join('\n'))
+    expect(drawn.leftOut).toEqual({ rows: rows.length - fit })
+  })
+
+  it('keeps the names of plain shapes and the words of connectors that stand after tables whose rows fill the room of labels', async () => {
+    const rows = rowsOf(37)
+    const names = Array.from({ length: 300 }, (_, nth) => `t${nth}`)
+    const plain = Array.from({ length: 50 }, (_, nth) => `p${nth}`)
+    const words = plain.slice(1).map((_, nth) => `sends ${nth}`)
+    const drawn = await drawing([...tables(300, rows), ...plain, ...words.map((sends, nth) => `p${nth} -> p${nth + 1}: ${sends}`)].join('\n'))
+    expect(labels(drawn).map((label) => label.split('\n')[0])).toEqual([...names, ...plain])
+    expect(drawn.connectors.map((connector) => connector.label)).toEqual(words)
+    const room = linesWithRoom(signsOf([...names, ...plain, ...words]), rows[0])
+    expect(drawn.shapes.flatMap((shape) => linesOf(shape.label))).toHaveLength(room)
+    expect(drawn.leftOut).toEqual({ rows: 300 * rows.length - room })
+  })
+
+  it('makes of a table of nearly as many rows as a file may name no more lines than a box keeps, and counts the others', async () => {
+    const all = D2_LIMITS.named - 10
+    const drawn = await drawing(table(...Array.from({ length: all }, (_, nth) => `r${nth}`)))
+    expect(linesOf(drawn.shapes[0]?.label)).toHaveLength(MOST.lines)
+    expect(drawn.leftOut).toEqual({ rows: all - MOST.lines })
   })
 })

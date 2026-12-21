@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rgb } from '../model/cssColour'
 import type { Paint } from '../model/cssColour'
-import { RUN_LIMITS, colourAt, keptRun, middleOf, middleOfStops, runKey, runSvg, sameColour, sixDigits, stillTheMiddle } from './run'
+import { RUN_LIMITS, colourAt, keptRun, middleOf, middleOfStops, runInBox, runKey, runSvg, sameColour, sixDigits, stillTheMiddle } from './run'
 import type { Run } from './run'
 
 interface Stop {
@@ -261,5 +261,70 @@ describe('a colour as six digits', () => {
     ['#gggggg', null],
   ])('%s is %s', (text, colour) => {
     expect(sixDigits(text)).toBe(colour)
+  })
+})
+
+describe('a linear run said in the box of an element, as a run in the units of the picture', () => {
+  const stops = [
+    { offset: 0, color: '#ff0000' },
+    { offset: 1, color: '#0000ff' },
+  ]
+  const ACROSS = { x1: 0, y1: 0, x2: 1, y2: 0, stops }
+  const SLANTED = { x1: 0, y1: 0, x2: 1, y2: 1, stops }
+  const WIDE = { x: 0, y: 0, width: 200, height: 100 }
+
+  it('runs along the upper side of the box where it says what SVG says by itself', () => {
+    const run = runInBox(ACROSS, { x: 10, y: 20, width: 100, height: 40 })
+    expect(run && keptRun(run)).toEqual({ kind: 'linear', x1: 10, y1: 20, x2: 110, y2: 20, stops })
+  })
+
+  it('is the two points moved in a square box, and along a side of any box', () => {
+    const square = runInBox({ x1: 0.25, y1: 0.5, x2: 0.75, y2: 1, stops }, { x: -30, y: 4, width: 80, height: 80 })
+    expect(square && keptRun(square)).toEqual({ kind: 'linear', x1: -10, y1: 44, x2: 30, y2: 84, stops })
+    const down = runInBox({ x1: 0.5, y1: 1, x2: 0.5, y2: 0, stops }, WIDE)
+    expect(down && keptRun(down)).toEqual({ kind: 'linear', x1: 100, y1: 100, x2: 100, y2: 0, stops })
+  })
+
+  it('in a box 2 to 1 a slanted run has, at nine points of the box, the colour that the box has there', () => {
+    // From corner to corner of the box the colour is told by (x + y) / 2 of the box: red at nought, blue at one.
+    const colourOfTheBox = ['#ff0000', '#bf0040', '#800080', '#4000bf', '#0000ff']
+    const run = runInBox(SLANTED, WIDE)!
+    for (const across of [0, 1, 2]) {
+      for (const downward of [0, 1, 2]) {
+        expect(colourAt(run, across * 100, downward * 50), `${across} ${downward}`).toBe(colourOfTheBox[across + downward])
+      }
+    }
+    // The second point moved would be 200,100: the run ends where the line square to the lines of one colour meets the last of them.
+    expect(keptRun(run)).toMatchObject({ x1: 0, y1: 0, x2: 80, y2: 160 })
+  })
+
+  it('is a run of no length where its two ends meet', () => {
+    expect(runInBox({ x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.5, stops }, WIDE)).toEqual({ kind: 'linear', x1: 100, y1: 50, x2: 100, y2: 50, stops })
+  })
+
+  it.each([
+    ['no width', { x: 0, y: 0, width: 0, height: 40 }],
+    ['no height', { x: 0, y: 0, width: 100, height: 0 }],
+    ['a width under nought', { x: 0, y: 0, width: -100, height: 40 }],
+    ['a width that is no number', { x: 0, y: 0, width: Number.NaN, height: 40 }],
+  ])('is nothing in a box of %s', (_, box) => {
+    expect(runInBox(ACROSS, box)).toBeNull()
+  })
+
+  it.each([
+    ['an end that is no number', { ...ACROSS, x2: Number.NaN }, WIDE],
+    ['an end without bound', { ...ACROSS, y1: Number.POSITIVE_INFINITY }, WIDE],
+    ['a fraction that carries an end out of reach', { ...ACROSS, x2: 51 }, WIDE],
+    ['a fraction of 1e308', { ...SLANTED, y2: 1e308 }, WIDE],
+    ['a box as wide as 1e308', ACROSS, { x: 0, y: 0, width: 1e308, height: 40 }],
+    ['a box that stands out of reach', ACROSS, { x: RUN_LIMITS.reach, y: 0, width: 100, height: 40 }],
+  ])('is nothing with %s', (_, said, box) => {
+    expect(runInBox(said, box)).toBeNull()
+  })
+
+  it('keeps a run to the edge of reach, and an end of minus nought', () => {
+    expect(runInBox(ACROSS, { x: 0, y: 0, width: RUN_LIMITS.reach, height: 40 })).not.toBeNull()
+    const run = runInBox({ ...ACROSS, x1: -0, y1: -0 }, { x: 0, y: 0, width: 100, height: 40 })
+    expect(run && keptRun(run)).toEqual({ kind: 'linear', x1: 0, y1: 0, x2: 100, y2: 0, stops })
   })
 })

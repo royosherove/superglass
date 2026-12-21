@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The grid has a third style, Scanlines: only the lines that run from left to right across the drawing,
+  in the flat view and in 3D. Choose it in the Design tab, in the row Grid style, beside Lines and
+  Dots. An agent sends `setSettings` with `"gridStyle": "scanlines"`, and the drawing file keeps the
+  word. A file that already said `scanlines` was drawn as lines and is now drawn as scanlines; an older
+  copy of the app keeps the word and draws lines.
+- A saved 3D model file (GLB) holds the loops of a drawing as the 3D view shows them: one trip of each
+  loop stands as an arch between the tops of its two shapes, or as hops over the shapes it passes, and
+  the other lies as a dashed line on the floor, each with its arrowhead. A side that you bent is bent
+  in the file, and a trip that a loop hides is left out.
+- A table or a class in a D2 file opens with its rows, fields and methods as lines under its name.
 - The factory as text, exported as Markdown, is one fenced block of plain text: a Markdown viewer
   shows every line as it is written, indents and all.
 - A DOT file that Graphviz has laid out opens with its shapes where the file puts them, at the sizes of
@@ -73,7 +83,8 @@
 - A picture that an agent sends with a gradient (`artSvg`) now stands in the gradient's middle colour where
   it stood black, when the stops give their colours as hex (`#rrggbb`). A straight gradient is also kept in
   the saved drawing, and drawn in that one colour, when it is written in the picture's own units
-  (`gradientUnits="userSpaceOnUse"`) with plain numbers, has two to eight stops, and has no transform, no
+  (`gradientUnits="userSpaceOnUse"`) with plain numbers, or with no `gradientUnits` and its ends as
+  fractions or percentages of the element it fills, has two to eight stops, and has no transform, no
   repeat and no borrowing from another gradient. An older copy of the app paints such a fill black and
   loses the gradient when it saves. A picture whose saved text would be longer than 300,000 characters is
   refused when it is sent.

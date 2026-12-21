@@ -18,7 +18,7 @@ export function gridColourReads(background: Color, own: unknown): own is Color {
   return isHexColor(own) && contrast(own, background) >= GRID_CONTRAST_FLOOR
 }
 
-/** How much of the ink of a grid shows: on every step and on every fifth, as lines and as dots. */
+/** How much of the ink of a grid shows: on every step and on every fifth, as lines (and as scanlines, which are lines) and as dots. */
 export interface GridStrengths {
   minor: number
   major: number

@@ -1,6 +1,7 @@
 import { rgb } from '../model/cssColour'
 import type { Paint } from '../model/cssColour'
 import type { Color } from '../model/types'
+import type { Box } from './flatten'
 
 /**
  * How a fill runs from one colour to the next (a gradient), and the one place that answers for it: its bounds,
@@ -116,6 +117,37 @@ export function keptRun(run: Run): Run {
   return run.kind === 'linear'
     ? { kind: 'linear', x1: kept(run.x1), y1: kept(run.y1), x2: kept(run.x2), y2: kept(run.y2), stops }
     : { kind: 'radial', cx: kept(run.cx), cy: kept(run.cy), r: kept(run.r), stops }
+}
+
+type Linear = Extract<Run, { kind: 'linear' }>
+
+/**
+ * A linear run that is said in the box of an element, its ends as fractions of the box, as a run in the
+ * picture's own units; null where the box has no width or no height, or where an end is no number within reach.
+ *
+ * The lines of one colour stretch with the box. So in a box that is not square a slanted run does not end at
+ * its second point moved: it starts at the first point moved and ends where the line square to the stretched
+ * lines of one colour meets the line of the last colour.
+ */
+export function runInBox(said: Omit<Linear, 'kind'>, box: Box): Linear | null {
+  if (!(box.width > 0) || !(box.height > 0)) return null
+  const x1 = box.x + said.x1 * box.width
+  const y1 = box.y + said.y1 * box.height
+  // The box by its longer side, so that neither a huge nor a tiny box takes a product out of what a number holds.
+  const size = Math.max(box.width, box.height)
+  const wide = box.width / size
+  const high = box.height / size
+  const dx = said.x2 - said.x1
+  const dy = said.y2 - said.y1
+  // Square to the stretched lines of one colour: the direction that the run takes in the picture.
+  const across = dx * high
+  const down = dy * wide
+  const along = Math.hypot(dx, dy)
+  const square = Math.hypot(across, down)
+  const far = square === 0 ? 0 : ((size * wide * high * along) / square) * (along / square)
+  const x2 = x1 + across * far
+  const y2 = y1 + down * far
+  return [x1, y1, x2, y2].every((end) => Math.abs(end) <= RUN_LIMITS.reach) ? { kind: 'linear', x1, y1, x2, y2, stops: said.stops } : null
 }
 
 /** How far along a run a point lies, 0 to 1. A line of no length and a circle of no radius are the middle everywhere. */

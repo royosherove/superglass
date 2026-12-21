@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps, createFromOps, OP_NAMES } from '../src/api'
 import type { OpName } from '../src/api'
+import { GRID_STYLES } from '../src/model/choices'
 import { OPS, opsReference } from './vocabulary'
 
 /**
@@ -115,6 +116,12 @@ describe('the operation vocabulary', () => {
     expect(signature('updateConnector')).toContain(', means: trusts (as in connect; null takes it off), routing,')
     expect(signature('updateWhere')).toContain('connectors: label, means, routing,')
     expect(signature('updateWhere')).toContain(', crossLayer, means (one word or a list: connectors that say one of them), not {..}}')
+  })
+
+  it('setSettings names every style of a grid in the order of the list, and no other word', () => {
+    const styles = / gridStyle: ([^ ,]+) \(null: lines\),/.exec(OPS.find((doc) => doc.op === 'setSettings')!.signature)
+    expect(styles?.[1].split('|')).toEqual([...GRID_STYLES])
+    expect(GRID_STYLES).toHaveLength(3)
   })
 
   it('reads as one entry per operation: what it does, its fields, an example', () => {

@@ -224,7 +224,7 @@ export const OPS: readonly OpDoc[] = [
       'gridSize',
       'snapToGrid',
       'gridColor (# and three or six hex digits; null: the usual colour)',
-      'gridStyle: lines|dots (null: lines)',
+      'gridStyle: lines|dots|scanlines (null: lines)',
       'bundles (true: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: each is drawn alone)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',

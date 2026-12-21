@@ -15,12 +15,13 @@ export const GRID_COLOUR = 'Grid colour'
 /** Said under the row while the colour of the drawing is too near the canvas colour for the stage to draw it. */
 export const COLOUR_NOT_DRAWN = 'This colour is too close to the canvas colour to show, so the usual grid is drawn.'
 
-const STYLE_NAMES: Record<GridStyle, string> = { lines: 'Lines', dots: 'Dots' }
+const STYLE_NAMES: Record<GridStyle, string> = { lines: 'Lines', dots: 'Dots', scanlines: 'Scanlines' }
 const STYLES: Array<SegmentedOption<GridStyle>> = GRID_STYLES.map((value) => ({ value, label: STYLE_NAMES[value] }))
 
 /**
- * The row "Grid style" of the Diagram panel, there while the grid is shown: lines or dots, and at its end the
+ * The row "Grid style" of the Diagram panel, there while the grid is shown: lines, dots or scanlines, and at its end the
  * colour of the grid. Lines and "Auto" are the usual grid, so choosing them leaves the drawing without the setting.
+ * The three styles fill the width of the panel, so the colour stands under them.
  */
 export function GridLookRow() {
   const background = useDoc((s) => s.doc.settings.background)
@@ -31,7 +32,7 @@ export function GridLookRow() {
 
   return (
     <Field label={GRID_STYLE} hint={drawn ? undefined : COLOUR_NOT_DRAWN}>
-      <Row gap={2}>
+      <Row gap={2} wrap>
         <Segmented aria-label={GRID_STYLE} value={style} options={STYLES} onChange={(next) => patchSettings({ gridStyle: next === 'lines' ? undefined : next })} />
         <ColorField
           label={GRID_COLOUR}

@@ -10,6 +10,7 @@ import type { ArchDocument } from '../model/types'
 import { buildGlb, buildModel, GLB_SCALE, slicePath, sweepTube } from './glb'
 import type { LabelPainter, LabelSpec } from './glb'
 import { readGlb, withFileReader } from './testing/glbFile'
+import { expectSoundGeometry } from './testing/soundGeometry'
 
 /** Two layers, a few kinds, an in-layer connector and a cross-layer one. */
 function sampleDocument(): ArchDocument {
@@ -68,22 +69,6 @@ function gapAlongX(mesh: THREE.Object3D, x: number): number {
     else return 0
   }
   return after - before
-}
-
-function expectSoundGeometry(geometry: THREE.BufferGeometry): void {
-  const position = geometry.getAttribute('position')
-  const normal = geometry.getAttribute('normal')
-  const index = geometry.getIndex()
-  expect(position.count).toBeGreaterThan(0)
-  expect(normal.count).toBe(position.count)
-  for (let i = 0; i < position.count; i++) {
-    expect(Number.isFinite(position.getX(i) + position.getY(i) + position.getZ(i))).toBe(true)
-    expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 3)
-  }
-  if (index) {
-    expect(index.count % 3).toBe(0)
-    for (let i = 0; i < index.count; i++) expect(index.getX(i)).toBeLessThan(position.count)
-  }
 }
 
 describe('sweepTube', () => {

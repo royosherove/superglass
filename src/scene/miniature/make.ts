@@ -7,6 +7,7 @@ import { shapeThemesVersion } from '../../art/registry'
 import { getRoutes } from '../../geometry/routing'
 import { hoverColor } from '../../model/colors'
 import { diagramAsDocument, subDiagramsOf } from '../../model/diagrams'
+import { dropHomeLoops, homeLoopsOf } from '../../model/homeLoop'
 import { visibleEdges } from '../../model/layers'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { edgeLook } from '../edges/look'
@@ -68,9 +69,12 @@ function trayUnder(box: Box3, background: string): Mesh {
   return tray
 }
 
-/** The model of a diagram: its shapes, sheets and base as the 3D export makes them, its connectors as lines, on a tray. */
+/** The model of a diagram: its shapes, sheets and base as the 3D export makes them, its connectors as lines, on a tray. It shows no loop. */
 function assemble(inside: ArchDocument, { buildModel, GLB_SCALE }: Export): Model {
-  const built = buildModel({ ...inside, edges: {} }, { labels: false, sheetsOfOneSize: true })
+  // The export draws the connectors and the loops of what it is handed: a copy goes to it without either.
+  const bare = { ...inside, edges: {} }
+  dropHomeLoops(bare, homeLoopsOf(bare).map((loop) => loop.id))
+  const built = buildModel(bare, { labels: false, sheetsOfOneSize: true })
   const group = new Group()
   // The export is in metres; the model is in the diagram's own units.
   const body = new Group()

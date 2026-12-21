@@ -389,7 +389,7 @@ export interface Layer {
 }
 
 export type LabelMode = 'flat' | 'billboard'
-export type GridStyle = 'lines' | 'dots'
+export type GridStyle = 'lines' | 'dots' | 'scanlines'
 
 export interface SimSettings {
   /** Global time multiplier for the data-flow simulation. */

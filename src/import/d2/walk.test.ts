@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { IMPORT_LIMITS } from '../limits'
+import { PLANTUML_LIMITS } from '../plantuml/limits'
 import { D2_LIMITS } from './limits'
 import { bytesOf, d2, drawing, joins, labels, readBytes, refusal } from './testing/d2'
 
@@ -88,11 +89,12 @@ describe('the walk of a D2 text: containers', () => {
     expect(drawn.leftOut).toEqual({ merged: 2 })
   })
 
-  it('makes one box of a table or a class, counts the keys inside as rows, and ends a connector to a row on the table', async () => {
+  it('makes one box of a table or a class with its rows as lines under its name, and ends a connector to a row on the table', async () => {
     const drawn = await drawing(d2('users: { shape: sql_table; id: int; name: text }', 'orders: { id: int; user_id: int { constraint: foreign_key }; shape: sql-table }', 'orders.user_id -> users.id', 'Parser: { shape: class; +read(): void }'))
-    expect(drawn).toMatchObject({ shapes: [{ kind: 'box', label: 'users' }, { kind: 'box', label: 'orders' }, { kind: 'box', label: 'Parser' }], zones: [] })
-    expect(joins(drawn)).toEqual(['orders > users'])
-    expect(drawn.leftOut).toEqual({ rows: 5 })
+    expect(drawn.shapes).toEqual([{ kind: 'box', label: 'users\nid: int\nname: text' }, { kind: 'box', label: 'orders\nid: int\nuser_id: int' }, { kind: 'box', label: 'Parser\n+read(): void' }])
+    expect(drawn.zones).toEqual([])
+    expect(drawn.connectors).toMatchObject([{ from: { shape: 1 }, to: { shape: 0 } }])
+    expect(drawn.leftOut).toEqual({})
   })
 })
 
@@ -229,9 +231,10 @@ describe('the walk of a D2 text: block strings', () => {
     expect(drawn.shapes[1]?.label).toBe('x'.repeat(IMPORT_LIMITS.labelCharacters))
   })
 
-  it('makes a row, and no shape, of a block string inside a table', async () => {
-    const drawn = await drawing(d2('t: { shape: sql_table; note: |md a row | }'))
-    expect(drawn).toMatchObject({ shapes: [{ kind: 'box', label: 't' }], leftOut: { rows: 1 } })
+  it('makes one line of its table, and no shape, of a block string inside a table', async () => {
+    const drawn = await drawing(d2('t: { shape: sql_table; note: |md', '  a row', '  on two lines', '| }'))
+    expect(drawn.shapes).toEqual([{ kind: 'box', label: 't\nnote: a row on two lines' }])
+    expect(drawn.leftOut).toEqual({})
   })
 })
 
@@ -252,9 +255,14 @@ describe('the walk of a D2 text: what is not opened', () => {
     expect(await refusal(`${keys(most).join(' -> ')} -> k0 -> k1`)).toEqual({ kind: 'tooMany', shapes: most, connectors: most + 1, most })
   })
 
-  it('counts a row of a table as no shape, however many there are', async () => {
-    const rows = Array.from({ length: IMPORT_LIMITS.laidOfEach + 5 }, (_, nth) => `r${nth}: int`).join(';')
-    expect(await drawing(`t: { ${rows}; shape: sql_table }; a -> t.r3`)).toMatchObject({ shapes: [{ label: 't' }, { label: 'a' }], leftOut: { rows: IMPORT_LIMITS.laidOfEach + 5 } })
+  it('keeps the first rows of a long table as its lines, counts the others, and still ends a connector to a late row on the table', async () => {
+    const all = IMPORT_LIMITS.laidOfEach + 5
+    const kept = PLANTUML_LIMITS.memberLines
+    const rows = Array.from({ length: all }, (_, nth) => `r${nth}: int`)
+    const drawn = await drawing(`t: { ${rows.join(';')}; shape: sql_table }; a -> t.r900`)
+    expect(labels(drawn)).toEqual([['t', ...rows.slice(0, kept)].join('\n'), 'a'])
+    expect(drawn.connectors).toMatchObject([{ from: { shape: 1 }, to: { shape: 0 } }])
+    expect(drawn.leftOut).toEqual({ rows: all - kept })
   })
 
   it.each([

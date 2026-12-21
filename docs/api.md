@@ -1536,17 +1536,18 @@ or loses its last band, what the Sankey said of it goes too: its column and its 
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
-`gridStyle` (`"lines"`, `"dots"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
-canvas colour, and a dot where the lines would cross in place of the lines. Both travel with the file, and `null`
-takes either off the drawing. Lines is the usual grid, so `"lines"` leaves no key in the file either. A colour
-too close to the canvas colour to show is kept, the usual grid is drawn, and the answer says so. In the app it
-is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines or Dots, and a
-colour swatch whose "Auto" is the usual colour.
+canvas colour, and a style: `"dots"` draws a dot where the lines would cross in place of the lines, and
+`"scanlines"` draws only the lines that run from left to right across the drawing. Both travel with the file,
+and `null` takes either off the drawing. Lines is the usual grid, so `"lines"` leaves no key in the file either.
+A colour too close to the canvas colour to show is kept, the usual grid is drawn, and the answer says so. In the
+app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines, Dots or
+Scanlines, and a colour swatch whose "Auto" is the usual colour.
 
 `bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run

@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test'
 import { onPage, openApp, viewAtRest } from './helpers.ts'
 
 /**
- * The grid as a drawing file says it: `gridColor` and `gridStyle` in the settings. The stage draws the colour
- * and the dots in the flat view and in 3D, and the usual grid where the colour does not read on the canvas.
+ * The grid as a drawing file says it: `gridColor` and `gridStyle` in the settings. The stage draws the colour,
+ * the dots and the scanlines in the flat view and in 3D, and the usual grid where the colour does not read on the canvas.
  * The pixels of the page are read, so a grid that the graphics card refuses to draw fails here.
  */
 
@@ -16,16 +16,26 @@ const BARE = 6
 /** A place shows a colour from this share of the way from what stood there to the colour, and shows what stood there up to the lesser share. */
 const SHOWN = 0.4
 const NOT_SHOWN = 0.15
+/** A place beside a line tells of that line alone from this many pixels of the page away from the next. */
+const CLEAR = 6
 
 interface Spot {
   x: number
   y: number
 }
-/** A crossing of two fifth lines on the page, a place half a step along one of them, and the middle of the cell beside it. */
+/**
+ * A crossing of two fifth lines on the page, a place half a step along the one that runs west to east, a place
+ * half a step along the one that runs north to south, and the middle of the cell beside it.
+ */
 interface Crossing {
   at: Spot
   onLine: Spot
+  onLineAcross: Spot
   inCell: Spot
+  /** How far the place on the line that runs north to south is from the line that runs west to east, in pixels of the page. */
+  clear: number
+  /** No other grid than the one of the ground can draw at the four places: the grid of the sheet in hand lies over none. */
+  alone: boolean
   /** On the grid of the ground, beyond its edge, or too near the edge to say. */
   where: 'ground' | 'beyond' | 'edge'
 }
@@ -58,11 +68,13 @@ const crossings = (page: Page): Promise<Crossing[]> =>
   page.evaluate((step) => {
     const { root } = window.__app.bridge
     let ground: { area: number; box: { x: number; y: number; z: number; w: number }; height: number } | undefined
+    const grids: { box: { x: number; y: number; z: number; w: number }; height: number }[] = []
     root.scene.traverse((drawn: { position: { y: number }; material?: { uniforms?: Record<string, { value: { x: number; y: number; z: number; w: number } }> } }) => {
       const uniforms = drawn.material?.uniforms
       if (!uniforms?.uConfine) return
       const box = uniforms.uRect.value
       const area = (box.z - box.x) * (box.w - box.y)
+      grids.push({ box, height: drawn.position.y })
       if (!ground || area > ground.area) ground = { area, box, height: drawn.position.y }
     })
     if (!ground) return []
@@ -78,16 +90,30 @@ const crossings = (page: Page): Promise<Crossing[]> =>
     }
     const free = ({ x, y, ahead }: { x: number; y: number; ahead: boolean }) =>
       ahead && x > stage.left + 4 && x < stage.right - 4 && y > stage.top + 4 && y < stage.bottom - 4 && document.elementFromPoint(x, y) === canvas
+    // Where the line of sight through a place of the ground meets the plane of another grid, inside the box of that grid.
+    const others = grids.filter((grid) => grid.box !== box)
+    const underAnother = (x: number, z: number): boolean => {
+      const seen = camera.position.clone().set(x, height, z).project(camera)
+      const [near, far] = [-1, 1].map((depth) => camera.position.clone().set(seen.x, seen.y, depth).unproject(camera))
+      return others.some((other) => {
+        const along = (other.height - near.y) / (far.y - near.y)
+        const [px, pz] = [near.x + along * (far.x - near.x), near.z + along * (far.z - near.z)]
+        return px > other.box.x - step && px < other.box.z + step && pz > other.box.y - step && pz < other.box.w + step
+      })
+    }
     const fifth = step * 5
     const reach = 15 * fifth
     const found = []
     for (let x = Math.floor((box.x - reach) / fifth) * fifth; x <= box.z + reach; x += fifth) {
       for (let z = Math.floor((box.y - reach) / fifth) * fifth; z <= box.w + reach; z += fifth) {
-        const [at, onLine, inCell] = [spot(x, z), spot(x + step / 2, z), spot(x + step / 2, z + step / 2)]
-        if (![at, onLine, inCell].every(free)) continue
+        const [at, onLine, onLineAcross, inCell] = [spot(x, z), spot(x + step / 2, z), spot(x, z + step / 2), spot(x + step / 2, z + step / 2)]
+        if (![at, onLine, onLineAcross, inCell].every(free)) continue
+        const along = { x: onLine.x - at.x, y: onLine.y - at.y }
+        const clear = Math.abs(along.x * (onLineAcross.y - at.y) - along.y * (onLineAcross.x - at.x)) / Math.max(Math.hypot(along.x, along.y), 1e-6)
         const inside = x > box.x + step && x < box.z - step && z > box.y + step && z < box.w - step
         const outside = x < box.x - step || x > box.z + step || z < box.y - step || z > box.w + step
-        found.push({ at, onLine, inCell, where: flat || inside ? ('ground' as const) : outside ? ('beyond' as const) : ('edge' as const) })
+        const alone = flat || ![[x, z], [x + step / 2, z], [x, z + step / 2], [x + step / 2, z + step / 2]].some(([px, pz]) => underAnother(px, pz))
+        found.push({ at, onLine, onLineAcross, inCell, clear, alone, where: flat || inside ? ('ground' as const) : outside ? ('beyond' as const) : ('edge' as const) })
       }
     }
     return found
@@ -133,22 +159,33 @@ async function read(page: Page, spots: Spot[], towards: number[]): Promise<Seen[
   )
 }
 
-const spotsOf = (places: Crossing[]): Spot[] => places.flatMap(({ at, onLine, inCell }) => [at, onLine, inCell])
-/** The three places of each crossing, each said by what it shows: the colour, or what stood there with no grid. */
+/** The places that are read of each crossing. */
+const PLACES = 4
+const spotsOf = (places: Crossing[]): Spot[] => places.flatMap(({ at, onLine, onLineAcross, inCell }) => [at, onLine, onLineAcross, inCell])
+/** The four places of each crossing, each said by what it shows: the colour, or what stood there with no grid. */
 async function shows(page: Page, places: Crossing[], was: Seen[], colour: number[]): Promise<string[][]> {
   const now = await read(page, spotsOf(places), colour)
-  return places.map((_, index) => [0, 1, 2].map((part) => word(share(now[index * 3 + part].nearest, was[index * 3 + part].middle, colour))))
+  return places.map((_, index) => Array.from({ length: PLACES }, (_, part) => word(share(now[index * PLACES + part].nearest, was[index * PLACES + part].middle, colour))))
 }
 
-/** The crossings whose three places show one plain colour while no grid is drawn, with what each place shows then. */
+/** The crossings whose four places show one plain colour while no grid is drawn, with what each place shows then. */
 async function bare(page: Page, colour: number[], plain?: number[]): Promise<{ places: Crossing[]; was: Seen[] }> {
   await setting(page, { showGrid: true, gridSize: STEP })
   await viewAtRest(page)
   const all = await crossings(page)
   await setting(page, { showGrid: false })
   const seen = await read(page, spotsOf(all), colour)
-  const isBare = all.map((_, index) => seen.slice(index * 3, index * 3 + 3).every((place) => place.spread <= BARE && (!plain || apart(place.middle, plain) <= BARE)))
-  return { places: all.filter((_, index) => isBare[index]), was: seen.filter((_, index) => isBare[Math.floor(index / 3)]) }
+  const isBare = all.map((_, index) => seen.slice(index * PLACES, (index + 1) * PLACES).every((place) => place.spread <= BARE && (!plain || apart(place.middle, plain) <= BARE)))
+  return { places: all.filter((_, index) => isBare[index]), was: seen.filter((_, index) => isBare[Math.floor(index / PLACES)]) }
+}
+
+/** Brings the 3D view nearer until, at four crossings of the ground or more, half a step stands clear of the line beside it. */
+async function nearer(page: Page): Promise<void> {
+  for (let zooms = 0; zooms < 12; zooms++) {
+    await viewAtRest(page)
+    if ((await crossings(page)).filter((place) => place.where === 'ground' && place.alone && place.clear >= CLEAR).length > 3) break
+    await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
+  }
 }
 
 /** Zooms the flat view in until a step of the grid is forty pixels or more. */
@@ -162,7 +199,7 @@ async function zoomedIn(page: Page): Promise<void> {
 }
 
 for (const [name, more] of Object.entries(INTERFACES)) {
-  test(`a drawing that says a colour and dots for its grid is drawn so, flat and in 3D; a colour that does not read on the canvas is drawn as the usual grid; nothing of it is in a picture (${name})`, async ({ page }) => {
+  test(`a drawing that says a colour and dots or scanlines for its grid is drawn so, flat and in 3D; a colour that does not read on the canvas is drawn as the usual grid; nothing of it is in a picture (${name})`, async ({ page }) => {
     test.setTimeout(240_000)
     const said = shadersSaid(page)
     const colour = rgb(COLOUR)
@@ -176,13 +213,20 @@ for (const [name, more] of Object.entries(INTERFACES)) {
     const each = (shown: string[]) => places.map(() => shown)
 
     await setting(page, { showGrid: true, gridColor: COLOUR, gridStyle: 'lines' })
-    expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'as it was']))
+    expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'the colour', 'as it was']))
+    // Scanlines: the lines that run west to east, and nothing of those that run north to south.
+    await setting(page, { gridStyle: 'scanlines' })
+    expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'as it was', 'as it was']))
     await setting(page, { gridStyle: 'dots' })
-    expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'as it was', 'as it was']))
+    expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'as it was', 'as it was', 'as it was']))
 
-    // In a picture: nothing of the grid.
+    // In a picture: nothing of the grid, in any style.
     await page.evaluate(() => window.__app.useUI.setState({ exporting: true }))
-    expect(await shows(page, places, was, colour)).toEqual(each(['as it was', 'as it was', 'as it was']))
+    for (const style of ['dots', 'scanlines']) {
+      await setting(page, { gridStyle: style })
+      expect(await shows(page, places, was, colour), style).toEqual(each(['as it was', 'as it was', 'as it was', 'as it was']))
+    }
+    await setting(page, { gridStyle: 'dots' })
     await page.evaluate(() => window.__app.useUI.setState({ exporting: false }))
 
     // A colour one step of grey from the canvas: the dots of the usual grid, as with no colour said.
@@ -208,12 +252,35 @@ for (const [name, more] of Object.entries(INTERFACES)) {
     expect(on('ground').filter((shown) => shown === 'the colour').length).toBeGreaterThanOrEqual(on('ground').length / 2)
     expect(on('beyond').filter((shown) => shown !== 'as it was')).toEqual([])
 
+    // As scanlines: a line through the crossings of the ground, and nothing beyond its edge where no other grid lies over the place.
+    await setting(page, { gridStyle: 'scanlines' })
+    const far = await shows(page, ground.places, ground.was, colour)
+    const farOn = (where: Crossing['where']) => far.filter((_, index) => ground.places[index].where === where && ground.places[index].alone)
+    expect(farOn('beyond').length).toBeGreaterThan(0)
+    expect(farOn('ground').filter(([crossing]) => crossing === 'the colour').length).toBeGreaterThanOrEqual(on('ground').length / 2)
+    expect(farOn('beyond').filter((shown) => shown.some((place) => place !== 'as it was'))).toEqual([])
+
+    // Nearer, where half a step stands clear of the line beside it: as lines the ground has the lines that run
+    // north to south; as scanlines it has those that run west to east and nothing where the others ran.
+    await nearer(page)
+    const near = await bare(page, colour)
+    const told = (shown: string[][]) => shown.filter((_, index) => near.places[index].where === 'ground' && near.places[index].alone && near.places[index].clear >= CLEAR)
+    await setting(page, { showGrid: true, gridStyle: 'lines' })
+    const lines = told(await shows(page, near.places, near.was, colour))
+    expect(lines.length).toBeGreaterThan(3)
+    expect(lines.filter(([, , across]) => across === 'the colour').length).toBeGreaterThanOrEqual(lines.length / 2)
+    await setting(page, { gridStyle: 'scanlines' })
+    const rows = told(await shows(page, near.places, near.was, colour))
+    expect(rows.filter(([crossing]) => crossing === 'the colour').length).toBeGreaterThanOrEqual(rows.length / 2)
+    expect(rows.filter(([, onLine]) => onLine === 'the colour').length).toBeGreaterThanOrEqual(rows.length / 2)
+    expect(rows.filter(([, , across, cell]) => across !== 'as it was' || cell !== 'as it was')).toEqual([])
+
     expect(errorsIn3d).toEqual([])
     expect(said).toEqual([])
   })
 }
 
-test('in the Design tab the row "Grid style" goes and comes with the grid, draws dots and a colour, and Lines and Auto bring the usual grid back', async ({ page }) => {
+test('in the Design tab the row "Grid style" goes and comes with the grid, draws dots, scanlines and a colour, and Lines and Auto bring the usual grid back', async ({ page }) => {
   test.setTimeout(120_000)
   const colour = rgb(COLOUR)
   const errors = await openApp(page, 'sample=tiny&mode=2d')
@@ -239,7 +306,7 @@ test('in the Design tab the row "Grid style" goes and comes with the grid, draws
   // The track of a switch lies over its input: the keyboard turns it.
   await showGrid.focus()
   await page.keyboard.press('Space')
-  await expect(styles.getByRole('radio', { name: 'Lines' })).toBeChecked()
+  await expect(styles.getByRole('radio', { name: 'Lines', exact: true })).toBeChecked()
   await expect(swatch).toHaveAccessibleName('Grid colour: Auto')
   const usual = await shows(page, places, was, colour)
 
@@ -249,10 +316,18 @@ test('in the Design tab the row "Grid style" goes and comes with the grid, draws
   await page.keyboard.press('Escape')
   await expect(palette).toHaveCount(0)
   expect(await grid()).toEqual([['gridStyle', 'dots'], ['gridColor', COLOUR]])
-  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'as it was', 'as it was']))
+  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'as it was', 'as it was', 'as it was']))
 
-  await styles.getByRole('radio', { name: 'Lines' }).click()
-  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'as it was']))
+  await expect(styles.getByRole('radio')).toHaveText(['Lines', 'Dots', 'Scanlines'])
+  await styles.getByRole('radio', { name: 'Scanlines' }).click()
+  expect(await grid()).toEqual([['gridStyle', 'scanlines'], ['gridColor', COLOUR]])
+  // Three styles leave the swatch no room beside them: it stands inside the row all the same, not past its end.
+  const [row, chip] = [await page.locator('.k-field', { has: styles }).boundingBox(), await swatch.boundingBox()]
+  expect(chip!.x + chip!.width).toBeLessThanOrEqual(row!.x + row!.width)
+  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'as it was', 'as it was']))
+
+  await styles.getByRole('radio', { name: 'Lines', exact: true }).click()
+  expect(await shows(page, places, was, colour)).toEqual(each(['the colour', 'the colour', 'the colour', 'as it was']))
   await swatch.click()
   await palette.getByRole('radio', { name: 'Auto' }).click()
   await page.keyboard.press('Escape')

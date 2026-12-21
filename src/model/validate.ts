@@ -1192,11 +1192,14 @@ function isThemeId(id: string): boolean {
   return isArtworkName(id, 40)
 }
 
+/** The styles of a grid as a sentence offers them: the last after "or". */
+const GRID_STYLES_SAID = `"${GRID_STYLES.slice(0, -1).join('", "')}" or "${GRID_STYLES[GRID_STYLES.length - 1]}"`
+
 /** The style of a grid: a short plain word, as the id of a shape theme is. Whether this build draws such a style is not asked. */
 const gridStyle: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
     ? { ok: true, value }
-    : { ok: false, note: `was ${describe(value)}, not a style of grid like "${GRID_STYLES.join('" or "')}"` }
+    : { ok: false, note: `was ${describe(value)}, not a style of grid like ${GRID_STYLES_SAID}` }
 
 const shapeThemeId: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)

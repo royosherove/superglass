@@ -25,12 +25,14 @@ describe('what the pages say of a D2 file, against the bounds of its reader', ()
     expect(most).toBe(`${megabytes} MB, with ${opened} shapes and ${opened} connectors`)
   })
 
-  it('the section of D2 says that the ending of its name tells such a file, and names no figure', () => {
+  it('the section of D2 says that the ending of its name tells such a file and what a table opens as, and names no figure', () => {
     for (const ending of d2.endings) expect(section).toContain(`A file is D2 when its name ends in \`${ending}\``)
     expect(section).toContain('so text from a pipe is not read as D2.')
     expect(section).toContain('any text file named `.d2` is read as D2, and its lines can become the labels of shapes.')
     expect(section).toContain('A file with a zero byte in its first kilobyte is not text, and is not read as D2.')
     expect(section).toContain('Superglass lays the diagram out')
+    expect(section).toContain('A table or a class opens as one box, with its rows or its fields and methods as lines under its name')
+    expect(section).toContain('the rows of a long table past its first lines')
     expect(figuresIn(section)).toEqual([])
   })
 

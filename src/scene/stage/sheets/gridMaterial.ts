@@ -15,6 +15,9 @@ import { RIM_SIDES } from './gridRim'
  *
  * As dots the same grid is a round dot where two of those lines would cross and nothing between them: a dot
  * keeps its size on the screen as a line keeps its width, and fades with the lines it stands for.
+ *
+ * As scanlines it is the lines that run west to east alone (along x of the drawing), as wide and as strong as
+ * they are among the lines.
  */
 
 const vertexShader = /* glsl */ `
@@ -33,6 +36,7 @@ const fragmentShader = /* glsl */ `
   uniform float uMinor;
   uniform float uMajor;
   uniform float uDots;
+  uniform float uRows;
   uniform vec4 uRect;
   uniform float uConfine;
   uniform float uOpacity;
@@ -55,14 +59,15 @@ const fragmentShader = /* glsl */ `
     return 1.0 - clamp(length(onScreen) - DOT_RADIUS + 0.5, 0.0, 1.0);
   }
 
-  // x: how much of this pixel the nearest line of a grid with cells of 'size' covers, or the dot on its nearest crossing.
+  // x: how much of this pixel the nearest line of a grid with cells of 'size' covers (as scanlines: the nearest
+  // line that runs west to east), or the dot on its nearest crossing.
   // y: 0 when those cells are too small on screen to draw as a grid, 1 when they are comfortably large.
   vec2 marks(float size) {
     vec2 coord = vPlane / size;
     vec2 pixel = max(fwidth(coord), vec2(1e-6));
     vec2 away = abs(fract(coord - 0.5) - 0.5) / pixel;
     float cell = 1.0 / max(pixel.x, pixel.y);
-    float line = 1.0 - min(min(away.x, away.y), 1.0);
+    float line = 1.0 - min(mix(min(away.x, away.y), away.y, uRows), 1.0);
     return vec2(mix(line, disc(coord), uDots), smoothstep(5.0, 12.0, cell));
   }
 
@@ -111,6 +116,8 @@ export interface GridUniforms {
   uMajor: THREE.IUniform<number>
   /** 0 = lines, 1 = a dot on every crossing. */
   uDots: THREE.IUniform<number>
+  /** 0 = the lines both ways, 1 = scanlines: the lines that run west to east alone. */
+  uRows: THREE.IUniform<number>
   /** minX, minZ, maxX, maxZ of the sheet the grid belongs to. */
   uRect: THREE.IUniform<THREE.Vector4>
   /** 0 = endless, 1 = only inside `uRect`. */
@@ -130,6 +137,7 @@ export function gridShader(): THREE.ShaderMaterialParameters {
     uMinor: { value: 0.06 },
     uMajor: { value: 0.12 },
     uDots: { value: 0 },
+    uRows: { value: 0 },
     uRect: { value: new THREE.Vector4(-1, -1, 1, 1) },
     uConfine: { value: 0 },
     uOpacity: { value: 1 },

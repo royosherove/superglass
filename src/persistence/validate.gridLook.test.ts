@@ -38,7 +38,7 @@ function turned(doc: ArchDocument, look: LookAsked): ArchDocument {
 
 const dropped = { gridColor: undefined, gridStyle: undefined, keptUnread: [] }
 const noColour = (written: string): string[] => [`Settings: "gridColor" was ${written}, not a colour like "#3d6dff"; ignored.`]
-const noStyle = (written: string): string[] => [`Settings: "gridStyle" was ${written}, not a style of grid like "lines" or "dots"; ignored.`]
+const noStyle = (written: string): string[] => [`Settings: "gridStyle" was ${written}, not a style of grid like "lines", "dots" or "scanlines"; ignored.`]
 
 describe('the colour and style of a grid, in a file', () => {
   it('are read as settings and written back after the other settings of the grid', () => {
@@ -47,6 +47,10 @@ describe('the colour and style of a grid, in a file', () => {
     expect(repairs).toBe(0)
     const written = Object.keys(JSON.parse(serializeDocument(doc)).settings)
     expect(written.slice(written.indexOf('snapToGrid'), written.indexOf('labelMode') + 1)).toEqual(['snapToGrid', 'gridColor', 'gridStyle', 'labelMode'])
+  })
+
+  it('the styles of a grid are three: lines, dots, then scanlines', () => {
+    expect([...GRID_STYLES]).toEqual(['lines', 'dots', 'scanlines'])
   })
 
   it.each(GRID_STYLES)('the style %s is read and written as it is said', (style) => {

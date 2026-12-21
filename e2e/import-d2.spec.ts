@@ -15,6 +15,13 @@ const PLAN = ['shop: Shop {', '  orders: Orders', '  billing: Billing', '  order
 /** A text whose brace never closes. */
 const CUT = 'shop: Shop {\n  orders -> billing\n'
 
+/** Two tables and a class, with a connector from a row of one table to a row of the other. */
+const PARCELS = ['id: int', 'depot_id: int', 'weight: decimal', 'sent_on: date', 'status: text', 'note: text']
+const DEPOTS = ['id: int', 'town: text']
+const COURIER = ['+name: string', '-route: Route', '+collect(parcel: Parcel): void', '+deliver(): bool']
+const boxOf = (name: string, shape: string, lines: string[]): string => `${name}: { shape: ${shape}; ${lines.join('; ')} }`
+const TABLES = [boxOf('parcels', 'sql_table', PARCELS), boxOf('depots', 'sql_table', DEPOTS), boxOf('Courier', 'class', COURIER), 'parcels.depot_id -> depots.id'].join('\n')
+
 const opened = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. The D2 file stays as it is.`
 const DRAWN = { name: 'plan', labels: ['Billing', 'Ledger', 'Orders', 'Shop'], kinds: ['box', 'cylinder', 'zone'], connectors: 2, unsaved: true }
 
@@ -81,5 +88,16 @@ test('File, Open diagram opens a D2 file that is picked as a new diagram and say
   await page.keyboard.type('d2')
   await expect(page.locator('.palette__rows [role="option"][data-command="file.open"]')).toContainText(title, { timeout: 60_000 })
   await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
+})
+
+test('a D2 file with tables and a class that is let go on the drawing opens with the rows and the fields as lines under the name of each box, and the message names no rows left out', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  await letGo(page, [{ name: 'parcels.d2', text: TABLES }])
+  await expect(said(page, 'full', 'parcels.d2')).toContainText(opened('parcels.d2'), { timeout: 60_000 })
+  const labels = [['Courier', ...COURIER], ['depots', ...DEPOTS], ['parcels', ...PARCELS]].map((lines) => lines.join('\n'))
+  // Counted once the count stands still.
+  await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ name: 'parcels', labels, kinds: ['box'], connectors: 1, unsaved: true })
   expect(errors).toEqual([])
 })

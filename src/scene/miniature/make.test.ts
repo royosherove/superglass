@@ -6,6 +6,7 @@ import * as glb from '../../export/glb'
 import { getRoutes } from '../../geometry/routing'
 import { hoverColor } from '../../model/colors'
 import { diagramAsDocument } from '../../model/diagrams'
+import { HOME_LOOP_COLORS, homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
 import { visibleEdges } from '../../model/layers'
 import * as themes from '../../art/registry'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
@@ -69,6 +70,22 @@ describe('the small model of a diagram inside a shape', () => {
     const places = Object.values(inside.nodes).map((shape) => shape.position.x)
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(Math.max(...places) - Math.min(...places))
     expect(model.corners).toHaveLength(8)
+  })
+
+  it('holds no loop of the diagram: its loops are not handed to the export', async () => {
+    const looped = { ...(doc.diagrams ?? {})[AGENT] }
+    const [home, end] = Object.values(inside.nodes).filter((shape) => shape.kind !== 'zone')
+    putHomeLoop(looped, { id: 'h_small', home: home.id, end: end.id, color: HOME_LOOP_COLORS[0] })
+    const withLoop = withInside(looped)
+    // The export itself draws that loop.
+    expect(glb.buildModel(diagramAsDocument(withLoop, AGENT) as ArchDocument, { labels: false }).root.getObjectByName('Loops')).toBeDefined()
+    const build = vi.spyOn(glb, 'buildModel')
+    const model = (await real().make(withLoop, AGENT)) as Model
+    expect(build).toHaveBeenCalledTimes(1)
+    expect(homeLoopsOf(build.mock.calls[0][0])).toEqual([])
+    expect(model.group.getObjectByName('Loops')).toBeUndefined()
+    // The diagram keeps its loop: a copy went to the export.
+    expect(homeLoopsOf(diagramAsDocument(withLoop, AGENT) as ArchDocument)).toHaveLength(1)
   })
 
   it('stands on a tray in the colour of the outline round a shape under the pointer, which is drawn first and clears the depth', async () => {

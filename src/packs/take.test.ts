@@ -196,6 +196,14 @@ describe('a picture beside a shape', () => {
     expect(taken.shapes.map((one) => one.id)).toEqual(['planner', 'router'])
   })
 
+  it('with a gradient said in the box of its element is the look of its shape, and nothing is left', () => {
+    const stops = '<stop offset="0%" stop-color="#825cf6"/><stop offset="100%" stop-color="#1b2a4a"/>'
+    const fading = `<svg viewBox="0 0 120 80"><defs><linearGradient id="dusk" x2="0%" y2="100%">${stops}</linearGradient></defs><rect x="2" y="2" width="116" height="76" fill="url(#dusk)" data-role="body"/></svg>`
+    const taken = takePack(drawn([{ id: 'planner', text: fading }]), 'shipped', LISTS)
+    expect([...taken.pictures]).toEqual([['planner', fading]])
+    expect(taken.left).toEqual([])
+  })
+
   it('that the format does not read whole is left with one sentence, and its shape is taken without it', () => {
     const taken = takePack(drawn([{ id: 'planner', text: '<svg viewBox="0 0 120 80"><text>Planner</text></svg>' }, { id: 'router', text: 'no picture at all' }]), 'shipped', LISTS)
     expect([...taken.pictures]).toEqual([])

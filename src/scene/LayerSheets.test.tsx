@@ -843,8 +843,8 @@ describe('how often the sheets are drawn anew', () => {
 
 describe('the colour and style that a drawing says for its grid', () => {
   /** What each grid on the stage is drawn in, and whether it is drawn. */
-  function grids(): { ink: string; minor: number; major: number; dots: number; drawn: boolean }[] {
-    const found: { ink: string; minor: number; major: number; dots: number; drawn: boolean }[] = []
+  function grids(): { ink: string; minor: number; major: number; dots: number; rows: number; drawn: boolean }[] {
+    const found: { ink: string; minor: number; major: number; dots: number; rows: number; drawn: boolean }[] = []
     store.getState().scene.traverse((o: Object3D) => {
       const material = (o as THREE.Mesh).material
       if (!(material instanceof THREE.ShaderMaterial) || !('uConfine' in material.uniforms)) return
@@ -853,7 +853,7 @@ describe('the colour and style that a drawing says for its grid', () => {
         drawn = drawn && above.visible
       })
       const u = material.uniforms
-      found.push({ ink: `#${(u.uColor.value as THREE.Color).getHexString()}`, minor: u.uMinor.value, major: u.uMajor.value, dots: u.uDots.value, drawn })
+      found.push({ ink: `#${(u.uColor.value as THREE.Color).getHexString()}`, minor: u.uMinor.value, major: u.uMajor.value, dots: u.uDots.value, rows: u.uRows.value, drawn })
     })
     return found
   }
@@ -865,7 +865,9 @@ describe('the colour and style that a drawing says for its grid', () => {
     frame()
   }
   const OWN = { gridColor: '#3d6dff', gridStyle: 'dots' }
-  const IN_OWN = { ink: '#3d6dff', minor: 0.6, major: 1, dots: 1, drawn: true }
+  const IN_OWN = { ink: '#3d6dff', minor: 0.6, major: 1, dots: 1, rows: 0, drawn: true }
+  const AS_ROWS = { gridColor: '#3d6dff', gridStyle: 'scanlines' }
+  const IN_ROWS = { ink: '#3d6dff', minor: 0.5, major: 1, dots: 0, rows: 1, drawn: true }
 
   it('is what both grids of the 3D view and the whiteboard of the flat view are drawn in', () => {
     twoGrids()
@@ -881,6 +883,26 @@ describe('the colour and style that a drawing says for its grid', () => {
     says({ gridStyle: 'lines' })
     frame()
     expect(grids().filter((grid) => grid.drawn)).toEqual([{ ...IN_OWN, minor: 0.5, dots: 0 }])
+  })
+
+  it('as scanlines both grids of the 3D view and the whiteboard of the flat view are the rows alone, in the ink and the strengths of the lines', () => {
+    twoGrids()
+    const usual = grids()
+    expect(usual.map((grid) => grid.rows)).toEqual([0, 0])
+    says({ gridStyle: 'scanlines' })
+    frame()
+    expect(grids()).toEqual(usual.map((grid) => ({ ...grid, rows: 1 })))
+    says(AS_ROWS)
+    frame()
+    expect(grids()).toEqual([IN_ROWS, IN_ROWS])
+    stageView.flat = 1
+    frame()
+    expect(grids().filter((grid) => grid.drawn)).toEqual([IN_ROWS])
+    for (const [style, sign] of [['lines', { rows: 0 }], ['scanlines', {}], ['dots', { ...IN_OWN }], ['scanlines', {}], ['hatch', { rows: 0 }]] as const) {
+      says({ gridStyle: style })
+      frame()
+      expect(grids().filter((grid) => grid.drawn), style).toEqual([{ ...IN_ROWS, ...sign }])
+    }
   })
 
   it('a colour that does not read on the canvas, a style that is no word of the list and a drawing that says neither again are drawn as the usual grid', () => {
@@ -915,10 +937,13 @@ describe('the colour and style that a drawing says for its grid', () => {
       const material = (o as THREE.Mesh).material
       if (material instanceof THREE.ShaderMaterial && 'uDots' in material.uniforms) materials.push(material)
     })
-    for (const material of materials) Object.assign(material.uniforms.uDots, { value: 7 })
+    for (const material of materials) {
+      Object.assign(material.uniforms.uDots, { value: 7 })
+      Object.assign(material.uniforms.uRows, { value: 9 })
+    }
     frame()
     frame()
-    expect(materials.map((material) => material.uniforms.uDots.value)).toEqual([7, 7])
+    expect(materials.map((material) => [material.uniforms.uDots.value, material.uniforms.uRows.value])).toEqual([[7, 9], [7, 9]])
   })
 
   it('is in no picture and no clip, and in no movie that plays with the interface hidden: as absent as the usual grid', () => {
