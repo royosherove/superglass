@@ -26,6 +26,7 @@ import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { keepSheetBox } from '../model/layerSheet'
 import type { SheetBox } from '../model/layerSheet'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
+import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from '../model/layerSplit'
 import { nameTyped } from '../model/line'
 import type { Movie } from '../model/movie'
 import { diagramIn, ownEntry } from '../model/ownEntry'
@@ -209,6 +210,13 @@ export interface DocState {
    * that stays, or null when fewer than two of the ids are layers of the open diagram.
    */
   mergeLayers: (ids: readonly ID[], into?: ID) => ID | null
+  /**
+   * Splits a layer: the shapes of `selected` that stand on it and are not locked go to a new layer that stands
+   * beside it on the same storey, and with none of them the new layer is empty (model/layerSplit.ts). One undo
+   * step. Returns the id of the new layer, or null where the layer cannot be split or the diagram holds as
+   * many layers as it may.
+   */
+  splitLayer: (id: ID, selected: readonly ID[]) => ID | null
   duplicateLayer: (id: ID) => ID | null
 
   /* nodes */
@@ -1114,8 +1122,19 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   mergeLayers: (ids, into) => {
     const merge = planLayerMerge(get().doc.layers, ids, into)
     if (!merge) return null
-    get().apply((d) => applyLayerMerge(d, merge))
+    get().apply((d) => {
+      letGoOfSplitBox(d, merge.keep, merge.gone)
+      applyLayerMerge(d, merge)
+    })
     return merge.keep
+  },
+
+  splitLayer: (id, selected) => {
+    const split = planLayerSplit(get().doc, id, selected)
+    if ('refusal' in split) return null
+    const half = newId('l')
+    get().apply((d) => applyLayerSplit(d, split, half))
+    return layerIndex(get().doc, half) >= 0 ? half : null
   },
 
   duplicateLayer: (id) => {

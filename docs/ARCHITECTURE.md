@@ -1164,7 +1164,8 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   once: it shows on the tab under the pointer and for 700 ms after (`LINGER_MS`), on the tab of the layer in hand,
   and always on the tab of a hidden layer. A right click on the tag opens a
   menu that leads with the eye's deed and "Focus on this layer", which hides the other layers while their names
-  stay, over rows of the pane's "Layer options" (`src/ui/layers/tagMenu.ts`, which changes no layer itself). It is
+  stay, over rows of the pane's "Layer options" (`src/ui/layers/tagMenu.ts`, which changes no layer itself), among
+  them "Split layer", which says under its name what would go to the new layer. It is
   the stage's one menu: asked on a tag, by the other button or by the menu's key while an eye has the keyboard, it
   shows the tag's rows in the place of its own (`openTagMenu`). **The rule a maintainer keeps: one layer is hidden
   or shown by hand through one function, `toggleLayerVisible` of `src/ui/layers/layerOps.ts`**: the eye of a row of
@@ -2417,6 +2418,18 @@ A person, by a command or through the agent, shows only the shapes they want to 
   The rows of layers that stand on one storey are joined by a bracket at their left in the Layers panel, and each
   but the layer that the others stand beside is read out with "on the same floor as" and the name of that layer
   (`rowFloors` and `rowSummary` of `src/ui/layers/layerMath.ts`). The list of layers of the simple UI says neither.
+  By hand, layers come to share a storey by "Split layer" in the menu of a layer (`splitFrom` of
+  `src/ui/layers/layerSplitDeed.ts`, the command `layer.split`): the selected shapes of the layer that are not
+  locked go to a new layer right after it in the list, which stands beside it, and with none selected that layer is
+  empty. One pure implementation plans and carries it out (`planLayerSplit` and `applyLayerSplit` of
+  `src/model/layerSplit.ts`, through `splitLayer` of the document store: one undo step), the list gains the layer
+  by its one door for a layer inside a run (`addLayerBeside` of `src/model/layerList.ts`), and each of the two
+  keeps a box of its sheet from then on, so the two sheets lie apart whatever a sheet is set to fit: the layer that
+  is split the box it kept, else the sheet around the shapes that stay; an empty new layer the least sheet, one
+  step of the grid east of the other. A locked layer and a split that would take every shape of a layer are
+  refused in one sentence, which the row shows under its name. "Merge down" on the new layer is the way back.
+  Tests: `src/model/layerSplit.test.ts`, `src/store/docStore.splitLayer.test.ts`,
+  `src/ui/layers/layerSplitDeed.test.ts`, `src/commands/defs/layerSplitCommand.test.ts`, `e2e/layer-split.spec.ts`.
 
 ### 4.18 The tool rail: factory families first
 
@@ -4649,7 +4662,10 @@ the layers above it, and comes down again: a way of looking, §4.9) · `layer.pu
 layer comes down and every layer hidden in this window comes back) ·
 `layer.hideHere` Alt+Shift+U (the active layer goes from this window alone, with nothing saved: a way of looking) ·
 `layer.mergeDown` Alt+M (the active layer into the one below it, which stays and keeps its name; with nothing
-ticked, and not on the bottom layer or with a locked one) · `layer.cut` Alt+B ("Show this layer and those
+ticked, and not on the bottom layer or with a locked one) · `layer.split` (no key: the selected shapes of the
+active layer that are not locked go to a new layer right after it in the list, on the same storey, and with none
+selected that layer is empty; each of the two keeps a box of its sheet from then on; not a locked layer, and not
+every shape of the layer; `src/model/layerSplit.ts`) · `layer.cut` Alt+B ("Show this layer and those
 beneath": pins the cut at the active layer, and takes it away when it is already there. With a cut at a layer,
 every layer above it in the stack is not on the stage, flat or 3D, as if its eye were closed, and nothing is
 written to the document: `useUI.layerCutId`, an input of `scene/layerDive.ts` (`setLayerCut`). Pressing a layer's

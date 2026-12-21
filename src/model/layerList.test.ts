@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createLayer } from './defaults'
-import { addLayerAt, keepLayers, layLayers, moveLayerAt, takeLayerAt } from './layerList'
+import { addLayerAt, addLayerBeside, keepLayers, layLayers, moveLayerAt, takeLayerAt } from './layerList'
 import { layerHeights } from './layerRoom'
 import { applyLayerMerge, planLayerMerge } from './layers'
+import { storeyRuns } from './storey'
 import { stackOf, layersNamed } from './testing/storeyStack'
 import type { Layer } from './types'
 
 const stack = (...names: string[]): Layer[] => names.map((name, at) => createLayer(name, at, name))
 const names = (layers: readonly Layer[]) => layers.map((layer) => layer.name)
+const storeys = (layers: readonly Layer[]) => storeyRuns(layers).map(names)
 
 describe('the one writer of a list of layers', () => {
   it.each([
@@ -146,5 +148,36 @@ describe('the one writer of a list of layers keeps the layers of one storey toge
     layLayers(diagram, next)
     expect(diagram.layers).toBe(next)
     expect(written(next)).toEqual(['west', 'east+', 'top'])
+  })
+})
+
+describe('a layer added beside another', () => {
+  it('lands right after that layer, on its storey, and the layers above keep their storeys', () => {
+    const layers = layersNamed('ground', 'first', 'second')
+    const wing = createLayer('wing', 3, 'wing')
+    addLayerBeside(layers, 1, wing)
+    expect(storeys(layers)).toEqual([['ground'], ['first', 'wing'], ['second']])
+    expect(layers[2]).toBe(wing)
+  })
+
+  it('follows a layer that itself stands beside another, in the same run, before the mates after it', () => {
+    const layers = layersNamed('ground', 'first', 'east+', 'west+', 'second')
+    addLayerBeside(layers, 2, createLayer('wing', 5, 'wing'))
+    expect(storeys(layers)).toEqual([['ground'], ['first', 'east', 'wing', 'west'], ['second']])
+  })
+
+  it('beside the lowest layer leaves the lowest without a mark, and beside the top is the last of the list', () => {
+    const layers = layersNamed('ground', 'first')
+    addLayerBeside(layers, 0, createLayer('wing', 2, 'wing'))
+    addLayerBeside(layers, 2, createLayer('roof', 3, 'roof'))
+    expect(storeys(layers)).toEqual([['ground', 'wing'], ['first', 'roof']])
+    expect('beside' in layers[0]).toBe(false)
+  })
+
+  it('adds nothing where the list has no such layer', () => {
+    const layers = layersNamed('ground', 'first')
+    addLayerBeside(layers, 2, createLayer('wing', 2, 'wing'))
+    addLayerBeside(layers, -1, createLayer('wing', 2, 'wing'))
+    expect(names(layers)).toEqual(['ground', 'first'])
   })
 })

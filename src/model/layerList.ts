@@ -1,4 +1,4 @@
-import { leading, standsBeside } from './storey'
+import { keepBeside, leading, standsBeside } from './storey'
 import type { Layer } from './types'
 
 /**
@@ -9,9 +9,9 @@ import type { Layer } from './types'
  *
  * One place, so that a rule of the whole list has one place to stand. The rule that it holds: the layers of one
  * storey (./storey) are a run of the list, and a run stays together through every write. A layer that is added
- * or moved has a storey of its own and never lands inside a run, a run whose first layer goes is led by the
- * next, and the lowest layer of a list stands beside nothing. In a list where no layer shares a storey each of
- * these does what its name says.
+ * or moved has a storey of its own and never lands inside a run, unless it is added beside a layer: then it
+ * joins the run of that layer. A run whose first layer goes is led by the next, and the lowest layer of a list
+ * stands beside nothing. In a list where no layer shares a storey each of these does what its name says.
  *
  * Pure. Each changes the list, or the diagram, that it is handed.
  */
@@ -41,6 +41,17 @@ function leadFrom(layers: Layer[], at: number): void {
  */
 export function addLayerAt(layers: Layer[], at: number, layer: Layer): void {
   layers.splice(pastRun(layers, at, 1), 0, leading(layer))
+}
+
+/**
+ * Adds a layer to the storey of the `at`-th layer of the list: it lands right after that layer, before the
+ * layers that stood beside it already, and the layer that is handed says from then on that it stands beside.
+ * Where the list has no `at`-th layer nothing is added.
+ */
+export function addLayerBeside(layers: Layer[], at: number, layer: Layer): void {
+  if (!layers[at]) return
+  keepBeside(layer, true)
+  layers.splice(at + 1, 0, layer)
 }
 
 /** Takes the `at`-th layer out of the list. Where it was the first of a run, the next is the first. */

@@ -47,6 +47,7 @@ import {
 } from './tickedOps'
 import { allSolid, hasLook, lookSheets, makeSheetsLabel, rowTargets, SHEET_LOOKS, turnTargets } from './sheetSolid'
 import type { SheetLook } from './sheetSolid'
+import { SPLIT_LAYER, splitFrom, splitRowSays } from './layerSplitDeed'
 import { SHEET_SHAPE, shapeOfAll, shapeSheets, sheetShapeName } from './sheetShapes'
 import { useTicks } from './ticks'
 
@@ -193,6 +194,16 @@ export function layerMenuItems(id: ID): MenuItem[] {
       onSelect: () => (amongTicked ? mergeTicked(id) : runOr('layer.merge', () => mergeTicked())),
     })
   }
+  const split = splitRowSays(id)
+  items.push({
+    id: 'split',
+    label: SPLIT_LAYER,
+    // What would go to the new layer; greyed out with the reason in its place where the layer cannot be split.
+    description: split.line,
+    shortcut: chordOf('layer.split'),
+    disabled: split.refused,
+    onSelect: () => splitFrom(id),
+  })
   items.push({ type: 'separator' })
   // Only offered while shapes are selected; greyed out when none of them can come (already here, or locked).
   if (selection.length > 0) {

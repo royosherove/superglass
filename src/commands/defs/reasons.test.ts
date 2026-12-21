@@ -19,6 +19,7 @@ import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
 import { sankeyOf } from '../../model/sankey'
 import { asDrawn } from '../../model/shapeColours'
+import { LIMITS } from '../../model/validate'
 import { GAP_MAX } from '../../model/stageGaps'
 import type { EdgeItem, NodeItem } from '../../model/types'
 import { inPractice } from '../../persistence/practice'
@@ -484,6 +485,17 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^.+ is the bottom layer: there is no layer below to merge it into$/, () => activeAt() === 0],
   [/^Untick the layers to merge one layer down, or merge the ticked layers$/, () => tickedNow().length > 0],
   [/^There is no layer to merge down$/, () => activeAt() < 0],
+  // layer.split: the layer in hand is locked, every shape of it is selected, or no layer is in hand.
+  [/^“.+” is locked: unlock it to split it$/, () => !!layersNow()[activeAt()]?.locked],
+  [/^A diagram holds \d+ layers at the most: remove or merge one to split “.+”$/, () => layersNow().length >= LIMITS.layers],
+  [
+    /^Every shape on “.+” is selected: leave one out, or drag the layer by its name to move it whole$/,
+    () => {
+      const onLayer = Object.values(doc().nodes).filter((node) => node.layerId === ui().activeLayerId)
+      return onLayer.length > 0 && onLayer.every((node) => ui().selection.nodeIds.includes(node.id))
+    },
+  ],
+  [/^There is no layer to split$/, () => activeAt() < 0],
   [/^An export is still being made$/, () => ui().exporting],
   [/^No agent is working on this diagram$/, () => true],
   // "Show what the agent is doing": greyed where no sign of an agent whose card unfolds is over the diagram.

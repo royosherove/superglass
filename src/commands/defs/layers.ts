@@ -40,6 +40,7 @@ import { deleteLayerByKey, layerTheKeyTakes } from '../../ui/layers/keyTakes'
 import '../../ui/layers/leftEmpty'
 import { CUT_TITLE, cutSentence } from '../../ui/layers/layerMath'
 import { toggleLayerVisible } from '../../ui/layers/layerOps'
+import { SPLIT_LAYER, splitLayerNow, splitRefusalFor } from '../../ui/layers/layerSplitDeed'
 import {
   allOutline,
   allSheetsSeeThrough,
@@ -610,6 +611,15 @@ export function layerCommands(): CommandDef[] {
       run: () => mergeLayerDown(),
       enabled: () => mergeDownRefusalFor() === null,
       meta: { hint: 'Into the layer below, which keeps its name', unavailable: () => mergeDownRefusalFor() ?? undefined },
+    },
+    {
+      id: 'layer.split',
+      title: SPLIT_LAYER,
+      group: 'Layers',
+      keywords: 'divide separate halve part two beside side by side same floor height level storey selected shapes new',
+      run: () => splitLayerNow(),
+      enabled: () => splitRefusalFor() === null,
+      meta: { hint: 'The selected shapes go to a new layer beside it, at the same height', unavailable: () => splitRefusalFor() ?? undefined },
     },
     {
       id: 'layer.deleteTicked',

@@ -1458,6 +1458,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that hides the layer in hand in this window alone has a title that begins with "hide" and "layer": it led "hide" and "hide layer", where the commands that close the eye of a layer led. Those are what a person who types "hide" asks for first; "here" and "window" are this command\'s own words.',
   },
   {
+    commands: ['layer.split'],
+    words: ['split', 'divide'],
+    why: 'The command that splits the layer in hand has a title that ends with "layer": it took the third row of "layer" in Basic, where "Move layer up" stood. A new command takes no leading row from a typing that led before it came: it stands behind until "split" or "divide" is typed whole, and "split layer" leads to it.',
+  },
+  {
     commands: ['layer.putAllBack'],
     words: ['layers'],
     why: 'The command that puts every raised or hidden layer back has a title that begins with "put" and ends with "back", and a second line of everyday words: it led "put b" and "put back", where the command that puts cleared breakpoints back and the one that puts the window back led, stood second for "pu" and "put", and led "hidden". A new command takes no leading row from a typing that led before it came: it stands behind until "layers" is typed whole, and "put all layers back" and "layers back" lead to it.',

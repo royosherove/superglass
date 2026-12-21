@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'split' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -856,6 +856,8 @@ const OWED: AgentWayTable['owed'] = {
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
+  // A layer is split by hand alone: no operation splits one.
+  'layer.split': 'split',
   // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
   'edit.homeLoop.addPoint': 'points',
   'edit.homeLoop.point.remove': 'points',

@@ -496,6 +496,26 @@ export function mergedDownMessage(name: string, into: string, undoKeys: string |
   return `Merged “${name}” into “${into}”. ${undoKeys ? `${undoKeys} brings it back.` : 'Undo brings it back.'}`
 }
 
+/* -------------------------------------------------------------------- split */
+
+/** How many selected shapes stay where they are because they are locked, as the end of a sentence; nothing where none does. */
+function lockedStay(locked: number): string {
+  return locked > 0 ? `; ${plural(locked, 'locked shape stays', 'locked shapes stay')}` : ''
+}
+
+/** The line under "Split layer": what a split would send to the new layer (`goes` selected shapes; `locked` more stay). */
+export function splitGoesLine(goes: number, locked: number): string {
+  if (goes === 0) return `Adds an empty layer beside this one${lockedStay(locked)}`
+  return `${plural(goes, 'selected shape goes', 'selected shapes go')} to a new layer beside this one${lockedStay(locked)}`
+}
+
+/** Toast shown after a layer was split: what went to the new layer `name` beside `from`, what stayed, and that it can be undone. */
+export function splitMessage(goes: number, name: string, from: Pick<Layer, 'name'>, locked: number, undoKeys: string | undefined): string {
+  const beside = `“${name}” beside “${called(from)}”`
+  const what = goes === 0 ? `Added the empty layer ${beside}` : `Moved ${plural(goes, 'shape', 'shapes')} to the new layer ${beside}`
+  return `${what}${lockedStay(locked)}. ${undoKeys ? `${undoKeys} takes it back.` : 'Undo takes it back.'}`
+}
+
 /**
  * Why the ticked layers cannot be deleted, or null when they can: none is ticked, or all of them are (a
  * diagram always has at least one layer).

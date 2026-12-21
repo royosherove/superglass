@@ -9,6 +9,7 @@ import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { MenuActionItem, MenuItem } from '../kit'
 import { FOCUS_ON_TICKED } from './focusWords'
 import { layerMenuItems } from './layerMenu'
+import { tagMenuItems } from './tagMenu'
 import { setTick, tickedIds } from './ticks'
 
 /** Stack bottom → top: base, mid, top. One shape on base. No commands are registered here. */
@@ -88,7 +89,7 @@ describe('the focus items of a layer menu', () => {
   it('keeps the focus items between the solo item and the delete item', () => {
     ui().setFocusLayers(['base', 'mid'])
     const ids = actions(layerMenuItems('mid')).map((entry) => entry.id)
-    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'select-all', 'solo', 'cut', 'hide-here', 'sheet-solid', 'sheet-outline', 'shape-of-sheet', 'focus', 'focus-toggle', 'delete'])
+    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'split', 'select-all', 'solo', 'cut', 'hide-here', 'sheet-solid', 'sheet-outline', 'shape-of-sheet', 'focus', 'focus-toggle', 'delete'])
   })
 
   it('hides a layer in this window alone with “Hide here”; while it is hidden here the same row reads “Bring back” and brings that layer back alone', () => {
@@ -315,5 +316,53 @@ describe('the ticked layers in a layer menu', () => {
       disabled: true,
       description: 'A diagram always has at least one layer: untick one to delete the others',
     })
+  })
+})
+
+describe('the row "Split layer" of a layer menu', () => {
+  /** Three more shapes on the layer of the one shape, so that some of them can be selected and some stay. */
+  function fourOnBase(): void {
+    useDoc.getState().apply((draft) => {
+      for (const id of ['b', 'c', 'd']) draft.nodes[id] = createNode({ id, layerId: 'base' })
+    })
+  }
+  const select = (...nodeIds: string[]) => useUI.setState({ selection: { nodeIds, edgeIds: [] } })
+
+  it('stands once, right after the rows of the merge, in the menu of a row and in the menu of a name on the stage', () => {
+    setTick('mid', true)
+    setTick('top', true)
+    const ofRow = actions(layerMenuItems('base')).map((entry) => entry.id)
+    expect(ofRow.slice(0, 5)).toEqual(['rename', 'duplicate', 'merge-down', 'merge', 'split'])
+    const ofName = actions(tagMenuItems('base', { x: 0, y: 0 })).map((entry) => entry.id)
+    expect([ofRow, ofName].map((ids) => ids.filter((id) => id === 'split'))).toEqual([['split'], ['split']])
+    expect(item('base', 'split')).toMatchObject({ label: 'Split layer', shortcut: undefined })
+  })
+
+  it.each([
+    [['a', 'b', 'c'], '3 selected shapes go to a new layer beside this one'],
+    [['a'], '1 selected shape goes to a new layer beside this one'],
+    [[], 'Adds an empty layer beside this one'],
+  ])('with %j selected says under its name: %s', (selected, line) => {
+    fourOnBase()
+    select(...selected)
+    expect(item('base', 'split')).toMatchObject({ disabled: false, description: line })
+  })
+
+  it('is greyed out with the reason under its name where the layer cannot be split', () => {
+    fourOnBase()
+    select('a', 'b', 'c', 'd')
+    expect(item('base', 'split')).toMatchObject({ disabled: true, description: 'Every shape on “Base” is selected: leave one out, or drag the layer by its name to move it whole' })
+    useDoc.getState().updateLayer('mid', { locked: true })
+    expect(item('mid', 'split')).toMatchObject({ disabled: true, description: '“Mid” is locked: unlock it to split it' })
+  })
+
+  it('splits the layer of its row: the new layer stands after it and is the one in hand', () => {
+    fourOnBase()
+    select('a', 'b')
+    item('base', 'split')?.onSelect?.()
+    const { layers, nodes } = useDoc.getState().doc
+    expect(layers.map((layer) => layer.name)).toEqual(['Base', 'Base 2', 'Mid', 'Top'])
+    expect([nodes.a.layerId, nodes.b.layerId, nodes.c.layerId]).toEqual([layers[1].id, layers[1].id, 'base'])
+    expect(ui().activeLayerId).toBe(layers[1].id)
   })
 })

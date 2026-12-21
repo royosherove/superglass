@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Split a layer in two. Right-click a layer's name in the 3D view, or its row in the Layers panel, and
+  choose "Split layer": the shapes you selected on that layer move to a new layer beside it, at the same
+  height, each of the two on its own sheet. With nothing selected you get an empty layer beside it. Drag
+  either one by its name to move it on its own. "Merge down" on the new layer puts the two back
+  together, and one Undo takes the split back. The command list has it too, as "Split layer".
 - Settings, Packs and the open group of a pack in My shapes say where a pack that you installed from
   an address on GitHub is from: the repository and the folder, the commit and the day of the install.
   A pack that you copied in or installed from a folder of this computer has no such line.
@@ -247,7 +252,7 @@
   takes back each change in one step.
 - A drawing file can put two layers at the same height in the 3D view, each on its own sheet. A layer
   that says `"beside": true` in the file stands beside the layer before it in the list of layers. The
-  lowest layer cannot say it. Only a file says this: the app has no command for it. An older Superglass
+  lowest layer cannot say it. In the app, "Split layer" in the menu of a layer makes such a layer. An older Superglass
   opens such a file with the layers one above the other, and keeps the key when it saves.
 - In Settings, Agent's style guide: when the style guide was changed after you typed yours, the choice
   between Keep mine and Keep what is there now stays until you make it. The two buttons appear once the
