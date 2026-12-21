@@ -29,6 +29,7 @@ function orchard(): ArchDocument {
     shape('cask', 'cylinder', '#57534e', 5),
     createNode({ id: 'sign', layerId, kind: 'text', x: 6 * 220, z: 0, label: 'sign' }),
     createNode({ id: 'seal', layerId, x: 7 * 220, z: 0, label: 'seal', artSvg: SEAL }),
+    shape('paddock', 'zone', '#dcfce7', 8),
   ]
   for (const made of shapes) drawing.nodes[made.id] = made
   return drawing
@@ -131,6 +132,16 @@ describe('the row Fill while the fill of every selected shape has a gradient', (
     expect([fillRow()?.querySelectorAll('button').length, marked(), remove()?.textContent, hint()]).toEqual([7, ['left'], 'Remove', undefined])
     // The colour between the two, which is the fill of the shape, is shown nowhere in the row.
     expect(fillRow()?.outerHTML.toLowerCase()).not.toContain(node('pear').style.fill.toLowerCase())
+  })
+
+  it('shows the two colours, the four arrows and Remove on a zone that has a gradient, and Remove gives its first colour back', () => {
+    const before = text()
+    lay(['paddock'], (id) => ({ from: node(id).style.fill, to: '#166534' }))
+    select(['paddock'])
+    expect([said(field(FIRST_COLOUR)), said(field(SECOND_COLOUR)), marked(), arrows().length]).toEqual([`${FIRST_COLOUR}: #DCFCE7`, `${SECOND_COLOUR}: #166534`, ['down'], 4])
+    click(remove())
+    expect(text()).toBe(before)
+    expect([fillRow()?.querySelectorAll('button').length, said(fillRow()?.querySelector('button'))]).toEqual([1, 'Fill: #DCFCE7'])
   })
 
   it('writes a colour chosen in the first field, then in the second, each in one step: both ends and the middle, the other end as it is written', () => {

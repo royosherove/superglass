@@ -77,7 +77,7 @@ export interface Entry {
 export const entriesOf = (svg: string): Entry[] => Array.from(svg.matchAll(/<(linearGradient|radialGradient) id="([^"]*)".*?<\/\1>/g), (found) => ({ id: found[2], text: found[0] }))
 
 /** The ids that the fills of the text of an SVG name, in its order. */
-export const fillsNamed = (svg: string): string[] => Array.from(svg.matchAll(/\sfill="url\(#([^)"]*)\)"/g), (found) => found[1])
+export const fillsNamed = (svg: string): string[] => Array.from(svg.matchAll(/\sfill="url\(#([^)"]*)\)(?: #[0-9a-f]{6})?"/g), (found) => found[1])
 
 /** Every id of the text of an SVG, in its order. */
 export const idsOf = (svg: string): string[] => Array.from(svg.matchAll(/\sid="([^"]*)"/g), (found) => found[1])

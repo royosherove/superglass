@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { agentReach } from '../../api/connect'
-import { AGENT, AGENT_NAME, AGENT_SAYS, AI_FACTORY, BASIC, BASIC_SAYS, MENU, MENU_SAYS, NAME_SAYS, ROW_OF_INTERFACES, ROW_OF_PLACES } from '../../factory/words/leanLines'
+import { AGENT, AGENT_NAME, AGENT_SAYS, AI_FACTORY, BASIC, MENU, MENU_SAYS, NAME_SAYS, ROW_OF_INTERFACES, ROW_OF_PLACES } from '../../factory/words/leanLines'
 import { useUI } from '../../store/uiStore'
 import type { AnyView, AppMode } from '../../store/uiStore'
 import { AppMark } from '../chrome/AppMark'
@@ -193,7 +193,7 @@ function Places() {
 function Interfaces({ inBasic }: { inBasic: boolean }) {
   const toBasic = useShellCommand(GO_TO.basic)
   const toFactory = useShellCommand(GO_TO.factory)
-  const basic: TabOption<AppMode> = inBasic ? { value: 'basic', label: BASIC, title: BASIC_SAYS } : { value: 'basic', label: BASIC, title: BASIC_SAYS, shortcut: toBasic.chord, disabled: !toBasic.enabled }
+  const basic: TabOption<AppMode> = inBasic ? { value: 'basic', label: BASIC } : { value: 'basic', label: BASIC, shortcut: toBasic.chord, disabled: !toBasic.enabled }
   const factory: TabOption<AppMode> = { value: 'factory', label: AI_FACTORY, shortcut: toFactory.chord, disabled: !toFactory.enabled }
   return (
     <Tabs<AppMode>

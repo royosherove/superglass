@@ -849,11 +849,6 @@ function toParts(builders: Builders): NodeParts {
   }
 }
 
-/** Whether the top of a body of this kind may run from one colour into another: a plain shape that wears a picture. A zone's floor is one colour. */
-function topRuns(kind: ShapeKind): boolean {
-  return kind !== 'zone' && wearsPicture(kind)
-}
-
 /** The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more triangles than one may have. */
 function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null): NodeParts | null {
   const { width, depth, height } = size
@@ -865,7 +860,6 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
     const m = Math.min(width, depth)
     let recipes: Recipe[]
     let dashes: { part: BodyPart; cut: DashedOutline; places: DashPlace[] } | null = null
-    let paint: BodyPaint | null = null
     if (kind === 'cylinder') recipes = [cylinder(size, strokeWidth)]
     else if (kind === 'actor') recipes = [actor(size, strokeWidth)]
     else if (kind === 'person') {
@@ -880,6 +874,7 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
       // are not shown is the frame it was: the slab with its line, as every prism.
       // A zone that says a dash is its floor and its dashes (zoneWall.ts), with no wall and no line between them:
       // each dash a solid of its own in the wall's place, or, with walls not shown, a strip of the line laid on the slab.
+      // In each of the three the floor comes first: it alone is fill, and it alone runs.
       const outline = shapeOutline(kind, width, depth)
       if (dash) {
         const walled = isWalled(kind, walls)
@@ -890,14 +885,10 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
         const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
         recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
       } else recipes = [prism(outline, height, m, strokeWidth)]
-    } else {
-      const recipe = prism(shapeOutline(kind, width, depth), height, m, strokeWidth)
-      recipes = [recipe]
-      if (run) {
-        paint = bodyPaint(recipe, run)
-        if (!paint) return null
-      }
-    }
+    } else recipes = [prism(shapeOutline(kind, width, depth), height, m, strokeWidth)]
+    // What runs is the first recipe: the whole of a plain shape, the floor of a zone.
+    const paint = run ? bodyPaint(recipes[0], run) : null
+    if (run && !paint) return null
     const builders = newBuilders()
     for (const recipe of recipes) sweep(builders, recipe, size, paint)
     if (dashes) sweepDashes(builders[dashes.part], dashes.cut, dashes.places, size)
@@ -964,7 +955,8 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * `walls` is how large a zone's walls are (zoneWall.ts): the usual for whoever hands nothing.
  * `dash` is a zone's line in dashes (`style.dash`): a solid line for whoever hands nothing, and on every other kind.
  * `run` is the run of a fill that runs from one colour into another, as the shape says it: the top of a plain
- * shape and its rounded edge then run and the fill bears a colour at each corner. On any other kind, where both
+ * shape or the floor of a zone, and its rounded edge, then run and the fill bears a colour at each corner: a zone's
+ * wall, line and dashes stay as they are. On any other kind, where both
  * colours are the same, and where the shape is too large for a run or its top would be cut too often, the body
  * is the one that no run gives.
  * Cached by kind, rounded size, stroke width, a zone's walls and dashes and the run: the same arguments return
@@ -973,7 +965,7 @@ export function kindHasBody(kind: ShapeKind): boolean {
 export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
-  const lays = run && topRuns(kind) ? bodyRun(run, rounded) : null
+  const lays = run && wearsPicture(kind) ? bodyRun(run, rounded) : null
   const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}`
   let entry = cache.get(key)
   if (entry) {

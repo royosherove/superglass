@@ -76,9 +76,6 @@ export const PLACE_SAYS = {
   movie: 'Movie: film a story, to send or to play before a room.',
 } as const
 
-/** The same of the app's plain interface, which has no places. */
-export const BASIC_SAYS = 'Basic: boxes and arrows. Play shows how data flows.'
-
 /** How a run stands, and what the key of “Play” does next there. */
 const RUN_STANDS = {
   playing: { is: 'playing', key: 'pauses' },
@@ -232,7 +229,7 @@ export const MORE_ROWS = {
   notes: 'Notes, pictures and files',
   grid: 'Grid and names',
   check: 'Check it for what would not run',
-  basic: 'Basic: a plain diagram, data flow',
+  basic: 'Basic',
   openRun: 'Open a recorded run…',
   keepRun: 'Keep this run',
   fromPath: 'A scenario from this path',

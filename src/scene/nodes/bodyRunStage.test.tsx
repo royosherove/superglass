@@ -205,7 +205,7 @@ describe('a plain shape whose fill runs, on the stage', () => {
     expect(Math.abs(Math.abs(start.z - group.position.z) - width / 2)).toBeLessThan(1e-6)
   })
 
-  it.each(['cylinder', 'cloud', 'person', 'zone'])('keeps a %s that bears the words in its one colour', (id) => {
+  it.each(['cylinder', 'cloud', 'person'])('keeps a %s that bears the words in its one colour', (id) => {
     mount([id])
     const objects = objectsOf(id)
     lay(id)

@@ -1353,7 +1353,7 @@ function interfaceCommands(): CommandDef[] {
       keywords: 'switch plain diagramming data flow packets simple classic leave ai factory',
       run: () => useUI.getState().setAppMode('basic'),
       checked: () => useUI.getState().appMode === 'basic',
-      meta: { hint: 'Plain diagramming, with data flow', names: ['Basic'] },
+      meta: { names: ['Basic'] },
     },
     {
       id: 'factory.interface.factory',

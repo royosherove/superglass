@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The simple interface no longer explains what Basic is. In Basic the line under the top line shows
+  the counts of your drawing, and says "playing" or "paused" only while data flows. Hovering over
+  "Basic", its row under "More" and its command in the list of commands show the name alone.
+- A Mermaid block diagram opens as a new diagram: a `.mmd` or `.mermaid` file that begins with `block` or
+  `block-beta`. Each block is a shape, in the same bracket forms as a flowchart, a block that holds other
+  blocks is a zone, and each edge is a connector with its words. Superglass lays the blocks out itself, so
+  the columns, widths and empty cells of the file are not kept, and the message after opening says how many
+  such hints it left out. Choose it in File, Open diagram, drop it on the drawing, or hand it to
+  `superglass new --from` or to an agent. Such a block in a Markdown file opens by Open diagram or a drop.
+- A saved SVG file, the design document and the small picture of a diagram inside a shape now show
+  the gradient of a shape's fill, in its direction and turned with the shape. A PDF, slides and a 3D
+  model file still show its middle colour and say so.
+- A zone can have a gradient too. Select the zone and choose "Add a gradient to the fill" in the
+  list of commands, then change its colours or turn it in the row "Fill" of the Design tab, as for
+  a plain shape. The floor of the zone shows the gradient in the 3D view and the flat view, in a PNG
+  and while presenting. The floor is drawn at half opacity at the least, so the gradient is seen;
+  the wall and the outline of the zone stay as faint as the zone and keep one colour. A saved SVG,
+  a PDF, slides and a 3D model file show the zone in one colour.
 - In the tutorial "Simulate: a verdict and a what-if", the clip of the task that writes the what-if
   into the drawing now shows the list of commands being opened, the command's name being typed and
   what the app does next.
@@ -102,10 +120,10 @@
   commands and choose "Add a gradient to the fill": the fill runs downward from its colour into a
   lighter or a darker shade of it. The same command then reads "Remove the gradient from the fill"
   and gives the shape its one colour back. It works on a box, a rounded box, an ellipse, a hexagon,
-  a diamond and a parallelogram, on several at once, and one Undo takes it back. Over any other
-  shape the command is greyed and says why. While the drawing is in the look Dark or Neon, the
-  command waits over a fill that the look coloured: choose "Drawing look: As drawn" first, then
-  add the gradient.
+  a diamond, a parallelogram and a zone, on several at once, and one Undo takes it back. Over any
+  other shape the command is greyed and says why. While the drawing is in the look Dark or Neon, the
+  command waits over a fill that the look coloured: choose "Drawing look: As drawn" first, then add
+  the gradient.
 - The gradient shows on the top of the shape, in the 3D view and the flat view, in a PNG and while
   presenting, with the Hand-drawn icon set too. The sides of the shape keep one colour, the middle
   of the two. A drawing file can say other colours and a direction: in the shape's `style`, a

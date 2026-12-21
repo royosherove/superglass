@@ -151,7 +151,16 @@ describe('the flat drawing of a box whose fill runs', () => {
     for (const part of parts) expect(Object.keys(part)).toEqual(['role', 'path', 'fill', 'stroke', 'strokeWidth', 'dash'])
   })
 
-  it.each(['zone', 'cylinder', 'note', 'image'] as const)('lays no run on a part of a shape of the kind "%s" that wears the words', (kind) => {
+  it('bears the run on the body of a zone whose fill runs, as on the body of a box, and on no other part', () => {
+    const doc = vats(2, runs, 'zone')
+    const { v1 } = partsOf(buildFlatDiagram(doc))
+    const { width, depth } = doc.nodes.v1.size
+    const asked = shapeFillRun(doc.nodes.v1)
+    if (!asked) throw new Error('The zone draws no run.')
+    expect(v1.filter((part) => part.run !== undefined).map((part) => [part.role, part.run])).toEqual([['body', runInBox(asked, { x: -width / 2, y: -depth / 2, width, height: depth })]])
+  })
+
+  it.each(['cylinder', 'note', 'image'] as const)('lays no run on a part of a shape of the kind "%s" that wears the words', (kind) => {
     const parts = Object.values(partsOf(buildFlatDiagram(vats(2, runs, kind)))).flat()
     expect(parts.length).toBeGreaterThan(0)
     expect(parts.some((part) => 'run' in part)).toBe(false)

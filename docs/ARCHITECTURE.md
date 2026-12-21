@@ -3805,7 +3805,7 @@ window" says which file holds what.
   keys, and in Observe, Simulate and Bottleneck the state alone where the computer asks for less motion:
   `runStands` of `src/ui/factory/readout.ts`, from the one fact of `src/ui/runDebug/shown.ts`), in Basic how
   the data flow stands (playing or paused: `flowStands` of that file, which asks `flowHeld` of
-  `src/sim/bar/readout.ts`, as the flow bar does), in Build
+  `src/sim/bar/readout.ts`, as the flow bar does) and no sentence while none is said, in Build
   and in Basic with the counts of shapes and connectors, "Inside …" with "Out", then the classic scenario's
   picker, in every place but Build, and run's chip, and at its right what the app last said). While one shape is
   pressed the line says that shape's name and its kind where it says the counts, and the round of the window's

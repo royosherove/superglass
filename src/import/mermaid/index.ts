@@ -5,6 +5,7 @@ import { IMPORT_LIMITS } from '../limits'
 import { soFar, teller } from '../progress'
 import type { Importer } from '../result'
 import { sequenceOpened } from '../sequence/sequenceOpened'
+import { BLOCKS_SAY } from './blockDiagram'
 import { BOXES_SAY } from './boxLines'
 import { BRANCHES_SAY } from './branches'
 import { OTHER_KINDS } from './kinds'
@@ -15,7 +16,7 @@ import { SERVICES_SAY } from './services'
 import { STATES_SAY } from './states'
 
 /**
- * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram, a mind map and a sequence diagram become a diagram that is laid out here, in the app's own colours, and
+ * The reader of Mermaid files: a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram, a mind map, a block diagram and a sequence diagram become a diagram that is laid out here, in the app's own colours, and
  * a Sankey becomes a Sankey. It reads the bytes that it is handed and nothing else: it opens no file, asks no
  * address and runs nothing.
  */
@@ -48,6 +49,7 @@ export const importer: Importer = {
     ...BOXES_SAY.leftOut,
     ...SERVICES_SAY.leftOut,
     ...BRANCHES_SAY.leftOut,
+    ...BLOCKS_SAY.leftOut,
     ...MESSAGES_SAY.leftOut,
     ...SANKEY_SAYS.leftOut,
   },
@@ -58,6 +60,7 @@ export const importer: Importer = {
     ...BOXES_SAY.refusals,
     ...SERVICES_SAY.refusals,
     ...BRANCHES_SAY.refusals,
+    ...BLOCKS_SAY.refusals,
     ...MESSAGES_SAY.refusals,
   },
 }

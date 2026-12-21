@@ -9,7 +9,7 @@ import { saidName } from '../../drop/words'
 import { useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
 import { advancePlayback } from '../../factory/stage'
-import { BASIC, BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
+import { BASIC, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { kindName } from '../../model/shapeWords'
 import { NOTE_WORDS, stickyNote } from '../../model/testing/documentNote'
@@ -57,6 +57,8 @@ vi.mock('./Chips', async (importOriginal) => {
 let page: { host: HTMLDivElement; root: Root }
 const line = () => page.host.querySelector<HTMLElement>('[data-testid="lean-place"]')!
 const says = () => line().querySelector('.lean-place__says')?.textContent
+/** The class of the line's first part of its own. */
+const leads = () => [...line().firstElementChild!.children].find((part) => part.className.startsWith('lean-'))?.className
 const inside = () => line().querySelector('.lean-place__inside')
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
 const draw = () => act(() => page.root.render(<PlaceLine />))
@@ -217,7 +219,7 @@ describe('the place line of the simple UI', () => {
           expect(says(), `${view}, ${playing ? 'playing' : 'paused'}`).toBe(PLACE_SAYS[view])
         }
         act(() => useUI.setState({ appMode: 'basic' }))
-        expect(says(), 'Basic').toBe(BASIC_SAYS)
+        expect(says(), 'Basic').toBeUndefined()
         act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
       }
       expect(says()).toBe('Build: paused. Space continues.')
@@ -502,9 +504,9 @@ describe('the place line of the simple UI', () => {
 
     afterEach(() => act(() => useSim.getState().stop()))
 
-    it('says how the data flow stands, in the sentence’s two parts, the name of Basic and what gives way: playing from Play on, paused after a pause with a packet on its way, each with what the key of “Play data flow” does next; and what Basic is for before the first Play and after “Stop and reset data flow”', () => {
+    it('says how the data flow stands, in the sentence’s two parts, the name of Basic and what gives way: playing from Play on, paused after a pause with a packet on its way, each with what the key of “Play data flow” does next; and no sentence before the first Play and after “Stop and reset data flow”, where the counts lead the line', () => {
       const key = shortcutLabel(PLAY)
-      expect([key, says()]).toEqual(['Space', BASIC_SAYS])
+      expect([key, says(), leads()]).toEqual(['Space', undefined, 'lean-place__counts'])
       run(PLAY)
       expect([part('name'), part('what'), says()]).toEqual(['Basic', ': playing. Space pauses.', runSays(BASIC, 'playing', key)])
       until(() => stats().inFlight > 0)
@@ -515,31 +517,31 @@ describe('the place line of the simple UI', () => {
       run(PLAY)
       expect(says()).toBe(runSays(BASIC, 'playing', key))
       run(STOP)
-      expect([useSim.getState().playing, flowAtRest(), says()]).toEqual([false, true, BASIC_SAYS])
+      expect([useSim.getState().playing, flowAtRest(), says(), leads()]).toEqual([false, true, undefined, 'lean-place__counts'])
     })
 
-    it('says what Basic is for wherever the flow bar does not say paused: after a pause that came before anything was sent; of a packet that a burst sent while nothing played, and once it was delivered; and after a pause with every packet delivered', () => {
+    it('says no sentence wherever the flow bar does not say paused: after a pause that came before anything was sent; of a packet that a burst sent while nothing played, and once it was delivered; and after a pause with every packet delivered', () => {
       run(PLAY)
       run(PLAY)
-      expect([bar(), says()], 'paused before anything was sent').toEqual([null, BASIC_SAYS])
+      expect([bar(), says()], 'paused before anything was sent').toEqual([null, undefined])
       run('flow.burst')
-      expect([bar(), says()], 'a burst on a flow that nobody played').toEqual(['1 moving, 0 delivered, 0.0 per second', BASIC_SAYS])
+      expect([bar(), says()], 'a burst on a flow that nobody played').toEqual(['1 moving, 0 delivered, 0.0 per second', undefined])
       until(() => stats().delivered > 0 && stats().inFlight === 0)
-      expect([bar(), says()], 'the burst was delivered').toEqual(['1 delivered', BASIC_SAYS])
+      expect([bar(), says()], 'the burst was delivered').toEqual(['1 delivered', undefined])
       run(STOP)
       pausedWithAPacketOnItsWay()
       expect(says()).toBe('Basic: paused. Space continues.')
       // As the store publishes a flow whose every packet arrived before the pause.
       act(() => useSim.setState({ stats: { ...stats(), inFlight: 0, delivered: stats().emitted } }))
-      expect([bar(), says()], 'paused with every packet delivered').toEqual([`${stats().emitted} delivered`, BASIC_SAYS])
+      expect([bar(), says()], 'paused with every packet delivered').toEqual([`${stats().emitted} delivered`, undefined])
     })
 
-    it('says what Basic is for while a stop at a breakpoint is said beside it, and paused again once the stop is no longer said', () => {
+    it('says no sentence while a stop at a breakpoint is said beside it, and paused again once the stop is no longer said', () => {
       pausedWithAPacketOnItsWay()
       expect(says()).toBe('Basic: paused. Space continues.')
       const stop = vi.spyOn(onStop, 'stopSaysNow').mockReturnValue('Paused at Route: a packet arrived.')
       stopMayHaveChanged()
-      expect(says(), 'a stop is said').toBe(BASIC_SAYS)
+      expect(says(), 'a stop is said').toBeUndefined()
       stop.mockRestore()
       stopMayHaveChanged()
       expect(says()).toBe('Basic: paused. Space continues.')
@@ -557,7 +559,7 @@ describe('the place line of the simple UI', () => {
       expect(says()).toBe('Basic: playing.')
     })
 
-    it('follows the sentence of the data flow with the counts of the drawing, and with the name and the kind of one pressed shape, as it follows what Basic is for', () => {
+    it('follows the sentence of the data flow with the counts of the drawing, and with the name and the kind of one pressed shape', () => {
       pausedWithAPacketOnItsWay()
       expect([says(), counts()]).toEqual(['Basic: paused. Space continues.', '3 shapes, 2 connectors.'])
       const pressed = useDoc.getState().doc.nodes.a
@@ -600,8 +602,6 @@ describe('the place line of the simple UI', () => {
     draw()
     const part = (name: string) => line().querySelector(`.lean-place__says > .lean-place__${name}`)?.textContent
     expect([part('name'), part('what'), says()]).toEqual(['Build', PLACE_SAYS.build.slice('Build'.length), PLACE_SAYS.build])
-    act(() => useUI.setState({ appMode: 'basic' }))
-    expect([part('name'), part('what'), says()]).toEqual(['Basic', BASIC_SAYS.slice('Basic'.length), BASIC_SAYS])
     vi.useFakeTimers()
     const width = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')
     const atRest = (): string => {
@@ -622,7 +622,7 @@ describe('the place line of the simple UI', () => {
       expect(atRest()).toBe('')
       // A page without layout cuts nothing: from here every part is wider than its box.
       Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 1 })
-      expect(atRest()).toBe(BASIC_SAYS)
+      expect(atRest()).toBe(PLACE_SAYS.build)
     } finally {
       if (width) Object.defineProperty(Element.prototype, 'scrollWidth', width)
       vi.useRealTimers()
@@ -674,11 +674,14 @@ describe('the place line of the simple UI', () => {
     expect(line().querySelectorAll('[role="tab"], .visited-arrows, [data-testid="factory-strip"]').length).toBe(0)
   })
 
-  it('says in Basic what Basic is for, with the drawing’s counts, and holds nothing of the classic row at its right: no picker, no run’s chip, no 2D and 3D switch', () => {
+  it('says in Basic the drawing’s counts and no sentence, no name of Basic and no empty part before the counts for a screen reader to meet; and holds nothing of the classic row at its right: no picker, no run’s chip, no 2D and 3D switch', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     draw()
-    expect(says()).toBe(BASIC_SAYS)
-    expect([...line().firstElementChild!.children].map((part) => part.className).filter((name) => name.startsWith('lean-'))).toEqual(['lean-place__says', 'lean-place__counts', 'lean-place__end'])
+    expect(says()).toBeUndefined()
+    expect([...line().firstElementChild!.children].map((part) => part.className).filter((name) => name.startsWith('lean-'))).toEqual(['lean-place__counts', 'lean-place__end'])
+    expect([line().textContent?.startsWith('4 shapes, 2 connectors.'), line().textContent?.includes(BASIC)]).toEqual([true, false])
+    // What speaks by itself in the line is the app’s voice alone, which holds no word until the app says one.
+    expect([...line().querySelectorAll<HTMLElement>('[aria-live], [role="status"], [role="alert"]')].map((part) => [part.dataset.testid, part.textContent])).toEqual([['lean-said-status', ''], ['lean-said-alert', '']])
     expect([...line().querySelectorAll('[role="radio"]')].map((side) => side.textContent)).toEqual([])
     expect(line().querySelectorAll('[data-testid="scenario-picker"], [data-testid="run-chip"], [role="tab"]').length).toBe(0)
   })
@@ -767,7 +770,7 @@ describe('the place line of the simple UI', () => {
       expect(counts(), view).toBeNull()
     }
     act(() => useUI.setState({ appMode: 'basic' }))
-    expect([says(), counts()]).toEqual([BASIC_SAYS, '4 shapes, 2 connectors.'])
+    expect([says(), counts()]).toEqual([undefined, '4 shapes, 2 connectors.'])
     act(() => useDoc.setState({ doc: createDocument('Nothing yet') }))
     expect(counts()).toBeNull()
     act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))

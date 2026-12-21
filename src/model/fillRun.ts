@@ -109,8 +109,6 @@ function runSaid(seat: object, words: SeatWords): RunInSeat | undefined {
 
 /** Whether a shape of this kind draws the run that its style says: what wears a picture runs. Any other kind keeps the words and shows the middle. */
 function drawsRun(kind: ShapeKind): boolean {
-  // A zone keeps the words and shows its one colour until its floor is drawn running: the piece that draws it takes this line away.
-  if (kind === 'zone') return false
   return wearsPicture(kind)
 }
 

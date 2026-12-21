@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOVER_DELAY } from '../kit/Tooltip'
 import { factoryCommands } from '../../commands/defs/factory'
 import { commandHint, splitDefs } from '../../commands/meta'
 import { getCommand, installHotkeys, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
@@ -1335,6 +1336,31 @@ describe('with the commands of 7.1 registered, as in the app', () => {
     click(basic)
     expect(ran['factory.interface.basic']).toBe(1)
     expect(useUI.getState().appMode).toBe('factory')
+  })
+
+  it('at a rest of the pointer the switch says of Basic its name and its key, and of AI factory what it is for', () => {
+    const [factory, basic] = all('.factory-interface [role="radio"]')
+    vi.useFakeTimers()
+    const atRest = (on: Element): string => {
+      const pointer = (kind: string) => {
+        const event = new MouseEvent(kind, { bubbles: true })
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+        act(() => void on.dispatchEvent(event))
+      }
+      pointer('pointerover')
+      act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+      const said = document.querySelector('.k-tooltip')?.textContent ?? ''
+      pointer('pointerout')
+      act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+      return said
+    }
+    try {
+      // The name, then the caps of the key: no sentence between them.
+      expect([atRest(basic), basic.getAttribute('aria-label'), basic.textContent]).toEqual(['BasicShift0', null, 'Basic'])
+      expect(atRest(factory)).toContain('AI factory: build, tell, simulate and observe a factory')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   /** Opens the picker's list and, in it, "New": the rows of its submenu. */

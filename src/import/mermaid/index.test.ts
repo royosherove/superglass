@@ -143,7 +143,7 @@ describe('a file that the Mermaid reader does not open', () => {
         expect(await refusal(bytesOf(`${word}\n  A\n`))).toEqual({ kind: 'own', key: kind.key })
         expect(importer.refusals?.[kind.key]?.why).toBe(`is ${kind.phrase}, which ${NAME.display} does not open${kind.yet ? ' yet' : ''}`)
       }
-    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 8)
+    expect(Object.keys(importer.refusals ?? {})).toHaveLength(OTHER_KINDS.length + 9)
   })
 
   it('says each refusal of its own word for word', () => {
@@ -151,7 +151,6 @@ describe('a file that the Mermaid reader does not open', () => {
     const name = NAME.display
     expect(said).toEqual({
       c4: `is a Mermaid C4 diagram, which ${name} does not open yet`,
-      block: `is a Mermaid block diagram, which ${name} does not open yet`,
       gitGraph: `is a Mermaid git graph, which ${name} does not open`,
       gantt: `is a Mermaid Gantt chart, which ${name} does not open`,
       pie: `is a Mermaid pie chart, which ${name} does not open`,
@@ -162,6 +161,7 @@ describe('a file that the Mermaid reader does not open', () => {
       classNoStatement: 'is a Mermaid class diagram that holds no class, no relation between two classes and no member of a class',
       architectureNoStatement: 'is a Mermaid architecture diagram that holds no service, no group and no junction',
       mindmapNoNode: 'is a Mermaid mind map that holds no node under its first line',
+      blockNoBlock: 'is a Mermaid block diagram that holds no block',
       sequenceNoMessage: 'is a Mermaid sequence diagram that holds no message',
     })
   })
@@ -188,6 +188,7 @@ describe('a file that the Mermaid reader does not open', () => {
       groupIcons: ['the icon of 1 group', 'the icons of 3 groups'],
       groupsMerged: ['1 group, merged into the one around it', '3 groups, merged into the one around them'],
       nodeIcons: ['the icon of 1 node', 'the icons of 3 nodes'],
+      blocksMerged: ['1 block that holds blocks, merged into the one around it', '3 blocks that hold blocks, merged into the one around them'],
       rows: ['1 row that could not be read', '3 rows that could not be read'],
       untold: ['1 message after the 400th step, not in the story', '3 messages after the 400th step, not in the story'],
       activations: ['1 activation', '3 activations'],

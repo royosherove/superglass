@@ -2,7 +2,8 @@ import { artElementsMarkup, artFit, artGroup } from '../art'
 import type { Artwork, NamesRun } from '../art'
 import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
-import { runKey, runSvgUnder } from '../art/run'
+import { runKey, runSvgUnder, sixDigits } from '../art/run'
+import { sha256 } from '../files/sha256'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { artBox, buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
@@ -245,7 +246,8 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     writing: askedWhileWriting(options.whileWorking),
     id: idMaker(),
     signs: new Map(),
-    run: (run) => runs.named(run),
+    run: (run) => runs.ofPicture(run),
+    fillRun: (run) => runs.ofFill(run),
   }
   const runs = runEntries(ctx.id)
   const signs = zoneSignsOf(flat)
@@ -277,7 +279,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   // One line at a time: a layer may hold more lines than a call takes arguments.
   for (const layer of flat.layers) for (const line of indent(layerSvg(layer, ctx), 1)) out.push(line)
   if (flat.states) out.push(...indent(keySvg(flat.states, ctx), 1))
-  // The gradients of the pictures lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
+  // The gradients of the pictures and of the fills of shapes lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
   if (runs.entries.length > 0) out.splice(afterSigns, 0, ['  <defs>', ...indent(runs.entries, 2), '  </defs>'].join('\n'))
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
@@ -298,27 +300,50 @@ interface Context {
   signs: Map<string, string>
   /** The id under which the gradient of a run of a picture lies in the head of the file. */
   run: NamesRun
+  /** The id under which the gradient of a run of the fill of a shape lies in the head of the file. */
+  fillRun: NamesRun
 }
 
+const UTF8 = new TextEncoder()
+
+/** How many digits of the sum of a gradient the id of a fill holds: 48 bits. */
+const MARK_DIGITS = 12
+
 /**
- * The gradients of the pictures of a file: each different run once (`runKey`), in the order in which the shapes
- * that are written name them, under an id of the file's own maker. An id holds nothing of a picture, a shape or
- * a layer: a run is said in the units of its picture, so one entry serves every shape that wears it.
+ * The mark of the gradient of a fill: the first digits of the SHA-256 of its key, so one gradient bears one mark
+ * in every file and at every making, and two files bear one id only where both hold that gradient.
  */
-function runEntries(id: Context['id']): { named: NamesRun; entries: string[] } {
-  const ids = new Map<string, string>()
+const markOf = (key: string): string => sha256(UTF8.encode(key)).slice(0, MARK_DIGITS)
+
+/**
+ * The gradients of a file, in its head: each different run of a picture once and each different run of the fill
+ * of a shape once (`runKey`), in the order in which the shapes that are written name them. A run is said in the
+ * units of what wears it, so one entry serves every picture, or every shape of one size, that wears it.
+ *
+ * The gradient of a picture lies under a counted id of the file's own maker. The gradient of a fill lies under
+ * the mark of the gradient itself; the maker still gives no id twice. Neither id holds anything of a picture, a
+ * shape or a layer, and a fill never names the entry of a picture nor a picture that of a fill.
+ */
+function runEntries(id: Context['id']): { ofPicture: NamesRun; ofFill: NamesRun; entries: string[] } {
   const entries: string[] = []
-  const named: NamesRun = (run) => {
-    const key = runKey(run)
-    let name = ids.get(key)
-    if (name === undefined) {
-      name = id('run', '', 'fill')
-      ids.set(key, name)
-      entries.push(runSvgUnder(run, name))
+  const namedBy = (idOf: (key: string) => string): NamesRun => {
+    const ids = new Map<string, string>()
+    return (run) => {
+      const key = runKey(run)
+      let name = ids.get(key)
+      if (name === undefined) {
+        name = idOf(key)
+        ids.set(key, name)
+        entries.push(runSvgUnder(run, name))
+      }
+      return name
     }
-    return name
   }
-  return { named, entries }
+  const marked = (key: string): string => {
+    const mark = markOf(key)
+    return id('run', mark, mark)
+  }
+  return { ofPicture: namedBy(() => id('run', '', 'fill')), ofFill: namedBy(marked), entries }
 }
 
 /** The pictures of the signs that the zones of a page wear, each once, by the id of its artwork. */
@@ -430,10 +455,22 @@ function barWordsSvg(words: FlatBarWords, ctx: Context): string[] {
   return out
 }
 
-function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1): string {
+/**
+ * What fills a part: the gradient of its run where the writer of the part names one, else its one colour. Behind
+ * the name of a gradient stands that one colour, as six digits made here: a page in which the name finds no
+ * gradient paints the part in it.
+ */
+function fillOf({ fill, run }: FlatPart, named?: NamesRun): string {
+  const id = fill && run && named ? named(run) : null
+  if (!fill || !id) return fill ?? 'none'
+  const behind = sixDigits(fill)
+  return behind ? `url(#${id}) ${behind}` : `url(#${id})`
+}
+
+function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1, named?: NamesRun): string {
   return `<path${attrs({
     d: toSvgPath(part.path),
-    fill: part.fill ?? 'none',
+    fill: fillOf(part, named),
     'fill-opacity': part.fill && fillOpacity < 1 ? fillOpacity : null,
     stroke: part.stroke,
     'stroke-width': part.stroke ? part.strokeWidth : null,
@@ -463,7 +500,9 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
   // deck do: the card shows through the picture. Faded together in a group, the picture would hide the card.
   const apart = shape.image && shape.opacity < 1 ? shape.opacity : 1
   const body: string[] = []
-  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart))
+  // A zone keeps its one colour in a saved file: the gradient of its floor is drawn on the stage alone.
+  const named = shape.kind === 'zone' ? undefined : ctx.fillRun
+  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart, named))
   if (shape.image) {
     const { x, y, width, height } = shape.image
     const href = shownPicture(shape.image.href, ctx.artPictures)

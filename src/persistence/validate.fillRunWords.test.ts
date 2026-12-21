@@ -91,12 +91,20 @@ describe('a file keeps the three words of a fill that runs', () => {
     expect(runOf(file)).toBeUndefined()
   })
 
-  it.each(['b', 'z'])('keeps them on a shape that draws no run (%s: a can, a zone): nothing is said and nothing runs', (id) => {
-    const zone = { nodes: { ...(handwritten().nodes as Raw), z: { layerId: 'l_1', kind: 'zone', label: 'Z', position: { x: 0, z: 400 } } } }
-    const file = wearing(RUN, id, zone)
+  it('keeps them on a can, which draws no run: nothing is said and nothing runs', () => {
+    const file = wearing(RUN, 'b')
     expect(said(file)).toEqual([])
-    expect(kept(saved(file), id)).toEqual(RUN)
-    expect(runOf(file, id)).toBeUndefined()
+    expect(kept(saved(file), 'b')).toEqual(RUN)
+    expect(runOf(file, 'b')).toBeUndefined()
+  })
+
+  it('keeps them on a zone with nothing said, and the zone runs as a box that says the same', () => {
+    const zone = { nodes: { ...(handwritten().nodes as Raw), z: { layerId: 'l_1', kind: 'zone', label: 'Z', position: { x: 0, z: 400 } } } }
+    const file = wearing(RUN, 'z', zone)
+    expect(said(file)).toEqual([])
+    expect(kept(saved(file), 'z')).toEqual(RUN)
+    expect(runOf(file, 'z')).toEqual(runOf(wearing(RUN)))
+    expect(runOf(file, 'z')).toBeDefined()
   })
 })
 

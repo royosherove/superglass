@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../../model/defaults'
 import type { ImportFormat } from '../format'
-import { architecture, flowchart, link, many, mindmap, node, setIn, thing } from '../mermaid/testing/text'
+import { architecture, blockDiagram, flowchart, link, many, mindmap, node, setIn, thing } from '../mermaid/testing/text'
 import type { Imported, Importer, ImportProgress } from '../result'
 import { formatRow } from '../testing/rows'
 import { openedSays, refusedSays } from '../words'
@@ -111,6 +111,14 @@ describe('the reader of Markdown files', () => {
     expect(made).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 2 }, part: 1, leftOut: [{ kind: 'mermaid.nodeIcons', count: 1 }], laidOut: true })
     expect(labels(made)).toEqual(['Harbour', 'Quay', 'Crane'])
     expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: the icon of 1 node. The Markdown file stays as it is.')
+  })
+
+  it('opens a first block that is a Mermaid block diagram as shapes and a zone, and says what was left out in the words of that reader', async () => {
+    const bakery = blockDiagram(['columns 3', 'oven["Oven"] dough', ...many(40, (n) => `block:z${n}`), 'oven --> dough'])
+    const made = await read(page(fenced('mermaid', bakery), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 34, connectors: 1 }, part: 1, leftOut: [{ kind: 'mermaid.blocksMerged', count: 8 }, { kind: 'mermaid.layoutHints', count: 1 }], laidOut: true })
+    expect(labels(made).filter((label) => label !== '')).toEqual(['Oven', 'dough'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: 8 blocks that hold blocks, merged into the one around them; 1 hint for the layout. The Markdown file stays as it is.')
   })
 
   it('says what the reader of the block left out in the words of that reader', async () => {

@@ -60,6 +60,12 @@ export const thing = (word: 'group' | 'service' | 'junction', id: string, { icon
 /** A mind map of these lines, a line each, under its header. */
 export const mindmap = (lines: readonly string[], header = 'mindmap'): string => `${[header, ...lines].join('\n')}\n`
 
+/** A block diagram of these lines, a line each, under one of its header words. */
+export const blockDiagram = (lines: readonly string[], header = 'block'): string => `${[header, ...lines].join('\n')}\n`
+
+/** The lines of a block of blocks: under the word alone, or under its id. */
+export const blockOf = (lines: readonly string[], id?: string): string[] => [`block${id === undefined ? '' : `:${id}`}`, ...lines, 'end']
+
 /** A line of a mind map: its words after so many blanks. */
 export const setIn = (blanks: number, words: string): string => `${' '.repeat(blanks)}${words}`
 

@@ -77,8 +77,14 @@ line to its parent: the nearest line above it that is set in less. A line of wor
 `id)words(` a cloud; `id))words((` is a plain box. The icon and the classes of a node are left out, and the
 message after opening says how many.
 
-Other kinds of Mermaid diagram do not open. C4 and block diagrams do not open yet. Git graphs, Gantt charts
-and pie charts do not open. If you drop such a file on the drawing, it is kept as a file.
+A Mermaid block diagram opens too: a file that begins with `block` or `block-beta`. Each block becomes a
+shape, by the same bracket forms as in a flowchart, a block that holds other blocks a zone, a block arrow a
+plain box with its words, and each edge a connector with its words. Superglass lays the blocks out itself, so
+the columns, the widths and the empty cells of the file are not kept, and the message after opening says how
+many such hints it left out.
+
+Other kinds of Mermaid diagram do not open. C4 diagrams do not open yet. Git graphs, Gantt charts and pie
+charts do not open. If you drop such a file on the drawing, it is kept as a file.
 
 ### DOT
 

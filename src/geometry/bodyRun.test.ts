@@ -22,7 +22,7 @@ vi.mock('./runBands', async (original) => {
 const SAND: Color = '#fff4d6'
 const HARBOUR: Color = '#243b6b'
 const PLAIN_KINDS: ShapeKind[] = ['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram']
-const OTHER_KINDS: ShapeKind[] = ['cylinder', 'note', 'cloud', 'person', 'image', 'zone']
+const OTHER_KINDS: ShapeKind[] = ['cylinder', 'note', 'cloud', 'person', 'image']
 
 const SLAB: Size3 = { width: 200, depth: 100, height: 24 }
 /** Where the rounded edge of the slab begins: its height less the radius of the edge. */

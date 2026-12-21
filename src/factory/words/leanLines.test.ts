@@ -10,7 +10,7 @@ import { nowSimple } from './shellSwitch'
 /** How a run can stand, as the sentence of a run says each. */
 const RUN_STANDS = ['playing', 'paused', 'atEnd'] as const
 
-const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, ...RUN_STANDS.flatMap((stands) => [words.runSays('Build', stands, 'Space'), words.runSays('Build', stands, undefined)]), words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, ...ENTER_WORDS.map(words.landsInTheMiddle), words.noShapeFound('queue', 'the door'), ...ENTER_WORDS.map(words.shapeListKeys), words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
+const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), ...RUN_STANDS.flatMap((stands) => [words.runSays('Build', stands, 'Space'), words.runSays('Build', stands, undefined)]), words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, ...ENTER_WORDS.map(words.landsInTheMiddle), words.noShapeFound('queue', 'the door'), ...ENTER_WORDS.map(words.shapeListKeys), words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
 
 /** The first word of each row of the name's list: where a sentence names a row by it, that word is a name. */
 const ROWS_BY_NAME = new RegExp(`\\b(${Object.values(words.NAME_LIST).map((row) => row.split(/[ …]/)[0]).join('|')})\\b`, 'g')
@@ -58,7 +58,6 @@ describe('the words of the simple UI’s two lines', () => {
         phases: 'Phases: the drawing itself changes phase by phase: what comes in and what goes.',
         movie: 'Movie: film a story, to send or to play before a room.',
       },
-      BASIC_SAYS: 'Basic: boxes and arrows. Play shows how data flows.',
       runSays: expect.any(Function),
       pressedShape: expect.any(Function),
       AGENT: 'Agent',
@@ -114,7 +113,7 @@ describe('the words of the simple UI’s two lines', () => {
         notes: 'Notes, pictures and files',
         grid: 'Grid and names',
         check: 'Check it for what would not run',
-        basic: 'Basic: a plain diagram, data flow',
+        basic: 'Basic',
         openRun: 'Open a recorded run…',
         keepRun: 'Keep this run',
         fromPath: 'A scenario from this path',

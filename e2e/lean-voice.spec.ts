@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
-import { BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, typeItsName } from '../src/factory/words/leanLines.ts'
+import { CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, typeItsName } from '../src/factory/words/leanLines.ts'
 import { SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ENTER_WORD, openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -893,13 +893,13 @@ test('in the simple interface a person stops their agent from the sign over the 
   expect(errors).toEqual([])
 })
 
-test('Basic, by Shift+0: the place line says what Basic is for and the drawing’s counts, the foot line stands and the stage keeps the room’s width and height; a delete is said at the right, and the line then ends in “More”', async ({ page }) => {
+test('Basic, by Shift+0: the place line says the drawing’s counts and no sentence, the foot line stands and the stage keeps the room’s width and height; a delete is said at the right, and the line then ends in “More”', async ({ page }) => {
   const errors = await opened(page, LEAN)
   await page.mouse.move(640, 360)
   await page.keyboard.press('Shift+0')
   await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await viewAtRest(page)
-  await expect(page.locator(`${PLACE} .lean-place__says`)).toHaveText(BASIC_SAYS)
+  await expect(page.locator(`${PLACE} .lean-place__says`)).toHaveCount(0)
   await expect(page.locator(`${PLACE} .lean-place__counts`)).toHaveText(`${await shapes(page)} shapes, ${await connectors(page)} connectors.`)
   await expect(page.locator(`${FOOT} ${SWITCH}`)).toHaveText(TO_CLASSIC)
   expect((await box(page.locator(STAGE))).slice(2), 'the stage’s width and height').toEqual([1280, 544])

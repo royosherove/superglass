@@ -67,8 +67,18 @@ describe('the run of a pasted shape', () => {
     expect(pasted(doc).style).toEqual(doc.nodes.a.style)
   })
 
-  it.each(['zone', 'cylinder'] as const)('is carried by a %s, which draws none: the words stay and nothing runs, as for the original', (kind) => {
-    const doc = drawingWith({ ...RUN, fillDirection: 'left' }, kind)
+  it('is the run of a zone as of a box: the copy and the opened file bear the three words and run as the original', () => {
+    const doc = drawingWith({ ...RUN, fillDirection: 'left' }, 'zone')
+    const run = shapeFillRun(doc.nodes.a)
+    expect(run?.direction).toBe('left')
+    for (const copy of [opened(doc), pasted(doc)]) {
+      expect(kept(copy)).toEqual({ ...RUN, fillDirection: 'left' })
+      expect(shapeFillRun(copy)).toEqual(run)
+    }
+  })
+
+  it('is carried by a can, which draws none: the words stay and nothing runs, as for the original', () => {
+    const doc = drawingWith({ ...RUN, fillDirection: 'left' }, 'cylinder')
     expect(shapeFillRun(doc.nodes.a)).toBeUndefined()
     for (const copy of [opened(doc), pasted(doc)]) {
       expect(kept(copy)).toEqual({ ...RUN, fillDirection: 'left' })

@@ -15,6 +15,7 @@ import { lineColor } from '../../freehand/ink'
 import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { shapeFillRun } from '../../model/fillRun'
+import { floorOpacity } from '../../model/floorOpacity'
 import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
@@ -361,7 +362,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             size={size}
             fill={style.fill}
             run={run}
-            fillOpacity={style.opacity * dim}
+            fillOpacity={floorOpacity({ kind, style }, run !== undefined) * dim}
             wash={style.opacity}
             stroke={stroke}
             // Under a line by hand the body has no border of its own: its fill takes the whole top edge, or the

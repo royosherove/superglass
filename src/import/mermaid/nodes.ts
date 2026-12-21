@@ -127,6 +127,19 @@ function details(place: Place, mention: Mention, said: Tally): void {
   moveTo(place, at)
 }
 
+/** The bracket form that opens at the place, with its words: the kind that it draws and its label. Undefined where none opens there; null where one opens and is not read. */
+export function formAt(place: Place, said: Tally): Required<Pick<Mention, 'kind' | 'label'>> | null | undefined {
+  const form = FORMS.find(({ open }) => place.text.startsWith(open, place.at))
+  if (!form) return undefined
+  place.at += form.open.length
+  const read = wordsUpTo(place, form.closes.map((close) => close.mark)) // prettier-ignore
+  const close = read && form.closes.find((one) => one.mark === read.mark)
+  if (!read || !close) return null
+  const label = labelOfWords(read.words, said)
+  if (close.other) leaveOut(said, 'otherShapes')
+  return { kind: close.kind, label }
+}
+
 /** The node at the place: an id, then nothing, one bracket form with its words or its details, and a class or none. Null where none is read. */
 export function nodeAt(place: Place, said: Tally): Mention | null {
   const { text } = place
@@ -134,16 +147,11 @@ export function nodeAt(place: Place, said: Tally): Mention | null {
   if (length === 0 || length > MERMAID_LIMITS.id) return null
   const mention: Mention = { id: text.slice(place.at, place.at + length) }
   place.at += length
-  const form = FORMS.find(({ open }) => text.startsWith(open, place.at))
   if (text.startsWith('@{', place.at)) details(place, mention, said)
-  else if (form) {
-    place.at += form.open.length
-    const read = wordsUpTo(place, form.closes.map((close) => close.mark)) // prettier-ignore
-    const close = read && form.closes.find((one) => one.mark === read.mark)
-    if (!read || !close) return null
-    mention.kind = close.kind
-    mention.label = labelOfWords(read.words, said)
-    if (close.other) leaveOut(said, 'otherShapes')
+  else {
+    const form = formAt(place, said)
+    if (form === null) return null
+    if (form) Object.assign(mention, form)
   }
   if (text.startsWith(CLASS, place.at)) {
     place.at += CLASS.length

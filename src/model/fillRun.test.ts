@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { middleOf, runInBox, stillTheMiddle } from '../art/run'
 import { luminance } from './colors'
 import { DEFAULT_NODE_STYLE, KINDS } from './defaults'
-import { FILL_DIRECTIONS, FILL_DIRECTION_USUAL, FILL_RUN_WORDS, fillRunShade, shapeFillRun, withFillRun, withoutFillRun } from './fillRun'
+import { FILL_DIRECTIONS, FILL_DIRECTION_USUAL, FILL_RUN_WORDS, fillRunShade, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from './fillRun'
 import type { RunInSeat } from './fillRun'
 import { wearsPicture } from './pictureFill'
 import type { Color, NodeStyle, ShapeKind } from './types'
@@ -72,11 +72,15 @@ describe('the run that a shape draws', () => {
     expect(shapeFillRun(box(style({ fillFrom: BETWEEN, fillTo: BETWEEN })))?.stops.map((stop) => stop.color)).toEqual([BETWEEN, BETWEEN])
   })
 
-  it('is drawn by the kinds that wear a picture but a zone, and by no other kind', () => {
+  it('is drawn by the kinds that wear a picture, a zone among them, and by no other kind', () => {
     const draws = ALL_KINDS.filter((kind) => shapeFillRun(box(running(), kind)) !== undefined)
-    expect(draws).toEqual(ALL_KINDS.filter((kind) => wearsPicture(kind) && kind !== 'zone'))
-    expect(draws).toContain('roundedBox')
-    for (const kind of ['zone', 'cylinder', 'note', 'image'] as const) expect(draws).not.toContain(kind)
+    expect(draws).toEqual(ALL_KINDS.filter(wearsPicture))
+    for (const kind of ['roundedBox', 'zone'] as const) expect(draws).toContain(kind)
+    for (const kind of ['cylinder', 'note', 'image'] as const) expect(draws).not.toContain(kind)
+  })
+
+  it('is the run of a box that says the same words, on a zone', () => {
+    expect(shapeFillRun(box(running({ fillDirection: 'left' }), 'zone'))).toEqual(shapeFillRun(box(running({ fillDirection: 'left' }))))
   })
 
   it.each(['spiral', 'constructor', 'toString', 'hasOwnProperty', '__proto__', 'Down', ' right', 7])('runs downward for the direction %j, which is none of the four', (word) => {
@@ -145,7 +149,13 @@ describe('the remover of a run', () => {
   it('leaves the fill that is shown where the shape draws no run: another colour written since, a kind that draws none', () => {
     expect(withoutFillRun(box(running({ fill: '#ff8800' })))).toEqual(style({ fill: '#ff8800' }))
     expect(withoutFillRun(box(running(), 'cylinder'))).toEqual(style())
-    expect(withoutFillRun(box(running(), 'zone'))).toEqual(style())
+  })
+
+  it('gives a zone that runs its first colour back as it was written, the style byte for byte', () => {
+    const before = style({ fill: '#E2E8F0', opacity: 0.16 })
+    const laid = withFillRun(before, { from: before.fill, to: fillRunShade(before.fill) })
+    expect(shapeFillRun(box(laid, 'zone'))).toBeDefined()
+    expect(JSON.stringify(withoutFillRun(box(laid, 'zone')))).toBe(JSON.stringify(before))
   })
 
   it('takes off a word that stands alone', () => {
@@ -177,5 +187,18 @@ describe('the shade that a first press lays as the second colour', () => {
 
   it('is the text itself where it is no hex colour', () => {
     expect(fillRunShade('teal')).toBe('teal')
+  })
+})
+
+describe('one colour chosen on purpose on a zone whose fill runs', () => {
+  it('takes the three words off, whether it is the very fill that stands or another colour', () => {
+    const zone = box(running({ fillDirection: 'up' }), 'zone')
+    expect(withFillChosen(zone, { fill: BETWEEN })).toEqual({ style: style(), runTakenOff: true })
+    expect(withFillChosen(zone, { fill: '#ff8800' })).toEqual({ style: style({ fill: '#ff8800' }), runTakenOff: true })
+  })
+
+  it('leaves the words on a can, which draws no run, where the very fill that stands is chosen again', () => {
+    const can = box(running(), 'cylinder')
+    expect(withFillChosen(can, { fill: BETWEEN })).toEqual({ style: can.style, runTakenOff: false })
   })
 })

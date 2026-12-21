@@ -9,7 +9,7 @@ import { buildGlb, buildModel } from './glb'
 import { buildPdf } from './pdf'
 import { buildPptx } from './pptx'
 import { renderSvg } from './svg'
-import { runs, vat, vats, withEach } from './testing/boxesThatRun'
+import { PLUM_SAND, runs, vat, vats, withEach } from './testing/boxesThatRun'
 import { withFileReader } from './testing/glbFile'
 
 /*
@@ -58,7 +58,15 @@ describe.each(Object.entries(SAID_BY))('%s of a drawing whose fills run', (name,
     expect(await said(vats(3, inAChosenColour))).toBe('')
   })
 
-  it.each(['cylinder', 'note', 'image', 'zone'] as const satisfies readonly ShapeKind[])('says nothing of a shape of the kind "%s" that wears the words of a run', async (kind) => {
+  it('says it once of zones whose fills run', async () => {
+    expect(await said(vats(3, runs, 'zone'))).toBe(sentence)
+  })
+
+  it('says nothing of zones in one colour', async () => {
+    expect(await said(vats(3, undefined, 'zone'))).toBe('')
+  })
+
+  it.each(['cylinder', 'note', 'image'] as const satisfies readonly ShapeKind[])('says nothing of a shape of the kind "%s" that wears the words of a run', async (kind) => {
     expect(await said(vats(2, runs, kind))).toBe('')
   })
 
@@ -102,10 +110,14 @@ describe('each file of a box whose fill runs', () => {
   const ONE_COLOUR = vats(2)
   const RUNS = withEach(ONE_COLOUR, runs)
 
-  it('as an SVG is the file of the same box in the middle colour, to the byte', () => {
+  it('as an SVG, with each fill that runs written back as the colour behind the name of its gradient and the gradients taken out of its head, is the file of the same box in the middle colour, to the byte', () => {
     const svg = renderSvg(RUNS).svg
-    expect(svg.length).toBeGreaterThan(500)
-    expect(svg).toBe(renderSvg(ONE_COLOUR).svg)
+    const head = /  <defs>\n(?:    <linearGradient [^\n]*\n)+  <\/defs>\n/
+    expect(svg).toMatch(head)
+    const named = / fill="url\(#[^)"]*\) (#[0-9a-f]{6})"/g
+    expect(svg.match(named)).toHaveLength(2)
+    expect(svg.replace(head, '').replace(named, ' fill="$1"')).toBe(renderSvg(ONE_COLOUR).svg)
+    expect(renderSvg(ONE_COLOUR).svg).toContain(` fill="${PLUM_SAND}"`)
   })
 
   it('as a PDF is the file of the same box in the middle colour, to the byte but for the day and the id of its making', async () => {
@@ -121,6 +133,40 @@ describe('each file of a box whose fill runs', () => {
   })
 
   it('as a 3D model is the file of the same box in the middle colour, to the byte', async () => {
+    const model = await bytesOf(await buildGlb(RUNS))
+    expect(model.length).toBeGreaterThan(1000)
+    expect(Buffer.from(model).equals(Buffer.from(await bytesOf(await buildGlb(ONE_COLOUR))))).toBe(true)
+  })
+})
+
+describe('each file of a zone whose fill runs', () => {
+  withFileReader()
+
+  /** Two zones in the middle colour, and the same two with the words of the run: one drawing but for those words. */
+  const ONE_COLOUR = vats(2, undefined, 'zone')
+  const RUNS = withEach(ONE_COLOUR, runs)
+
+  it('as a saved SVG says nothing and is the file of the same zone in the middle colour, to the byte', async () => {
+    const { leftOut } = await hearingWhatADocumentLeavesOut(async (tell) => renderSvg(RUNS, { tell }))
+    expect(leftOut).toBe('')
+    const svg = renderSvg(RUNS).svg
+    expect(svg.length).toBeGreaterThan(500)
+    expect(svg).toBe(renderSvg(ONE_COLOUR).svg)
+  })
+
+  it('as a PDF is the file of the same zone in the middle colour, to the byte but for the day and the id of its making', async () => {
+    const pdf = await pdfAsMade(RUNS)
+    expect(pdf.length).toBeGreaterThan(1000)
+    expect(pdf).toBe(await pdfAsMade(ONE_COLOUR))
+  })
+
+  it('as a deck holds the same files, each to the byte but for the moments of its making', async () => {
+    const deck = await deckAsMade(RUNS)
+    expect(Object.keys(deck).length).toBeGreaterThan(8)
+    expect(deck).toEqual(await deckAsMade(ONE_COLOUR))
+  })
+
+  it('as a 3D model is the file of the same zone in the middle colour, to the byte', async () => {
     const model = await bytesOf(await buildGlb(RUNS))
     expect(model.length).toBeGreaterThan(1000)
     expect(Buffer.from(model).equals(Buffer.from(await bytesOf(await buildGlb(ONE_COLOUR))))).toBe(true)

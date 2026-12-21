@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { AI_FACTORY, BASIC, BASIC_SAYS, PLACE_SAYS, runSays } from '../src/factory/words/leanLines.ts'
+import { AI_FACTORY, BASIC, PLACE_SAYS, runSays } from '../src/factory/words/leanLines.ts'
 import { openApp, settled, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 import { win } from './phasesWindow.ts'
@@ -11,7 +11,7 @@ import { win } from './phasesWindow.ts'
  * next, and in Story the state alone; with no run in hand it says what the place is for. In Observe, in Simulate and in Bottleneck, where a run
  * goes by the clock, it says so by the clock, and the state alone where less motion is asked. The run bar and the stepping card come and go as they did, and the
  * classic UI shows what it showed. On a plain diagram the sentence says so of the data flow: playing, or paused
- * with packets on their way, else what Basic is for. By a real pointer and real keys, at 1280 x 720; each state is read from the
+ * with packets on their way, else no sentence. By a real pointer and real keys, at 1280 x 720; each state is read from the
  * line once the run's store says the fact. The sentences are read from their file, never typed here.
  */
 
@@ -214,7 +214,7 @@ async function flowPlayedAndPaused(page: Page): Promise<void> {
 /** One of the two interfaces, in the top line. */
 const leads = (page: Page, name: string) => page.locator(TOP).getByRole('tab', { name, exact: true })
 
-test('on a plain diagram of the simple UI the sentence at the top left says how the data flow stands: playing after Space, paused after Space again, playing after a press on Play of the flow bar, and what Basic is for after Shift+P; the counts follow it and the flow bar stands as it did', async ({ page }) => {
+test('on a plain diagram of the simple UI the sentence at the top left says how the data flow stands: playing after Space, paused after Space again, playing after a press on Play of the flow bar; before the first Play and after Shift+P the line holds no sentence and the counts lead it; the counts follow a sentence and the flow bar stands as it did', async ({ page }) => {
   const errors = await openedOnPlain(page)
   const key = await keyOf(page, PLAY_FLOW)
   expect(key, 'the key of “Play data flow” in the registry').toBe(PLAY_KEY)
@@ -224,8 +224,14 @@ test('on a plain diagram of the simple UI the sentence at the top left says how 
     await expect(page.locator(COUNTS), `${where}: the counts follow the sentence`).toHaveText(counts)
     await expect(page.locator(FLOW_BAR), `${where}: the flow bar`).toBeVisible()
   }
+  /** At rest the line holds no sentence: its first part is the counts. */
+  const rests = async (where: string) => {
+    await expect(page.locator(SAYS), where).toHaveCount(0)
+    await expect(page.locator(`${PLACE} > .lean-place__row > :first-child`), `${where}: the counts lead the line`).toHaveText(counts)
+    await expect(page.locator(FLOW_BAR), `${where}: the flow bar`).toBeVisible()
+  }
   await flows(page, 'atRest')
-  await holds(BASIC_SAYS, 'before the first Play')
+  await rests('before the first Play')
   await expect(page.locator(FLOW_SAYS)).toHaveCount(0)
 
   await page.keyboard.press(PLAY_KEY)
@@ -245,7 +251,7 @@ test('on a plain diagram of the simple UI the sentence at the top left says how 
 
   await pressChord(page, await keyOf(page, STOP_FLOW), 'windows')
   await flows(page, 'atRest')
-  await holds(BASIC_SAYS, 'after “Stop and reset data flow”')
+  await rests('after “Stop and reset data flow”')
   await expect(page.locator(FLOW_SAYS)).toHaveCount(0)
   expect(errors).toEqual([])
 })

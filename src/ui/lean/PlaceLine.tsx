@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { useRun } from '../../factory'
-import { BASIC, BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
+import { BASIC, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
 import { labelWords } from '../../model/noteDocPlain'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
@@ -39,8 +39,8 @@ import { SaidEarlier } from './SaidEarlier'
  * and in Bottleneck, while a run is in hand, the sentence says how the run stands (`runStands` of
  * ../factory/readout.ts), in every one of them but Story with what the key of "Play" does next, else what the
  * place is for. In Basic it says so of the data flow, while it
- * plays and while it was paused with packets on their way (`flowStands` of that file), else what Basic is for.
- * Build's sentence, and Basic's, is followed by the counts of the drawing, and while one shape is pressed by that
+ * plays and while it was paused with packets on their way (`flowStands` of that file), else no sentence at all.
+ * Build's sentence, and Basic's, is followed by the counts of the drawing, which lead Basic's line where it has no sentence, and while one shape is pressed by that
  * shape's name and its kind in their place.
  * Inside a shape's diagram a chip follows, with the
  * way out, and after it the chips of what stands for a while (./Chips.tsx). Then the classic UI's own parts
@@ -49,8 +49,8 @@ import { SaidEarlier } from './SaidEarlier'
  * drawing that is a picture and the run's chip. AT ITS RIGHT, after a rule of the line's own, THE APP SPEAKS:
  * what was last said (./LastSaid.tsx) and,
  * while something was not read, "Said earlier" (./SaidEarlier.tsx). THE LINE ENDS IN WHAT NEVER GIVES WAY
- * (./More.tsx): "More". It stands in the strip's cell, in the strip's place. In Basic, which has no places and no run, it says what Basic is
- * for, or how the data flow stands, and holds the chips, the app's voice and "More". (2D and 3D are one button of the foot line: ./FootLine.tsx.)
+ * (./More.tsx): "More". It stands in the strip's cell, in the strip's place. In Basic, which has no places and no run, it says how the data
+ * flow stands, or the counts alone, and holds the chips, the app's voice and "More". (2D and 3D are one button of the foot line: ./FootLine.tsx.)
  *
  * The line is laid by the house's measured fit (./lineFit.ts): it is the room, its one inner row the thing, and
  * the sheet draws each of its forms.
@@ -174,8 +174,8 @@ const SAYS_A_RUN: ReadonlyMap<AnyView, { namesKey: boolean }> = new Map<AnyView,
  * How what plays stands, as the sentence of the open place, with what the key of "Play" does next where the place
  * names that key: in a place of `SAYS_A_RUN` a run in hand, under the name of the place's tab; in Basic the data
  * flow, under the name of Basic's. Each is asked of ../factory/readout.ts, in AI factory the run alone and in Basic
- * the flow alone. Undefined in every other place and where there is nothing to say: the place then says what it is
- * for. Where the run goes by the clock and the computer asks for less motion, nothing plays by itself
+ * the flow alone. Undefined in every other place and where there is nothing to say: a place of AI factory then says
+ * what it is for, and Basic says no sentence. Where the run goes by the clock and the computer asks for less motion, nothing plays by itself
  * (`usePlaysNothing` of ./Chips.tsx answers it), so no key is named there: the state alone. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
  * the answer stands. The words are no live region: a screen reader hears a run from the stage's own
  * (../chrome/announce.ts), once.
@@ -206,11 +206,13 @@ function WhatGivesWay() {
   const view = useUI((s) => s.factoryView)
   const anySaid = useSaid((s) => s.said.rows.length > 0)
   const ofRun = useRunSays(factory, view)
+  // Basic has no sentence of its own: while no flow is said, the counts lead its line.
+  const says = ofRun ?? (factory ? (placeSays(view) ?? '') : undefined)
   // Said twice (the development server mounts twice), it is said once.
   useLayoutEffect(() => lineStandsAgain('place'), [])
   return (
     <>
-      <Says>{ofRun ?? (factory ? (placeSays(view) ?? '') : BASIC_SAYS)}</Says>
+      {says !== undefined && <Says>{says}</Says>}
       {(!factory || view === 'build') && <Counts />}
       <Inside />
       <Chips />

@@ -112,7 +112,7 @@ describe('the one table of the rows of “More”', () => {
       'Grid and names > <view.grid>, <view.snap>, <view.names>',
       'Check it for what would not run (under the drawing)',
       'Keep “To fix” open here?',
-      'Basic: a plain diagram, data flow',
+      'Basic',
     ])
     expect(written(moreRows('observe').pages[2])).toBe('Observe: worth a look | With the run and what happened at a shape')
     expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…'])

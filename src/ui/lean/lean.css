@@ -244,12 +244,16 @@
   white-space: nowrap;
 }
 
-/* The counts that follow Build's sentence, and Basic's: quiet words, the first of the line's own to leave. */
+/* The counts of the drawing: quiet words, the first of the line's own to leave. */
 .lean-place__counts {
   flex: none;
-  margin-left: calc(-1 * var(--sp-1));
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* After a sentence they stand a step nearer to it; where they lead the line (Basic at rest) they begin where a sentence begins. */
+.lean-place__says + .lean-place__counts {
+  margin-left: calc(-1 * var(--sp-1));
 }
 
 /* The chip gives way after the row beside it, down to the first letters of the open diagram's name and "Out", which is never cut. */

@@ -16,7 +16,7 @@ export interface NodeBodyProps {
   fill: Color
   /** The run of a fill that runs from one colour into another, as the shape draws it: `fill` is then its middle. Absent: one colour. */
   run?: RunInSeat
-  /** Opacity of the fill: the shape's own opacity, times the dimming of an out-of-focus layer. */
+  /** Opacity of the fill: the shape's own opacity (the floor of a zone that runs: floorOpacity.ts), times the dimming of an out-of-focus layer. */
   fillOpacity: number
   /** The shape's own opacity, undimmed: a zone's wash, which the strength of its wall follows (zoneWall.ts). */
   wash: number
@@ -64,6 +64,9 @@ const AS_THE_CORNERS: Color = '#ffffff'
  * A fill that runs from one colour into another is in the body itself (shapes3d.ts): its fill part bears a colour
  * at each corner, and the fill's material, the same kind with the same light, paints by them. A material is told
  * how it paints when it is first drawn, so a shape that begins or ceases to run gets a material made for it.
+ * The floor of a zone runs so too, at a half opacity at the least and with no depth written (presence.ts paints
+ * the new material after the render that made it); its wall, its line and its dashes read `fill`, the middle of
+ * the run, and are as faint as the zone.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   const { kind, size, fill, run, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props

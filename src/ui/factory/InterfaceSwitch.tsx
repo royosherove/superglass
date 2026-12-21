@@ -39,7 +39,6 @@ export function InterfaceSwitch() {
           value: 'basic',
           label: 'Basic',
           icon: <Shapes />,
-          title: 'Basic: plain diagramming, with data flow',
           shortcut: basic.chord,
           disabled: appMode !== 'basic' && !basic.enabled,
         },

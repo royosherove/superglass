@@ -182,8 +182,6 @@ describe('the command that adds a gradient to the fill and takes it off', () => 
     ['nothing is selected', [], 'Select a shape first'],
     ['a can alone is selected', ['tin'], NO_GRADIENT_HERE],
     ['a sticky note and an icon are selected', ['slip', 'stamp'], NO_GRADIENT_HERE],
-    // The piece that draws the floor of a zone running turns this row with its one line.
-    ['a zone alone is selected, which is as a can until its floor is drawn running', ['yard'], NO_GRADIENT_HERE],
   ])('is greyed and says why where %s, and a press writes nothing', (_where, ids, reason) => {
     resetApp(bakery())
     const before = text()
@@ -200,6 +198,38 @@ describe('the command that adds a gradient to the fill and takes it off', () => 
 
   it('says in its reason what takes a gradient, in a sentence of its own', () => {
     expect(NO_GRADIENT_HERE).toBe('No selected shape takes a gradient: a plain shape, such as a box or an ellipse, does')
+  })
+
+  it('lays a gradient on a zone alone, downward into a shade of its fill, then reads Remove and gives the drawing back to the byte: each press one step', () => {
+    resetApp(bakery())
+    const before = text()
+    select(['yard'])
+    expect(greyed()).toBe(false)
+    expect(title()).toBe(ADD_GRADIENT)
+    press()
+    expect(steps()).toBe(1)
+    const { fillFrom, fillTo } = node('yard').style
+    expect(fillFrom).toBe('#e2e8f0')
+    expect(fillTo).toMatch(/^#[0-9a-f]{6}$/)
+    expect(fillTo).not.toBe(fillFrom)
+    expect(shapeFillRun(node('yard'))).toMatchObject({ direction: 'down', stops: [{ color: fillFrom }, { color: fillTo }] })
+    expect(title()).toBe(REMOVE_GRADIENT)
+    expect(emptyWords()).toEqual([])
+    press()
+    expect(text()).toBe(before)
+    expect(steps()).toBe(2)
+    expect(title()).toBe(ADD_GRADIENT)
+  })
+
+  it('lays a gradient on a zone selected with a can: the zone runs and the can is the can before to the byte', () => {
+    resetApp(bakery())
+    const tin = JSON.stringify(node('tin'))
+    select(['tin', 'yard'])
+    expect(greyed()).toBe(false)
+    press()
+    expect(runs('yard')).toBe(true)
+    expect(JSON.stringify(node('tin'))).toBe(tin)
+    expect(steps()).toBe(1)
   })
 
   it('is not greyed for a can beside a box: the box runs and the can is the can before to the byte', () => {

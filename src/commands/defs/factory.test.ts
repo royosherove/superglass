@@ -2820,6 +2820,14 @@ describe('the palette', () => {
     expect(found('dock')[0].command.id).toBe('factory.dock')
   })
 
+  it('finds “Use the Basic interface” by each of its keywords and by its name, and the row bears no second line', () => {
+    const basic = getCommand('factory.interface.basic')!
+    expect([basic.title, basic.keys, commandMeta(basic.id), found('basic')[0].hint]).toEqual(['Use the Basic interface', ['Shift+0'], { names: ['Basic'] }, undefined])
+    expect(basic.keywords).toBe('switch plain diagramming data flow packets simple classic leave ai factory')
+    const finds = (typed: string) => found(typed).some((row) => row.command.id === basic.id)
+    expect([...basic.keywords!.split(' '), 'Basic'].filter((typed) => !finds(typed))).toEqual([])
+  })
+
   it('lists the Factory group between Flow and Agent', () => {
     const headings = paletteRows(allCommands(), '')
       .filter((row) => row.type === 'heading')

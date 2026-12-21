@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { timesAsked, unitsAsked } from '../../fromFile/testing/asked'
 import type { ImportFormat } from '../format'
 import { mermaid } from './format'
-import { ARCHITECTURE_WORDS, BODIED_KINDS, MINDMAP_WORDS, OTHER_KINDS, SANKEY_WORDS } from './kinds'
+import { ARCHITECTURE_WORDS, BLOCK_WORDS, BODIED_KINDS, MINDMAP_WORDS, OTHER_KINDS, SANKEY_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 import { sample } from './testing/sample'
 import { flowchart } from './testing/text'
@@ -74,7 +74,7 @@ describe('the row of Mermaid in the list of import formats', () => {
 
   it('leaves a header word that plain text may begin with to the ending of the name', () => {
     const plain = OTHER_KINDS.filter((kind) => !kind.sure).flatMap((kind) => kind.words)
-    expect(plain).toEqual(['block', 'gantt', 'pie'])
+    expect(plain).toEqual(['gantt', 'pie'])
     for (const word of plain) expect(told(`${word}\n  title Pets\n`)).toBe(false)
   })
 
@@ -88,11 +88,16 @@ describe('the row of Mermaid in the list of import formats', () => {
     for (const word of MINDMAP_WORDS) expect(told(`${word}\n  Harbour\n    Quay\n`)).toBe(false)
   })
 
-  it('tells a kind with a walk of its own by its header word alone, but for an architecture diagram and a mind map', () => {
-    expect(BODIED_KINDS.map((kind) => kind.kind)).toEqual(['state', 'entity', 'class', 'architecture', 'mindmap', 'sequence'])
-    expect(BODIED_KINDS.filter((kind) => !kind.sure).map((kind) => kind.kind)).toEqual(['architecture', 'mindmap'])
+  it('leaves the header words of a block diagram, which plain text may begin with, to the ending of the name', () => {
+    expect(BLOCK_WORDS).toEqual(['block', 'block-beta'])
+    for (const word of BLOCK_WORDS) expect(told(`${word}\n  oven dough\n`)).toBe(false)
+  })
+
+  it('tells a kind with a walk of its own by its header word alone, but for an architecture diagram, a mind map and a block diagram', () => {
+    expect(BODIED_KINDS.map((kind) => kind.kind)).toEqual(['state', 'entity', 'class', 'architecture', 'mindmap', 'block', 'sequence'])
+    expect(BODIED_KINDS.filter((kind) => !kind.sure).map((kind) => kind.kind)).toEqual(['architecture', 'mindmap', 'block'])
     const words = BODIED_KINDS.flatMap((kind) => kind.words)
-    expect(words).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'architecture', 'architecture-beta', 'mindmap', 'sequenceDiagram'])
+    expect(words).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'architecture', 'architecture-beta', 'mindmap', 'block', 'block-beta', 'sequenceDiagram'])
     expect(words.filter((word) => told(`${word}\n`))).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'sequenceDiagram'])
   })
 

@@ -7,7 +7,7 @@ import { connectFacts } from '../../api/testing/connectFacts'
 import { getCommand, registerCommands, runCommand, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { KEPT } from '../../docTabs/words'
-import { AGENT_SAYS, BASIC_SAYS, MENU_SAYS, NAME_LIST, NAME_SAYS, PLACE_SAYS, THE_NAME } from '../../factory/words/leanLines'
+import { AGENT_SAYS, MENU_SAYS, NAME_LIST, NAME_SAYS, PLACE_SAYS, THE_NAME } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { NAME } from '../../name.mjs'
 import { useKeeping } from '../../persistence/status'
@@ -140,12 +140,12 @@ describe('the top line of the simple UI', () => {
     expect(top().querySelectorAll('.chrome-top, .chrome-menus, .chrome-title').length).toBe(0)
   })
 
-  it('holds six in Basic, with “Basic” lit; a press on “AI factory” runs its command', () => {
+  it('holds six in Basic, with “Basic” lit, which says nothing at a rest of the pointer; a press on “AI factory” runs its command', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     draw()
     expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', 'AI factory', 'Present', 'Agent'])
     expect([lit(), top().querySelector('[role="tablist"]')?.getAttribute('aria-label')]).toEqual([['Basic'], 'Interface'])
-    expect(atRest(place('Basic'))).toContain(BASIC_SAYS)
+    expect(atRest(place('Basic'))).toBe('')
     press(place('AI factory'))
     expect(ran).toEqual([TO_AI_FACTORY])
     expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', ...SEVEN, 'Present', 'Agent'])
@@ -163,12 +163,13 @@ describe('the top line of the simple UI', () => {
     expect(top().dataset.interface).toBe('basic')
   })
 
-  it('“Basic” leads the row in AI factory, unlit, in a row of its own: at a rest it says what Basic is and has its key; the arrows of the places never reach it; a press runs its command, and Basic’s two stand with “Basic” lit', () => {
+  it('“Basic” leads the row in AI factory, unlit, in a row of its own: at a rest it says its name and its key, and no more; the arrows of the places never reach it; a press runs its command, and Basic’s two stand with “Basic” lit', () => {
     draw()
     const rows = () => [...top().querySelectorAll('[role="tablist"]')].map((row) => [row.getAttribute('aria-label'), row.querySelectorAll('[role="tab"]').length])
     expect(rows()).toEqual([['Interface', 1], ['Views', 7]])
     expect([place('Basic').getAttribute('aria-selected'), place('Basic').getAttribute('aria-keyshortcuts')]).toEqual(['false', ariaKeyShortcut('Alt+Shift+0')])
-    expect(atRest(place('Basic'))).toContain(BASIC_SAYS)
+    // The name, then the caps of the key: no sentence between them.
+    expect(atRest(place('Basic'))).toBe('BasicAltShift0')
     key(place('Build'), 'ArrowLeft')
     key(place('Basic'), 'ArrowRight')
     expect([ran, lit()]).toEqual([['movie'], ['Movie']])

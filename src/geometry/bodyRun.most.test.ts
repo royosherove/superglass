@@ -30,4 +30,15 @@ describe('a top that would be cut into more triangles than one top may have', ()
     const run = shapeFillRun({ kind: 'diamond', style: withFillRun(createNode({ id: 'kite', kind: 'diamond', layerId: 'deck' }).style, { from: '#f6e7ff', to: '#3d1a5b', direction: 'right' }) })
     expect(nodeParts('diamond', CRATE, 2, undefined, undefined, run).fill.hasAttribute('color')).toBe(true)
   })
+
+  it('is one colour on a zone too: the plain body with its wall, where the cut floor would pass the number', () => {
+    // The floor of a zone that runs is cut into 236.
+    const run = shapeFillRun({ kind: 'zone', style: withFillRun(createNode({ id: 'pen', kind: 'zone', layerId: 'deck' }).style, { from: '#f6e7ff', to: '#3d1a5b', direction: 'down' }) })
+    expect(run).toBeDefined()
+    const pen: Size3 = { width: 300, depth: 200, height: 2 }
+    vi.mocked(runBands).mockClear()
+    expect(nodeParts('zone', pen, 2, undefined, undefined, run)).toBe(nodeParts('zone', pen, 2))
+    expect(runBands).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(runBands).mock.results[0].value).toBeNull()
+  })
 })
