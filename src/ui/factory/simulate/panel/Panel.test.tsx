@@ -1269,10 +1269,9 @@ describe('the foot', () => {
     const count = numbersNobodySet(useDoc.getState().doc, factoryGraph()).say
     const underTitle = () => texts('.sim-panel-whatifs p')[0]
     expect(texts('.sim-panel-foot p').slice(1)).toEqual([count])
-    // The key of an older file decides nothing; the same shapes and connectors with nothing of a run on them, and
+    // The same shapes and connectors with nothing of a run on them, and
     // no scenario of their own, say nothing of how work runs.
     const saidWork = useDoc.getState().doc
-    act(() => useDoc.getState().updateFactory({ picture: true }))
     expect(loadRestsOn(useDoc.getState().doc, useRun.getState().run)).toBeNull()
     act(() => useDoc.getState().setDocument(madeToSayNothing(saidWork)))
     const says = loadRestsOn(useDoc.getState().doc, useRun.getState().run)

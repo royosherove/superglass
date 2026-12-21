@@ -12,7 +12,7 @@ import { gapsDoc, lineToFinishDoc } from '../../../../factory/advice/testkit'
 import { simulate } from '../../../../factory/engine'
 import { createDocument, createNode } from '../../../../model/defaults'
 import { newSubDiagram } from '../../../../model/diagrams'
-import { BUILT_IN_SCENARIOS, factoryOf } from '../../../../model/factory'
+import { BUILT_IN_SCENARIOS } from '../../../../model/factory'
 import type { ArchDocument } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
@@ -944,10 +944,9 @@ describe('the empty states', () => {
     expect(tried).toHaveBeenCalledTimes(1)
   })
 
-  it('says the same on a drawing with the mark `factory.picture`, and offers to try it with the key of Play', () => {
+  it('says where work starts and can get to, and offers to try it with the key of Play', () => {
     command('run.toggle', ['P'])
     const doc = gapsDoc()
-    doc.factory = { ...factoryOf(doc), picture: true }
     act(() => useDoc.getState().setDocument(doc))
     setFindings([])
     render()
@@ -956,11 +955,10 @@ describe('the empty states', () => {
     expect(q<HTMLButtonElement>('.k-empty__action button')!.getAttribute('aria-keyshortcuts')).toBe('P')
   })
 
-  it('tries it at Enter on the row of a drawing with the mark, as on every drawing', () => {
+  it('tries it at Enter on the row', () => {
     const tried = vi.fn()
     command('run.toggle', ['P'], tried)
     const doc = gapsDoc()
-    doc.factory = { ...factoryOf(doc), picture: true }
     act(() => useDoc.getState().setDocument(doc))
     setFindings([])
     render()

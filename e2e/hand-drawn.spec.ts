@@ -26,6 +26,16 @@ const CAN_AND_IMAGE = [
   { id: 'n_image', kind: 'image', x: 300, z: 0, label: 'Picture', style: { strokeWidth: 2 } },
 ]
 
+/** The plain kinds whose fill gets the slanted lines of the pen. */
+const FILLED = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder']
+/** One of each, beside it a twin whose line is not told from its fill, and two zones of one size, of which the second has such a line too. */
+const FILL_SHAPES = [
+  ...FILLED.map((kind, at) => ({ id: `f_${kind}`, kind, x: (at % 4) * 260, z: Math.floor(at / 4) * 420, label: kind })),
+  ...FILLED.map((kind, at) => ({ id: `t_${kind}`, kind, x: (at % 4) * 260, z: Math.floor(at / 4) * 420 + 200, label: kind, style: { fill: '#74c0fc', stroke: '#74c0fc' } })),
+  { id: 'f_zone', kind: 'zone', x: 0, z: 900, label: 'Zone', size: { width: 400, depth: 200 } },
+  { id: 't_zone', kind: 'zone', x: 500, z: 900, label: 'Zone', size: { width: 400, depth: 200 }, style: { fill: '#74c0fc', stroke: '#74c0fc' } },
+]
+
 /** A new drawing of those shapes, under the set that Shift+T leaves for the set by hand. */
 const drawShapes = (page: Page, shapes: ReadonlyArray<Record<string, unknown>>): Promise<string> =>
   page.evaluate(
@@ -65,6 +75,19 @@ const linesWorn = (page: Page): Promise<Record<string, number>> =>
     return worn
   }, LINE)
 
+/** For every shape that wears a line by hand: the pieces of its one ribbon, and how many objects the shape is. */
+const ribbonsWorn = (page: Page): Promise<Record<string, { pieces: number; objects: number }>> =>
+  page.evaluate((name) => {
+    const worn: Record<string, { pieces: number; objects: number }> = {}
+    window.__app.bridge.root.scene.traverse((object: { name: string; parent: { name: string; traverse(each: () => void): void }; geometry: { index: { count: number } } }) => {
+      if (object.name !== name) return
+      let objects = 0
+      object.parent.traverse(() => void objects++)
+      worn[object.parent.name] = { pieces: object.geometry.index.count / 6, objects }
+    })
+    return worn
+  }, LINE)
+
 test.describe('lines drawn by hand', () => {
   test('Shift+T to the set draws the outline of every plain shape by hand with no draw more, and Undo makes each exact again', async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=2d')
@@ -80,6 +103,35 @@ test.describe('lines drawn by hand', () => {
     await expect.poll(() => linesByHand(page)).toBe(BY_HAND.length)
     // The line stands in the place of the border of its body: a frame draws what it drew.
     expect(await callsAtRest(page)).toBe(exact)
+
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => setNow(page)).toBe(before)
+    await expect.poll(() => linesByHand(page)).toBe(0)
+    expect(await callsAtRest(page)).toBe(exact)
+    expect(errors).toEqual([])
+  })
+
+  test('Shift+T to the set fills the plain shapes with slanted lines in the one ribbon of their line, with no object and no draw more; a zone and a shape whose line is not told from its fill keep their solid fill, and Undo takes the lines away', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    const before = await drawShapes(page, FILL_SHAPES)
+    await page.waitForTimeout(1500)
+    expect(await linesByHand(page)).toBe(0)
+    const exact = await callsAtRest(page)
+
+    await page.keyboard.press('Shift+T')
+    await expect.poll(() => setNow(page)).toBe(SET)
+    await expect.poll(() => linesByHand(page)).toBe(FILL_SHAPES.length)
+    const worn = await ribbonsWorn(page)
+    for (const kind of FILLED) {
+      const [filled, twin] = [worn[`node:f_${kind}`], worn[`node:t_${kind}`]]
+      // The fill lines are pieces of the ribbon that the shape wears anyway: six for each stroke, and not one object more.
+      expect(filled.pieces, kind).toBeGreaterThanOrEqual(twin.pieces + 6 * 8)
+      expect(filled.objects, kind).toBe(twin.objects)
+    }
+    // A zone is not filled, whatever its line: both zones wear the pieces of their line alone.
+    expect(worn['node:f_zone']).toEqual(worn['node:t_zone'])
+    // A frame draws what it drew, but for the top line of each of the two cans, whose bands stay.
+    expect((await callsAtRest(page)) - exact).toBe(2)
 
     await page.keyboard.press('ControlOrMeta+Z')
     await expect.poll(() => setNow(page)).toBe(before)

@@ -8,7 +8,7 @@ import { parseDocument, serializeDocument } from './validate'
 /*
  * Whether a drawing is quiet about running it is answered by what it holds: its shapes, what they store, its
  * kinds of work and scenarios. The key `factory.picture` that an older file may store decides nothing; such a
- * file opens and is written as it stands.
+ * file opens with no note and is written without the key.
  */
 
 /** Two shapes joined by one connector; `concept`: what the first shape is, absent for a plain box. */
@@ -21,7 +21,8 @@ function twoShapes(concept?: string): ArchDocument {
   return doc
 }
 
-const withKey = (doc: ArchDocument): ArchDocument => ({ ...doc, factory: { ...DEFAULT_FACTORY_DOC, picture: true } })
+/** The text of the drawing's file as an older copy of the app wrote it: with the key first in its factory part. */
+const storedWithKey = (doc: ArchDocument): string => serializeDocument({ ...doc, factory: { ...DEFAULT_FACTORY_DOC } }).replace('"factory": {', '"factory": {\n    "picture": true,')
 /** The drawing as its file is read again, with no repair. */
 function opened(doc: ArchDocument): ArchDocument {
   const read = parseDocument(serializeDocument(doc))
@@ -45,15 +46,15 @@ describe('whether a drawing is quiet about running it', () => {
 
   it('a drawing of an agent is not quiet, also where its file stores the key of an older version', () => {
     expect(notMeantToRun(twoShapes('ephemeral-agent'))).toBe(false)
-    expect(notMeantToRun(opened(withKey(twoShapes('ephemeral-agent'))))).toBe(false)
+    expect(notMeantToRun(parseDocument(storedWithKey(twoShapes('ephemeral-agent'))).doc)).toBe(false)
   })
 
-  it('a file that stores the key opens, answers as the same drawing without it, and is written again with the key as it stood', () => {
-    const stored = serializeDocument(withKey(twoShapes()))
+  it('a file that stores the key opens with no note, answers as the same drawing without it, and is written again without the key', () => {
+    const stored = storedWithKey(twoShapes())
+    expect(stored).toContain('"picture": true')
     const { doc: read, warnings } = parseDocument(stored)
     expect(warnings).toEqual([])
     expect(notMeantToRun(read)).toBe(notMeantToRun(twoShapes()))
-    expect(read.factory?.picture).toBe(true)
-    expect(serializeDocument(read)).toBe(stored)
+    expect(serializeDocument(read)).toBe(stored.replace('\n    "picture": true,', ''))
   })
 })

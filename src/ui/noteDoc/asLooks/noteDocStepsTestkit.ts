@@ -3,6 +3,7 @@ import { wordsOfRuns } from '../../../model/explanation'
 import { marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock } from '../../../model/types'
+import { typed } from './noteDocSteps'
 import type { Caret, Stepped } from './noteDocSteps'
 import { writtenAndRead } from './noteDocStepsTexts'
 
@@ -43,6 +44,17 @@ export function heldAfter(stepped: Stepped): asserts stepped is Extract<Stepped,
   expect(caret.offset).toBeLessThanOrEqual(words?.length ?? 0)
   expect(pairAt(words ?? '', caret.offset), `between two halves: ${JSON.stringify(caret)}`).toBe(false)
   if (caret.opens !== undefined) expect(caret.offset).toBe(words?.length)
+}
+
+/** Letters typed one after another from a caret, each a step held to what every step is held to: the note and the caret after the last. */
+export function typedOneByOne(blocks: readonly ExplanationBlock[], caret: Caret, letters: string): Extract<Stepped, { ok: true }> {
+  let at: Extract<Stepped, { ok: true }> = { ok: true, blocks: [...blocks], caret }
+  for (const letter of letters) {
+    const stepped = typed(at.blocks, at.caret, letter)
+    heldAfter(stepped)
+    at = stepped
+  }
+  return at
 }
 
 /** The caret at the end of the last line of a note. */

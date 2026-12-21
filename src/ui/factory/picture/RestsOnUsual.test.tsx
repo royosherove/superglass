@@ -74,14 +74,11 @@ describe('the paragraph that the three panels share', () => {
     expect(said()).toEqual([['note-of-the-panel', loadRestsOn(doc, LOAD)]])
   })
 
-  it('goes the moment the drawing says work, and comes back when it says nothing of it; the key of an older file changes neither', () => {
+  it('goes the moment the drawing says work, and comes back when it says nothing of it', () => {
     const doc = drawing('nothing of work')
     act(() => root.render(<RestsOnUsual run={LOAD} className="note-of-the-panel" />))
-    act(() => useDoc.getState().updateFactory({ picture: false }))
     expect(said()).toHaveLength(1)
     act(() => useDoc.getState().setDocument(madeToSayWork(doc)))
-    expect(said()).toEqual([])
-    act(() => useDoc.getState().updateFactory({ picture: true }))
     expect(said()).toEqual([])
     act(() => useDoc.getState().setDocument(quiet()))
     expect(said()).toHaveLength(1)

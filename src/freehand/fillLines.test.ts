@@ -130,6 +130,10 @@ describe('the fill lines of an outline', () => {
     expect(FILL.slantCosine * FILL.slantCosine + FILL.slantSine * FILL.slantSine).toBeCloseTo(1, 12)
   })
 
+  it('says how wide a fill line is against the line of its shape, and how much room the block of a name keeps round the name', () => {
+    expect([FILL.widthShare, FILL.blockMargin]).toEqual([0.5, 0.35])
+  })
+
   it.each(OUTLINES)('has no line outside %s', (_name, rings) => {
     const lines = fillLines(rings, 2)
     expect(lines.length).toBeGreaterThan(8)

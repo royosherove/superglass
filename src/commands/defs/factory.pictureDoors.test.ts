@@ -17,7 +17,7 @@ import { cameOfDoor, startedSomething } from './startedTestkit'
 import { press, resetApp, toasts } from './testkit'
 
 /*
- * The doors of a run other than Space, on a drawing that carries the mark `factory.picture`: the step keys, Page
+ * The doors of a run other than Space: the step keys, Page
  * Down and Page Up, work sent by hand, a run with other chances, a path kept as a story and the next breakpoint.
  * In Build and in Phases each starts something as on every drawing and says no sentence.
  */
@@ -68,9 +68,8 @@ function inBuild(doc: ArchDocument): void {
 }
 
 /** Three shapes in a row joined by connectors that carry work, in Build. */
-function drawing(mark: 'marked' | 'not marked'): void {
+function drawing(): void {
   inBuild(docOf([{ id: 'a' }, { id: 'b', x: 240 }, { id: 'c', x: 480 }], [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }]))
-  if (mark === 'marked') useDoc.getState().updateFactory({ picture: true })
 }
 
 /** Opens a view as a press on its tab does. */
@@ -101,37 +100,22 @@ function stageCleared(): void {
   clearAllBreakpoints(useDoc.getState().doc)
 }
 
-describe('on a drawing that carries the mark, with no run on the stage', () => {
+describe('on a drawing of three shapes,  with no run on the stage', () => {
   it.each(RUN_AT_ONCE)('%s starts something in Build and says no sentence', (_name, door) => {
-    drawing('marked')
+    drawing()
     door()
     expect(cameOfDoor()).toEqual([true, []])
   })
 
   it.each(RUN_AT_ONCE)('%s starts something in Phases too', async (_name, door) => {
-    drawing('marked')
+    drawing()
     await open('phases')
     door()
     expect(cameOfDoor()).toEqual([true, []])
   })
 
-  it.each(DOORS)('%s comes to what it comes to on the same drawing without the mark, in Build and in Phases', async (_name, door) => {
-    for (const view of ['build', 'phases'] as const) {
-      drawing('not marked')
-      await open(view)
-      door()
-      const withoutMark = cameOfDoor()
-      stageCleared()
-      drawing('marked')
-      await open(view)
-      door()
-      expect(cameOfDoor(), view).toEqual(withoutMark)
-      stageCleared()
-    }
-  })
-
   it('a step key that is pressed again steps the run and says no sentence', () => {
-    drawing('marked')
+    drawing()
     press("'")
     const from = run().beat
     press("'")
@@ -139,7 +123,7 @@ describe('on a drawing that carries the mark, with no run on the stage', () => {
   })
 
   it('the key that sets a run beside another starts something while a what-if is on the stage, and says no sentence', () => {
-    drawing('marked')
+    drawing()
     const id = useDoc.getState().addScenario({ name: 'With a what-if', whatIfs: [{ id: 'w1', name: 'A second pair of hands', changes: [{ target: { node: 'b' }, set: { workers: 2 } }] }] })
     useUI.getState().setScenario(id)
     run().setWhatIf('w1')
@@ -149,7 +133,7 @@ describe('on a drawing that carries the mark, with no run on the stage', () => {
   })
 
   it('an undo that puts a person back on the scenario they came from says no sentence in Build', async () => {
-    drawing('marked')
+    drawing()
     await open('story')
     press("'")
     expect(run().beat).toBeGreaterThanOrEqual(0)
@@ -162,7 +146,7 @@ describe('on a drawing that carries the mark, with no run on the stage', () => {
   })
 
   it('Space and then a step key say no sentence; nor the other way round', () => {
-    drawing('marked')
+    drawing()
     press('Space')
     press("'")
     expect(cameOfDoor()).toEqual([true, []])
@@ -173,9 +157,9 @@ describe('on a drawing that carries the mark, with no run on the stage', () => {
   })
 })
 
-describe('on a drawing that carries the mark, where a run stands', () => {
+describe('on a drawing of three shapes,  where a run stands', () => {
   it('the step keys step the run that Story put on the stage and say nothing', async () => {
-    drawing('marked')
+    drawing()
     await open('story')
     expect(run().run).not.toBeNull()
     const from = run().beat
@@ -186,7 +170,7 @@ describe('on a drawing that carries the mark, where a run stands', () => {
   })
 
   it('back in Build the run still stands, and the key of "Next step" steps it and says no sentence', async () => {
-    drawing('marked')
+    drawing()
     await open('story')
     await open('build')
     const from = run().beat
@@ -195,17 +179,9 @@ describe('on a drawing that carries the mark, where a run stands', () => {
   })
 })
 
-describe('the moment the mark is taken off, and on a drawing that is not marked', () => {
-  it.each(RUN_AT_ONCE)('%s makes a run again once the mark is off', (_name, door) => {
-    drawing('marked')
-    useDoc.getState().updateFactory({ picture: false })
-    useUI.setState({ toasts: [] })
-    door()
-    expect([run().run !== null, toasts()]).toEqual([true, []])
-  })
-
+describe('with no run on the stage, in Build', () => {
   it.each(RUN_AT_ONCE)('%s makes its run in Build as it always did', (_name, door) => {
-    drawing('not marked')
+    drawing()
     door()
     expect([run().run !== null, toasts()]).toEqual([true, []])
   })

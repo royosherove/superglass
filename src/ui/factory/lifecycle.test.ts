@@ -427,19 +427,17 @@ describe('opening a view, with the store as it is', () => {
   })
 })
 
-describe('a run that Story made, on a drawing that carries the mark `factory.picture` as on one that does not, with the store as it is', () => {
-  const MARKS = ['marked', 'not marked'] as const
+describe('a run that Story made, with the store as it is', () => {
   const run = () => useRun.getState()
 
   /** Two shapes joined by a connector that carries work, with Build, Phases and Story as the app registers them. */
-  function drawing(mark: 'marked' | 'not marked'): void {
+  function drawing(): void {
     const before = useDoc.getState().doc
     undo.push(() => {
       takeRunOff()
       useDoc.getState().setDocument(before)
     })
     useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
-    if (mark === 'marked') useDoc.getState().updateFactory({ picture: true })
     undo.push(registerFactoryView('build', { part: 'lead' }))
     undo.push(registerFactoryView('phases', { part: 'lead' }))
     undo.push(registerFactoryView('story', { part: 'lead', needsRun: true }))
@@ -452,8 +450,8 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
     run().follow(run().run!.items[0].case)
   }
 
-  it.each(MARKS)('stays on the stage with its piece of work followed when Build or Phases is entered, on a drawing that is %s', (mark) => {
-    drawing(mark)
+  it('stays on the stage with its piece of work followed when Build or Phases is entered', () => {
+    drawing()
     inStoryWithARun()
     const followed = run().followCase
     for (const view of ['build', 'phases'] as const) {
@@ -462,8 +460,8 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
     }
   })
 
-  it.each(MARKS)('still stands in Build, paused, where its story played when Build was entered, on a drawing that is %s', (mark) => {
-    drawing(mark)
+  it('still stands in Build, paused, where its story played when Build was entered', () => {
+    drawing()
     inStoryWithARun()
     run().play()
     expect(run().playing).toBe(true)
@@ -472,7 +470,7 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
   })
 
   it('has a run again back in Story, at the stop the story was left at', () => {
-    drawing('marked')
+    drawing()
     inStoryWithARun()
     run().seekBeat(0)
     expect(run().beat).toBe(0)
@@ -481,8 +479,8 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
     expect([run().run !== null, run().beat, run().playing]).toEqual([true, 0, false])
   })
 
-  it.each(MARKS)('stands back in Story at the stop it was left at once a shape was given another name in between, on a drawing that is %s', (mark) => {
-    drawing(mark)
+  it('stands back in Story at the stop it was left at once a shape was given another name in between', () => {
+    drawing()
     inStoryWithARun()
     run().seekBeat(0)
     useUI.getState().setFactoryView('build')
@@ -491,8 +489,8 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
     expect([run().run !== null, run().beat]).toEqual([true, 0])
   })
 
-  it.each(MARKS)('stays in Build and in Phases at the stop the story was left at, on a drawing that is %s', (mark) => {
-    drawing(mark)
+  it('stays in Build and in Phases at the stop the story was left at', () => {
+    drawing()
     inStoryWithARun()
     run().seekBeat(0)
     useUI.getState().setFactoryView('build')
@@ -502,14 +500,14 @@ describe('a run that Story made, on a drawing that carries the mark `factory.pic
   })
 
   it('keeps the run under a view that has not said yet: nothing is registered for it', () => {
-    drawing('marked')
+    drawing()
     inStoryWithARun()
     useUI.getState().setFactoryView('movie')
     expect(run().run).not.toBeNull()
   })
 
   it('keeps a run that was handed in', () => {
-    drawing('marked')
+    drawing()
     inStoryWithARun()
     useRun.setState({ handed: true })
     undo.push(() => useRun.setState({ handed: false }))

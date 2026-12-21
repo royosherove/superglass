@@ -174,11 +174,6 @@ describe('the page of the dialog and of the one press (make.ts)', () => {
     expect(MARKED_SAYS).not.toMatch(/[{}]|setFactory|\bpress\b|\bcard\b|\bSimulate\b|\bpicture\b|list of commands|marked/)
   })
 
-  it('the key `factory.picture` of an older file changes nothing: the drawing has the page it had', () => {
-    const doc = example(SOFTWARE)
-    const withKey = { ...doc, factory: { ...factoryOf(doc), picture: true } } as typeof doc
-    expect(caseOf(withKey, { refused: 'never asked' }, MADE)).toEqual(caseOf(doc, { refused: 'never asked' }, MADE))
-  })
 
   it('a scenario that cannot be run says the engine\'s own sentence', () => {
     expect(caseOf(example(SOFTWARE), { refused: 'Nothing starts work.' }, MADE)).toEqual({ missing: 'Nothing starts work.' })

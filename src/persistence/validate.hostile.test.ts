@@ -305,8 +305,6 @@ describe('parseDocument survives a wrong value in any place', () => {
         `|${run}` +
         '|factory' +
         `|factory\\.movies(\\.\\d+\\.(${movie}))?` +
-        // The mark of a drawing that is not meant to run (model/notMeantToRun.ts).
-        '|factory\\.picture' +
         // The numbers of today (model/today.ts): none need be given, nor any one of them.
         '|factory\\.today(\\.\\w+)?' +
         `|factory\\.scenarios\\.\\d+\\.(${scenario})` +

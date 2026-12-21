@@ -399,6 +399,17 @@ describe('opening a file', () => {
     expect(toasts.all).toEqual([expect.objectContaining({ message: 'Opened “Before.superglass.json”.', tone: 'success' })])
   })
 
+  it('a file whose factory part carries the key of an older copy of the app opens with its name alone, with nothing to save and nothing to undo, and is saved without the key', async () => {
+    const stored = serializeDocument({ ...diagram('Timber yard'), factory: { scenarios: [], kinds: [], office: { from: 7, to: 15, weekends: false }, kept: [] } })
+    const older = stored.replace('"factory": {', '"factory": {\n    "picture": true,')
+    expect(older).toContain('"picture": true')
+    await openFromFile(jsonFile('Timber yard.superglass.json', older))
+    expect(toasts.messages()).toEqual(['Opened “Timber yard.superglass.json”.'])
+    expect([useDoc.getState().dirty, useDoc.getState().past]).toEqual([false, []])
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(await downloads[downloads.length - 1].text()).toBe(stored)
+  })
+
   it('reads a file saved by Windows tools: a byte-order mark and CRLF line ends', async () => {
     const text = `\ufeff${serializeDocument(diagram('From Windows')).replace(/\n/g, '\r\n')}`
     await openFromFile(jsonFile('From Windows.superglass.json', text))

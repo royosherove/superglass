@@ -208,21 +208,6 @@ describe('what cannot be done says why, to the command, the button and the list 
     expect(playFirst('Space')).toBe('Play a run first: press Space')
   })
 
-  it('with no run on a drawing that carries the mark `factory.picture`: the six send a person to Play, as on every drawing', () => {
-    resetApp(theDoorway())
-    useDoc.getState().updateFactory({ picture: true })
-    for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(playFirst('Space'))
-  })
-
-  it('a press of Step over or Step into on such a drawing comes to what it comes to without the mark', () => {
-    const [withMark, without] = [true, false].map((picture) => {
-      resetApp(theDoorway())
-      useDoc.getState().updateFactory({ picture })
-      for (const id of [STEP_OVER, STEP_INTO, STEP_OVER]) runCommand(id)
-      return [run().run !== null, toasts()]
-    })
-    expect(withMark).toEqual(without)
-  })
 
   it('Step out on the main diagram: there is nothing to step out of', () => {
     open('simulate')

@@ -625,7 +625,6 @@ const STATES: Record<string, () => void> = {
     useDoc.getState().apply((draft) => void (draft.settings.sim.speed = 4), { history: false })
   },
   'the Story view': () => useUI.setState({ factoryView: 'story' }),
-  'a drawing marked as a picture, in Build': () => useDoc.getState().updateFactory({ picture: true }),
   'a scenario of the diagram’s own in hand': () => ui().setScenario(useDoc.getState().addScenario({ name: 'Ticket to merge' })),
   // A tour tells the drawing and nothing travels (2.3): what reads a run, or a piece of work, says so there.
   'a tour in hand': () => {

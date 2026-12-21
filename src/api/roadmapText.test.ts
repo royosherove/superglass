@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { simulate } from '../factory/engine'
 import { donePerDay } from '../factory/words/perDay'
 import { createDocument } from '../model/defaults'
-import { markNotMeantToRun, notMeantToRun } from '../model/notMeantToRun'
+import { notMeantToRun } from '../model/notMeantToRun'
 import { madeToSayNothing } from '../model/testing/madeToSayNothing'
 import { FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import { scenariosOf } from '../model/factory'
@@ -165,11 +165,9 @@ describe('a phase with no numbers, said', () => {
     expect(roadmapMarkdown(nothingStarts).split('\n')).toContain(noNumbersSaid(row))
   })
 
-  it('says once that a drawing in which nothing says how work runs is not simulated, whatever key of an older file it stores', () => {
+  it('says once that a drawing in which nothing says how work runs is not simulated', () => {
     const quiet = madeToSayNothing(phasesFixture())
     const picture = readRoadmap(quiet)
-    markNotMeantToRun(quiet.factory!, true)
-    expect(readRoadmap(quiet)).toEqual(picture)
     expect(roadmapHead(picture)).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. Nothing in this drawing says how work runs: nothing is simulated.')
     expect(phaseFactSaid(picture, PILOT, 'leadTime')?.say).toBe('No number: nothing in this drawing says how work runs.')
     const text = roadmapMarkdown(picture)

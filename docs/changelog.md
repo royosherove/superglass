@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Under the icon set Hand-drawn, plain shapes are filled with slanted pen lines on the canvas, in 2D and
+  on their top in 3D, with the name left free. A saved SVG or PDF has plain fills, and so has a very
+  large drawing.
+- Settings does not write the style guide text you typed over an agent's style guide that was
+  changed since Settings opened. This is a text that Settings could not keep earlier and still
+  shows in its field. Close with Done, Esc or the x and Settings looks at the file first: where it
+  was changed, Settings stays open, says so, and you choose Keep mine or Keep what is there now.
+  Close with the keyboard shortcut and Settings says so, with the same choice, when it opens next.
+- In a sticky note's editor, under "As it looks", you can make code and links without switching to
+  "Markdown". Select words and press the new "Code" button above the note; press it again to turn them
+  back into plain text. Or type it: words between two backticks become code at the second backtick, and
+  a link typed the Markdown way, such as `[the guide](https://example.com/guide)`, becomes a link when
+  you type the closing bracket. What you type next is plain text again. An address starts with
+  `https://`, `http://` or `mailto:`; anything else stays as you typed it. A link shows as a link but
+  cannot be pressed there: the line under the note says where links go.
 - Where labels face the camera, the small readable names of the 3D view keep clear of a text and of
   a note's words where they really stand. A name no longer lies across a standing text or across the
   tag over a note: it takes another place beside its shape, or stays out where none is free. The flat

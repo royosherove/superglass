@@ -5,7 +5,7 @@ import { readByRow } from './door'
 import type { ImportSample } from './format'
 import { FORMATS, formatOf } from './formats'
 import { bytesOf } from './mermaid/testing/text'
-import { carriesOldKey, metOf, withOldKey } from './testing/oldKeyDecidesNothing'
+import { carriesOldKey, metOf } from './testing/oldKeyDecidesNothing'
 
 /**
  * A DRAWING THAT IS OPENED FROM A FILE OF ANOTHER FORMAT carries no key of its own about running it: what a person
@@ -37,12 +37,10 @@ describe('a drawing opened from a file of another format', () => {
       expect(carriesOldKey(await read(word, file))).toBe(false)
     })
 
-    it(`${file.name} (${word}) lists the findings, shows the chip and plays as the same drawing with the key of an older file`, async () => {
-      const doc = await read(word, file)
-      const met = metOf(doc)
+    it(`${file.name} (${word}) is quiet and lists no finding`, async () => {
+      const met = metOf(await read(word, file))
       // A plain drawing of a system: nothing says work, so nothing is listed and nothing waits.
       expect([met.quiet, met.listed]).toEqual([true, []])
-      expect(metOf(withOldKey(doc))).toEqual(met)
     })
   }
 })

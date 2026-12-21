@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { simulate } from '../../factory/engine'
 import { example, MADE } from '../../factory/case/testkit'
-import { factoryOf, scenariosOf } from '../../model/factory'
+import { scenariosOf } from '../../model/factory'
 import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 import type { ArchDocument } from '../../model/types'
 import { caseOf, ranFor } from './make'
@@ -29,11 +29,8 @@ describe('the run of the business case on a drawing in which nothing says how wo
     expect(caseOf(quiet, ran, MADE)).toEqual({ missing: MARKED_SAYS })
   })
 
-  it('still runs a drawing that says work, with the key of an older file stored too', () => {
-    const plain = example('ai-software-factory')
-    for (const doc of [plain, { ...plain, factory: { ...factoryOf(plain), picture: true } } as ArchDocument]) {
-      const { ran, runs } = runsAskedFor(doc)
-      expect(['run' in ran, runs > 0]).toEqual([true, true])
-    }
+  it('still runs a drawing that says work', () => {
+const { ran, runs } = runsAskedFor(example('ai-software-factory'))
+    expect(['run' in ran, runs > 0]).toEqual([true, true])
   })
 })

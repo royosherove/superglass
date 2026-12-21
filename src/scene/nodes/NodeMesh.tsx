@@ -49,7 +49,7 @@ import {
   swollenScale,
 } from './constants'
 import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
-import { keepsDetails, outlineByHand, outlinePasses, zoneDashesByHand } from './freehandLine'
+import { filledByHand, keepsDetails, nameBlock, outlineByHand, outlinePasses, withFill, zoneDashesByHand } from './freehandLine'
 import type { OutlinePasses } from './freehandLine'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
@@ -96,6 +96,8 @@ interface Setting {
   passes: OutlinePasses
   /** Whether the foot and the upright edges of the shape are drawn by hand in the 3D view. */
   wired: boolean
+  /** Whether the fill of the shape gets the slanted lines of the pen. */
+  filled: boolean
 }
 
 /** How far gone a shape that was just removed is: 0 just removed … 1 gone. Written by NodesView every frame. */
@@ -116,7 +118,7 @@ const answersNoRay = (): false => false
 
 function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const { id, kind, size, style, layerId } = node
-  const { elevation, rank, background, layerLocked, billboardLabels, passes, wired } = setting
+  const { elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled } = setting
   const in3d = useUI((s) => s.viewMode === '3d')
   const walls = useZoneWallsInUse()
   // Only the AI factory interface lights a shape for a room: Basic has no piece for it.
@@ -191,11 +193,20 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined
   const outlined = useMemo(() => (kind === 'zone' && !dashByHand ? zoneWalled(size, walls, style.dash) : size), [kind, dashByHand, size, walls, style.dash])
   const { height } = outlined
+  // Where its fill gets lines they are pieces of the same ribbon, with the room of its name left free. That room
+  // is read from the file: its two numbers stand still through a move, a hover and a selection.
+  const nameRoom = filled ? nameBlock(node) : undefined
+  const nameWide = nameRoom?.width
+  const nameDeep = nameRoom?.depth
   const line = useMemo(() => {
     if (!plain || !passes) return null
     const dashes = dashByHand && zoneDashesByHand({ width, depth, height }, style.strokeWidth, walls, dashByHand)
-    return dashes ? outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes) : outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes)
-  }, [plain, passes, dashByHand, walls, id, kind, width, depth, height, style.strokeWidth])
+    if (dashes) return outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes)
+    const outline = outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes)
+    if (!outline || !filled) return outline
+    const block = nameWide !== undefined && nameDeep !== undefined ? { x: 0, z: 0, width: nameWide, depth: nameDeep } : undefined
+    return withFill(outline, id, kind, { width, depth, height }, style.strokeWidth, block)
+  }, [plain, passes, dashByHand, walls, id, kind, width, depth, height, style.strokeWidth, filled, nameWide, nameDeep])
   // In the 3D view a shape that wears that line wears its wire under it, where its kind has one.
   const lined = line !== null
   const wire = useMemo(() => (lined && passes && in3d && wired ? wireByHand(id, kind, { width, depth, height }, passes) : null), [lined, passes, in3d, wired, id, kind, width, depth, height])
@@ -432,10 +443,11 @@ function LiveNode({ node }: { node: NodeItem }) {
   const billboardLabels = useDoc((s) => s.doc.settings.labelMode === 'billboard')
   const passes = useDoc((s) => outlinePasses(s.doc, node.kind, node.style.dash))
   const wired = useDoc((s) => wiredByHand(s.doc, node.kind))
+  const filled = useDoc((s) => filledByHand(s.doc, node))
   const flags = useNodeFlags(id, layerId)
   const setting = useMemo(
-    () => ({ elevation, rank, background, layerLocked, billboardLabels, passes, wired }),
-    [elevation, rank, background, layerLocked, billboardLabels, passes, wired],
+    () => ({ elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled }),
+    [elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled],
   )
   return <NodeView node={node} setting={setting} flags={flags} />
 }
@@ -478,6 +490,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       billboardLabels: doc.settings.labelMode === 'billboard',
       passes: outlinePasses(doc, node.kind, node.style.dash),
       wired: wiredByHand(doc, node.kind),
+      filled: filledByHand(doc, node),
     }),
     [doc, node],
   )

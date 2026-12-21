@@ -562,24 +562,6 @@ describe('parseDocument reads scenarios', () => {
     // The shapes of the fixture make pull requests and its connectors carry model calls: built-in kinds, still there.
     expect(warnings).toEqual(['AI factory: filled in the missing "kinds", "office" and "kept".'])
   })
-
-  it('keeps the mark of a drawing that is not meant to run only where it says true, and writes it first', () => {
-    const { doc } = expectSound(full())
-    expect(doc.factory?.picture).toBe(true)
-    expect(serializeDocument(doc)).toContain('  "factory": {\n    "picture": true,\n    "office"')
-    expect(parseDocument(serializeDocument(doc)).doc.factory?.picture).toBe(true)
-
-    for (const other of [false, null, 'no']) {
-      const input = full()
-      at(input, 'factory').picture = other
-      const read = expectSound(input).doc
-      expect(read.factory).not.toHaveProperty('picture')
-      expect(serializeDocument(read)).not.toContain('"picture": true')
-    }
-    const unmarked = full()
-    delete at(unmarked, 'factory').picture
-    expect(serializeDocument(expectSound(unmarked).doc)).not.toContain('"picture": true')
-  })
 })
 
 describe('parseDocument keeps a kept run as it was or not at all', () => {

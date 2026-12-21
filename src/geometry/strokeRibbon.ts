@@ -169,3 +169,22 @@ export function strokeRibbon(strokes: readonly Float64Array[], width: number, y:
   if (!positions.every(Number.isFinite)) return nothing()
   return { positions, indices, left }
 }
+
+/**
+ * Two ribbons as one, the pieces of the first before those of the second: who draws them draws one object. The
+ * one ribbon holds `RIBBON_PIECES` at the most: the second gives the pieces that there is room for, and the
+ * rest are counted in `left` with what both had left.
+ */
+export function joinRibbons(first: StrokeRibbon, second: StrokeRibbon): StrokeRibbon {
+  const before = first.indices.length / 6
+  const all = second.indices.length / 6
+  const taken = Math.min(all, Math.max(0, RIBBON_PIECES - before))
+  const positions = new Float32Array((before + taken) * 12)
+  positions.set(first.positions)
+  positions.set(second.positions.subarray(0, taken * 12), before * 12)
+  const indices = new Uint32Array((before + taken) * 6)
+  indices.set(first.indices)
+  // A corner of the second is counted on from the corners of the first: four a piece.
+  for (let at = 0; at < taken * 6; at++) indices[before * 6 + at] = second.indices[at] + before * 4
+  return { positions, indices, left: first.left + second.left + all - taken }
+}

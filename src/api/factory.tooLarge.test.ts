@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { TOO_LARGE_TO_RUN } from '../factory/words/tooLarge'
-import { factoryOf } from '../model/factory'
 import { LONG_NAME, LONG_NAME_SAID, tooLarge, tooLargeSentence } from '../testing/tooLarge'
 import { runScenario } from './factory'
 import type { RunReport } from './factory'
@@ -19,13 +18,6 @@ describe('what an agent reads of a drawing too large to run', () => {
     expect(text.startsWith(`${said}\n\nParts\n`)).toBe(true)
     expect(text).not.toContain('This drawing runs as')
     expect(text).not.toContain('Work starts at')
-  })
-
-  it('begins the same with the key of an older file stored: the key decides nothing', () => {
-    const marked = tooLarge()
-    marked.factory = { ...factoryOf(marked), picture: true }
-    expect(describeFactory(marked)).toBe(describeFactory(tooLarge()))
-    expect(describeFactory(marked).startsWith(said)).toBe(true)
   })
 
   it('has, of a run it asks, the sentence first in the problems and once in the text, as its first line', () => {
@@ -56,9 +48,8 @@ describe('what an agent reads of a drawing too large to run', () => {
     expect(text.startsWith(`${tooLargeSentence(LONG_NAME_SAID)}\n`)).toBe(true)
   })
 
-  it('answers a marked drawing as every other, whichever part is asked: the sentence first, nothing worked out and no word of a part', () => {
+  it('answers the same whichever part is asked: the sentence first, nothing worked out and no word of a part', () => {
     const marked = tooLarge()
-    marked.factory = { ...factoryOf(marked), picture: true }
     for (const part of [undefined, 'lead', 'load'] as const) {
       const answer = runScenario(marked, part === undefined ? {} : { part })
       expect(answer.problems, String(part)).toEqual([said])

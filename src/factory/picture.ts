@@ -5,7 +5,7 @@ import type { ProblemCode } from './engine/types'
 
 /**
  * WHAT RESTS while a drawing is marked as not meant to run as a factory (`factory.picture`, an architecture
- * drawing; src/model/notMeantToRun.ts has the mark's reader and writer): the findings about RUNNING the drawing
+ * drawing; src/model/notMeantToRun.ts says which drawing that is): the findings about RUNNING the drawing
  * are not said and no load is worked out unasked, at every door alike. Play and every other door of a run start a run as
  * on every drawing. What a story cannot do is still said (a marked drawing has stories), and so is what is broken
  * in the drawing itself.

@@ -392,24 +392,19 @@ describe('“Play” on the tool line of the simple UI', () => {
     }
   })
 
-  /** Lays the mark `factory.picture` on the drawing on the stage. */
-  const marked = () => act(() => useDoc.getState().updateFactory({ picture: true }))
-
-  it('is live on a drawing that carries the mark, with its tip as on every drawing: a press runs its command, starts something, lights it and says no sentence', () => {
+  it('is live on a drawing, with its tip as on every drawing: a press runs its command, starts something, lights it and says no sentence', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
     const tip = atRest(play()!)
-    marked()
     expect([grey(), isLit(), atRest(play()!)]).toEqual([false, false, tip])
     press(play()!)
     expect([ran, startedSomething(), isLit(), said()]).toEqual([[PLAY_OR_PAUSE], true, true, []])
   })
 
-  it('is live on a drawing that carries the mark and shows a loop: a press starts something and lights it, the next press pauses it, and no sentence is said', () => {
+  it('is live on a drawing that shows a loop: a press starts something and lights it, the next press pauses it, and no sentence is said', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
     act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
-    marked()
     expect([grey(), isLit()]).toEqual([false, false])
     press(play()!)
     expect([grey(), isLit(), startedSomething(), somethingPlays(), said()]).toEqual([false, true, true, true, []])
@@ -417,23 +412,20 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), somethingPlays(), said()]).toEqual([false, false, false, []])
   })
 
-  it('stays live on a drawing that carries the mark while a run comes and goes and while the mark turns', () => {
+  it('stays live on a drawing while a run comes and goes', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
-    marked()
     const live = [grey()]
     act(() => run().stepForward())
     live.push(grey())
     act(() => takeRunOff())
     live.push(grey())
-    act(() => useDoc.getState().updateFactory({ picture: false }))
-    live.push(grey())
-    expect(live).toEqual([false, false, false, false])
+    expect(live).toEqual([false, false, false])
     press(play()!)
     expect([ran, run().playing]).toEqual([[PLAY_OR_PAUSE], true])
   })
 
-  it('is grey with a sentence exactly where the key of Play would say that sentence, state by state on a picture', () => {
+  it('is grey with a sentence exactly where the key of Play would say that sentence, state by state', () => {
     act(() => page.root.render(<ToolLine />))
     const states: [string, () => void][] = [
       ['no loop', () => {}],
@@ -448,7 +440,6 @@ describe('“Play” on the tool line of the simple UI', () => {
       act(() => takeRunOff())
       drawn(...CONNECTED)
       lay()
-      marked()
       act(() => useUI.setState({ toasts: [] }))
       const tip = atRest(play()!)
       const greySays = grey() ? [PLAY_STARTS_NO_RUN, LESS_MOTION_HOLDS_LOOPS].filter((sentence) => tip.includes(sentence)) : []

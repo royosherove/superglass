@@ -8,7 +8,7 @@ import { factoryDoc, scenario } from '../../../../factory/engine/testkit'
 import type { ShapeSpec } from '../../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../../model/defaults'
 import { newSubDiagram } from '../../../../model/diagrams'
-import { BUILT_IN_SCENARIOS, factoryOf } from '../../../../model/factory'
+import { BUILT_IN_SCENARIOS } from '../../../../model/factory'
 import type { ArchDocument, Scenario } from '../../../../model/types'
 import {
   blockOf,
@@ -645,24 +645,19 @@ describe('emptyWords', () => {
     })
   })
 
-  it('says the same with the mark `factory.picture` as without it: where work starts and ends, and offers to try it', () => {
+it('offers to try it where work starts and ends', () => {
     const doc = gapsDoc()
-    const unmarked = emptyWords(doc, readFactory(doc))
-    doc.factory = { ...factoryOf(doc), picture: true }
-    expect(emptyWords(doc, readFactory(doc))).toEqual(unmarked)
-    expect(unmarked).toMatchObject({ action: 'try', invites: true })
+    expect(emptyWords(doc, readFactory(doc))).toMatchObject({ action: 'try', invites: true })
   })
 
-  it('says on a marked drawing where nothing starts work that nothing does, as without the mark', () => {
+  it('says on a drawing of one box, where nothing starts work, that nothing does', () => {
     const doc = createDocument('Test')
     doc.nodes.box = createNode({ id: 'box', kind: 'box', layerId: doc.layers[0].id, x: 0, z: 0, label: 'A box' })
-    doc.factory = { ...factoryOf(doc), picture: true }
     expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: 'Nothing starts work yet.', action: 'try', invites: false })
   })
 
-  it('still offers the examples on a marked drawing where no shape takes part in a run', () => {
+  it('offers the examples on a drawing that holds nothing', () => {
     const doc = createDocument('Test')
-    doc.factory = { ...factoryOf(doc), picture: true }
     expect(emptyWords(doc, readFactory(doc)).action).toBe('examples')
   })
 

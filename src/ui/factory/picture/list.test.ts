@@ -25,18 +25,13 @@ beforeEach(() => {
 })
 
 describe('the list of findings by what the drawing holds', () => {
-  it('has no finding about running the drawing while nothing in it says work, and every one the moment a kind of work stands in it; the key of an older file turns none of it', () => {
+  it('has no finding about running the drawing while nothing in it says work, and every one the moment a kind of work stands in it', () => {
     const quiet = madeToSayNothing(gapsDoc())
     useDoc.getState().setDocument(quiet)
     const folded = listed()
     const resting = findingsAtRest(useDoc.getState().doc, factoryGraph())
     expect(resting).toBeGreaterThan(0)
-    // The key of an older file, taken off and set, decides nothing.
-    useDoc.getState().updateFactory({ picture: false })
-    expect(listed()).toEqual(folded)
     useDoc.getState().setDocument(madeToSayWork(quiet))
-    expect(listed()).toHaveLength(folded.length + resting)
-    useDoc.getState().updateFactory({ picture: true })
     expect(listed()).toHaveLength(folded.length + resting)
   })
 

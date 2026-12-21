@@ -28,9 +28,8 @@ afterEach(() => {
 })
 
 /** Two shapes joined by a connector that carries work, in AI factory, in the view asked for. */
-function stage(mark: 'marked' | 'not marked', view: FactoryView, run: 'a run' | 'no run'): boolean {
+function stage(view: FactoryView, run: 'a run' | 'no run'): boolean {
   useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
-  if (mark === 'marked') useDoc.getState().updateFactory({ picture: true })
   useUI.setState({ appMode: 'factory', factoryView: view })
   takeRunOff()
   if (run === 'a run') useRun.getState().ensure()
@@ -39,9 +38,9 @@ function stage(mark: 'marked' | 'not marked', view: FactoryView, run: 'a run' | 
 }
 
 describe('whether Play would start no run, on the stage as it stands', () => {
-  it('is never so: with the mark `factory.picture` or without it, with a run or with none, in Build, in Phases and in Story', () => {
+  it('is never so: with a run or with none, in Build, in Phases and in Story', () => {
     const views: FactoryView[] = ['build', 'phases', 'story']
-    const asked = (['marked', 'not marked'] as const).flatMap((mark) => views.flatMap((view) => [stage(mark, view, 'no run'), stage(mark, view, 'a run')]))
+const asked = views.flatMap((view) => [stage(view, 'no run'), stage(view, 'a run')])
     expect(asked).toEqual(asked.map(() => false))
   })
 })

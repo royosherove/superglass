@@ -18,7 +18,7 @@ import type { SettingsPart } from './part'
 import { onPartsChange, partsAtDefaults, partsSayUnusual, partsThere, resetParts } from './parts'
 import { PACKS_TAB, resetLeaves, resetReaches, SETTINGS_TABS } from './tabs'
 import type { PartsBehindHeading, SettingsTabId } from './tabs'
-import { BACK_EXCEPT_DRAWING, DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, KEEPING, NOT_RESET, RESET, SETTINGS } from './words'
+import { BACK_EXCEPT_DRAWING, DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, NOT_RESET, RESET, SETTINGS } from './words'
 import './settings.css'
 
 /**
@@ -28,10 +28,10 @@ import './settings.css'
  * defaults back; while a choice that the reset leaves (`leaves`) is not the usual one, the line says that too,
  * and follows the drawing that keeps the choice. The dialog draws a foot anew for each tab, so what one tab's foot says never stands on another.
  * Above the buttons, on a line of its own, stands what a closing waits for or asks (./closingKept.ts): that
- * the typed text is being kept, or the question over a field that does not take its words, with its two
+ * the style guide is read or the typed text is being kept, or the question over a field that does not take its words, with its two
  * answers. The line is in the page only while it says something.
  */
-function Foot({ resets, leaves, closing: { leave, question, keeping, goBack }, onCloseWithout }: { resets: readonly string[]; leaves: readonly string[]; closing: ClosingKept; onCloseWithout: () => void }) {
+function Foot({ resets, leaves, closing: { leave, question, waitsFor, goBack }, onCloseWithout }: { resets: readonly string[]; leaves: readonly string[]; closing: ClosingKept; onCloseWithout: () => void }) {
   const onChange = useCallback((reader: () => void) => onPartsChange(resets, reader), [resets])
   const atDefaults = useSyncExternalStore(onChange, () => partsAtDefaults(resets))
   const leftUnusual = useSyncExternalStore(useDoc.subscribe, () => partsSayUnusual(leaves))
@@ -47,7 +47,7 @@ function Foot({ resets, leaves, closing: { leave, question, keeping, goBack }, o
   }
   return (
     <>
-      {(question || keeping) && (
+      {(question || waitsFor) && (
         <span className={ASKS_CLASS} role="alert">
           {question ? (
             <>
@@ -62,7 +62,7 @@ function Foot({ resets, leaves, closing: { leave, question, keeping, goBack }, o
               </span>
             </>
           ) : (
-            KEEPING
+            waitsFor
           )}
         </span>
       )}

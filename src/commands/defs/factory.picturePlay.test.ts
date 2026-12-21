@@ -17,7 +17,7 @@ import { cameOfDoor } from './startedTestkit'
 import { press, resetApp, toasts } from './testkit'
 
 /*
- * The key Space in AI factory on a drawing that carries the mark `factory.picture`: it starts something as on
+ * The key Space in AI factory: it starts something as on
  * every drawing and says no sentence. A run that a view put on the stage plays and pauses as on every drawing.
  */
 
@@ -42,11 +42,10 @@ function inBuild(doc: ArchDocument): void {
   useUI.setState({ appMode: 'factory', factoryView: 'build', viewMode: '2d', shownNodeIds: null, toasts: [] })
 }
 
-/** Two shapes joined by a connector that carries work, on a drawing that carries the mark; with one loop where asked. */
+/** Two shapes joined by a connector that carries work,; with one loop where asked. */
 function picture(loop: 'with a loop' | 'with no loop'): void {
   inBuild(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
   if (loop === 'with a loop') useDoc.getState().addHomeLoop({ home: 'a', end: 'b' })
-  useDoc.getState().updateFactory({ picture: true })
 }
 
 afterEach(() => {
@@ -57,7 +56,7 @@ afterEach(() => {
   useUI.setState({ appMode: 'basic', viewMode: '2d' })
 })
 
-describe('the key Space in AI factory on a drawing that carries the mark, with no run on the stage', () => {
+describe('the key Space in AI factory, with no run on the stage', () => {
   it('starts something where a connector carries work: Play is lit and no sentence is said', () => {
     picture('with no loop')
     expect(run().run).toBeNull()
@@ -94,22 +93,9 @@ describe('the key Space in AI factory on a drawing that carries the mark, with n
     press('Space')
     expect(cameOfDoor()).toEqual([true, []])
   })
-
-  it('starts something with the mark taken off and with the mark set again', () => {
-    picture('with no loop')
-    useDoc.getState().updateFactory({ picture: false })
-    useUI.setState({ toasts: [] })
-    press('Space')
-    expect(cameOfDoor()).toEqual([true, []])
-    inBuild(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
-    useDoc.getState().updateFactory({ picture: true })
-    useUI.setState({ toasts: [] })
-    press('Space')
-    expect(cameOfDoor()).toEqual([true, []])
-  })
 })
 
-describe('the key Space on a drawing that carries the mark, where a run is on the stage or the view shows one as it opens', () => {
+describe('the key Space, where a run is on the stage or the view shows one as it opens', () => {
   it('plays and pauses a run that a view put on the stage, and says nothing', () => {
     picture('with no loop')
     run().ensure()
@@ -141,8 +127,8 @@ describe('the key Space on a drawing that carries the mark, where a run is on th
   })
 })
 
-describe('the key Space in Basic on a drawing that carries the mark', () => {
-  it('plays the data flow, makes no run and says nothing: the mark has no say there', () => {
+describe('the key Space in Basic', () => {
+  it('plays the data flow, makes no run and says nothing', () => {
     picture('with no loop')
     useUI.setState({ appMode: 'basic' })
     press('Space')
@@ -150,7 +136,7 @@ describe('the key Space in Basic on a drawing that carries the mark', () => {
   })
 })
 
-describe('every example that carries the mark, in Build with no run on the stage', () => {
+describe('every example in which nothing says work, in Build with no run on the stage', () => {
   it('starts something at Space and says no sentence', () => {
     const marked = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
     expect(marked.length).toBeGreaterThan(0)

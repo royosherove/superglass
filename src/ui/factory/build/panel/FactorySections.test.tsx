@@ -140,10 +140,8 @@ afterEach(() => {
 })
 
 describe('how the drawing runs', () => {
-  it('has no switch for it, with the mark `factory.picture` as without it', () => {
+  it('has no switch for it', () => {
     const switches = () => host.querySelectorAll('[data-testid="factory-runs"]').length
-    expect(switches()).toBe(0)
-    act(() => useDoc.getState().updateFactory({ picture: true }))
     expect(switches()).toBe(0)
   })
 })

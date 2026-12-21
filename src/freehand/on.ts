@@ -1,7 +1,10 @@
 import { FREEHAND_SETS, SHIPPED_SETS } from '../art/shippedSets'
 import { zoneDashLengths } from '../geometry/zoneWall'
-import type { DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import { READS } from '../look/palette'
+import { contrast } from '../model/colors'
+import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
 import { DASHES_MOST } from './dashes'
+import { FILL } from './fillLines'
 import { FREEHAND } from './line'
 import { MOST_PIECES } from './run'
 
@@ -29,7 +32,8 @@ export function linesOf(settings: Pick<DocSettings, 'shapeTheme'>): Lines {
 
 /**
  * What a painter draws by hand: how often a line is drawn, whether the lines that grow with the drawing (of a
- * connector, an arrowhead, the dashes of a zone) are drawn by hand too, and whether a fill gets lines.
+ * connector, an arrowhead, the dashes of a zone) are drawn by hand too, and whether the fill of a plain shape
+ * gets lines.
  */
 export interface FreehandPlan {
   passes: 1 | 2
@@ -37,7 +41,10 @@ export interface FreehandPlan {
   hatch: boolean
 }
 
-/** The whole budget: a drawing that weighs this or less has every line drawn twice, a heavier one once. */
+/**
+ * The whole budget: a drawing that weighs this or less has every line drawn twice, a heavier one once. And a
+ * drawing that weighs this or less with its fill lines has them: they are the first that a heavy drawing loses.
+ */
 export const FREEHAND_FULL = 200_000
 
 /**
@@ -138,10 +145,39 @@ function dashesOf(shape: NodeItem): number {
   return Number.isFinite(round) ? Math.min(DASHES_MOST, Math.max(0, Math.ceil(round / (ink + gap)))) : 0
 }
 
-/** What a diagram weighs: all of it, and its shapes by their kinds alone, without their dashes and without the connectors. */
+/**
+ * The kinds that are filled with lines: a plain solid under a flat top. Not a zone, whose fill is a wash under
+ * other shapes; not an image, whose picture lies on its face; not a figure, a pipe, a note, a text or a picture
+ * shape, which have no flat face of one fill to draw on.
+ */
+const FILL_KINDS: ReadonlySet<unknown> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder'])
+
+/** A number of a file that a length can be: finite and above nought. */
+function isLength(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
+/**
+ * What the fill lines of one shape weigh: about the strokes that its fill takes, which is the lines that cross
+ * the box of the shape, five widths of its line apart and `FILL.lines` at the most. Nought for a kind that is
+ * not filled and for a shape whose size or whose width of line is no length: the pen draws no fill line there.
+ */
+function fillOf(shape: NodeItem): number {
+  if (!FILL_KINDS.has(shape.kind)) return 0
+  const { width, depth } = shape.size ?? {}
+  const wide = shape.style?.strokeWidth
+  if (!isLength(width) || !isLength(depth) || !isLength(wide)) return 0
+  return Math.min(FILL.lines, Math.ceil(((width + depth) * FILL.slantSine) / (FILL.gapWidths * wide)))
+}
+
+/**
+ * What a diagram weighs: all of its lines, its shapes by their kinds alone (without their dashes and without the
+ * connectors), and, aside from both, the lines of its fills.
+ */
 export interface FreehandLoad {
   all: number
   shapes: number
+  fills: number
 }
 
 /** The loads that were reckoned, by the table of shapes: for which table of connectors, and the sums. */
@@ -150,21 +186,24 @@ const reckoned = new WeakMap<object, { edges: object; load: FreehandLoad }>()
 /**
  * What a diagram weighs: the sum over its shapes and connectors, hidden or shown, of what the pen adds for each.
  * A shape weighs by its kind, and a zone that says a dash by its dashes too; a connector weighs by the length of
- * its way, by its waypoints and by a second arrowhead. Both sums come from one walk. They are counted on the file, so they are the same at every zoom and in
- * every view, and remembered for the very tables they were asked with, so that asking again while nothing
- * changed walks nothing.
+ * its way, by its waypoints and by a second arrowhead; the fill of a plain shape weighs aside, by its size and
+ * the width of its line. The sums come from one walk. They are counted on the file, so they are the same at
+ * every zoom and in every view, and remembered for the very tables they were asked with, so that asking again
+ * while nothing changed walks nothing.
  */
 export function freehandLoad(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): FreehandLoad {
   const kept = reckoned.get(content.nodes)
   if (kept?.edges === content.edges) return kept.load
   let shapes = 0
   let growing = 0
+  let fills = 0
   for (const connector of Object.values(content.edges)) growing += weightOf(connector, content.nodes)
   for (const shape of Object.values(content.nodes)) {
     shapes += WEIGHTS.get(shape.kind) ?? 0
     growing += WEIGHT_OF_DASH * dashesOf(shape)
+    fills += fillOf(shape)
   }
-  const load = { all: shapes + growing, shapes }
+  const load = { all: shapes + growing, shapes, fills }
   reckoned.set(content.nodes, { edges: content.edges, load })
   return load
 }
@@ -173,11 +212,12 @@ export function freehandLoad(content: { nodes: Record<ID, NodeItem>; edges: Reco
  * The plan of a drawing of that load: none where its lines are exact, and none where its shapes alone weigh more
  * than the most; else two passes up to the whole budget and one over it, and every line by hand up to the most.
  * The first pass is the same curve in both, so nothing moves at the first bound but the second stroke, and at
- * each of the two others nothing but the lines that turn exact.
+ * each of the two others nothing but the lines that turn exact. The fills get lines where the drawing weighs the
+ * whole budget or less with them: at that bound nothing moves but the fill lines.
  */
 export function freehandPlan(settings: Pick<DocSettings, 'shapeTheme'>, load: FreehandLoad): FreehandPlan | null {
   if (linesOf(settings) === 'exact' || !(load.shapes <= FREEHAND_MOST)) return null
-  return { passes: load.all <= FREEHAND_FULL ? 2 : 1, every: load.all <= FREEHAND_MOST, hatch: false }
+  return { passes: load.all <= FREEHAND_FULL ? 2 : 1, every: load.all <= FREEHAND_MOST, hatch: load.all + load.fills <= FREEHAND_FULL }
 }
 
 /** What a painter may draw by hand: the border of a plain shape, the solid line of a zone, the dashes of a zone that says a dash, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill. */
@@ -196,7 +236,6 @@ const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['
  */
 const WIRE_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder'])
 
-const NO = (): boolean => false
 const YES = (): boolean => true
 
 /** Each part with whether it is drawn by hand under a plan: one line a part, and a part is "no" until its painter is there. */
@@ -207,7 +246,7 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
   connector: YES,
   head: YES,
   edges: (kind) => WIRE_KINDS.has(kind),
-  hatch: NO,
+  hatch: (kind) => FILL_KINDS.has(kind),
 }
 
 /**
@@ -218,9 +257,9 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
  */
 const GROWING: ReadonlySet<Part> = new Set<Part>(['dashes', 'connector', 'head', 'edges'])
 
-/** Whether a painter draws that part by hand: never without a plan; for an outline and for the edges in 3D, by the kind of the shape; for a part that grows with the drawing and for those edges, only under a plan of every line. */
+/** Whether a painter draws that part by hand: never without a plan; for an outline, for the edges in 3D and for the fill lines, by the kind of the shape; for a part that grows with the drawing and for those edges, only under a plan of every line; for the fill lines, only under a plan that says them. */
 export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind): boolean {
-  return plan !== null && BY_HAND[part](kind) && (plan.every || !GROWING.has(part))
+  return plan !== null && BY_HAND[part](kind) && (plan.every || !GROWING.has(part)) && (plan.hatch || part !== 'hatch')
 }
 
 /**
@@ -230,6 +269,16 @@ export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind):
 export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, dash?: ShapeDash): boolean {
   if (kind !== 'zone') return byHand(plan, 'outline', kind)
   return byHand(plan, dash ? 'dashes' : 'zone')
+}
+
+/**
+ * Whether a shape gets its fill lines, for the stage and for an exported drawing alike: under a plan that says
+ * them, for a kind that is filled, where the shape wears a line by hand of some width and that line is told from
+ * the fill. `line` is the colour that the line of the shape is drawn in, `fill` the solid fill under the lines:
+ * a line that stands under what a wash needs against its ground would only cloud the fill, which then stands alone.
+ */
+export function fillByHand(plan: FreehandPlan | null, kind: ShapeKind, strokeWidth: number, line: Color, fill: Color): boolean {
+  return byHand(plan, 'hatch', kind) && lineByHand(plan, kind) && isLength(strokeWidth) && contrast(line, fill) >= READS.wash
 }
 
 /** The set to choose for lines by hand: the first shipped set that says so, in the order of the choosers; null while none does. */

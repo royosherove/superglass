@@ -190,10 +190,31 @@ function part(runs: readonly ExplanationRun[], start: number, end: number): Expl
 /** No mark at all: what typed words wear where the marks beside them cannot be said. */
 const BARE: ExplanationRun = { text: '' }
 
+/** Each of these wearings once, at its first place. */
+const eachOnce = (worn: readonly ExplanationRun[]): ExplanationRun[] => worn.filter((run, at) => worn.findIndex((other) => JSON.stringify(other) === JSON.stringify(run)) === at)
+
+/** A run without its address. */
+function unlinked(run: ExplanationRun): ExplanationRun {
+  const out: ExplanationRun = { ...run }
+  delete out.link
+  return out
+}
+
+/** The run whose last word stands right before `offset`; undefined inside a run and at the start of a line. */
+function endingAt(runs: readonly ExplanationRun[], offset: number): ExplanationRun | undefined {
+  let passed = 0
+  for (const run of runs) {
+    passed += run.text.length
+    if (passed >= offset) return passed === offset && offset > 0 ? run : undefined
+  }
+  return undefined
+}
+
 /**
  * The marks that words typed at `offset` may wear, the likeliest first: those of the word they join (the words
  * before them; the words after them where a space or the start of the line stands before), those of the other
- * side, and none. Each as a run with no words.
+ * side, and none. Each as a run with no words. A LINK DOES NOT GROW AT ITS END: right after its last word they
+ * wear its other marks and not its address.
  */
 function wornAt(runs: readonly ExplanationRun[], offset: number): ExplanationRun[] {
   let passed = 0
@@ -201,14 +222,14 @@ function wornAt(runs: readonly ExplanationRun[], offset: number): ExplanationRun
   let after: ExplanationRun | undefined
   for (const run of runs) {
     const end = passed + run.text.length
-    if (offset > passed && offset <= end) before = run
+    if (offset > passed && offset <= end) before = offset === end ? unlinked(run) : run
     if (offset >= passed && offset < end) after = run
     passed = end
   }
   const words = wordsOfRuns(runs)
   const joinsNext = /^[ \n]?$/.test(words.charAt(offset - 1)) && /^[^ \n]$/.test(words.charAt(offset))
   const sides = (joinsNext ? [after, before] : [before, after]).flatMap((run) => (run ? [{ ...run, text: '' }] : []))
-  return [...sides, BARE].filter((run, at, all) => all.findIndex((other) => JSON.stringify(other) === JSON.stringify(run)) === at)
+  return eachOnce([...sides, BARE])
 }
 
 /* ------------------------------------------------- where a caret or a range stands */
@@ -492,11 +513,13 @@ function laidInto({ lines, line, offset }: Laid, run: ExplanationRun): Laid {
 
 /**
  * Words typed where a caret stands in a line, wearing the first marks that Markdown can say there: a letter
- * typed against an emphasised word joins it, since a star says nothing against a letter. `bare`: they wear none.
+ * typed against an emphasised word joins it, since a star says nothing against a letter. `bare`: they wear none
+ * where Markdown can say them so.
  */
 function typedInto(caret: Laid, words: string, around?: Around, bare = false): Stepped {
   let stepped = refused(NOT_SAID)
-  for (const worn of bare ? [BARE] : wornAt(caret.lines[caret.line].runs, caret.offset)) {
+  const wearings = wornAt(caret.lines[caret.line].runs, caret.offset)
+  for (const worn of bare ? eachOnce([BARE, ...wearings]) : wearings) {
     stepped = settled(laidInto(caret, { ...worn, text: words }), around)
     if (stepped.ok || stepped.why !== NOT_SAID) break
   }
@@ -520,6 +543,28 @@ function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): S
   const lines = [...caret.lines]
   lines.splice(line, 0, lineAs({ kind: 'text', runs: [{ text: words }] }, caret.opens ?? 'text', caret.level))
   return settled({ lines, line, offset: words.length }, around)
+}
+
+/** The runs of the line of a place; none beside a picture. */
+function runsAt(blocks: readonly ExplanationBlock[], place: Place): readonly ExplanationRun[] {
+  const block = blocks[place.block]
+  if (block === undefined || block.block === 'picture') return []
+  return block.block === 'list' ? (block.items[place.item] ?? []) : block.runs
+}
+
+/**
+ * Words typed where a caret stands among the lines (`wordsLaid`). CODE AND A LINK THAT A PERSON CLOSES BY HAND:
+ * where the words before the caret are, after the step, code or a link that ends there and that did not end
+ * there before, the caret is left outside it (`bare`): what is typed next is no more of that code or that link.
+ * That a mark came is seen in the runs that were read back, never in the letters that were typed.
+ */
+function wordsTyped(caret: Laid, words: string, around: Around | undefined, bare = false): Stepped {
+  const was = caret.opens === undefined && caret.line >= 0 ? endingAt(caret.lines[caret.line].runs, caret.offset) : undefined
+  const stepped = wordsLaid(caret, words, around, bare)
+  if (!stepped.ok || stepped.caret.opens !== undefined) return stepped
+  const now = endingAt(runsAt(stepped.blocks, stepped.caret), stepped.caret.offset)
+  const closed = now !== undefined && ((now.code === true && was?.code !== true) || (now.link !== undefined && now.link !== was?.link))
+  return closed ? { ...stepped, caret: { ...stepped.caret, bare: true } } : stepped
 }
 
 /** How many units the character before (`back`) or after `offset` has. */
@@ -567,8 +612,9 @@ export function deleted(blocks: readonly ExplanationBlock[], at: Caret | Range, 
 }
 
 /**
- * Words typed at a caret, or in place of a range. They wear the marks of the word they join (`wornAt`). With
- * `around`, the blocks are a few lines of a longer note.
+ * Words typed at a caret, or in place of a range. They wear the marks of the word they join (`wornAt`), and the
+ * caret stands outside code or a link that they closed (`wordsTyped`). With `around`, the blocks are a few lines
+ * of a longer note.
  */
 export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string, around?: Around): Stepped {
   if (text.length > bounds.text) return refused(NO_ROOM)
@@ -577,15 +623,15 @@ export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, te
   if ('from' in at) {
     const ends = endsOf(blocks, lines, at)
     if (!ends) return refused(NO_SUCH_PLACE)
-    return wordsLaid(cutOut(lines, ...ends), words, around)
+    return wordsTyped(cutOut(lines, ...ends), words, around)
   }
   if (at.opens !== undefined) {
     const after = openAfter(blocks, at)
-    return after === null ? refused(NO_SUCH_PLACE) : wordsLaid({ lines, line: after, offset: 0, ...openAs(at.opens, at.level) }, words, around)
+    return after === null ? refused(NO_SUCH_PLACE) : wordsTyped({ lines, line: after, offset: 0, ...openAs(at.opens, at.level) }, words, around)
   }
   const here = stoodAt(blocks, lines, at)
   if (!here) return refused(NO_SUCH_PLACE)
-  const stepped = wordsLaid({ lines, ...here }, (at.space ? ' ' : '') + words, around, at.bare)
+  const stepped = wordsTyped({ lines, ...here }, (at.space ? ' ' : '') + words, around, at.bare)
   // A space that waits after a caret outside the marks is no word yet: the caret is outside them still.
   return at.bare && stepped.ok && stepped.caret.space ? { ...stepped, caret: { ...stepped.caret, bare: true } } : stepped
 }

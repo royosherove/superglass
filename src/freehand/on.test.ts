@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
-import { FREEHAND_FULL, FREEHAND_MOST, byHand, freehandLoad, freehandPlan, freehandSet, linesOf, mostPieces, type FreehandLoad, type FreehandPlan, type Part } from './on'
+import { FILL } from './fillLines'
+import { FREEHAND_FULL, FREEHAND_MOST, byHand, fillByHand, freehandLoad, freehandPlan, freehandSet, linesOf, mostPieces, type FreehandLoad, type FreehandPlan, type Part } from './on'
 
 /*
  * The one place that says whether the lines of a drawing are drawn by hand, and how many passes its size allows.
@@ -52,8 +53,11 @@ function zoneOf(width: number, depth: number, dash?: ShapeDash): NodeItem {
   return { id: 'zone', kind: 'zone', size: { width, depth, height: 1 }, style: { ...(dash && { dash }) } } as NodeItem
 }
 
-/** A load of so much in all, of which the shapes alone weigh so much. */
-const weighing = (all: number, shapes = 0): FreehandLoad => ({ all, shapes })
+/** The kinds that are filled with lines: a plain solid under a flat top. */
+const FILLED: readonly ShapeKind[] = ['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder']
+
+/** A load of so much in all, of which the shapes alone weigh so much, with fill lines that weigh so much aside. */
+const weighing = (all: number, shapes = 0, fills = 0): FreehandLoad => ({ all, shapes, fills })
 
 function connectors(count: number): Record<ID, EdgeItem> {
   return Object.fromEntries(Array.from({ length: count }, (_, k) => [`line-${k}`, { id: `line-${k}` } as EdgeItem]))
@@ -231,7 +235,7 @@ describe('of the shipped sets as the build has them', () => {
     expect(SHIPPED_SETS.map((set) => set.id)).toContain(penned)
     const shapeTheme = penned!
     expect(linesOf({ shapeTheme })).toBe('freehand')
-    expect(freehandPlan({ shapeTheme }, weighing(FREEHAND_FULL))).toEqual({ passes: 2, every: true, hatch: false })
+    expect(freehandPlan({ shapeTheme }, weighing(FREEHAND_FULL))).toEqual({ passes: 2, every: true, hatch: true })
     expect(freehandPlan({ shapeTheme }, weighing(FREEHAND_FULL + 1))).toEqual({ passes: 1, every: true, hatch: false })
     expect(freehandPlan({ shapeTheme }, weighing(FREEHAND_MOST))).toEqual({ passes: 1, every: true, hatch: false })
     expect(freehandPlan({ shapeTheme }, weighing(FREEHAND_MOST + 1))).toEqual({ passes: 1, every: false, hatch: false })
@@ -241,6 +245,142 @@ describe('of the shipped sets as the build has them', () => {
     const asked = PARTS.flatMap((part) => [undefined, ...KINDS].map((kind) => byHand(null, part, kind)))
     expect(asked).toHaveLength(PARTS.length * (KINDS.length + 1))
     expect(asked.filter(Boolean)).toEqual([])
+  })
+})
+
+/** A shape of a kind and a size with a line so wide, as a file says it. */
+function sized(kind: ShapeKind, width: unknown, depth: unknown, strokeWidth: unknown = 2, id = 'sized'): NodeItem {
+  return { id, kind, size: { width, depth, height: 20 }, style: { strokeWidth } } as NodeItem
+}
+
+/** Shapes of the usual size of a box, each with a line of 2. */
+function usual(count: number, kind: ShapeKind = 'box'): Record<ID, NodeItem> {
+  return Object.fromEntries(Array.from({ length: count }, (_, k) => [`usual-${k}`, sized(kind, 160, 80, 2, `usual-${k}`)]))
+}
+
+/** What the fill lines of a shape of the usual size weigh: the lines that cross its box, five widths of its line apart. */
+const USUAL_FILL = 17
+
+describe('what the fill lines of a drawing weigh, aside from its lines', () => {
+  const fills = (...shapes: NodeItem[]): number => freehandLoad({ nodes: Object.fromEntries(shapes.map((shape, k) => [`s-${k}`, shape])), edges: {} }).fills
+
+  it.each(FILLED)('a %s of the usual size weighs about the strokes of its fill, and its other sums are what they were', (kind) => {
+    expect(Math.ceil(((160 + 80) * FILL.slantSine) / (FILL.gapWidths * 2))).toBe(USUAL_FILL)
+    const load = freehandLoad({ nodes: usual(3, kind), edges: {} })
+    expect(load.fills).toBe(3 * USUAL_FILL)
+    expect([load.all, load.shapes]).toEqual([3 * WEIGHS.find(([known]) => known === kind)![1], 3 * WEIGHS.find(([known]) => known === kind)![1]])
+  })
+
+  it('a shape weighs the same on whatever layer it says it lies: the load is handed no layer and nothing of what is shown', () => {
+    const onALayer = { ...sized('box', 160, 80), layerId: 'a-layer-that-is-hidden' } as NodeItem
+    expect(fills(onALayer, sized('box', 160, 80))).toBe(2 * USUAL_FILL)
+  })
+
+  it.each(KINDS.filter((kind) => !FILLED.includes(kind)))('a %s is not filled with lines and weighs nought there', (kind) => {
+    expect(fills(sized(kind, 160, 80))).toBe(0)
+  })
+
+  it('a kind that the table does not know weighs nought', () => {
+    expect(fills(sized('constructor' as ShapeKind, 160, 80), sized('__proto__' as ShapeKind, 160, 80), sized(undefined as unknown as ShapeKind, 160, 80))).toBe(0)
+  })
+
+  it('a shape of a kind alone, with no size and no style, weighs nought', () => {
+    expect(freehandLoad({ nodes: shapes(5, 'box'), edges: {} })).toEqual({ all: 40, shapes: 40, fills: 0 })
+  })
+
+  it.each([
+    ['a width that is no number', sized('box', Number.NaN, 80)],
+    ['a depth without end', sized('box', 160, Number.POSITIVE_INFINITY)],
+    ['a width of nought', sized('box', 0, 80)],
+    ['a depth under nought', sized('box', 160, -80)],
+    ['a size in a text', sized('box', '160', '80')],
+    ['a line of nought', sized('box', 160, 80, 0)],
+    ['a line under nought', sized('box', 160, 80, -2)],
+    ['a line that is no number', sized('box', 160, 80, Number.NaN)],
+    ['a line without end', sized('box', 160, 80, Number.POSITIVE_INFINITY)],
+    ['a line in a text', sized('box', 160, 80, '2')],
+    ['a size that is no object', { id: 'odd', kind: 'box', size: 7, style: { strokeWidth: 2 } } as unknown as NodeItem],
+    ['a style that is null', { id: 'odd', kind: 'box', size: { width: 160, depth: 80, height: 20 }, style: null } as unknown as NodeItem],
+  ] as const)('a shape whose size or whose width of line is no finite number above nought weighs nought: %s', (_, shape) => {
+    expect(fills(shape)).toBe(0)
+  })
+
+  it.each([
+    ['a box 100,000 wide', sized('box', 100_000, 100_000)],
+    ['a box as wide as a number goes', sized('box', Number.MAX_VALUE, 80)],
+    ['a box whose two sides overflow together', sized('box', Number.MAX_VALUE, Number.MAX_VALUE)],
+    ['a line of a hair', sized('box', 160, 80, Number.MIN_VALUE)],
+  ] as const)('a shape weighs %i at the most, whatever its size and its line: %s', (_, shape) => {
+    expect(FILL.lines).toBe(64)
+    expect(fills(shape)).toBe(FILL.lines)
+  })
+
+  it('a second asking with the same tables walks nothing, and the three sums come from one walk', () => {
+    const nodes = counted(usual(40))
+    const edges = counted(connectors(3))
+    const first = freehandLoad({ nodes: nodes.table, edges: edges.table })
+    expect([nodes.walks(), edges.walks()]).toEqual([1, 1])
+    expect(freehandLoad({ nodes: nodes.table, edges: edges.table })).toBe(first)
+    expect([nodes.walks(), edges.walks()]).toEqual([1, 1])
+    expect(first).toEqual({ all: 40 * 8 + 3 * 8, shapes: 40 * 8, fills: 40 * USUAL_FILL })
+  })
+
+  it('20,000 boxes 100,000 wide: the fill lines weigh 64 a shape and the lines what they weigh without a size', () => {
+    const nodes = Object.fromEntries(Array.from({ length: 20_000 }, (_, k) => [`wide-${k}`, sized('box', 100_000, 100_000, 2, `wide-${k}`)]))
+    expect(freehandLoad({ nodes, edges: {} })).toEqual({ all: 160_000, shapes: 160_000, fills: 20_000 * FILL.lines })
+  })
+})
+
+describe('which drawings and which shapes get fill lines', () => {
+  const penned = freehandSet()!
+  const SAYS: FreehandPlan = { passes: 2, every: true, hatch: true }
+  const INK = '#16181d'
+  const PALE = '#ffffff'
+
+  it('a light drawing under the set by hand says fill lines, and no drawing under another set has a plan to say them', () => {
+    const light = freehandLoad({ nodes: usual(12), edges: connectors(4) })
+    expect(freehandPlan({ shapeTheme: penned }, light)).toEqual(SAYS)
+    for (const shapeTheme of ['classic', 'x-a-set-from-outside', '', 'freehand']) expect(freehandPlan({ shapeTheme }, light)).toBeNull()
+  })
+
+  it('a drawing that weighs the whole budget with its fill lines says them; one more, and it does not: the passes and every line stay as they were', () => {
+    expect(freehandPlan({ shapeTheme: penned }, weighing(FREEHAND_FULL - 500, 0, 500))).toEqual(SAYS)
+    expect(freehandPlan({ shapeTheme: penned }, weighing(FREEHAND_FULL - 500, 0, 501))).toEqual({ passes: 2, every: true, hatch: false })
+    expect(freehandPlan({ shapeTheme: penned }, weighing(FREEHAND_FULL + 1, 0, 0))).toEqual({ passes: 1, every: true, hatch: false })
+    expect(freehandPlan({ shapeTheme: penned }, weighing(FREEHAND_MOST + 1, 0, 0))).toEqual({ passes: 1, every: false, hatch: false })
+    for (const fills of [Number.NaN, Number.POSITIVE_INFINITY]) expect(freehandPlan({ shapeTheme: penned }, weighing(8, 8, fills))).toEqual({ passes: 2, every: true, hatch: false })
+  })
+
+  it('boxes of the usual size keep their fill lines up to 8,000 of them', () => {
+    const [most, more] = [8_000, 8_001].map((count) => freehandPlan({ shapeTheme: penned }, freehandLoad({ nodes: usual(count), edges: {} })))
+    expect(8_000 * (8 + USUAL_FILL)).toBe(FREEHAND_FULL)
+    expect([most, more]).toEqual([SAYS, { passes: 2, every: true, hatch: false }])
+  })
+
+  it('the part of the fill lines is by hand for the eight filled kinds under a plan that says them, and for no kind under a plan that does not', () => {
+    expect(KINDS.filter((kind) => byHand(SAYS, 'hatch', kind))).toEqual(KINDS.filter((kind) => FILLED.includes(kind)))
+    expect(KINDS.filter((kind) => byHand(SAYS, 'hatch', kind))).toHaveLength(8)
+    expect([byHand(SAYS, 'hatch'), byHand(SAYS, 'hatch', 'constructor' as ShapeKind)]).toEqual([false, false])
+    for (const plan of [null, { ...SAYS, hatch: false }, { passes: 1, every: false, hatch: false }] as const) expect([undefined, ...KINDS].filter((kind) => byHand(plan, 'hatch', kind))).toEqual([])
+    // A plan that says them without every line still fills: the fill lines have a bound of their own, 64 a shape.
+    expect(byHand({ passes: 1, every: false, hatch: true }, 'hatch', 'box')).toBe(true)
+  })
+
+  it('a shape gets its fill lines by the plan, its kind, the width of its line and whether the line reads on its fill', () => {
+    expect(FILLED.filter((kind) => fillByHand(SAYS, kind, 2, INK, PALE))).toEqual(FILLED)
+    expect(KINDS.filter((kind) => fillByHand(SAYS, kind, 2, INK, PALE))).toEqual(KINDS.filter((kind) => FILLED.includes(kind)))
+    expect(KINDS.filter((kind) => fillByHand({ ...SAYS, hatch: false }, kind, 2, INK, PALE))).toEqual([])
+    expect(KINDS.filter((kind) => fillByHand(null, kind, 2, INK, PALE))).toEqual([])
+    expect([0, -2, Number.NaN, Number.POSITIVE_INFINITY].filter((width) => fillByHand(SAYS, 'box', width, INK, PALE))).toEqual([])
+  })
+
+  it.each([
+    ['ink on white', '#16181d', '#ffffff', true],
+    ['a grey that stands 1.3 to 1 and more on white', '#dedede', '#ffffff', true],
+    ['a grey that stands under 1.3 to 1 on white', '#e6e6e6', '#ffffff', false],
+    ['the fill itself', '#4c6ef5', '#4c6ef5', false],
+  ] as const)('the fill lines are drawn where the line stands 1.3 to 1 or more against the fill: %s', (_, line, fill, drawn) => {
+    expect(fillByHand(SAYS, 'box', 2, line, fill)).toBe(drawn)
   })
 })
 
@@ -276,7 +416,7 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
   it('10,000 boxes with 15,000 connectors get two passes, one connector more gets one', async () => {
     const on = await theOnePlace()
     const nodes = shapes(10_000, 'box')
-    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(15_000) }))).toEqual({ passes: 2, every: true, hatch: false })
+    expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(15_000) }))).toEqual({ passes: 2, every: true, hatch: true })
     expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes, edges: connectors(15_001) }))).toEqual({ passes: 1, every: true, hatch: false })
   })
 
@@ -289,10 +429,10 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     [1_320_000, 1, false],
     [Number.POSITIVE_INFINITY, 1, false],
     [Number.NaN, 1, false],
-  ])('a load of %d gets %i passes, every line by hand: %s, and no fill lines', async (load, passes, every) => {
+  ])('a load of %d gets %i passes, every line by hand: %s, and fill lines up to the whole budget alone', async (load, passes, every) => {
     const on = await theOnePlace()
     expect(FREEHAND_MOST).toBe(400_000)
-    expect(on.freehandPlan({ shapeTheme: 'quill' }, weighing(load))).toEqual({ passes, every, hatch: false })
+    expect(on.freehandPlan({ shapeTheme: 'quill' }, weighing(load))).toEqual({ passes, every, hatch: load <= FREEHAND_FULL })
     expect(on.freehandPlan({ shapeTheme: 'ruler' }, weighing(load))).toBeNull()
   })
 
@@ -314,13 +454,13 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     const round = (count: number): Record<ID, NodeItem> => Object.fromEntries(Object.entries(shapes(count, 'roundedBox')).map(([id, shape], k) => [id, { ...shape, position: { x: (k % 2) * 300, z: 0 } }]))
     const lines = between(Array.from({ length: 8_000 }, () => ['shape-0', 'shape-1'] as const))
     const large = on.freehandLoad({ nodes: round(5_000), edges: lines })
-    expect(large).toEqual({ all: 250_000 + 8_000 * (8 + 2 * 18), shapes: 250_000 })
+    expect(large).toEqual({ all: 250_000 + 8_000 * (8 + 2 * 18), shapes: 250_000, fills: 0 })
     const plan = on.freehandPlan({ shapeTheme: 'pen' }, large)
     expect(plan).toEqual({ passes: 1, every: false, hatch: false })
     expect([on.lineByHand(plan, 'roundedBox'), on.byHand(plan, 'connector'), on.byHand(plan, 'head')]).toEqual([true, false, false])
     expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes: round(8_000), edges: {} }))).toEqual({ passes: 1, every: true, hatch: false })
     expect(on.freehandPlan({ shapeTheme: 'pen' }, on.freehandLoad({ nodes: round(8_001), edges: {} }))).toBeNull()
-    expect(on.freehandLoad({ nodes: shapes(20_000, 'person'), edges: {} })).toEqual({ all: 1_600_000, shapes: 1_600_000 })
+    expect(on.freehandLoad({ nodes: shapes(20_000, 'person'), edges: {} })).toEqual({ all: 1_600_000, shapes: 1_600_000, fills: 0 })
   })
 
   it.each<FreehandPlan>([

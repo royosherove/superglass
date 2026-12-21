@@ -51,6 +51,8 @@ const drawn = (ops: readonly unknown[] = []): ArchDocument => applyOps(createDoc
 const working = (ops: readonly unknown[] = []): ArchDocument => madeToSayWork(drawn(ops))
 /** The key of an older script, which is taken and decides nothing. */
 const MARK = { op: 'setFactory', picture: true }
+/** What the operation answers the key of an older script with, to the letter. */
+const TAKEN = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
 /** A story of the drawing whose second step cannot happen: the work is at Orders then, not at Payments. */
 const STORY = { op: 'setScenario', scenario: 'An order', starts: ['Web app'], steps: [{ hop: 'Web app -> API gateway' }, { hop: 'Payments -> API gateway' }] }
 /** The one sentence that heads a run where nothing in the drawing says how work runs: of the lead that was taken, of a load that was asked. */
@@ -197,10 +199,11 @@ describe('a drawing in which nothing says how work runs', () => {
     expect(runScenario(drawn([STORY]), { scenario: 'An order' })).not.toHaveProperty('picture')
   })
 
-  it('a file saved with the key of an older file opens and is written with it, and the outline says the same with it and without', () => {
-    const doc = drawn([MARK])
+  it('the key of an older script leaves the written text as it was, and the outline says the same with it and without', () => {
+    const plain = drawn()
+    const doc = applyOps(plain, [MARK]).doc
     const saved = serializeDocument(doc)
-    expect(saved).toContain('"picture": true')
+    expect(saved).toBe(serializeDocument(plain))
     expect(notMeantToRun(parseDocument(saved).doc)).toBe(true)
     expect(describeDocument(doc)).toContain(QUIET_LINE)
     expect(serializeDocument(drawn())).not.toContain('"picture"')
@@ -211,7 +214,6 @@ describe('a drawing in which nothing says how work runs', () => {
   })
 
   it('"setFactory" needs "office", takes the key of an older script and says that it changes nothing; a change says what the drawing came to say', () => {
-    const TAKEN = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
     expect(() => applyOps(drawn(), [{ op: 'setFactory' }])).toThrow('"office" is required')
     expect(applyOps(drawn(), [MARK]).results[0].say).toBe(TAKEN)
     expect(applyOps(drawn(), [{ op: 'setFactory', office: { to: 18 }, picture: false }]).results[0].say).toBe(`set the office hours, and ${TAKEN}`)
@@ -286,5 +288,34 @@ describe('the factory\'s answer in parts ("only", "scenario")', () => {
     expect(() => readFactoryAsked(new URLSearchParams('only=findings&only=scenarios'))).toThrow('The factory\'s answer takes "only", "scenario" once: "only" is given more than once.')
     expect(readFactoryAsked(new URLSearchParams('only=findings&scenario=s3'))).toEqual({ only: 'findings', scenario: 's3' })
     expect(() => factoryReport(doc, { scenario: 'No such story' })).toThrow(/An order/)
+  })
+})
+
+describe('"setFactory" with the key of an older script', () => {
+  /** The drawing with a factory part of its own: its office hours were set. */
+  const withPart = (): ArchDocument => drawn([{ op: 'setFactory', office: { from: 6, to: 14 } }])
+
+  it.each([
+    ['true, on a drawing with no factory part', drawn, true],
+    ['false, on a drawing with no factory part', drawn, false],
+    ['true, on a drawing with a factory part', withPart, true],
+    ['false, on a drawing with a factory part', withPart, false],
+  ] as const)('%s: the written text is as it was to the byte, no factory part is made, and the answer is the one sentence', (_name, make, picture) => {
+    const before = make()
+    const text = serializeDocument(before)
+    const sent = applyOps(before, [{ op: 'setFactory', picture }])
+    expect(serializeDocument(sent.doc)).toBe(text)
+    expect(sent.doc.factory === undefined).toBe(before.factory === undefined)
+    expect(sent.results[0].say).toBe(TAKEN)
+  })
+
+  it.each([true, false])('%s beside office hours: the hours are set and no key is written', (picture) => {
+    const hours = { op: 'setFactory', office: { to: 19 } }
+    const before = withPart()
+    const sent = applyOps(before, [{ ...hours, picture }])
+    expect(sent.doc.factory?.office).toEqual({ from: 6, to: 19, weekends: false })
+    expect(serializeDocument(sent.doc)).toBe(serializeDocument(applyOps(before, [hours]).doc))
+    expect(serializeDocument(sent.doc)).not.toContain('"picture"')
+    expect(sent.results[0].say).toBe(`set the office hours, and ${TAKEN}`)
   })
 })

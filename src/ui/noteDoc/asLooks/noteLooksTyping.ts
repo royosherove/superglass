@@ -314,7 +314,7 @@ export function selected(blocks: readonly ExplanationBlock[], caret: Caret | nul
   const at = caretOrRange(from, to)
   if ('from' in at) return at
   const afterSpace = around?.space === true && around.opens === undefined && samePlace(around, at) && anchor.offset > at.offset
-  // And at the place of a caret that a paste left outside the marks before it, it is that caret.
+  // And at the place of a caret that a step left outside the marks before it, it is that caret.
   const outside = around?.bare === true && around.opens === undefined && samePlace(around, at)
   return afterSpace || outside ? around : at
 }

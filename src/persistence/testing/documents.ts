@@ -324,7 +324,6 @@ const FACTORY_DOC = {
   ],
   kept: [KEPT_RUN],
   today: { leadTime: 777_600, perDay: 3, costPerDone: 410, peopleTime: 21_600, personHour: 80, workingDays: 220, from: 'The delivery lead of Northwind' },
-  picture: true,
 } satisfies Complete<FactoryDoc>
 
 /**
@@ -1149,9 +1148,7 @@ export function problems(doc: ArchDocument): string[] {
   }
 
   function factoryPart(value: unknown): void {
-    if (!plain(value, 'factory', ['scenarios', 'kinds', 'office', 'kept'], ['movies', 'picture', 'today'])) return
-    // The mark of a drawing that is not meant to run says true or is not there.
-    check(!('picture' in value) || value.picture === true, 'the mark of a drawing that is not meant to run')
+    if (!plain(value, 'factory', ['scenarios', 'kinds', 'office', 'kept'], ['movies', 'today'])) return
     if (plain(value.office, 'office hours', ['from', 'to', 'weekends'])) {
       check(num(value.office.from, 0, 24) && num(value.office.to, 0, 24) && bool(value.office.weekends), 'office hours values')
     }

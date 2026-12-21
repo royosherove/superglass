@@ -19,15 +19,20 @@ vi.mock('../../freehand/outline', async (original) => {
 
 import { FREEHAND_ROLE, partsByHand } from '../../export/flat/freehand'
 import { dashesRound } from '../../freehand/dashes'
+import { FILL, freehandFill } from '../../freehand/fillLines'
 import { FREEHAND_FULL } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
 import { NO_ZONE_WALLS, ZONE_WALLS_USUAL, zoneWalled, zoneWallTop } from '../../geometry/zoneWall'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
+import type { StrokeRibbon } from '../../geometry/strokeRibbon'
+import { isDark } from '../../model/colors'
 import { createDocument, createNode } from '../../model/defaults'
-import type { ArchDocument, ShapeKind } from '../../model/types'
-import { keepsDetails, LINE_LIFT, outlineByHand, outlinePasses, zoneDashesByHand } from './freehandLine'
+import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
+import { filledByHand, keepsDetails, LINE_LIFT, nameBlock, outlineByHand, outlinePasses, withFill, zoneDashesByHand } from './freehandLine'
+import { faceLabelBox } from './labelLayout'
+import { fitScale, fontVariant, layoutText } from './textFit'
 
 /**
  * The line by hand round a plain shape on the stage, as numbers: which line it is, where it lies, and when
@@ -186,5 +191,182 @@ describe('how often a drawing draws the outline of a shape by hand', () => {
   it('once in a drawing that weighs more than the whole budget', () => {
     expect(outlinePasses(drawing(QUILL, FREEHAND_FULL / 8), 'box')).toBe(2)
     expect(outlinePasses(drawing(QUILL, FREEHAND_FULL / 8 + 1), 'box')).toBe(1)
+  })
+})
+
+describe('the fill lines of a plain shape, in the one ribbon of its line', () => {
+  /** The kinds whose fill gets lines: a plain solid under a flat top. */
+  const EIGHT: readonly ShapeKind[] = [...SEVEN, 'cylinder']
+  const OTHERS: readonly ShapeKind[] = ['person', 'actor', 'image', 'zone', 'pipe', 'note', 'text']
+  const USUAL = { width: 160, depth: 80, height: 24 }
+  /** The pieces of the outline of a box at two passes: four sides, twice, six pieces each. */
+  const OUTLINE = 48
+  const STROKES = 17
+
+  const piecesOf = (ribbon: StrokeRibbon): number => ribbon.indices.length / 6
+  /** The four corners of a piece of a ribbon, as seen from above. */
+  const cornersOf = (ribbon: StrokeRibbon, piece: number): { x: number; y: number; z: number }[] => [0, 1, 2, 3].map((corner) => ({ x: ribbon.positions[(piece * 4 + corner) * 3], y: ribbon.positions[(piece * 4 + corner) * 3 + 1], z: ribbon.positions[(piece * 4 + corner) * 3 + 2] }))
+  /** How wide a piece is where it begins. */
+  const wideAt = (ribbon: StrokeRibbon, piece: number): number => {
+    const [left, right] = cornersOf(ribbon, piece)
+    return Math.sqrt((left.x - right.x) ** 2 + (left.z - right.z) ** 2)
+  }
+  const outline = (): StrokeRibbon => outlineByHand('n-one', 'box', USUAL, 2, 2)!
+
+  /** A drawing under a set with one shape of a kind, as the file says it. */
+  function oneShape(shapeTheme: string, kind: ShapeKind, change: (node: NodeItem) => void = () => {}): { doc: ArchDocument; node: NodeItem } {
+    const doc = drawing(shapeTheme, 0)
+    const node = createNode({ id: 'n-one', kind, layerId: doc.layers[0].id, label: 'Orders' })
+    change(node)
+    doc.nodes[node.id] = node
+    return { doc, node }
+  }
+  const filled = (shapeTheme: string, kind: ShapeKind, change?: (node: NodeItem) => void): boolean => {
+    const { doc, node } = oneShape(shapeTheme, kind, change)
+    return filledByHand(doc, node)
+  }
+
+  it('a box of the usual size wears ONE ribbon: the 48 pieces of its outline at two passes, to the number, and then six pieces for each stroke of its fill', () => {
+    const strokes = strokesOf(freehandFill('n-one', bodyOutlines('box', USUAL.width, USUAL.depth), 2))
+    const whole = withFill(outline(), 'n-one', 'box', USUAL, 2)
+    expect([piecesOf(outline()), strokes.length]).toEqual([OUTLINE, STROKES])
+    expect(piecesOf(whole)).toBe(OUTLINE + STROKES * 6)
+    expect([...whole.positions.subarray(0, OUTLINE * 12)]).toEqual([...outline().positions])
+    expect([...whole.indices.subarray(0, OUTLINE * 6)]).toEqual([...outline().indices])
+    expect(whole.left).toBe(0)
+  })
+
+  it('the pieces of the fill are half as wide as the line and lie at the height of the line', () => {
+    const whole = withFill(outline(), 'n-one', 'box', USUAL, 2)
+    const height = outlineHeight('box', USUAL) + LINE_LIFT
+    expect(wideAt(whole, 0)).toBeCloseTo(2, 4)
+    for (let stroke = 0; stroke < STROKES; stroke++) expect(wideAt(whole, OUTLINE + stroke * 6)).toBeCloseTo(2 * FILL.widthShare, 4)
+    const heights = new Set(Array.from({ length: piecesOf(whole) }, (_, piece) => cornersOf(whole, piece).map((corner) => corner.y)).flat())
+    expect([...heights]).toEqual([Math.fround(height)])
+  })
+
+  it.each(EIGHT)('one stroke of one pass for every piece that the ground gives, whatever the passes of the line: %s', (kind) => {
+    const strokes = strokesOf(freehandFill('n-one', bodyOutlines(kind, USUAL.width, USUAL.depth), 2))
+    expect(strokes.length).toBeGreaterThan(8)
+    for (const passes of [1, 2] as const) {
+      const line = outlineByHand('n-one', kind, USUAL, 2, passes)!
+      expect(piecesOf(withFill(line, 'n-one', kind, USUAL, 2)) - piecesOf(line)).toBe(strokes.length * 6)
+    }
+  })
+
+  it('where the ground gives nothing the ribbon is the ribbon of the line, the very same', () => {
+    const line = outline()
+    expect(withFill(line, 'n-one', 'box', USUAL, 2, { x: 0, z: 0, width: 4_000, depth: 4_000 })).toBe(line)
+    expect(withFill(line, 'n-one', 'box', { ...USUAL, width: Number.NaN }, 2)).toBe(line)
+    expect(withFill(line, 'n-one', 'box', USUAL, Number.POSITIVE_INFINITY)).toBe(line)
+  })
+
+  it('the lines are the same wherever the shape stands and however it is turned: they are made in its own frame', () => {
+    const here = oneShape(QUILL, 'box').node
+    const there = { ...here, position: { x: 4_321, z: -987 }, lift: 30 }
+    expect(nameBlock(there)).toEqual(nameBlock(here))
+    expect(withFill(outline(), here.id, 'box', here.size, 2, nameBlock(there))).toEqual(withFill(outline(), here.id, 'box', here.size, 2, nameBlock(here)))
+  })
+
+  it.each(EIGHT)('under a set that draws by hand the fill of a %s gets lines', (kind) => {
+    expect(filled(QUILL, kind)).toBe(true)
+    expect(filled('classic', kind)).toBe(false)
+  })
+
+  it.each(OTHERS)('the fill of a %s gets none', (kind) => {
+    expect(filled(QUILL, kind, (node) => void (node.style.strokeWidth = 2))).toBe(false)
+  })
+
+  it('a picture shape gets none', () => {
+    const doc = drawing(QUILL, 0)
+    const node = createNode({ id: 'n-art', art: 'tiles/planning', layerId: doc.layers[0].id })
+    doc.nodes[node.id] = node
+    expect([node.kind, filledByHand(doc, node)]).toEqual(['art', false])
+  })
+
+  it('none for a line of no width, and none where the colour of the line stands under 1.3 to 1 against the fill', () => {
+    expect(filled(QUILL, 'box', (node) => void (node.style.strokeWidth = 0))).toBe(false)
+    expect(filled(QUILL, 'box', (node) => void (node.style.stroke = node.style.fill))).toBe(false)
+    expect(filled(QUILL, 'box', (node) => void (node.style.stroke = isDark(node.style.fill) ? '#ffffff' : '#000000'))).toBe(true)
+    // A line with no colour of its own on a fill that the ink of the canvas is not told from keeps the shade of the fill: that one reads.
+    expect(filled(QUILL, 'box', (node) => void (node.style.fill = '#f5f7fb'))).toBe(true)
+  })
+
+  it('none in a drawing that is too heavy with its fill lines: the line of every shape stays by hand, twice', () => {
+    const count = Math.floor(FREEHAND_FULL / (8 + STROKES)) + 1
+    const doc = drawing(QUILL, count)
+    for (const node of Object.values(doc.nodes)) node.size = { ...USUAL }
+    const node = doc.nodes['n-0']
+    expect([filledByHand(doc, node), outlinePasses(doc, 'box')]).toEqual([false, 2])
+    delete doc.nodes[`n-${count - 1}`]
+    expect(filledByHand({ ...doc, nodes: { ...doc.nodes } }, node)).toBe(true)
+  })
+
+  describe('the block of the name', () => {
+    const named = (kind: ShapeKind, label: string, change: (node: NodeItem) => void = () => {}): NodeItem => oneShape(QUILL, kind, (node) => {
+      node.label = label
+      node.size = { ...USUAL }
+      change(node)
+    }).node
+    /** The room that the stage lays that name in on the face of an unturned shape, by the functions that the stage asks. */
+    function laid(node: NodeItem): { width: number; depth: number; size: number } {
+      const variant = fontVariant(node.style.bold, node.style.italic)
+      const { maxWidth, maxHeight } = faceLabelBox(node.kind, node.size, node.style.fontSize)
+      const scale = fitScale(node.label, node.style.fontSize, maxWidth, maxHeight, variant, node.style.font)
+      const block = layoutText(node.label, node.style.fontSize * scale, maxWidth, variant, node.style.font)
+      return { width: block.width, depth: block.height, size: node.style.fontSize * scale }
+    }
+
+    it.each(EIGHT)('is the room that the stage lays the name in on the face, with a margin of 0.35 of the size it is drawn at all round: %s', (kind) => {
+      const node = named(kind, 'Orders of the day')
+      const room = laid(node)
+      const block = nameBlock(node)!
+      expect([block.x, block.z]).toEqual([0, 0])
+      expect(block.width).toBeCloseTo(room.width + 2 * FILL.blockMargin * room.size, 9)
+      expect(block.depth).toBeCloseTo(room.depth + 2 * FILL.blockMargin * room.size, 9)
+    })
+
+    it('grows with a name of three lines, and is the same block whether the name lies or stands and while it is typed: it reads the file alone', () => {
+      const [one, three] = [named('box', 'Orders'), named('box', 'Orders\nof the\nday')]
+      expect(nameBlock(three)!.depth).toBeGreaterThan(nameBlock(one)!.depth * 2)
+      expect(nameBlock(one)).toBe(nameBlock(one))
+    })
+
+    it('a shape turned a quarter has the block turned with it, and at any other turn the box of the level name in its own frame', () => {
+      const level = nameBlock(named('box', 'Orders of the day', (node) => void (node.size = { width: 120, depth: 120, height: 24 })))!
+      const quarter = nameBlock(named('box', 'Orders of the day', (node) => void Object.assign(node, { size: { width: 120, depth: 120, height: 24 }, rotation: 90 })))!
+      const eighth = nameBlock(named('box', 'Orders of the day', (node) => void Object.assign(node, { size: { width: 120, depth: 120, height: 24 }, rotation: 45 })))!
+      expect(quarter.width).toBeCloseTo(level.depth, 9)
+      expect(quarter.depth).toBeCloseTo(level.width, 9)
+      expect(eighth.width).toBeCloseTo((level.width + level.depth) * Math.SQRT1_2, 9)
+      expect(eighth.depth).toBeCloseTo(eighth.width, 9)
+    })
+
+    it('no block for an empty name, for a name of blanks, for a name under its shape and for a title in a corner', () => {
+      expect([named('box', ''), named('box', '   '), named('person', 'Reviewer'), named('zone', 'Sandbox')].map(nameBlock)).toEqual([undefined, undefined, undefined, undefined])
+    })
+
+    it.each(EIGHT)('no fill line runs through the name of a %s: no corner of a piece of the fill lies in the room of the name', (kind) => {
+      const node = named(kind, 'Orders of the day')
+      const room = laid(node)
+      const line = outlineByHand(node.id, kind, USUAL, 2, 2)!
+      const [bare, whole] = [withFill(line, node.id, kind, USUAL, 2), withFill(line, node.id, kind, USUAL, 2, nameBlock(node))]
+      const inRoom = (ribbon: StrokeRibbon): number => {
+        let inside = 0
+        for (let piece = piecesOf(line); piece < piecesOf(ribbon); piece++) for (const corner of cornersOf(ribbon, piece)) if (Math.abs(corner.x) < room.width / 2 && Math.abs(corner.z) < room.depth / 2) inside++
+        return inside
+      }
+      expect(inRoom(bare)).toBeGreaterThan(0)
+      expect(inRoom(whole)).toBe(0)
+      expect(piecesOf(whole)).toBeGreaterThan(piecesOf(line))
+    })
+
+    it('a shape 100,000 wide with a name of 10,000 letters has no more strokes than the ground allows a shape', () => {
+      const node = named('box', 'word '.repeat(2_000), (wide) => void (wide.size = { width: 100_000, depth: 100_000, height: 24 }))
+      const line = outlineByHand(node.id, 'box', node.size, 2, 2)!
+      const strokes = (piecesOf(withFill(line, node.id, 'box', node.size, 2, nameBlock(node))) - piecesOf(line)) / 6
+      expect(strokes).toBeGreaterThan(0)
+      expect(strokes).toBeLessThanOrEqual(FILL.pieces)
+    })
   })
 })

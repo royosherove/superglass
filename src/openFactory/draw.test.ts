@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDiagram } from '../api/check'
 import { factoryDrawing } from '../api/openFactory'
 import { createFromOps } from '../api/ops'
-import { carriesOldKey, metOf, withOldKey } from '../import/testing/oldKeyDecidesNothing'
+import { carriesOldKey, metOf } from '../import/testing/oldKeyDecidesNothing'
 import type { ArchDocument } from '../model/types'
 import { FACTORY_LIMITS, isFactName, parseDocument, serializeDocument } from '../model/validate'
 import { conceptById } from '../model/defaults'
@@ -145,10 +145,9 @@ describe('the drawing of a factory folder', () => {
     expect(built(drawn('tiny')).layers.map((layer) => layer.name).reverse()).toEqual(['Workers', 'Factory'])
   })
 
-  it.each(['ticket-line', 'page-line'])('the drawing of the folder %s lists the findings, shows the chip and plays as the same drawing with the key of an older file', (name) => {
+  it.each(['ticket-line', 'page-line'])('the drawing of the folder %s is quiet and lists no finding', (name) => {
     const doc = built(drawn(name))
     expect([metOf(doc).quiet, metOf(doc).listed]).toEqual([true, []])
-    expect(metOf(withOldKey(doc))).toEqual(metOf(doc))
   })
 
   it('the drawing carries no key about running it, and no line has words', () => {

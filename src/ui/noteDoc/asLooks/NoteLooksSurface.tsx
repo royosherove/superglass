@@ -59,14 +59,16 @@ export interface NoteLooksSurfaceProps {
   steps: RefObject<LookSteps>
 }
 
-/** The two marks that a chord puts on: their buttons are those of the Markdown field, by the same words. */
-const MARKS = TOOLS.filter((tool) => tool.id === 'strong' || tool.id === 'em')
+type ToolId = (typeof TOOLS)[number]['id']
 
-/** The two buttons that make the line of the caret a list item or a heading, and a paragraph again: those of the Markdown field, by the same words. */
-const KINDS: ReadonlyArray<{ kind: PressedKind; label: string }> = [
-  { kind: 'bullet', label: TOOLS.find((tool) => tool.id === 'list')?.label ?? '' },
-  { kind: 'heading', label: TOOLS.find((tool) => tool.id === 'heading')?.label ?? '' },
-]
+/** The tools of the Markdown field that put a mark on the selected words here, or take it off. */
+const MARK_OF: Partial<Record<ToolId, Mark>> = { strong: 'strong', em: 'em', code: 'code' }
+
+/** The tools that make the line of the caret a list item or a heading, and a paragraph again. */
+const KIND_OF: Partial<Record<ToolId, PressedKind>> = { list: 'bullet', heading: 'heading' }
+
+/** The buttons over the look: those tools of the Markdown field, by the same words and chords and in its order. */
+const BUTTONS = TOOLS.filter((tool) => MARK_OF[tool.id] !== undefined || KIND_OF[tool.id] !== undefined)
 
 /** What an input method writes: these changes of a browser cannot be cancelled, and are read back when it ends. */
 const COMPOSES = new Set(['insertCompositionText', 'insertFromComposition', 'deleteCompositionText'])
@@ -250,6 +252,13 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     if (stepped) step(stepped, stepped.ok && 'from' in at ? sameWordsIn(blocks, stepped.blocks, at) : undefined)
   }
 
+  /** A press on a button over the look: its mark on the selected words, or the kind of the line. */
+  const pressTool = (tool: ToolId): void => {
+    const [mark, kind] = [MARK_OF[tool], KIND_OF[tool]]
+    if (mark) press(mark)
+    else if (kind) pressKind(kind)
+  }
+
   /** A text of the clipboard or of a drag, laid as far as a note holds; it is said where something that is seen was left out of it. */
   const lay = (words: string, at: Caret | Words | null): void => {
     if (!at || words === '') return
@@ -402,24 +411,20 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
       event.preventDefault()
       return retake(forward)
     }
-    const tool = event.shiftKey ? undefined : MARKS.find((one) => one.chord === `Mod+${key.toUpperCase()}`)
-    if (!tool) return
+    const tool = event.shiftKey ? undefined : BUTTONS.find((one) => one.chord === `Mod+${key.toUpperCase()}`)
+    const mark = tool && MARK_OF[tool.id]
+    if (!mark) return
     event.preventDefault()
-    press(tool.id)
+    press(mark)
   }
 
   return (
     <>
       <Toolbar flat className="explain-dialog__tools" aria-label="Marks">
-        {MARKS.map((tool) => (
+        {BUTTONS.map((tool) => (
           // The press leaves the keyboard and the selection in the look.
-          <Button key={tool.id} size="sm" shortcut={tool.chord} onMouseDown={(event) => event.preventDefault()} onClick={() => press(tool.id)}>
+          <Button key={tool.id} size="sm" shortcut={tool.chord} onMouseDown={(event) => event.preventDefault()} onClick={() => pressTool(tool.id)}>
             {tool.label}
-          </Button>
-        ))}
-        {KINDS.map(({ kind, label: words }) => (
-          <Button key={kind} size="sm" onMouseDown={(event) => event.preventDefault()} onClick={() => pressKind(kind)}>
-            {words}
           </Button>
         ))}
         {children}

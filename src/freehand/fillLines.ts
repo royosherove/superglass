@@ -24,6 +24,10 @@ export const FILL = {
   pieces: 256,
   /** The share of its push that the pen keeps on a fill line. */
   calm: 0.5,
+  /** How wide a fill line is drawn, as a share of the width of the line of its shape: as wide, it fights the outline and the name. */
+  widthShare: 0.5,
+  /** The room that the block of a name keeps round the name, as a share of the size that the name is drawn at. */
+  blockMargin: 0.35,
 } as const
 
 /** The block of the name of a shape, in the frame of the shape: its middle and its size. No fill line runs through it. */

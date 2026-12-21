@@ -284,9 +284,8 @@ describe('an action of a breakpoint on a tab', () => {
     expect(await told({ do: 'clear', shape: 'b' })).toBe(`${DID.done}; ${cleared(1)}`)
   })
 
-  it('on a drawing that carries the mark `factory.picture` and has no run yet, makes the run and jumps as on every drawing', async () => {
+  it('on a drawing that has no run yet, makes the run and jumps', async () => {
     setBreakpoints(doc(), ['b'], true)
-    useDoc.getState().updateFactory({ picture: true })
     ui().setFactoryView('build')
     useRun.setState({ run: null })
     expect(await told({ do: 'next' })).toBe(DID.done)

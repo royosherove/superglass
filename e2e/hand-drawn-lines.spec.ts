@@ -65,6 +65,21 @@ const lineColour = (page: Page, id: string): Promise<string> =>
     return colour
   }, `edge:${id}`)
 
+/**
+ * How far the readable names of the shapes have come (the plates `name:<shape id>` of the group `shape-names`,
+ * src/scene/names/ShapeNames.tsx): 'whole' with each standing whole, 'none' with none drawn, 'between' otherwise.
+ * At a small zoom a name is drawn once more at a size that reads, and while that one comes or goes the name on its
+ * shape is drawn beside it: one draw more a shape, for that moment.
+ */
+const readableNames = (page: Page): Promise<'whole' | 'none' | 'between'> =>
+  page.evaluate(() => {
+    type Plate = { visible: boolean; userData: { shown?: number } }
+    const names = window.__app.bridge.root.scene.getObjectByName('shape-names')
+    const plates = Object.keys(window.__app.useDoc.getState().doc.nodes).map((id) => names?.getObjectByName(`name:${id}`) as Plate | undefined)
+    if (plates.every((plate) => !plate?.visible)) return 'none'
+    return plates.every((plate) => !!plate?.visible && (plate.userData.shown ?? 0) >= 1) ? 'whole' : 'between'
+  })
+
 /** The pieces of an arrowhead by hand: two strokes, each gone over twice, 6 pieces a pass. */
 const HEAD_PIECES = 24
 
@@ -128,6 +143,8 @@ test.describe('connectors drawn by hand', () => {
     await page.evaluate(() => window.__app.bridge.camera.zoomTo(15, { animate: false }))
     await expect.poll(() => solidHeads(page, SOLID)).toBe(1)
     expect(await piecesOf(page, SOLID)).toBe(pieces)
+    // The names of the boxes are too small to read here: a frame is counted once their readable names stand in their place.
+    await expect.poll(() => readableNames(page)).toBe('whole')
     expect(await callsAtRest(page)).toBe(exact)
     await page.evaluate(() => window.__app.bridge.camera.fit('all', { animate: false }))
     await expect.poll(() => solidHeads(page, SOLID)).toBe(0)
@@ -135,6 +152,8 @@ test.describe('connectors drawn by hand', () => {
     await page.keyboard.press('ControlOrMeta+Z')
     await expect.poll(() => setNow(page)).toBe(before)
     await expect.poll(() => solidHeads(page, SOLID)).toBe(1)
+    // And once the names stand on the boxes alone again.
+    await expect.poll(() => readableNames(page)).toBe('none')
     expect(await callsAtRest(page)).toBe(exact)
     expect(errors).toEqual([])
   })

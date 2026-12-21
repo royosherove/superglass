@@ -7,7 +7,6 @@ import { createDocument, createNode } from '../../model/defaults'
 import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import { subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
-import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf } from '../../model/phases'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../../model/types'
 import { nameOf } from '../../model/unwrap'
@@ -463,11 +462,8 @@ describe('a drawing in which nothing says how work runs', () => {
     for (const file of scaffold.files.filter((one) => !one.path.startsWith('docs/'))) expect(file.text, file.path).not.toContain('Set for a simulated run')
   })
 
-  it('is not what a key of an older file makes of a drawing of agents: its starter writes the figures of a run', () => {
-    const withKey = example()
-    markNotMeantToRun(withKey.factory as NonNullable<ArchDocument['factory']>, true)
-    expect(scaffoldOf(withKey).notMeantToRun).toBe(false)
-    expect(textOf(scaffoldOf(withKey), 'README.md')).toBe(textOf(scaffoldOf(example()), 'README.md'))
+  it('is not said of a drawing of agents: its starter writes the figures of a run', () => {
+    expect(scaffoldOf(example()).notMeantToRun).toBe(false)
   })
 })
 

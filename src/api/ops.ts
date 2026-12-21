@@ -20,7 +20,6 @@ import { keptFile } from './files'
 import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
-import { markNotMeantToRun } from '../model/notMeantToRun'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
 import { picturesLeftOutOfCopies, picturesThere } from '../model/noteDocPictures'
@@ -1270,12 +1269,12 @@ export interface RemoveWorkKindOp {
   id: WorkKindId
 }
 
-/** What holds for the whole document as a factory: its office hours, and the mark of a drawing that is not meant to run. One of the two at least. */
+/** What holds for the whole document as a factory: its office hours. One of the two fields at least: `picture` is the key of an older script. */
 export interface SetFactoryOp {
   op: 'setFactory'
   /** When shapes whose hours are "office" work. */
   office?: { from?: number; to?: number; weekends?: boolean }
-  /** True marks the drawing as not meant to run as a factory (the findings about running it rest, no load is worked out unasked); false takes the mark off. */
+  /** The key of an older script, true or false: it is taken, written nowhere and changes nothing, and the answer says so. */
   picture?: boolean
 }
 
@@ -8342,15 +8341,15 @@ const setFactory: Handler = (c, f, scope) => {
       '"office" is required: it is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24).',
     )
   }
-  const own = ownFactory(c)
+  // The factory part is made where hours are set: the key of an older script alone lays nothing on the drawing.
   if (hours) {
+    const own = ownFactory(c)
     const next = { from: from ?? own.office.from, to: to ?? own.office.to, weekends: weekends ?? own.office.weekends }
     if (!(next.from < next.to)) c.fail(`"office" must open before it closes: "from" ${next.from} is not earlier than "to" ${next.to}. Hours are of one day, 0 to 24.`)
     own.office = next
   }
   if (picture === undefined) return { op: 'setFactory' }
-  markNotMeantToRun(own, picture)
-  // The key of an older script is taken and kept as it was sent; the answer's line says that it decides nothing.
+  // The key of an older script is taken and written nowhere; the answer's line says that it decides nothing.
   const taken = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
   return { op: 'setFactory', say: hours ? `set the office hours, and ${taken}` : taken }
 }

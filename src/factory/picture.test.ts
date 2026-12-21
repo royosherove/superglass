@@ -98,11 +98,11 @@ describe('which part of a scenario is worked out where nothing in the drawing sa
 })
 
 describe('the mark of a drawing that is not meant to run', () => {
-  it('is asked of one function: no other source of the app, the command line, the server or the tools reads the property by itself', () => {
+  it('is a property that no source of the app, the command line, the server or the tools reads', () => {
     const root = fileURLToPath(new URL('../..', import.meta.url))
     const reads = /\bfactory\??\.picture\b/
     const sources = ['src', 'cli', 'server', 'mcp'].flatMap(sourcesOf).filter((file) => !file.includes('/testing/'))
     expect(sources.length).toBeGreaterThan(1000)
-    expect(sources.filter((file) => reads.test(withoutComments(file, readFileSync(`${root}/${file}`, 'utf8'))))).toEqual(['src/model/notMeantToRun.ts'])
+    expect(sources.filter((file) => reads.test(withoutComments(file, readFileSync(`${root}/${file}`, 'utf8'))))).toEqual([])
   })
 })

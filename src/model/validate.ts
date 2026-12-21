@@ -336,6 +336,11 @@ export interface ParsedDocument {
    * many: a door says them through `keptNamed`.
    */
   kept: string[]
+  /**
+   * True where the factory part of the file held `picture`, the key of an older copy of the app, as true. The key
+   * is looked at once and nothing of it is kept. Absent everywhere else.
+   */
+  oldQuietKey?: true
 }
 
 /** How many of the names that a reading kept a door says, in a line or in the list of an answer: the first ones in their order. The rest are counted. */
@@ -417,6 +422,8 @@ class Report {
   unknown = 0
   /** The names of the properties nobody knows that were kept as written, each once. */
   readonly kept = new Set<string>()
+  /** Whether the factory part held the key of an older copy of the app as true (`ParsedDocument.oldQuietKey`). */
+  oldQuietKey = false
   /** How many values kept from before a drawing look could not be read, and the first of them (`readDrawn`). */
   wrongDrawn = 0
   firstWrongDrawn = ''
@@ -3695,12 +3702,13 @@ function buildFactory(report: Report, f: Reader, kinds: WorkKind[], to: Pointing
     if (run) kept.push(run)
   }
   const movies = buildMovies(report, f, found.resolve)
-  // The mark of a drawing that is not meant to run: kept only where it says true.
-  const marked: Pick<FactoryDoc, 'picture'> = f.optional('picture', boolean) === true ? { picture: true } : {}
+  // The key of an older copy of the app is looked at once, so that the finish says nothing of an unknown property.
+  // Nothing of it is kept, whatever stands under it.
+  if (f.peek('picture') === true) report.oldQuietKey = true
   const today = readToday(f.peek('today'), kept, (note) => report.add(note))
   f.finish()
   // A document that has no movie says nothing of movies.
-  return movies.length > 0 ? { scenarios, movies, kinds, office, kept, ...marked, ...today } : { scenarios, kinds, office, kept, ...marked, ...today }
+  return movies.length > 0 ? { scenarios, movies, kinds, office, kept, ...today } : { scenarios, kinds, office, kept, ...today }
 }
 
 /* ----------------------------------------------------------------- diagrams */
@@ -4315,7 +4323,9 @@ function parse(input: unknown): ParsedDocument {
   cleanPhases(doc, phases, (note) => report.add(note), (where, entry) => buildChange(report, where, entry, pointing))
   settleDrawn(report, doc)
   const shown = withShownExplanations(report, doc, explanations.read)
-  return { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
+  const read: ParsedDocument = { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
+  if (report.oldQuietKey) read.oldQuietKey = true
+  return read
 }
 
 /**
@@ -4893,7 +4903,7 @@ const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color'
 // work, office hours and kept runs. Only the fields that were set are written, each list in the order below.
 const NODE_FACTORY_KEYS = keysOf<NodeFactory>()(['role', 'by', 'workers', 'takes', 'varies', 'hours', 'holds', 'patience', 'gathers', 'joins', 'outcomes', 'sends', 'laps', 'makes', 'every', 'cost', 'costPerHour', 'tokens', 'fails', 'resumes', 'flaws', 'catches', 'budget', 'facts'])
 const EDGE_FACTORY_KEYS = keysOf<EdgeFactory>()(['role', 'carries', 'on', 'only', 'share', 'times', 'parks'])
-export const FACTORY_DOC_KEYS = keysOf<FactoryDoc>()(['picture', 'office', 'kinds', 'scenarios', 'movies', 'kept', 'today'])
+export const FACTORY_DOC_KEYS = keysOf<FactoryDoc>()(['office', 'kinds', 'scenarios', 'movies', 'kept', 'today'])
 const TODAY_KEYS = keysOf<Today>()(['leadTime', 'perDay', 'costPerDone', 'peopleTime', 'personHour', 'workingDays', 'from', 'kept'])
 const OFFICE_KEYS = keysOf<FactoryDoc['office']>()(['from', 'to', 'weekends'])
 const WORK_KIND_KEYS = keysOf<WorkKind>()(['id', 'name', 'color', 'glyph'])

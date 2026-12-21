@@ -41,6 +41,13 @@ const STEPS: ReadonlyArray<readonly [name: string, step: (blocks: ExplanationBlo
   ['the kind of a line', (blocks) => asKind(blocks, middle, 'bullet')],
 ]
 
+/** A mark typed by hand after the code of a paragraph, in its plain words, to the key before its last, and that last key. */
+const plain = { ...middle, offset: 33 }
+const CLOSES: ReadonlyArray<readonly [name: string, begun: string, last: string]> = [
+  ['the second backtick of code', '`npm', '`'],
+  ['the closing bracket of a link', '[the guide](https://notes.example/a', ')'],
+]
+
 describe('the cost of one step on a note as it looks', () => {
   beforeEach(() => {
     Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
@@ -54,6 +61,18 @@ describe('the cost of one step on a note as it looks', () => {
       expect(handed).toMatchObject({ writes: 2, reads: 1 })
       expect(handed.characters).toBeGreaterThan(size * 0.9)
       expect(handed.characters).toBeLessThanOrEqual(size + 8)
+    }
+  })
+
+  it.each(CLOSES)('is that of a letter for the key that closes a mark typed by hand: %s', (_name, begun, last) => {
+    for (const size of [2_500, 5_000, 9_900]) {
+      const open = typed(noteOf(size), plain, begun)
+      if (!open.ok) throw new Error(open.why)
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      const closed = typed(open.blocks, open.caret, last)
+      expect(closed.ok && closed.caret.bare).toBe(true)
+      expect(handed).toMatchObject({ writes: 2, reads: 1 })
+      expect(handed.characters).toBeLessThanOrEqual(size + 8 + begun.length + last.length)
     }
   })
 

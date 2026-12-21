@@ -20,14 +20,15 @@ import {
   keepStyleDraft,
   onStyleRefused,
   readStyle,
+  sendAgainOverWhatStood,
   styleOutOfSight,
   styleSeen,
   styleTyped,
   useStyleHeld,
 } from './styleDraftHeld'
 
-/** Said while the server is asked. */
-const READING = 'Reading the style guide…'
+/** Said while the server is asked what the style guide is: where the part's field will stand, and in the dialog's foot while a closing asks (./closingKept.ts). */
+export const READING_STYLE = 'Reading the style guide…'
 
 /** Said on a page of plain hosting, which asks for no server (a request would only put an error in the console). */
 const NO_SERVER_HERE = 'The style guide is kept by the app’s server, and this page has none behind it.'
@@ -51,9 +52,10 @@ let standing = 0
 /**
  * The part has gone from the page with Settings. A change that the server has not been asked to keep is sent as
  * leaving the field sends it, and where the server refuses it while no Settings stands, Settings comes back at
- * the part with the text. Over a text that was refused already Settings stays closed: the text is held. It is
- * tried once more where a closing by a door would try it (./styleDraftHeld.ts `closingSendsAgain`), which no
- * door did here: a door that tried leaves a refusal of this opening, or none.
+ * the part with the text. Over a text that was refused already Settings stays closed: the text is held. Where
+ * a closing by a door would send it once more (./styleDraftHeld.ts `closingSendsAgain`), the part asks as a door
+ * does (`sendAgainOverWhatStood`): a door that asked in this opening has the answer already, and no second
+ * asking goes out. Settings opened again before the answer: that opening sees to the text.
  */
 function goneWithSettings(): void {
   const held = useStyleHeld.getState()
@@ -65,9 +67,7 @@ function goneWithSettings(): void {
     })
   }
   if (!closingSendsAgain(held)) return closedOverRefusal()
-  void keepStyle(held.draft).then((kept) => {
-    if (!kept && standing === 0) closedOverRefusal()
-  })
+  void sendAgainOverWhatStood().then(() => standing === 0 && closedOverRefusal())
 }
 
 /**
@@ -125,7 +125,7 @@ function AgentStylePart() {
     styleSeen()
   })
 
-  if (held === null) return <p className="settings__flag-whose">{unread ?? (mayAskServer() ? READING : NO_SERVER_HERE)}</p>
+  if (held === null) return <p className="settings__flag-whose">{unread ?? (mayAskServer() ? READING_STYLE : NO_SERVER_HERE)}</p>
   const atOwn = held.own && held.problem === undefined && draft === null
   const resting = keepInBound({ onItsWay })
   return (

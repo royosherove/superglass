@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { LISTS_12, PARAGRAPHS_150, THREE_WORDS, listsByTurns } from '../src/ui/noteDoc/asLooks/noteLooksLongTexts.ts'
 import { HANDS_KEPT } from '../src/ui/noteDoc/noteDocHandSteps.ts'
-import { FIELD, LOOKS_FIELD, MODE, MODES, TEXT_WAS_LONGER, TITLE } from '../src/ui/noteDoc/noteDocWords.ts'
+import { FIELD, LOOKS_FIELD, MODE, MODES, TEXT_WAS_LONGER, TITLE, linksGoTo } from '../src/ui/noteDoc/noteDocWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
@@ -878,3 +878,97 @@ for (const [where, query] of [
     expect(errors).toEqual([])
   })
 }
+
+const GUIDE_HOST = 'guide.example'
+const GUIDE = `https://${GUIDE_HOST}/night`
+
+for (const [where, query] of [
+  ['the classic UI', undefined],
+  ['the simple UI', 'shell=lean&sample=tiny&mode=2d'],
+] as const) {
+  test(`${where}: code is made in the look of a sticky note at its second backtick and by the button Code, a link at its closing bracket; what is typed next stands outside them, each is one step back, and no host is asked`, async ({ page }) => {
+    const { dialog, errors, asked } = await noteOpen(page, query)
+    const look = await looksOf(page, dialog)
+    const code = look.locator('code')
+    const link = look.locator('.explain__link')
+    const whereLinksGo = dialog.getByText(linksGoTo([GUIDE_HOST]))
+
+    // The second backtick makes code of the words between the two; one step back is the letters again.
+    await page.keyboard.type(' with `npm test')
+    await expect(code).toHaveCount(0)
+    await page.keyboard.type('`')
+    await expect(code).toHaveText(['npm test'])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(code).toHaveCount(0)
+    await expect(look.locator('p')).toHaveText([`${BEGAN} with \`npm test`])
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect(code).toHaveText(['npm test'])
+    // What is typed next is no code.
+    await page.keyboard.type(' first, see ')
+    await expect(code).toHaveText(['npm test'])
+
+    // The closing bracket makes a link of the words, and the sentence under the look names its host; one step back is the letters again.
+    await page.keyboard.type(`[the guide](${GUIDE}`)
+    await expect(link).toHaveCount(0)
+    await expect(whereLinksGo).toHaveCount(0)
+    await page.keyboard.type(')')
+    await expect(link).toHaveText(['the guide'])
+    await expect(whereLinksGo).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(link).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect(link).toHaveText(['the guide'])
+    // What is typed next is no more of the link, and nothing of the look holds an address.
+    await page.keyboard.type(' today')
+    await expect(link).toHaveText(['the guide'])
+    await expect(look.locator('a, [href]')).toHaveCount(0)
+
+    // The last word selected by the keyboard: Code by its button, off at a second press, on at a third; the keyboard stays in the look.
+    for (let i = 0; i < 'today'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft')
+    const button = dialog.getByRole('button', { name: 'Code', exact: true })
+    await button.click()
+    await expect(look).toBeFocused()
+    await expect(code).toHaveText(['npm test', 'today'])
+    await button.click()
+    await expect(code).toHaveText(['npm test'])
+    await button.click()
+    await expect(code).toHaveText(['npm test', 'today'])
+
+    expect(KNOWN).toEqual(expect.arrayContaining(await tagsOf(look)))
+    const kept = `${BEGAN} with \`npm test\` first, see [the guide](${GUIDE}) \`today\``
+    expect(await markdownOf(dialog)).toBe(kept)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(dialog).toBeHidden()
+    expect(await labelOf(page)).toBe(kept)
+    expect(await page.evaluate(() => (window.__app.useDoc.getState().doc.nodes.note as { labelAs?: string }).labelAs)).toBe('markdown')
+    expect(asked).toEqual([])
+    expect(errors).toEqual([])
+  })
+}
+
+test('the five buttons over the look and the one that adds a picture stand whole in one row inside the dialog at the largest text in a window of 1,024 px', async ({ page }) => {
+  await page.addInitScript(([key, step]) => window.localStorage.setItem(key, JSON.stringify({ step })), [TEXT_SIZE, LARGEST_TEXT] as const)
+  await page.setViewportSize({ width: 1024, height: 720 })
+  const { dialog, errors } = await noteOpen(page)
+  await way(dialog, AS_IT_LOOKS).click()
+  // The dialog grows as it opens: it is measured once nothing of the page moves that comes to an end.
+  await page.evaluate(() => Promise.all(document.getAnimations().flatMap((one) => (one.effect?.getComputedTiming().iterations === Infinity ? [] : [one.finished]))))
+  const around = (await dialog.boundingBox())!
+  const row = dialog.getByRole('toolbar', { name: 'Marks' })
+  const boxes = await row.getByRole('button').evaluateAll((all) =>
+    all.map((one) => {
+      const { x, y, right } = one.getBoundingClientRect()
+      return { words: one.textContent, x, y, right, whole: one.scrollWidth <= one.clientWidth }
+    }),
+  )
+  expect(boxes).toHaveLength(6)
+  for (const [at, box] of boxes.entries()) {
+    // Its words are not cut, it stands on the line of the first, and after the one before it.
+    expect(box.whole, `${box.words}`).toBe(true)
+    expect(Math.abs(box.y - boxes[0].y), `${box.words}`).toBeLessThan(1)
+    if (at > 0) expect(box.x, `${box.words}`).toBeGreaterThanOrEqual(boxes[at - 1].right)
+  }
+  expect(boxes[0].x).toBeGreaterThanOrEqual(around.x)
+  expect(boxes[5].right).toBeLessThanOrEqual(around.x + around.width)
+  expect(errors).toEqual([])
+})

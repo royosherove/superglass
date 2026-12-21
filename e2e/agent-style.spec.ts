@@ -39,18 +39,21 @@ const VOICE = '.chrome-toast, [data-testid="lean-said"] .lean-said__words'
  * The style guide's address as the server keeps it: the text of the person's file (null: no file), every body
  * the page sent, and what the file held before the agent's tool changed it in a turn, for "Put back". While it
  * is `down` it answers no change and keeps none; `asked` counts every change that the page asked for, answered
- * or not.
+ * or not, and `read` every time the page asked what it holds. With a `problem` the file is one that the server
+ * cannot tell whole: it tells the app's own text and names the problem, until a change takes the file's place.
  */
 interface StyleServer {
   text: string | null
+  problem?: 'not-text'
   sent: unknown[]
   asked: number
+  read: number
   was: string | null
   down: boolean
 }
 
 async function styleServer(page: Page): Promise<StyleServer> {
-  const server: StyleServer = { text: null, sent: [], asked: 0, was: null, down: false }
+  const server: StyleServer = { text: null, sent: [], asked: 0, read: 0, was: null, down: false }
   await page.route(
     (url) => url.pathname === '/api/agent/style',
     (route) => {
@@ -60,8 +63,10 @@ async function styleServer(page: Page): Promise<StyleServer> {
         const body = route.request().postDataJSON() as { text?: string | null; back?: unknown }
         server.sent.push(body)
         server.text = body.back !== undefined ? server.was : (body.text ?? null)
-      }
-      return route.fulfill({ json: { text: server.text ?? OWN_STYLE, own: server.text === null, most: MOST_STYLE, file: FILE } })
+        server.problem = undefined
+      } else server.read++
+      const told = server.problem ? { text: OWN_STYLE, own: true, problem: server.problem } : { text: server.text ?? OWN_STYLE, own: server.text === null }
+      return route.fulfill({ json: { ...told, most: MOST_STYLE, file: FILE } })
     },
   )
   return server
@@ -497,6 +502,63 @@ for (const shell of SHELLS) {
       expect(errors).toEqual([])
     })
   }
+
+  test(`${shell} UI: a style guide that was changed while Settings stood open over a typed one that was held: a closing asks the server first and sends nothing, Settings says so, and "${KEEP_MINE}" settles it`, async ({ page }) => {
+    const { server, errors } = await open(page, shell)
+    await closeWithout(page, server, 'Amber for every queue.')
+    const choices = page.locator(PART).getByRole('button', { name: /^Keep / })
+
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(field(page)).toHaveValue('Amber for every queue.')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    await expect(choices).toHaveCount(0)
+    // Another hand writes the file while Settings stands open.
+    server.text = 'Grey for every tool, by the platform team.'
+    const read = server.read
+    await page.keyboard.press('Escape')
+    await expect(notKeptLine(page)).toHaveText(`Not kept. ${STYLE_CHANGED_SINCE}`)
+    await expect(field(page)).toBeFocused()
+    await expect(choices).toHaveText([KEEP_MINE, KEEP_THERE])
+    await expect(choices.last()).toBeInViewport()
+    expect([server.read, server.asked, server.sent]).toEqual([read + 1, 1, []])
+    // By its chord Settings closes over it, and the next opening shows the two choices again.
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(page.locator(PART)).toHaveCount(0)
+    await viewAtRest(page)
+    expect([server.asked, server.sent, server.text]).toEqual([1, [], 'Grey for every tool, by the platform team.'])
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(choices).toHaveText([KEEP_MINE, KEEP_THERE])
+    await choices.filter({ hasText: KEEP_MINE }).click()
+    await expect(choices).toHaveCount(0)
+    await expect(notKeptLine(page)).toHaveText(`Yours, kept as the file ${FILE}.`)
+    expect([server.asked, server.sent, server.text]).toEqual([2, [{ text: 'Amber for every queue.' }], 'Amber for every queue.'])
+    expect(errors).toEqual([])
+  })
+
+  test(`${shell} UI: a style guide file that is no plain text, laid while Settings stood open over a typed text that was held: a closing asks the server first and sends nothing, and the text stays in its field`, async ({ page }) => {
+    const { server, errors } = await open(page, shell)
+    await closeWithout(page, server, 'Amber for every queue.')
+
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(field(page)).toHaveValue('Amber for every queue.')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    // Another hand saves the file in a form that is no plain text while Settings stands open.
+    server.problem = 'not-text'
+    const read = server.read
+    await page.keyboard.press('Escape')
+    await expect(page.locator(PART)).toHaveCount(0)
+    await viewAtRest(page)
+    expect([server.read, server.asked, server.sent, server.problem]).toEqual([read + 1, 1, [], 'not-text'])
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
+    await expect(field(page)).toHaveValue('Amber for every queue.')
+    await expect(notKeptLine(page)).toContainText('Not kept.')
+    expect([server.asked, server.sent]).toEqual([1, []])
+    expect(errors).toEqual([])
+  })
 }
 
 test('at the largest interface text size the opened style guide comes into sight down to "Put back the app\'s own"', async ({ page }) => {

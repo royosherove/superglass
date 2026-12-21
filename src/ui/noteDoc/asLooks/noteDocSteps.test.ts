@@ -19,7 +19,7 @@ import {
   typed,
 } from './noteDocSteps'
 import type { Caret, Place, Range, Stepped } from './noteDocSteps'
-import { heldAfter } from './noteDocStepsTestkit'
+import { endOf, heldAfter, typedOneByOne } from './noteDocStepsTestkit'
 import { FACE, blocksOfNote } from './noteDocStepsTexts'
 
 const at = (block: number, offset: number, item = 0): Place => ({ block, item, offset })
@@ -237,6 +237,82 @@ describe('a mark over a range of a note as it looks', () => {
 
   it('is refused over no words', () => {
     expect(whyNot(marked(blocksOfNote('abc'), over(at(0, 2), at(0, 2)), 'strong', true))).toBe(NOTHING_SELECTED)
+  })
+})
+
+describe('code and a link that a person closes by hand in a note as it looks', () => {
+  const GUIDE = 'https://notes.example/guide'
+  /** Letters typed one by one at the end of a note, or from a place of it. */
+  const typedAfter = (markdown: string, letters: string, from?: Place) => {
+    const blocks = blocksOfNote(markdown)
+    const done = typedOneByOne(blocks, from ?? endOf(blocks), letters)
+    return { ...done, markdown: marksOfBlocks(done.blocks) }
+  }
+  const goesOn = (done: { blocks: ExplanationBlock[]; caret: Caret }, letters: string) => {
+    const more = typedOneByOne(done.blocks, done.caret, letters)
+    return { markdown: marksOfBlocks(more.blocks), blocks: more.blocks }
+  }
+
+  it('makes code at the second backtick, and the next letter and the next blank with its letter are plain: at the end of a line', () => {
+    const closed = typedAfter('run `npm', '`')
+    expect(closed).toMatchObject({ markdown: 'run `npm`', caret: { ...at(0, 7), bare: true } })
+    expect(closed.blocks).toEqual([{ block: 'text', runs: [{ text: 'run ' }, { text: 'npm', code: true }] }])
+    expect(goesOn(closed, 's').markdown).toBe('run `npm`s')
+    expect(goesOn(closed, ' t').blocks).toEqual([{ block: 'text', runs: [{ text: 'run ' }, { text: 'npm', code: true }, { text: ' t' }] }])
+  })
+
+  it('makes code at the second backtick before a word, and what is typed next stands outside it', () => {
+    const closed = typedAfter('run `npm today', '`', at(0, 8))
+    expect(closed).toMatchObject({ markdown: 'run `npm` today', caret: { ...at(0, 7), bare: true } })
+    expect(goesOn(closed, 's').markdown).toBe('run `npm`s today')
+    expect(goesOn(closed, ' t').markdown).toBe('run `npm` ttoday')
+  })
+
+  it('makes a link at the closing bracket of words and an address typed letter by letter, and the next letter stands outside it', () => {
+    const open = typedAfter('see', ` [the guide](${GUIDE}`)
+    expect(open.blocks).toEqual([{ block: 'text', runs: [{ text: `see [the guide](${GUIDE}` }] }])
+    const closed = goesOn(open, ')')
+    expect(closed.blocks).toEqual([{ block: 'text', runs: [{ text: 'see ' }, { text: 'the guide', link: GUIDE }] }])
+    const typedOn = typedAfter('see', ` [the guide](${GUIDE})s`)
+    expect(typedOn.markdown).toBe(`see [the guide](${GUIDE})s`)
+    expect(typedAfter('see', ` [the guide](${GUIDE}) and`).blocks).toEqual([{ block: 'text', runs: [{ text: 'see ' }, { text: 'the guide', link: GUIDE }, { text: ' and' }] }])
+  })
+
+  it('lets no link grow at its end: a letter typed right after a link of the Markdown stands outside it, in its other marks', () => {
+    expect(typedAfter(`[guide](${GUIDE})`, 's').markdown).toBe(`[guide](${GUIDE})s`)
+    expect(typedAfter(`[guide](${GUIDE}) of today`, 's', at(0, 5)).markdown).toBe(`[guide](${GUIDE})s of today`)
+    expect(typedAfter(`[guide](${GUIDE})`, ' now').markdown).toBe(`[guide](${GUIDE}) now`)
+    expect(typedAfter(`**[guide](${GUIDE})**`, 's').blocks).toEqual([{ block: 'text', runs: [{ text: 'guide', strong: true, link: GUIDE }, { text: 's', strong: true }] }])
+  })
+
+  it('joins a letter typed inside a link to the link', () => {
+    expect(typedAfter(`[guide](${GUIDE})`, 's', at(0, 2)).markdown).toBe(`[guside](${GUIDE})`)
+    expect(typedAfter(`[guide](${GUIDE})`, 'A ', at(0, 0)).markdown).toBe(`[A guide](${GUIDE})`)
+  })
+
+  it('types a letter right after a closing star as before: it joins the emphasised and the strong words', () => {
+    expect(typedAfter('a *b', '*c d').markdown).toBe('a *bc d*')
+    expect(typedAfter('a **b*', '*c').markdown).toBe('a **bc**')
+  })
+
+  it('goes on with code that a mark over a range put on: a letter typed at its end is code', () => {
+    const coded = after(marked(blocksOfNote('run npm'), over(at(0, 4), at(0, 7)), 'code', true))
+    expect(goesOn(coded, 's').markdown).toBe('run `npms`')
+  })
+
+  it('types every key right after code and a link closed by hand: none is refused', () => {
+    const keys = ['a', ' ', '*', '**', '`', '_', '[', ']', '(', ')', '!', '#', '>', '-', '\\', FACE]
+    for (const begun of ['run `npm`', `see [the guide](${GUIDE})`, `*see [the guide](${GUIDE})*`, '**run `npm`**']) {
+      const closed = typedAfter(begun.slice(0, -1), begun.slice(-1))
+      for (const key of keys) expect(typed(closed.blocks, closed.caret, key).ok, `${JSON.stringify(key)} after ${begun}`).toBe(true)
+    }
+  })
+
+  it('keeps as letters a mark that the reader does not take: one backtick, and words of a link that hold a square bracket', () => {
+    expect(typedAfter('run', ' `npm').blocks).toEqual([{ block: 'text', runs: [{ text: 'run `npm' }] }])
+    const odd = typedAfter('see', ` [the [old] guide](${GUIDE})`)
+    expect(odd.blocks.flatMap((block) => (block.block === 'text' ? block.runs : [])).every((run) => run.link === undefined || run.text === 'old')).toBe(true)
+    expect(odd.caret.bare).toBeUndefined()
   })
 })
 

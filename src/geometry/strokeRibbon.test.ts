@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RIBBON_PIECES, strokeRibbon } from './strokeRibbon'
+import { joinRibbons, RIBBON_PIECES, strokeRibbon } from './strokeRibbon'
 import type { StrokeRibbon } from './strokeRibbon'
 
 const stroke = (...numbers: number[]): Float64Array => Float64Array.from(numbers)
@@ -169,5 +169,40 @@ describe('what a ribbon refuses', () => {
   it('reckons two points that are nearer than a length can say as one, and divides by nothing', () => {
     const ribbon = strokeRibbon([stroke(0, 0, 1e-200, 0, 100, 0)], 2, 0)
     expect(ribbon).toEqual(strokeRibbon([stroke(0, 0, 100, 0)], 2, 0))
+  })
+})
+
+describe('two ribbons joined into one', () => {
+  const first = strokeRibbon([stroke(0, 0, 10, 0, 10, 10)], 2, 5)
+  const second = strokeRibbon([stroke(40, 0, 50, 0), stroke(40, 8, 50, 8)], 1, 5)
+  /** A straight ribbon of so many pieces. */
+  const long = (pieces: number): StrokeRibbon => strokeRibbon([Float64Array.from({ length: (pieces + 1) * 2 }, (_, at) => (at % 2 === 0 ? at : 0))], 1, 0)
+
+  it('holds the pieces of the first and then those of the second, to the number, with nothing left', () => {
+    const joined = joinRibbons(first, second)
+    expect([first.indices.length / 6, second.indices.length / 6, joined.indices.length / 6]).toEqual([2, 2, 4])
+    expect([...joined.positions]).toEqual([...first.positions, ...second.positions])
+    expect([...joined.indices.subarray(0, 12)]).toEqual([...first.indices])
+    expect([...joined.indices.subarray(12)]).toEqual([...second.indices].map((corner) => corner + 8))
+    expect(joined.left).toBe(0)
+  })
+
+  it('leaves both as they were, and a ribbon joined with an empty one is the same numbers', () => {
+    const before = [[...first.positions], [...first.indices]]
+    const empty = strokeRibbon([], 2, 5)
+    expect(joinRibbons(first, empty)).toEqual(first)
+    expect(joinRibbons(empty, first)).toEqual(first)
+    expect([[...first.positions], [...first.indices]]).toEqual(before)
+  })
+
+  it('draws 65,536 pieces at the most: the second gives the pieces that there is room for, and the rest are counted with what both had left', () => {
+    const [most, more] = [long(RIBBON_PIECES - 3), long(10)]
+    const joined = joinRibbons(most, more)
+    expect(joined.indices.length / 6).toBe(RIBBON_PIECES)
+    expect(joined.positions.length).toBe(RIBBON_PIECES * 12)
+    expect(joined.left).toBe(7)
+    expect(joinRibbons({ ...most, left: 5 }, { ...more, left: 2 }).left).toBe(14)
+    expect(joined.indices.subarray(joined.indices.length - 18).reduce((a, b) => Math.max(a, b))).toBe(RIBBON_PIECES * 4 - 1)
+    expect(joinRibbons(long(RIBBON_PIECES), more)).toEqual({ ...long(RIBBON_PIECES), left: 10 })
   })
 })

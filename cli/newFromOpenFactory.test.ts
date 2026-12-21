@@ -469,7 +469,7 @@ const TICKET_LINE_STAYS = 'Stays in the folder, not drawn: 10 prompts, 1 rubric,
 /** A diagram's file as the command wrote it. */
 /** The last line of the answer where "ticket-line" was drawn. */
 const TICKET_LINE_KEPT = 'Kept in the drawing: 11 files, as they were read. Whoever gets this drawing gets those files.'
-const drawingAt = async (file: string): Promise<{ name: string; nodes: Record<string, { label: string }>; edges: object; layers: Array<{ name: string }>; factory?: { picture?: boolean } }> => JSON.parse(await readFile(file, 'utf8'))
+const drawingAt = async (file: string): Promise<{ name: string; nodes: Record<string, { label: string }>; edges: object; layers: Array<{ name: string }>; factory?: object }> => JSON.parse(await readFile(file, 'utf8'))
 
 /** The operations that draw a made-up folder. */
 function factoryDrawingOps(folder: string): readonly unknown[] {
@@ -500,7 +500,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
       err: '',
     })
     const drawing = await drawingAt(path.join(workspace, 'ticket-line.superglass.json'))
-    expect([drawing.name, Object.keys(drawing.nodes).length, Object.keys(drawing.edges).length, drawing.factory?.picture]).toEqual(['ticket-line', 17, 17, undefined])
+    expect([drawing.name, Object.keys(drawing.nodes).length, Object.keys(drawing.edges).length, Object.keys(drawing.factory ?? {})]).toEqual(['ticket-line', 17, 17, []])
     expect(drawing.layers.map((layer) => layer.name).reverse()).toEqual(['Automations', 'Blueprint', 'Workers', 'Factory'])
   })
 

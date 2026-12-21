@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { compareTotals } from '../factory/engine/measures'
-import { markNotMeantToRun } from '../model/notMeantToRun'
 import { docAsOf, phasesOf } from '../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import { createDocument, createNode } from '../model/defaults'
@@ -233,8 +232,8 @@ describe('a phase with no numbers', () => {
     expect(today.why).toBe('nothingDone')
   })
 
-  it('has its lists and no numbers at all for a drawing in which nothing says how work runs, and numbers for the fixture whatever key of an older file it stores', () => {
-    expect(readRoadmap(fixtureWith((made) => markNotMeantToRun(made.factory!, true))).picture).toBe(false)
+  it('has its lists and no numbers at all for a drawing in which nothing says how work runs, and numbers for the fixture', () => {
+    expect(readRoadmap(fixtureWith(() => undefined)).picture).toBe(false)
     const doc = createDocument('Two boxes in two phases')
     doc.phases = [{ id: 'now', name: 'Now' }, { id: 'next', name: 'Next' }]
     const [first, second] = ['Orders', 'Billing'].map((label) => createNode({ layerId: doc.groundLayerId, label }))

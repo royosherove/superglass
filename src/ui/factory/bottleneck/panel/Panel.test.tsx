@@ -173,9 +173,7 @@ describe('the tab "Bottleneck"', () => {
     draw()
     expect(ctx.run.part).toBe('load')
     expect(rests()).toEqual([])
-    // The key of an older file decides nothing; the same shapes with nothing of a run stored on them do.
-    act(() => useDoc.getState().updateFactory({ picture: true }))
-    expect(rests()).toEqual([])
+// The same shapes with nothing of a run stored on them rest on the usual numbers.
     act(() => useDoc.getState().setDocument(madeToSayNothing(useDoc.getState().doc)))
     expect(rests()).toEqual([loadRestsOn(useDoc.getState().doc, ctx.run)])
     expect(rests()[0]).toMatch(/rests on the usual numbers/)

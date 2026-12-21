@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { factoryOf } from '../../model/factory'
 import { ENGINE_LIMITS, readFactory } from '../engine'
 import { factoryDoc, scenario } from '../engine/testkit'
 import type { ShapeSpec } from '../engine/testkit'
@@ -18,11 +17,5 @@ describe('a drawing too large to run', () => {
     const findings = adviseFactory(doc, graph, story)
     expect(findings).toHaveLength(1)
     expect(findings[0]).toMatchObject({ level: 'error', code: 'tooMuchInside', title: 'Too much inside', at: { node: 'door0' }, say: graph.problems[0].say, fixes: [], intendedAt: null })
-  })
-
-  it('keeps that finding while it is marked as not meant to run as a factory', () => {
-    const marked = structuredClone(doc)
-    marked.factory = { ...factoryOf(marked), picture: true }
-    expect(adviseFactory(marked, readFactory(marked), story).map((finding) => finding.code)).toEqual(['tooMuchInside'])
   })
 })

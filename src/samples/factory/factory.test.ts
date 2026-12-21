@@ -10,12 +10,11 @@ import { verdict, verdictText } from '../../factory/simulate'
 import { captionCut } from '../../factory/story/captionFit'
 import { runHeadline } from '../../factory/words'
 import { conceptById } from '../../model/defaults'
-import { BUILT_IN_SCENARIOS, connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRole, factoryOf, hasLoad, isTour, nodeFactoryDefaults, resolveEdgeFactory, scenariosOf } from '../../model/factory'
+import { BUILT_IN_SCENARIOS, connectDefaults, defaultLinkRole, factoryOf, hasLoad, isTour, nodeFactoryDefaults, resolveEdgeFactory, scenariosOf } from '../../model/factory'
 import type { ArchDocument, DiagramContent, FactoryRun, Scenario, ScenarioCheck, ScenarioStep } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
-import { FACTORY_FOLDER_EXAMPLES } from '../openFactory/ticketLine'
 import { explodingProblems } from '../quality'
 import { onlyFrames } from '../standards'
 import { DAY } from './kit'
@@ -532,22 +531,19 @@ describe('the AI factory examples in the list', () => {
     expect(first.steps.length).toBeGreaterThan(5)
   })
 
-  it('leave every example that has no scenario of its own and stores no key of an older file without an AI factory part: it plays the built-in scenario', () => {
+  it('leave every example that has no scenario of its own without an AI factory part: it plays the built-in scenario', () => {
     const without = SAMPLES.filter((sample) => !FACTORIES.some((one) => one.id === sample.id) && !broken.some((line) => line.startsWith(`${sample.id}:`)))
     expect(without.length).toBeGreaterThan(0)
     for (const sample of without) {
       const doc = loadSample(sample.id) as ArchDocument
-      if (doc.factory?.picture) continue
       expect(doc.factory, sample.id).toBeUndefined()
       expect(scenariosOf(doc), sample.id).toBe(BUILT_IN_SCENARIOS)
     }
   })
 
-  it('store the key of an older file in no example but a kept drawing of a factory folder, which holds what its reader writes', () => {
-    const kept: readonly string[] = Object.values(FACTORY_FOLDER_EXAMPLES).map((example) => example.name)
-    const stores = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter((doc) => doc.factory?.picture !== undefined)
-    expect(stores.map((doc) => doc.name).filter((name) => !kept.includes(name))).toEqual([])
-    for (const doc of stores) expect(doc.factory, doc.name).toEqual({ ...DEFAULT_FACTORY_DOC, picture: true })
+  it('store the key of an older file in no example', () => {
+    const stores = SAMPLES.map((sample) => loadSample(sample.id) as ArchDocument).filter((doc) => doc.factory !== undefined && 'picture' in doc.factory)
+    expect(stores.map((doc) => doc.name)).toEqual([])
   })
 })
 

@@ -3,10 +3,12 @@ import { useLeaveAsking } from '../deliver/leaveAsking'
 import { fieldName, refusedField, refusedInHand } from '../shapeOptions/leave'
 import type { TextBox } from '../shapeOptions/leave'
 import { notKept } from '../shapeOptions/words'
+import { READING_STYLE } from './AgentStylePart'
 import { partsKeepTyped } from './parts'
+import { useStyleHeld } from './styleDraftHeld'
 import { tabOf } from './tabs'
 import type { SettingsTabId } from './tabs'
-import { SAYS_KEEPING_AFTER_MS } from './words'
+import { KEEPING, SAYS_KEEPING_AFTER_MS } from './words'
 
 /** The dialog on the page. */
 const surface = (): HTMLElement | null => document.querySelector<HTMLElement>('.settings')
@@ -19,8 +21,11 @@ export interface ClosingKept {
   leave: () => void
   /** What a second closing over a field that does not take its words asks; null while nothing is asked. */
   question: string | null
-  /** The parts have been keeping what was typed for longer than a blink. */
-  keeping: boolean
+  /**
+   * What Settings has waited for longer than a blink before it closes: the server is asked what the style guide
+   * is and nothing is sent yet (./styleDraftHeld.ts), or the parts keep what was typed. Null while it waits for nothing.
+   */
+  waitsFor: string | null
   /** The answer that goes on writing: the keyboard is in the field again. */
   goBack: () => void
 }
@@ -37,6 +42,7 @@ export function useClosingKept(close: () => void, showTab: (tab: SettingsTabId) 
   /** The field that a closing found refusing its words, and the words: the person was brought to them. */
   const [refused, setRefused] = useState<{ field: TextBox; words: string } | null>(null)
   const [keeping, setKeeping] = useState(false)
+  const styleOnlyAsked = useStyleHeld((held) => held.askingOut)
   const leaving = useRef(false)
   const here = useRef(true)
   useEffect(() => {
@@ -91,5 +97,5 @@ export function useClosingKept(close: () => void, showTab: (tab: SettingsTabId) 
     })
   }
 
-  return { leave, question: asked && refused ? notKept(fieldName(refused.field)) : null, keeping, goBack: answered }
+  return { leave, question: asked && refused ? notKept(fieldName(refused.field)) : null, waitsFor: keeping ? (styleOnlyAsked ? READING_STYLE : KEEPING) : null, goBack: answered }
 }

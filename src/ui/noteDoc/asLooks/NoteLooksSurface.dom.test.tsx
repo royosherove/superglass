@@ -3,10 +3,11 @@ import { act, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { blocksOfMarks } from '../../../model/explanationMarks'
+import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
 import type { PicturesInHand } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import { JPEG_ONE_PIXEL, PNG } from '../../../model/testing/pictures'
+import { TOOLS } from '../../explain/words'
 import { TEXT_CUT } from '../noteDocBound'
 import { EMPTY_ALREADY, NOTHING_SELECTED } from './noteDocSteps'
 import { blocksOfNote, HEBREW, sign } from './noteDocStepsTexts'
@@ -238,6 +239,111 @@ describe('the look of a note that is typed into', () => {
     expect(markdown()).toBe(NOTE.replace('Count', 'Counts'))
     key({ key: 'y', ctrlKey: true })
     expect(markdown()).toBe(NOTE.replace('Count', 'Counts!'))
+  })
+})
+
+describe('the buttons over the look', () => {
+  it('are those of the Markdown field but Link, in its order', () => {
+    shows(NOTE)
+    const words = [...document.querySelectorAll('[aria-label="Marks"] button')].map((one) => one.textContent ?? '')
+    const asked = TOOLS.filter((tool) => tool.id !== 'link').map((tool) => tool.label)
+    expect(asked).toEqual(['Strong', 'Emphasis', 'Code', 'List', 'Heading'])
+    expect(words).toHaveLength(asked.length)
+    words.forEach((one, at) => expect(one.startsWith(asked[at]), `${one} at ${at}`).toBe(true))
+  })
+
+  it('make code of the selected words by Code, keep them selected, and take the code off at a second press', () => {
+    shows(NOTE)
+    select(0, 6, 0, 9)
+    act(() => button('Code').click())
+    expect(markdown()).toBe(NOTE.replace('the', '`the`'))
+    expect(selection().toString()).toBe('the')
+    expect(surface().querySelector('code')?.textContent).toBe('the')
+    act(() => button('Code').click())
+    expect(markdown()).toBe(NOTE)
+    expect(selection().toString()).toBe('the')
+  })
+
+  it('say what to do first where Code is pressed with a caret alone, and change no letter', () => {
+    shows(NOTE)
+    select(0, 3)
+    act(() => button('Code').click())
+    expect(said()).toEqual([NOTHING_SELECTED])
+    expect(markdown()).toBe(NOTE)
+  })
+})
+
+describe('code and a link typed by hand in the look', () => {
+  const GUIDE = 'https://notes.example/guide'
+  /** Letters typed one by one, each as the change that a browser is about to make. */
+  const types = (letters: string): void => {
+    for (const letter of letters) about('insertText', letter)
+  }
+  const back = () => key({ key: 'z', ctrlKey: true })
+  /** The words that the look draws as a link, and as code. */
+  const links = () => [...surface().querySelectorAll('.explain__link')].map((one) => one.textContent)
+  const codes = () => [...surface().querySelectorAll('code')].map((one) => one.textContent)
+  /** What every look is held to: no address stands in the page, and the Markdown is what the reader reads back. */
+  function heldToTheNote(drawn: string[]): void {
+    expect(surface().querySelector('a, [href], [src]')).toBeNull()
+    expect(tags()).toEqual(drawn)
+    expect(marksOfBlocks(blocksOfNote(markdown()))).toBe(markdown())
+  }
+
+  it('draws code at the second backtick and the next letter outside it; a step back gives the letters of before', () => {
+    shows('Run')
+    select(0, 3)
+    types(' `npm')
+    expect(codes()).toEqual([])
+    types('`')
+    expect(markdown()).toBe('Run `npm`')
+    expect(codes()).toEqual(['npm'])
+    heldToTheNote(['CODE', 'DIV', 'P'])
+    types('s')
+    expect(markdown()).toBe('Run `npm`s')
+    expect(codes()).toEqual(['npm'])
+    back()
+    back()
+    expect(markdown()).toBe('Run `npm')
+    expect(codes()).toEqual([])
+  })
+
+  it('draws a link, which is no element that can be pressed, at its closing bracket and the next letter outside it; a step back gives the letters of before', () => {
+    shows('See')
+    select(0, 3)
+    types(` [the guide](${GUIDE}`)
+    expect(links()).toEqual([])
+    types(')')
+    expect(markdown()).toBe(`See [the guide](${GUIDE})`)
+    expect(links()).toEqual(['the guide'])
+    heldToTheNote(['DIV', 'P', 'SPAN'])
+    types('!')
+    expect(markdown()).toBe(`See [the guide](${GUIDE})!`)
+    expect(links()).toEqual(['the guide'])
+    heldToTheNote(['DIV', 'P', 'SPAN'])
+    back()
+    back()
+    expect(markdown()).toBe(`See [the guide](${GUIDE}`)
+    expect(links()).toEqual([])
+  })
+
+  it('writes the address of a typed link as the reader spells it', () => {
+    shows('')
+    act(() => selection().collapse(surface(), 0))
+    types('[Site](HTTPS://Notes.EXAMPLE)')
+    expect(markdown()).toBe('[Site](https://notes.example/)')
+    expect(links()).toEqual(['Site'])
+  })
+
+  it('draws a link of a pasted text only where the reader reads one, and leaves the caret outside it', () => {
+    shows('See')
+    select(0, 3)
+    carried('paste', { 'text/plain': ` [a script](javascript:void0) or [the guide](${GUIDE})` })
+    expect(links()).toEqual(['the guide'])
+    heldToTheNote(['DIV', 'P', 'SPAN'])
+    types('s')
+    expect(markdown()).toBe(`See [a script](javascript:void0) or [the guide](${GUIDE})s`)
+    expect(links()).toEqual(['the guide'])
   })
 })
 

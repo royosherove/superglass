@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, settled, viewAtRest } from './helpers.ts'
 
 /** The icon set whose lines are drawn by hand. */
 const SET = 'hand-drawn'
@@ -80,15 +80,33 @@ const callsAtRest = (page: Page): Promise<number> =>
     return counts.at(-1) ?? -1
   })
 
-/** A picture of the stage once it stands still: two in a row that are the same to the pixel. */
-async function pictureAtRest(stage: Locator): Promise<Buffer> {
-  let before = await stage.screenshot()
-  for (let tries = 0; tries < 20; tries++) {
-    const now = await stage.screenshot()
-    if (now.equals(before)) return now
-    before = now
-  }
-  throw new Error('The stage did not come to rest')
+/** Whether nothing of the stage is still arriving, by the app's own rule (`stageHasArrived` of src/export/arrived.ts). */
+const stageHasArrived = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.exportApi.stageHasArrived())
+
+/**
+ * A picture of the stage as it stands still, by the steps of `pictureAtRest` of e2e/helpers.ts, which takes the
+ * whole page: the view at rest, then two pictures in a row that are the same to the pixel, taken while the stage
+ * has arrived both before the first and after the second. The readable names of a view come after the camera has
+ * stopped, so the view rests first; and before the two pictures the stage draws what it has once more, because of
+ * two drawings in two frames in a row the browser can go on showing the first.
+ */
+async function pictureAtRest(page: Page, stage: Locator): Promise<Buffer> {
+  await viewAtRest(page)
+  let picture!: Buffer
+  await expect
+    .poll(
+      async () => {
+        if (!(await stageHasArrived(page))) return false
+        await page.evaluate(() => window.__app.bridge.root.invalidate())
+        await settled(page)
+        const first = await stage.screenshot()
+        picture = await stage.screenshot()
+        return first.equals(picture) && (await stageHasArrived(page))
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+  return picture
 }
 
 const wired = async (page: Page): Promise<string[]> => Object.keys(await wiresWorn(page)).sort()
@@ -153,7 +171,7 @@ test.describe('the wire drawn by hand in the 3D view', () => {
     await page.evaluate(() => window.__app.bridge.camera.fit('all', { animate: false }))
     await callsAtRest(page)
     const stage = page.locator('canvas').first()
-    const asDrawn = await pictureAtRest(stage)
+    const asDrawn = await pictureAtRest(page, stage)
     const readDepth = (read: boolean) =>
       page.evaluate(
         ({ name, read }) => {
@@ -165,9 +183,9 @@ test.describe('the wire drawn by hand in the 3D view', () => {
         { name: WIRE, read },
       )
     await readDepth(false)
-    expect((await pictureAtRest(stage)).equals(asDrawn)).toBe(false)
+    expect((await pictureAtRest(page, stage)).equals(asDrawn)).toBe(false)
     await readDepth(true)
-    expect((await pictureAtRest(stage)).equals(asDrawn)).toBe(true)
+    expect((await pictureAtRest(page, stage)).equals(asDrawn)).toBe(true)
     expect(errors).toEqual([])
   })
 })

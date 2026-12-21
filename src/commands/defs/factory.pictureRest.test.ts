@@ -6,7 +6,6 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import { loadSample, SAMPLES } from '../../samples'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { docOf } from '../../sim/testkit'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
@@ -19,7 +18,7 @@ import { cameOfDoor } from './startedTestkit'
 import { press, resetApp, toasts } from './testkit'
 
 /*
- * A drawing that carries the mark `factory.picture`, in the views that wait for the first press of Play (Build and
+ * A drawing in the views that wait for the first press of Play (Build and
  * Phases): a run that Story put on the stage stays there as on every drawing, the key Space plays it, and the
  * commands that wait for a run send a person to Play.
  */
@@ -46,9 +45,8 @@ function inBuild(doc: ArchDocument): void {
 }
 
 /** Two shapes joined by a connector that carries work, in Build. */
-function drawing(mark: 'marked' | 'not marked'): void {
+function drawing(): void {
   inBuild(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
-  if (mark === 'marked') useDoc.getState().updateFactory({ picture: true })
 }
 
 /** Opens a view as a press on its tab does. */
@@ -70,8 +68,8 @@ afterEach(() => {
 })
 
 describe('the key Space back in Build or Phases, after Story put a run on the stage', () => {
-  it.each(['build', 'phases'] as const)('starts something on a drawing that carries the mark and says no sentence, in %s', (view) => {
-    drawing('marked')
+  it.each(['build', 'phases'] as const)('starts something and says no sentence, in %s', (view) => {
+    drawing()
     open('story')
     expect(run().run).not.toBeNull()
     open(view)
@@ -80,7 +78,7 @@ describe('the key Space back in Build or Phases, after Story put a run on the st
   })
 
   it('plays the story again from Story, where a run stands once more', () => {
-    drawing('marked')
+    drawing()
     open('story')
     open('build')
     open('story')
@@ -88,8 +86,8 @@ describe('the key Space back in Build or Phases, after Story put a run on the st
     expect([run().run !== null, run().playing, toasts()]).toEqual([true, true, []])
   })
 
-  it('plays the run that stands on a drawing that is not marked', () => {
-    drawing('not marked')
+  it('plays the run that stands', () => {
+    drawing()
     open('story')
     open('build')
     expect(run().run).not.toBeNull()
@@ -120,31 +118,23 @@ function sendToPlay(said: Map<string, string>): string[] {
 describe('the commands that wait for a run, in Build with no run on the stage', () => {
   /** The commands that send a person to Play on a drawing that runs, with what each says there. */
   function waitingForPlay(): Map<string, string> {
-    drawing('not marked')
+    drawing()
     const said = greyedSay()
     return new Map(sendToPlay(said).map((id) => [id, said.get(id)!]))
   }
 
-  it.each(['build', 'phases'] as const)('send a person to Play on a drawing that carries the mark, to the letter as on one that does not, in %s', (view) => {
+  it.each(['build', 'phases'] as const)('send a person to Play, to the letter as in Build, in %s', (view) => {
     const before = waitingForPlay()
     expect([...before.keys()]).toEqual(expect.arrayContaining(['run.keep', 'run.save', 'run.follow', 'factory.waits.next', 'factory.waits.previous', ...GO_ON]))
-    drawing('marked')
+    drawing()
     open(view)
-    const said = greyedSay()
-    for (const [id, was] of before) expect(said.get(id), id).toBe(was)
-  })
-
-  it('name the key of Play again, to the letter, the moment the mark is taken off', () => {
-    const before = waitingForPlay()
-    drawing('marked')
-    useDoc.getState().updateFactory({ picture: false })
     const said = greyedSay()
     for (const [id, was] of before) expect(said.get(id), id).toBe(was)
   })
 })
 
-describe('every example that carries the mark, in Build with no run on the stage', () => {
-  it('greys the commands that send a person to Play as it does with the mark taken off, in the same words', () => {
+describe('every example in which nothing says work, in Build with no run on the stage', () => {
+  it('greys the commands that send a person to Play', () => {
     const marked = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
     expect(marked.length).toBeGreaterThan(0)
     for (const { id, doc } of marked) {
@@ -152,9 +142,6 @@ describe('every example that carries the mark, in Build with no run on the stage
       const said = greyedSay()
       const toPlay = sendToPlay(said).map((command) => [command, said.get(command)])
       expect(toPlay.length, id).toBeGreaterThan(0)
-      useDoc.getState().updateFactory({ picture: false })
-      const without = greyedSay()
-      expect(toPlay, id).toEqual(sendToPlay(without).map((command) => [command, without.get(command)]))
     }
   })
 })

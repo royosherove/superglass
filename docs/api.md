@@ -2326,7 +2326,7 @@ day (0 to 24, `from` before `to`); a field left out stays as it is. Default: 9 t
 
 `picture` (`true` or `false`) is still taken from an older script and changes nothing: the answer says so.
 `office` or `picture` is required. A file of an older copy of the app may hold the key `picture` in its
-`factory` part: it is read, kept as it stands and decides nothing.
+`factory` part: it is read, decides nothing and is not written again.
 
 Whether the findings about running a drawing are listed is read from what the drawing holds. Of a drawing of
 plain shapes (an architecture drawing) the outline (`get_diagram`) and `superglass check` say, so that whoever

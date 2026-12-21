@@ -2,7 +2,6 @@ import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { contentOf, subDiagramsOf, trailOf } from '../../model/diagrams'
-import { factoryOf } from '../../model/factory'
 import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import type { ArchDocument, DiagramFrame, EdgeFactory, ID, NodeFactory, Scenario, ScenarioChange } from '../../model/types'
 import { readFactory } from '../engine'
@@ -934,13 +933,9 @@ describe('a drawing in which nothing says how work runs', () => {
     expect(adviseFactory(quiet, readFactory(quiet))).toHaveLength(all.length - resting)
   })
 
-  it('a key of an older file decides nothing: a drawing that says how work runs lists every finding with it, and a plain one none without it', () => {
+  it('a drawing that says how work runs lists every finding, and a plain one none', () => {
     const doc = gapsDoc()
-    const withKey = produce(doc, (draft) => {
-      draft.factory = { ...factoryOf(doc), picture: true }
-    })
-    expect(adviseFactory(withKey, readFactory(withKey)).map((finding) => finding.code)).toEqual(adviseFactory(doc, readFactory(doc)).map((finding) => finding.code))
-    expect(findingsAtRest(withKey, readFactory(withKey))).toBe(0)
+    expect(findingsAtRest(doc, readFactory(doc))).toBe(0)
     expect(adviseFactory(plain(), readFactory(plain()))).toEqual([])
   })
 })

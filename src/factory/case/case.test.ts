@@ -288,10 +288,9 @@ describe('no page (rule 7)', () => {
     expect(casePage(doc, run, graph, { made: MADE })).toEqual({ missing: 'Type what a change takes today, or choose a kept run.' })
   })
 
-  it('a drawing in which nothing says how work runs: the sentence of such a drawing, whatever key of an older file it stores', () => {
+  it('a drawing in which nothing says how work runs: the sentence of such a drawing', () => {
     expect(caseMissing(example('tiny'))).toBe(QUIET_LINE)
     const doc = example(SOFTWARE)
-    doc.factory = { ...factoryOf(doc), picture: true }
     expect(caseMissing(doc)).not.toBe(QUIET_LINE)
   })
 })

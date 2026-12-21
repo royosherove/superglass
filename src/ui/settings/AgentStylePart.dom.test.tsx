@@ -11,6 +11,7 @@ import { KEEP_MINE, KEEP_THERE } from '../explain/words'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_CHANGED_SINCE } from './agentStyleWords'
 import { chooseGesture, resetGestures } from './choices'
 import { forgetAskedPart, openSettingsAt } from './openAt'
+import { READING_STYLE } from './AgentStylePart'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { KEEP_BOUND_MS, NOT_KEPT_YET, useStyleHeld } from './styleDraftHeld'
@@ -787,6 +788,313 @@ describe('Settings closing over a typed style guide', () => {
       older.refusesIt()
       await settled()
       expect([server.text, status(), choices(), set.mock.calls]).toEqual(kept)
+    })
+
+    describe('and where another hand writes the file while Settings stands open over the held text', () => {
+      const WRITTEN_SINCE = 'Teal for every counter, set by the night shift.'
+      /** How often the server was asked what it holds, and how often to keep a text. */
+      const counts = () => [asked.mock.calls.length, set.mock.calls.length]
+      /** The held text in sight and the file as it was when the text was refused: the counts before a closing. */
+      const inSightAsItWas = async (): Promise<number[]> => {
+        await closedWithout()
+        takesAgain()
+        await openInSight()
+        return counts()
+      }
+      const writesSince = (text = WRITTEN_SINCE): void => {
+        server = { ...MINE, text }
+      }
+      /** The server's next answer to what it holds comes when the row says so. */
+      const saysWhenTold = (): (() => void) => {
+        let says = (): void => {}
+        asked.mockImplementationOnce(() => new Promise<AgentStyleGuide>((answer) => (says = () => answer(server))))
+        return () => act(() => says())
+      }
+      const done = (): Promise<void> => leaveBy(() => button(DONE).click())
+      const everyWay: [string, () => void][] = [...doors, ['the command', byTheCommand]]
+      const twoWays: [string, () => void][] = [['Done', () => button(DONE).click()], ['the command', byTheCommand]]
+      /** A door stayed over the change, and the command closed over it and Settings opened again: both show the two choices. */
+      const toTheChoices: [string, () => Promise<void>][] = [
+        ['a door stayed', done],
+        [
+          'the command closed and Settings opened again',
+          async () => {
+            await leaveBy(byTheCommand)
+            await openInSight()
+          },
+        ],
+      ]
+
+      it.each<[string, string | null, () => void]>([...doors.map(([name, door]): [string, null, () => void] => [name, null, door]), ['Done from the tab General', TAB_GENERAL, () => button(DONE).click()]])(
+        '%s asks the server once and sends nothing: Settings stands on the tab of the text with the sentence, both choices and the keyboard in the field; the next closing asks its question, and "Close without it" leaves the file as the other hand wrote it',
+        async (_, tab, door) => {
+          const [readings, keeps] = await inSightAsItWas()
+          writesSince()
+          if (tab) show(tab)
+          await leaveBy(door)
+          standsOverIt(CHANGED)
+          expect([counts(), choices(), greyed(KEEP_MINE), greyed(KEEP_THERE), footSays()]).toEqual([[readings + 1, keeps], [KEEP_MINE, KEEP_THERE], false, false, ''])
+          await done()
+          expect(footSays()).toContain(notKept(AGENT_STYLE_TITLE))
+          await leaveBy(() => button(CLOSE_WITHOUT).click())
+          expect([shownIn(), server.text, counts()]).toEqual([null, WRITTEN_SINCE, [readings + 1, keeps]])
+        },
+      )
+
+      it('the command asks the server once and sends nothing: Settings is closed, the file is as the other hand wrote it, and the next opening shows the sentence and both choices', async () => {
+        const [readings, keeps] = await inSightAsItWas()
+        writesSince()
+        await leaveBy(byTheCommand)
+        expect([shownIn(), server.text, counts()]).toEqual([null, WRITTEN_SINCE, [readings + 1, keeps]])
+        await openInSight()
+        expect([status(), field().value, choices()]).toEqual([CHANGED, TYPED, [KEEP_MINE, KEEP_THERE]])
+      })
+
+      it.each(toTheChoices)(`after %s, "${KEEP_MINE}" sends the typed text once, the file has it and one press closes`, async (_, to) => {
+        await inSightAsItWas()
+        writesSince()
+        await to()
+        const [readings, keeps] = counts()
+        act(() => button(KEEP_MINE).click())
+        await settled()
+        expect([server.text, counts()]).toEqual([TYPED, [readings, keeps + 1]])
+        await done()
+        expect([shownIn(), server.text, counts()]).toEqual([null, TYPED, [readings, keeps + 1]])
+      })
+
+      it.each(toTheChoices)(`after %s, "${KEEP_THERE}" sends nothing: the field holds what the other hand wrote, and no later closing sends the typed text`, async (_, to) => {
+        await inSightAsItWas()
+        writesSince()
+        await to()
+        const [, keeps] = counts()
+        act(() => button(KEEP_THERE).click())
+        await settled()
+        expect([field().value, choices()]).toEqual([WRITTEN_SINCE, [undefined, undefined]])
+        await done()
+        await openInSight()
+        await done()
+        expect([shownIn(), server.text, set.mock.calls.length]).toEqual([null, WRITTEN_SINCE, keeps])
+      })
+
+      it.each(everyWay)('over the file as it was, %s asks the server once and sends the typed text once: Settings closes and the file has it', async (_, way) => {
+        const [readings, keeps] = await inSightAsItWas()
+        await leaveBy(way)
+        expect([shownIn(), server.text, counts()]).toEqual([null, TYPED, [readings + 1, keeps + 1]])
+      })
+
+      it.each(everyWay)('over the file as it was and a server that refuses the text again, %s asks once and sends once: Settings is closed and holds the text', async (_, way) => {
+        const [readings, keeps] = await inSightAsItWas()
+        refuses()
+        await leaveBy(way)
+        expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps + 1]])
+        await openElsewhere()
+        await leaveBy(byTheCommand)
+        expect(set.mock.calls.length).toBe(keeps + 1)
+        await openInSight()
+        expect([status(), field().value]).toEqual([NOT_KEPT, TYPED])
+      })
+
+      describe.each([
+        ['the file changed', true],
+        ['the file as it was', false],
+      ])('a server that does not say what it holds as Settings closes, %s', (_, changed) => {
+        it.each(twoWays)('%s closes Settings and sends nothing, the part that goes sends nothing either, and the text is held for the next opening', async (_, way) => {
+          const [readings, keeps] = await inSightAsItWas()
+          if (changed) writesSince()
+          asked.mockRejectedValueOnce(new AgentApiError('no-server', REFUSAL))
+          await leaveBy(way)
+          await settled()
+          expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps]])
+          await openInSight()
+          expect([status(), field().value, choices()]).toEqual(changed ? [CHANGED, TYPED, [KEEP_MINE, KEEP_THERE]] : [NOT_KEPT, TYPED, [undefined, undefined]])
+        })
+      })
+
+      it('a server that does not answer what it holds: until the bound Settings stands and no door sends or asks more; at the bound it closes with nothing sent, and the answer that comes late sends nothing', async () => {
+        vi.useFakeTimers()
+        const [readings, keeps] = await inSightAsItWas()
+        const says = saysWhenTold()
+        await done()
+        for (const [, door] of doors) await leaveBy(door)
+        expect([shownIn(), counts()]).toEqual(['settings', [readings + 1, keeps]])
+        act(() => void vi.advanceTimersByTime(KEEP_BOUND_MS))
+        await settled()
+        expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps]])
+        says()
+        await settled()
+        expect(counts()).toEqual([readings + 1, keeps])
+      })
+
+      it.each([
+        ['the file as it was: the typed text is sent once', false, 1],
+        ['the file changed: nothing is sent', true, 0],
+      ])('the command pressed while the asking of a door is out closes Settings at once and asks no more; the answer then comes within the bound, %s', async (_, changed, sends) => {
+        const [readings, keeps] = await inSightAsItWas()
+        if (changed) writesSince()
+        const says = saysWhenTold()
+        await done()
+        await leaveBy(byTheCommand)
+        expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps]])
+        says()
+        await settled()
+        expect([shownIn(), counts(), server.text]).toEqual([null, [readings + 1, keeps + sends], changed ? WRITTEN_SINCE : TYPED])
+      })
+
+      it.each(twoWays)('another hand wrote the very text that was typed, and %s: one asking, nothing sent, Settings closes and the next opening marks nothing', async (_, way) => {
+        const [readings, keeps] = await inSightAsItWas()
+        writesSince(TYPED)
+        await leaveBy(way)
+        expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps]])
+        await openInSight()
+        expect([status(), field().value, field().getAttribute('aria-invalid')]).toEqual([`Yours, kept as the file ${FILE}.`, TYPED, null])
+      })
+
+      it('Settings opened again before the server answered the asking of the command: that asking sends nothing, and the new opening reads for itself', async () => {
+        const [readings, keeps] = await inSightAsItWas()
+        const says = saysWhenTold()
+        await leaveBy(byTheCommand)
+        await openInSight()
+        says()
+        await settled()
+        expect([shownIn(), counts(), server.text]).toEqual(['settings', [readings + 2, keeps], OWN.text])
+      })
+
+      it('while a door only asks the server the foot says nothing for a blink, then that the style guide is read; once the typed text is sent it says that the text is kept, and Settings closes as the server takes it', async () => {
+        vi.useFakeTimers()
+        await inSightAsItWas()
+        const says = saysWhenTold()
+        const { keeps } = answersWhenTold()
+        await done()
+        expect([shownIn(), footSays()]).toEqual(['settings', ''])
+        act(() => void vi.advanceTimersByTime(SAYS_KEEPING_AFTER_MS))
+        expect(footSays()).toBe(READING_STYLE)
+        says()
+        await settled()
+        expect([shownIn(), footSays()]).toEqual(['settings', KEEPING])
+        keeps()
+        await settled()
+        expect([shownIn(), server.text]).toEqual([null, TYPED])
+      })
+
+      it.each([
+        ['the server says that the file changed: the foot says nothing more, and Settings stays', true],
+        ['the server does not answer: the foot says so until the bound, and Settings closes', false],
+      ])('where nothing is sent the foot never says that the typed text is kept; %s', async (_, answers) => {
+        vi.useFakeTimers()
+        const [readings, keeps] = await inSightAsItWas()
+        writesSince()
+        const says = saysWhenTold()
+        await done()
+        act(() => void vi.advanceTimersByTime(KEEP_BOUND_MS - 1))
+        expect([shownIn(), footSays()]).toEqual(['settings', READING_STYLE])
+        if (answers) says()
+        else act(() => void vi.advanceTimersByTime(1))
+        await settled()
+        expect([shownIn(), footSays(), counts()]).toEqual([answers ? 'settings' : null, '', [readings + 1, keeps]])
+      })
+
+      describe('a keep that is refused while the asking is out, over a file that another hand wrote', () => {
+        /** The next opening: the sentence and both choices over the typed text, and the file as the other hand wrote it. */
+        const nextOpeningChooses = async (): Promise<void> => {
+          await openInSight()
+          expect([status(), field().value, choices(), server.text]).toEqual([CHANGED, TYPED, [KEEP_MINE, KEEP_THERE], WRITTEN_SINCE])
+        }
+
+        it(`"${PUT_BACK_OWN}" refused while a door asks: the typed text is not sent, Settings closes, and the next opening shows the sentence and both choices`, async () => {
+          const [readings, keeps] = await inSightAsItWas()
+          writesSince()
+          const says = saysWhenTold()
+          await done()
+          refuses()
+          act(() => button(PUT_BACK_OWN).click())
+          await settled()
+          takesAgain()
+          says()
+          await settled()
+          expect([shownIn(), set.mock.calls.slice(keeps), asked.mock.calls.length]).toEqual([null, [[null]], readings + 1])
+          await nextOpeningChooses()
+        })
+
+        it('an older keep of the typed text, out past its bound, refused while the command asks: the typed text is not sent, and the next opening shows the sentence and both choices', async () => {
+          const { refusesIt } = await closedOverLateKeep()
+          await openInSight()
+          const [readings, keeps] = counts()
+          writesSince()
+          const says = saysWhenTold()
+          await leaveBy(byTheCommand)
+          refusesIt()
+          await settled()
+          takesAgain()
+          says()
+          await settled()
+          expect([shownIn(), counts()]).toEqual([null, [readings + 1, keeps]])
+          await nextOpeningChooses()
+        })
+      })
+
+      describe.each([
+        ['while Settings was closed', true],
+        ['while Settings stands open', false],
+      ])('a file that is no plain text, laid by another hand %s', (_, before) => {
+        /** "Teal for queues." as an editor may save it: 34 bytes of UTF-16 with its mark. */
+        const LAID = [0xff, 0xfe, ...[...'Teal for queues.'].flatMap((letter) => [letter.charCodeAt(0), 0])]
+
+        it.each(twoWays)('%s asks the server once and sends nothing: the 34 bytes of the file stay as they are, and the typed text stays held', async (_, way) => {
+          await closedWithout()
+          let bytes = LAID
+          /** Of such a file the server tells the app's own text and names the problem. */
+          const lays = (): void => {
+            server = { ...OWN, problem: 'not-text' }
+          }
+          // A text that the server keeps takes the file's place.
+          set.mockImplementation(async (text: string | null) => {
+            bytes = [...new TextEncoder().encode(String(text))]
+            return (server = { ...MINE, text: String(text) })
+          })
+          if (before) lays()
+          await openInSight()
+          const [readings, keeps] = counts()
+          if (!before) lays()
+          await leaveBy(way)
+          expect([shownIn(), counts(), bytes]).toEqual([null, [readings + 1, keeps], LAID])
+          expect(LAID).toHaveLength(34)
+          await openInSight()
+          expect([status(), field().value, choices()]).toEqual([NOT_KEPT, TYPED, [undefined, undefined]])
+        })
+      })
+
+      describe('what a closing asked before, it asks as before', () => {
+        it('a text typed in this opening is sent once, with no reading more', async () => {
+          await typeOpened()
+          const [readings, keeps] = counts()
+          await esc()
+          expect([shownIn(), server.text, counts()]).toEqual([null, TYPED, [readings, keeps + 1]])
+        })
+
+        it('nothing typed: no request', async () => {
+          await drawOpen()
+          const before = counts()
+          await esc()
+          expect([shownIn(), counts()]).toEqual([null, before])
+        })
+
+        it.each(waysOut)('a held text that was not in sight in this opening, and %s: no request', async (_, way) => {
+          await closedWithout()
+          takesAgain()
+          await openElsewhere()
+          const before = counts()
+          await leaveBy(way)
+          expect([shownIn(), counts()]).toEqual([null, before])
+        })
+
+        it(`"${KEEP_MINE}" over a file that changed before Settings opened: one keep and no reading more`, async () => {
+          await heldInSight()
+          const [readings, keeps] = counts()
+          act(() => button(KEEP_MINE).click())
+          await settled()
+          expect([server.text, counts()]).toEqual([TYPED, [readings, keeps + 1]])
+        })
+      })
     })
   })
 

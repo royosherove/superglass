@@ -24,7 +24,7 @@ function whole(): ArchDocument {
     { op: 'setMovie', movie: 'Film', run: 'A day', make: 'auto' },
   ]).doc
   const before = runScenario(drawn, { keep: 'Before' }, NOW).kept as RunSummary
-  const marked = applyOps(drawn, [{ op: 'setFactory', picture: true, office: { from: 8, to: 16, weekends: true } }]).doc
+  const marked = applyOps(drawn, [{ op: 'setFactory', office: { from: 8, to: 16, weekends: true } }]).doc
   const factory: FactoryDoc = { ...(marked.factory as FactoryDoc), kept: [before], today: { leadTime: 3600, perDay: 4 } }
   return parseDocument(serializeDocument({ ...marked, factory })).doc
 }

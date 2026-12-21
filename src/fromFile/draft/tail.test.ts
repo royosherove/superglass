@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFromOps } from '../../api/ops'
 import { parseDocument, serializeDocument } from '../../model/validate'
-import { carriesOldKey, metOf, withOldKey } from '../../import/testing/oldKeyDecidesNothing'
+import { carriesOldKey, metOf } from '../../import/testing/oldKeyDecidesNothing'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { NOT_KEPT, noteLines, USUAL_FIGURES } from '../note'
 import { cutSays } from '../words'
@@ -51,11 +51,10 @@ describe('the tail of a drawing made from a file', () => {
     expect(notMeantToRun(back)).toBe(true)
   })
 
-  it('a drawing made from a file of a pipeline carries no key about running it, and lists the findings, shows the chip and plays as with the key of an older file', () => {
+  it('a drawing made from a file of a pipeline carries no key about running it, is quiet and lists no finding', () => {
     const doc = drawn(DEPLOY, recording('deploy.yml'))
     expect(carriesOldKey(doc)).toBe(false)
     expect([metOf(doc).quiet, metOf(doc).listed]).toEqual([true, []])
-    expect(metOf(withOldKey(doc))).toEqual(metOf(doc))
   })
 
   it('lands the file and the note on the lowest layer, under the flow and clear of it', () => {

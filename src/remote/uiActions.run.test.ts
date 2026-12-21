@@ -289,8 +289,7 @@ describe('presenting', () => {
   })
 })
 
-describe('playback on a drawing that carries the mark `factory.picture`', () => {
-  const marked = (): void => useDoc.getState().updateFactory({ picture: true })
+describe('playback in the views that wait for the first press of Play, and in Story', () => {
   /** Build and Phases wait for the first press of Play; Story shows a run as it opens. */
   const withViews = async (): Promise<void> => {
     undo.push(registerFactoryView('build', { part: 'lead' }), registerFactoryView('phases', { part: 'lead' }), registerFactoryView('story', { part: 'lead', needsRun: true }), startViewLifecycle())
@@ -299,7 +298,6 @@ describe('playback on a drawing that carries the mark `factory.picture`', () => 
 
   it.each([{ do: 'play' }, { do: 'step' }, { do: 'back' }, { do: 'seek', beat: 1 }, { do: 'seek', time: 5 }, { do: 'pause', follow: 'lead' }])('$do starts something in Build and in Phases, and the answer says no sentence', async (asked) => {
     await withViews()
-    marked()
     for (const view of ['build', 'phases'] as const) {
       takeRunOff()
       ui().setFactoryView(view)
@@ -311,25 +309,15 @@ describe('playback on a drawing that carries the mark `factory.picture`', () => 
 
   it('pause and restart, which make no run, answer as on every drawing', async () => {
     await withViews()
-    marked()
     expect(await applyAndTell([{ type: 'playback', do: 'pause' }, { type: 'playback', do: 'restart' }])).toEqual([{ understood: true, did: DID.done }, { understood: true, did: DID.done }])
     expect(run().run).toBeNull()
   })
 
   it('steps in Story where the same call opens it: the view shows a run as it opens', async () => {
     await withViews()
-    marked()
     const told = await applyAndTell([{ type: 'factory', view: 'story' }, { type: 'playback', do: 'step' }])
     expect(told.map((one) => one.did)).toEqual([DID.done, DID.done])
     expect([run().run !== null, run().beat]).toEqual([true, 0])
-  })
-
-  it('plays again in Build the moment the mark is taken off', async () => {
-    await withViews()
-    marked()
-    useDoc.getState().updateFactory({ picture: false })
-    expect((await applyAndTell([{ type: 'playback', do: 'step' }]))[0].did).toBe(DID.done)
-    expect(run().run).not.toBeNull()
   })
 })
 

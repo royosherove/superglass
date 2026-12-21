@@ -14,7 +14,6 @@ import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
-import { markNotMeantToRun } from '../model/notMeantToRun'
 import { settleGroups } from '../model/group'
 import { countedOnce, grewPastABound, holdsNoMore } from '../model/held'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
@@ -311,8 +310,8 @@ export interface DocState {
   setWorkKind: (kind: WorkKind) => void
   /** Removes one of the document's own kinds. Connectors, shapes and scenario starts that named it go back to their default. */
   removeWorkKind: (id: WorkKindId) => void
-  /** `picture`: the key of an older file, set or taken off as it is sent (one undo step, as `office`); it decides nothing (../model/notMeantToRun.ts). */
-  updateFactory: (patch: Partial<Pick<FactoryDoc, 'office'>> & { picture?: boolean }) => void
+  /** Sets the office hours of the document: one undo step. */
+  updateFactory: (patch: Partial<Pick<FactoryDoc, 'office'>>) => void
   /** Keeps the summary of a run to compare with later. Not an undo step: a record of what was seen, not design. At most 20: the oldest goes. */
   keepRun: (summary: RunSummary) => void
   /** Not an undo step. */
@@ -1522,7 +1521,6 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   updateFactory: (patch) =>
     get().apply((d) => {
       if (patch.office) ownFactory(d).office = { ...patch.office }
-      if (patch.picture !== undefined) markNotMeantToRun(ownFactory(d), patch.picture)
     }),
 
   keepRun: (summary) =>

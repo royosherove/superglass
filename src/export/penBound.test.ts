@@ -275,7 +275,7 @@ describe('the lines round the shapes of a drawing, each shape 4,000 a side', () 
 
   it('2,500 persons are the heaviest drawing of two passes: 2.29 million points on the stage', () => {
     const doc = manyShapes(2_500, 'person', LARGE)
-    expect(freehandLoad(doc)).toEqual({ all: FREEHAND_FULL, shapes: FREEHAND_FULL })
+    expect(freehandLoad(doc)).toEqual({ all: FREEHAND_FULL, shapes: FREEHAND_FULL, fills: 0 })
     expect(outlinePoints(doc)).toBeGreaterThan(2_000_000)
     expect(outlinePoints(doc)).toBeLessThanOrEqual(MOST_POINTS)
   })

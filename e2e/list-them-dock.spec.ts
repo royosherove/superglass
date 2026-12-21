@@ -22,7 +22,7 @@ async function openThreeFindings(page: Page, id: string): Promise<void> {
   await page.evaluate((drawing) => {
     const store = window.__app.useDoc.getState()
     const { doc } = store
-    store.setDocument({ ...doc, id: drawing, name: drawing, nodes: {}, edges: {}, factory: { ...doc.factory, picture: true } })
+    store.setDocument({ ...doc, id: drawing, name: drawing, nodes: {}, edges: {} })
     const layerId = window.__app.useDoc.getState().doc.layers[0].id
     window.__app.useDoc.getState().addNode({ id: 'first', kind: 'box', label: 'First step', layerId, x: 0, z: 0 })
     window.__app.useDoc.getState().addNode({ id: 'second', kind: 'box', label: 'Second step', layerId, x: 240, z: 0 })

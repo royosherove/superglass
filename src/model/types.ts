@@ -1086,12 +1086,6 @@ export interface FactoryDoc {
   /** Runs kept to compare with, oldest first. At most 20. */
   kept: RunSummary[]
   /**
-   * True for a drawing that is not meant to run as a factory (an architecture drawing): the findings about
-   * running it rest and no load is worked out unasked (src/factory/picture.ts). Absent in every other document; written
-   * only when true.
-   */
-  picture?: true
-  /**
    * What a change takes and costs TODAY and how many are done a day, as the client gave them or as a kept run
    * says (model/today.ts): the left column of the business case. Absent while nothing was given.
    */
