@@ -222,6 +222,7 @@ const WAYS: AgentWayTable['ways'] = {
   'style.fontLarger': { op: 'updateShape' },
   'style.fontSmaller': { op: 'updateShape' },
   'style.cycleDash': { op: 'updateConnector' },
+  'style.zoneDash': { op: 'updateShape' },
   'style.cycleRouting': { op: 'updateConnector' },
   'style.cycleArrows': { op: 'updateConnector' },
   'style.reverse': { op: 'updateConnector' },

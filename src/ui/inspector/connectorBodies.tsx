@@ -7,7 +7,7 @@ import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
 import { connectorTextSize } from '../../model/textSize'
-import type { AnchorSide, ArrowHead, DashStyle, EdgeItem, EdgeRouting, ID, NodeItem } from '../../model/types'
+import type { AnchorSide, ArrowHead, EdgeItem, EdgeRouting, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useShowBends } from '../connectors/handling/shownBends'
 import { RoleLook } from '../connectors/look/RoleLook'
@@ -34,13 +34,13 @@ import {
 import type { EndName } from './edits'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip } from './fields'
-import { DashGlyph, HeadGlyph, RoutingGlyph } from './glyphs'
+import { DASH_OPTIONS } from './dashChoices'
+import { HeadGlyph, RoutingGlyph } from './glyphs'
 import { layTextColour } from './lineTextColours'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import {
   ANCHOR_SIDES,
   ARROW_HEADS,
-  DASH_STYLES,
   DASHES,
   EDGE_ROUTINGS,
   hasPosition,
@@ -113,12 +113,6 @@ const ROUTING_OPTIONS: Array<SegmentedOption<EdgeRouting | typeof NO_CHOICE>> = 
   // "Curved" says what it does where one bow cannot be drawn, as the bar's picker does.
   title: tip ?? label,
   icon: <RoutingGlyph routing={value} />,
-}))
-
-const DASH_OPTIONS: Array<SegmentedOption<DashStyle | typeof NO_CHOICE>> = DASH_STYLES.map(({ value, label }) => ({
-  value,
-  title: label,
-  icon: <DashGlyph dash={value} />,
 }))
 
 function headOptions(at: 'start' | 'end'): Array<SelectOption<ArrowHead>> {

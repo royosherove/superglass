@@ -78,7 +78,7 @@ c4-three-levels/inside/g_p_mechanic 8335 539a43dbe44ad985
 c4-three-levels/inside/g_x_payments 10505 75ee5f2d58b0b5e1
 c4-three-levels/inside/g_x_maps 7915 65a6c6525c19013e
 c4-three-levels/slides 17 400243 369b25b3040fadae
-c4-deployment/drawing 33255 2f62e8f4219bfb5f
+c4-deployment/drawing 33263 d1871bb7afa68edf
 c4-deployment/inside/g_components 6447 75105e6163fc57f1
 c4-deployment/inside/g_c_gateway 4592 19674ec8aa738e8f
 c4-deployment/inside/g_c_payments 5304 26fb966141b28fee
@@ -95,8 +95,8 @@ c4-deployment/inside/g_n_region 10559 83c03b357147d5ec
 c4-deployment/inside/g_n_cluster 9341 e119d943d8537f59
 c4-deployment/inside/g_n_database_server 5999 9d929f7e63e0fd14
 c4-deployment/inside/g_n_payments_server 4411 23ea51e301c4539c
-c4-deployment/slides 18 414737 095385c4d5425293
-c4-in-layers/drawing 51648 e72fbd7fc4639939
+c4-deployment/slides 18 414737 c3a2b2eb5bceadbb
+c4-in-layers/drawing 58286 88304041d5054c7b
 c4-in-layers/inside/g_components 6447 75105e6163fc57f1
 c4-in-layers/inside/g_c_gateway 4592 19674ec8aa738e8f
 c4-in-layers/inside/g_c_payments 5304 26fb966141b28fee
@@ -109,7 +109,15 @@ c4-in-layers/inside/g_p_rider 9495 67b2c5169cecb669
 c4-in-layers/inside/g_p_mechanic 8335 539a43dbe44ad985
 c4-in-layers/inside/g_x_payments 10505 75ee5f2d58b0b5e1
 c4-in-layers/inside/g_x_maps 7915 65a6c6525c19013e
-c4-in-layers/slides 25 726486 fc8c5b9401c49d50
+c4-in-layers/inside/g_n_phone 5584 1185818216bf1917
+c4-in-layers/inside/g_n_laptop 5587 0d9cc7b95532506e
+c4-in-layers/inside/g_n_street 9332 e022ef0ee812ae07
+c4-in-layers/inside/g_n_balancer 4971 31b7ed46a133e39a
+c4-in-layers/inside/g_n_region 10559 83c03b357147d5ec
+c4-in-layers/inside/g_n_cluster 9341 e119d943d8537f59
+c4-in-layers/inside/g_n_database_server 5999 9d929f7e63e0fd14
+c4-in-layers/inside/g_n_payments_server 4411 23ea51e301c4539c
+c4-in-layers/slides 33 968260 8bc3ac7593379ea3
 five-loops/drawing 24294 bef8c8fe1682670b
 five-loops/slides 2 48556 50d5160b6073b72b
 inner-loop/drawing 24483 8a63a86910c96e19

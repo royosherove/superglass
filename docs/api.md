@@ -895,9 +895,10 @@ where the shape has one, else the ink that reads on its fill, and one of AWS's i
 `fill`; on a shape that is not drawn as an icon it is not set, an icon mode that such a shape had (from a file)
 is taken off, and a warning says which; `get_diagram` says it back as `icon mono`; `dash`, `"dashed"` or
 `"dotted"` for the outline in dashes or in dots: a zone is then a frame of dashes with no wall, in 2D and in
-3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; an exported
-SVG, PDF, PPTX or 3D model keeps the dashes, a PPTX in PowerPoint's own dash pattern; `get_diagram` says it
-back as `dashed` or `dotted`),
+3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; the command
+"Next zone dashes: solid, dashed, dotted" sets the same on the selected zones; an exported SVG, PDF, PPTX or
+3D model keeps the dashes, a PPTX in PowerPoint's own dash pattern; `get_diagram` says it back as `dashed`
+or `dotted`),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,

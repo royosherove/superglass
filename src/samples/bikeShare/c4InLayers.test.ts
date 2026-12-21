@@ -9,10 +9,12 @@ import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { SAMPLES } from '../index'
 import { flowShape, plannedRoute } from '../quality'
 import { themesUnderTest } from '../testThemes'
+import { c4Deployment } from './c4Deployment'
 import { c4InLayers } from './c4InLayers'
 import { c4Model } from './c4Model'
 import { BALANCER, CALLS, CAST, NODES, RUNS_IN } from './cast'
 import type { ContainerKey } from './cast'
+import { NODES_INSIDE } from './insides'
 
 const THEMES = themesUnderTest()
 
@@ -90,21 +92,35 @@ describe('a bike share in layers', () => {
     ])
   })
 
-  it('opens each of the eight containers, the two people and the two systems of others into the diagram that it opens in “A bike share in three levels”; no copy and no machine opens', () => {
+  it('opens each of the eight containers, the two people and the two systems of others into the diagram that it opens in “A bike share in three levels”, and each of the seven machines and the load balancer into the very diagram that it opens in “Where a bike share runs”: twenty shapes open twenty diagrams, and no copy opens', () => {
     const drawing = doc()
     const model = c4Model()
+    const sheet = c4Deployment(CLASSIC_THEME)
     const opens = (nodes: Record<string, NodeItem> = {}) => Object.values(nodes).filter((node) => node.explodesTo).map((node) => [node.label, node.explodesTo])
     const ofContainers = opens(model.diagrams?.g_containers.nodes)
     expect(ofContainers).toHaveLength(KEYS.length)
     // The model's box of the whole bike share opens the diagram of the containers: they are the middle layer here.
     const inModel = [...ofContainers, ...opens(model.nodes).filter(([, diagram]) => diagram !== 'g_containers')]
+    const ofMachines = NODES_INSIDE.flatMap((row) => row.opens.map((shape) => [sheet.nodes[`n_${shape}`].label, `g_${row.key}`]))
+    expect(ofMachines).toHaveLength(Object.keys(NODES).length + 1)
+    const machines = on(drawing, 'Where it runs').filter((node) => node.kind === 'zone' || node.concept === BALANCER.concept)
     const opening = Object.values(drawing.nodes).filter((node) => node.explodesTo)
-    expect(opening).toEqual([...on(drawing, 'What it is made of'), ...on(drawing, 'What is around it')])
-    expect(opening.map((node) => [node.label, node.explodesTo]).sort()).toEqual(inModel.sort())
-    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(inModel.map(([, opens]) => opens).sort())
+    expect(opening).toEqual([...on(drawing, 'What it is made of'), ...on(drawing, 'What is around it'), ...machines])
+    expect(opening).toHaveLength(20)
+    expect(opening.map((node) => [node.label, node.explodesTo]).sort()).toEqual([...inModel, ...ofMachines].sort())
+    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual([...inModel, ...ofMachines].map(([, diagram]) => diagram).sort())
+    /** A diagram inside as a person meets it: what is drawn, and what each shape and line of it says when asked. */
+    const inside = (from: ArchDocument, id: string) => {
+      const drawn = from.diagrams?.[id]
+      return { drawn, says: [...Object.values(drawn?.nodes ?? {}), ...Object.values(drawn?.edges ?? {})].map((item) => from.explanations?.[item.explainedBy ?? '']) }
+    }
+    for (const row of NODES_INSIDE) {
+      expect(Object.keys(sheet.diagrams?.[`g_${row.key}`]?.nodes ?? {}).length, row.name).toBeGreaterThan(2)
+      expect(inside(drawing, `g_${row.key}`), row.name).toEqual(inside(sheet, `g_${row.key}`))
+    }
   })
 
-  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; the rider’s line goes in at the Map screen, the line of the charge at the box of the payment provider that the model names, and no other line says a shape inside', () => {
+  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; the rider’s line goes in at the Map screen, the line of the charge at the box of the payment provider that the model names, the three lines that reach the load balancer at its web firewall as in “Where a bike share runs”, and no other line says a shape inside', () => {
     const drawing = doc()
     const ends = (edge: EdgeItem | undefined) => [edge?.source.inside, edge?.target.inside]
     const inModel = c4Model().diagrams?.g_containers.edges ?? {}
@@ -113,9 +129,14 @@ describe('a bike share in layers', () => {
     const others = Object.values(drawing.edges).filter((edge) => !calls.includes(edge.id.slice('e_'.length)) && (edge.source.inside || edge.target.inside))
     const charge = c4Model().edges.e_bike_share_to_payment_provider.target.inside
     expect(charge).toBe('n_x_payments_payments')
+    const firewall = c4Deployment().edges.e_riders_app_to_balancer.target.inside
+    expect(firewall).toBe('n_n_balancer_web_firewall')
     expect(others.map((edge) => [edge.id, ...ends(edge)])).toEqual([
       ['e_rider_to_riders_app', undefined, 'n_c_riders_app_map_screen'],
       ['e_payments_to_payment_provider', undefined, charge],
+      ['e_riders_app_runs_to_balancer', undefined, firewall],
+      ['e_dock_runs_to_balancer', undefined, firewall],
+      ['e_workshop_page_runs_to_balancer', undefined, firewall],
     ])
   })
 
@@ -205,7 +226,7 @@ describe('a bike share in layers', () => {
     expect(crossings(drawing)).toEqual([])
   })
 
-  it('explains every shape and every line without words in one or two sentences, a container last with what it opens, and a dotted line says what its copy says; no two boxes do the same thing', () => {
+  it('explains every shape and every line without words in one or two sentences, a container and a machine last with what it opens, and a dotted line says what its copy says; no two boxes do the same thing', () => {
     const drawing = doc()
     const said = (item: NodeItem | EdgeItem): string => wordsOf(explanationOf(drawing, item.explainedBy)?.blocks ?? [])
     for (const node of Object.values(drawing.nodes)) expect(said(node), node.label).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/)
@@ -217,10 +238,13 @@ describe('a bike share in layers', () => {
       'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back, or when a lock fails. Open it to see its components.',
       'Follows every ride, from the bike taken to the bike back, and works out what it costs. Open it to see its components.',
       'Shows where the bikes are, asks for one to be freed and reports a broken one. Open it to see its components.',
-      'The computer of one dock, the stand in the street that holds the bikes.',
-      'A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops.',
-      'Takes every request from the phones, the laptops and the docks and hands it to the gateway.',
+      'The computer of one dock, the stand in the street that holds the bikes. Open it to see the controller board, the keypad, the tag reader, the lock motors and the modem.',
+      'A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops. Open it to see the ingress and how many copies of each service it runs.',
+      'Takes every request from the phones, the laptops and the docks and hands it to the gateway. Open it to see the web firewall, the listener and the health check.',
     ])
+    // A copy opens nothing, so it says one sentence; each of the twenty shapes that open says two.
+    const sentences = (node: NodeItem): number => said(node).split('. ').length
+    expect(Object.values(drawing.nodes).map((node) => [node.id, sentences(node)])).toEqual(Object.values(drawing.nodes).map((node) => [node.id, node.explodesTo ? 2 : 1]))
     expect(drawing.nodes.n_dock.label).toBe('Dock\n[Container: C]')
   })
 

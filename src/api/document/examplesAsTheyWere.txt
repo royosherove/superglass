@@ -50,8 +50,8 @@ c4-three-levels/markdown 10876 80386db6a9b4e65d
 c4-three-levels/html 15494 2cba50ec886558b7
 c4-deployment/markdown 11717 dca39b1884600429
 c4-deployment/html 16411 d1491e6111328502
-c4-in-layers/markdown 14832 884102560a6742c3
-c4-in-layers/html 20373 7399d33405a0dbe1
+c4-in-layers/markdown 18678 6d3db258fc65429b
+c4-in-layers/html 24511 d0887dc273c81344
 five-loops/markdown 3155 b14afa8eded526e2
 five-loops/html 5947 b926e39723c600c2
 inner-loop/markdown 3666 92b963d769477489

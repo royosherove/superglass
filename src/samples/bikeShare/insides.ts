@@ -292,20 +292,28 @@ export const INSIDES: readonly Inside[] = [
   },
 ]
 
-/** A diagram inside a machine: nobody reads a sentence about a machine, so its row has none. */
-export type NodeInside = Pick<Inside, 'key' | 'name' | 'opens' | 'add'>
+/** A diagram inside a machine: nobody reads a sentence about a shape inside a machine, so its row has none. */
+export type NodeInside = Pick<Inside, 'key' | 'name' | 'opens' | 'add' | 'opensWith'>
 
-/** The diagrams inside the machines of "Where a bike share runs", each by the shape of the sheet that opens it: what the sheet leaves out to stay readable. */
+/**
+ * The diagrams inside the machines of the bike share, each by the shape that opens it in "Where a bike share
+ * runs" and on the bottom layer of "A bike share in layers": what a drawing of the machines leaves out to stay
+ * readable. The sheet explains no machine, so the sentence of what a person sees inside is read by the drawing
+ * in layers alone.
+ */
 export const NODES_INSIDE: readonly NodeInside[] = [
-  { key: 'n_phone', name: "Inside the rider's phone", opens: ['phone'], add: addInsidePhone },
-  { key: 'n_laptop', name: "Inside the mechanic's laptop", opens: ['laptop'], add: addInsideLaptop },
-  { key: 'n_street', name: 'Inside a dock', opens: ['street'], add: addInsideDock },
-  { key: 'n_balancer', name: 'Inside the load balancer', opens: ['balancer'], add: addInsideBalancer },
-  { key: 'n_region', name: 'The region, zone by zone', opens: ['region'], add: addRegionByZone },
-  { key: 'n_cluster', name: 'Inside the service cluster', opens: ['cluster'], add: addInsideCluster },
-  { key: 'n_database_server', name: 'Inside the database server', opens: ['database_server'], add: addInsideDatabaseServer },
-  { key: 'n_payments_server', name: 'Inside the payments server', opens: ['payments_server'], add: addInsidePaymentsServer },
+  { key: 'n_phone', name: "Inside the rider's phone", opens: ['phone'], add: addInsidePhone, opensWith: 'Open it to see the app in its sandbox, the key store and the location service.' },
+  { key: 'n_laptop', name: "Inside the mechanic's laptop", opens: ['laptop'], add: addInsideLaptop, opensWith: 'Open it to see the browser, the staff network and the hardware key.' },
+  { key: 'n_street', name: 'Inside a dock', opens: ['street'], add: addInsideDock, opensWith: 'Open it to see the controller board, the keypad, the tag reader, the lock motors and the modem.' },
+  { key: 'n_balancer', name: 'Inside the load balancer', opens: ['balancer'], add: addInsideBalancer, opensWith: 'Open it to see the web firewall, the listener and the health check.' },
+  { key: 'n_region', name: 'The region, zone by zone', opens: ['region'], add: addRegionByZone, opensWith: 'Open it to see its two zones, each with a gateway and a database, and the backups.' },
+  { key: 'n_cluster', name: 'Inside the service cluster', opens: ['cluster'], add: addInsideCluster, opensWith: 'Open it to see the ingress and how many copies of each service it runs.' },
+  { key: 'n_database_server', name: 'Inside the database server', opens: ['database_server'], add: addInsideDatabaseServer, opensWith: 'Open it to see the primary, the standby and the backups.' },
+  { key: 'n_payments_server', name: 'Inside the payments server', opens: ['payments_server'], add: addInsidePaymentsServer, opensWith: 'Open it to see the firewall, the locked network and the key vault.' },
 ]
+
+/** Where a line that reaches the load balancer goes in, one level down: its web firewall, the first thing a request meets. */
+export const THROUGH_FIREWALL: Pick<LinkSpec, 'toInside'> = { toInside: 'web_firewall' }
 
 /** Draws the diagram of each row and makes the shapes that the row names open it. */
 export function openRows(d: DiagramBuilder, rows: readonly NodeInside[]): void {

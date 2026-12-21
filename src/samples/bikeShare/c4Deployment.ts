@@ -7,7 +7,7 @@ import { BALANCER, CALLS, CAST, NODES } from './cast'
 import type { ContainerKey, NodeKey } from './cast'
 import { openContainers } from './containersOpen'
 import { goes, nodeBetween, nodeRound, SHEET } from './inside/deployment'
-import { ENDS, NODES_INSIDE, openRows } from './insides'
+import { ENDS, NODES_INSIDE, openRows, THROUGH_FIREWALL } from './insides'
 
 /**
  * "Where a bike share runs": a C4 deployment diagram of the bike share of "A bike share in three levels".
@@ -56,9 +56,6 @@ const node = (key: NodeKey, west: number, east: number, north: number, south: nu
 /** A machine of the cast round the one container that it runs. */
 const round = (key: NodeKey, at: Point): ShapeSpec => nodeRound(NODES[key].name, NODES[key].technology, at)
 
-/** Where a call that reaches the load balancer goes in, one level down: its web firewall, the first thing a request meets. */
-const THROUGH_FIREWALL: Pick<LinkSpec, 'toInside'> = { toInside: 'web_firewall' }
-
 /** How each call between two containers in the cloud is drawn, by the key of its line: the sides it leaves and arrives by. */
 const ROUTES: Readonly<Record<string, LinkSpec>> = {
   gateway_to_rentals: { from: 'e', to: 'w' },
@@ -78,7 +75,8 @@ export function c4Deployment(theme?: string): ArchDocument {
   d.shape('deployment', 'region', node('region', -460, 740, -380, 300))
   d.shape('deployment', 'cluster', node('cluster', -160, 440, -120, 280))
   d.shape('deployment', 'database_server', node('database_server', 490, 710, -135, 95))
-  d.shape('deployment', 'payments_server', round('payments_server', AT.payments))
+  // The payments server reaches 20 units further west and east than a node round one container: the second line of its title stands whole before the mark in its corner as the sheet opens.
+  d.shape('deployment', 'payments_server', node('payments_server', 160, 440, -340, -140))
 
   for (const key of Object.keys(CAST) as ContainerKey[]) d.shape('deployment', key, { concept: CAST[key].concept, label: CAST[key].label, at: AT[key] })
   d.shape('deployment', 'balancer', { ...BALANCER, at: [X.balancer, Z.row] })

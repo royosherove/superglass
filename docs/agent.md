@@ -246,7 +246,11 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   ([The folder the agent works in](#the-folder-the-agent-works-in)), and then it only reads: it never writes a
   file. It cannot export
   files, delete a diagram or open browser windows: those stay with you (the Export button of the app;
-  `superglass delete <id>` on the command line).
+  `superglass delete <id>` on the command line). The settings that your browser keeps and your packs stay with
+  you as well: asked where one is, it names Settings and the tab, and it installs no pack. Two things in Settings
+  it does change when you ask: the style guide, and what the Look tab saves with a drawing. It can take the last
+  change to a diagram back, whoever made it, and has no redo: asked to redo, it says so and makes the change again
+  when you ask.
 - **A diagram is text an agent reads.** Labels and notes in a diagram someone sent you are read by the agent like
   anything else. The limits above are what an instruction hidden in a diagram runs into: the worst it can do is
   change diagrams in this workspace, which you can undo. With a folder set, a diagram or a file somebody sent

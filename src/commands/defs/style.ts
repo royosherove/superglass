@@ -4,8 +4,8 @@ import type { AutoColor, EdgeItem, ID, NodeItem, ShapeKind } from '../../model/t
 import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { setEdgeRouting } from '../../ui/inspector/edits'
-import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS } from '../../ui/inspector/options'
+import { outlineDash, setEdgeRouting, setZoneDash, takesDashes } from '../../ui/inspector/edits'
+import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS, ZONE_DASHES } from '../../ui/inspector/options'
 import type { Choice } from '../../ui/inspector/options'
 import { patchByRule } from '../../ui/shapeColours/write'
 import { applyBurst } from '../burst'
@@ -197,8 +197,8 @@ function shapeCommand(kind: ShapeKind): CommandDef {
 }
 
 /**
- * The title of a command that gives the selected connectors the next of some choices: what it changes, as the bar
- * over a connector calls it, then the choices in their picker's own words and in the order the key goes round them.
+ * The title of a command that gives the selected connectors or zones the next of some choices: what it changes, as
+ * its control calls it, then the choices in their picker's own words and in the order the key goes round them.
  */
 function nextOf(name: string, choices: readonly Choice<string>[]): string {
   return `Next ${name.charAt(0).toLowerCase()}${name.slice(1)}: ${choices.map((choice) => choice.label.toLowerCase()).join(', ')}`
@@ -208,6 +208,17 @@ function cycleDash(): void {
   const edges = selectedEdges()
   if (edges.length === 0) return
   useDoc.getState().updateEdges(ids(edges), { style: { dash: nextInCycle(DASH_CYCLE, edges[0].style.dash) } })
+}
+
+function selectedZones(): NodeItem[] {
+  return selectedNodes().filter(takesDashes)
+}
+
+/** The next dashes of the first selected zone on every selected zone, through the writer of the row under Border. */
+function cycleZoneDash(): void {
+  const zones = selectedZones()
+  if (zones.length === 0) return
+  setZoneDash(ids(zones), nextInCycle(DASH_CYCLE, outlineDash(zones[0])))
 }
 
 /**
@@ -330,6 +341,14 @@ export function styleCommands(): CommandDef[] {
       keywords: 'dash dashed dotted solid connector stroke pattern cycle',
       run: cycleDash,
       enabled: hasConnectors,
+    },
+    {
+      id: 'style.zoneDash',
+      title: nextOf(ZONE_DASHES, DASH_STYLES),
+      group: 'Style',
+      keywords: 'dotted outline border boundary stroke',
+      run: cycleZoneDash,
+      enabled: () => selectedZones().length > 0,
     },
     {
       id: 'style.cycleRouting',

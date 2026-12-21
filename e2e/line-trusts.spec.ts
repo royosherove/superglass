@@ -72,13 +72,35 @@ async function across(page: Page, id: string, along = 0.5, reach = 14): Promise<
   return [{ x: middle.x - side.x, y: middle.y - side.y }, { x: middle.x + side.x, y: middle.y + side.y }]
 }
 
-/** How many times a walk passes over a line: the stretches lighter than half way between the page and the line. */
-function runs(light: readonly number[]): number {
+/** Which readings of a walk are on a line: lighter than half way between the page and the line, none where the walk meets no line. */
+function onLine(light: readonly number[]): boolean[] {
   const page = Math.min(...light)
   const line = Math.max(...light)
-  if (line - page < 60) return 0
   const half = (page + line) / 2
-  return light.filter((value, at) => value > half && !(light[at - 1] > half)).length
+  return light.map((value) => line - page >= 60 && value > half)
+}
+
+/** How many times a walk passes over a line. */
+function runs(light: readonly number[]): number {
+  const lit = onLine(light)
+  return lit.filter((on, at) => on && !lit[at - 1]).length
+}
+
+/** How many readings of page lie between each two lines that a walk passes over, in the order of the walk. */
+function pagesBetween(light: readonly number[]): number[] {
+  const pages: number[] = []
+  let dark = 0
+  let met = false
+  for (const on of onLine(light)) {
+    if (!on) {
+      dark++
+      continue
+    }
+    if (met && dark > 0) pages.push(dark)
+    met = true
+    dark = 0
+  }
+  return pages
 }
 
 /** The readings of a walk across a connector once they stand still: the same twice in a row, a frame apart. */
@@ -172,5 +194,49 @@ test('a connector that means trusts is two lines with a gap in the flat view and
   expect(await runsAcross(page, 'e_ab')).toBe(1)
   await page.evaluate(() => window.__app.useDoc.getState().undo())
   expect(await runsAcross(page, 'e_ab')).toBe(2)
+  expect(errors).toEqual([])
+})
+
+/** A made-up drawing of its own: a harbour and a depot, a curved rope from each of three berths to its shed, drawn as one bundle; the middle rope says that its berth trusts its shed. */
+const layQuay = (page: Page) =>
+  page.evaluate(() => {
+    const { useDoc } = window.__app
+    useDoc.getState().newDocument('Quay')
+    const store = useDoc.getState()
+    const layerId = store.doc.layers[0].id
+    for (const [zone, x, shape] of [
+      ['harbour', 0, 'berth'],
+      ['depot', 930, 'shed'],
+    ] as const) {
+      store.addNode({ id: zone, layerId, kind: 'zone', x, z: 0, label: zone, size: { width: 300, depth: 410 } })
+      ;[-110, 0, 110].forEach((z, at) => store.addNode({ id: `${shape}${at}`, layerId, kind: 'box', x, z, label: `${shape} ${at}`, size: { width: 120, depth: 60 } }))
+    }
+    for (const at of [0, 1, 2]) store.addEdge({ id: `rope${at}`, source: `berth${at}`, target: `shed${at}`, routing: 'curved' })
+    useDoc.getState().apply((draft: { settings: { bundles?: boolean }; edges: Record<string, { means?: string }> }) => {
+      draft.settings.bundles = true
+      draft.edges.rope1.means = 'trusts'
+    })
+    window.__app.bridge.camera!.fit('all', { animate: false })
+  })
+
+test('in a bundle a connector that means trusts is two lines still, with the page between it and the strand on either side', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await layQuay(page)
+  // Two and a half times the size: the gap of the pair is five pixels, and a lane beside it twelve and a half away.
+  await zoomTo(page, 250)
+  // A short walk across the middle strand alone ends on the page at both sides: line, page, line.
+  expect(await runsAcross(page, 'rope1', 0.5, 7.5)).toBe(2)
+  // A walk across the whole trunk: the strand above, the two lines of the pair, the strand below, the page between each.
+  expect(await runsAcross(page, 'rope1', 0.5, 19)).toBe(4)
+  // The strands beside it are one line each.
+  expect(await runsAcross(page, 'rope0', 0.5, 5)).toBe(1)
+  expect(await runsAcross(page, 'rope2', 0.5, 5)).toBe(1)
+  // At the size of the drawing itself the pair is one connector of two lines: the page to the strand on either side is wider than the page inside it.
+  await zoomTo(page, 100)
+  expect(await runsAcross(page, 'rope1', 0.5, 4.5)).toBe(2)
+  expect(await runsAcross(page, 'rope1', 0.5, 10)).toBe(4)
+  const [above, inside, below] = pagesBetween(await lightAlong(page, ...(await across(page, 'rope1', 0.5, 10))))
+  expect(above).toBeGreaterThan(inside)
+  expect(below).toBeGreaterThan(inside)
   expect(errors).toEqual([])
 })

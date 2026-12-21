@@ -15,6 +15,7 @@ import { isState, stateOf } from '../../model/shapeState'
 import type {
   AnchorSide,
   ArchDocument,
+  DashStyle,
   EdgeEnd,
   EdgePatch,
   EdgeRouting,
@@ -105,6 +106,32 @@ function setOwnWord(ids: readonly ID[], key: 'state' | 'accountId', word: string
     for (const id of changing) {
       if (word === undefined) delete draft.nodes[id][key]
       else draft.nodes[id][key] = word
+    }
+  })
+}
+
+/** Whether the outline of a shape is drawn in dashes: that of a zone alone, any other shape would keep the word and draw nothing of it. */
+export const takesDashes = (node: Pick<NodeItem, 'kind'>): boolean => node.kind === 'zone'
+
+/** The dashes of the outline of a shape as one of the three choices: a solid outline is said by no word. */
+export const outlineDash = (node: Pick<NodeItem, 'style'>): DashStyle => node.style.dash ?? 'solid'
+
+/**
+ * Gives the outline of the zones among these shapes the dashes, in one undo step. A solid outline takes the word
+ * off, and such a zone keeps no property of it. A shape that is no zone and a zone that has these dashes already
+ * are left alone.
+ */
+export function setZoneDash(ids: readonly ID[], dash: DashStyle): void {
+  const store = useDoc.getState()
+  const changing = ids.filter((id) => {
+    const node = ownEntry(store.doc.nodes, id)
+    return node !== undefined && takesDashes(node) && outlineDash(node) !== dash
+  })
+  if (changing.length === 0) return
+  store.apply((draft) => {
+    for (const id of changing) {
+      if (dash === 'solid') delete draft.nodes[id].style.dash
+      else draft.nodes[id].style.dash = dash
     }
   })
 }

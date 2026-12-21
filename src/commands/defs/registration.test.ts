@@ -488,6 +488,7 @@ const KEYS: Record<string, string[]> = {
   'style.fontLarger': ['Shift+Mod+.'],
   'style.fontSmaller': ['Shift+Mod+,'],
   'style.cycleDash': ['Shift+D'],
+  'style.zoneDash': [],
   'style.cycleRouting': ['Shift+E'],
   'style.reverse': ['Shift+X'],
   'style.copy': ['Alt+Mod+C'],

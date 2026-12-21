@@ -1074,6 +1074,15 @@ const THE_ZONES_WALLS: FirstRows[] = [
 ]
 
 /**
+ * The dashes of a zone’s outline: the words of the title, typed whole, bring the command; the selected shape of B1 is
+ * no zone. With a connector selected the dashes are the connector’s, as they were, in Basic too.
+ */
+const THE_ZONES_DASHES: FirstRows[] = [
+  { typed: 'zone dashes', state: 'B1', first: ['style.zoneDash'], greyed: ['style.zoneDash'], rule: 'the words of a title, typed whole, bring its command' },
+  ...inStates(['C1', 'C1_BASIC'], 'dashed', ['style.cycleDash', 'style.zoneDash'], 'steps aside unless it can run: the dashes of a connector lead as they did', { greyed: ['style.zoneDash'] }),
+]
+
+/**
  * The commands of a person’s own shapes: the one
  * that adds a drawing as a flat picture, the one that opens the kept shapes, the one that keeps the selected shape
  * and the one that takes it out again. EACH PHRASE FINDS ITS COMMAND AND TAKES NO ROW THAT LED: the four titles
@@ -2929,6 +2938,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_BUNDLING_OF_CONNECTORS,
   ...THE_WAY_OUT_OF_A_DIAGRAM,
   ...THE_WORDS_OF_HEARING,
+  ...THE_ZONES_DASHES,
   ...THE_ZONES_WALLS,
   ...TO_ANYTHING_ON_THE_DRAWING,
   ...WHAT_A_PERSON_ASKS_FOR,

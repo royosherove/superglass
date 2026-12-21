@@ -182,6 +182,14 @@ describe('every route of every example', () => {
       c4-in-layers/inside/g_p_mechanic 4 471b0cc0916a7e80
       c4-in-layers/inside/g_x_payments 4 c5613599b5203126
       c4-in-layers/inside/g_x_maps 3 765e7eb7577b79a0
+      c4-in-layers/inside/g_n_phone 2 bc5a93667114d950
+      c4-in-layers/inside/g_n_laptop 2 f2f0ff1ed6a7d435
+      c4-in-layers/inside/g_n_street 4 d0bf12cc51b90fa9
+      c4-in-layers/inside/g_n_balancer 3 82d7a8ec0eef9fa0
+      c4-in-layers/inside/g_n_region 4 142cd06a5ba34863
+      c4-in-layers/inside/g_n_cluster 4 ca45a7320b4ee8d1
+      c4-in-layers/inside/g_n_database_server 2 4f50aed2defdda81
+      c4-in-layers/inside/g_n_payments_server 2 d2aa037f060d1a6f
       one-server-to-two-regions 14 2fb1d27c08065d27
       stations-on-the-network 17 9d4a93280119bc7e
       five-loops 7 0e7a670a14807ea8

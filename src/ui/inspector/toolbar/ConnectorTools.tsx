@@ -7,7 +7,7 @@ import { resolveEdgeColor } from '../../../model/colors'
 import { LINE_COLORS } from '../../../model/defaults'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../../model/loopLogic'
 import type { LoopLogic } from '../../../model/loopLogic'
-import type { ArrowHead, DashStyle, EdgeItem, EdgeRouting, ID } from '../../../model/types'
+import type { ArrowHead, EdgeItem, EdgeRouting, ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useShowBends } from '../../connectors/handling/shownBends'
 import { RoleLook } from '../../connectors/look/RoleLook'
@@ -18,9 +18,10 @@ import type { MenuItem, SegmentedOption, Side } from '../../kit'
 import { RingPicture } from '../../lineSigns/SignPicture'
 import { endGesture, patchEdges, pickHeads, setEdgeRouting } from '../edits'
 import { chordOf, colorProps, oneUndoStep } from '../bind'
+import { DASH_OPTIONS } from '../dashChoices'
 import { BothEndsGlyph, DashGlyph, HeadGlyph, RoutingGlyph, WidthGlyph } from '../glyphs'
 import { common, commonNumber, unmix } from '../mixed'
-import { ARROW_HEADS, BOTH_ENDS, CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, DASHES, EDGE_ROUTINGS, LINE_WIDTH_RANGE, LINE_WIDTHS } from '../options'
+import { ARROW_HEADS, BOTH_ENDS, CONNECTOR_DASHES, CONNECTOR_PATH, DASHES, EDGE_ROUTINGS, LINE_WIDTH_RANGE, LINE_WIDTHS } from '../options'
 import { commandAllows, quick } from '../quickActions'
 import { DeleteButton } from './parts'
 
@@ -100,12 +101,6 @@ function KindPopover({ edges, ids, away }: ConnectorToolProps) {
 }
 
 /* -------------------------------------------------------- connector dashes */
-
-const DASH_OPTIONS: Array<SegmentedOption<DashStyle | typeof NO_CHOICE>> = DASH_STYLES.map(({ value, label }) => ({
-  value,
-  title: label,
-  icon: <DashGlyph dash={value} />,
-}))
 
 const WIDTH_OPTIONS: Array<SegmentedOption> = LINE_WIDTHS.map((width) => ({
   value: String(width),

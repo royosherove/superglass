@@ -291,6 +291,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^None of the selected shapes is turned$/, () => shapes().length > 1 && shapes().every((n) => n.rotation === 0)],
   [/^Text lies flat: it has no height to change$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'text')],
   [/^Select a connector first$/, () => connectors().length === 0],
+  [/^Select a zone first$/, () => !shapes().some((n) => n.kind === 'zone')],
   // "Loop: while … is true" and its two (./loop.ts): they lay on the selected loops, the connectors from a shape back to itself.
   [/^Select a connector from a shape back to itself first$/, () => !connectors().some((e) => e.source.nodeId === e.target.nodeId)],
   // "Reverse connector direction" (../reverseConnectors.ts): with no connector selected it takes those between the selected shapes.

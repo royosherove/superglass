@@ -282,8 +282,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   router has its route, without rendering either again (`scene/shapesMoved.ts`, `EdgesView`). Exporters and the API ask `exactRoutes`,
   which never returns a moved route. Where a drawing says `settings.bundles`, `getRoutes` answers the router's Map
   with the cables laid (`geometry/bundles.ts`, `withCables`): three or more curved connectors of one look between
-  the same two zones or shapes run side by side on one trunk, each still the route of its own connector. A drawing
-  that does not say it, or lays no cable, gets the router's own Map, the same object.
+  the same two zones or shapes run side by side on one trunk, each still the route of its own connector. Two
+  lanes lie apart by half the room of each of their strands and a clearance; a connector drawn as two lines takes
+  the whole of its pair (`widthInLane` of `model/lineAtRest.ts`). A drawing that does not say it, or lays no
+  cable, gets the router's own Map, the same object.
 
 ### Stores
 
@@ -715,9 +717,11 @@ dotted line that is whole again shares every dotted line's program.
 that means trust (`meaningOf` of `src/model/lineMeaning.ts`) is one line as wide as a pair, whose middle the
 material leaves out under a define of its own (`setTwoLines`): no object, geometry or material more. Each piece
 is told where the piece before it began and where the piece after it ends, and draws only the fragments that
-are its own (`edgeTwoOurs`), so the gap stays open round a bend. The table `TWO_LINES` of look.ts holds the
-numbers and `twoLines` answers whether a connector is a pair and how wide; `twoLinesNow` keeps the pair at a
-width on the screen that reads as two and makes it one line when zoomed far out. The stage alone asks them.
+are its own (`edgeTwoOurs`), so the gap stays open round a bend. `src/model/lineAtRest.ts` holds the numbers
+of the pair in the drawing: `twoLines` answers whether a connector is a pair and how wide, to the stage through
+look.ts, and `widthInLane` answers a cable how much room a strand takes. The table `TWO_LINES` of look.ts adds
+the numbers of the screen: `twoLinesNow` keeps the pair at a width on the screen that reads as two and makes it
+one line when zoomed far out.
 
 ### 4.5 Simulation (`src/sim/`, flow module)
 
@@ -4595,6 +4599,7 @@ Shift+Mod+, · `style.fill.<swatchId>` · `style.text.auto` · `style.text.<swat
 written ON the selected shapes; it never colours a name under a shape; in both interfaces, `src/ui/shapeColours`) · `style.line.<colourId>` (connector colour: `auto` and every entry of
 `LINE_COLORS`) · `style.shape.<kind>` (every kind but artwork) · `shape.turnInto` Alt+T ("Change shape…": the
 list of every shape, open on what the selected shapes are; in both interfaces, §4.18) · `style.cycleDash` Shift+D ·
+`style.zoneDash` ("Next zone dashes: solid, dashed, dotted": the outline of every selected zone; no key) ·
 `style.cycleRouting` Shift+E ("Next connector path: right-angled, straight, curved"; round to right-angled it
 gives back the bend points that would make the line loop, as the bar's picker does) · `style.cycleArrows` ·
 `style.reverse` Shift+X (swap a connector's direction) ·

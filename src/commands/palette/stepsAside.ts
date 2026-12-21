@@ -1225,6 +1225,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The command "Bundle curved connectors" says "curved" in its title, "zones" in its second line and "wires" among its search words: it took the first row for "curved" and "zones", and on the way to all three, from the rows that led before it came (the command that turns the path of a connector for "curved", shapes for the others), and Enter turned the bundling where it had made a path curved. Those rows lead again and the command stands under them. "wires" whole finds the command alone. "bundle", and the way to it, is the command\'s own.',
   },
+  {
+    aside: 'style.zoneDash',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['dashes', 'dashed', 'dotted'],
+    unless: 'style.zoneDash',
+    inBasicToo: true,
+    why: 'The command of the dashes of a zone has the shorter title of the two that say "dashes": with no zone selected it took the first row, greyed, from what led before it came (the dashes of a connector for "dashed"), and Enter did nothing. It leads once a zone is selected and it can run.',
+  },
 ]
 
 /**

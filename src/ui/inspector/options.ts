@@ -44,12 +44,14 @@ export const NODE_ROUTINGS: Choice<NodeRouting>[] = [
  * What a connector's path and its dashes are called (the owner's row 43): ONE stem each. The Design tab's two
  * fields say the stem, in a section that is the connector's own; the bar over a connector, the tooltips of its two
  * buttons and the heads of the pickers they open say whose it is; the two commands that go round the choices are
- * titled from the same words (`nextOf` of src/commands/defs/style.ts).
+ * titled from the same words (`nextOf` of src/commands/defs/style.ts). The outline of a zone has dashes too: its row
+ * says the stem under the border of the zone, and its control and its command say whose they are.
  */
 export const PATH = 'Path'
 export const DASHES = 'Dashes'
 export const CONNECTOR_PATH = `Connector ${PATH.toLowerCase()}`
 export const CONNECTOR_DASHES = `Connector ${DASHES.toLowerCase()}`
+export const ZONE_DASHES = `Zone ${DASHES.toLowerCase()}`
 
 /**
  * What each path is called. "Curved" says what the router does: it bows a connector in one sweep only where each

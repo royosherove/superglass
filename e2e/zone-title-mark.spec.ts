@@ -12,6 +12,8 @@ const DIALOG = '.ex-dialog'
 const DEPLOYMENT = 'Where a bike share runs'
 /** The three devices of the example, which are zones that open a diagram: by their ids on the sheet. */
 const DEVICES = ['n_phone', 'n_laptop', 'n_street'] as const
+/** The payments server of the example, a zone that opens a diagram: its id on the sheet, the container that stands in it, and the two lines of its title. */
+const PAYMENTS_SERVER = { id: 'n_payments_server', holds: 'n_payments', title: ['Payments server', '[Deployment node: Linux]'] }
 /** The least room between a title and the mark of its zone, in pixels. */
 const APART = 2
 /** How many frames in a row a box is read the same before it is taken. */
@@ -91,6 +93,25 @@ const seenOf = (page: Page, id: string): Promise<Seen> =>
     [id, FRAMES_STILL] as const,
   )
 
+/** The lines of the readable title of a zone as the page shows them; none where no readable title is shown. */
+const titleLinesOf = (page: Page, id: string): Promise<string[]> =>
+  page.evaluate((zone) => {
+    const name = window.__app.bridge.root!.scene.getObjectByName('shape-names')?.getObjectByName(`name:${zone}`)
+    return name?.visible && name.userData.shown === 1 ? [...name.userData.lines] : []
+  }, id)
+
+/** Where the north edge of a shape is on the page, in the flat view. */
+const northEdgeOf = (page: Page, id: string): Promise<number> =>
+  page.evaluate((shape) => {
+    const { useDoc, bridge } = window.__app
+    const { camera, gl } = bridge.root!
+    const { position, size } = useDoc.getState().doc.nodes[shape] as { position: { x: number; z: number }; size: { depth: number } }
+    camera.updateMatrixWorld()
+    const rect = gl.domElement.getBoundingClientRect()
+    const seen = camera.position.clone().set(position.x, 0, position.z - size.depth / 2).project(camera)
+    return rect.top + ((1 - seen.y) / 2) * rect.height
+  }, id)
+
 /** How far two boxes are apart along the axis on which they are furthest apart; less than nothing where they lie on each other. */
 const apart = (a: Box, b: Box): number => Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width), b.y - (a.y + a.height), a.y - (b.y + b.height))
 
@@ -116,5 +137,17 @@ test('in “Where a bike share runs” the title of each device that opens ends 
     // stands at another of its places, or no readable name stands for it.
     if (title) expect(apart(title, mark), `in 3D the title of ${id} keeps clear of the mark of its zone`).toBeGreaterThanOrEqual(APART)
   }
+  expect(errors).toEqual([])
+})
+
+test('in “Where a bike share runs” the title of the payments server stands in two lines as the example opens: its name and under it the line in square brackets, before the mark of the zone and north of the container in it', async ({ page }) => {
+  const errors = await openCard(page)
+  await namesStand(page)
+
+  const { mark, title, place } = await seenOf(page, PAYMENTS_SERVER.id)
+  expect(place, 'the title stands in the corner of its zone').toBe('corner')
+  expect(await titleLinesOf(page, PAYMENTS_SERVER.id)).toEqual(PAYMENTS_SERVER.title)
+  expect(apart(title!, mark), 'the title ends before the mark of its zone').toBeGreaterThanOrEqual(APART)
+  expect(title!.y + title!.height, 'the title ends north of the container in the zone').toBeLessThanOrEqual(await northEdgeOf(page, PAYMENTS_SERVER.holds))
   expect(errors).toEqual([])
 })

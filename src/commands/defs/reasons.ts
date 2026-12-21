@@ -39,6 +39,7 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^arrange\.dropToLayer$/, 'Select a shape that is lifted off its layer first'],
   [/^arrange\.(rotateCw|rotateCcw)$/, 'Select a shape first'],
   [/^style\.(line\.|cycleDash$|cycleRouting$|cycleArrows$)/, 'Select a connector first'],
+  [/^style\.zoneDash$/, 'Select a zone first'],
   [/^style\.reverse$/, 'Select a connector, or two shapes that a connector joins'],
   [/^style\.(copy|fontLarger|fontSmaller)$/, 'Select a shape or a connector first'],
   [/^style\.(bold|italic)$/, 'Select a shape first'],

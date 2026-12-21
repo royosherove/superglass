@@ -1,4 +1,5 @@
 import { zoneOfNode } from '../model/factory'
+import { gapInLane, widthInLane } from '../model/lineAtRest'
 import { footprintBounds } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
@@ -21,9 +22,11 @@ export const CABLE = Object.freeze({
   /** The fewest strands that make a cable, and the most that one holds: the first in the document's order. */
   least: 3,
   most: 12,
-  /** Two lanes lie this far apart at the least, and `overWidth` more than the width of a strand. */
+  /** Two lanes lie this far apart at the least, and `overWidth` more than half the room of each of their two strands (`widthInLane`). */
   lane: 4,
   overWidth: 1.5,
+  /** Beside a strand drawn as two lines the page is this many times the gap between its two lines (`gapInLane`), so the two read as one connector. */
+  besidePair: 2,
   /** A strand keeps the router's line for this far along it at the least. */
   gate: 16,
   /**
@@ -583,13 +586,13 @@ function layCable(strands: readonly Strand[], hands: CableHands, group?: CableGr
   const back: Vec2 = { x: -along.x, z: -along.z }
   // The lanes in the order of the gates across the trunk at the first area: the same whichever way a strand runs.
   const order = [...strands].sort((p, q) => aside(p.first.point, from) - aside(q.first.point, from) || (p.edge.id < q.edge.id ? -1 : 1))
-  const gap = Math.max(CABLE.lane, strands[0].edge.style.width + CABLE.overWidth)
+  const offs = lanesAcross(order)
   const seed = strands.reduce((least, { edge }) => (edge.id < least ? edge.id : least), strands[0].edge.id)
   const laid: RoutedEdge[] = []
   let blocks = 0
   order.forEach((strand, lane) => {
     hands.whileWorking?.()
-    const off = (lane - (order.length - 1) / 2) * gap
+    const off = offs[lane]
     const { edge, route } = strand
     const key = [strand.turned, strand.first.at, strand.second.at, trunkFrom.x, trunkFrom.z, trunkTo.x, trunkTo.z, off, edge.labelAlong, edge.id, lane, seed].join(' ')
     let known = laidByRoute.get(route)
@@ -638,6 +641,29 @@ function layCable(strands: readonly Strand[], hands: CableHands, group?: CableGr
   })
   if (group && blocks > 0 && laid.length < CABLE.least) group.refused = 'blocked'
   return laid
+}
+
+/**
+ * How far each lane lies from the line of the trunk, in the order of the lanes. The strands of a cable store one
+ * width. Where each takes that width and no more, one gap parts every two lanes; where one is drawn wider (as
+ * two lines), each two neighbours part by the room of their own two strands and the page between them, which
+ * is wider beside a pair than inside it, and the line of the trunk stays in the middle between the first lane
+ * and the last.
+ */
+function lanesAcross(order: readonly Strand[]): number[] {
+  const rooms = order.map(({ edge }) => widthInLane(edge))
+  if (order.every(({ edge }, lane) => Object.is(rooms[lane], edge.style.width))) {
+    const gap = Math.max(CABLE.lane, order[0].edge.style.width + CABLE.overWidth)
+    return order.map((_, lane) => (lane - (order.length - 1) / 2) * gap)
+  }
+  const pages = order.map(({ edge }) => Math.max(CABLE.overWidth, CABLE.besidePair * gapInLane(edge)))
+  const places = [0]
+  for (let lane = 1; lane < order.length; lane++) {
+    const page = Math.max(pages[lane - 1], pages[lane])
+    places.push(places[lane - 1] + Math.max(CABLE.lane, (rooms[lane - 1] + rooms[lane]) / 2 + page))
+  }
+  const middle = places[places.length - 1] / 2
+  return places.map((place) => place - middle)
 }
 
 /** The share of the plan line's length at which it comes nearest to a place on it. */

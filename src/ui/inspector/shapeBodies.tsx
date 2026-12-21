@@ -21,11 +21,12 @@ import { countedParts } from '../../solid/words'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useSetsNews } from '../extend/icons/sets'
-import { Button, ColorField, Field, IconButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
+import { Button, ColorField, Field, IconButton, NumberField, Row, Segmented, Select, Switch, Tooltip } from '../kit'
 import type { SelectOption } from '../kit'
 import {
   endGesture,
   moveToLayer,
+  outlineDash,
   patchNodes,
   setLift,
   setLocked,
@@ -35,10 +36,13 @@ import {
   setPosition,
   setRotation,
   setSize,
+  setZoneDash,
+  takesDashes,
 } from './edits'
 import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
 import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
+import { DASH_OPTIONS, NO_DASH_CHOSEN } from './dashChoices'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
 import { LayerGlyph } from './glyphs'
@@ -46,7 +50,7 @@ import { useKeepProportions } from './keepProportions'
 import { EXTENT_LIMIT, POSITION_LIMIT } from './limits'
 import type { PartView } from './partNames'
 import { common, commonNumber, isMixed, unmix } from './mixed'
-import { ARTWORK_FILL, NODE_ROLES, NODE_ROUTINGS } from './options'
+import { ARTWORK_FILL, DASHES, NODE_ROLES, NODE_ROUTINGS, ZONE_DASHES } from './options'
 import { FigurePicture } from './FigurePicture'
 import { PictureStrip, ShapePicture } from './pictures'
 import { ReadyStates } from './ReadyStates'
@@ -220,6 +224,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
   const fill = common(nodes, (n) => drawnFill(n).toLowerCase())
   const stroke = common(bordered, (n) => n.style.stroke.toLowerCase())
   const strokeWidth = commonNumber(bordered, (n) => n.style.strokeWidth, 1)
+  const dash = common(nodes, outlineDash)
   const textColor = common(nodes, (n) => n.style.textColor.toLowerCase())
   const fontSize = commonNumber(nodes, (n) => n.style.fontSize, 1)
   const bold = common(nodes, (n) => n.style.bold)
@@ -263,6 +268,20 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
             precision={1}
             onChange={(width) => patchNodes(borderedIds, { style: { strokeWidth: width } })}
             {...oneUndoStep}
+          />
+        </Field>
+      )}
+      {nodes.every(takesDashes) && (
+        <Field label={DASHES} hint={isMixed(dash) ? 'Mixed' : undefined}>
+          <Segmented
+            fill
+            // Beside a connector the right bar has two rows of this label: the control says whose dashes it sets.
+            aria-label={ZONE_DASHES}
+            value={unmix(dash, NO_DASH_CHOSEN)}
+            options={DASH_OPTIONS}
+            onChange={(next) => {
+              if (next !== NO_DASH_CHOSEN) setZoneDash(ids, next)
+            }}
           />
         </Field>
       )}

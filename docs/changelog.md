@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- In the example "A bike share in layers" under "C4", the seven machines of the bottom layer and the load
+  balancer each open a diagram of what is inside them, as they do in "Where a bike share runs". There, the
+  title of the payments server fits in two lines, clear of the box inside it.
+- You can make the outline of a zone dashed, dotted or solid again yourself. Select the zone, type
+  "zone dashes" into the list of commands and run "Next zone dashes: solid, dashed, dotted"; each run
+  goes one further. Or pick one in the row Dashes, under Border in the right bar. A dashed or dotted
+  zone is a frame with no wall.
+- With "Bundle curved connectors" on, a connector that means trust keeps its two lines inside a
+  bundle: its lane is as wide as the pair, so the page shows between it and the lines beside it.
+- The agent in the app answers in the words on your screen. Asked where a setting is, it names Settings
+  and the tab. Asked for a pack, it says where packs are listed and installed; it installs none itself.
+  Asked to redo, it says that it has no redo and makes the change again when you ask.
 - With the options of a shape or a connector open, pressing another phase keeps them open, and X and Y
   show where the shape stands in that phase. A number you were typing is kept for the phase that was
   shown.

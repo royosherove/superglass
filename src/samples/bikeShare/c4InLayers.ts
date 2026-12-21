@@ -7,7 +7,7 @@ import { background, layerTint } from '../palette'
 import { BALANCER, boxed, CALLS, CAST, NODES } from './cast'
 import type { ContainerKey, NodeKey } from './cast'
 import { openInsides, SEEN_INSIDE } from './containersOpen'
-import { ENDS } from './insides'
+import { ENDS, NODES_INSIDE, openRows, THROUGH_FIREWALL } from './insides'
 
 /**
  * "A bike share in layers": a C4 model of a city's bike share on three layers, one over the other.
@@ -23,7 +23,9 @@ import { ENDS } from './insides'
  *
  * Each container of the middle layer, each person and each system of others opens the diagram that it opens in
  * "A bike share in three levels", and a call between two containers says the same shape inside that it comes
- * out of or goes in at. A copy and a machine open nothing.
+ * out of or goes in at. Each machine and the load balancer opens the diagram that it opens in "Where a bike
+ * share runs", and a line that reaches the load balancer says that it goes in at the web firewall. A copy opens
+ * nothing: it is the container one sheet up, which opens.
  *
  * Nothing stands over anything, so the drawing reads in the flat view too. The containers stand in the middle,
  * the people and the systems of others north and west of them. A device's copy stands west of its container,
@@ -116,8 +118,8 @@ const LANE = X.device - 160
 /**
  * The machines, each round the copies of what it runs: the three devices in a column on the west, and the cloud
  * region along the south with the load balancer, the service cluster, the database server and the payments
- * server. A dotted line joins each container to its copy. The devices reach the load balancer, and the load
- * balancer the gateway.
+ * server. A dotted line joins each container to its copy. The devices reach the load balancer, where each line
+ * goes in at the web firewall, and the load balancer the gateway.
  */
 function addMachines(d: ContentBuilder): void {
   d.shape('runs', 'phone', device('phone', Z.north))
@@ -133,7 +135,7 @@ function addMachines(d: ContentBuilder): void {
   for (const key of ON_DEVICES) d.link(key, copyOf(key), { ...runsHere, from: 'w', to: 'e' })
   for (const key of IN_CLOUD) d.link(key, copyOf(key), { ...runsHere, from: 's', to: 'n' })
 
-  for (const key of ON_DEVICES) d.link(copyOf(key), 'balancer', { ...overHttps, from: 'w', to: 'w', via: [[LANE, AT[key][1]], [LANE, Z.cloud]] })
+  for (const key of ON_DEVICES) d.link(copyOf(key), 'balancer', { ...overHttps, from: 'w', to: 'w', via: [[LANE, AT[key][1]], [LANE, Z.cloud]], ...THROUGH_FIREWALL })
   d.link('balancer', copyOf('gateway'), { ...overHttps, from: 'e', to: 'w' })
 }
 
@@ -159,14 +161,14 @@ const EXPLAINED: readonly Explained[] = [
   opening('maps', 'A service outside the bike share that draws the street map in the app.'),
   opening('payment_provider', "A service outside the bike share that charges a rider's card."),
   ...(Object.keys(CAST) as ContainerKey[]).map((key) => opening(key, CAST[key].says)),
-  { shapes: ['phone'], says: ["A rider's own phone, which runs the app."] },
-  { shapes: ['street'], says: ['The computer of one dock, the stand in the street that holds the bikes.'] },
-  { shapes: ['laptop'], says: ["The laptop on a mechanic's bench, which shows the workshop page in its browser."] },
-  { shapes: ['region'], says: ["The part of a cloud provider's data centres that the bike share rents."] },
-  { shapes: ['cluster'], says: ['A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops.'] },
-  { shapes: ['database_server'], says: ['A machine that runs the database and nothing else.'] },
-  { shapes: ['payments_server'], says: ['A machine apart from the cluster, because the payments service holds the keys to the payment provider.'] },
-  { shapes: ['balancer'], says: ['Takes every request from the phones, the laptops and the docks and hands it to the gateway.'] },
+  opening('phone', "A rider's own phone, which runs the app."),
+  opening('street', 'The computer of one dock, the stand in the street that holds the bikes.'),
+  opening('laptop', "The laptop on a mechanic's bench, which shows the workshop page in its browser."),
+  opening('region', "The part of a cloud provider's data centres that the bike share rents."),
+  opening('cluster', 'A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops.'),
+  opening('database_server', 'A machine that runs the database and nothing else.'),
+  opening('payments_server', 'A machine apart from the cluster, because the payments service holds the keys to the payment provider.'),
+  opening('balancer', 'Takes every request from the phones, the laptops and the docks and hands it to the gateway.'),
   ...(Object.keys(CAST) as ContainerKey[]).map((key): Explained => ({ shapes: [copyOf(key)], links: [`${key}_to_${copyOf(key)}`], says: [RUNS[key]] })),
 ]
 
@@ -193,5 +195,7 @@ export function c4InLayers(theme?: string): ArchDocument {
 
   // Every shape of the three sheets is explained, so the explanations name them all: each that a row of the list names opens its diagram.
   const inside = openInsides(d, EXPLAINED.flatMap((one) => one.shapes ?? []))
+  // Each machine opens the diagram of its row, the one that it opens on the sheet of the machines.
+  openRows(d, NODES_INSIDE)
   return explain(d.build(), [...EXPLAINED, ...inside])
 }
