@@ -2796,6 +2796,24 @@ const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state
   }),
 )
 
+/**
+ * The four commands that show the name of a shape one way, whatever the drawing says, stand behind (./stepsAside.ts) until "label" or "name" is typed whole, and while they
+ * cannot run. "label" and "labels" lead with the switch of the whole drawing as they did before the four came: with a shape selected the three of the selection
+ * stand right under it (the pairs of ./stepsAside.ts), with none selected they stand behind, greyed. Words typed after "label" are a row's own: "label flat" leads
+ * with the row that lays the name flat. "name" leads with what it led with. The two choices typed without "label" are the switch's, as they were, with a shape selected too.
+ */
+const THE_LABEL_OF_A_SHAPE = 'the commands of the label of the selected shapes stand right under the switch of the whole drawing for “label” while they can run, and behind while they cannot and until “label” or “name” is typed'
+const THE_LABELS_OF_SHAPES: FirstRows[] = [
+  { typed: 'label', state: 'B1', first: ['view.labels', 'look.label.billboard', 'look.label.flat', 'look.label.drawing'], listed: ['look.label.drawing.all'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'labels', state: 'B1', first: ['view.labels'], listed: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'labels', state: 'B0', first: ['view.labels'], listed: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'label flat', state: 'B1', first: ['look.label.flat', 'view.labels'], whole: true, rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'label', state: 'B0', first: ['view.labels'], listed: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'label', state: 'BASIC', first: ['view.labels'], listed: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'lie flat', state: 'B1', first: ['view.labels'], listed: ['look.label.flat'], rule: THE_LABEL_OF_A_SHAPE },
+  { typed: 'face the camera', state: 'B1', first: ['view.labels'], listed: ['look.label.billboard'], rule: THE_LABEL_OF_A_SHAPE },
+]
+
 const MEASURE_STEPS_ASIDE = 'steps aside for the command that led for its whole name before the shape came, and stands right under it'
 
 /**
@@ -2983,6 +3001,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...WHAT_A_PERSON_ASKS_FOR,
   ...WHAT_IS_CONNECTED,
   ...THE_DRAWING_LOOKS,
+  ...THE_LABELS_OF_SHAPES,
   ...WHAT_SCROLLING_DOES,
   ...WITHOUT_ARTICLE,
   ...WORDS_IN_ANOTHER_VIEW,

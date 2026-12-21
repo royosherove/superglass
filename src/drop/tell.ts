@@ -4,6 +4,7 @@
  * the same thing by every road. A name's ending only breaks a tie: it speaks where the bytes do not.
  */
 import { FIRST_ELEMENT } from '../drawio/firstElement'
+import { carriesDrawing } from '../drawio/inPicture'
 import { headKind } from '../factory/traces/tell'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
@@ -26,11 +27,12 @@ export type CadForm = (typeof CAD_FORMS)[number]
 /**
  * What a file is. A word of the list of import formats: a file of another diagram tool, which is opened as a
  * diagram (`drawio`: a draw.io file in its plain form). A word of the list of files that are told and never read.
+ * `svg-drawio`: an SVG picture whose own element carries a draw.io file, as far as the first bytes hold its tag.
  * `unknown`: neither its bytes nor its name tell. `no-diagram`: said of no first bytes: of the whole text of a file
  * that only its type or its name called a diagram (`noDiagram.ts`). `import-kept`: said of no first bytes either: of
  * a file of an import format that its reader did not open and that is kept as the file it is.
  */
-export type Told = 'svg' | 'picture' | 'parts' | 'diagram' | ImportWord | NeverReadWord | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram' | 'import-kept'
+export type Told = 'svg' | 'svg-drawio' | 'picture' | 'parts' | 'diagram' | ImportWord | NeverReadWord | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram' | 'import-kept'
 
 /** The two lists that the teller asks beside what it knows itself: the formats of other diagram tools, and the files that are told and never read. */
 export interface Lists {
@@ -193,11 +195,14 @@ function isFirst(text: string, ...words: string[]): boolean {
   })
 }
 
-/** What a text of XML is, by its first element. */
-function toldByElement(text: string): Told | undefined {
-  if (svgIsFirst(text)) return 'svg'
+/** The elements that a draw.io file begins with. */
+const DRAWIO_FIRST = Object.values(FIRST_ELEMENT)
+
+/** What a text of XML is, by its first element. `head`: the bytes of that text, which an SVG is asked with for the drawing that it may carry. */
+function toldByElement(text: string, head: Uint8Array): Told | undefined {
+  if (svgIsFirst(text)) return carriesDrawing(head, DRAWIO_FIRST) ? 'svg-drawio' : 'svg'
   if (isFirst(text, AMF_ELEMENT)) return 'amf'
-  return isFirst(text, FIRST_ELEMENT.file, FIRST_ELEMENT.page) ? 'drawio' : undefined
+  return isFirst(text, ...DRAWIO_FIRST) ? 'drawio' : undefined
 }
 
 /** The first words of a STEP file: the name of its standard, and a semicolon. */
@@ -223,13 +228,13 @@ function isIges(head: Uint8Array): boolean {
 const PARTS_MARK = new RegExp(`"${marksPattern('parts')}"\\s*:\\s*"shape/1"`)
 
 /** The sure marks of text: a JSON by what its head holds, an XML by its first element, a STEP file by its first words. */
-function sureText(text: string, own: ReturnType<typeof headKind>): Told | undefined {
+function sureText(text: string, own: ReturnType<typeof headKind>, head: Uint8Array): Told | undefined {
   if (text.startsWith('{')) {
     if (PARTS_MARK.test(text)) return 'parts'
     if (own === 'diagram') return 'diagram'
     return /"asset"\s*:/.test(text) && /"version"\s*:/.test(text) ? 'gltf' : undefined
   }
-  if (text.startsWith('<')) return toldByElement(text)
+  if (text.startsWith('<')) return toldByElement(text, head)
   return text.startsWith(STEP_FIRST) ? 'step' : undefined
 }
 
@@ -295,7 +300,7 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
   const formats = own === 'run' || own === 'trace' ? [] : lists.formats
   return (
     neverReadByBytes(head, lower, lists.neverRead) ??
-    sureText(text, own) ??
+    sureText(text, own, head) ??
     firstOf(formats, (row) => row.head?.(text, whole)) ??
     firstOf(lists.neverRead, (row) => row.head?.(text)) ??
     (isText(head) ? byEnding(lower, formats) : undefined) ??

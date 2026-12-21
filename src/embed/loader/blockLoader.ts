@@ -1,4 +1,5 @@
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../block/blockForm.ts'
+import { heightAtTheEnds } from '../block/heightAtTheEnds.ts'
 import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
@@ -49,14 +50,11 @@ function silenceOf(ended: () => void): () => void {
  */
 export const LOSSES_BOUND = 2
 
-/** How tall a frame is: so many parts of its width high, between a least and a most height in pixels. */
+/** How tall the frame of a block that asks no height is: so many parts of its width high, between a least and a most height in pixels. */
 const TALL = { wide: 8, high: 5, least: 240, most: 720 }
 
-/**
- * The box of a frame: as wide as its block and five eighths as tall, from 240 to 720 pixels. It is set as
- * properties, which a page with a policy of its own lets through where it refuses a style written as text.
- */
-const FRAME_BOX = `display:block;width:100%;aspect-ratio:${TALL.wide}/${TALL.high};min-height:${TALL.least}px;max-height:${TALL.most}px;border:0`
+/** The height of such a frame as a share of the width of its block, in hundredths. */
+const SHARE = (TALL.high / TALL.wide) * 100
 
 /**
  * What every box that keeps the room of a frame says beside its size. It takes no press: a link, a button
@@ -67,16 +65,6 @@ const FRAME_BOX = `display:block;width:100%;aspect-ratio:${TALL.wide}/${TALL.hig
 const TAKES_NO_PRESS = 'pointer-events:none;position:static'
 
 /**
- * The same box at the head of a block, under the sentence of the block: it floats and its margin takes its
- * width back, so it takes no room beside itself and the sentence stands over it from the top. A block that
- * holds the box is then as tall as the box, with the sentence or without. Its width is nothing and its
- * least width is the whole of its block: it is as wide as the block, and asks no width of a block that is as
- * wide as what it holds, as a cell of a table is. A browser draws a box that floats over what stands in the
- * block beside its letters, so the box takes no press.
- */
-const BOX_UNDER_THE_SENTENCE = `${FRAME_BOX};float:left;margin-right:-100%;width:0;min-width:100%;${TAKES_NO_PRESS}`
-
-/**
  * An empty box at the foot of a block that stands under every float before it. A block that does not hold
  * its floats by itself then ends under the box at its head by what stands in it. A line in it has no height.
  */
@@ -85,15 +73,48 @@ const BOX_AT_THE_FOOT = `display:block;clear:both;height:0;margin:0;padding:0;bo
 /** What makes one line in a box of no height: an empty box that stands in a line. */
 const ONE_LINE = `display:inline-block;${TAKES_NO_PRESS}`
 
-/** The height of a frame as a share of the width of its block, in hundredths. */
-const SHARE = (TALL.high / TALL.wide) * 100
+/** The boxes of one block, each as the text of a style: all of one height. */
+interface Boxes {
+  /**
+   * The box of a frame. It is set as properties, which a page with a policy of its own lets through where
+   * it refuses a style written as text.
+   */
+  frame: string
+  /**
+   * The same box at the head of a block, under the sentence of the block: it floats and its margin takes its
+   * width back, so it takes no room beside itself and the sentence stands over it from the top. A block that
+   * holds the box is then as tall as the box, with the sentence or without. Its width is nothing and its
+   * least width is the whole of its block: it is as wide as the block, and asks no width of a block that is as
+   * wide as what it holds, as a cell of a table is. A browser draws a box that floats over what stands in the
+   * block beside its letters, so the box takes no press.
+   */
+  underTheSentence: string
+  /**
+   * A box at the head of a block that takes no room and holds one line of no height where the foot of a frame
+   * lies: its padding makes it as tall as a frame, and its margin takes that height back, so the sentence of
+   * the block stands over it from the top.
+   */
+  lineUnderTheRoom: string
+}
 
 /**
- * A box at the head of a block that takes no room and holds one line of no height where the foot of a frame
- * lies: its padding makes it as tall as a frame, and its margin takes that height back, so the sentence of
- * the block stands over it from the top.
+ * The boxes of a block that asks this height, or none. A block that asks none is as wide as it stands and
+ * five eighths as tall, from 240 to 720 pixels. One that asks a height is as wide as it stands and that many
+ * pixels tall, whatever its width: the bounds of the option are its only bounds. The height is a number,
+ * written here in the digits of the loader: no letter of the text of a block stands in a style.
  */
-const LINE_UNDER_THE_ROOM = `display:block;height:0;margin:0;border:0;padding:0;padding-top:clamp(${TALL.least}px,${SHARE}%,${TALL.most}px);margin-bottom:clamp(-${TALL.most}px,-${SHARE}%,-${TALL.least}px);line-height:0;font-size:0;${TAKES_NO_PRESS}`
+function boxesOf(height: number | undefined): Boxes {
+  const [tall, room, roomBack] =
+    height === undefined
+      ? [`aspect-ratio:${TALL.wide}/${TALL.high};min-height:${TALL.least}px;max-height:${TALL.most}px`, `clamp(${TALL.least}px,${SHARE}%,${TALL.most}px)`, `clamp(-${TALL.most}px,-${SHARE}%,-${TALL.least}px)`]
+      : [`height:${height}px`, `${height}px`, `-${height}px`]
+  const frame = `display:block;width:100%;${tall};border:0`
+  return {
+    frame,
+    underTheSentence: `${frame};float:left;margin-right:-100%;width:0;min-width:100%;${TAKES_NO_PRESS}`,
+    lineUnderTheRoom: `display:block;height:0;margin:0;border:0;padding:0;padding-top:${room};margin-bottom:${roomBack};line-height:0;font-size:0;${TAKES_NO_PRESS}`,
+  }
+}
 
 /**
  * How a page displays a block that stands in a row of cells. Such a block stands in its row by its first
@@ -141,7 +162,7 @@ function ofItsKind<Thing extends object, Name extends keyof Thing & string>(thin
   return thing[name]
 }
 
-/** The blocks of a page, in its order, each with the text of its attribute as the browser hands it over: no text for a div of the class that has no attribute. Nothing of the text is read. */
+/** The blocks of a page, in its order, each with the text of its attribute as the browser hands it over: no text for a div of the class that has no attribute. Nothing of the text is read here. */
 function blocksOf(page: Document): { block: HTMLElement; text: string | null }[] {
   const found: { block: HTMLElement; text: string | null }[] = []
   for (const block of ofItsKind(page, 'querySelectorAll')<HTMLElement>(BLOCK_CLASS.read.map((word) => `div.${word}`).join(','))) {
@@ -204,14 +225,14 @@ interface Room {
  * what the page puts into the block is pressed while the diagram waits and loads. A frame takes its presses
  * from the word that it says after loading.
  */
-function roomOf(page: Document, block: HTMLElement): Room {
+function roomOf(page: Document, block: HTMLElement, boxes: Boxes): Room {
   const emptyBox = (mark: string, box: string): HTMLElement => {
     const made = ofItsKind(page, 'createElement')('span')
     made.setAttribute(mark, '')
     made.style.cssText = box
     return made
   }
-  const place = emptyBox(PLACE_ATTRIBUTE, BOX_UNDER_THE_SENTENCE)
+  const place = emptyBox(PLACE_ATTRIBUTE, boxes.underTheSentence)
   const foot = emptyBox(FOOT_ATTRIBUTE, BOX_AT_THE_FOOT)
   const withALine = (box: HTMLElement): HTMLElement => {
     const line = ofItsKind(page, 'createElement')('span')
@@ -220,7 +241,7 @@ function roomOf(page: Document, block: HTMLElement): Room {
     return box
   }
   const footWithALine = withALine(emptyBox(FOOT_ATTRIBUTE, BOX_AT_THE_FOOT))
-  const lineUnderTheRoom = withALine(emptyBox(LINE_ATTRIBUTE, LINE_UNDER_THE_ROOM))
+  const lineUnderTheRoom = withALine(emptyBox(LINE_ATTRIBUTE, boxes.lineUnderTheRoom))
   const leaves = (box: Element): void => void (box.parentNode === block && block.removeChild(box))
   const footOf = (box: Element): number => box.getBoundingClientRect().bottom
   const styleOf = (thing: Element): CSSStyleDeclaration | undefined => ofItsKind(page, 'defaultView')?.getComputedStyle(thing)
@@ -292,7 +313,7 @@ function turnsIn(page: Document): Turns {
 const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /**
- * One frame in a block, in the place that the block kept for it, with scripts and nothing more: an origin of
+ * One frame in a block, in the place that the block kept for it with scripts and nothing more: an origin of
  * its own, so no reach to the page that holds it. The frame stands under the sentence of its block while the
  * block says loading, and takes no press there; a frame that says anything else fills its box, takes its presses, and stands in the block as a box of its
  * own, as does every frame of a block that keeps no place. Its page holds a token that no other document knows. Each time the frame has loaded, whatever
@@ -314,7 +335,7 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * that says no load, at first or after its diagram showed, is handed no port and no text, and stays until it
  * says a load.
  */
-function layFrame(page: Document, block: Element, place: Element | undefined, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
+function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
     if (state !== 'loading') turn.giveBack()
@@ -326,7 +347,7 @@ function layFrame(page: Document, block: Element, place: Element | undefined, te
   // The page scrolls, never the frame: a wheel over a diagram must reach the page.
   frame.setAttribute('scrolling', 'no')
   frame.title = FRAME_TITLE
-  frame.style.cssText = place === undefined ? FRAME_BOX : BOX_UNDER_THE_SENTENCE
+  frame.style.cssText = place === undefined ? boxes.frame : boxes.underTheSentence
   /** Ends the hearing of the load before, and answers whether that load had said nothing. */
   let endEarlier = (): boolean => false
   /** What the frame stood in for since its block said shown. */
@@ -355,7 +376,7 @@ function layFrame(page: Document, block: Element, place: Element | undefined, te
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
-      if (state !== 'loading') frame.style.cssText = FRAME_BOX
+      if (state !== 'loading') frame.style.cssText = boxes.frame
       if (state === 'shown') sentence.push(...standAlone(block, frame))
     }
     port1.onmessage = (event) => {
@@ -409,7 +430,9 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
   if (text === null) return sayWhy(page, block, 'no JSON')
   if (text.length > BLOCK_BOUND) return sayWhy(page, block, 'too long')
   say(block, 'waiting')
-  const room = roomOf(page, block)
+  // Asked once: the room and every frame of the block are of this one height, from the first measure on.
+  const boxes = boxesOf(heightAtTheEnds(text))
+  const room = roomOf(page, block, boxes)
   room.keep()
   /** The block gets no frame from here on: it says so, and keeps no room for one. */
   const refused = (): void => {
@@ -429,7 +452,7 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
     say(block, 'loading')
     try {
       room.keep()
-      return layFrame(page, block, room.place(), text, stage, turn, frameLost)
+      return layFrame(page, block, room.place(), boxes, text, stage, turn, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
       refused()
@@ -445,7 +468,10 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
  * this once with the stage that it laid into the viewer. It takes the blocks that stand in the page now and,
  * while the page is still being read, those that stand when it has been read; a block is taken once, however
  * often this runs and from however many copies of the script. The text of a block is measured against the
- * bound and handed on: nothing of it is read here, and it enters no markup and no script.
+ * bound and handed on. It is not parsed here: its two ends are looked at, so many letters each, for one whole
+ * number, the height that the block asks (../block/heightAtTheEnds.ts). A block that asks one stands that
+ * tall from the first measure, while it waits, loads, shows or says a sentence. The number is written in the
+ * digits of the loader: no letter of the text enters a style, a markup or a script.
  */
 export function loadBlocks(page: Document, stage: StageLaid): void {
   // A stage that cannot be laid stops here, before a block is touched.

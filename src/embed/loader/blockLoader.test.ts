@@ -1643,11 +1643,111 @@ describe('a page that stands in the way of the loader', () => {
   })
 })
 
+describe('the box of a block that asks a height', () => {
+  /** Every style that is written as a text in a page from here on, as it was written. */
+  function stylesWrittenIn(page: Document): string[] {
+    const written: string[] = []
+    const kind = viewOf(page).CSSStyleDeclaration.prototype
+    const said = Object.getOwnPropertyDescriptor(kind, 'cssText')!
+    Object.defineProperty(kind, 'cssText', {
+      ...said,
+      set(this: CSSStyleDeclaration, text: string) {
+        written.push(text)
+        said.set!.call(this, text)
+      },
+    })
+    return written
+  }
+
+  const NO_PRESS = 'pointer-events:none;position:static'
+  /** The boxes that say no height of a frame, as the loader writes them: the box at the foot of a block and the line in a box. */
+  const OF_NO_HEIGHT = [`display:block;clear:both;height:0;margin:0;padding:0;border:0;line-height:0;font-size:0;${NO_PRESS}`, `display:inline-block;${NO_PRESS}`]
+  /** The box of a frame, of its place and of the line under its room, with these words for how tall each is. */
+  const boxesWith = (tall: string, room: string, roomBack: string): string[] => [
+    `display:block;width:100%;${tall};border:0`,
+    `display:block;width:100%;${tall};border:0;float:left;margin-right:-100%;width:0;min-width:100%;${NO_PRESS}`,
+    `display:block;height:0;margin:0;border:0;padding:0;padding-top:${room};margin-bottom:${roomBack};line-height:0;font-size:0;${NO_PRESS}`,
+  ]
+  /** Every style of a block that asks no height: five eighths of its width, from 240 to 720 pixels. */
+  const AS_WITH_NONE_ASKED = new Set([...boxesWith('aspect-ratio:8/5;min-height:240px;max-height:720px', 'clamp(240px,62.5%,720px)', 'clamp(-720px,-62.5%,-240px)'), ...OF_NO_HEIGHT])
+  /** Every style of a block that asks this height: so many pixels, and no share of its width. */
+  const tall = (height: number): Set<string> => new Set([...boxesWith(`height:${height}px`, `${height}px`, `-${height}px`), ...OF_NO_HEIGHT])
+
+  const asks = (height: unknown): string => JSON.stringify({ diagram: DIAGRAM, height })
+  const dressedAs = (text: string, dress: string): string => div(text).replace('<div ', `<div ${dress} `)
+
+  /**
+   * One block with this text, which its page lays as a cell, from its first measure to a frame that is laid
+   * anew after a loss and says a sentence: every style that the loader wrote on the way, and how tall each box
+   * said it was at its moment (the place and the line under the room while the block waits; the frame while it
+   * loads and when it shows; the frame laid anew while it loads and when it says a sentence).
+   */
+  function walked(text: string) {
+    watchNearness()
+    let written: string[] = []
+    const block = oneTaken(dressedAs(text, 'style="display:table-cell"'), (taken) => {
+      layouts.set(taken, { holdsItsFloats: true })
+      written = stylesWrittenIn(taken.ownerDocument)
+    })
+    const heights = [placesOf(block)[0].style.height, block.querySelector<HTMLElement>(`[${LINE_ATTRIBUTE}]`)!.style.paddingTop]
+    watchers[0].says(true, block)
+    const first = proven(block)
+    heights.push(first.frame.style.height)
+    first.says('first picture')
+    heights.push(first.frame.style.height)
+    first.says(GRAPHICS_LOST)
+    watchers[0].says(true, block)
+    const anew = proven(block)
+    heights.push(anew.frame.style.height)
+    anew.says('no diagram')
+    heights.push(anew.frame.style.height)
+    return { block, written, heights, laidAnew: anew.frame !== first.frame }
+  }
+
+  it('stands that many pixels tall from the first measure: its place, the line under its room, its frame while it loads, shows and says a sentence, and the frame that is laid anew, with no share of its width', () => {
+    const { written, heights, laidAnew } = walked(asks(480))
+    expect([heights, laidAnew]).toEqual([times(6, '480px'), true])
+    expect(new Set(written)).toEqual(tall(480))
+  })
+
+  it.each([100, 4000])('has the bounds of the option alone: a block that asks %s stands that tall, whatever its width', (height) => {
+    const { written, heights } = walked(asks(height))
+    expect(heights).toEqual(times(6, `${height}px`))
+    expect(new Set(written)).toEqual(tall(height))
+  })
+
+  it.each<[string, string]>([
+    ['no height', JSON.stringify({ diagram: DIAGRAM })],
+    ['99', asks(99)],
+    ['4001', asks(4001)],
+    ['a height as a text', asks('480')],
+  ])('a block that asks %s has every box as before, to the letter: five eighths of its width, from 240 to 720 pixels', (_what, text) => {
+    expect(new Set(walked(text).written)).toEqual(AS_WITH_NONE_ASKED)
+  })
+
+  it('a text whose foot goes on after the digits with the words of a style asks no height, and nothing of it stands in any style of the page', () => {
+    const { block, written } = walked('{"diagram":{"name":"Orders"},"height":480;position:fixed;top:0;background:url(/opt/made-up/dot.png)}')
+    const ofTheText = /480|fixed|top:0|background|url|made-up/
+    expect(new Set(written)).toEqual(AS_WITH_NONE_ASKED)
+    expect(written.filter((style) => ofTheText.test(style))).toEqual([])
+    expect([...block.ownerDocument.querySelectorAll('[style]')].filter((made) => made !== block && ofTheText.test(made.getAttribute('style') ?? ''))).toEqual([])
+  })
+
+  it.each<[string, string, Partial<Layout>]>([
+    ['its page shows as a part of a line', 'style="display:inline"', {}],
+    ['its page fixes under the room', '', { holdsItsFloats: true, fixed: SENTENCE }],
+  ])('a block that %s keeps no room as before, and its frame comes to its foot at the asked height', (_what, dress, layout) => {
+    const block = oneTaken(dressedAs(asks(480), dress), (taken) => void (dress === '' && layouts.set(taken, layout)))
+    const [frame] = framesOf(block)
+    expect([standsIn(block), frame.style.height, frame.style.getPropertyValue('float')]).toEqual([['A sentence.', 'frame'], '480px', ''])
+  })
+})
+
 describe('what the loader loads and what it never does', () => {
-  it('loads its own folder, the form of the block and the declaration of the name: no reader, no validator, no package', () => {
+  it('loads its own folder, the form of the block, the look at the two ends of its text with the table of options, and the declaration of the name: no reader, no validator, no package', () => {
     const { files, packages, others } = loadedWith('src/embed/loader/blockLoader.ts')
     expect({ files, packages: [...packages.keys()], others: [...others.keys()] }).toEqual({
-      files: ['src/embed/block/blockForm.ts', 'src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts', 'src/embed/loader/viewerSentences.ts'],
+      files: ['src/embed/block/blockForm.ts', 'src/embed/block/blockOptions.ts', 'src/embed/block/heightAtTheEnds.ts', 'src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts', 'src/embed/loader/viewerSentences.ts'],
       packages: [],
       others: ['src/name.mjs'],
     })
@@ -1662,7 +1762,7 @@ describe('what the loader loads and what it never does', () => {
   })
 
   it('reads no JSON and writes no markup of its own making in the page of a person', () => {
-    for (const file of ['src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts']) {
+    for (const file of ['src/embed/block/heightAtTheEnds.ts', 'src/embed/loader/blockLoader.ts', 'src/embed/loader/framePage.ts', 'src/embed/loader/frameTurns.ts', 'src/embed/loader/loaderStates.ts']) {
       expect([file, readFileSync(file, 'utf8').match(/JSON\s*\.|innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write|\beval\b|\bFunction\s*\(|createContextualFragment|DOMParser|\bBlob\b|\bWorker\b/g)]).toEqual([file, null])
     }
   })

@@ -54,7 +54,8 @@ describe('a PDF of a drawing whose set draws lines by hand', () => {
   it('draws the border of a box as the eight curves of the pen, with round ends, where a set of exact lines draws none', async () => {
     const exact = await drawnIn(drawing(CLASSIC_THEME))
     const byHand = await drawnIn(drawing('quill'))
-    expect(curves(byHand) - curves(exact)).toBe(8)
+    // And under them the 17 lines of its fill.
+    expect(curves(byHand) - curves(exact)).toBe(8 + 17)
     expect(roundEnds(byHand)).toBe(true)
     expect(roundEnds(exact)).toBe(false)
   })

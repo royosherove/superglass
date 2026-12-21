@@ -7,7 +7,9 @@ import { useRun } from '../../../factory'
 import type { Finding } from '../../../factory/advice'
 import { lineToFinishDoc } from '../../../factory/advice/testkit'
 import { createDocument } from '../../../model/defaults'
+import { openDocumentFromText } from '../../../persistence/documents'
 import { useDoc } from '../../../store/docStore'
+import { bakery, savedWithOldKey } from '../../../testing/olderFileOfAgents'
 import { factoryViewParts, inspectorSections } from '../slots'
 import { fixOpenFinding } from './actions'
 import { goToFinding, stepFinding } from './goTo'
@@ -106,6 +108,13 @@ describe('what the view registers', () => {
     expect(useRun.getState().advice.length).toBeGreaterThan(0)
     expect(told(useRun.getState().advice)).toEqual(told(store.findings()))
     expect(useRun.getState().advice.map((one) => one.code)).toEqual(['loopWithoutLimit', 'badEndsHere', 'unreached'])
+  })
+})
+
+describe('what the view hands the store of files', () => {
+  it('counts, for the message of an opening, the findings about running a drawing that an older copy of the app kept unlisted', () => {
+    openDocumentFromText(savedWithOldKey(bakery('three'), true))
+    expect(ui().toasts.map((toast) => toast.message)).toEqual(['Opened "Bakery line". 3 findings about running this drawing are listed again.'])
   })
 })
 

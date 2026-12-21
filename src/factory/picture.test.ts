@@ -6,7 +6,7 @@ import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { sourcesOf } from '../testing/imports'
 import { withoutComments } from '../testing/quotedTexts'
-import { NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
+import { aboutRunning, NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
 
 /** One plain box: nothing in it says how work runs. The same with a kind of work of its own says it. */
 function plainBox(): ArchDocument {
@@ -104,5 +104,21 @@ describe('the mark of a drawing that is not meant to run', () => {
     const sources = ['src', 'cli', 'server', 'mcp'].flatMap(sourcesOf).filter((file) => !file.includes('/testing/'))
     expect(sources.length).toBeGreaterThan(1000)
     expect(sources.filter((file) => reads.test(withoutComments(file, readFileSync(`${root}/${file}`, 'utf8'))))).toEqual([])
+  })
+})
+
+describe('which findings are about running the drawing', () => {
+  it('is asked of the code: one about a story or about something broken in the drawing is not, and one about a scenario never is', () => {
+    const sighted = [
+      { code: 'noSource', at: { node: 'a' } },
+      { code: 'stepCannotHappen', at: { node: 'a' } },
+      { code: 'namesNothing', at: { edge: 'gone' } },
+      { code: 'noSource', at: { scenario: 'night-shift' } },
+    ] as const
+    expect(aboutRunning(SAYS_WORK, sighted)).toEqual([sighted[0]])
+  })
+
+  it('is the same on a drawing in which nothing says how work runs: the table answers, not the drawing', () => {
+    expect(aboutRunning(QUIET, [{ code: 'unreached', at: { node: 'a' } }] as const)).toHaveLength(1)
   })
 })

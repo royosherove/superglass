@@ -1,3 +1,5 @@
+import { findingsAboutRunning } from '../../../factory/words/runningFindings.ts'
+
 /**
  * What a person reads of a drawing that is marked as not meant to run as a factory (an architecture drawing;
  * src/model/notMeantToRun.ts has the mark, src/factory/picture.ts what rests). One place for every word of it
@@ -16,11 +18,6 @@ export const A_PICTURE_PLAYS_IN_STORY = `${A_PICTURE}: its ${STORIES_PLAY}`
 
 /** What Play says where it starts no run and the picture shows no loop to move: why nothing runs, and where its stories play. */
 export const PLAY_STARTS_NO_RUN = `${A_PICTURE}: Play starts no run. ${STORIES_PLAY_IN_STORY}`
-
-/** So many findings about running the drawing, one or more: the line of Build's dock and the name of its button share it. */
-function findingsAboutRunning(resting: number): string {
-  return `${resting === 1 ? '1 finding' : `${resting} findings`} about running this drawing`
-}
 
 /** The one line Build's dock opens with while the mark stands and findings rest: how many findings about running the drawing are not listed. */
 export function restWords(resting: number): string {

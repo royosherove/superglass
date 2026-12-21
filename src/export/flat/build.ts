@@ -28,6 +28,7 @@ import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, Sub
 import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
+import { nameBlock } from '../../scene/nodes/freehandLine'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
@@ -44,7 +45,7 @@ import {
 } from './connectors'
 import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
-import { lineByHandInFlat, partsByHand } from './freehand'
+import { fillLinesInFlat, isFillLines, lineByHandInFlat, partsByHand } from './freehand'
 import { fadingFrom } from './halfShown'
 import { shapesHeldStill } from './heldStill'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
@@ -383,6 +384,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
   const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
   const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind)) : null
+  // The fill of a plain shape gets the lines that the stage lays over it, weighed in the colour of the line on this page.
+  const filled = fillLinesInFlat(plan, node.kind, strokeWidth, stroke, style.fill)
   const { opacity } = style
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
@@ -437,8 +440,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     opacity: isZone ? 1 : opacity,
     fillOpacity: isZone ? opacity : 1,
     ...(dashes && { dash: dashes.dash }),
-    // Under a set that draws lines by hand, the outline is the pen's (flat/freehand.ts).
-    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, dash: dashes?.dash }, plan),
+    // Under a set that draws lines by hand, the outline is the pen's, and so are the lines of the fill (flat/freehand.ts).
+    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, dash: dashes?.dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
     label: shapeLabel(node, inkBackground, art, sign ? 2 * sign.radius : 0),
@@ -466,7 +469,8 @@ export function shapeExtent(shape: FlatShape): Box {
   const hh = shape.height / 2
   const outline = shape.strokeWidth / 2
   let local: Box | null = { minX: -hw, minY: -hh, maxX: hw, maxY: hh }
-  for (const part of shape.parts) local = unionBox(local, pathBox(part.path))
+  // The lines of a fill lie inside the line of their shape: they take no room of their own.
+  for (const part of shape.parts) if (!isFillLines(part)) local = unionBox(local, pathBox(part.path))
   let b = growBox(local as Box, outline)
   if (shape.inside) {
     const reach = shape.inside.radius + shape.inside.parts[0].strokeWidth / 2

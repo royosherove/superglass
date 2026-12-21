@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { lineColor } from '../../freehand/ink'
 import { FREEHAND_FULL, freehandLoad } from '../../freehand/on'
 import { dashesRound } from '../../freehand/dashes'
+import { FILL } from '../../freehand/fillLines'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines } from '../../geometry/shapes3d'
@@ -10,7 +11,7 @@ import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
 import { renderSvg } from '../svg'
 import { buildFlatDiagram, shapeExtent } from './build'
-import { cubicsPath, FREEHAND_ROLE, partsByHand, strokesPath } from './freehand'
+import { cubicsPath, FILL_LINES_ROLE, FREEHAND_ROLE, partsByHand, strokesPath } from './freehand'
 import { pathBox, toSvgPath } from './path'
 import type { FlatPart, FlatShape } from './types'
 
@@ -81,9 +82,10 @@ function writtenPaths(svg: string, id: string): string[] {
 describe('the outline of a shape in the flat drawing, under a set that draws lines by hand', () => {
   it.each(OUTLINED)('writes the line of a %s as the pen draws the ring of the stage, by the id of the shape, to the two decimals of the file', (kind, width, depth) => {
     const doc = drawing([shapeOf('n-one', kind, width, depth)])
+    // Two paths end round: the lines of the fill, and over them the line.
     const paths = writtenPaths(renderSvg(doc).svg, 'n-one').filter((path) => path.includes('stroke-linecap="round"'))
-    expect(paths).toHaveLength(1)
-    const read = readBack(/ d="([^"]*)"/.exec(paths[0]!)![1]!)
+    expect(paths).toHaveLength(2)
+    const read = readBack(/ d="([^"]*)"/.exec(paths[1]!)![1]!)
     const pen = freehandOutline('n-one', bodyOutlines(kind, width, depth), 2)
     expect(pen.length).toBeGreaterThan(0)
     expect(read).toHaveLength(pen.length)
@@ -101,9 +103,12 @@ describe('the outline of a shape in the flat drawing, under a set that draws lin
     expect(exact!.parts).toHaveLength(1)
     const body = exact!.parts[0]!
     expect(body.stroke).not.toBeNull()
+    const line = { role: FREEHAND_ROLE, path: expect.any(Array), fill: null, stroke, strokeWidth: body.strokeWidth, dash: null }
     expect(hand!.parts).toEqual([
       { ...body, stroke: null, strokeWidth: 0 },
-      { role: FREEHAND_ROLE, path: expect.any(Array), fill: null, stroke, strokeWidth: body.strokeWidth, dash: null },
+      // Under the line lie the lines of the fill, in its paint (./fillLinesSaved.test.ts holds them).
+      { ...line, role: FILL_LINES_ROLE, strokeWidth: body.strokeWidth * FILL.widthShare },
+      line,
     ])
     // What the shape says of itself is untouched but for the colour of its line: the line is the shape's.
     expect({ ...hand!, parts: [] }).toEqual({ ...exact!, parts: [], stroke })
@@ -111,7 +116,7 @@ describe('the outline of a shape in the flat drawing, under a set that draws lin
 
   it('writes round ends for the line by hand alone, and no fill', () => {
     const svg = renderSvg(drawing([shapeOf('n-one', 'box', 160, 64)])).svg
-    const [fill, line] = writtenPaths(svg, 'n-one')
+    const [fill, , line] = writtenPaths(svg, 'n-one')
     expect(fill).not.toContain('stroke')
     expect(fill).toContain(`fill="${createNode({ kind: 'box', layerId: 'layer' }).style.fill}"`)
     expect(line).toContain('fill="none"')

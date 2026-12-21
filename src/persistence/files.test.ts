@@ -2,20 +2,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../art/registry'
 import { DRAWIO_LIMITS } from '../drawio/limits'
+import { findingsListedAgain } from '../factory/advice'
+import { readFactory } from '../factory/engine'
 import { TELL_BYTES } from '../drop/tell'
 import { FILE_LIMITS } from '../files/limits'
 import { drawio } from '../import/drawio/format'
 import { anyFileOf } from '../import/firstWords'
 import { FORMATS } from '../import/formats'
+import type { ArchDocument } from '../model/types'
 import { LIMITS, mostFileBytes, parseDocument, serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
+import { bakery, savedWithOldKey } from '../testing/olderFileOfAgents'
 import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../testing/savedBefore'
 import { STRANGERS_NAME_ALONE, strangersName } from '../testing/strangersName'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
 import { barGoes, LOAD_BOUND, useConverting, waits } from './converting'
-import { openDocumentFromText } from './documents'
+import { countsListedAgain, openDocumentFromText } from './documents'
 import { openDocumentFromFile, openedFilesOf, pickFile, pickSaveLocation, saveDocumentToFile } from './files'
 import type { FileSort } from './files'
 import { initPersistence, openFromFile, reopenPrevious, saveToFile, shutdownPersistence, startNewDocument, useKeeping } from './index'
@@ -408,6 +413,81 @@ describe('opening a file', () => {
     expect([useDoc.getState().dirty, useDoc.getState().past]).toEqual([false, []])
     expect(await saveDocumentToFile()).toBe('downloaded')
     expect(await downloads[downloads.length - 1].text()).toBe(stored)
+  })
+
+  describe('a drawing of agents at work that an older copy of the app saved with that key', () => {
+    const FILE = 'Bakery line.superglass.json'
+    const NAME_ALONE = 'Opened “Bakery line.superglass.json”.'
+    /** The count of the window, which says how often it was asked. */
+    const asked = vi.fn((doc: ArchDocument) => findingsListedAgain(doc, readFactory(doc)))
+    const { appMode } = useUI.getState()
+
+    beforeEach(() => {
+      asked.mockClear()
+      countsListedAgain(asked)
+      useUI.setState({ appMode: 'factory' })
+    })
+    afterEach(() => useUI.setState({ appMode }))
+
+    /** Nothing to save and nothing to undo. */
+    const untouched = (): unknown[] => [useDoc.getState().dirty, useDoc.getState().past]
+
+    it('says once, after its name, how many findings about running it are listed again, asks for the count once, and is saved without the key', async () => {
+      const three = bakery('three')
+      await openFromFile(jsonFile(FILE, savedWithOldKey(three, true)))
+      expect(toasts.all).toEqual([expect.objectContaining({ message: `${NAME_ALONE} 3 findings about running this drawing are listed again.`, tone: 'info' })])
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(untouched()).toEqual([false, []])
+      expect(await saveDocumentToFile()).toBe('downloaded')
+      expect(await downloads[downloads.length - 1].text()).toBe(serializeDocument(three))
+    })
+
+    it('says it of one finding in the singular', async () => {
+      await openFromFile(jsonFile(FILE, savedWithOldKey(bakery('one'), true)))
+      expect(toasts.messages()).toEqual([`${NAME_ALONE} 1 finding about running this drawing is listed again.`])
+      expect(untouched()).toEqual([false, []])
+    })
+
+    it.each([
+      ['without the key', (doc: ArchDocument) => serializeDocument(doc)],
+      ['with the key as false', (doc: ArchDocument) => savedWithOldKey(doc, false)],
+      ['with the key as the text true', (doc: ArchDocument) => savedWithOldKey(doc, 'true')],
+      ['with the key as the number 1', (doc: ArchDocument) => savedWithOldKey(doc, 1)],
+    ])('%s opens with its name alone and the count is not asked for', async (_how, written) => {
+      await openFromFile(jsonFile(FILE, written(bakery('three'))))
+      expect(toasts.all).toEqual([expect.objectContaining({ message: NAME_ALONE, tone: 'success' })])
+      expect(asked).toHaveBeenCalledTimes(0)
+      expect(untouched()).toEqual([false, []])
+    })
+
+    it('opens with its name alone where the same shapes say nothing of how work runs, and the count is not asked for', async () => {
+      await openFromFile(jsonFile(FILE, savedWithOldKey(bakery('plain'), true)))
+      expect(toasts.messages()).toEqual([NAME_ALONE])
+      expect(asked).toHaveBeenCalledTimes(0)
+    })
+
+    it('says it of a pasted text as of a file', () => {
+      openDocumentFromText(savedWithOldKey(bakery('three'), true))
+      expect(toasts.messages()).toEqual(['Opened "Bakery line". 3 findings about running this drawing are listed again.'])
+      expect(asked).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens with its name alone in Basic, which lists no findings, and the count is not asked for', async () => {
+      useUI.setState({ appMode: 'basic' })
+      await openFromFile(jsonFile(FILE, savedWithOldKey(bakery('three'), true)))
+      expect(toasts.messages()).toEqual([NAME_ALONE])
+      expect(asked).toHaveBeenCalledTimes(0)
+    })
+
+    it('opens with its name alone where the count cannot be made, and the drawing stands', async () => {
+      countsListedAgain(() => {
+        throw new Error('no count')
+      })
+      await openFromFile(jsonFile(FILE, savedWithOldKey(bakery('three'), true)))
+      expect(toasts.messages()).toEqual([NAME_ALONE])
+      expect(Object.keys(openDocument().nodes)).toEqual(['mixer', 'oven', 'taster'])
+      expect(untouched()).toEqual([false, []])
+    })
   })
 
   it('reads a file saved by Windows tools: a byte-order mark and CRLF line ends', async () => {

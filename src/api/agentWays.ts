@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'split' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'split' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -936,6 +936,11 @@ const OWED: AgentWayTable['owed'] = {
   'settings.drawingTextSizes': 'open',
   'settings.thisDrawing': 'open',
   'voice.hearing': 'open',
+  // How the name of one shape is shown, whatever the drawing says, is written by hand alone: no operation writes it.
+  'look.label.billboard': 'labelMode',
+  'look.label.flat': 'labelMode',
+  'look.label.drawing': 'labelMode',
+  'look.label.drawing.all': 'labelMode',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']

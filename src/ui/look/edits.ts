@@ -1,6 +1,6 @@
 import { selectedNodes } from '../../commands/context'
 import { takesFont, takesIconMode } from '../../look/fields'
-import type { ArchDocument, IconMode, NodeItem, ShapeFont } from '../../model/types'
+import type { ArchDocument, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 
 /** The selected shapes whose words can be set in a font: text shapes and notes. */
@@ -31,9 +31,16 @@ export function selectedIcons(): NodeItem[] {
   return selectedNodes().filter(takesIconMode)
 }
 
-/** Every diagram of a drawing, wherever the document keeps it: on the stage, inside a shape, under an open one. */
+/**
+ * Every diagram of a drawing, each once, where the document keeps it as it is now: on the stage, under an open
+ * one, inside a shape. The entry of the open diagram and of each one under it is left out: it is out of date
+ * until that diagram is closed, and its shapes are the ones on the stage or in the trail.
+ */
 function everyDiagram(doc: ArchDocument): Array<Pick<ArchDocument, 'nodes'>> {
-  return [doc, ...Object.values(doc.diagrams ?? {}), ...(doc.trail ?? [])]
+  const trail = doc.trail ?? []
+  const outOfDate = new Set([doc.openDiagramId, ...trail.map((frame) => frame.diagramId)])
+  const inside = Object.entries(doc.diagrams ?? {}).flatMap(([id, diagram]) => (outOfDate.has(id) ? [] : [diagram]))
+  return [doc, ...trail, ...inside]
 }
 
 /** True where the drawing has a shape that is drawn as an icon, in any of its diagrams. */
@@ -57,6 +64,56 @@ export function layIconMode(mode: IconMode | undefined, everywhere: boolean): vo
         if (!due(node)) continue
         if (mode === undefined) delete node.style.iconMode
         else node.style.iconMode = mode
+      }
+    }
+  })
+}
+
+/**
+ * Shows the name of each selected shape one way, whatever the drawing says for the others: floating and facing
+ * the reader, or lying on the shape; or, with no way, as the drawing has it again, which leaves no key. A way
+ * equal to the drawing's is written and kept. ONE undo step; none where every one of them is so already.
+ */
+export function layLabelMode(mode: LabelMode | undefined): void {
+  const ids = selectedNodes()
+    .filter((node) => node.style.labelMode !== mode)
+    .map((node) => node.id)
+  if (ids.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) {
+      const { style } = draft.nodes[id]
+      if (mode === undefined) delete style.labelMode
+      else style.labelMode = mode
+    }
+  })
+}
+
+const keepsOwnLabel = (node: NodeItem): boolean => node.style.labelMode !== undefined
+
+/** How many shapes of each diagram keep a way of their own, by its table of shapes: a diagram that did not change is not walked again. */
+const OWN_LABELS_COUNTED = new WeakMap<object, number>()
+
+function ownLabelsIn({ nodes }: Pick<ArchDocument, 'nodes'>): number {
+  const counted = OWN_LABELS_COUNTED.get(nodes)
+  if (counted !== undefined) return counted
+  const count = Object.values(nodes).filter(keepsOwnLabel).length
+  OWN_LABELS_COUNTED.set(nodes, count)
+  return count
+}
+
+/** How many shapes of a drawing keep a way of their own for their name, in every diagram of it: the shapes that `clearLabelModes` gives back to the drawing. */
+export function shapesWithOwnLabel(doc: ArchDocument): number {
+  return everyDiagram(doc).reduce((sum, diagram) => sum + ownLabelsIn(diagram), 0)
+}
+
+/** Gives every shape of every diagram of the drawing back to the way the drawing has: no shape keeps a key. ONE undo step; none where no shape keeps one. */
+export function clearLabelModes(): void {
+  const { doc, apply } = useDoc.getState()
+  if (shapesWithOwnLabel(doc) === 0) return
+  apply((draft) => {
+    for (const diagram of everyDiagram(draft)) {
+      for (const node of Object.values(diagram.nodes)) {
+        if (keepsOwnLabel(node)) delete node.style.labelMode
       }
     }
   })

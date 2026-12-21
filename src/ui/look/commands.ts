@@ -1,12 +1,13 @@
 import { selectedNodes } from '../../commands/context'
 import type { CommandDef } from '../../commands/meta'
-import type { IconMode, NodeItem, ShapeFont } from '../../model/types'
+import type { IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
 // Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
 import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
+import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { drawingHasIcons, layFont, layIconMode, selectedIcons, selectedWords } from './edits'
-import { LOOK_HINTS, lookTitle } from './words'
+import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, selectedIcons, selectedWords, shapesWithOwnLabel } from './edits'
+import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
@@ -21,6 +22,11 @@ import { LOOK_HINTS, lookTitle } from './words'
  * colours, in neon colours, and with the look taken off again (every colour that the look turned and nobody
  * changed since comes back). Always offered: the same row pressed
  * again takes in what was added since.
+ *
+ * "Label: Face the camera", "Label: Lie flat" and "Label: As the drawing has it": the name of each selected
+ * shape floats and faces the reader, or lies on its shape, whatever the setting Labels says for the rest of the
+ * drawing; and follows that setting again. "Labels: As the drawing has them, whole drawing" gives every shape of
+ * every diagram back to the setting. Each is one undo step, in both interfaces; no key of their own.
  */
 
 const NO_WORDS_SELECTED = 'Select a text or a note first'
@@ -80,6 +86,39 @@ export function iconCommands(): CommandDef[] {
     ...iconRows('mono', 'Icons in one colour', 'One ink for the sign; each tile keeps its own fill', 'icons icon tiles tile aws mono monochrome single ink color', 'mono'),
     // Found by the same words, so that the rows stand together under "icons": one sets, one takes back.
     ...iconRows('made', 'Icons as made', 'The colours each picture was made in', 'icons icon tiles tile aws mono monochrome off back original own colours color', undefined),
+  ]
+}
+
+const LABEL_KEYWORDS = 'name names text billboard float floating upright tag own shape'
+
+/** One way of showing the name of the selected shapes, as a row: ticked while every one of them is shown so. */
+function labelRow(id: string, mode: LabelMode | undefined, hint: string): CommandDef {
+  return {
+    id: `look.label.${id}`,
+    title: labelTitle(mode),
+    group: 'Style',
+    keywords: LABEL_KEYWORDS,
+    run: () => layLabelMode(mode),
+    enabled: () => selectedNodes().length > 0,
+    checked: () => selectedNodes().length > 0 && selectedNodes().every((node) => node.style.labelMode === mode),
+    meta: { hint, unavailable: SELECT_FIRST },
+  }
+}
+
+export function labelCommands(): CommandDef[] {
+  return [
+    labelRow('billboard', 'billboard', LABEL_HINTS.billboard),
+    labelRow('flat', 'flat', LABEL_HINTS.flat),
+    labelRow('drawing', undefined, LABEL_HINTS.drawing),
+    {
+      id: 'look.label.drawing.all',
+      title: LABELS_AS_DRAWING,
+      group: 'Style',
+      keywords: `${LABEL_KEYWORDS} every all everywhere`,
+      run: clearLabelModes,
+      enabled: () => shapesWithOwnLabel(useDoc.getState().doc) > 0,
+      meta: { hint: LABEL_HINTS.everywhere, unavailable: NO_LABEL_OF_ITS_OWN },
+    },
   ]
 }
 

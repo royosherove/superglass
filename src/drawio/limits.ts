@@ -7,6 +7,11 @@ export const DRAWIO_LIMITS = {
   /** Bytes of a file: a larger one is refused before it is read. */
   fileBytes: FILE_LIMITS.file,
   /**
+   * Bytes of an SVG picture that is asked for the drawing it carries: as many as an SVG picture may have to be
+   * drawn. A larger one is refused before a byte of it is looked at.
+   */
+  pictureBytes: FILE_LIMITS.pictureBytes,
+  /**
    * Pages of a file that are read, each into a diagram of its own: the pages after them are counted. Why twelve:
    * more diagrams than the app shows side by side, and few enough that a file of many small pages is read in the
    * time of one large page.

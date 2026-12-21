@@ -1,8 +1,11 @@
 import { drawApart } from '../../art/drawn'
+import { startViewOf } from '../../model/startView'
 import type { ArchDocument } from '../../model/types'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import type { ViewMode } from '../../store/uiStore'
 import { honourStartViews } from '../../ui/canvas/startView'
+import { poseViewMode } from '../../ui/inspector/views'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
 
 /**
@@ -13,8 +16,14 @@ import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
  * not drawn. An SVG picture of the drawing is drawn in a frame apart from the page, and the drawing opens with
  * its own start view, both as in the app. A shape that links to another diagram is drawn with what it says
  * itself: no server is asked for the names of a workspace.
+ *
+ * Where a view is asked, as the block of an embedded diagram may, the stage is in that mode from here on, so
+ * it is mounted in it. The start view of the drawing is honoured where it is of the asked mode, camera and
+ * all. Where it is of the other mode the asked one holds, as on a page of the app whose address names a view
+ * mode: no start view is honoured, and the stage frames the drawing by itself. What is asked is the page's
+ * and never the drawing's: the document is the same whatever was asked.
  */
-export function holdStill(doc: ArchDocument): void {
+export function holdStill(doc: ArchDocument, asked?: ViewMode): void {
   drawApart()
   // No workspace stands behind a still drawing: its diagrams have no names to ask a server for.
   useWorkspaceNames.setState({ names: null })
@@ -29,5 +38,9 @@ export function holdStill(doc: ArchDocument): void {
   useUI.setState({ activeLayerId: useDoc.getState().doc.layers[0]?.id ?? '' })
   ui.setShowUI(false)
   ui.setPresenting(true)
-  honourStartViews({ namesViewMode: false, namesWorkspaceDiagram: false })
+  // Set before a start view is read: the reader of start views puts a stage back in the mode it found, where a view shows nothing of the drawing.
+  if (asked) ui.setViewMode(asked)
+  const start = startViewOf(useDoc.getState().doc.views)
+  const startIsOfTheOtherMode = asked !== undefined && start !== undefined && poseViewMode(start.pose) !== asked
+  honourStartViews({ namesViewMode: startIsOfTheOtherMode, namesWorkspaceDiagram: false })
 }

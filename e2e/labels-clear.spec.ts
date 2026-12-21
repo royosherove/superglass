@@ -365,3 +365,54 @@ test('a shape whose style says its own label mode: one name lies on its shape am
     expect(errors).toEqual([])
   }
 })
+
+/** Opens the list of commands, types the words and presses Enter on the row that leads, which is the command's. */
+async function pressRow(page: Page, words: string, id: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+K')
+  await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+  await page.keyboard.type(words)
+  const title = await page.evaluate((command) => window.__app.allCommands().find((one: { id: string }) => one.id === command).title as string, id)
+  await expect(page.locator('.palette__row[aria-selected="true"]')).toContainText(title)
+  await page.keyboard.press('Enter')
+}
+
+test('the list of commands lays the name of the selected shape flat among names on tags, the row Labels says that one shape keeps its own, and one row gives the whole drawing back', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=3d&theme=dark')
+  await page.evaluate(() => window.__app.runCommand('file.new'))
+  await expect.poll(() => nodeCount(page)).toBe(0)
+  const ids = await page.evaluate((pair) => {
+    const { useDoc, useUI, runCommand } = window.__app
+    const layerId = useDoc.getState().doc.layers[0].id
+    useDoc.getState().updateSettings({ labelMode: 'billboard' })
+    const made = pair.map((each) => useDoc.getState().addNode({ kind: 'box', layerId, x: each.x, z: 0, label: each.label, size: { width: 130, depth: 70 }, style: { fontSize: 26 } }))
+    runCommand('view.fit')
+    useUI.getState().select({ nodeIds: [made[0]], edgeIds: [] })
+    return made
+  }, PAIR)
+  const shapes = PAIR.map((each, at) => ({ id: ids[at], label: each.label }))
+  const ownWords = () => page.evaluate((asked) => asked.map((id) => window.__app.useDoc.getState().doc.nodes[id].style.labelMode ?? null), ids)
+  const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
+  const keepsItsOwn = page.getByText('1 shape keeps its own.')
+  const before = await steps()
+
+  // With a shape selected the words "label flat" lead with the row that lays its name flat: one undo step.
+  await pressRow(page, 'label flat', 'look.label.flat')
+  expect(await ownWords()).toEqual(['flat', null])
+  expect(await steps()).toBe(before + 1)
+  await leftAlone(page)
+  await expect.poll(() => onTags(page, shapes), { message: 'the name that was laid flat, beside one on its tag' }).toEqual([false, true])
+
+  // The row Labels of the Design tab says it, only while a shape keeps a way of its own.
+  await page.getByRole('tab', { name: 'Design' }).click()
+  const fold = page.locator('[aria-expanded="false"]', { hasText: 'Look of the diagram' })
+  if (await fold.count()) await fold.first().click()
+  await expect(keepsItsOwn).toBeVisible()
+
+  // The row of the whole drawing needs no selection: the name floats again, and the row Labels says no count.
+  await pressRow(page, 'labels as the drawing has them', 'look.label.drawing.all')
+  expect(await ownWords()).toEqual([null, null])
+  expect(await steps()).toBe(before + 2)
+  await expect.poll(() => onTags(page, shapes), { message: 'both names on their tags again' }).toEqual([true, true])
+  await expect(keepsItsOwn).toHaveCount(0)
+  expect(errors).toEqual([])
+})

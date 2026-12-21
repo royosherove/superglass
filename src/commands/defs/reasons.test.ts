@@ -239,6 +239,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // The four commands that draw icons in one colour and as they were made (src/ui/look/commands.ts): the two of the selection wait for a shape
   // that is drawn as an icon among what is selected, the two of the whole drawing for one in any diagram of the drawing.
   [/^Select a shape that is drawn as an icon first$/, () => shapes().length > 0 && !shapes().some(drawnAsIcon)],
+  // The row that gives every shape back to the setting Labels rests while no shape of any diagram says a way of its own.
+  [/^Every shape follows “Labels” already$/, () => ![doc(), ...Object.values(doc().diagrams ?? {}), ...(doc().trail ?? [])].some((diagram) => Object.values(diagram.nodes).some((node) => node.style.labelMode !== undefined))],
   [/^This drawing has no shape that is drawn as an icon$/, () => ![doc(), ...Object.values(doc().diagrams ?? {}), ...(doc().trail ?? [])].some((diagram) => Object.values(diagram.nodes).some(drawnAsIcon))],
   [/^Select one shape or one connector first$/, () => shapes().length + connectors().length !== 1],
   [/^Select shapes, or one connector, first$/, () => shapes().length === 0 && connectors().length === 0],

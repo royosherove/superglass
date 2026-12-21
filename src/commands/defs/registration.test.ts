@@ -15,6 +15,7 @@ import { FOLLOW_TITLE, WAITS_TITLE } from '../../ui/factory/shellWords'
 import { registerFactoryView } from '../../ui/factory/slots'
 import leanCommands from '../../ui/lean/leanCommands.ts?raw'
 import { sheetShapeName } from '../../ui/layers/sheetShapes'
+import { LABEL_MODES } from '../../ui/inspector/options'
 import { LOOK_NAMES } from '../../ui/look/words'
 import toastsSource from '../../ui/Toasts.tsx?raw'
 import { shortcutSections } from '../cheatsheet/model'
@@ -343,6 +344,8 @@ describe('the command set', () => {
         ...shapeThemes().flatMap((t) => t.name.split(/\s+/)),
         // The looks of a whole drawing are named as their choices are ("Drawing look: As drawn").
         ...Object.values(LOOK_NAMES).flatMap((name) => name.split(/\s+/)),
+        // The two ways the name of a shape is shown are named as the choices of the field Labels are ("Label: Lie flat").
+        ...LABEL_MODES.flatMap(({ label }) => label.split(/\s+/)),
         // The outlines of a sheet are named as the rows of their menu are ("Sheet shape: Square").
         ...SHEET_SHAPES.map(sheetShapeName),
         'Automatic',

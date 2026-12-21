@@ -14,6 +14,8 @@ import { staysHiddenSays } from '../../ui/chrome/statusText'
 import { phaseOnStage, phaseShowsAll } from '../../ui/phases/hold'
 import { everythingOf, NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { goToView, nextViewName } from '../../ui/inspector/views'
+import { shapesWithOwnLabel } from '../../ui/look/edits'
+import { labelsSayWithOwn } from '../../ui/look/words'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { SIDE_PANEL } from '../../ui/sidePanel/words'
 import { LARGER_TEXT_TITLE, SMALLER_TEXT_TITLE } from '../../ui/settings/textSizeCommands'
@@ -386,7 +388,8 @@ export function viewCommands(): CommandDef[] {
       (on) => update({ labelMode: on ? 'billboard' : 'flat' }),
       // The switch is found by the name of either state, so its row says which one the diagram is in. With the
       // labels flat already, "lie flat" and Enter stands them up: the row has to have said that they lie flat.
-      () => (settings().labelMode === 'billboard' ? 'Now they do, instead of lying flat on their shapes' : 'Now they lie flat on their shapes'),
+      // And, only while a shape shows its name its own way whatever this switch says, how many do.
+      () => labelsSayWithOwn(settings().labelMode === 'billboard' ? 'Now they do, instead of lying flat on their shapes' : 'Now they lie flat on their shapes', shapesWithOwnLabel(currentDoc())),
     ),
     // The readable names (src/scene/names): a name too small to read is drawn once more at a size that can be.
     // This browser's switch, the same in Basic and in AI factory: kept over a reload, not in the document, so

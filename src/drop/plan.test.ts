@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FORMATS } from '../import/formats'
-import { becomes, besideLast, typeTold } from './plan'
+import { becomes, besideLast, isOwnWord, SVG_TYPE, typeTold } from './plan'
 import { FORMS_READ } from './words'
 
 describe('where the next file of a drop is aimed', () => {
@@ -26,6 +26,11 @@ describe('what a told file becomes when it is let go', () => {
     // What the plan stands as a model, the sentences name among the forms that are read.
     expect(FORMS_READ).toEqual(expect.arrayContaining(['STL', 'OBJ']))
     expect(becomes('empty')).toBe('other')
+  })
+
+  it('makes the shape of any SVG of an SVG that carries a draw.io drawing, by a word that no row of a list may take', () => {
+    expect(becomes('svg-drawio')).toBe('artwork')
+    expect(isOwnWord('svg-drawio')).toBe(true)
   })
 
   it('opens a draw.io file that is let go, as a diagram is opened', () => {
@@ -67,6 +72,10 @@ describe('the type a told file is handed on with', () => {
     expect(typeTold('svg', '', null)).toBe('image/svg+xml')
     expect(typeTold('picture', 'image/svg+xml', 'image/png')).toBe('image/png')
     expect(typeTold('picture', '', 'image/gif')).toBe('image/gif')
+  })
+
+  it('is the type of an SVG for one that carries a draw.io drawing, whatever type it came with', () => {
+    expect(['image/svg+xml', 'text/xml', 'application/vnd.jgraph.mxfile', ''].map((type) => typeTold('svg-drawio', type, null))).toEqual(new Array(4).fill(SVG_TYPE))
   })
 
   it('keeps the type of a picture that only its name told', () => {

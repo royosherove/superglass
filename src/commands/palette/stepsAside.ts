@@ -75,6 +75,11 @@ export interface StepsAside {
   why: string
 }
 
+/** The typings that led with the switch of the labels of the whole drawing before the commands of the label of a shape came. */
+const THE_WORD_LABEL = ['label', 'labels']
+const THE_LABEL_OF_A_SHAPE_STEPS_ASIDE =
+  'The three commands that show the name of the selected shapes one way have titles that begin with "Label": with a shape selected they stood above the switch of the labels of the whole drawing, which led "label" before they came. The switch leads again and the three stand right under it, in the order of their pairs. Words typed after "label" are a row\'s own ("label flat"). In Basic too: the commands are new there as well.'
+
 /** The words people have for a connector: the wordings of the two pairs that lead from the pointer's tool to a connector made by keys. */
 const A_CONNECTOR = ['connect', 'link', 'arrow', 'line']
 /** Those words going on to the other shape, whose name follows: “arrow to”. */
@@ -1258,6 +1263,30 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     underRowsThatWait: true,
     why: '"asa" are first letters of three words of the shape Azure Static Web Apps. Three commands that wait for a selection or for an answer stand first for those letters, greyed, and under them stood the first row that could run before the shape came: MDF recording, whose hint says "ASAM", and without it AWS Security Agent, in Basic too. That row is the first that can run again and the shape stands right under it.',
   },
+  {
+    aside: 'look.label.billboard',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: THE_WORD_LABEL,
+    inBasicToo: true,
+    why: THE_LABEL_OF_A_SHAPE_STEPS_ASIDE,
+  },
+  {
+    aside: 'look.label.flat',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: THE_WORD_LABEL,
+    inBasicToo: true,
+    why: THE_LABEL_OF_A_SHAPE_STEPS_ASIDE,
+  },
+  {
+    aside: 'look.label.drawing',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: THE_WORD_LABEL,
+    inBasicToo: true,
+    why: THE_LABEL_OF_A_SHAPE_STEPS_ASIDE,
+  },
 ]
 
 /**
@@ -1451,6 +1480,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.made', 'look.icons.made.all'],
     words: ['icons', 'icon', 'tiles', 'tile', 'monochrome'],
     why: 'The four commands that draw icons in one colour and as their pictures were made have titles that say "as", "made", "one", "colour", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',
+  },
+  {
+    commands: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'],
+    words: ['label', 'labels', 'name', 'names'],
+    alsoWhileItCannotRun: true,
+    why: 'The four commands that show the name of the selected shapes one way, whatever the drawing says, and give shapes back to the drawing have titles that say "lie", "flat", "face", "camera", "as", "has", "whole" and "drawing": they led "lie flat", "flat" and "face", where the switch of the labels of the whole drawing and the flat view lead, and would lead typings of a drawing. They stand where their names put them once "label", "labels", "name" or "names" is typed whole and they can run: greyed, with no shape selected, they pass no row that was found before they came, so "label" leads with the switch as it did.',
   },
   {
     commands: ['layer.hideHere'],

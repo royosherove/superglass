@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A file from an older copy of the app that was set not to list findings about running its drawing now
+  tells you when they are back. Open it in AI factory and the message reads, after the file's name, for
+  example "3 findings about running this drawing are listed again."; Build lists them. It is said once,
+  as the file opens, and only when the drawing has such findings. Save writes the file without the old
+  setting.
+- With the Hand-drawn icon set, a saved SVG or PDF now shows the same slanted pen lines in plain
+  shapes as the canvas, with the name left clear. Slides, the 3D model file and a cylinder keep
+  plain fills.
+- The name of one shape can now face you or lie flat, whatever "Labels" says for the rest of the
+  drawing. Select the shapes, open the list of commands and type "label": choose "Label: Face the
+  camera" or "Label: Lie flat". "Label: As the drawing has it" makes them follow "Labels" again,
+  and "Labels: As the drawing has them, whole drawing" does that for every shape, in the diagrams
+  inside shapes too. One Undo takes each back. While a shape keeps its own, the line under
+  "Labels" in the Design tab and the command "Labels face the camera" say how many do.
 - While a shape's fill has a gradient, the row "Fill" of the Design tab shows its two colours, four
   arrows for its direction and "Remove", in the right bar and in the options of a shape. Choose a
   colour to change where the gradient starts or ends, press an arrow to turn it, or press "Remove"
@@ -62,7 +76,7 @@
   labels face the camera, and `"labelMode": "billboard"` floats it on a tag where labels lie flat.
   The 3D view, the field where you type the name and a 3D model file follow it. A copy of the shape
   keeps it; "Copy style" does not carry it. Seen from low down, a name that says `flat` still stands
-  up, as every name does there. No command and no operation sets it yet: it is written in the file.
+  up, as every name does there. No operation sets it yet.
 
 ## 0.9.0
 

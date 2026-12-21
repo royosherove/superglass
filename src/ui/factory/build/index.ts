@@ -1,8 +1,13 @@
 import { registerViewCommands } from '../../../commands/defs/factory'
 import { shapeTheNextJoins } from '../../../commands/place'
 import { shortcutLabel } from '../../../commands/registry'
-import { registerAdvice } from '../../../factory'
-import { onRulesChanged } from '../../../factory/advice'
+import { registerAdvice, useRun } from '../../../factory'
+import { findingsListedAgain, onRulesChanged } from '../../../factory/advice'
+import { readFactory } from '../../../factory/engine'
+import { aboutRunning } from '../../../factory/picture'
+import { countsListedAgain } from '../../../persistence/documents'
+import { docOnStage } from '../../../store/docOnStage'
+import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { labelsConnector, startsDrawing } from '../../chrome/hints'
 import { paletteKeyLabel } from '../../chrome/usePaletteChord'
@@ -132,6 +137,13 @@ onRulesChanged(() => registerAdvice(adviseOnStage))
 onPhaseOnStageChanged(() => registerAdvice(adviseOnStage))
 // So does a press of "List them" in the dock, and the next drawing that is opened, which takes the press back.
 onFindingsListedChanged(() => registerAdvice(adviseOnStage))
+// The message of an opening asks here how many findings about running the drawing are listed: the store of files
+// keeps no adviser of its own. By then the runtime has published the list of the drawing on the stage, so the
+// count is taken from that list and nothing is read or asked again. The drawing is read for the count only where
+// the list is not of it: it is not the one on the stage, or a phase holds the stage.
+countsListedAgain((doc) =>
+  useDoc.getState().doc === doc && docOnStage(doc) === doc ? aboutRunning(doc, useRun.getState().advice).length : findingsListedAgain(doc, readFactory(doc)),
+)
 publish()
 // Once more a tick later: the app fills in `factory` of its handle when its own import of the runtime resolves.
 globalThis.setTimeout(publish, 0)

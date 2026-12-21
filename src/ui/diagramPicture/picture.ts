@@ -1,5 +1,6 @@
 import { tellNobody } from '../../art/drawn'
 import { buildFlatDiagram } from '../../export/flat/build'
+import { isFillLines } from '../../export/flat/freehand'
 import { toSvgPath, type PathCommand, type Pt } from '../../export/flat/path'
 import type { FlatBand, FlatBounds, FlatConnector, FlatDiagram, FlatLayer, FlatPart, FlatShape } from '../../export/flat/types'
 import { renderFlatSvg } from '../../export/svg'
@@ -65,9 +66,13 @@ function thinPart(part: FlatPart, hairline: number): FlatPart {
   return { ...part, strokeWidth: hairline, dash }
 }
 
-/** A shape with its outlines as hairlines, without its name, its picture and the mark of a diagram inside it. */
+/**
+ * A shape with its outlines as hairlines, without its name, its picture and the mark of a diagram inside it. Its
+ * fill stays plain: as hairlines the lines of a fill drawn by hand would stand closer than they are wide.
+ */
 function plainShape(shape: FlatShape, hairline: number): FlatShape {
-  return { ...shape, name: '', strokeWidth: hairline, parts: shape.parts.map((part) => thinPart(part, hairline)), image: null, label: null, inside: null }
+  const parts = shape.parts.filter((part) => !isFillLines(part)).map((part) => thinPart(part, hairline))
+  return { ...shape, name: '', strokeWidth: hairline, parts, image: null, label: null, inside: null }
 }
 
 const plainConnector = (connector: FlatConnector, hairline: number): FlatConnector => ({ ...connector, name: '', width: hairline, label: null })

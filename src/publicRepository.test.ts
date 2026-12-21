@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { BLOCK_CONTRACT, VIEWER_BASE, VIEWER_FILE } from './embed/block/blockAddress.mjs'
+import { NOTICES_FILE } from './embed/build/viewerNotices.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
@@ -135,6 +137,9 @@ function jobOf({ workflow }: ReturnType<typeof workflowAt>, id: string) {
   return linesOf(underItsName.split(/\n {2}\S/)[0])
 }
 
+/** How a workflow names an action: by a whole commit id, with the release beside it. */
+const BY_COMMIT_ID = /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$/
+
 /**
  * The rules that a workflow that runs tests keeps, whatever starts it: the two below. The workflow that publishes a
  * release (release.yml) is not held by them: to publish it is given a secret and more than the leave to read.
@@ -169,7 +174,7 @@ function keepsTheRulesOfATestRun({ workflow, lines, valuesOf }: ReturnType<typeo
   it('names each action it uses by a whole commit id, with the release beside it', () => {
     const actions = valuesOf('uses')
     expect(actions.length).toBeGreaterThan(0)
-    expect(actions.filter((action) => !/^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$/.test(action))).toEqual([])
+    expect(actions.filter((action) => !BY_COMMIT_ID.test(action))).toEqual([])
   })
 }
 
@@ -216,6 +221,216 @@ describe('the workflow that runs the smoke list of the browser tests', () => {
     /** What a job does, line by line: no comment, and not the Node.js version, which a start of the check by hand may choose. */
     const does = ({ lines }: ReturnType<typeof jobOf>) => lines.filter((line) => line !== '' && !/^(#|node-version: )/.test(line))
     expect(does(jobOf(workflowAt('.github/workflows/check.yml'), 'smoke'))).toEqual(does(jobOf(smoke, 'smoke')))
+  })
+})
+
+describe('the workflow that lays the viewer of embedded diagrams on the site of the repository', () => {
+  const pages = workflowAt('.github/workflows/pages.yml')
+  const build = jobOf(pages, 'build')
+  const deploy = jobOf(pages, 'deploy')
+  /** Whether the site may be deployed, as the job that builds says it after its refusals. */
+  const MAY = "needs.build.outputs.deploy == 'true'"
+  /** The shell of the step that lays the site, without its comments: from the name of the step to the name of the next. */
+  const lays = build.lines.slice(build.lines.findIndex((line) => line.startsWith('name: Lay the site')), build.lines.findIndex((line) => line.startsWith('name: Upload the site'))).filter((line) => !line.startsWith('#'))
+  /** The shell of the step that says whether the run may deploy, without its comments and empty lines: from the name of the step to the install. */
+  const may = build.lines.slice(build.lines.findIndex((line) => line.startsWith('name: Refuse what must not be deployed')), build.lines.indexOf('run: npm ci --ignore-scripts')).filter((line) => line !== '' && !line.startsWith('#'))
+  /** Where that step turns to what only a deploying run is asked, and the two lines that say what the run may do. */
+  const WHERE_IT_DEPLOYS = 'if [ "$DEPLOY" = true ]; then'
+  const SAYS_THAT_IT_MAY = 'echo "deploy=true" >> "$GITHUB_OUTPUT"'
+  const SAYS_THAT_IT_MAY_NOT = 'echo "deploy=false" >> "$GITHUB_OUTPUT"'
+  /** The two questions of that step that only a deploying run is asked. */
+  const NOT_THE_TAG = 'if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "v$version" ]; then'
+  const NOT_ON_MAIN = 'if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then'
+  /** How the step that lays the site lists the entries of a folder that it refuses: each name as the log may show it. */
+  const LISTS_THE_ENTRIES = "find site -mindepth 1 -print0 | shown | tr '\\0' '\\n' | LC_ALL=C sort"
+  /** How that step walks the files of the site that are not its own line: each by its own name. */
+  const EACH_BUILT_FILE = 'for file in "$FOLDER/$VIEWER" "$FOLDER/$NOTICES"; do'
+
+  it('is started by hand, and as a dry run by a pull request that changes it: no push, no tag and no clock starts it', () => {
+    const [, starts = ''] = pages.workflow.split('\non:\n')
+    expect(starts.split('\n\n')[0].split('\n').filter((line) => /^ {2}\S/.test(line))).toEqual(['  pull_request:', '  workflow_dispatch:'])
+    expect(pages.workflow).toContain('\n  pull_request:\n    paths:\n      - .github/workflows/pages.yml\n  workflow_dispatch:\n')
+  })
+
+  it('is a dry run when it is started by hand, unless the box is cleared', () => {
+    expect(pages.workflow).toContain('\n    inputs:\n      dry_run:\n')
+    expect(pages.valuesOf('type')).toEqual(['boolean'])
+    expect(pages.valuesOf('default')).toEqual(['true'])
+    expect(pages.valuesOf('DEPLOY')).toEqual(["${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}"])
+  })
+
+  it('runs each of its two jobs in a public repository alone, and with a bound of time', () => {
+    expect(pages.valuesOf('runs-on')).toHaveLength(2)
+    expect(build.valuesOf('if')[0]).toBe('${{ !github.event.repository.private }}')
+    expect(deploy.valuesOf('if')).toEqual([`\${{ !github.event.repository.private && ${MAY} }}`])
+    expect([build, deploy].map((job) => job.valuesOf('timeout-minutes').length)).toEqual([1, 1])
+  })
+
+  it('may read the repository and no more where it builds; where it deploys it may write to the site and sign the deployment, and no more', () => {
+    expect(pages.workflow).toContain('\npermissions:\n  contents: read\n\n')
+    expect(build.lines.filter((line) => line.startsWith('permissions:'))).toEqual([])
+    const given = deploy.lines.indexOf('permissions:')
+    expect(deploy.lines.slice(given, given + 4)).toEqual(['permissions:', 'pages: write', 'id-token: write', 'steps:'])
+    expect(pages.lines.filter((line) => line.startsWith('permissions:'))).toHaveLength(2)
+    expect(pages.lines.filter((line) => /: write(-all)?$/.test(line))).toEqual(['pages: write', 'id-token: write'])
+  })
+
+  it('takes no secret and no token, keeps no cache, and leaves no credentials in the checkout', () => {
+    expect(pages.workflow).not.toMatch(/secrets\.|github\.token|GITHUB_TOKEN/)
+    expect(pages.lines.filter((line) => /^(cache|token|password):/.test(line) || line.includes('actions/cache'))).toEqual([])
+    expect(pages.valuesOf('persist-credentials')).toEqual(['false'])
+    expect(pages.valuesOf('package-manager-cache')).toEqual(['false'])
+  })
+
+  it('checks out and builds in one job; the job that deploys is handed the built site and runs nothing of the repository', () => {
+    expect(deploy.valuesOf('needs')).toEqual(['build'])
+    expect(deploy.valuesOf('run')).toEqual([])
+    expect(deploy.valuesOf('uses')).toHaveLength(1)
+    expect(deploy.valuesOf('uses')[0].startsWith('actions/deploy-pages@')).toBe(true)
+  })
+
+  it('names four actions and no fifth, each by a whole commit id with the release beside it; the two that the check of a pull request names, by its very ids', () => {
+    const check = workflowAt('.github/workflows/check.yml').valuesOf('uses')
+    const actions = pages.valuesOf('uses')
+    const nameOf = (action: string) => action.split('@')[0]
+    expect(actions.filter((action) => !BY_COMMIT_ID.test(action))).toEqual([])
+    expect(actions.map(nameOf)).toEqual(['actions/checkout', 'actions/setup-node', 'actions/upload-pages-artifact', 'actions/deploy-pages'])
+    const checked = actions.filter((action) => check.some((named) => nameOf(named) === nameOf(action)))
+    expect(checked.map(nameOf)).toEqual(['actions/checkout', 'actions/setup-node'])
+    expect(checked.filter((action) => !check.includes(action))).toEqual([])
+  })
+
+  it('builds on the Node.js version that a pull request is checked on, by the lock file, and runs no script of a package as it installs', () => {
+    expect(pages.valuesOf('NODE')).toEqual(workflowAt('.github/workflows/check.yml').valuesOf('NODE'))
+    expect(pages.valuesOf('node-version')).toEqual(['${{ env.NODE }}'])
+    // What a step runs in one line; a step of several lines is the workflow's own shell, held by the rows below.
+    expect(pages.valuesOf('run').filter((command) => command !== '|')).toEqual(['npm ci --ignore-scripts', 'npm run build:viewer'])
+    expect(PACKAGE.scripts['build:viewer']).toBeDefined()
+  })
+
+  it('refuses to deploy from anything but the tag of the version of package.json, and from a commit that main does not hold, before it says that it may', () => {
+    const refusals = [NOT_THE_TAG, 'git fetch --quiet origin refs/heads/main', NOT_ON_MAIN]
+    expect(may).toContain(`version=$(node -p "require('./package.json').version")`)
+    const places = [WHERE_IT_DEPLOYS, ...refusals, SAYS_THAT_IT_MAY].map((line) => may.indexOf(line))
+    expect(places.every((place) => place > 0)).toBe(true)
+    expect(places).toEqual(places.toSorted((a, b) => a - b))
+    expect(pages.valuesOf('fetch-depth')).toEqual(['0'])
+    expect(build.valuesOf('deploy')).toEqual(['${{ steps.may.outputs.deploy }}'])
+  })
+
+  it('reads main as the branch, by its whole name, and fetches nothing else', () => {
+    expect(may.filter((line) => line.includes('git fetch'))).toEqual(['git fetch --quiet origin refs/heads/main'])
+  })
+
+  it('stops where the checkout is not the commit of the run, in a dry run too, and says both commits', () => {
+    const asks = may.indexOf('[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || stop "The checkout is at $(git rev-parse HEAD), not at the commit $GITHUB_SHA of this run."')
+    expect(asks).toBeGreaterThan(may.indexOf('stop() { echo "::error::$1"; exit 1; }'))
+    expect(asks).toBeLessThan(may.indexOf(WHERE_IT_DEPLOYS))
+  })
+
+  it('says that the run may deploy by the word itself, after the refusals, and that it may not wherever they were not asked', () => {
+    expect(may.filter((line) => line.includes('GITHUB_OUTPUT'))).toEqual([SAYS_THAT_IT_MAY, SAYS_THAT_IT_MAY_NOT])
+    const says = may.indexOf(SAYS_THAT_IT_MAY)
+    expect(may.slice(says, says + 4)).toEqual([SAYS_THAT_IT_MAY, 'else', SAYS_THAT_IT_MAY_NOT, 'fi'])
+    // What the start handed in is read once, where the step asks for the word, and written nowhere.
+    expect(may.filter((line) => line.includes('$DEPLOY'))).toEqual([WHERE_IT_DEPLOYS])
+  })
+
+  it('stops the step at each of its six refusals, with an error', () => {
+    const STOPS = 'stop() { echo "::error::$1"; exit 1; }'
+    expect([may, lays].map((step) => step.filter((line) => line.startsWith('stop()')))).toEqual([[STOPS], [STOPS]])
+    /** What asks for each stop of a step: the question in front of it on its line, or the line above it. */
+    const asked = (step: string[]) => step.flatMap((line, at) => (line.startsWith('stop "') ? [step[at - 1]] : line.includes(' || stop "') ? [line.split(' || stop "')[0]] : []))
+    expect(asked(may)).toEqual(['[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]', NOT_THE_TAG, NOT_ON_MAIN])
+    expect(asked(lays)).toEqual(['[ -d "site/$FOLDER" ] && [ ! -L "site/$FOLDER" ]', 'plain "site/$file"', LISTS_THE_ENTRIES])
+    expect(lays[lays.indexOf(LISTS_THE_ENTRIES) - 1]).toBe('if [ "$entries" -ne 4 ]; then')
+  })
+
+  it('ends at the first step that fails: no step goes on after a failure, and none runs whatever came before it', () => {
+    expect(pages.workflow).not.toMatch(/continue-on-error|always\(\)|failure\(\)|cancelled\(\)/)
+  })
+
+  it('runs every step of its own shell in bash, named once for the file: no step names a shell, a folder, a ref or a repository of its own', () => {
+    expect(pages.workflow).toContain('\ndefaults:\n  run:\n    shell: bash\n\n')
+    expect(['shell', 'working-directory', 'ref', 'repository'].flatMap((key) => pages.valuesOf(key))).toEqual(['bash'])
+  })
+
+  it('runs one deployment at a time and lets it end: the next one waits', () => {
+    expect(pages.workflow).toContain("\nconcurrency:\n  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'site' }}\n  cancel-in-progress: false\n")
+  })
+
+  it('deploys in the environment github-pages, which the job that deploys names and no other job', () => {
+    expect(deploy.valuesOf('environment')).toEqual(['github-pages'])
+    expect(pages.valuesOf('environment')).toHaveLength(1)
+  })
+
+  it('uploads the folder that it laid and checked, and no other', () => {
+    expect(pages.valuesOf('path')).toEqual(['site'])
+    expect(build.lines[build.lines.indexOf('path: site') - 2].startsWith('uses: actions/upload-pages-artifact@')).toBe(true)
+  })
+
+  it('uploads the site only where it may deploy: a dry run and a pull request leave nothing behind', () => {
+    const upload = build.lines.findIndex((line) => line.startsWith('uses: actions/upload-pages-artifact@'))
+    expect(upload).toBeGreaterThan(0)
+    expect(build.lines[upload - 1]).toBe("if: ${{ steps.may.outputs.deploy == 'true' }}")
+  })
+
+  it('lays the viewer under the folder and the name that the script line of a block names, and one line at the root of the site', () => {
+    // One folder and one name, written in two files: whoever turns them in the module of the address is told here to turn the workflow.
+    expect(pages.valuesOf('FOLDER')).toEqual([BLOCK_CONTRACT])
+    expect(pages.valuesOf('VIEWER')).toEqual([VIEWER_FILE])
+    expect(lays).toContain('cp -R "dist/$FOLDER" "site/$FOLDER"')
+    expect(pages.workflow).toContain('> site/index.html\n')
+  })
+
+  it('lays the site in a folder that it makes itself: it stops where one stands already', () => {
+    expect(lays.filter((line) => line.includes('mkdir'))).toEqual(['mkdir site'])
+  })
+
+  it('writes the ref and the name of the repository as the log may show a name, into the line at the root and into the summary, and reads neither anywhere else', () => {
+    expect(lays).toContain("shown() { LC_ALL=C tr -c 'A-Za-z0-9._/\\0-' '?'; }")
+    expect(lays.filter((line) => /GITHUB_(REF_NAME|REPOSITORY)/.test(line))).toEqual(['ref=$(printf %s "$GITHUB_REF_NAME" | shown)', 'repository=$(printf %s "$GITHUB_REPOSITORY" | shown)'])
+    expect(lays).toContain('"$repository" "$repository" "$FOLDER/$VIEWER" "$ref" "$GITHUB_SHA" > site/index.html')
+  })
+
+  it('lays the notices file beside the viewer, under the name that the build gives it', () => {
+    expect(pages.valuesOf('NOTICES')).toEqual([NOTICES_FILE])
+  })
+
+  it('names the files of the site one by one and counts every entry: no star, no pattern of names and no fourth name', () => {
+    expect(lays.filter((line) => line.includes('*'))).toEqual([])
+    const named = lays.flatMap((line) => line.match(/site\/[^\s"]+/g) ?? [])
+    expect([...new Set(named)].toSorted()).toEqual(['site/$FOLDER', 'site/$file', 'site/index.html'])
+    // Once to ask for each, once to say what was laid.
+    expect(lays.filter((line) => line.startsWith('for '))).toEqual([EACH_BUILT_FILE, EACH_BUILT_FILE])
+    // The line at the root, the folder and the two files in it: a fifth entry, whatever its name, is refused.
+    expect(lays).toContain("entries=$(find site -mindepth 1 -print0 | tr -dc '\\0' | wc -c)")
+    expect(lays).toContain('if [ "$entries" -ne 4 ]; then')
+  })
+
+  it('asks that the viewer and the notices file each be a plain file with bytes in it, and no link', () => {
+    expect(lays).toContain('plain() { [ -f "$1" ] && [ ! -L "$1" ] && [ -s "$1" ]; }')
+    const asks = lays.indexOf(EACH_BUILT_FILE)
+    expect(lays.slice(asks, asks + 3)).toEqual([EACH_BUILT_FILE, 'plain "site/$file" || stop "$file is not a plain file with bytes in it."', 'done'])
+  })
+
+  it('prints what it laid and writes it into the summary of the run: the ref as code, the commit, the three names, and the bytes and the sha256 of the viewer and of the notices file', () => {
+    const says = lays.lastIndexOf(EACH_BUILT_FILE)
+    expect(says).toBeGreaterThan(lays.indexOf('if [ "$entries" -ne 4 ]; then'))
+    expect(lays.slice(says - 3, says + 4)).toEqual([
+      "printf 'Laid at `%s` from the commit %s:\\n' \"$ref\" \"$GITHUB_SHA\"",
+      'echo',
+      'echo "- index.html"',
+      EACH_BUILT_FILE,
+      'echo "- $file: $(wc -c < "site/$file") bytes, sha256 $(sha256sum < "site/$file" | cut -d \' \' -f 1)"',
+      'done',
+      '} | tee -a "$GITHUB_STEP_SUMMARY"',
+    ])
+  })
+
+  it('names no address: the site answers where the repository is served, and the one line reads the repository from the run', () => {
+    expect(pages.workflow).not.toMatch(/:\/\/|www\.|\.(io|dev|com|org)\b/)
+    expect(pages.workflow).not.toContain(new URL(VIEWER_BASE).host)
   })
 })
 

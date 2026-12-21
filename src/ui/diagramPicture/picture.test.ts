@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { buildFlatDiagram } from '../../export/flat/build'
+import { isFillLines } from '../../export/flat/freehand'
 import { toSvgPath } from '../../export/flat/path'
 import type { FlatBand } from '../../export/flat/types'
 import { sankeyBesideCounted } from '../../export/testing/sankeyCounted'
+import { freehandSet } from '../../freehand/on'
+import { createDocument, createNode } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import { withSankey } from '../../model/sankey'
 import { BUDGET, budget, sankeyRecord } from '../../model/testing/sankeys'
@@ -136,6 +139,21 @@ describe('the small picture of a diagram inside the document', () => {
       expect(svg).not.toContain('<text')
       expect(svg).not.toContain(diagram.name)
     }
+  })
+})
+
+describe('the small picture of a diagram under a set that draws lines by hand', () => {
+  it('keeps plain fills: the fill lines of a saved file are not in it, and each of seven plain shapes is its fill and its line', () => {
+    const inside = createDocument('Seven plain shapes')
+    inside.settings.shapeTheme = freehandSet() ?? ''
+    for (const [at, kind] of (['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud'] as const).entries()) {
+      inside.nodes[`plain-${kind}`] = createNode({ id: `plain-${kind}`, kind, layerId: inside.layers[0].id, label: 'Intake', x: at * 400, z: 0 })
+    }
+    const fillLines = buildFlatDiagram(inside).layers.flatMap((layer) => layer.shapes.flatMap((shape) => shape.parts.filter(isFillLines)))
+    expect(fillLines).toHaveLength(7)
+    const svg = diagramPicture({ ...holding(inside), settings: inside.settings }, 'inner') ?? ''
+    for (const part of fillLines) expect(svg).not.toContain(toSvgPath(part.path))
+    expect(svg.match(/<path/g)).toHaveLength(14)
   })
 })
 

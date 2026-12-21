@@ -1,8 +1,10 @@
 import { dashesRound } from '../../freehand/dashes'
+import { FILL, freehandFill } from '../../freehand/fillLines'
+import type { FillBlock } from '../../freehand/fillLines'
 import { freehandHead } from '../../freehand/head'
 import type { HeadEnd } from '../../freehand/head'
 import { CUBIC } from '../../freehand/line'
-import { lineByHand } from '../../freehand/on'
+import { fillByHand, lineByHand } from '../../freehand/on'
 import type { FreehandPlan } from '../../freehand/on'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
@@ -10,7 +12,7 @@ import { freehandRun } from '../../freehand/run'
 import { measurePath } from '../../geometry/path'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { zoneDashLengths } from '../../geometry/zoneWall'
-import type { ID, ShapeDash, ShapeKind, Vec3 } from '../../model/types'
+import type { Color, ID, ShapeDash, ShapeKind, Vec3 } from '../../model/types'
 import { arrowPlace, liesLevel } from '../../scene/edges/layout'
 import { planPolyline } from './connectors'
 import { polygon } from './path'
@@ -24,10 +26,26 @@ import type { FlatConnector, FlatPart } from './types'
  * The line is the stage's: the pen (src/freehand/outline.ts) is asked with the shape's id and with the rings
  * that the stage draws the shape on (`bodyOutlines`), in the shape's own frame. So a shape has one line in
  * every view and in every file, and keeps it when it is moved or turned.
+ *
+ * So are the lines of its fill (src/freehand/fillLines.ts), where the stage gives it some: slanted strokes of the
+ * pen over its solid fill, with the room of its name left free.
  */
 
 /** The role of a part that is a line drawn by hand: it has no fill, and its strokes have round ends. */
 export const FREEHAND_ROLE = 'freehand'
+
+/** The role of a part that is the fill lines of a shape drawn by hand: strokes over its solid fill, with no fill of their own and round ends. */
+export const FILL_LINES_ROLE = 'fill-lines'
+
+/** Whether a part is the fill lines of a shape: they lie inside its line, and a picture too small for them leaves them out. */
+export function isFillLines(part: Pick<FlatPart, 'role'>): boolean {
+  return part.role === FILL_LINES_ROLE
+}
+
+/** Whether a part is strokes of the pen, the line round a shape or the lines of its fill: a writer ends them round, as a pen leaves them. */
+export function penStrokes(part: Pick<FlatPart, 'role'>): boolean {
+  return part.role === FREEHAND_ROLE || isFillLines(part)
+}
 
 /**
  * The cubics of the pen (8 numbers each: x0 z0 x1 z1 x2 z2 x3 z3) as a path. A cubic that begins to the bit
@@ -58,6 +76,15 @@ export function lineByHandInFlat(plan: FreehandPlan | null, kind: ShapeKind, das
   return lineByHand(plan, kind, dash) && !SIDE_VIEWS.has(kind)
 }
 
+/**
+ * Whether the flat drawing lays lines over the fill of a shape: where the stage does (src/freehand/on.ts), asked
+ * with the colour that the file draws the line of the shape in, and where that line is by hand in the file. So a
+ * can, a symbol seen from the side, keeps its plain fill.
+ */
+export function fillLinesInFlat(plan: FreehandPlan | null, kind: ShapeKind, strokeWidth: number, line: Color | null, fill: Color): boolean {
+  return line !== null && lineByHandInFlat(plan, kind) && fillByHand(plan, kind, strokeWidth, line, fill)
+}
+
 /** Strokes (each a line x z x z ...) as a path: a move to the start of each, then straight pieces. */
 export function strokesPath(strokes: readonly Float64Array[]): PathCommand[] {
   const path: PathCommand[] = []
@@ -75,13 +102,16 @@ export interface DrawnShape {
   depth: number
   /** The dash that a zone says: its frame of dashes is then ONE pass of the pen in the pattern of that frame. */
   dash?: ShapeDash
+  /** For a shape whose fill gets lines (`fillLinesInFlat`): the room that they leave free for its name, where it has one on its face. */
+  fill?: { block: FillBlock | undefined }
 }
 
 /**
  * The parts of a shape with its outline drawn by hand, where the plan of the drawing says so for its kind
  * (`lineByHandInFlat`). Every part that has a fill and a line keeps its clean fill with no line; after the last
  * of them comes ONE line by hand with no fill, round all the rings of the shape, in the colour, the width and
- * the strength that their line had.
+ * the strength that their line had. Under that line, after the last clean fill, lie the lines of the fill of a
+ * shape that gets them (`shape.fill`): the stage's own, in the paint of the line and `FILL.widthShare` as wide.
  *
  * A zone that says a dash has no such part: its frame of dashes (a line with no fill) becomes the dashes of ONE
  * pass of the pen, each a piece of the path, as wide and in the paint that the frame had. The dashes are the
@@ -110,10 +140,14 @@ export function partsByHand(parts: FlatPart[], shape: DrawnShape, plan: Freehand
   const line = penLine(plan.passes)
   if (line.length === 0) return parts
   const byHand: FlatPart = { role: FREEHAND_ROLE, path: line, fill: null, stroke: first.stroke, strokeWidth: first.strokeWidth, dash: null, ...(first.strokeOpacity !== undefined && { strokeOpacity: first.strokeOpacity }) }
+  // The very call of the stage (scene/nodes/freehandLine.ts): the same strokes on the stage and in a file.
+  const fillLines = shape.fill ? cubicsPath(freehandFill(shape.id, bodyOutlines(shape.kind, shape.width, shape.depth), first.strokeWidth, shape.fill.block)) : []
+  const filled: FlatPart[] = fillLines.length > 0 ? [{ ...byHand, role: FILL_LINES_ROLE, path: fillLines, strokeWidth: first.strokeWidth * FILL.widthShare }] : []
   return parts.flatMap((part) => {
     if (!outlined.includes(part)) return [part]
     const clean: FlatPart = { ...part, stroke: null, strokeWidth: 0 }
-    return part === last ? [clean, byHand] : [clean]
+    // The line closes the ends of the fill lines: it lies over them.
+    return part === last ? [clean, ...filled, byHand] : [clean]
   })
 }
 

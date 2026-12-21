@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { carrying, pictureOf, SIZE } from '../../drawio/testing/carrier'
 import { arrow, box, drawn, ONE_PAGE } from '../../drawio/testing/file'
 import { openedSays } from '../../drawio/words'
 import { isNoDiagram } from '../../drop/noDiagram'
@@ -58,6 +59,21 @@ describe('a draw.io file that is let go on the drawing', () => {
     await takeChosenFiles([plan('plan.xml', 'text/xml'), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'photo.png', { type: 'image/png' })])
     expect(useDoc.getState().doc.name).toBe('plan')
     expect(said()).toEqual([openedSays('plan.xml', ONE_PAGE, []), expect.stringContaining('Only the diagram was opened.')])
+  })
+
+  it('an SVG picture that carries a draw.io file is the picture it is: handed alone it adds the one shape that any SVG adds, and opens no diagram', async () => {
+    const dropped = async (file: File) => {
+      const doc = createDocument('Test')
+      useDoc.setState({ doc })
+      useUI.setState({ activeLayerId: doc.layers[0].id, toasts: [] })
+      await takeChosenFiles([file])
+      const now = useDoc.getState().doc
+      return { stayed: now.id === doc.id, shapes: Object.values(now.nodes).map(({ kind, label }) => ({ kind, label })), said: said() }
+    }
+    const anySvg = await dropped(new File([pictureOf(SIZE)], 'budget.svg', { type: 'image/svg+xml' }))
+    expect(anySvg).toMatchObject({ stayed: true, shapes: [{ kind: 'art', label: 'Budget' }] })
+    expect(anySvg.said).toHaveLength(1)
+    for (const type of ['image/svg+xml', 'text/xml', '']) expect(await dropped(new File([carrying(PLAN)], 'budget.svg', { type })), type).toEqual(anySvg)
   })
 
   it('an XML text that is no draw.io file is kept as a file, as before', async () => {

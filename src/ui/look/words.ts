@@ -1,4 +1,7 @@
 import type { LookAsked } from '../../look/palette'
+import type { LabelMode } from '../../model/types'
+// The two ways a name is shown are said once, by the field Labels: its words are read here.
+import { LABEL_MODES } from '../inspector/options'
 
 /**
  * What a person reads of the look of a whole drawing: the name of the thing, the three choices, the second line
@@ -64,4 +67,32 @@ export function lookSays(pressed: LookPressed): string {
   const keep = leftToIconSet === 1 ? '1 shape keeps' : `${leftToIconSet} shapes keep`
   const iconSet = look !== 'none' && leftToIconSet > 0 ? ` ${keep} the colours of their icon set: “${pressed.suitingRow}” suits a dark canvas.` : ''
   return `${lookTitle(look)}.${whatTurned(pressed)}${nowAutomatic(pressed)}${iconSet} Undo${pressed.undoKey} takes it back.`
+}
+
+/** The title of the row that shows the names of the selected shapes one way, in the word of that choice of the field Labels; with no way, of the row that gives them back to the drawing. */
+export function labelTitle(mode: LabelMode | undefined): string {
+  return `Label: ${LABEL_MODES.find((choice) => choice.value === mode)?.label ?? 'As the drawing has it'}`
+}
+
+/** The title of the row that gives every shape back to the drawing. */
+export const LABELS_AS_DRAWING = 'Labels: As the drawing has them, whole drawing'
+
+/** The second line of each of the four rows. */
+export const LABEL_HINTS = {
+  billboard: 'The name of each selected shape faces you, whatever “Labels” says',
+  flat: 'The name of each selected shape lies on it, whatever “Labels” says',
+  drawing: 'Each selected shape follows the setting “Labels” again',
+  everywhere: 'Every shape follows “Labels” again',
+} as const
+
+/** Why the row of the whole drawing rests. */
+export const NO_LABEL_OF_ITS_OWN = 'Every shape follows “Labels” already'
+
+/** How many shapes show their name their own way, whatever the setting Labels says. */
+const keepTheirOwn = (count: number): string => (count === 1 ? '1 shape keeps its own' : `${count} shapes keep their own`)
+
+/** A sentence of the setting Labels and, only while a shape keeps a way of its own, how many do: closed as the sentence is, with a full stop or with none. */
+export function labelsSayWithOwn(says: string, count: number): string {
+  if (count === 0) return says
+  return says.endsWith('.') ? `${says} ${keepTheirOwn(count)}.` : `${says}; ${keepTheirOwn(count)}`
 }

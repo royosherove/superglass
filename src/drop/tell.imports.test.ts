@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { BEFORE, carrier, FILE_VALUE, pictureOf, SIZE } from '../drawio/testing/carrier'
 import type { ImportFormat } from '../import/format'
 import type { NeverRead } from '../import/neverRead'
 import { formatRow, headsOf } from '../import/testing/rows'
@@ -215,6 +216,9 @@ describe('a stranger wrote the file and its name', () => {
     ['quotes of a JSON', (n: number) => `{${'"'.repeat(n - 1)}`],
     ['short lines of an OBJ', (n: number) => 'v 1 2 3\n'.repeat(n / 8)],
     ['blank lines', (n: number) => '\n'.repeat(n)],
+    ['quotes in the tag of an SVG', (n: number) => `<svg ${'"'.repeat(n - 5)}`],
+    ['equal signs in the tag of an SVG', (n: number) => `<svg ${'='.repeat(n - 5)}`],
+    ['the attribute content of an SVG with empty values', (n: number) => `<svg${' content=""'.repeat((n - 4) / 11)}`],
   ])('tells the worst head of %s in work that grows with its bytes alone', (_, worst) => {
     const work = (n: number): number => toldWithWork(text(worst(n)), 'plan.txt', ROWS).searches
     // Four times the bytes may cost four times the work and a little: never the square of it.
@@ -250,5 +254,86 @@ describe('the bytes and the name of the caller', () => {
       expect(told(text('a to b'), name as unknown as string), String(name)).toBe('unknown')
       expect(toldByName(name as unknown as string), String(name)).toBe('unknown')
     }
+  })
+})
+
+describe('an SVG picture that carries a draw.io drawing', () => {
+  const WORD = 'svg-drawio'
+  const saidOf = (picture: string, name = 'budget.svg'): string => told(text(picture), name)
+
+  it('is said by a word of its own: the first bytes as draw.io writes them, in either quote, of a file and of one page', () => {
+    expect(saidOf(carrier(FILE_VALUE))).toBe(WORD)
+    expect(saidOf(carrier(FILE_VALUE.replaceAll('&quot;', '"'), "'"))).toBe(WORD)
+    expect(saidOf(carrier('&lt;mxGraphModel&gt;&lt;root/&gt;&lt;/mxGraphModel&gt;'))).toBe(WORD)
+    expect(saidOf(carrier('&lt;mxfile/&gt;'))).toBe(WORD)
+    expect(saidOf(carrier('&lt;mxfile\n host=&quot;hand&quot;/&gt;'))).toBe(WORD)
+  })
+
+  it('is said whatever the name is, behind a byte order mark, and with nothing before the element', () => {
+    expect(['budget.txt', 'budget.drawio', 'budget.chart', ''].map((name) => saidOf(carrier(FILE_VALUE), name))).toEqual([WORD, WORD, WORD, WORD])
+    expect(told(bytes([0xef, 0xbb, 0xbf], carrier(FILE_VALUE)), 'budget.svg')).toBe(WORD)
+    expect(saidOf(carrier(FILE_VALUE, '"', ''))).toBe(WORD)
+  })
+
+  it.each([
+    ['the words stand in the value of another attribute', pictureOf(`${SIZE} data-kept=' content="${FILE_VALUE}" '`)],
+    ['they stand in a comment before the element', pictureOf(SIZE, `<!-- <svg content="${FILE_VALUE}"> -->\n`)],
+    ['they stand in a doctype before the element', pictureOf(SIZE, `<!DOCTYPE svg SYSTEM "<svg content='${FILE_VALUE}'">\n`)],
+    ['they stand in an element after the tag', pictureOf(SIZE, BEFORE, `<g content="${FILE_VALUE}"/>`)],
+    ['they stand in a text after the tag', pictureOf(SIZE, BEFORE, ` content="${FILE_VALUE}" `)],
+    ['the attribute stands behind a prefix', pictureOf(`${SIZE} a:content="${FILE_VALUE}"`)],
+    ['its name is the end of a longer name', pictureOf(`${SIZE} xcontent="${FILE_VALUE}"`)],
+    ['its name goes on', pictureOf(`${SIZE} contents="${FILE_VALUE}"`)],
+    ['its name is in other letters', pictureOf(`${SIZE} Content="${FILE_VALUE}"`)],
+    ['no white space stands before it', pictureOf(`width="8"content="${FILE_VALUE}"`)],
+    ['its value is in no quotes', pictureOf(`${SIZE} content=${FILE_VALUE}`)],
+    ['its value begins with a blank', carrier(` ${FILE_VALUE}`)],
+    ['its value begins with a numbered escape', carrier(FILE_VALUE.replace('&lt;', '&#60;'))],
+    ['its value begins with a tag that is not escaped', carrier(FILE_VALUE.replace('&lt;', '<'))],
+    ['the first word of its value goes on', carrier(FILE_VALUE.replace('mxfile', 'mxfiles'))],
+    ['the first word of its value is another', carrier(FILE_VALUE.replace('mxfile', 'svg'))],
+    ['the first word of its value ends at a mark that is not escaped', carrier('&lt;mxfile>&lt;/mxfile>')],
+    ['its value ends with its first word', carrier('&lt;mxfile')],
+    ['its value is empty', carrier('')],
+    ['a doctype with a bracketed part stands before the element', carrier(FILE_VALUE, '"', '<!DOCTYPE svg [<!ENTITY made "by hand">]>\n')],
+    ['the element is named in capital letters', carrier(FILE_VALUE).replace('<svg ', '<SVG ')],
+  ])('is an SVG as any other where %s', (_, picture) => {
+    expect(saidOf(picture)).toBe('svg')
+  })
+
+  it('is said of a head that is cut inside the value, from the byte that ends the first word of the value on', () => {
+    const picture = text(carrier(`${FILE_VALUE}${'&lt;mxCell/&gt;'.repeat(100)}`))
+    const wordEnds = carrier(FILE_VALUE).indexOf('&lt;mxfile') + '&lt;mxfile'.length
+    expect(picture.length).toBeGreaterThan(TELL_BYTES)
+    const saidAt = (cut: number): string => tell(picture.subarray(0, cut), picture.length, 'budget.svg', ROWS)
+    const said = Array.from({ length: TELL_BYTES + 1 }, (_, cut) => saidAt(cut))
+    expect(said.findIndex((word) => word === WORD)).toBe(wordEnds + 1)
+    expect(said.slice(wordEnds + 1).every((word) => word === WORD)).toBe(true)
+    expect(new Set(said.slice(0, wordEnds + 1))).toEqual(new Set(['svg']))
+  })
+
+  it('is not said where the attribute begins past the head: a long style before it leaves the file a picture', () => {
+    const picture = text(pictureOf(`${SIZE} style="${'stroke:none;'.repeat(80)}" content="${FILE_VALUE}"`))
+    expect(pictureOf(SIZE).length + 8 + 12 * 80).toBeGreaterThan(TELL_BYTES)
+    expect(tell(picture, picture.length, 'budget.svg', ROWS)).toBe('svg')
+    expect(tell(picture, picture.length, '', ROWS)).toBe('svg')
+  })
+
+  it('is not said under the ending of a file that is never read, as svg is not', () => {
+    const lists = among([chart], [never('locked', { endings: ['.locked'] })])
+    expect(told(text(carrier(FILE_VALUE)), 'budget.locked', lists)).toBe('unknown')
+    expect(told(text(pictureOf(SIZE)), 'budget.locked', lists)).toBe('unknown')
+    expect(told(text(carrier(FILE_VALUE)), 'budget.svg', lists)).toBe(WORD)
+  })
+
+  it('never throws over the heads cut at every byte of a picture, and of one that is damaged in its tag or before it', () => {
+    const whole = carrier(FILE_VALUE)
+    const damaged = [whole, whole.replace('content="', 'content='), whole.replace('<svg ', '<svg " '), whole.replace('-->', '--'), whole.replace('?>', '')]
+    const said = new Set<string>()
+    for (const picture of damaged) {
+      const all = text(picture)
+      for (let cut = 1; cut <= all.length; cut++) said.add(tell(all.subarray(0, cut), all.length, '', ROWS))
+    }
+    expect([...said].sort()).toEqual(['svg', WORD, 'unknown'])
   })
 })

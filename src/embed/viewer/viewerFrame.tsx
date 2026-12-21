@@ -24,7 +24,7 @@ import type { StillStageTells } from './StillStage'
  * Where the frame of an embedded diagram begins: the one script of the frame's page. The page that holds the
  * frame hands it the text of its block (./frameHandover.ts). The text is read as a block, the diagram passes
  * the validator and the bound of the still stage (./stillBound.ts), and only then is it put on the still
- * stage, once, read only. The frame says over its port
+ * stage, once, read only, in the view that the block asks where it asks one. The frame says over its port
  * that it is here, that its stage is mounted, then that its first picture is drawn or why there is none. A
  * diagram that is not shown has the sentence that says why in its place (../loader/viewerSentences.ts), and
  * so has a stage that throws while it draws. Where the browser takes the graphics of the stage away the frame
@@ -86,7 +86,7 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
     const { doc } = parseDocument(read.diagram)
     // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
     if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
-    holdStill(doc)
+    holdStill(doc, read.view)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
     if (await routesPastTheBound(useDoc.getState().doc)) return 'too long'
   } catch (thrown) {

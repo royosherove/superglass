@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { findingsListedAgain } from '../factory/advice'
+import { readFactory } from '../factory/engine'
 import { BACKGROUNDS, createDocument, DEFAULT_SETTINGS } from '../model/defaults'
 import { DocumentError, parseDocument, serializeDocument } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { bakery, savedWithOldKey } from '../testing/olderFileOfAgents'
 import { AUTOSAVE_DELAY_MS } from './autosave'
+import { countsListedAgain } from './documents'
 import {
   blankDiagramBackground,
   canReopenPrevious,
@@ -538,6 +542,39 @@ describe('reopenPrevious', () => {
       'Reopened "Old one". 1 problem was repaired: Settings: "layerSpacing" was 99999, limited to 2000. ' +
         'The one you had open is kept: File, Reopen previous.',
     )
+  })
+
+  describe('a copy of agents at work that this browser kept with the key of an older copy of the app', () => {
+    /** The copy is kept as the one that was open before, and the message of the start has gone. */
+    const keptWithKey = (): void => {
+      localStorage.setItem(PREVIOUS_KEY, savedWithOldKey(bakery('three'), true))
+      shutdownPersistence()
+      initPersistence()
+      toasts.clear()
+    }
+    const { appMode } = useUI.getState()
+    beforeEach(() => useUI.setState({ appMode: 'factory' }))
+    afterEach(() => useUI.setState({ appMode }))
+
+    // The first of the two rows: nothing of this file has said how findings are counted yet.
+    it('is reopened with its name alone while no part of the window counts findings', () => {
+      keptWithKey()
+      reopenPrevious()
+      expect(toasts.messages()[0]).toBe('Reopened "Bakery line". The one you had open is kept: File, Reopen previous.')
+    })
+
+    it('says after its name how many findings about running it are listed again', () => {
+      const asked = vi.fn((doc: Parameters<typeof findingsListedAgain>[0]) => findingsListedAgain(doc, readFactory(doc)))
+      countsListedAgain(asked)
+      keptWithKey()
+      reopenPrevious()
+      expect(toasts.messages()[0]).toBe(
+        'Reopened "Bakery line". 3 findings about running this drawing are listed again. The one you had open is kept: File, Reopen previous.',
+      )
+      // As the message of an opening says it: a thing to read, not a thing done.
+      expect(toasts.all[0]).toMatchObject({ tone: 'info' })
+      expect(asked).toHaveBeenCalledTimes(1)
+    })
   })
 })
 

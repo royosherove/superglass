@@ -16,6 +16,8 @@ import { Lead, Tip } from './fields'
 import { GridLookRow } from './GridLookRow'
 import { KeptSection } from './KeptSection'
 import { LABEL_MODES } from './options'
+import { shapesWithOwnLabel } from '../look/edits'
+import { labelsSayWithOwn } from '../look/words'
 import { PictureStrip } from './pictures'
 import { quick, runOr } from './quickActions'
 import { LookSection } from './RunSections'
@@ -148,6 +150,8 @@ function Canvas() {
   const snapToGrid = useDoc((s) => s.doc.settings.snapToGrid)
   const showShadows = useDoc((s) => s.doc.settings.showShadows)
   const labelMode = useDoc((s) => s.doc.settings.labelMode)
+  const ownLabels = useDoc((s) => shapesWithOwnLabel(s.doc))
+  const labelsDo = LABEL_MODES.find((m) => m.value === labelMode)?.hint
   const current = background.toLowerCase()
 
   return (
@@ -202,7 +206,7 @@ function Canvas() {
           <Switch checked={showShadows} aria-label="Shadows" onChange={(on) => patchSettings({ showShadows: on })} />
         </Tip>
       </Field>
-      <Field label="Labels" stack hint={LABEL_MODES.find((m) => m.value === labelMode)?.hint}>
+      <Field label="Labels" stack hint={labelsDo && labelsSayWithOwn(labelsDo, ownLabels)}>
         <Segmented
           fill
           value={labelMode}

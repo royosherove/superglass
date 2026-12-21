@@ -112,6 +112,20 @@ describe('one name for a command, wherever it shows (visual-chrome-1)', () => {
     expect(doc().settings.labelMode).toBe('flat')
   })
 
+  it('says on the labels switch, after which state the diagram is in, how many shapes keep their own, only while one does', () => {
+    const hint = () => commandHint('view.labels')
+    const [first, second, third] = Object.keys(doc().nodes)
+    select([first])
+    runCommand('look.label.billboard')
+    expect(hint()).toBe('Now they lie flat on their shapes; 1 shape keeps its own')
+    select([second, third])
+    runCommand('look.label.flat')
+    runCommand('view.labels')
+    expect(hint()).toBe('Now they do, instead of lying flat on their shapes; 3 shapes keep their own')
+    runCommand('look.label.drawing.all')
+    expect(hint()).toBe('Now they do, instead of lying flat on their shapes')
+  })
+
   it('finds the four ways of sharing a diagram by the menu\'s words, the panel\'s and the old ones', () => {
     const four = ['type', 'shape', 'text', 'colour'].map((by) => `diagram.applySimilar.${by}`).sort()
     for (const query of ['Use this diagram for', 'Also use it for', 'apply the diagram']) {

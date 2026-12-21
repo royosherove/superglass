@@ -6,7 +6,7 @@ import { LISTS } from './tell'
 import type { Told } from './tell'
 
 /**
- * `artwork`: a shape drawn from an SVG; `image`: a picture shape; `figure`: a shape of parts that stands;
+ * `artwork`: a shape drawn from an SVG, also from one that carries a draw.io drawing; `image`: a picture shape; `figure`: a shape of parts that stands;
  * `model`: a 3D model that is read and stands as a shape (an STL, a 3MF, a PLY, a GLB, a glTF, an OBJ, an AMF):
  * every form of model that is told is read, so only its reader's refusal keeps a model as a file;
  * `document`: a diagram, which is opened, and a file of another diagram tool (a draw.io file), which is opened as a
@@ -19,6 +19,7 @@ export type Becomes = 'artwork' | 'image' | 'figure' | 'model' | 'document' | 'o
 /** What each word that the teller knows itself becomes. */
 const OWN: Partial<Record<Told, Becomes>> = {
   svg: 'artwork',
+  'svg-drawio': 'artwork',
   picture: 'image',
   parts: 'figure',
   diagram: 'document',
@@ -51,11 +52,11 @@ export const SVG_TYPE = 'image/svg+xml'
 
 /**
  * The type a told file is handed on with. The roads for pictures read a file by its type, so a type that names
- * another kind than the bytes tell is not passed on: an SVG says it is one, and any other picture says the type
- * of its signature (`picture`: `pictureType` of its first bytes; null where only its name told).
+ * another kind than the bytes tell is not passed on: every file that becomes an artwork says that it is an SVG,
+ * and any other picture says the type of its signature (`picture`: `pictureType` of its first bytes; null where only its name told).
  */
 export function typeTold(told: Told, type: string, picture: string | null): string {
-  if (told === 'svg') return SVG_TYPE
+  if (OWN[told] === 'artwork') return SVG_TYPE
   if (told === 'picture' && (type === SVG_TYPE || !type.startsWith('image/'))) return picture ?? type
   return type
 }

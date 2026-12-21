@@ -1,6 +1,8 @@
 import { MOST_PIXELS_OF_A_SHAPE } from '../art/drawnSize'
 import { boundsBrokenIn, notDrawnSays } from '../art/imageText'
+import { listedAgain } from '../factory/words/runningFindings'
 import { BACKGROUNDS, createDocument, DEFAULT_SETTINGS } from '../model/defaults'
+import { notMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument, Color, ID } from '../model/types'
 import { parseDocument } from '../model/validate'
 import type { ParsedDocument } from '../model/validate'
@@ -31,6 +33,31 @@ export function opensInTabs(opener: typeof inTabs): void {
   inTabs = opener
 }
 
+/** Who counts the findings about running a drawing that are listed for it: nobody until the part of the window that lists findings says that it does. */
+let listedCount: ((doc: ArchDocument) => number) | null = null
+
+/** The part of the window that lists findings says how it counts the ones about running a drawing. This file keeps no adviser of its own. */
+export function countsListedAgain(counter: (doc: ArchDocument) => number): void {
+  listedCount = counter
+}
+
+/**
+ * What the message of an opening says once of a drawing that an older copy of the app saved with its key for
+ * keeping the findings about running it unlisted: how many of them are listed now, with a space before it. Said
+ * only where the key stood, the drawing says how work runs, the interface is the one that lists findings and at
+ * least one is listed; the count is asked for nowhere else. Where the count cannot be made, nothing is said: an
+ * opening never fails for it.
+ */
+function listedAgainNote(parsed: ParsedDocument): string {
+  if (!parsed.oldQuietKey || listedCount === null || useUI.getState().appMode !== 'factory' || notMeantToRun(parsed.doc)) return ''
+  try {
+    const count = listedCount(parsed.doc)
+    return count >= 1 ? ` ${listedAgain(count)}` : ''
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Puts the diagrams that were made of a file of another kind before the person: the first on the stage, and each
  * other in a tab of its own beside it for as long as a tab is free. `said` makes the words and their tone of how
@@ -58,9 +85,10 @@ export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
   const pictures = bare === 0 ? '' : bare === 1 ? ' 1 image shape in it has no picture.' : ` ${bare.toLocaleString('en-US')} image shapes in it have no picture.`
   // A picture that is not handed to the browser is a slab with a few words on the stage: said here too, with the reason.
   const notDrawn = notDrawnSays(boundsBrokenIn(parsed.doc, MOST_PIXELS_OF_A_SHAPE), 'in it', MOST_PIXELS_OF_A_SHAPE)
+  const listed = listedAgainNote(parsed)
   notify(
-    `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`,
-    parsed.repairs > 0 || bare > 0 || notDrawn !== '' ? 'info' : 'success',
+    `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${listed}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`,
+    parsed.repairs > 0 || listed !== '' || bare > 0 || notDrawn !== '' ? 'info' : 'success',
   )
   return outgoing
 }
@@ -214,7 +242,9 @@ function reopen(kept: KeptWhole): void {
   reportRepairs(parsed, `"${parsed.doc.name}"`)
   if (kept.picturesUnder !== null) restorePictures(parsed.doc.id, () => notify(PICTURES_MISSING, 'error'), kept.picturesUnder, kept.picturesIn)
   const note = keptNote(outgoing, 'The one you had open')
-  notify(`Reopened "${parsed.doc.name}".${repairNote(parsed.repairs, parsed.warnings)}${note && ` ${note}`}`, 'success')
+  const listed = listedAgainNote(parsed)
+  // With the count of the findings it is a thing to read, as the message of an opening is.
+  notify(`Reopened "${parsed.doc.name}".${repairNote(parsed.repairs, parsed.warnings)}${listed}${note && ` ${note}`}`, listed === '' ? 'success' : 'info')
 }
 
 /**

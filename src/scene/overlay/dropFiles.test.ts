@@ -30,6 +30,11 @@ describe('classifyFile', () => {
     expect(classifyFile({ name: 'mislabelled.svg', type: 'image/png' })).toBe('image')
   })
 
+  it('takes an SVG that was told to carry a draw.io drawing as the picture it is, whatever its type and its name say', () => {
+    expect(classifyFile(svg, false, 'svg-drawio')).toBe('artwork')
+    expect(classifyFile({ name: 'plan.drawio', type: 'application/json' }, true, 'svg-drawio')).toBe('artwork')
+  })
+
   it('knows diagram files by name or type', () => {
     expect(classifyFile(doc)).toBe('document')
     expect(classifyFile({ name: 'plain.json', type: '' })).toBe('document')

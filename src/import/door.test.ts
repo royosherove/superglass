@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { carrier, carrying, FILE_VALUE, pictureOf, SIZE } from '../drawio/testing/carrier'
 import { LISTS, type Lists } from '../drop/tell'
 import { NAME } from '../name.mjs'
 import { endsAsListed, endsSaid, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from './door'
@@ -47,6 +48,13 @@ describe('the road of a file, by the one teller', () => {
 
   it('a file that is told and never read goes to its sentence', () => {
     expect(road('anything', 'plan.cht')).toEqual({ to: 'neverRead', row: oldChart })
+  })
+
+  it('sends an SVG picture that carries a draw.io drawing where it sends any SVG, under every name: nowhere', () => {
+    const picture = carrying(new TextDecoder().decode(sample.bytes))
+    for (const name of ['budget.svg', 'plan.drawio', 'plan.dio', 'plan.xml', 'plan.chart', 'budget']) expect(road(picture, name), name).toEqual(road(pictureOf(SIZE), name))
+    expect(road(carrier(FILE_VALUE), 'plan.drawio')).toEqual({ to: 'nowhere', named: drawio })
+    expect(road(carrier(FILE_VALUE), 'budget.svg')).toEqual({ to: 'nowhere', named: undefined })
   })
 
   it('goes nowhere where the bytes tell another kind of file or the name ends as no row: with the row whose ending the name has, or with none', () => {

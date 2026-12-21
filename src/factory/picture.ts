@@ -73,6 +73,11 @@ export function whileMarked<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDoc
   return { said: findings.filter((finding) => !rests(doc, finding)), resting: findings.filter((finding) => rests(doc, finding)) }
 }
 
+/** Of the findings given, the ones about running the drawing: by the table alone, whatever the drawing says of work. */
+export function aboutRunning<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDocument, findings: readonly F[]): F[] {
+  return findings.filter((finding) => rests(doc, finding))
+}
+
 /**
  * Whether a run has no place on the stage. A run has a place on every drawing, marked or not, in every view: the
  * answer is no. Whoever asks still passes the drawing and the view, which decide nothing.
