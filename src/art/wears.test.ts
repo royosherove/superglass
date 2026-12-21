@@ -188,6 +188,17 @@ describe('a concept that not every set has drawn yet', () => {
       'signal-catalog wears file-context',
       'dataset wears storage',
       'edelbyte wears database',
+      'azure-virtual-machines wears computer',
+      'azure-virtual-machine-scale-sets wears service',
+      'azure-static-web-apps wears client',
+      'azure-container-instances wears computer',
+      'azure-container-registry wears artifact-registry',
+      'azure-batch wears automation',
+      'azure-files wears storage',
+      'azure-queue-storage wears queue',
+      'azure-disk-storage wears storage',
+      'azure-database-for-postgresql wears database',
+      'azure-database-for-mysql wears database',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

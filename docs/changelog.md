@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Azure services has eleven more shapes, twenty-three in all: Virtual Machines, Virtual Machine Scale Sets,
+  Static Web Apps, Container Instances, Container Registry, Batch, Files, Queue Storage, Disk Storage,
+  Database for PostgreSQL and Database for MySQL. Type "/" and a name such as Azure Virtual Machines, or
+  open the Library by pack. Typing vmss finds the scale sets, and managed disks finds Disk Storage. The
+  shapes are our own drawings.
+- A 3D model file (GLB) has a bound on its lines. Long dashed and dotted lines are cut into very many
+  small pieces, the thin ones most of all. When the lines of a drawing would take more than 4,000,000
+  small triangles, the export writes no file and says in one sentence how many they would take, how
+  many a file may take and what to change: turn long dashed or dotted lines solid or make them
+  shorter. A drawing with too many lines even when all are solid is told to export fewer of them: hide
+  a layer or show only a selection. You read it in the export window, or in a message after an export
+  from the File menu; the command line and an agent get the same sentence. A drawing under the bound
+  is written whole.
+- A picture with a straight gradient shows the gradient in its small pictures too: in the properties
+  panel, in Find, on the map of a shape's neighbours and in My shapes. They showed its one middle
+  colour before.
 - An agent can give a diagram inside a shape a tab of its own, as "Open the diagram inside in a new tab"
   does for you: `open_inner_diagram` with `tab: true`, or the view action `openDiagram` with
   `"tab": true`. One page goes inside and shows the tab right of the tab of its drawing, and the agent
@@ -34,8 +50,8 @@
   one that an agent sends (`artSvg`), one in a drawing that you open, one that comes with a pack; a very
   heavy picture keeps some of its tops in one colour.
   A shape in a colour that you chose, a mark in a mark colour, and icons in one colour or as
-  outlines stay one colour. An SVG file, a PDF, slides, a 3D model file and the small pictures in the
-  shapes list and the panel still show the middle colour.
+  outlines stay one colour. An SVG file, a PDF, slides and a 3D model file still show the middle
+  colour.
 - A PlantUML sequence diagram opens as a new diagram, with its messages as a story: a `.puml` or
   `.plantuml` file, or a block tagged `plantuml` or `puml` in a Markdown file. Each participant
   becomes a shape, an actor a person, and one connector runs from each sender to each of its

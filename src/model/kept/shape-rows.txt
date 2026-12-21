@@ -405,6 +405,17 @@ threat-legend e5559cc9e43ee8dd
 threat-and c710a7e24fb2e2ee
 threat-or 6d88444dbd7b1951
 threat-step 5a944b5b65e6c19f
+azure-virtual-machines 58db1aae954e28a2
+azure-virtual-machine-scale-sets c7f904f6955bfdaa
+azure-static-web-apps 5a12cbec7fa44680
+azure-container-instances 6aaaa92c579c77a0
+azure-container-registry a94ce563e59c6dcf
+azure-batch eee740adee25d9c9
+azure-files bab50c72748a7666
+azure-queue-storage e77570f2327abd76
+azure-disk-storage 7532832c89607698
+azure-database-for-postgresql acf2b7b75b0d8f23
+azure-database-for-mysql debc9bc771dd909b
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

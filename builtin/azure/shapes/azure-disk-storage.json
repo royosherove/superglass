@@ -1,0 +1,9 @@
+{
+  "name": "Azure Disk Storage",
+  "label": "Disk Storage",
+  "hint": "Managed disks on Azure for virtual machines, kept apart from the machine",
+  "like": "storage",
+  "glyph": "save",
+  "style": { "fill": "#0078ae" },
+  "order": 4760
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Container Instances",
+  "label": "Container Instances",
+  "hint": "A single container run on Azure with no cluster to manage",
+  "like": "computer",
+  "glyph": "component",
+  "style": { "fill": "#0078ae" },
+  "order": 4710
+}

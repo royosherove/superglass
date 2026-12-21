@@ -17,7 +17,8 @@ const handedIds = guide()
 describe('the guide an agent is handed with a file', () => {
   it('hands only ids of the catalogue, and every id of the five groups', () => {
     expect(handedIds.filter((id) => !ids.has(id))).toEqual([])
-    expect(handedIds).toEqual(CONCEPTS.filter((concept) => GUIDE_GROUPS.includes(concept.group)).map((concept) => concept.id))
+    // Group by group, as the guide hands them: a group need not stand together in the catalogue.
+    expect(handedIds).toEqual(GUIDE_GROUPS.flatMap((group) => CONCEPTS.filter((concept) => concept.group === group).map((concept) => concept.id)))
     expect(handedIds.length).toBeGreaterThan(60)
   })
 

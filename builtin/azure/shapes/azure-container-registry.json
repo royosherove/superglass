@@ -1,0 +1,9 @@
+{
+  "name": "Azure Container Registry",
+  "label": "Container Registry",
+  "hint": "Keeps container images on Azure, by name and version",
+  "like": "artifact-registry",
+  "glyph": "download",
+  "style": { "fill": "#0078ae" },
+  "order": 4720
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Azure Virtual Machine Scale Sets",
+  "label": "Virtual Machine Scale Sets",
+  "hint": "A group of identical virtual machines on Azure that grows and shrinks with load",
+  "like": "service",
+  "glyph": "repeat-2",
+  "style": { "fill": "#0078ae" },
+  "words": "vmss",
+  "order": 4690
+}

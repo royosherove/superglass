@@ -1,0 +1,9 @@
+{
+  "name": "Azure Static Web Apps",
+  "label": "Static Web Apps",
+  "hint": "A website of static files on Azure, built and put up from a repository",
+  "like": "client",
+  "glyph": "upload",
+  "style": { "fill": "#0078ae" },
+  "order": 4700
+}

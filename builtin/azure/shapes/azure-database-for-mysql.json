@@ -1,0 +1,9 @@
+{
+  "name": "Azure Database for MySQL",
+  "label": "Database for MySQL",
+  "hint": "A MySQL database that Azure runs for you",
+  "like": "database",
+  "glyph": "orbit",
+  "style": { "fill": "#0078ae" },
+  "order": 4780
+}

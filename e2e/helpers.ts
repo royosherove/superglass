@@ -155,6 +155,35 @@ export const viewAtRest = (page: Page): Promise<void> =>
 /** Two frames: the window is laid out again after a part went or came, before the browser paints. */
 export const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
+/** Whether nothing of the stage is still arriving, by the app's own rule (`stageHasArrived` of src/export/arrived.ts). */
+const stageHasArrived = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.exportApi.stageHasArrived())
+
+/**
+ * The page as it stands still: the view at rest, then two pictures in a row that are the same, taken while the
+ * stage has arrived (it owes no drawing, no text is being laid out and no name is on its way) both before the
+ * first and after the second. Before the two pictures the stage draws what it has once more: of two drawings in
+ * two frames in a row a headless browser on a busy machine can go on showing the first, until the stage draws
+ * again. Thirty seconds at the most.
+ */
+export async function pictureAtRest(page: Page): Promise<Buffer> {
+  await viewAtRest(page)
+  let picture!: Buffer
+  await expect
+    .poll(
+      async () => {
+        if (!(await stageHasArrived(page))) return false
+        await page.evaluate(() => window.__app.bridge.root!.invalidate())
+        await settled(page)
+        const first = await page.screenshot()
+        picture = await page.screenshot()
+        return first.equals(picture) && (await stageHasArrived(page))
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+  return picture
+}
+
 /**
  * Waits until the kit has let go of what the pointer pressed last. It lets go a timer after every press of the
  * pointer, wherever the press was (docs/ui-kit.md, section 2, rule 1; `installFocusPolicy` of src/ui/kit/focus.ts),

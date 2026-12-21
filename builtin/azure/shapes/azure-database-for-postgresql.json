@@ -1,0 +1,9 @@
+{
+  "name": "Azure Database for PostgreSQL",
+  "label": "Database for PostgreSQL",
+  "hint": "A PostgreSQL database that Azure runs for you",
+  "like": "database",
+  "glyph": "puzzle",
+  "style": { "fill": "#0078ae" },
+  "order": 4770
+}

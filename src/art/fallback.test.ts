@@ -41,6 +41,10 @@ const MAKER_GLYPHS: Record<string, string> = {
   'azure-app-service': 'layout-dashboard', 'azure-functions': 'message-square-code', 'azure-kubernetes-service': 'anchor', 'azure-container-apps': 'boxes',
   'azure-blob-storage': 'file', 'azure-sql-database': 'text-search', 'azure-cosmos-db': 'braces', 'azure-service-bus': 'message-square',
   'azure-front-door': 'satellite-dish', 'azure-load-balancer': 'scale', 'azure-api-management': 'sliders-horizontal', 'azure-key-vault': 'lock',
+  'azure-virtual-machines': 'circuit-board', 'azure-virtual-machine-scale-sets': 'repeat-2', 'azure-static-web-apps': 'upload',
+  'azure-container-instances': 'component', 'azure-container-registry': 'download', 'azure-batch': 'clock',
+  'azure-files': 'plug', 'azure-queue-storage': 'hourglass', 'azure-disk-storage': 'save',
+  'azure-database-for-postgresql': 'puzzle', 'azure-database-for-mysql': 'orbit',
   'gcp-cloud-run': 'package', 'gcp-cloud-run-functions': 'code', 'gcp-kubernetes-engine': 'network', 'gcp-compute-engine': 'cpu',
   'gcp-cloud-storage': 'folder-open', 'gcp-cloud-sql': 'square-kanban', 'gcp-firestore': 'scroll-text', 'gcp-bigquery': 'sigma',
   'gcp-pubsub': 'rss', 'gcp-cloud-load-balancing': 'waypoints', 'gcp-cloud-cdn': 'truck', 'gcp-cloud-dns': 'book',
@@ -78,9 +82,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the twenty-three of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(129)
+    expect(WITH_GLYPH).toHaveLength(140)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })
@@ -89,13 +93,14 @@ describe('the glyph of a concept', () => {
     for (const concept of WITH_GLYPH) expect(GLYPH_NAMES, `${concept.id}: ${concept.glyph}`).toContain(concept.glyph)
   })
 
-  it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Architecture by the shape that each is like', () => {
+  it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Flow or in Architecture by the shape that each is like', () => {
     for (const id of ZONES) {
       expect(conceptById(id)?.kind, id).toBe('zone')
       expect(conceptById(id)?.glyph, id).toBeUndefined()
     }
     expect(WITH_GLYPH.filter((concept) => concept.kind === 'zone')).toEqual([])
-    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id)).toEqual(['external', ...MAKER_SHAPES.map((shape) => shape.id).filter((id) => conceptById(id)?.group === 'Architecture')])
+    // The table of twins keeps the shapes of a pack together; the catalogue places a later shape at its end: the two lists are held as sets.
+    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id).sort()).toEqual(['external', ...MAKER_SHAPES.map((shape) => shape.id).filter((id) => ['Flow', 'Architecture'].includes(conceptById(id)?.group ?? ''))].sort())
   })
 
   it('has a picture among the Icon tiles, one for each: a file, or for a named service or a service of a cloud maker whose file is not drawn yet the tile that the app makes', () => {

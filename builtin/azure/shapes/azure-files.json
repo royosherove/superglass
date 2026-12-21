@@ -1,0 +1,9 @@
+{
+  "name": "Azure Files",
+  "label": "Files",
+  "hint": "File shares on Azure that several machines mount at once",
+  "like": "storage",
+  "glyph": "plug",
+  "style": { "fill": "#0078ae" },
+  "order": 4740
+}

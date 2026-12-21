@@ -657,7 +657,9 @@ for a great deal of drawing.
   more than 500 different pictures is refused in the same way, before one is drawn; a picture on a very long
   base counts as more than one. The server also spends at most 15 seconds of work on drawing those pictures: a
   drawing that needs more is refused in the same way.
-  An export that you make in the app is drawn by your own browser and is not counted.
+  An export that you make in the app is drawn by your own browser and is not counted, but for the lines of a
+  3D model file: their tubes, dashes and dots are counted in triangles wherever the file is made, and past
+  the bound that docs/api.md names no file is written.
   A deck that opens with a picture of the 3D view, or that tells a story in slides, is drawn by a browser that
   the server starts, and is not counted either.
 - **Where a picture of a drawing is drawn.** The stage draws an SVG picture of a drawing in a hidden frame

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { onPage, openApp, viewAtRest } from './helpers.ts'
+import { onPage, openApp, pictureAtRest, viewAtRest } from './helpers.ts'
 
 /**
  * The grid as a drawing file says it: `gridColor` and `gridStyle` in the settings. The stage draws the colour,
@@ -119,27 +119,9 @@ const crossings = (page: Page): Promise<Crossing[]> =>
     return found
   }, STEP)
 
-/** The page as it stands still: the picture that the next picture repeats. */
-async function still(page: Page): Promise<Buffer> {
-  await viewAtRest(page)
-  let last = await page.screenshot()
-  await expect
-    .poll(
-      async () => {
-        const now = await page.screenshot()
-        const same = now.equals(last)
-        last = now
-        return same
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true)
-  return last
-}
-
 /** What the page shows about each spot once it stands still, in a square of five pixels: a line of one pixel may lie between two. */
 async function read(page: Page, spots: Spot[], towards: number[]): Promise<Seen[]> {
-  const picture = (await still(page)).toString('base64')
+  const picture = (await pictureAtRest(page)).toString('base64')
   return page.evaluate(
     async ({ base64, at, colour }) => {
       const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
@@ -349,7 +331,7 @@ const contrastOf = (one: number[], other: number[]): number => (Math.max(lightne
 
 /** The pixels of the page along its two diagonals, once it stands still. */
 async function diagonals(page: Page): Promise<number[][]> {
-  const picture = (await still(page)).toString('base64')
+  const picture = (await pictureAtRest(page)).toString('base64')
   return page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))

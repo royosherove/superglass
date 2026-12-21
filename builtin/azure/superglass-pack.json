@@ -6,7 +6,7 @@
   "use": "When a system runs on Azure. For the frames round it, see Cloud; for the general shapes, see Architecture.",
   "together": "A request comes through Front Door, API Management or a Load Balancer to App Service, Functions, Container Apps or Kubernetes Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and takes its secrets from Key Vault.",
   "bar": false,
-  "notice": "Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.",
+  "notice": "Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -7,7 +7,7 @@ import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE } from '../model/defaults'
 import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
-import { aProductGivesWay, aWholeLabelLeads } from '../model/productShapes'
+import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
 import type { ShapeKind, Size3 } from '../model/types'
 import { awsResourcesNamed } from './awsResourceIcons'
 import { show } from './fields'
@@ -464,6 +464,30 @@ function typedWhole(query: string): string | undefined {
   return (all.find((entry) => entry.short === typed) ?? all.find((entry) => entry.names.includes(typed)))?.id
 }
 
+const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
+
+/**
+ * The shapes of a cloud maker's services that came to their pack when the search already answered the words they are found by: the second set of
+ * Azure's, from Virtual Machines to the last before Google Cloud's, in the order of `MAKER_SHAPES`. A word of such a name ("machine", "disk",
+ * "instance") found a general shape, a service of AWS or another maker's before the shape came, and still finds it first (`olderLeads`).
+ */
+const CAME_LATER: ReadonlySet<string> = new Set(OF_A_MAKER.slice(OF_A_MAKER.indexOf('azure-virtual-machines'), OF_A_MAKER.indexOf('gcp-cloud-run')))
+
+/** True where a shape that came later waits for what was there before it: whatever is typed, but a typing that begins with the name of its maker ("azure files", "azure-files"). */
+function waitsForOlder(shape: string, words: readonly string[]): boolean {
+  return CAME_LATER.has(shape) && !shape.startsWith(`${words[0].split('-')[0]}-`)
+}
+
+/**
+ * What was found, in its order, with the shapes that came later standing right under the first that was there before them, where that one holds
+ * every word typed: "machine" lists `computer`, then Azure Virtual Machines. Where no older one holds every word the order stands: "managed disks"
+ * and "queue storage" lead with the shape that says them.
+ */
+function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
+  const at = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words))
+  return at > 0 && found[at].every ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
+}
+
 /**
  * Concepts that match the words of a query, best matches first, from the catalogue and from AWS's set. A word
  * also matches as the catalogue's own word for it ("nightly" finds `schedule`). A concept of the catalogue is
@@ -486,6 +510,8 @@ function typedWhole(query: string): string | undefined {
  *    lists `opencode`, then `openclaw`), and a product whose whole label of several words is the query comes first
  *    (`aWholeLabelLeads`: "cloud cdn" lists `gcp-cloud-cdn`, then `cloudflare-cdn`); else the order is the
  *    catalogue's. Among AWS's of one score the order is the library's.
+ * 4. A shape of a maker's pack that came later takes the first place from none of these (`olderLeads`): it leads where the query begins with the
+ *    name of its maker ("azure disk") or where nothing older holds every word.
  *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
  * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
@@ -512,7 +538,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
     .filter((entry) => entry.score > 0)
   // Of one score they stand by that place. Array.prototype.sort is stable, so the rest keeps catalogue order (and AWS's the library's).
   own.sort((a, b) => b.score - a.score || a.place - b.place)
-  const named = own.some((entry) => entry.named)
+  const named = own.some((entry) => entry.named && !waitsForOlder(entry.concept.id, words))
 
   // AWS's own concepts (the three the catalogue has are found above, as they always were). An id that was
   // typed ("aws-lambda") is looked for by its words.
@@ -531,13 +557,14 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
           })
   aws.sort((a, b) => b.score - a.score)
 
-  const found = [
+  const inBands = [
     ...own.filter((entry) => entry.every && entry.written),
     ...aws.filter((entry) => entry.every),
     ...own.filter((entry) => entry.every && !entry.written),
     ...own.filter((entry) => !entry.every),
     ...aws.filter((entry) => !entry.every),
-  ].map((entry) => entry.concept)
+  ]
+  const found = olderLeads(inBands, words).map((entry) => entry.concept)
   const lead = named ? undefined : typedWhole(query)
   if (lead === undefined) return found
   const leader = all.find((concept) => concept.id === lead) ?? infos.get(lead)

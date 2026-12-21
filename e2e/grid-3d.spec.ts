@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, pictureAtRest } from './helpers.ts'
 
 /**
  * The grid in the 3D view. Set on, it lies on the ground under the whole drawing, whichever layer is in hand;
@@ -20,24 +20,6 @@ type Place = [x: number, y: number]
 
 const setting = (page: Page, patch: Record<string, unknown>) => page.evaluate((next) => window.__app.useDoc.getState().updateSettings(next), patch)
 const gridIsOn = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.showGrid)
-
-/** The page as it stands still: the picture that the next picture repeats. */
-async function still(page: Page): Promise<Buffer> {
-  await viewAtRest(page)
-  let last = await page.screenshot()
-  await expect
-    .poll(
-      async () => {
-        const now = await page.screenshot()
-        const same = now.equals(last)
-        last = now
-        return same
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true)
-  return last
-}
 
 /** Three places of the ground on the page that nothing of the interface covers: near the corners of the widest grid that the stage draws. */
 const groundPlaces = (page: Page): Promise<Place[]> =>
@@ -108,10 +90,10 @@ function turned(page: Page, one: Buffer, other: Buffer, places: Place[]): Promis
 /** The grid switched on and off where the page stands: what it turns at each place, and what a second picture without it turns. */
 async function onAndOff(page: Page, places: Place[]): Promise<{ grid: number[]; without: number[] }> {
   await setting(page, { showGrid: false })
-  const off = await still(page)
+  const off = await pictureAtRest(page)
   const without = await turned(page, off, await page.screenshot(), places)
   await setting(page, { showGrid: true })
-  return { grid: await turned(page, off, await still(page), places), without }
+  return { grid: await turned(page, off, await pictureAtRest(page), places), without }
 }
 
 const NOTHING = [0, 0, 0]
@@ -120,7 +102,7 @@ const everyPlaceHasGrid = (counts: number[]) => counts.length === 3 && counts.ev
 for (const [name, more] of Object.entries(INTERFACES)) {
   test(`in 3D the grid lies on the ground under the whole drawing, on a dark and a light paper and with any layer in hand; off, or with the sheets hidden, none is drawn; the flat view has its whiteboard (${name})`, async ({ page }) => {
     const errors = await openApp(page, EXAMPLE + more)
-    await still(page)
+    await pictureAtRest(page)
     expect(await gridIsOn(page)).toBe(true)
     const places = await groundPlaces(page)
     expect(places).toHaveLength(3)

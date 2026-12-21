@@ -636,7 +636,22 @@ export function steppedAside<Row extends Listed>(found: Found<Row>[], typed: str
     const asked = pair.askedAlone && wording !== undefined ? find(pair.for, wording) : undefined
     if (asked && takesThePlace(asked, first, pair)) return [sayingThePair(asked, wording), ...found]
   }
-  return found
+  return underRowsThatWait(found, typed, meant)
+}
+
+/**
+ * The step UNDER ROWS THAT WAIT, where no pair holds for the first row: every row above the first that can run is greyed, and that row is the
+ * `aside` of a pair for the row under it that says so (`underRowsThatWait`) and holds for what was typed. The first row under it that can run
+ * is what led before the command came: it is laid right above it and is the first that can run again, which Enter runs in the simple UI
+ * (`whatCanRunFirst`). The greyed rows keep their places and no other row moves.
+ */
+function underRowsThatWait<Row extends Listed>(found: Found<Row>[], typed: string, meant: boolean): Found<Row>[] {
+  const top = found.findIndex((f) => f.row.enabled)
+  if (top < 1) return found
+  const aside = found[top]
+  const holds = (pair: StepsAside) => pair.underRowsThatWait === true && pair.for === THE_ROW_UNDER_IT && pair.aside === aside.row.command.id && (meant || pair.inBasicToo === true) && !isHeldOff(pair, found) && pair.upTo?.some((words) => isOnTheWayTo(words, typed)) === true
+  const at = STEPS_ASIDE.some(holds) ? found.findIndex((f, place) => place > top && f.row.enabled) : -1
+  return at < 0 ? found : [...found.slice(0, top), found[at], ...found.slice(top, at), ...found.slice(at + 1)]
 }
 
 // A debugger's words: the table of ./alsoSaid.ts.

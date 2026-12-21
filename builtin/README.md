@@ -42,7 +42,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Agents](agents/README.md) (`agents`, 20 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
 - [Architecture](architecture/README.md) (`architecture`, 18 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
-- [Azure services](azure/README.md) (`azure`, 12 shapes): Azure's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.
+- [Azure services](azure/README.md) (`azure`, 23 shapes): Azure's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
@@ -103,8 +103,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
 - [Hand-drawn](hand-drawn/README.md) (`hand-drawn`, icon set): Drawn by hand: pictures, shapes and connectors.
 
-Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings,
-not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
+Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
+their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
 
 Slack, Microsoft Teams, Telegram, WhatsApp and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings,
 not the makers' logo files; in the Icon tiles set the pictures of Slack, Microsoft Teams, Telegram and WhatsApp recall the logo so that you can tell the

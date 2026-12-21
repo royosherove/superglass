@@ -1,0 +1,9 @@
+{
+  "name": "Azure Batch",
+  "label": "Batch",
+  "hint": "Runs many jobs side by side on a pool of machines on Azure",
+  "like": "automation",
+  "glyph": "clock",
+  "style": { "fill": "#0078ae" },
+  "order": 4730
+}

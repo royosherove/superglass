@@ -749,3 +749,14 @@ Trust boundary line	threat-trust-line
 Trust boundary	threat-trust-boundary
 Jira	jira
 Linear	linear
+Azure Virtual Machines	azure-virtual-machines
+Azure Virtual Machine Scale Sets	azure-virtual-machine-scale-sets
+Azure Static Web Apps	azure-static-web-apps
+Azure Container Instances	azure-container-instances
+Azure Container Registry	azure-container-registry
+Azure Batch	azure-batch
+Azure Files	azure-files
+Azure Queue Storage	azure-queue-storage
+Azure Disk Storage	azure-disk-storage
+Azure Database for PostgreSQL	azure-database-for-postgresql
+Azure Database for MySQL	azure-database-for-mysql

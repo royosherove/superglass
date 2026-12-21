@@ -45,7 +45,7 @@ function makerOfBlocks(arrives: () => Promise<void> = async () => {}) {
   const block = (drawing: ArchDocument) => {
     const root = new Group()
     root.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()))
-    return { root, dispose: () => void freed.push(drawing.name) }
+    return { root, lineTriangles: 0, dispose: () => void freed.push(drawing.name) }
   }
   const maker = createModelMaker(async () => {
     await arrives()
@@ -86,6 +86,21 @@ describe('the small model of a diagram inside a shape', () => {
     expect(model.group.getObjectByName('Loops')).toBeUndefined()
     // The diagram keeps its loop: a copy went to the export.
     expect(homeLoopsOf(diagramAsDocument(withLoop, AGENT) as ArchDocument)).toHaveLength(1)
+  })
+
+  it('is made of a diagram whose lines are more than a 3D model file takes: no line is handed to the export', async () => {
+    const diagram = (doc.diagrams ?? {})[AGENT]
+    const [edge] = Object.values(diagram.edges)
+    const far = diagram.nodes[edge.target.nodeId]
+    const withLongLine = withInside({
+      nodes: { ...diagram.nodes, [far.id]: { ...far, position: { ...far.position, x: far.position.x + 20_000 } } },
+      edges: { ...diagram.edges, [edge.id]: { ...edge, routing: 'straight', style: { ...edge.style, dash: 'dotted', width: 0.1 } } },
+    })
+    // The export itself refuses that diagram, and says how much the lines of a file may take.
+    expect(() => glb.buildModel(diagramAsDocument(withLongLine, AGENT) as ArchDocument, { labels: false })).toThrow(glb.MAX_LINE_TRIANGLES.toLocaleString('en-US'))
+    const build = vi.spyOn(glb, 'buildModel')
+    expect(await real().make(withLongLine, AGENT)).not.toBeNull()
+    expect(build.mock.results[0].value).toMatchObject({ lineTriangles: 0 })
   })
 
   it('stands on a tray in the colour of the outline round a shape under the pointer, which is drawn first and clears the depth', async () => {

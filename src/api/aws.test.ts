@@ -195,10 +195,10 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const bedrock = ids(findConcepts('bedrock'))
     expect(bedrock.slice(0, 3)).toEqual(['bedrock', 'llm-inference', 'inference-endpoint'])
     expect(bedrock.slice(3, 6)).toEqual(['aws-bedrock-agents', 'aws-bedrock-knowledge-bases', 'aws-bedrock-guardrails'])
-    // "queue": the catalogue's four, as before, then the C4 model's, Cloudflare's and Azure's; AWS SQS follows.
+    // "queue": the catalogue's four, as before, then the C4 model's, Cloudflare's and Azure's two; AWS SQS follows.
     const queue = ids(findConcepts('queue'))
-    expect(queue.slice(0, 7)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues', 'azure-service-bus'])
-    expect(queue.indexOf('aws-simple-queue-service')).toBe(7)
+    expect(queue.slice(0, 8)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues', 'azure-queue-storage', 'azure-service-bus'])
+    expect(queue.indexOf('aws-simple-queue-service')).toBe(8)
     // "claude": the four Claude concepts, Claude Code and Claude Desktop first, then the two that name a product.
     expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-duet', 'claude-platform'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])
@@ -524,7 +524,7 @@ describe('an operation takes an AWS concept', () => {
     ['cloud-function', ['function']],
     ['file-system', ['shared-filesystem']],
     ['load-balancer', ['net-load-balancer']],
-    ['virtual-machine', []],
+    ['virtual-machine', ['azure-virtual-machine-scale-sets']],
     ['KMS key', ['aws-key-management-service']],
     ['RDS Postgres', ['aws-rds']],
     ['EFS file system', ['aws-efs']],
@@ -540,7 +540,7 @@ describe('an operation takes an AWS concept', () => {
     ['Message queue', ['event-message', 'c4-queue']],
     ['Cloud Function', ['function']],
     ['File system', ['shared-filesystem']],
-    ['Virtual machine', []],
+    ['Virtual machine', ['azure-virtual-machine-scale-sets']],
     ['Table storage', ['table', 'storage']],
     ['App Service', ['azure-app-service']],
     ['Cloud Functions', ['gcp-cloud-run-functions']],

@@ -135,6 +135,16 @@ const BASE_MARGIN = 40
 /** Sides of a connector's cross-section. */
 const TUBE_SIDES = 8
 const MIN_TUBE_RADIUS = 0.9
+/** A bead of a dotted line is a ball of this many parts around and from pole to pole. */
+const BEAD_AROUND = 8
+const BEAD_ROWS = 6
+/**
+ * Triangle budget of the lines of one file: the tubes, dashes and beads of all its connectors and loops together.
+ * A dashed or dotted line is cut into a piece every few widths of its length, so long thin ones are what makes a
+ * file large. At about 30 bytes a triangle this is some 120 megabytes of lines, which a page and a 3D tool still
+ * hold in memory, and more than twice a large drawing of two thousand dashed connectors of 600 units.
+ */
+export const MAX_LINE_TRIANGLES = 4_000_000
 
 /* ------------------------------------------------------------------ labels */
 
@@ -402,12 +412,15 @@ function withoutUv(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   return geometry
 }
 
+/** Whether a point of a path stands apart from the one before it: a tube takes no point twice. */
+const apart = (point: THREE.Vector3, at: number, path: readonly THREE.Vector3[]): boolean => at === 0 || point.distanceToSquared(path[at - 1]) > 1e-8
+
 /**
  * A closed tube of constant radius along a polyline (position and normal only).
  * The cross-section is carried along the path without twisting, so vertical risers and flat runs both stay clean.
  */
 export function sweepTube(path: readonly THREE.Vector3[], radius: number, sides = TUBE_SIDES): THREE.BufferGeometry | null {
-  const points = path.filter((p, i) => i === 0 || p.distanceToSquared(path[i - 1]) > 1e-8)
+  const points = path.filter(apart)
   if (points.length < 2) return null
 
   const positions: number[] = []
@@ -568,6 +581,10 @@ interface Kit {
   labels: Map<string, SharedLabel | null>
   /** Everything created along the way, so it can be freed once the file is written. */
   owned: Array<{ dispose: () => void }>
+  /** The triangles of the lines of this file so far, reckoned before a line is made: one count for its connectors and loops (MAX_LINE_TRIANGLES). */
+  lineTriangles: number
+  /** What the same lines would take were every dashed or dotted one solid: it decides what the refusal says to change. */
+  lineTrianglesIfSolid: number
 }
 
 function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['images'], models: ModelsInHand, marks: MarkPictures | null): Kit {
@@ -599,6 +616,8 @@ function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['i
     reliefs: new Map(),
     labels: new Map(),
     owned,
+    lineTriangles: 0,
+    lineTrianglesIfSolid: 0,
     solid: (color, opacity = 1, bothSides = false) => matte(`${color.toLowerCase()}|${bothSides}`, color, opacity, { color, side: bothSides ? THREE.DoubleSide : THREE.FrontSide }),
     painted: (opacity) => matte('corners', 'Model colours', opacity, { vertexColors: true }),
     turning: (opacity) => matte('turning', 'Band colours', opacity, { vertexColors: true, side: THREE.DoubleSide }),
@@ -1050,13 +1069,8 @@ function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometr
   return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, 18)).applyMatrix4(place)
 }
 
-/**
- * The tubes of a line that arrives as pairs of points: the pairs that follow on are joined into runs, and each
- * run is one tube, or its dashes or beads where the line has a pattern. `carried`: the pattern is counted along
- * the whole line and carries on from one run to the next; else it begins anew where each run begins.
- */
-function tubesAlong(segments: readonly Vec3[], radius: number, dash: DashPattern | null, carried: boolean): THREE.BufferGeometry[] {
-  // The visible line arrives as pairs of points; join the pairs that follow on into runs.
+/** The runs of a line that arrives as pairs of points: the pairs that follow on are joined. */
+function runsOf(segments: readonly Vec3[]): THREE.Vector3[][] {
   const runs: THREE.Vector3[][] = []
   for (let i = 0; i + 1 < segments.length; i += 2) {
     const from = segments[i]
@@ -1069,6 +1083,95 @@ function tubesAlong(segments: readonly Vec3[], radius: number, dash: DashPattern
       runs.push([new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z)])
     }
   }
+  return runs
+}
+
+/** The pattern of a line as its tubes are cut by it: null for a solid line and for a pattern of next to no length, which is drawn solid. */
+const cutBy = (dash: DashPattern | null): DashPattern | null => (dash && dash.dash + dash.gap > 1e-6 ? dash : null)
+
+/** The whole numbers from `first` to `last`, counted: none where there is none between them. */
+const wholeNumbers = (first: number, last: number): number => (last >= first ? last - first + 1 : 0)
+
+/**
+ * The triangles that the tubes of one run are made of, reckoned in one walk of its points and never of its dashes,
+ * so a run of any length is reckoned at once. A tube is a ring of corners at each of its points and two caps; a
+ * dash is a tube of its two ends and of every point of the run that lies inside it; a bead is a ball. `travelled`:
+ * how far the pattern has come before the run. Not finite where the run is too long to count.
+ */
+function runTriangles(run: readonly THREE.Vector3[], dash: DashPattern | null, travelled: number): number {
+  const tube = (points: number): number => (points < 2 ? 0 : 2 * TUBE_SIDES * points)
+  if (!dash) return tube(run.filter(apart).length)
+  const period = dash.dash + dash.gap
+  let length = 0
+  let inside = 0
+  for (let i = 1; i < run.length; i++) {
+    const step = run[i].distanceTo(run[i - 1])
+    length += step
+    const into = (travelled + length) % period
+    if (step > 0 && i + 1 < run.length && into > 0 && into < dash.dash) inside++
+  }
+  if (dash.round) {
+    // A bead for every period whose middle lies on the run.
+    const beads = wholeNumbers(Math.max(0, Math.ceil((travelled - dash.dash / 2) / period)), Math.floor((travelled + length - dash.dash / 2) / period))
+    return beads * 2 * BEAD_AROUND * (BEAD_ROWS - 1)
+  }
+  // A dash for every period of which a piece lies on the run.
+  const dashes = wholeNumbers(Math.max(0, Math.floor((travelled - dash.dash) / period) + 1), Math.ceil((travelled + length) / period) - 1)
+  return dashes * tube(2) + inside * 2 * TUBE_SIDES
+}
+
+/** The triangles of the tubes of a line (`tubesAlong`), reckoned without making one. */
+function runsTriangles(runs: readonly THREE.Vector3[][], dash: DashPattern | null, carried: boolean): number {
+  let triangles = 0
+  let travelled = 0
+  for (const run of runs) {
+    triangles += runTriangles(run, dash, travelled)
+    if (carried) travelled += pathLength(run)
+  }
+  return triangles
+}
+
+/** The triangles that the tubes, dashes or beads of a line would be made of: what the bound of a file counts. */
+export const lineTriangles = (segments: readonly Vec3[], dash: DashPattern | null, carried: boolean): number => runsTriangles(runsOf(segments), cutBy(dash), carried)
+
+const withinBound = (triangles: number): boolean => triangles <= MAX_LINE_TRIANGLES
+
+/**
+ * What to change so that the lines fit, for the lines at hand. `ifSolid`: what they would take were every dashed
+ * or dotted one solid. Within the bound that way, solid lines are the whole cure; past it there are too many
+ * lines, and dashes and dots are named only where they bring more than the same lines would as tubes.
+ */
+function whatHelps(triangles: number, ifSolid: number): string {
+  const solid = 'turn long dashed or dotted lines solid or make them shorter, the thin ones first'
+  const fewer = 'export fewer lines: hide a layer or show only a selection'
+  if (withinBound(ifSolid)) return solid
+  return triangles > ifSolid ? `${solid}, and ${fewer}` : fewer
+}
+
+/**
+ * What is said of lines that would be made of more triangles than a file takes, worded once and on one line; null
+ * where they are within the bound. It names nothing of the drawing. `ifSolid`: the count of the same lines were
+ * every dashed or dotted one solid.
+ */
+export function linesPastBound(triangles: number, ifSolid: number): string | null {
+  if (withinBound(triangles)) return null
+  const count = Number.isSafeInteger(triangles) ? `${triangles.toLocaleString('en-US')} small triangles` : 'more small triangles than can be counted'
+  return `No 3D model was written: the lines of this drawing would be built from ${count} and the lines of a 3D model file may take ${MAX_LINE_TRIANGLES.toLocaleString('en-US')} at the most, so ${whatHelps(triangles, ifSolid)}.`
+}
+
+/**
+ * The tubes of a line that arrives as pairs of points: the pairs that follow on are joined into runs, and each
+ * run is one tube, or its dashes or beads where the line has a pattern. `carried`: the pattern is counted along
+ * the whole line and carries on from one run to the next; else it begins anew where each run begins. The line is
+ * added to the count of the file before a tube is made: once the count is past the bound no tube is made any more.
+ */
+function tubesAlong(kit: Kit, segments: readonly Vec3[], radius: number, pattern: DashPattern | null, carried: boolean): THREE.BufferGeometry[] {
+  const runs = runsOf(segments)
+  const dash = cutBy(pattern)
+  const ifSolid = runsTriangles(runs, null, carried)
+  kit.lineTrianglesIfSolid += ifSolid
+  kit.lineTriangles += dash ? runsTriangles(runs, dash, carried) : ifSolid
+  if (!withinBound(kit.lineTriangles)) return []
 
   const pieces: THREE.BufferGeometry[] = []
   const tube = (path: THREE.Vector3[]) => {
@@ -1079,7 +1182,7 @@ function tubesAlong(segments: readonly Vec3[], radius: number, dash: DashPattern
   let travelled = 0
   for (const run of runs) {
     const length = pathLength(run)
-    if (!dash || !(period > 1e-6)) {
+    if (!dash) {
       tube(run)
     } else {
       for (let k = Math.max(0, Math.floor((travelled - dash.dash) / period)); k * period - travelled < length; k++) {
@@ -1090,7 +1193,7 @@ function tubesAlong(segments: readonly Vec3[], radius: number, dash: DashPattern
           const centre = from + dash.dash / 2
           if (centre < 0 || centre > length) continue
           const at = slicePath(run, centre, centre)[0]
-          if (at) pieces.push(withoutUv(new THREE.SphereGeometry(Math.max(MIN_TUBE_RADIUS, dash.dash / 2), 8, 6)).translate(at.x, at.y, at.z))
+          if (at) pieces.push(withoutUv(new THREE.SphereGeometry(Math.max(MIN_TUBE_RADIUS, dash.dash / 2), BEAD_AROUND, BEAD_ROWS)).translate(at.x, at.y, at.z))
         } else {
           tube(slicePath(run, Math.max(0, from), Math.min(length, to)))
         }
@@ -1117,7 +1220,7 @@ function piecesMesh(kit: Kit, pieces: THREE.BufferGeometry[], color: string, nam
 function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>, name: string): THREE.Mesh | null {
   const radius = Math.max(MIN_TUBE_RADIUS, strokeWidth(edge.style.dash, look.width) / 2)
   // The pattern is counted along the visible line and carries on across the gap the label leaves, as on the stage.
-  const pieces = tubesAlong(layout.segments, radius, layout.dash, true)
+  const pieces = tubesAlong(kit, layout.segments, radius, layout.dash, true)
   for (const head of layout.heads) pieces.push(headGeometry(head, kit.doc.nodes[(head.of?.end === 'source' ? edge.source : edge.target).nodeId]))
   // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
   return piecesMesh(kit, pieces, look.line, `${name} line`)
@@ -1130,7 +1233,8 @@ const finitePoints = (points: readonly Vec3[]): boolean => points.every(({ x, y,
  * the hops of the trip that stands and the arrowheads, in the colour of the loop) and its dashed line (the trip
  * that lies and its upright pieces, in the colour of its shadow), each where the stage draws something of it. The
  * dashes begin anew where each stretch begins, as on the stage. Null for a loop of which nothing is drawn or a
- * number is not finite: nothing reaches a file unchecked.
+ * number is not finite. A loop of finite places may still be of any length: its lines are counted with all the
+ * lines of the file, and its dashes are made only while the count is within the bound.
  */
 function buildLoop(kit: Kit, loop: LoopToDraw, trip: LoopTrip): THREE.Group | null {
   const drawn = drawLoop({ ...loop, color: soundHomeLoopColor(loop.color) }, trip)
@@ -1141,13 +1245,13 @@ function buildLoop(kit: Kit, loop: LoopToDraw, trip: LoopTrip): THREE.Group | nu
   const name = homeLoopName(called(loop.home), called(loop.end))
   const group = new THREE.Group()
   group.name = name
-  const solid = tubesAlong(drawn.segments, Math.max(MIN_TUBE_RADIUS, HOME_LOOP_LOOK.width / 2), null, false)
+  const solid = tubesAlong(kit, drawn.segments, Math.max(MIN_TUBE_RADIUS, HOME_LOOP_LOOK.width / 2), null, false)
   for (const head of drawn.heads) solid.push(headGeometry(head))
   const line = piecesMesh(kit, solid, drawn.color, `${name} line`)
   if (line) group.add(line)
   const { width } = HOME_LOOP_SHADOW
   const dashes = { dash: SHADOW_DASHES.dash * width, gap: SHADOW_DASHES.gap * width, round: false }
-  const under = drawn.shadow ? piecesMesh(kit, tubesAlong(dashed, Math.max(MIN_TUBE_RADIUS, width / 2), dashes, false), drawn.shadow.color, `${name} dashed line`) : null
+  const under = drawn.shadow ? piecesMesh(kit, tubesAlong(kit, dashed, Math.max(MIN_TUBE_RADIUS, width / 2), dashes, false), drawn.shadow.color, `${name} dashed line`) : null
   if (under) group.add(under)
   return group.children.length > 0 ? group : null
 }
@@ -1364,7 +1468,12 @@ export function buildModel(
   images: Kit['images'] = new Map(),
   models: ModelsInHand = new Map(),
   marks: MarkPictures | null = null,
-): { root: THREE.Group; dispose: () => void } {
+): {
+  root: THREE.Group
+  /** The triangles that the lines of the model were reckoned at before they were made (MAX_LINE_TRIANGLES). */
+  lineTriangles: number
+  dispose: () => void
+} {
   const withBase = options.base !== false
   const withText = options.labels !== false
   const kit = createKit(doc, withText ? paint : null, images, models, withText ? marks : null)
@@ -1419,15 +1528,19 @@ export function buildModel(
   if (connectors.children.length > 0) root.add(connectors)
   const loops = buildLoops(kit, layers, isShown)
   if (loops) root.add(loops)
+  const dispose = () => {
+    for (const resource of kit.owned) resource.dispose()
+  }
+  // Every line is counted by now: lines past the bound were not made, and no file is made of the rest.
+  const refusal = linesPastBound(kit.lineTriangles, kit.lineTrianglesIfSolid)
+  if (refusal !== null) {
+    dispose()
+    throw new Error(refusal)
+  }
   const worn = buildMarks(kit)
   if (worn) root.add(worn)
 
-  return {
-    root,
-    dispose: () => {
-      for (const resource of kit.owned) resource.dispose()
-    },
-  }
+  return { root, lineTriangles: kit.lineTriangles, dispose }
 }
 
 /**

@@ -66,6 +66,12 @@ export interface StepsAside {
    * what it was.
    */
   inBasicToo?: true
+  /**
+   * True where a pair for the row under it, with words (`upTo`), holds too UNDER ROWS THAT WAIT: every row above the command that steps aside
+   * is greyed, so it is the first row that can run, which is what Enter runs in the simple UI. The first row under it that can run is laid
+   * right above it and the greyed rows keep their places (`underRowsThatWait` of ./order.ts).
+   */
+  underRowsThatWait?: true
   why: string
 }
 
@@ -1242,6 +1248,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     unless: 'shape.setState',
     inBasicToo: true,
     why: 'The command that sets the state of the selected shapes says "state" in its title: with no shape selected it took the first row, greyed, from the shape of that name, which can be inserted, and Enter did nothing. The shape leads again there and the command stands right under it. "state" is the word of the command where it can run, with a shape selected.',
+  },
+  {
+    aside: 'insert.concept.azure-static-web-apps',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['asa'],
+    inBasicToo: true,
+    underRowsThatWait: true,
+    why: '"asa" are first letters of three words of the shape Azure Static Web Apps. Three commands that wait for a selection or for an answer stand first for those letters, greyed, and under them stood the first row that could run before the shape came: MDF recording, whose hint says "ASAM", and without it AWS Security Agent, in Basic too. That row is the first that can run again and the shape stands right under it.',
   },
 ]
 

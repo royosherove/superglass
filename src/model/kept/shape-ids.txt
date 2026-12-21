@@ -405,6 +405,17 @@ threat-legend
 threat-and
 threat-or
 threat-step
+azure-virtual-machines
+azure-virtual-machine-scale-sets
+azure-static-web-apps
+azure-container-instances
+azure-container-registry
+azure-batch
+azure-files
+azure-queue-storage
+azure-disk-storage
+azure-database-for-postgresql
+azure-database-for-mysql
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

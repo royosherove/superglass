@@ -3364,6 +3364,15 @@ a very long base counts as more than one. One whose pictures take more than 15 s
 refused in the same way. A `pptx` with
 `includeView` and the slides of a `story` are drawn by the browser and are not counted.
 
+A `glb` has a bound on its lines. The tubes, dashes and dots that all the lines of the drawing are made of are
+counted in triangles before one is made; shapes, arrowheads, bands, labels and sheets are not counted, nor is a
+line that is not in the file (on a hidden layer, or between shapes that are not shown). Past 4,000,000 triangles no file
+is written, in the app and through the server alike. The answer is one sentence that says the count, the bound
+and what to change for the lines at hand. Where the lines would fit if all were solid: turn long dashed or dotted
+lines solid or make them shorter, the thin ones first. Where they would be too many even then: export fewer
+lines (hide a layer or show only a selection), with the first advice before it where dashes or dots add to the
+count. Through the server it follows the words `The glb export failed:`.
+
 **Options for every format**
 
 | Option | |
@@ -3470,7 +3479,8 @@ hyphens, underscores and full stops), `pageSize` (PDF: `slide` default, `a4`, `l
 with a picture of the 3D view: PowerPoint default false, and true makes it render in the app; PDF default
 true). The slides are laid out for Arial Narrow: a wider font may take more lines for a name.
 
-**3D model** (`glb`): `sheets`, `labels`, `base` (booleans).
+**3D model** (`glb`): `sheets`, `labels`, `base` (booleans). Its lines may take 4,000,000 triangles at the
+most: a drawing whose lines would take more is not written (see the bounds above).
 
 ```bash
 # A 1920 × 1080 picture from a saved view

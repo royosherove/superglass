@@ -1,0 +1,9 @@
+{
+  "name": "Azure Queue Storage",
+  "label": "Queue Storage",
+  "hint": "A simple queue on Azure: messages wait until a worker takes them",
+  "like": "queue",
+  "glyph": "hourglass",
+  "style": { "fill": "#0078ae" },
+  "order": 4750
+}

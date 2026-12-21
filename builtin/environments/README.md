@@ -19,7 +19,7 @@ computers started ahead of need. A checkpoint is a saved image of a computer, to
 - What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
-- Packs with shapes of the same category: [Google Cloud services](../gcp/README.md).
+- Packs with shapes of the same category: [Azure services](../azure/README.md), [Google Cloud services](../gcp/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

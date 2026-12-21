@@ -1,0 +1,9 @@
+{
+  "name": "Azure Virtual Machines",
+  "label": "Virtual Machines",
+  "hint": "A virtual machine on Azure",
+  "like": "computer",
+  "glyph": "circuit-board",
+  "style": { "fill": "#0078ae" },
+  "order": 4680
+}

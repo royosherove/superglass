@@ -845,7 +845,8 @@
   justify-content: center;
 }
 
-.art-icon > svg {
+.art-icon > svg,
+.art-icon > img {
   display: block;
   flex: none;
 }
