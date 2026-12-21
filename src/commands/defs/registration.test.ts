@@ -271,6 +271,7 @@ describe('the command set', () => {
     const diagram = allCommands().filter((c) => c.id.startsWith('diagram.'))
     expect(diagram.map((c) => c.id)).toEqual([
       'diagram.open',
+      'diagram.openInTab',
       'diagram.close',
       'diagram.root',
       'diagram.rename',

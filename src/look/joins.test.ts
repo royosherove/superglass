@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { isRefusal, planInsert } from '../model/block'
+import type { Block, InsertPlan } from '../model/block'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewNodeInput } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, DocSettings, NodeItem } from '../model/types'
 import { sourcesOf } from '../testing/imports'
-import { copyTurned, joinsLook } from './joins'
+import { blockTurned, copyTurned, joinsLook } from './joins'
 import { keptOf, LOOKS_ASKED, withKept } from './kept'
 import { applyLook, lookGround, LOOKS, lookWrites, shapeOutOfLook } from './palette'
 import type { Look, LookAsked } from './palette'
@@ -133,6 +135,62 @@ describe('a copy that is pasted into a drawing', () => {
   })
 })
 
+describe('a block that is inserted into a drawing', () => {
+  /** A drawing in no look with one hand-off in a colour of its own, and a block of a box and a note with a hand-off of its own. */
+  function drawn(): ArchDocument {
+    const doc = createDocument('Lands in')
+    for (const [id, x] of [['left', 0], ['right', 1200]] as const) doc.nodes[id] = createNode({ id, layerId: doc.groundLayerId, kind: 'box', x, z: 0 })
+    doc.edges.line = { ...createEdge({ id: 'line', source: 'left', target: 'right', style: { color: '#111111' } }), factory: { role: 'flow' } }
+    return doc
+  }
+  function block(own: boolean): Block {
+    const doc = createDocument('A block')
+    doc.nodes.first = createNode({ id: 'first', layerId: doc.groundLayerId, kind: 'box', x: 0, z: 0 })
+    doc.nodes.second = createNode({ id: 'second', layerId: doc.groundLayerId, kind: 'note', x: 300, z: 0 })
+    if (own) doc.edges.own = { ...createEdge({ id: 'own', source: 'first', target: 'second', style: { color: '#222222' } }), factory: { role: 'flow' } }
+    return { name: doc.name, doc, ways: { in: 'first', outs: [{ from: 'second' }], backs: [{ from: 'first', on: 'No' }] } }
+  }
+  function turnedTo(doc: ArchDocument, look: LookAsked): ArchDocument {
+    const turn = applyLook(doc, look, keptOf(doc.settings))
+    return { ...turn.doc, settings: withKept(turn.doc.settings, turn.kept) }
+  }
+  function planned(doc: ArchDocument, one: Block): InsertPlan {
+    const plan = planInsert(doc, doc, one, { on: 'line' })
+    if (isRefusal(plan)) throw new Error(plan)
+    return plan
+  }
+  /** What a paste would hold of the plan: every shape and every connector that the block brings. */
+  const copyOf = (plan: InsertPlan, palette: LookAsked) => ({ palette, nodes: Object.values(plan.diagram.nodes), edges: [...Object.values(plan.diagram.edges), ...plan.wires] })
+  const ROADS = LOOKS_ASKED.flatMap((from) => LOOKS.filter((to) => to !== from).map((to) => [from, to] as const))
+
+  it.each(ROADS)('made in the look "%s" comes into a drawing in the look "%s" as a pasted copy of it does: its shapes, its connectors and its wires', (from, to) => {
+    const stands = turnedTo(drawn(), to)
+    const made = turnedTo(block(true).doc, from)
+    const plan = planned(stands, { ...block(true), doc: made })
+    const turned = blockTurned(plan, made.settings.palette, stands.settings)
+    expect(plan.asLandedOn).toEqual([])
+    expect(copyOf(turned, from)).toEqual(copyTurned(copyOf(plan, from), stands.settings))
+    expect(copyOf(turned, from)).not.toEqual(copyOf(plan, from))
+    expect({ ...turned, diagram: plan.diagram, wires: plan.wires }).toEqual(plan)
+  })
+
+  it.each(LOOKS)('with no hand-off of its own keeps each wire that is drawn as the connector it lands on (%s) as the very wire, and its shapes come in the look', (look) => {
+    const stands = turnedTo(drawn(), look)
+    const plan = planned(stands, block(false))
+    const turned = blockTurned(plan, undefined, stands.settings)
+    expect(plan.asLandedOn).toEqual(plan.wires.map((wire) => wire.id))
+    expect(turned.wires.map((wire, at) => wire === plan.wires[at])).toEqual(plan.wires.map(() => true))
+    expect(Object.values(turned.diagram.nodes)).toEqual(Object.values(plan.diagram.nodes).map((node) => joinsLook(node, stands.settings)))
+  })
+
+  it.each(LOOKS_ASKED)('that says the look of the drawing that it comes into (%s) is laid by the very plan', (look) => {
+    const stands = turnedTo(drawn(), look)
+    const made = turnedTo(block(true).doc, look)
+    const plan = planned(stands, { ...block(true), doc: made })
+    expect(blockTurned(plan, made.settings.palette, stands.settings)).toBe(plan)
+  })
+})
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const MAKES = 'createNode('
 const LAYS = 'joinsLook('
@@ -162,7 +220,7 @@ const LAID_ELSEWHERE: Array<{ file: string; call: string; by?: Array<[file: stri
   { file: 'src/api/ops.ts', call: 'style: present(withoutMarkColour(style))', by: [['src/api/ops.ts', 'node.style = joinsLook(node, c.doc.settings).style']], why: 'the operation lays its own style on the shape first' },
   { file: 'src/model/wrap.ts', call: "kind: as.kind ?? 'roundedBox'", by: [['src/api/ops.ts', 'joinsLook(wrapShape('], ['src/store/docStore.ts', 'shape: joinsLook(wrap.plan.shape, ']], why: 'the model reads no look: the operation and the step of the store lay the shape of a wrap' },
   { file: 'src/model/sankeyMade.ts', call: "kind: 'box', layerId: ask.layer", by: [['src/commands/clipboard.ts', 'made.bars.map((bar) => joinsLook(']], why: 'the model reads no look: a new bar of a Sankey wears the hue that its dealer deals, and the door that lays the made Sankey into a drawing lays its bars into the look' },
-  { file: 'src/model/block.ts', call: 'label: block.name', why: 'the holder of a block is unwrapped in the step that inserts it: it never stands in a drawing' },
+  { file: 'src/model/block.ts', call: 'label: block.name', by: [['src/store/docStore.ts', 'blockTurned(planned, block.doc.settings.palette, doc.settings)']], why: 'the holder of a block is unwrapped in the step that inserts it: it never stands in a drawing, and the step of the store lays what it holds into the look' },
   { file: 'src/scene/interaction/create.ts', call: "layerId: ''", why: 'the shape that is shown in hand before the drop: it is never laid into a drawing' },
 ]
 

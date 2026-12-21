@@ -1,6 +1,7 @@
 import { BufferGeometry, Color as LinearColor, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from 'three'
 import { artworkFor, buildRelief, paintOf } from '../art'
 import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
+import { wearsPicture } from '../model/pictureFill'
 import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
 import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
@@ -1013,6 +1014,48 @@ export function outlineLoop(kind: ShapeKind, size: Size3): Vector3[] {
  */
 export function topFaceInset(size: Size3): number {
   return bevelRadius(size.height, Math.min(size.width, size.depth))
+}
+
+/** The flat part of a shape's top as plain numbers (see `flatTop`). */
+export interface FlatTop {
+  /** The height of the piece above the shape's base. */
+  y: number
+  /** Its edge in the body's own (x, z): clockwise as seen from above, not closed. */
+  ring: Vec2[]
+  /**
+   * For each point of the ring, how far it lies from the corner of the shape's box at the least x and the least z,
+   * in the drawing's units: `x` to the east, `z` to the south. A tile laid by these numbers keeps its size
+   * whatever the size of the shape.
+   */
+  fromCorner: Vec2[]
+  /** Indices into the ring, three a triangle. Every triangle faces up, and together they cover the ring once. */
+  triangles: number[]
+}
+
+/**
+ * The top of a shape inside its rounded edge (the floor of a zone), for whatever lays a picture on it: the cap of
+ * the body that `nodeParts` builds with no line, point for point, with the size read as the body reads it. Null
+ * for a kind that wears no picture and for a size past every number. The answer is the asker's own: nothing is
+ * kept, and no body is built or changed.
+ */
+export function flatTop(kind: ShapeKind, size: Size3): FlatTop | null {
+  if (!wearsPicture(kind)) return null
+  const { width, depth, height } = roundSize(size)
+  if (!Number.isFinite(width) || !Number.isFinite(depth) || !Number.isFinite(height)) return null
+  const inset = bevelRadius(height, Math.min(width, depth))
+  const ring = ringAt(prepareContour(shapeOutline(kind, width, depth)), 1, inset)
+  if (ring.length < 3 || ring.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.z))) return null
+  const corners = ring.map((p) => new Vector2(p.x, p.z))
+  const triangles: number[] = []
+  // triangulateShape may drop a duplicated end point from the array it is given, so it gets a copy.
+  for (const [a, b, c] of ShapeUtils.triangulateShape(corners.slice(), [])) {
+    // y of the triangle's normal, with the corners' (x, y) read as local (x, z)
+    const facesUp = (corners[b].y - corners[a].y) * (corners[c].x - corners[a].x) - (corners[b].x - corners[a].x) * (corners[c].y - corners[a].y) > 0
+    if (facesUp) triangles.push(a, b, c)
+    else triangles.push(a, c, b)
+  }
+  if (triangles.length === 0) return null
+  return { y: height, ring, fromCorner: ring.map((p) => ({ x: p.x + width / 2, z: p.z + depth / 2 })), triangles }
 }
 
 /* ------------------------------------------------------------------- artwork */

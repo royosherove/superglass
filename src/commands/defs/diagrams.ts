@@ -9,6 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { selectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { openLinkOf } from '../../ui/docTabs/linked'
+import { openPlaceHere, openPlaceOf, whyNoPlaceHere, whyNoPlaceOf } from '../../ui/docTabs/placeTabs'
 import { isChecking } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
 import { askToForget } from '../../ui/linked/forget'
@@ -65,6 +66,25 @@ function undoHint(): string {
 async function open(): Promise<void> {
   const node = onlySelectedNode()
   if (node) await goInsideByPress(node.id, { create: true })
+}
+
+/**
+ * Why "Open the diagram inside in a new tab" cannot run: of the one selected shape, else of the diagram that is
+ * open. Undefined where it can.
+ */
+function whyNoTab(): string | undefined {
+  const node = onlySelectedNode()
+  return node ? whyNoPlaceOf(node.id) : whyNoPlaceHere()
+}
+
+/**
+ * Gives the diagram inside the one selected shape a tab on the strip of open diagrams and goes inside, as a
+ * press on the shape does; with no one shape selected, gives the diagram that is open its tab.
+ */
+async function openInTab(): Promise<void> {
+  const node = onlySelectedNode()
+  if (!node) openPlaceHere()
+  else if (openPlaceOf(node.id).key !== undefined) await goInsideByPress(node.id, { create: false })
 }
 
 /**
@@ -256,6 +276,19 @@ export function diagramCommands(): CommandDef[] {
           return diagram ? `Opens ${named(diagram)}` : 'Starts an empty diagram inside the selected shape'
         },
         names: ['Explode'],
+      },
+    },
+    {
+      // No key: the strip, the list of commands and the menus are its doors.
+      id: 'diagram.openInTab',
+      title: 'Open the diagram inside in a new tab',
+      group: 'View',
+      keywords: 'explode exploding shape tab strip own beside keep bookmark place nested sub-diagram subdiagram',
+      run: openInTab,
+      enabled: () => whyNoTab() === undefined && !inTransition(),
+      meta: {
+        hint: 'Its tab stands right of the tab of this drawing',
+        unavailable: whyNoTab,
       },
     },
     {

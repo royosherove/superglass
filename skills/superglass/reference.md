@@ -382,9 +382,9 @@ it can be used.
   `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `hand-drawn`) restyles every concept shape and nothing else.
   A set that draws lines by hand says so in the answer; no shape or connector changes in the file.
   A dark or a neon look of all its colours: `{ "op": "setSettings", "palette": "dark" }` (or `neon`). The answer
-  counts what turned and how many colours of your own became automatic. A shape that is added or pasted while
-  the look stands comes in the look; to take in a block, or shapes copied in an older version of the app, set
-  it again. `none` brings back every colour that the look turned and nobody changed since.
+  counts what turned and how many colours of your own became automatic. A shape that is added or pasted and a
+  block that is inserted while the look stands come in the look; set it again only to take in shapes copied in
+  an older version of the app. `none` brings back every colour that the look turned and nobody changed since.
 - **A picture of your own** for a shape (`artSvg`): to change it, `updateShape` with `artSvg`: the shape keeps its
   id, its connectors and its steps. Removing it and adding another under the same id in ONE batch is refused (an id that a batch removed stays in use until the
   batch has ended): send the new shape in a second batch; the old one's connectors and steps went with it.

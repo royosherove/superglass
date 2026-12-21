@@ -831,8 +831,9 @@ export interface SetSettingsOp {
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
    * read there); `"none"` brings back every colour that the look turned and nobody changed since. The answer
    * counts what turned and how many colours of your own became automatic. A `background` in the same operation
-   * stands in place of the canvas colour of the look. A shape that is added or pasted while the look stands
-   * comes in the look; to take in a block, or shapes copied in an older version of the app, set the look again.
+   * stands in place of the canvas colour of the look. A shape that is added or pasted and a block that is inserted
+   * while the look stands come in the look; set the look again only to take in shapes copied in an older version
+   * of the app.
    */
   palette?: LookAsked
   /**

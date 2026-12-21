@@ -1,10 +1,11 @@
 import { resetApp } from '../../commands/defs/testkit'
 import type { FakeCamera } from '../../commands/defs/testkit'
-import type { ArchDocument, CameraPose } from '../../model/types'
+import type { ArchDocument, CameraPose, ID } from '../../model/types'
 import { initPersistence } from '../../persistence'
 import { keepRecent } from '../../persistence/recent'
 import { diagram, edit, visit } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
+import type { Opening } from './placeTabs'
 import { freshTabs, useDocTabs } from './store'
 
 /**
@@ -63,3 +64,21 @@ export function keyOf(name: string): string {
 
 /** Lets what was put off by a microtask happen: the keeper answers an opening a moment after it heard it. */
 export const settled = (): Promise<void> => Promise.resolve().then(() => undefined)
+
+/** A shape of the open diagram with a diagram inside that holds one shape. The stage stays where it is. */
+export function shapeWithDiagram(label: string): ID {
+  const store = useDoc.getState()
+  const layerId = store.doc.layers[0].id
+  const id = store.addNode({ layerId, label })
+  store.createSubDiagram(id)
+  store.enterDiagram(id)
+  useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id, label: `${label} inside` })
+  useDoc.getState().exitDiagram()
+  return id
+}
+
+/** The key of the tab that asking for a tab of a diagram inside a shape gave; the row fails with the reason where it gave none. */
+export function placeKey(opening: Opening): string {
+  if (opening.key === undefined) throw new Error(opening.why)
+  return opening.key
+}

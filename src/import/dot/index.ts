@@ -2,6 +2,7 @@ import { laidOut } from '../laid'
 import { leaveOut, leftOutOf, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import { soFar, stepOf, teller } from '../progress'
+import { placedDocument } from '../placed/document'
 import type { Imported, Importer, LeftOut } from '../result'
 import { readOf } from './drawn'
 import { LEFT_OUT } from './kinds'
@@ -16,9 +17,10 @@ function together(...lists: ReadonlyArray<readonly LeftOut[]>): LeftOut[] {
 }
 
 /**
- * Reads a DOT file of Graphviz: its first graph becomes a diagram that is laid out here, since the places of the
- * file are not read. Nodes are shapes, clusters are zones, edges are connectors. The reader opens no other file,
- * asks no address and runs nothing that the file says.
+ * Reads a DOT file of Graphviz: its first graph becomes a diagram. Nodes are shapes, clusters are zones, edges are
+ * connectors. Where every node says its place and the graph holds no cluster, the shapes stand where the file
+ * puts them, at its sizes; every other graph is laid out here. The reader opens no other file, asks no address
+ * and runs nothing that the file says.
  */
 async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
   const text = textOf(bytes)
@@ -38,14 +40,14 @@ async function read(bytes: Uint8Array, fileName: string, options: Parameters<Imp
 
   const graph = readOf(reading)
   if ('kind' in graph) return { refused: graph }
-  const laid = laidOut(fileName, graph.drawn)
-  if ('refused' in laid) return laid
+  const made = graph.placed ? placedDocument(fileName, graph.placed) : laidOut(fileName, graph.drawn)
+  if ('refused' in made) return made
   await tell(bytes.byteLength, counted(), true)
   return {
-    doc: laid.doc,
+    doc: made.doc,
     counts: { parts: graph.parts, shapes: graph.drawn.shapes.length + graph.drawn.zones.length, connectors: graph.drawn.connectors.length },
-    leftOut: together(graph.leftOut, laid.leftOut),
-    laidOut: true,
+    leftOut: together(graph.leftOut, made.leftOut),
+    laidOut: !graph.placed,
   }
 }
 

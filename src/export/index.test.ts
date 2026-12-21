@@ -107,6 +107,8 @@ vi.mock('../factory/story', async (original) => ({
 vi.mock('../factory/simulate', async (original) => ({ ...(await original<typeof import('../factory/simulate')>()), resultsText: vi.fn(() => 'The results, as text.\n') }))
 vi.mock('../factory/observe', async (original) => ({ ...(await original<typeof import('../factory/observe')>()), traceText: vi.fn(() => 'The trace, as text.\n') }))
 vi.mock('../api/factoryText', async (original) => ({ ...(await original<typeof import('../api/factoryText')>()), describeFactory: vi.fn(() => 'The factory, as text.\n') }))
+/** The file of the factory as text: what the stand-in for `describeFactory` says, in one fenced block of plain text. */
+const FACTORY_FILE = '```text\nThe factory, as text.\n```\n'
 // The bottleneck's one writer, and the rows of what was tried it is handed: a row for each record of the trail, by its name.
 vi.mock('../factory/bottleneck', async (original) => ({
   ...(await original<typeof import('../factory/bottleneck')>()),
@@ -885,12 +887,12 @@ describe('exportDiagram, what it is asked to export', () => {
 
   it('writes the factory as text from the document, named after it, in either interface', async () => {
     const factory = await textOf('md', 'factory')
-    expect(factory).toEqual({ filename: `${doc.name}.md`, type: 'text/markdown;charset=utf-8', text: 'The factory, as text.\n' })
+    expect(factory).toEqual({ filename: `${doc.name}.md`, type: 'text/markdown;charset=utf-8', text: FACTORY_FILE })
     expect(calls(describeFactory)[0][0]).toBe(doc)
     // Text needs no stage, so Basic can have it too.
     useUI.getState().setAppMode('basic')
     try {
-      expect((await textOf('md', 'factory')).text).toBe('The factory, as text.\n')
+      expect((await textOf('md', 'factory')).text).toBe(FACTORY_FILE)
       expect((await textOf('md', 'story')).filename).toMatch(/\.md$/)
     } finally {
       useUI.getState().setAppMode('factory')
@@ -940,7 +942,7 @@ describe('exportDiagram, what it is asked to export', () => {
     }
     // Text needs no stage and waits for none; nor does the diagram's own data.
     const held = pictureInFlight()
-    expect((await textOf('md', 'factory')).text).toBe('The factory, as text.\n')
+    expect((await textOf('md', 'factory')).text).toBe(FACTORY_FILE)
     expect((await textOf('md', 'story')).filename).toMatch(/\.md$/)
     expect((await exportDiagram('json')).filename).toMatch(/\.json$/)
     await held.letGo()

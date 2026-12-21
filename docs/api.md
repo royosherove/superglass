@@ -1584,8 +1584,8 @@ would not read there), and `"none"` brings back every colour that the look turne
 answer says in one line what turned, how many colours of your own became automatic, how many shapes keep the
 colours of their shape theme (`"slate"` suits a dark canvas) and how many keep a fill of their own. A
 `background` in the same operation stands in place of the canvas colour of the look. A shape that is added
-or pasted while the look stands comes in the look; to take in a block, or shapes copied in an older version
-of the app, set the look again. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
+or pasted and a block that is inserted while the look stands come in the look; set the look again only to
+take in shapes copied in an older version of the app. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
 "Drawing look: As drawn" in the list of commands, which Ctrl+K (Cmd+K on a Mac) opens.
 
 ```json
@@ -3375,7 +3375,7 @@ that these doors alone have, the design document as text):
 | `story` | `mp4`, `webm`, `gif`, `pptx`, `pdf`, `md` | a scenario told step by step: a clip, slides with a caption each, or the steps as text |
 | `results` | `png`, `mp4`, `md` | the run of a scenario's load: the stage with the headline as a caption ending "Simulated.", or the results as text |
 | `trace` | `md` | what happened to one piece of work (`work`), visit by visit; without `work`, the list of all work, one line for each piece |
-| `factory` | `md` | the factory as text: what `text` of [GET …/factory](#get-apidiagramsidfactory) says |
+| `factory` | `md` | the factory as text: what `text` of [GET …/factory](#get-apidiagramsidfactory) says, in one fenced block of plain text |
 | `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
 | `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it |
 | `document` | `md` | the [design document](design-document.md) of the whole drawing, its text alone: what the app saves as "text (Markdown)", made on the server at that moment (the day in its second line is the server's, in UTC), with no picture. It tells every scenario of the drawing, eight at the most, each run as the document runs it: its one piece of work, and its load where it has one; no what-if; on a drawing with phases once for every phase. A drawing whose document would take more than 20,000 pieces of work is refused in one sentence that says the count (reckoned from what the drawing sends and tells: what every scenario sends, and the steps of its story, each time the document runs it), and so is one whose scenarios' work grows past that while the document is made (260,000 visits of work to shapes, as the engine counts them); the app's own "Save the design document" still makes it. No option goes with it: an option of a run (`scenario`, `part`, `whatIf`, `lens`, `work`, `beat` or `time`) and any other key that holds a value beside it (a layer, a diagram inside, a movie, an option of a picture) is refused. The door's text writes a mark of a name that is not seen out by its number; the app's own "Save as text" writes the names as they are |

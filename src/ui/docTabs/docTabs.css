@@ -63,7 +63,27 @@
   flex: none;
 }
 
-/* The one in front has the colour of what it shows, and its name in the full text colour. */
+/*
+ * The tab of a diagram inside a shape, right of the tab of its drawing: the mark that such a shape wears on the
+ * stage, the diagram's name and a cross. It gives way further than a drawing's tab, down to its mark, a few
+ * letters and its cross: the most tabs of both kinds still stand side by side in a window 1,024px wide.
+ */
+.doc-tabs__tab[data-place] {
+  min-width: 56px;
+  max-width: 180px;
+}
+
+.doc-tabs__mark {
+  display: flex;
+  flex: none;
+}
+
+.doc-tabs__mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* The lit one has the colour of what it shows, and its name in the full text colour. */
 .doc-tabs__tab[data-front] {
   background: var(--bg-panel);
   border-color: var(--line-strong);

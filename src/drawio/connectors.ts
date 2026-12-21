@@ -1,6 +1,6 @@
 import type { Vec2 } from '../model/types'
 import { DRAWIO_LIMITS } from './limits'
-import { lineUnseen } from './looks'
+import { coloursUnseen } from './looks'
 import type { Cell, Point, Reading } from './read'
 import type { Placed, Shape } from './shapes'
 
@@ -79,8 +79,8 @@ export function connectorsOf(reading: Reading, placed: Placed): Connectors {
       tally.looseConnectors++
     } else if (!shows(on) && shows(source.cell) && shows(target.cell)) tally.notRead++
     else {
-      // A connector has no turn: the one that its style says is counted. So is a width, or a see-through, that is not kept as said.
-      if (cell.style.looksNotCarried || cell.style.lineCut || cell.style.rotated !== 0 || lineUnseen(cell.style, label !== '')) tally.styles++
+      // A connector has no turn: the one that its style says is counted. So is a width, or a see-through, that is not kept as said, and a colour of its line or of its label that is not kept.
+      if (cell.style.looksNotCarried || cell.style.lineCut || cell.style.rotated !== 0 || coloursUnseen(cell, label)) tally.styles++
       // The points that a connector bends at are not read.
       if (cell.bends) tally.notRead++
       connectors.joined.push({ cell, source, target, label })

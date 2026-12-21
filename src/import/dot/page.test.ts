@@ -18,15 +18,15 @@ const keptInAll = counted(IMPORT_LIMITS.labelCharactersInAll)
 const listed = partUnder(read('docs/import.md'), 'Formats that open')
 
 describe('what the pages say of a DOT file', () => {
-  it('docs/import.md says in its table that the app lays the graph out, and the bounds of a file as the reader holds them', () => {
+  it('docs/import.md says in its table that a graph stands as in the file or is laid out by the app, and the bounds of a file as the reader holds them', () => {
     const [, , layout, largest] = rowOf(listed)
-    expect(layout).toBe('Laid out by Superglass')
+    expect(layout).toBe('As in the file, or laid out by Superglass')
     expect(largest).toBe(`${megabytes} MB, with ${most} shapes and zones and ${most} connectors`)
   })
 
   it('docs/import.md says in its section what a graph becomes, and names no figure there', () => {
     const section = onOneLine(listed.slice(listed.indexOf(`### ${dot.name}`)))
-    for (const said of ['Each node is a shape', 'each cluster is a zone', 'one field or row to a line', 'Only the first graph of a file opens.', 'the places in the file are not read']) expect(section).toContain(said)
+    for (const said of ['Each node is a shape', 'each cluster is a zone', 'one field or row to a line', 'Only the first graph of a file opens.', 'When every node says its place', 'the graph has no cluster', 'the shapes stand where the file puts them', 'Superglass draws the connectors between them', 'Any other graph Superglass lays out itself']) expect(section).toContain(said)
     expect(figuresIn(section)).toEqual([])
   })
 

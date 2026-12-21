@@ -7,6 +7,7 @@ import { takeChosenFiles } from '../../scene/overlay/FileDrop'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { createDocument } from '../../model/defaults'
+import { NAME } from '../../name.mjs'
 import { IMPORT_LIMITS } from '../limits'
 import { dot } from './format'
 import { digraph, edge, node } from './testing/file'
@@ -17,6 +18,8 @@ const LISTS: Lists = { formats: [dot], neverRead: [] }
 const MOST = IMPORT_LIMITS.laidOfEach
 const file = (name: string, text: string): File => new File([text], name, { type: '' })
 const small = (): File => file('plan.gv', digraph(node('a', { label: 'Intake' }), edge(['a', 'b'])))
+/** Every node says where it stands, and no cluster holds one. */
+const placed = (): File => file('ring.gv', digraph(node('a', { label: 'Intake', pos: '0,0' }), node('b', { pos: '200,-80' }), edge(['a', 'b'])))
 const tooMany = (): File => file('big.gv', digraph(...Array.from({ length: MOST + 1 }, (_, at) => node(`n${at}`))))
 
 const said = () => useUI.getState().toasts.map((toast) => toast.message)
@@ -56,6 +59,15 @@ describe('a DOT file at the doors of the page', () => {
     expect(await showPicked({ file: small(), handle: null }, LISTS)).toBe(true)
     expect(labels()).toEqual(['Intake', 'b'])
     expect(said()).toEqual(['Opened “plan.gv” as a new diagram, laid out by Superglass in its own colours. The DOT file stays as it is.'])
+  })
+
+  it.each([
+    ['let go on the drawing', async () => void (await takeChosenFiles([placed()], LISTS))],
+    ['opened from File, Open diagram', async () => void (await showPicked({ file: placed(), handle: null }, LISTS))],
+  ])('says of a file that says its places, %s, that it was opened and not that it was laid out', async (_door, through) => {
+    await through()
+    expect(labels()).toEqual(['Intake', 'b'])
+    expect(said()).toEqual([`Opened “ring.gv” as a new diagram, in ${NAME.possessive} own colours. The DOT file stays as it is.`])
   })
 
   it('opens nothing from File, Open diagram where it holds more nodes than are opened, and keeps nothing', async () => {

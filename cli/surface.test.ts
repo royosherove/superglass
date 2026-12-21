@@ -350,7 +350,9 @@ describe('superglass export --what', () => {
   it('writes the four as Markdown with no browser and no server: to a file named after the scenario, or to standard output', async () => {
     const factory = await arch3d(['export', 'ticket-line', '--what', 'factory', '--format', 'md', '--out', '-', '--dir', dir])
     expect(factory.code).toBe(EXIT.ok)
-    expect(factory.out).toBe((await arch3d(['factory', 'ticket-line', '--dir', dir, '--json'])).json().text)
+    // Standard output gets the bytes of the file: the factory as text in one fenced block of plain text.
+    const fence = '`'.repeat(3)
+    expect(factory.out).toBe(`${fence}text\n${(await arch3d(['factory', 'ticket-line', '--dir', dir, '--json'])).json().text}${fence}\n`)
     const story = await arch3d(['export', 'ticket-line', '--what', 'story', '--scenario', 'Ticket to merged pull request', '--format', 'md', '--dir', dir, '--json'])
     expect(story.code).toBe(EXIT.ok)
     expect(story.json()).toMatchObject({ format: 'md', mime: 'text/markdown', renderer: 'node', out: path.join(root, 'Ticket line - Ticket to merged pull request.md') })

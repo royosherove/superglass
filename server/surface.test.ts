@@ -50,6 +50,9 @@ async function call(method: string, pathname: string, body?: unknown, headers: R
   return { status: response.status, headers: response.headers, body: type.includes('json') ? await response.json() : await response.text() }
 }
 
+/** The fence of a block of plain text around a text that holds no backtick. */
+const FENCE = '`'.repeat(3)
+
 const document = async (id = 'ticket-line'): Promise<ArchDocument> => (await call('GET', `/api/diagrams/${id}`)).body.document as ArchDocument
 
 /** A tab of the app on a diagram: its event stream, which the row holds open by what this returns until it says `close`. */
@@ -171,8 +174,9 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(factory.headers.get('content-type')).toBe('text/markdown')
     expect(factory.headers.get('x-superglass-renderer')).toBe('node')
     expect(factory.headers.get('content-disposition')).toContain('filename="Ticket line.md"')
-    expect(factory.body).toBe(describeFactory(doc))
-    expect(factory.body).toBe((await call('GET', '/api/diagrams/ticket-line/factory')).body.text)
+    // The factory as text is no Markdown: its file is that text in one fenced block of plain text.
+    expect(factory.body).toBe(`${FENCE}text\n${describeFactory(doc)}${FENCE}\n`)
+    expect(factory.body).toBe(`${FENCE}text\n${(await call('GET', '/api/diagrams/ticket-line/factory')).body.text}${FENCE}\n`)
 
     const graph = readFactory(doc)
     const busy = doc.factory!.scenarios.find((scenario) => scenario.name === 'A busy day')!
@@ -203,6 +207,38 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect((await markdown({ what: 'trace', scenario: 'A busy day', work: 'lead' })).body).toBe(traceText(load, graph, reader, first.case, held))
     expect((await markdown({ what: 'trace', scenario: 'A busy day', work: first.number })).body).toBe(traceText(load, graph, reader, first.case, held))
     expect((await markdown({ what: 'trace', scenario: 'A busy day', work: 'slowest' })).status).toBe(200)
+  })
+
+  it('writes the factory as one block of plain text that no word of the drawing closes or leaves', async () => {
+    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+    const ticks = (count: number): string => sign(96).repeat(count)
+    // Words that a reader of Markdown reads as more than letters: an element, a link, a picture, an entity, two fences.
+    const element = `${sign(60)}iframe src=//example.com/vat${sign(62)}`
+    const link = '[the dye card](https://example.com/dye)'
+    const picture = '![a swatch](https://example.com/swatch.png)'
+    const entity = `${sign(38)}amp;${sign(38)}#96;`
+    const made = await call('POST', '/api/diagrams', {
+      name: 'Dye works',
+      ops: [
+        { op: 'setWorkKind', id: 'bolt-of-cloth', name: `bolt ${picture}` },
+        { op: 'addShape', concept: 'new-ticket', label: `Loom ${element}` },
+        { op: 'addShape', concept: 'reviewer', label: `Vat ${ticks(5)} deep`, factory: { facts: { recipe: link, rinse: `${ticks(3)}text` } } },
+        { op: 'addShape', concept: 'pull-request', label: `Rack ${entity}` },
+        { op: 'connect', from: 'n1', to: 'n2', label: picture, factory: { on: 'approved' } },
+        { op: 'connect', from: 'n2', to: 'n3' },
+      ],
+    })
+    expect(made.status).toBe(201)
+    const said = describeFactory(await document('dye-works'))
+    for (const words of [element, link, picture, entity, ticks(5), `${ticks(3)}text`]) expect(said, words).toContain(words)
+
+    const file = await call('POST', '/api/diagrams/dye-works/export', { format: 'md', options: { what: 'factory' } })
+    expect(file.status).toBe(200)
+    expect(file.body).toBe(`${ticks(6)}text\n${said}${ticks(6)}\n`)
+    expect(file.headers.get('content-type')).toBe('text/markdown')
+    expect(file.headers.get('content-disposition')).toContain('filename="Dye works.md"')
+    // The text itself, asked for as text, has no fence.
+    expect((await call('GET', '/api/diagrams/dye-works/factory')).body.text).toBe(said)
   })
 
   it('the results of a what-if stand beside the same run without it', async () => {

@@ -72,6 +72,8 @@ const WAYS: AgentWayTable['ways'] = {
   'select.sameKind': { view: 'select' },
   'select.byName': { view: 'select' },
   'diagram.open': { view: 'openDiagram' },
+  // A tab on the strip of open diagrams lives in the person's page alone.
+  'diagram.openInTab': { person: 'hand' },
   'diagram.close': { view: 'closeDiagram' },
   'diagram.root': { view: 'closeDiagram' },
   'diagram.rename': { op: 'rename' },

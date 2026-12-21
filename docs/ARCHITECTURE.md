@@ -1032,7 +1032,8 @@ of the value with `Drawn` after it (`src/model/drawn.ts`); `src/look/kept.ts` ma
 `handWins` what the look wrote; one function (`handWins`, `src/look/hand.ts`) takes a kept value away when
 anything else changes the value beside it, and a shape that becomes another sort of shape goes out of the look
 and into it again (`shapeOutOfLook`, `shapeIntoLook`). Whatever makes a new shape hands it to `joinsLook`
-(`src/look/joins.ts`), which lays it into the look of its drawing; a copy stays as its original. Nothing draws
+(`src/look/joins.ts`), which lays it into the look of its drawing; a copy stays as its original, and an inserted
+block passes `blockTurned` there as a pasted copy passes `copyTurned`. Nothing draws
 from the settings or from what is kept.
 
 ### 4.8 Clipboard and images (commands module)
@@ -4548,8 +4549,9 @@ has; no key; "Colour", the first row of the right-click menu of a loop, opens th
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`
-(src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; the
-store's `insertBlock` calls nothing else; src/ui/blocks holds the dialog, every sentence
+(src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; between
+the two the store's `insertBlock` hands the plan to `blockTurned` (src/look/joins.ts), which lays what the block
+brings into the look of the drawing, and calls nothing else; src/ui/blocks holds the dialog, every sentence
 and the hints the app hands the model (the engine's count of steps that cannot happen, the grid, the names and the
 lines under shapes, the pointer's place).
 

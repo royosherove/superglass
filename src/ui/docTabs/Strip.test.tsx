@@ -2,24 +2,26 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { splitDefs } from '../../commands/meta'
 import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS } from '../../docTabs/tabs'
-import { KEPT, PINNED, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from '../../docTabs/words'
+import { closeLabel, KEPT, PINNED, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from '../../docTabs/words'
 import { tabSaid } from '../../flags/words'
 import { shutdownPersistence } from '../../persistence'
 import { removeRecent } from '../../persistence/recent'
-import { diagram, edit } from '../../persistence/testing/app'
+import { diagram, edit, recordToasts } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
 import { clearFlag, clearFlags, flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { holderAnswers } from '../../scene/overlay/menuByKey'
 import { listenWhileFlagged } from '../flags/listen'
 import { docTabCommands, TABS } from './commands'
+import { landNext } from './openTabs'
+import { goToPlace, openPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
 import { DocTabs, ofKept } from './Strip'
-import { freshPage, keyOf, open, openChanged, settled, tabNames } from './testkit'
+import { freshPage, keyOf, open, openChanged, placeKey, settled, shapeWithDiagram, tabNames } from './testkit'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -282,6 +284,104 @@ function renamedOutside(ids: readonly string[]): void {
   noteOutsideChange(before, after, { by: 'mcp' })
   useDoc.setState((state) => ({ doc: after, revision: state.revision + 1 }))
 }
+
+describe('the tab of a diagram inside a shape', () => {
+  const placeTabs = () => [...host.querySelectorAll<HTMLElement>('.doc-tabs__tab[data-place]')]
+  const insideNow = () => useDoc.getState().doc.openDiagramId ?? null
+  /** A shape of the drawing Plan with a diagram inside, and the tab of that diagram on the strip. */
+  const billingInATab = async (): Promise<{ shape: string; key: string }> => {
+    let laid = { shape: '', key: '' }
+    await doing(() => void open(diagram('Plan')))
+    await doing(() => {
+      const shape = shapeWithDiagram('Billing')
+      laid = { shape, key: placeKey(openPlaceOf(shape)) }
+    })
+    return laid
+  }
+
+  beforeAll(() => {
+    // Reduced motion: a diagram is opened and left without the animation, so the rows need no clock.
+    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia
+  })
+
+  it('stands right of the tab of its drawing, in front as behind: the mark of such a shape, the name of the diagram and a cross', async () => {
+    await billingInATab()
+    expect(names()).toEqual(['Plan*', 'Inside Billing'])
+    await doing(() => {
+      landNext('tab')
+      open(diagram('Other'))
+    })
+    expect(names()).toEqual(['Plan', 'Inside Billing', 'Other*'])
+    const [tab] = placeTabs()
+    expect(tab.querySelector('.doc-tabs__mark svg')).not.toBeNull()
+    expect(tab.querySelector('.doc-tabs__dot')).toBeNull()
+    expect(tab.querySelector('.doc-tabs__close')?.getAttribute('aria-label')).toBe(closeLabel('Inside Billing'))
+  })
+
+  it('is the lit one while the stage is inside its diagram, and its drawing’s tab is not; out of the diagram the light is the drawing’s again', async () => {
+    const { shape } = await billingInATab()
+    await doing(() => useDoc.getState().enterDiagram(shape))
+    expect(names()).toEqual(['Plan', 'Inside Billing*'])
+    expect([...host.querySelectorAll('.doc-tabs__tab')].map((tab) => tab.hasAttribute('data-front'))).toEqual([false, true])
+    await doing(() => useDoc.getState().exitDiagram())
+    expect(names()).toEqual(['Plan*', 'Inside Billing'])
+  })
+
+  it('takes the stage into its diagram at a press, and a press on the tab of its drawing takes it back to the top; neither takes the keyboard', async () => {
+    const { shape } = await billingInATab()
+    const inside = useDoc.getState().doc.nodes[shape].explodesTo
+    let press = { tookFocus: true }
+    await doing(() => {
+      press = pressOn(tabs()[1])
+    })
+    expect([insideNow(), press.tookFocus]).toEqual([inside, false])
+    await doing(() => {
+      press = pressOn(tabs()[0])
+    })
+    expect([insideNow(), press.tookFocus, names()]).toEqual([null, false, ['Plan*', 'Inside Billing']])
+  })
+
+  it('goes at a press on its cross and the drawing keeps the diagram; a lit one takes the stage up first', async () => {
+    const { shape, key } = await billingInATab()
+    await doing(() => void goToPlace(key))
+    await doing(() => void pressOn(placeTabs()[0].querySelector('.doc-tabs__close')!))
+    expect([names(), insideNow()]).toEqual([['Plan*'], null])
+    expect(useDoc.getState().doc.nodes[shape].explodesTo).toBeTruthy()
+  })
+
+  it('goes out of sight without a word when its shape is deleted, and stands again when Undo brings the shape back', async () => {
+    const { shape } = await billingInATab()
+    const said = recordToasts()
+    await doing(() => useDoc.getState().removeNodes([shape]))
+    expect([names(), said.messages()]).toEqual([['Plan*'], []])
+    await doing(() => useDoc.getState().undo())
+    expect([names(), said.messages()]).toEqual([['Plan*', 'Inside Billing'], []])
+    said.stop()
+  })
+
+  it('shows the name of its diagram as it is now', async () => {
+    const { shape } = await billingInATab()
+    await doing(() => useDoc.getState().renameSubDiagram(useDoc.getState().doc.nodes[shape].explodesTo!, 'Ledger'))
+    expect(names()).toEqual(['Plan*', 'Ledger'])
+  })
+
+  it('leaves the strip, with no such tab, as it is drawn without any: the same markup before one is asked for and after it has gone', async () => {
+    let shape = ''
+    await doing(() => void open(diagram('Plan')))
+    await doing(() => {
+      shape = shapeWithDiagram('Billing')
+    })
+    const before = host.innerHTML
+    expect(before).not.toContain('data-place')
+    let key = ''
+    await doing(() => {
+      key = placeKey(openPlaceOf(shape))
+    })
+    expect(host.innerHTML).not.toBe(before)
+    await doing(() => void pressOn(placeTabs()[0].querySelector('.doc-tabs__close')!))
+    expect([key === '', host.innerHTML === before]).toEqual([false, true])
+  })
+})
 
 describe('the flags on what others changed in a diagram whose tab is not in front', () => {
   beforeEach(listenWhileFlagged)

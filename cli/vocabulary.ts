@@ -228,7 +228,7 @@ export const OPS: readonly OpDoc[] = [
       'bundles (true: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: each is drawn alone)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
-      'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted while the look stands comes in the look; set it again to take in a block, or shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',
+      'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted and a block inserted while the look stands come in the look; set it again only to take in shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',
       'dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before)',
       'connectorFontSize: 1 to 1000 (the size of the label of every connector that says none of its own; null goes back to 13)',
       'shapeFontSize: 6 to 200 (the size of the text on the shapes of the drawing; every text on every shape gets larger or smaller by the same share; null goes back to 15)',

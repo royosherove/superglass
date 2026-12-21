@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- The factory as text, exported as Markdown, is one fenced block of plain text: a Markdown viewer
+  shows every line as it is written, indents and all.
+- A DOT file that Graphviz has laid out opens with its shapes where the file puts them, at the sizes of
+  the file: every node needs a `pos`, and the graph no cluster. Superglass draws the connectors between
+  them, and lays out any other DOT file itself.
+- The label that a draw.io connector carries itself opens in its own text colour and on its own
+  background. A black, white or grey background takes the colour of Superglass's canvas; black, white
+  or grey words with no background, and a text colour that you could not read, open in Superglass's own.
+- A block that you insert into a drawing in Neon comes in that look at once: the connectors of Coding
+  agents, Review and Deploy take the colour of the look, with no need to set the look again. As drawn
+  gives them back as the block makes them.
+- A tab of a diagram inside a shape, Go back and Go forward can take you through the top of the drawing
+  on the way from one inner diagram to another. Until you have arrived, the app takes no keys and no
+  paste, so nothing lands on a diagram that you only pass: paste again once you are there. When such a
+  tab cannot open because a run is playing, a name is being typed or you are presenting, the app says so
+  in one sentence. A click on a tab while a dialog is open closes the dialog first, as any click beside a
+  dialog does, and keeps what the dialog keeps; if the tab did not open at that click, click it again.
+- A diagram inside a shape can have a tab of its own. Select the shape and run "Open the diagram inside in
+  a new tab" from the list of commands (typing "explode" finds it): you go inside, and a tab with the
+  diagram's name stands right of the tab of its drawing. Click that tab to go back in, click the
+  drawing's tab to go back to the top, click the tab's cross to take the tab away. The tab is a bookmark,
+  not a copy: it is still one drawing with one Undo, and 2D or 3D and the selection are the drawing's.
+  There can be four such tabs, and they are gone when the page is loaded again.
 - `superglass pack new ./my-pack` starts a pack of your own: it writes the files of the starter pack into
   a new folder, for you to change. `superglass pack check ./my-pack` then says whether Superglass takes it.
   The command never writes over a folder or a file that is already there, and it installs nothing.

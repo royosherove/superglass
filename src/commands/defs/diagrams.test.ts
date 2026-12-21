@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WHY_NO_PLACE } from '../../docTabs/words'
 import { createNode } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
@@ -9,6 +10,7 @@ import { cutNow, pinCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
+import { useDocTabs } from '../../ui/docTabs/store'
 import { layEscDoor } from '../../ui/chrome/leanPlace'
 import type { LetGo } from '../../ui/chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome } from '../../ui/chrome/leanStands'
@@ -471,6 +473,63 @@ describe('Escape in the simple UI (UI-v2): it says what it let go, and where the
       for (let presses = 0; presses < 4; presses++) press('Escape')
       expect([shell, ui().tool, ui().selection.nodeIds, standing(), said()]).toEqual([shell, 'select', [], [true, 'properties'], []])
     }
+  })
+})
+
+describe('a tab for the diagram inside a shape', () => {
+  const IN_TAB = 'diagram.openInTab'
+  const placeTabs = () => useDocTabs.getState().places.map((place) => ({ diagram: place.diagram, way: place.way }))
+  const whyNot = () => (enabled(IN_TAB) ? undefined : commandUnavailable(IN_TAB))
+
+  beforeEach(() => useDocTabs.setState({ places: [] }))
+
+  it('gives the diagram inside the one selected shape a tab and goes inside as a press does, with no step of Undo and no key of its own', async () => {
+    await explode('a')
+    // A diagram with a shape in it: one that this visit made and left empty would be taken back on the way out.
+    addShape('within')
+    press('Shift+Mod+Enter')
+    await settled()
+    const inside = doc().nodes.a.explodesTo
+    const before = steps()
+    select(['a'])
+    expect(whyNot()).toBeUndefined()
+    expect(runCommand(IN_TAB)).toBe(true)
+    await settled()
+    expect(doc().openDiagramId).toBe(inside)
+    expect(placeTabs()).toEqual([{ diagram: inside, way: ['a'] }])
+    expect(steps()).toBe(before)
+    expect(getCommand(IN_TAB)?.keys ?? []).toEqual([])
+  })
+
+  it('gives the open diagram its tab where no one shape is selected, and the stage stays', async () => {
+    await explode('a')
+    const inside = doc().openDiagramId
+    expect(runCommand(IN_TAB)).toBe(true)
+    expect(placeTabs()).toEqual([{ diagram: inside, way: ['a'] }])
+    expect(doc().openDiagramId).toBe(inside)
+  })
+
+  it('is greyed and says why at the top with no shape selected, and on a shape with no diagram inside: no diagram is made', () => {
+    expect(whyNot()).toBe(WHY_NO_PLACE.atTop)
+    select(['a'])
+    expect(whyNot()).toBe(WHY_NO_PLACE.noDiagram)
+    expect(runCommand(IN_TAB)).toBe(false)
+    expect([placeTabs(), Object.keys(diagrams())]).toEqual([[], []])
+  })
+
+  it('is greyed with as many such tabs as the strip holds, and says to close one first', async () => {
+    const shapes = ['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => addShape(id))
+    for (const id of shapes) useDoc.getState().createSubDiagram(id)
+    for (const id of shapes.slice(0, 4)) {
+      select([id])
+      runCommand(IN_TAB)
+      await settled()
+      press('Shift+Mod+Enter')
+      await settled()
+    }
+    expect(placeTabs()).toHaveLength(4)
+    select(['p5'])
+    expect(whyNot()).toBe(WHY_NO_PLACE.full)
   })
 })
 

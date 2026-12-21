@@ -1,4 +1,5 @@
 import { firstFewSaid, saidName } from '../drop/words'
+import { MAX_PLACE_TABS } from './places'
 import { MAX_MADE_TABS, MAX_TABS } from './tabs'
 
 /**
@@ -73,6 +74,32 @@ export const WHY_NOT = {
   full: `${MOST_ARE_OPEN}: close one first`,
   practice: 'A practice drawing has no tabs',
   noSuchTab: (n: number): string => `There is no tab ${n}`,
+} as const
+
+/** Why a diagram inside a shape gets no tab of its own, without a full stop: a greyed row says it. */
+export const WHY_NO_PLACE = {
+  full: `${MAX_PLACE_TABS} diagrams inside shapes have a tab, the most there can be: close one first`,
+  noDiagram: 'This shape has no diagram inside',
+  linked: 'This shape opens a linked diagram, which is not inside it',
+  atTop: 'Select one shape: the diagram inside it gets the tab',
+} as const
+
+/**
+ * Said where a press on the tab of a diagram inside a shape brought its drawing to the front and the stage
+ * could not go on into the diagram: the drawing came as the workspace has it now, without a shape that opens it.
+ */
+export const noShapeOpens = (name: string): string => `${saidName(name, 'That diagram')} is no longer inside a shape of this drawing.`
+
+const staysWhile = (cause: string, first: string): string => `${cause}, so the view stays where it is. ${first}, then press the tab again.`
+
+/**
+ * Said where a press on the tab of a diagram inside a shape, on its cross or on the tab of its drawing moved
+ * nothing: the cause, and what to do first. Of the three causes that are not in the person's hand at the press.
+ */
+export const VIEW_STAYS = {
+  playing: staysWhile('A run is playing', 'Stop the run'),
+  typing: staysWhile('A name is being typed', 'Finish the name'),
+  presenting: staysWhile('You are presenting', 'Stop presenting'),
 } as const
 
 /** Said of an opening that asked for a tab of its own and took the one in front, since every tab is taken. */

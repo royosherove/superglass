@@ -3,6 +3,7 @@ import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, sce
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withUnreached } from '../src/api/factoryText'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
+import { asPlainBlock } from '../src/api/plainBlock'
 import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
 import { cutBeforeAnyArrived, cutShort, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
@@ -663,7 +664,7 @@ function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequ
   projectionChecked(options, what, format, doc.views)
   const filename = exportFileName(entryName(what, doc, scenario), 'md')
   // The factory as text is of the drawing alone and is written at once; a text of a run waits its turn in the line of runs.
-  if (what === 'factory' || scenario === null) return asText(describeFactory(doc), filename)
+  if (what === 'factory' || scenario === null) return asText(asPlainBlock(describeFactory(doc)), filename)
   return function* () {
     return asText(yield* factoryText(doc, what, scenario, options), filename)
   }

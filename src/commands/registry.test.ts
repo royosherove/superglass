@@ -19,6 +19,7 @@ import {
   commandsForChord,
   formatChord,
   getCommand,
+  holdForWalk,
   holdInput,
   inputHeld,
   installHotkeys,
@@ -717,6 +718,25 @@ describe('hotkeys', () => {
     expect(inputHeld()).toBe(false)
     press({ key: 'F6', code: 'F6' })
     expect(ran).toEqual(['save', 'help', 'chat', 'edit'])
+  })
+
+  it('takes no editing keys while a walk of several swaps is under way, between two swaps too, and disables no command by it', () => {
+    const arrived = holdForWalk()
+    const twice = holdForWalk()
+    expect([inputHeld(), isEnabled(getCommand('t.edit')!)]).toEqual([true, true])
+    expect(press({ key: 'F6', code: 'F6' }).defaultPrevented).toBe(true)
+    press({ key: 'F7', code: 'F7' })
+    expect(ran).toEqual(['save'])
+    // A command run by its id runs, as during one swap.
+    expect(runCommand('t.edit')).toBe(true)
+    // Each walk lets go once, however often its ending is called.
+    arrived()
+    arrived()
+    expect(inputHeld()).toBe(true)
+    twice()
+    expect(inputHeld()).toBe(false)
+    press({ key: 'F6', code: 'F6' })
+    expect(ran).toEqual(['save', 'edit', 'edit'])
   })
 
   it('keeps an Escape pressed while one diagram is swapped for another, and runs it once when the swap is over', () => {

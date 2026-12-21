@@ -2,6 +2,7 @@ import { READS } from '../look/palette'
 import { contrast, labelOnBackground, parseHex } from '../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS } from '../model/defaults'
 import type { EdgeRouting, EdgeStyle, NodeStyle } from '../model/types'
+import type { Cell } from './read'
 import type { Shape } from './shapes'
 import type { Style } from './style'
 import { drawnDashed, fillChosen, readSoftly } from './threat'
@@ -60,17 +61,51 @@ function wordsOf(shape: Shape): Kept {
 /**
  * The colour of a connector: that of its body where the file draws it filled and its fill is kept, else that of
  * its line, which is the rim of a filled one. Each is kept unless it is a colour of ink, where it is read on the
- * canvas as a line, and as words where the connector has a label. A connector has one colour. `unseen`: none is
- * kept, and one that the file names does not read.
+ * canvas as a line, and as words where the words of its label wear it. A connector has one colour. `unseen`: none
+ * is kept, and one that the file names does not read.
  */
-function lineOf(style: Style, labelled: boolean): Kept {
+function lineOf(style: Style, wornByWords: boolean): Kept {
   let unseen = false
   for (const said of [style.filledLine ? style.fill : '', style.line]) {
     if (!said || isInk(said)) continue
-    if (reads(said, CANVAS, labelled ? 'words' : 'line')) return { colour: said, unseen: false }
+    if (reads(said, CANVAS, wornByWords ? 'words' : 'line')) return { colour: said, unseen: false }
     unseen = true
   }
   return { colour: '', unseen }
+}
+
+/** The colours that the label of a connector keeps of its file. `unseen`: the file names one that is not kept and that a person would miss. */
+interface LabelKept {
+  words: string
+  plate: string
+  unseen: boolean
+}
+
+const PLAIN_LABEL: LabelKept = { words: '', plate: '', unseen: false }
+
+/**
+ * The colours of a label that is the value of its connector. Its plate is kept where it has a hue: a black, a
+ * white or a grey one is the page of the file, and the app draws the plate in the colour of its own page. The
+ * colour of its words is kept where it is read on what they stand on: on a kept plate against that plate, else on
+ * the canvas as free words are, where a colour of ink is left to the app. `unseen`: the words are named in a colour
+ * that does not read there, or the plate in a form that is not taken.
+ */
+function ownLabelOf(style: Style): LabelKept {
+  const plate = style.plate && !isInk(style.plate) ? style.plate : ''
+  if (!style.ink || (!plate && isInk(style.ink))) return { words: '', plate, unseen: style.plateCut }
+  const seen = reads(style.ink, plate || CANVAS, 'words')
+  return { words: seen ? style.ink : '', plate, unseen: !seen || style.plateCut }
+}
+
+/**
+ * THE COLOURS THAT A CONNECTOR KEEPS OF ITS FILE, of its line and of its label: one reckoning, which its look and
+ * its count both ask. `label`: the label that it opens with, which is its own value or else the words of a cell
+ * that stands on it. Such a cell keeps no colour, and neither does a connector with no label. The words of a label
+ * wear the colour of the line unless they keep a colour or a plate of their own.
+ */
+function coloursOf({ style, value }: Cell, label: string): { line: Kept; label: LabelKept } {
+  const own = value === '' ? PLAIN_LABEL : ownLabelOf(style)
+  return { line: lineOf(style, label !== '' && !own.words && !own.plate), label: own }
 }
 
 /** A shape whose words the file draws in a colour that a person could not read on what they stand on: counted, and drawn in the app's ink. */
@@ -85,8 +120,11 @@ export const SIZE_OF_A_FILE = 12
 /** How strong the floor of a frame is: that of a zone which is drawn as its line alone. */
 const FLOOR_OF_A_FRAME = 0.05
 
-/** A connector that the file draws in a colour that a person could not read on the canvas: counted, and drawn in the app's ink. */
-export const lineUnseen = (style: Style, labelled: boolean): boolean => lineOf(style, labelled).unseen
+/** A connector whose file names a colour of its line or of its label that is not kept: one that a person could not read where it would be drawn, or a plate in a form that is not taken. Counted once, and drawn in the app's colours. */
+export function coloursUnseen(cell: Cell, label: string): boolean {
+  const kept = coloursOf(cell, label)
+  return kept.line.unseen || kept.label.unseen
+}
 
 /**
  * THE LOOK THAT A SHAPE KEEPS OF ITS FILE, over what its kind has of itself. A shape of the catalogue keeps its
@@ -122,16 +160,19 @@ export function shapeLook(shape: Shape): Partial<NodeStyle> {
 }
 
 /**
- * THE LOOK THAT A CONNECTOR KEEPS OF ITS FILE: its heads, a dashed line, its colour where `lineOf` keeps it, how
- * see-through it is, and its width where that is wider than the line of the app: the usual line of a file is
- * thinner than ours, so a thinner one is drawn as ours, as a connector that says no width is. `labelled`: it has a
- * label.
+ * THE LOOK THAT A CONNECTOR KEEPS OF ITS FILE: its heads, a dashed line, the colours of its line and of its label
+ * where `coloursOf` keeps them, how see-through it is, and its width where that is wider than the line of the
+ * app: the usual line of a file is thinner than ours, so a thinner one is drawn as ours, as a connector that says
+ * no width is. `label`: the label that it opens with.
  */
-export function connectorLook(style: Style, labelled: boolean): Partial<EdgeStyle> {
+export function connectorLook(cell: Cell, label: string): Partial<EdgeStyle> {
+  const { style } = cell
   const look: Partial<EdgeStyle> = { arrowStart: style.arrowStart, arrowEnd: style.arrowEnd }
   if (style.dashed) look.dash = 'dashed'
-  const line = lineOf(style, labelled).colour
-  if (line) look.color = line
+  const kept = coloursOf(cell, label)
+  if (kept.line.colour) look.color = kept.line.colour
+  if (kept.label.words) look.textColor = kept.label.words
+  if (kept.label.plate) look.textBackground = kept.label.plate
   if (style.lineWidth > DEFAULT_EDGE_STYLE.width) look.width = style.lineWidth
   if (style.solid !== undefined) look.opacity = style.solid
   return look

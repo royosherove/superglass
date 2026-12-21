@@ -18,6 +18,15 @@ const PLAN_LABELS = ['Build', 'Intake', 'Ship\nby sea', 'Work']
 const MOST = 1_000
 const TOO_MANY = `digraph {\n${Array.from({ length: MOST + 1 }, (_, at) => `  n${at};`).join('\n')}\n}\n`
 
+/** Three boxes that say where they stand, in points with y upward, and their sides in inches; no cluster. */
+const PLACED = 'digraph {\n  north [shape=box, pos="100,200", width="1", height="0.5"];\n  west [shape=box, pos="0,0", width="1", height="0.5"];\n  east [shape=box, pos="200,0", width="1", height="0.5"];\n  north -> west -> east;\n}\n'
+/** Where the three stand in the diagram, round the middle of the whole drawing, and how large: two units to a point. */
+const PLACED_STANDS = [
+  ['north', 0, -200, 144, 72],
+  ['west', -200, 200, 144, 72],
+  ['east', 200, 200, 144, 72],
+]
+
 const opened = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. Left out: 1 record or table, now a box with its words. The DOT file stays as it is.`
 
 /** What the drawing in front holds, as the page tells it: its labels in the order of the letters, its connectors and the files that it keeps. */
@@ -78,5 +87,21 @@ test('a DOT file with one node more than is opened is kept as a file where it is
   await expect.poll(async () => (await onStage(page)).kept, { timeout: 60_000 }).toEqual(['big.gv'])
   expect((await onStage(page)).name).toBe(first.name)
   expect(await tabs(page)).toHaveLength(1)
+  expect(errors).toEqual([])
+})
+
+test('a DOT file whose nodes say where they stand opens with its shapes there, at the sizes of the file, and is not said to be laid out', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+
+  await letGo(page, [{ name: 'placed.gv', text: PLACED }])
+  await expect(said(page, 'full', 'placed.gv')).toHaveText(/^Opened “placed.gv” as a new diagram, in \S+ own colours\. The DOT file stays as it is\.$/, { timeout: 60_000 })
+  const stands = () =>
+    page.evaluate(() => {
+      const shapes = Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>)
+      return shapes.map((shape) => [shape.label, shape.position.x, shape.position.z, shape.size.width, shape.size.depth])
+    })
+  await expect.poll(stands, { timeout: 60_000 }).toEqual(PLACED_STANDS)
+  expect((await onStage(page)).connectors).toBe(2)
   expect(errors).toEqual([])
 })

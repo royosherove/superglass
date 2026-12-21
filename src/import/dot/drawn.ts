@@ -4,14 +4,20 @@ import { leaveOut, leftOutOf } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
 import type { Drawn } from '../laid'
+import type { Placed } from '../placed/document'
 import { DOT_LIMITS } from './limits'
 import { fieldsSaid, said, wordsSaid, type Fills } from './labels'
 import { headsOf, kindOf } from './looks'
+import { placedOf, standOf, type Stand } from './nodePlaces'
 import { walk, type Walk, type Walked } from './walk'
 
-/** The drawing of a DOT text, with what it does not carry of the text and how many graphs the text holds. */
+/**
+ * The drawing of a DOT text, with what it does not carry of the text and how many graphs the text holds.
+ * `placed`: the same drawing where the file puts it, for a graph with no cluster whose every shape says its place.
+ */
 export interface Read {
   drawn: Drawn
+  placed: Placed | null
   parts: number
   leftOut: LeftOut[]
 }
@@ -49,6 +55,7 @@ export function drawnOf(walked: Walked): Read | Refused {
   }))
 
   const shapes: Array<Drawn['shapes'][number]> = []
+  const stands: Array<Stand | null> = []
   const shapeOf = walked.nodes.map((node) => {
     if (node.look.invisible) {
       leaveOut(tally, 'hidden')
@@ -58,7 +65,7 @@ export function drawnOf(walked: Walked): Read | Refused {
     if (leftOut) leaveOut(tally, leftOut)
     if (node.look.picture) leaveOut(tally, 'pictures')
     if (node.look.bold) leaveOut(tally, 'styles')
-    if (node.look.placed) tally.set('places', 1)
+    if (node.look.pos !== undefined) tally.set('places', 1)
     const fills = new Map([
       ['N', named(node.name)],
       ['G', graphName],
@@ -67,6 +74,7 @@ export function drawnOf(walked: Walked): Read | Refused {
     /** A record or a table that gives no word stands under the name of its node, so that its box can be told from the others. */
     const wordless = says === '' && leftOut === 'tables'
     shapes.push({ kind, label: wordless ? label(node.name, {}, fills) : says, ...(node.zone === undefined ? {} : { zone: node.zone }) })
+    stands.push(standOf(node.look))
     return shapes.length - 1
   })
 
@@ -98,11 +106,14 @@ export function drawnOf(walked: Walked): Read | Refused {
   }
 
   if (walked.graph.label) leaveOut(tally, 'notRead')
-  const rankdir = walked.graph.rankdir?.toUpperCase()
-  if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
   if (shapes.length + zones.length === 0) return { kind: 'nothingDrawn' }
-  const direction = rankdir === 'LR' || rankdir === 'RL' ? 'right' : 'down'
-  return { drawn: { shapes, zones, connectors, direction }, parts: walked.parts, leftOut: leftOutOf(tally) }
+  const rankdir = walked.graph.rankdir?.toUpperCase()
+  const drawn: Drawn = { shapes, zones, connectors, direction: rankdir === 'LR' || rankdir === 'RL' ? 'right' : 'down' }
+  const placed = placedOf(drawn, stands)
+  // A drawing that stands where its file puts it leaves no place out, and no direction turns it.
+  if (placed) tally.delete('places')
+  else if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
+  return { drawn, placed, parts: walked.parts, leftOut: leftOutOf(tally) }
 }
 
 /** What a reading that has come to its end holds: the drawing, or why the text is not opened. */

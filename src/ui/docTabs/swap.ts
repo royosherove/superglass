@@ -1,5 +1,6 @@
 import { withFront } from '../../docTabs/tabs'
-import { shownAsKept, shownAsWorkspaceHas, undoStartsAgain } from '../../docTabs/words'
+import { useRun } from '../../factory'
+import { shownAsKept, shownAsWorkspaceHas, undoStartsAgain, VIEW_STAYS } from '../../docTabs/words'
 import type { ArchDocument } from '../../model/types'
 import { notify } from '../../persistence/notify'
 import { linkedDocumentId } from '../../persistence/opened'
@@ -7,9 +8,11 @@ import { PICTURES_MISSING, restorePictures } from '../../persistence/pictures'
 import { keepRecent, removeRecent } from '../../persistence/recent'
 import { adoptDocument, putAwayStage, replaceDocument, sayNoRoom } from '../../persistence/replace'
 import { heldInFile, openWorkspaceDiagram } from '../../remote/sync'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { noteOutsideChange } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
+import type { GestureKind, UIState } from '../../store/uiStore'
 import { neverShown } from './made'
 import { browserKeeps } from './remembered'
 import { useDocTabs } from './store'
@@ -35,9 +38,43 @@ export function isSwapping(): boolean {
   return swapping
 }
 
-/** Whether a shape is in hand or a label is typed: nothing of the tabs happens then. */
+/** The pointer's two moves of the camera: nothing of a drawing is in hand under them, and nothing of them can be lost. */
+const OF_THE_CAMERA: ReadonlySet<GestureKind> = new Set(['pan', 'orbit'])
+
+/** Whether a name is being typed: a label of the stage, or the name of a layer, of the drawing or of the open diagram. */
+const typesAName = (ui: UIState): boolean => ui.editing !== null || ui.renamingLayerId !== null || ui.renamingDocument !== false || ui.renamingDiagram
+
+/**
+ * Whether a person has something in hand that a change of what the stage shows would take from them: nothing of
+ * the tabs happens then. THE ONE PLACE THAT KNOWS WHAT THAT CAN BE: a shape, a layer or a handle that is dragged,
+ * a connector or a box that is being drawn, a label of the stage or the name of a layer, of the drawing or of
+ * the open diagram that is being typed, an open dialog, and presenting.
+ */
 export function handIsBusy(): boolean {
-  return useDoc.getState().inGesture() || useUI.getState().editing !== null
+  const ui = useUI.getState()
+  const drags = useDoc.getState().inGesture() || (ui.gesture !== null && !OF_THE_CAMERA.has(ui.gesture))
+  return drags || typesAName(ui) || ui.dialog !== null || ui.presenting
+}
+
+/**
+ * Whether the stage is held where it is, for a move inside one drawing: by the hand (`handIsBusy`) or by a run
+ * that plays. A tab of a drawing does not ask this: it carries its run along (./playing.ts).
+ */
+export function stageIsHeld(): boolean {
+  return handIsBusy() || useRun.getState().playing || useSim.getState().playing
+}
+
+/**
+ * Why the stage is held (`stageIsHeld`), in a sentence for the person: for presenting, a name that is being
+ * typed and a run that plays, which are not in their hand at the press. Null for what is in the hand, which
+ * says itself, and where the stage is free.
+ */
+export function whyStageIsHeld(): string | null {
+  const ui = useUI.getState()
+  if (ui.presenting) return VIEW_STAYS.presenting
+  if (typesAName(ui)) return VIEW_STAYS.typing
+  if (handIsBusy()) return null
+  return useRun.getState().playing || useSim.getState().playing ? VIEW_STAYS.playing : null
 }
 
 /** Notes what the tab in front keeps of its diagram, as it stands on the stage now. */
@@ -116,7 +153,7 @@ async function workspaceRoad(coming: Kept, place: string): Promise<boolean> {
 }
 
 /**
- * Brings the kept tab `key` to the front. Nothing happens while a shape is in hand or a label is typed, while
+ * Brings the kept tab `key` to the front. Nothing happens while the hand is busy (`handIsBusy`), while
  * another switch is under way, or for a tab that is in front already. Never call it from a listener of the
  * store: a store that is telling its listeners of one diagram cannot be given another.
  *

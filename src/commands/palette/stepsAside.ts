@@ -1414,6 +1414,11 @@ const CLOUD_ZONES: ReadonlyArray<readonly [zone: string, ownWords: readonly stri
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
+    commands: ['diagram.openInTab'],
+    words: ['tab', 'tabs', 'explode', 'exploding'],
+    why: 'The command that gives the diagram inside a shape a tab of its own has a title that says "open", "diagram", "inside" and "new": it led the fifth row of "new" in Basic, where "Add layer above" led. It stands behind until "tab" or "explode" is typed.',
+  },
+  {
     commands: ['look.font.mono', 'look.font.usual'],
     words: ['mono', 'monospace', 'monospaced', 'typewriter'],
     why: 'The two commands that set the words of a text shape or a note in the monospace font and give them the usual font back have titles that say "font" and "usual": they led "font" and "font size", where settings.textSize and style.fontSmaller led, and "usual", where build.usual led. A new command takes no leading row from a typing that led before it came: they stand behind until "mono", "monospace", "monospaced" or "typewriter" is typed whole.',

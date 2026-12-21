@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Word } from '../../docTabs/landing'
+import type { PlaceTab } from '../../docTabs/places'
 import { oneTab } from '../../docTabs/tabs'
 import type { Strip } from '../../docTabs/tabs'
 import type { ArchDocument, ID, Selection } from '../../model/types'
@@ -39,6 +40,8 @@ export interface Kept {
 
 interface DocTabsState {
   strip: Strip
+  /** The diagrams inside shapes that have a tab of their own, beside the tabs of drawings and never among them (./placeTabs.ts). */
+  places: readonly PlaceTab[]
   /** By a tab's key: every tab but the one in front. */
   kept: Readonly<Record<string, Kept>>
   /** The drawings whose tab a person closed: one that is opened again comes back in a tab of its own. */
@@ -49,7 +52,7 @@ interface DocTabsState {
 
 /** One tab, on the diagram that is on the stage: a session before a second diagram is opened beside it. */
 export function freshTabs(): DocTabsState {
-  return { strip: oneTab(useDoc.getState().doc.id), kept: {}, closed: [], next: null }
+  return { strip: oneTab(useDoc.getState().doc.id), places: [], kept: {}, closed: [], next: null }
 }
 
 export const useDocTabs = create<DocTabsState>()(freshTabs)

@@ -47,7 +47,7 @@ import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { isAlready } from '../model/become'
 import { handWins } from '../look/hand'
-import { joinsLook } from '../look/joins'
+import { blockTurned, joinsLook } from '../look/joins'
 import { keptOf, withKept } from '../look/kept'
 import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked, LookCount } from '../look/palette'
@@ -340,7 +340,8 @@ export interface DocState {
   wrapNodes: (ids: readonly ID[], as: WrapAs) => ID | null
   /**
    * Inserts a block into the open diagram where `at` says: in free room, wired, its steps in the stories, what
-   * lands coming in with the phase in hand (`planInsert` and `applyInsert` in model/block.ts). One undo step.
+   * lands coming in with the phase in hand (`planInsert` and `applyInsert` in model/block.ts) and in the look of
+   * the drawing (`blockTurned` in look/joins.ts). One undo step.
    * Returns the ids of the shapes that landed, or null, with nothing changed, where the block cannot land as asked.
    */
   insertBlock: (block: Block, at: InsertAt, hints?: InsertHints) => ID[] | null
@@ -1589,8 +1590,9 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   insertBlock: (block, at, hints = {}) => {
     const doc = get().doc
     const phase = phaseOfNew(doc, undefined, get().phaseForNew)
-    const plan = planInsert(doc, doc, block, at, phase ? { ...hints, phase } : hints)
-    if (isRefusal(plan)) return null
+    const planned = planInsert(doc, doc, block, at, phase ? { ...hints, phase } : hints)
+    if (isRefusal(planned)) return null
+    const plan = blockTurned(planned, block.doc.settings.palette, doc.settings)
     get().apply((d) => applyInsert(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan))
     return get().doc === doc ? null : landedBy(plan)
   },

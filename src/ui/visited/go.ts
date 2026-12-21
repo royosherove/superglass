@@ -103,11 +103,32 @@ function light(place: Place, asLeft: boolean): void {
   if (nodeIds.length === 0) revealNodes(edgeIds.flatMap((id) => [doc.edges[id].source.nodeId, doc.edges[id].target.nodeId]))
 }
 
-/** Puts the diagram at a way on the stage; where a step could not be taken, once more when the stage has come to rest. */
-async function travelTo(way: readonly ID[]): Promise<boolean> {
-  if (await showWay(way)) return true
+/**
+ * Puts the diagram at a way on the stage; where a step could not be taken, once more when the stage has come to
+ * rest. `mayMove` is asked before each move (`showWay`): after a no nothing is tried again.
+ */
+async function travelTo(way: readonly ID[], mayMove?: () => boolean): Promise<boolean> {
+  if (await showWay(way, mayMove)) return true
+  if (mayMove?.() === false) return false
   await whenDiagramSteady()
-  return showWay(way)
+  return showWay(way, mayMove)
+}
+
+/**
+ * Takes the stage to the diagram at a way of the open drawing, for a door that leaves no place visited behind
+ * (a tab of a diagram inside a shape): once the stage rests, with nothing of the diagram that is left lit on
+ * the way, and the diagram that comes dimmed as it was when it left the stage. Where the stage goes out of a
+ * diagram, the shape that opens it is selected when it has come out, as after Esc, and stays so. `mayMove` is
+ * asked before each move of the walk, out and in through each shape: at a no the stage stays where it has come
+ * to. Writes nothing to the drawing. False where the stage did not get there.
+ */
+export async function goToDiagramAt(way: readonly ID[], mayMove: () => boolean): Promise<boolean> {
+  if (!useDiagramTransition.getState().steady) await whenDiagramSteady()
+  if (!mayMove()) return false
+  useUI.getState().clearSelection()
+  if (!(await travelTo(way, mayMove))) return false
+  dimAsItLeft()
+  return true
 }
 
 /** Where the place asked for stands in the list: a press moves it, and nothing else does while the arrows have the stage. */

@@ -1,0 +1,189 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { openApp, viewAtRest } from './helpers.ts'
+
+/**
+ * A diagram inside a shape in a tab of its own: asked for by the command “Open the diagram inside in a new tab”,
+ * the tab stands on the strip of open diagrams right of the tab of its drawing. It is a place of that drawing:
+ * a press goes into the diagram, the lit tab follows the stage, and the drawing stays one drawing. Here a person
+ * does it with real keys and a real pointer.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const IN_TAB = 'diagram.openInTab'
+const TAB = '.doc-tabs [role="tab"]'
+const PLACE = '.doc-tabs__tab[data-place]'
+const ROW = '[role="option"]'
+/** The most tabs of drawings and of diagrams inside shapes that the strip holds (src/docTabs/tabs.ts, places.ts). */
+const MAX_TABS = 8
+const MAX_PLACE_TABS = 4
+/** Words of the two reasons that a greyed row gives here (src/docTabs/words.ts has the sentences). */
+const NO_DIAGRAM = /no diagram inside/
+const CLOSE_ONE = /close one first/
+
+/** The tabs as the strip names them, left to right, the lit one with a star. */
+const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
+
+const titleOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+
+const isInside = (page: Page) => page.evaluate(() => !!window.__app.useDoc.getState().doc.openDiagramId)
+
+/** Adds a shape called `label` with a diagram inside that holds two shapes, and selects it. The stage stays where it is. */
+const shapeWithDiagram = (page: Page, label: string) =>
+  page.evaluate((name) => {
+    const store = () => window.__app.useDoc.getState()
+    const id = store().addNode({ layerId: store().doc.layers[0].id as string, label: name, x: -600, z: -400 }) as string
+    store().createSubDiagram(id)
+    store().enterDiagram(id)
+    const layerId = store().doc.layers[0].id as string
+    store().addNode({ layerId, label: 'Reads', x: 0, z: 0 })
+    store().addNode({ layerId, label: 'Writes', x: 420, z: 180 })
+    store().exitDiagram()
+    window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] })
+    return id
+  }, label)
+
+/** Opens the list of commands and types into it. */
+async function typeInList(page: Page, typed: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(typed)
+}
+
+/** The drawing with a shape “Billing” whose diagram has its tab, asked for through the list of commands; the stage is inside it. */
+async function billingInATab(page: Page): Promise<{ drawing: string; shape: string }> {
+  await openApp(page)
+  const drawing = (await tabs(page))[0].replace(/\*$/, '')
+  const shape = await shapeWithDiagram(page, 'Billing')
+  await typeInList(page, await titleOf(page, IN_TAB))
+  await page.keyboard.press('Enter')
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Billing*'])
+  await viewAtRest(page)
+  return { drawing, shape }
+}
+
+test('the command gives the diagram inside the selected shape a tab right of its drawing’s tab and goes in; Esc moves the light and the tab stays; a press on either tab moves the stage; the cross takes the tab away', async ({ page }) => {
+  const { drawing } = await billingInATab(page)
+  expect(await isInside(page)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`, 'Inside Billing'])
+  await viewAtRest(page)
+  await page.locator(`${PLACE} [role="tab"]`).click()
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Billing*'])
+  await viewAtRest(page)
+  await page.locator(TAB).first().click()
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`, 'Inside Billing'])
+  await viewAtRest(page)
+  expect(await isInside(page)).toBe(false)
+  await page.locator(PLACE).hover()
+  await page.locator(`${PLACE} .doc-tabs__close`).click()
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`])
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.diagrams ?? {}).length)).toBe(1)
+})
+
+test('the tab goes out of sight when its shape is deleted, and Undo brings the shape and the tab back; nothing is said of the tab', async ({ page }) => {
+  const { drawing } = await billingInATab(page)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`, 'Inside Billing'])
+  await viewAtRest(page)
+  // Out of the diagram, the shape that opens it is the selected one.
+  await page.keyboard.press('Delete')
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`])
+  const said = await page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+  expect(said.filter((message) => /\btab\b/.test(message))).toEqual([])
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`, 'Inside Billing'])
+})
+
+test('the tab shows the name of its diagram as soon as the diagram is renamed', async ({ page }) => {
+  const { drawing } = await billingInATab(page)
+  await page.evaluate(() => window.__app.runCommand('diagram.rename'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Ledger')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Ledger*'])
+})
+
+test('“explode” finds the command in the list of commands; on a shape with no diagram inside its row is greyed and says why', async ({ page }) => {
+  await openApp(page)
+  const title = await titleOf(page, IN_TAB)
+  const row = page.locator(ROW, { hasText: title })
+  await page.evaluate(() => {
+    const store = window.__app.useDoc.getState()
+    const id = store.addNode({ layerId: store.doc.layers[0].id as string, label: 'Plain', x: -600, z: -400 }) as string
+    window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] })
+  })
+  await typeInList(page, 'explode tab')
+  await expect(row).toHaveAttribute('aria-disabled', 'true')
+  await expect(row).toContainText(NO_DIAGRAM)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  expect(await tabs(page)).toHaveLength(1)
+})
+
+test('with the most tabs of drawings and of diagrams inside shapes, every tab and “+” stand in a window 1,024 px wide, and one more such tab is refused with its reason', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await openApp(page)
+  for (let part = 1; part <= MAX_PLACE_TABS; part++) {
+    await shapeWithDiagram(page, `Part ${part}`)
+    await page.evaluate((id) => window.__app.runCommand(id), IN_TAB)
+    await expect.poll(() => tabs(page)).toHaveLength(1 + part)
+    await viewAtRest(page)
+    await page.evaluate(() => window.__app.runCommand('diagram.root'))
+    await expect.poll(() => isInside(page)).toBe(false)
+    await viewAtRest(page)
+  }
+  await shapeWithDiagram(page, 'One too many')
+  await typeInList(page, await titleOf(page, IN_TAB))
+  const row = page.locator(ROW, { hasText: await titleOf(page, IN_TAB) })
+  await expect(row).toHaveAttribute('aria-disabled', 'true')
+  await expect(row).toContainText(CLOSE_ONE)
+  await page.keyboard.press('Escape')
+  for (let more = 2; more <= MAX_TABS; more++) {
+    await page.evaluate(() => window.__app.runCommand('tabs.new'))
+    await expect.poll(() => tabs(page)).toHaveLength(MAX_PLACE_TABS + more)
+  }
+  const edges = await page.locator('.doc-tabs__tab, .doc-tabs__new').evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().left, one.getBoundingClientRect().right]))
+  expect(edges).toHaveLength(MAX_TABS + MAX_PLACE_TABS + 1)
+  expect(edges.filter(([left, right]) => left < 0 || right > 1024)).toEqual([])
+  // A tab of a diagram inside a shape gives way down to its mark and its cross: the mark stays whole.
+  const marks = await page.locator(`${PLACE} .doc-tabs__mark`).evaluateAll((all) => all.map((mark) => Math.round(mark.getBoundingClientRect().width)))
+  expect(marks).toEqual(Array.from({ length: MAX_PLACE_TABS }, () => 13))
+})
+
+test('a paste pressed while the stage rests at the top, on its way from one such tab to another, writes nothing there; once the stage has arrived the same paste lands inside', async ({ page }) => {
+  const { drawing } = await billingInATab(page)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => isInside(page)).toBe(false)
+  await viewAtRest(page)
+  await shapeWithDiagram(page, 'Ledger')
+  await page.evaluate((id) => window.__app.runCommand(id), IN_TAB)
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Billing', 'Inside Ledger*'])
+  await viewAtRest(page)
+  // Copy one shape inside Ledger, by its keys.
+  await page.evaluate(() => {
+    const [first] = Object.keys(window.__app.useDoc.getState().doc.nodes)
+    window.__app.useUI.getState().select({ nodeIds: [first], edgeIds: [] })
+  })
+  await page.keyboard.press('ControlOrMeta+c')
+  /** The steps that Undo has, the shapes of the diagram on the stage, and where the stage is. */
+  const stage = () =>
+    page.evaluate(() => {
+      const { doc, past } = window.__app.useDoc.getState()
+      return { steps: past.length as number, shapes: Object.keys(doc.nodes).length, inside: !!doc.openDiagramId, moving: window.__app.useUI.getState().diagramTransition !== null }
+    })
+  const before = await stage()
+  await page.locator(`${PLACE} [role="tab"]`).first().click()
+  // The walk goes out to the top and rests there before it goes in.
+  await page.waitForFunction(() => !window.__app.useDoc.getState().doc.openDiagramId && window.__app.useUI.getState().diagramTransition === null, undefined, { polling: 'raf' })
+  const top = await stage()
+  await page.keyboard.press('ControlOrMeta+v')
+  expect(await stage()).toEqual(top)
+  expect([top.inside, top.moving, top.steps]).toEqual([false, false, before.steps])
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Billing*', 'Inside Ledger'])
+  await viewAtRest(page)
+  const arrived = await stage()
+  expect(arrived).toEqual({ steps: before.steps, shapes: 2, inside: true, moving: false })
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect.poll(stage).toEqual({ ...arrived, steps: before.steps + 1, shapes: 3 })
+})

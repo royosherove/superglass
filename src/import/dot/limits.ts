@@ -8,4 +8,10 @@ export const DOT_LIMITS = {
   labelCharacters: IMPORT_LIMITS.labelCharacters,
   /** How many signs of a label are read for each character that may be kept: its braces, ports and tags are no words, and neither is an escape that stands for nothing. */
   labelRead: 10,
+  /** Signs of a number that are read: a longer one is no number. */
+  numberSigns: 32,
+  /** Units of the drawing to a point of the file, for places and sizes alike: a node of the usual size of Graphviz stands a little smaller than an ellipse of the app. */
+  unitsAPoint: 2,
+  /** Points to an inch: a file says the sides of a node in inches. */
+  pointsAnInch: 72,
 } as const

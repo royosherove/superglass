@@ -20,7 +20,7 @@ such a file.
 | --- | --- | --- | --- |
 | draw.io | `.drawio`, `.dio`, `.xml` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
 | Mermaid | `.mmd`, `.mermaid` | Laid out by Superglass | 1 MB, with 1,000 shapes and 1,000 connectors |
-| DOT | `.gv`, `.dot` | Laid out by Superglass | 8 MB, with 1,000 shapes and zones and 1,000 connectors |
+| DOT | `.gv`, `.dot` | As in the file, or laid out by Superglass | 8 MB, with 1,000 shapes and zones and 1,000 connectors |
 | PlantUML | `.puml`, `.plantuml`, `.pu`, `.iuml` | Laid out by Superglass | 2 MB, with 1,000 shapes and 1,000 connectors |
 | D2 | `.d2` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
 | Excalidraw | `.excalidraw` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
@@ -78,8 +78,10 @@ Gantt charts and pie charts do not open. If you drop such a file on the drawing,
 
 A DOT file of Graphviz opens as shapes and connectors. Each node is a shape with its label, each edge is a
 connector with its label, arrowheads and dashes, and each cluster is a zone around its nodes. A record or a
-table keeps its words, one field or row to a line. Superglass lays the graph out itself, to the right or
-downwards as the file asks: the places in the file are not read. Only the first graph of a file opens.
+table keeps its words, one field or row to a line. When every node says its place (`pos`) and the graph has
+no cluster, as in the output of Graphviz's layout programs, the shapes stand where the file puts them, at
+its sizes, and Superglass draws the connectors between them. Any other graph Superglass lays out itself, to
+the right or downwards as the file asks. Only the first graph of a file opens.
 Colours, fonts, pictures, ports and links are left out, and a shape that Superglass does not have becomes a
 plain box. An attribute of a node that is not one of Graphviz's own is not read: the message after opening
 counts those shapes together with the links, as details.

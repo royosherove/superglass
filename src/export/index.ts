@@ -1,4 +1,5 @@
 import { describeFactory } from '../api/factoryText'
+import { asPlainBlock } from '../api/plainBlock'
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
 import { officialArtOf, officialArtReady } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
@@ -562,7 +563,8 @@ export function storyBoard(steps?: [number, number]): Storyboard {
  * An entry as text, each by its one writer (12.2): the story as a numbered list (`storyScript`), the results
  * (`resultsText`), the trace of the piece of work that is followed or the list of all work (`traceText`), the
  * factory read back in sentences (`describeFactory`), and the bottleneck with what to try and what was tried
- * (`bottleneckDocument`). The same text the commands that copy it give.
+ * (`bottleneckDocument`). The same text the commands that copy it give; the factory, which is no Markdown, stands
+ * in one fenced block of plain text (`asPlainBlock`).
  *
  * The results are of the load: the run on the stage when that is what it is of, else one from the engine. With
  * a what-if they are compared with the record the stage holds beside its run, else with the same load and no
@@ -618,7 +620,7 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       return constraint ? traceText(run, graph, reader, inHand, { constraint }) : traceText(run, graph, reader, inHand)
     }
     case 'factory':
-      return describeFactory(useDoc.getState().doc)
+      return asPlainBlock(describeFactory(useDoc.getState().doc))
     case 'bottleneck': {
       const scenario = openScenario()
       // The part the Bottleneck view has on the stage (the run store's `partWished`): the load only while the

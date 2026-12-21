@@ -30,8 +30,8 @@ const names = (text: string, name: string): boolean =>
 const counted = (figure: number): string => figure.toLocaleString('en-US')
 const figuresIn = (words: string): string[] => words.match(/\b[0-9][0-9,]*\b/g) ?? []
 
-/** The layout of an opened file, as a cell of the table says it: the file says where its shapes stand, or it says no places. */
-const LAYOUTS = ['As in the file', 'Laid out by Superglass']
+/** The layout of an opened file, as a cell of the table says it: the file says where its shapes stand, it says no places, or some of its files say them. */
+const LAYOUTS = ['As in the file', 'Laid out by Superglass', 'As in the file, or laid out by Superglass']
 
 /** The command that opens a diagram from a file, as the app declares it. */
 const open = fileCommands().find((command) => command.id === 'file.open')

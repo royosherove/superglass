@@ -116,6 +116,8 @@ const chordIndex = new Map<string, string[]>()
 const listeners = new Set<() => void>()
 /** Who holds the input at the moment, by reason (`holdInput`). */
 const inputHolds = new Set<string>()
+/** How many walks from one diagram to another are under way (`holdForWalk`). */
+let walks = 0
 
 export const IS_MAC =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')
@@ -749,14 +751,29 @@ export function holdInput(reason: string): () => void {
 }
 
 /**
+ * Makes a walk of several swaps from one diagram to another ONE swap for the input (`inputHeld`), from now
+ * until the returned function is called: the stage rests between two swaps on a diagram that it only passes,
+ * and nothing typed or pasted there lands on that one. No command is disabled by it, as none is by one swap.
+ */
+export function holdForWalk(): () => void {
+  walks++
+  let underWay = true
+  return () => {
+    if (underWay) walks--
+    underWay = false
+  }
+}
+
+/**
  * True while the editor takes no editing input: one diagram is being swapped for another (a shape exploding or
- * collapsing, §4.10), or someone holds it (`holdInput`). The pointer is stopped by the stage itself; the hotkeys
- * below and the clipboard's paste handler ask here, so that nothing typed in that moment lands on the diagram
- * that is leaving. The swap lasts a third of a second and stops key presses only: a command run by id during it
- * still runs, so that code which runs several in a row (an agent's actions, a test) does not lose one.
+ * collapsing, §4.10), a walk of several such swaps is under way (`holdForWalk`), or someone holds it
+ * (`holdInput`). The pointer is stopped by the stage itself; the hotkeys below and the clipboard's paste handler
+ * ask here, so that nothing typed in that moment lands on the diagram that is leaving. The swap lasts a third of
+ * a second and stops key presses only: a command run by id during it still runs, so that code which runs several
+ * in a row (an agent's actions, a test) does not lose one.
  */
 export function inputHeld(): boolean {
-  return inputHolds.size > 0 || useUI.getState().diagramTransition !== null
+  return inputHolds.size > 0 || walks > 0 || useUI.getState().diagramTransition !== null
 }
 
 /**

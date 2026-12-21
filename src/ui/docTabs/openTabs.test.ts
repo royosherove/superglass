@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeCamera } from '../../commands/defs/testkit'
 import { MAX_TABS } from '../../docTabs/tabs'
+import { useRun } from '../../factory'
 import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN, shownAsKept } from '../../docTabs/words'
 import { reworded } from '../../factory/words/reworded'
 import { newSubDiagram } from '../../model/diagrams'
@@ -246,6 +247,34 @@ describe('a switch to a kept tab', () => {
     expect(await bringToFront(keyOf('Mine'))).toBe(false)
     useDoc.getState().cancel()
     expect(await bringToFront(keyOf('Mine'))).toBe(true)
+  })
+
+  it.each([
+    ['a connector is drawn', { gesture: 'connect' }],
+    ['a box is drawn around shapes', { gesture: 'marquee' }],
+    ['the name of a layer is typed', { renamingLayerId: 'l_any' }],
+    ['the name of the drawing is typed', { renamingDocument: true }],
+    ['the name of the open diagram is typed', { renamingDiagram: true }],
+    ['a dialog is open', { dialog: 'export' }],
+    ['the app presents', { presenting: true }],
+  ] as const)('does nothing while %s, and that stays', async (_what, hand) => {
+    openChanged('Mine')
+    open(diagram('Example'))
+    useUI.setState(hand)
+    expect(await bringToFront(keyOf('Mine'))).toBe(false)
+    expect(tabNames()).toEqual(['Mine', 'Example*'])
+    expect(useUI.getState()).toMatchObject(hand)
+    useUI.setState({ gesture: null, renamingLayerId: null, renamingDocument: false, renamingDiagram: false, dialog: null, presenting: false })
+  })
+
+  it('goes while the camera is moved by hand and while a run plays: the tab carries its run', async () => {
+    openChanged('Mine')
+    open(diagram('Example'))
+    useUI.setState({ gesture: 'orbit' })
+    useRun.setState({ playing: true })
+    expect(await bringToFront(keyOf('Mine'))).toBe(true)
+    useUI.setState({ gesture: null })
+    useRun.setState({ playing: false })
   })
 
   it('says nothing and drops nothing in ten switches, from a list that five changed diagrams fill: all five stay', async () => {

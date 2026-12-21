@@ -321,6 +321,65 @@ test('a box and a database added while the drawing is in Neon stand in the look 
   expect(errors).toEqual([])
 })
 
+test('the block Review inserted on a connector while the drawing is in Neon comes in the look at once, the look set again turns nothing, and As drawn gives the connectors that the same keys insert with no look', async ({ page }) => {
+  const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
+  interface Line {
+    id: string
+    source: { nodeId: string }
+    target: { nodeId: string }
+    style: Record<string, unknown>
+    factory?: { on?: string }
+  }
+  const read = () => page.evaluate(() => window.__app.useDoc.getState().doc as unknown) as Promise<{ nodes: Record<string, { id: string; label: string }>; edges: Record<string, Line> }>
+  const opened = await read()
+  const last = Object.values(opened.nodes).find((node) => node.label === 'Main branch')
+  const cut = Object.values(opened.edges).find((line) => line.target.nodeId === last?.id) as Line
+  /** What the block brought: the style of each new connector, by the names of the shapes at its ends and the outcome that it waits for. */
+  const brought = async (): Promise<Record<string, string>> => {
+    const now = await read()
+    const named = (id: string): string => now.nodes[id].label
+    const lines = Object.values(now.edges).filter((line) => !opened.edges[line.id])
+    return Object.fromEntries(lines.map((line) => [`${named(line.source.nodeId)} to ${named(line.target.nodeId)} ${line.factory?.on ?? ''}`, asText(line.style)]))
+  }
+  /** Review, by the list of commands and the keys of its dialog, with the connector into the last shape selected. */
+  const insertReview = async (): Promise<void> => {
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), cut.id)
+    await runByWords(page, 'insert a block', 'insert.block')
+    await expect(page.getByRole('combobox', { name: 'Search the blocks' })).toBeFocused()
+    await page.keyboard.type('review')
+    await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveAttribute('data-block', 'review')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => nodeCount(page)).toBe(Object.keys(opened.nodes).length + 3)
+  }
+
+  // With no look: the connectors that the block brings, as the keys insert them.
+  await insertReview()
+  const plain = await brought()
+  expect(Object.keys(plain)).toHaveLength(6)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => nodeCount(page)).toBe(Object.keys(opened.nodes).length)
+
+  await runByWords(page, WORDS[NEON], NEON)
+  await expect.poll(async () => (await drawing(page)).settings.palette).toBe('neon')
+  await insertReview()
+  const worn = await brought()
+  expect(Object.keys(worn).sort()).toEqual(Object.keys(plain).sort())
+  // The two connectors of the block and the two wires that go on wear the colour of the look; the two that send work back keep theirs.
+  expect(Object.keys(worn).filter((ends) => worn[ends] !== plain[ends])).toHaveLength(4)
+
+  // The look set again finds nothing to turn: no step of Undo, and the message says so.
+  const before = await steps(page)
+  await runByWords(page, WORDS[NEON], NEON)
+  await expect.poll(async () => (await messages(page)).at(-1)).toContain('already')
+  expect(await steps(page)).toBe(before)
+
+  await runByWords(page, WORDS[AS_DRAWN], AS_DRAWN)
+  await expect.poll(async () => (await drawing(page)).settings.palette).toBeUndefined()
+  expect(await brought()).toEqual(plain)
+  expect(errors).toEqual([])
+})
+
 /** The example that comes in a look, by its id and by the name on its card. */
 const NIGHT = { id: 'bike-share-at-night', name: 'A bike share at night' }
 /** What the open drawing is named, the view that it is in, each font that a shape says with the kind of the shape, and each way that a shape says to draw its icon. */

@@ -13,6 +13,7 @@ import { useDoc } from '../../store/docStore'
 import { flagCount, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { DiagramNameField, useDiagramName } from '../chrome/DocumentTitle'
+import { DiagramGlyph } from '../inspector/glyphs'
 import { ContextMenu, Tooltip } from '../kit'
 import type { Box } from '../kit/placement'
 import { boxOf } from '../kit/useFloating'
@@ -21,6 +22,8 @@ import './docTabs.css'
 import { FlagPlate } from './FlagPlate'
 import { keepNextDeleteOut } from './lastDelete'
 import { closeTab, keptOnPageOnly } from './openTabs'
+import { closePlace, goToPlace, goToTop, placesOnStrip } from './placeTabs'
+import type { PlaceOnStrip } from './placeTabs'
 import { notePlaying } from './playing'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
@@ -53,6 +56,11 @@ import { hasChangesToLose } from './taken'
  * A double click on a tab's name renames its diagram where the name stands: the first click brings the tab to
  * the front as every click does, and once it is there the name turns into the field of "Rename diagram"
  * (`useUI.renamingDocument` is `'tab'`), which keeps the name as it does at the top of the window.
+ *
+ * A diagram inside a shape that was given a tab (./placeTabs.ts) stands right of the tab of its drawing: the mark
+ * that such a shape wears on the stage, the diagram's name as it is now, and a cross; no dot, for its changes are
+ * its drawing's. While the stage is inside it, it is the lit tab and its drawing's tab is not; a press on it
+ * takes the stage there, and a press on its drawing's tab takes the stage back to the top of the drawing.
  */
 
 /** What the strip shows of one tab. */
@@ -111,8 +119,35 @@ function NameTyped({ held }: { held: string }) {
   )
 }
 
+/** The tab of a diagram inside a shape: a press goes into the diagram, the cross takes the tab off the strip. Neither takes the keyboard. */
+function PlaceTabOnStrip({ shown: { place, name, lit } }: { shown: PlaceOnStrip }) {
+  return (
+    <div className="doc-tabs__tab" data-place data-front={lit || undefined}>
+      <button type="button" role="tab" className="doc-tabs__name" aria-selected={lit} tabIndex={-1} onMouseDown={keepFocus} onClick={() => void goToPlace(place.key)}>
+        <span className="doc-tabs__mark" aria-hidden="true">
+          <DiagramGlyph />
+        </span>
+        <span className="doc-tabs__label">{name}</span>
+      </button>
+      <button
+        type="button"
+        className="doc-tabs__close"
+        aria-label={closeLabel(name)}
+        title={closeLabel(name)}
+        tabIndex={-1}
+        onMouseDown={keepFocus}
+        onClick={() => void closePlace(place.key)}
+      >
+        <X size={12} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 export function DocTabs() {
-  const { strip, kept } = useDocTabs()
+  const { strip, kept, places } = useDocTabs()
+  // Asked for only while there is such a tab: its name and its light come from the drawing that is open.
+  const stageDoc = useDoc((s) => (places.length > 0 ? s.doc : null))
   const frontName = useDoc((s) => s.doc.name)
   const frontHasChanges = useDoc(hasChangesToLose)
   const linked = useRemote((s) => s.documentId !== null)
@@ -148,9 +183,21 @@ export function DocTabs() {
     return () => document.removeEventListener('mousedown', forget, true)
   }, [])
 
-  /** A click on a tab's name goes to the tab at once. The second click of a pair may be refused while the first still brings the tab: the first one's answer counts. */
-  const goTo = (key: string, event: MouseEvent): void => {
+  /** The tabs of diagrams inside shapes that stand right of the tab of a drawing. */
+  const placesBeside = (tab: Tab): PlaceOnStrip[] => {
+    const inFront = tab.key === strip.front
+    const doc = inFront ? stageDoc : kept[tab.key]?.doc
+    return doc ? placesOnStrip(places, doc, inFront) : []
+  }
+
+  /**
+   * A click on a tab's name goes to the tab at once, and `toTop`, on the tab in front while a diagram inside a
+   * shape is the lit tab, to the top of its drawing. The second click of a pair may be refused while the first
+   * still brings the tab: the first one's answer counts.
+   */
+  const goTo = (key: string, event: MouseEvent, toTop: boolean): void => {
     const came = bringToFront(key)
+    if (toTop) void goToTop()
     if (event.detail < 2) firstClick.current = { key, came }
   }
 
@@ -186,8 +233,11 @@ export function DocTabs() {
 
   return (
     <div className="doc-tabs" role="tablist" aria-label={STRIP_NAME}>
-      {shown.map(({ tab, name, mark, kept: keptWhere, flags }, i) => {
+      {shown.flatMap(({ tab, name, mark, kept: keptWhere, flags }, i) => {
         const inFront = tab.key === strip.front
+        const beside = placesBeside(tab)
+        // The lit tab is the one whose diagram the stage shows: this one, unless the stage is inside a diagram that has a tab.
+        const isLit = inFront && !beside.some((place) => place.lit)
         const pinned = tab.pinned === true
         const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
         const flagged = flags > 0 ? tabSaid(flags) : ''
@@ -198,11 +248,11 @@ export function DocTabs() {
             {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
           </>
         )
-        return (
+        return [
           <div
             key={tab.key}
             className="doc-tabs__tab"
-            data-front={inFront || undefined}
+            data-front={isLit || undefined}
             data-pinned={pinned || undefined}
             onContextMenu={(event) => {
               event.preventDefault()
@@ -234,11 +284,11 @@ export function DocTabs() {
                   type="button"
                   role="tab"
                   className="doc-tabs__name"
-                  aria-selected={inFront}
+                  aria-selected={isLit}
                   aria-description={flagged ? `${where} ${flagged}` : where}
                   tabIndex={inFront ? 0 : -1}
                   onMouseDown={keepFocus}
-                  onClick={(event) => goTo(tab.key, event)}
+                  onClick={(event) => goTo(tab.key, event, inFront && !isLit)}
                   onDoubleClick={(event) => void renameIn(tab.key, event)}
                   onAuxClick={(event) => {
                     if (event.button === 1) void closeTab(tab.key)
@@ -264,8 +314,9 @@ export function DocTabs() {
                 <X size={12} aria-hidden="true" />
               </button>
             )}
-          </div>
-        )
+          </div>,
+          ...beside.map((place) => <PlaceTabOnStrip key={place.place.key} shown={place} />),
+        ]
       })}
       <Tooltip
         side="bottom"

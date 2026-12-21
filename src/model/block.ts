@@ -97,6 +97,8 @@ export interface InsertPlan {
   kept?: { mark: MarkWrite; twin: ID; stories: ID[] }
   /** The new connectors, each with an end at the holder. */
   wires: EdgeItem[]
+  /** Those of `wires` that are drawn as the hand-off the block lands on is, by their ids: the twin of one that is kept, and every wire that leaves a block with no hand-off of its own. */
+  asLandedOn: ID[]
   /** For each wire that leaves the block, the shape of B it leaves from. */
   leaves: Record<ID, ID>
   /** The shape of C the block is wired from, and the one its ways out go on to. */
@@ -359,6 +361,7 @@ function freeRoomFor(content: DiagramContent, block: Block, join: Join, at: Inse
 /** The new connectors at the holder: the one that arrives, the ones that go on to the next shape, each with the shape of B it leaves, and all of them. */
 interface Wires {
   all: EdgeItem[]
+  asLandedOn: ID[]
   leaves: Record<ID, ID>
   arriving?: EdgeItem
   onward: Array<{ from: ID; wire: EdgeItem }>
@@ -368,7 +371,7 @@ interface Wires {
 function wiresOf(block: Block, join: Join, holder: ID, phase: ID | undefined, twin: EdgeItem | undefined): Wires {
   const own = Object.values(block.doc.edges).find((edge) => resolveEdgeFactory(block.doc, edge).role === 'flow')
   const look = own ?? (join.kind === 'cut' ? join.edge : undefined)
-  const wires: Wires = { all: [], leaves: {}, onward: [] }
+  const wires: Wires = { all: [], asLandedOn: [], leaves: {}, onward: [] }
   const leaving = (from: ID, to: ID, on: string | undefined, back: boolean): EdgeItem => {
     const wire = handOff(look, holder, to, on, back, phase)
     wires.all.push(wire)
@@ -379,6 +382,8 @@ function wiresOf(block: Block, join: Join, holder: ID, phase: ID | undefined, tw
   if (wires.arriving) wires.all.push(wires.arriving)
   if (join.kind === 'cut') wires.onward = block.ways.outs.map((out) => ({ from: out.from, wire: leaving(out.from, join.to.id, out.on, false) }))
   if (join.kind !== 'free') for (const back of block.ways.backs) leaving(back.from, join.from.id, back.on, true)
+  if (twin) wires.asLandedOn.push(twin.id)
+  if (!own && look) wires.asLandedOn.push(...Object.keys(wires.leaves))
   return wires
 }
 
@@ -465,6 +470,7 @@ export function planInsert(doc: ArchDocument, content: DiagramContent, block: Bl
     ...(join.kind === 'cut' && !kept ? { cut: { edge: join.edge.id, bends } } : {}),
     ...(kept ? { kept } : {}),
     wires: wires.all,
+    asLandedOn: wires.asLandedOn,
     leaves: wires.leaves,
     ...(join.kind !== 'free' ? { from: join.from.id } : {}),
     ...(join.kind === 'cut' ? { to: join.to.id } : {}),

@@ -263,6 +263,11 @@ export function flattenPath(d: string): Ring[] {
           break
         }
         case 'Z': {
+          // A close takes no number: a number that follows one is no path data, and the path ends there.
+          if (typeof t === 'number') {
+            i = tokens.length
+            break
+          }
           finish(true)
           cur = start
           points.push({ ...cur })

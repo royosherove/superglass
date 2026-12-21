@@ -1,4 +1,5 @@
 import type { ArrowHead, DashStyle, ShapeKind } from '../../model/types'
+import { DOT_LIMITS } from './limits'
 import type { Id } from './scan'
 
 /**
@@ -24,8 +25,11 @@ export interface NodeLook extends Look, Styled {
   rounded?: boolean
   /** A key names a picture on a disk. */
   picture?: boolean
-  /** The file says where the node stands. */
-  placed?: boolean
+  /** Where the file says that the node stands, as it is written: no more of it than a place is read from. */
+  pos?: string
+  /** The two sides that the file says, as they are written: no more of each than a number is read from. */
+  width?: string
+  height?: string
   /** A key is none of Graphviz's for a node: a detail of the file's own. */
   detail?: boolean
 }
@@ -43,6 +47,10 @@ export interface GraphLook extends Look {
 const WORD = 32
 /** The most signs of a `style` that are read: it is a short list of words. */
 const STYLE = 200
+/** The most signs of a number that are kept: one more than are read, so that a longer number is seen to be longer. */
+const NUMBER = DOT_LIMITS.numberSigns + 1
+/** The most signs of a place that are kept: two numbers, the comma after the first and the sign that ends the second. */
+const PLACE = 2 * NUMBER
 
 const LINKS: ReadonlySet<string> = new Set(
   ['', 'head', 'tail', 'edge', 'label'].flatMap((end) => ['URL', 'href', 'target', 'tooltip'].map((key) => end + key)),
@@ -51,7 +59,7 @@ const PICTURES: ReadonlySet<string> = new Set(['image', 'shapefile'])
 const ASIDES: ReadonlySet<string> = new Set(['xlabel', 'headlabel', 'taillabel'])
 /** The keys of Graphviz for a node that are not read and are no detail of the file's own: how it is drawn and laid out, which a diagram says in its own way. */
 const DRAWN_BY_GRAPHVIZ: ReadonlySet<string> = new Set(
-  'area class color colorscheme comment distortion fillcolor fixedsize fontcolor fontname fontsize gradientangle group height id imagepos imagescale labelloc layer margin nojustify ordering orientation penwidth peripheries pin rects regular root samplepoints showboxes sides skew sortv vertices width xlp z _draw_ _ldraw_'.split(' '),
+  'area class color colorscheme comment distortion fillcolor fixedsize fontcolor fontname fontsize gradientangle group id imagepos imagescale labelloc layer margin nojustify ordering orientation penwidth peripheries pin rects regular root samplepoints showboxes sides skew sortv vertices xlp z _draw_ _ldraw_'.split(' '),
 )
 
 /** The words of a `style`, which are written with commas between them. */
@@ -77,7 +85,9 @@ export function nodeSays(look: NodeLook, key: string, value: Id): void {
     look.invisible = styles.has('invis')
     look.bold = styles.has('bold')
   } else if (PICTURES.has(key)) look.picture = true
-  else if (key === 'pos') look.placed = true
+  else if (key === 'pos') look.pos = value.text.slice(0, PLACE)
+  else if (key === 'width') look.width = value.text.slice(0, NUMBER)
+  else if (key === 'height') look.height = value.text.slice(0, NUMBER)
   else if (!DRAWN_BY_GRAPHVIZ.has(key)) look.detail = true
 }
 

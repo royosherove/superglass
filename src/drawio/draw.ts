@@ -74,7 +74,7 @@ export function documentOf(fileName: string, { layers, shapes, layerOf }: Placed
   for (const [box, together] of groups) group(doc, together, `g${box.row}`)
   connectors.forEach(({ cell, source, target, label }, at) => {
     const id = `e${at + 1}`
-    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, routing: connectorRoute(cell.style), style: connectorLook(cell.style, label !== '') })
+    doc.edges[id] = createEdge({ id, source: idOf(source), target: idOf(target), label, routing: connectorRoute(cell.style), style: connectorLook(cell, label) })
   })
   return doc
 }

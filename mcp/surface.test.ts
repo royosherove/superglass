@@ -404,7 +404,9 @@ describe('a picture and a file of a run', () => {
     const factory = await call('export_diagram', { id: 'ticket-line', format: 'md', what: 'factory' })
     expect(factory.isError).toBeFalsy()
     expect(factory.text).toMatch(/^Wrote .*ticket-line-factory\.md \(md, .*, rendered in Node\)\./)
-    expect(factory.content[1].text).toBe((await backend.call((found) => found.factory('ticket-line'))).text)
+    // The file is the factory as text in one fenced block of plain text.
+    const fence = '`'.repeat(3)
+    expect(factory.content[1].text).toBe(`${fence}text\n${(await backend.call((found) => found.factory('ticket-line'))).text}${fence}\n`)
     expect(await readFile(path.join(dir, 'exports', 'ticket-line-factory.md'), 'utf8')).toBe(factory.content[1].text)
     for (const what of ['story', 'results', 'trace']) {
       const written = await call('export_diagram', { id: 'ticket-line', format: 'md', what, options: { scenario: 'A busy day' } })

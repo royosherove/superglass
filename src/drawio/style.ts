@@ -31,6 +31,13 @@ export interface Style {
   fill: string
   line: string
   ink: string
+  /**
+   * The colour of the plate under its label (`labelBackgroundColor`) where the style names one in that form: else
+   * empty. It is read for the label of a connector alone.
+   */
+  plate: string
+  /** It names a plate in a form that is not taken: counted with a connector that has a label of its own, and with nothing else. */
+  plateCut: boolean
   /** It says that there is no fill in it. */
   noFill: boolean
   /** It says that there is no line around it. */
@@ -101,6 +108,8 @@ export const NO_STYLE: Style = {
   fill: '',
   line: '',
   ink: '',
+  plate: '',
+  plateCut: false,
   noFill: false,
   noLine: false,
   textSize: 0,
@@ -320,6 +329,10 @@ export function styleOf(text: string, whole: boolean): Style {
       style.line = colour(value)
       style.noLine = value === NONE
     } else if (key === 'fontColor') style.ink = colour(value)
+    else if (key === 'labelBackgroundColor') {
+      style.plate = whole && isHexColor(value) ? value : ''
+      style.plateCut = whole && !style.plate && !NO_COLOUR.includes(value)
+    }
     else if (key === 'fontStyle') {
       const bits = /^\d{1,2}$/.test(value) ? Number(value) : 0
       style.bold = (bits & BOLD) !== 0
