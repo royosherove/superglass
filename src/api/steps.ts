@@ -269,9 +269,9 @@ export function startsAgainSaid(doc: ArchDocument, steps: readonly ScenarioStep[
   return `The work starts again ${listed(laid.slice(0, MOST_NAMED))}${more > 0 ? `, and at ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}.`
 }
 
-/** The looks of shapes that each step of a story holds, by the step's id: the steps that hold some. The lists are the story's own, not copies. */
+/** The looks of shapes that each step of a story holds, by the step's id: an empty list for a step that holds none. The lists are the story's own, not copies. */
 export function looksOf(steps: readonly ScenarioStep[]): Map<ID, readonly unknown[]> {
-  return new Map(steps.flatMap((step) => (Array.isArray(step.looks) && step.looks.length > 0 ? [[step.id, step.looks as readonly unknown[]] as const] : [])))
+  return new Map(steps.map((step): [ID, readonly unknown[]] => [step.id, Array.isArray(step.looks) ? step.looks : []]))
 }
 
 /**
@@ -288,6 +288,7 @@ function lookRead(look: unknown): string {
 
 /** How many of the looks that a step held it holds no longer: each look that stood is looked for among the looks now, one for one, in any order. */
 function looksGone(held: readonly unknown[], now: readonly unknown[] | undefined): number {
+  if (held.length === 0) return 0
   const there = new Map<string, number>()
   for (const look of now ?? []) {
     const read = lookRead(look)
@@ -308,14 +309,18 @@ const looksCounted = (count: number): string => (count === 1 ? '1 look of a shap
 
 /**
  * For the answer of an operation that was given "steps" whole: how many looks of shapes went with the steps that
- * it replaced, and how to keep them (`were`: `looksOf` before the operation). A look counts where the step of the
- * same id does not hold it now (`looksGone`): a step that comes without looks loses all it held, one that comes
- * with other looks loses those it does not bring. Nothing to say where every step holds the looks it held.
+ * it replaced, and how to keep them (`were`: `looksOf` before the operation). A step whose id a step bears now
+ * is counted against that step alone (`looksGone`): one that comes without looks loses all it held, one that
+ * comes with other looks loses those it does not bring. The looks of the steps whose ids no step bears now are
+ * looked for together, one for one, among the looks of the steps that come under ids the story did not hold: a
+ * step that comes under another id with its looks loses none. Nothing to say where no look went.
  */
 export function looksWentSaid(steps: readonly ScenarioStep[], were: ReadonlyMap<ID, readonly unknown[]>): string {
   const now = looksOf(steps)
-  let went = 0
-  for (const [id, held] of were) went += looksGone(held, now.get(id))
+  const heldUnderIdsGone = [...were].flatMap(([id, held]) => (now.has(id) ? [] : held))
+  const broughtUnderNewIds = [...now].flatMap(([id, brought]) => (were.has(id) ? [] : brought))
+  let went = looksGone(heldUnderIdsGone, broughtUnderNewIds)
+  for (const [id, held] of were) if (now.has(id)) went += looksGone(held, now.get(id))
   if (went === 0) return ''
   return `${looksCounted(went)} went with the steps that were replaced: to keep the looks that a step holds, give them again in its "looks", or change one step with "setStep".`
 }
@@ -583,8 +588,9 @@ interface Told {
 function saySteps(graph: FactoryGraph, { was, placesWas, places }: Told, named: Named, written: Written): string[] {
   const placeWas = (id: ID): Place => placesWas.find((one) => one.id === id) as Place
   const placeNow = (id: ID): Place => places.find((one) => one.id === id) as Place
-  const wentWith = looksOf(was)
-  const said = named.removed.map((id) => `Removed ${called(placeWas(id))}: ${stepWords(graph, was[placeWas(id).number - 1])}.${wentWith.has(id) ? ` ${looksCounted(wentWith.get(id)?.length ?? 0)} went with it.` : ''}`)
+  const held = looksOf(was)
+  const wentWith = (looks = 0): string => (looks > 0 ? ` ${looksCounted(looks)} went with it.` : '')
+  const said = named.removed.map((id) => `Removed ${called(placeWas(id))}: ${stepWords(graph, was[placeWas(id).number - 1])}.${wentWith(held.get(id)?.length)}`)
   said.push(...retoldWords(placesWas, places, named.removed))
   if (named.removed.length > 0) said.push(written.leftByRemoval === 0 ? 'No steps are left: the work finds its own way by the rules of the shapes.' : `${areLeft(written.leftByRemoval, 'step')}.`)
   if (named.change && written.changed) said.push(changedAndMovedWords(written.changed, named.change, placeWas(written.changed.was.id).number, placeNow(written.changed.now.id)))

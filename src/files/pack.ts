@@ -6,12 +6,14 @@
  */
 
 import { boundsBrokenIn, notDrawnSays } from '../art/imageText'
+import { canvasPictureFill, shapePictureFill, wearsPicture } from '../model/pictureFill'
 import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
 import { dataUrl } from './base64'
 import { isPicture } from './kinds'
 import { usedFiles } from './refs'
 import { entry } from './table'
 import type { FileTable } from './table'
+import { fileWords } from './words'
 
 /** The bytes of a file of the document's table, by its id; null where they are not here. */
 export type ReadFile = (id: string) => Promise<Uint8Array | null>
@@ -29,11 +31,12 @@ const mapped = <T>(record: Record<string, T>, change: (value: T) => T): Record<s
 /**
  * The document with every picture it uses in hand: each used picture entry holds its bytes (`data`), and each
  * picture shape that names one has them as its `imageSrc`. A picture that is not here gets its small picture
- * and is named. A document that uses no stored picture is answered as it is, untouched.
+ * and is named. A document that uses no stored picture is answered as it is, untouched. `wanted`: which of the
+ * used pictures the file draws; any other is not asked for and not named.
  */
-export async function withPictures(doc: ArchDocument, read: ReadFile): Promise<PicturesInHand> {
+export async function withPictures(doc: ArchDocument, read: ReadFile, wanted: (id: string) => boolean = () => true): Promise<PicturesInHand> {
   const files: FileTable = doc.files ?? {}
-  const pictures = [...usedFiles(doc)].filter((id) => isPicture(files[id].type))
+  const pictures = [...usedFiles(doc)].filter((id) => isPicture(files[id].type) && wanted(id))
   if (pictures.length === 0) return { doc, notHere: [], withSmall: 0 }
 
   const inHand: FileTable = { ...files }
@@ -64,17 +67,94 @@ export async function withPictures(doc: ArchDocument, read: ReadFile): Promise<P
   return { doc: copy, notHere, withSmall }
 }
 
-/** The formats that are written from the document as it is: nothing in them draws a picture from the table. */
-const AS_IT_IS: readonly string[] = ['json', 'md']
+/**
+ * What a file does with a picture that fills the canvas, or a shape or a zone: it `carries` the picture (its
+ * bytes are in hand), it leaves the picture out and `says` so in one sentence, or it leaves the picture out and
+ * is `silent`, where nobody looks for it.
+ */
+export type FillAnswer = 'carries' | 'says' | 'silent'
+
+export interface FormatLine {
+  /** Written from the document as it is: nothing is read and nothing is said for it, whatever else its line says. */
+  asItIs: boolean
+  /** The picture that fills the canvas. */
+  canvas: FillAnswer
+  /** A picture that fills a shape or a zone. */
+  shape: FillAnswer
+}
+
+/**
+ * The formats of an export, one line each. JSON holds the words and the table of files whole; Markdown writes
+ * no look. A picture of the stage and a film show what the stage draws, and the stage draws no picture that
+ * fills a seat.
+ */
+export const FORMAT_TABLE: Readonly<Record<string, FormatLine>> = {
+  json: { asItIs: true, canvas: 'carries', shape: 'carries' },
+  md: { asItIs: true, canvas: 'silent', shape: 'silent' },
+  svg: { asItIs: false, canvas: 'says', shape: 'says' },
+  pdf: { asItIs: false, canvas: 'says', shape: 'says' },
+  pptx: { asItIs: false, canvas: 'says', shape: 'says' },
+  glb: { asItIs: false, canvas: 'says', shape: 'says' },
+  png: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  jpeg: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  webp: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  mp4: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  webm: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  gif: { asItIs: false, canvas: 'silent', shape: 'silent' },
+}
+
+/** What a document names of its table of files, by who names it. */
+interface FilesNamed {
+  /** The picture that fills the canvas. */
+  canvas: string | undefined
+  /** The pictures that fill a shape or a zone. */
+  shapes: Set<string>
+  /** The files that a shape names as its own: a picture shape's picture. */
+  own: Set<string>
+}
+
+/** Every diagram of a document, as an export reads them: the one on the stage, those inside shapes, those under an open one. */
+const diagramsOf = (doc: ArchDocument): DiagramContent[] => [doc, ...Object.values(doc.diagrams ?? {}), ...(doc.trail ?? [])]
+
+/**
+ * One walk over a document for the pictures that fill its seats and for the files that its shapes name as
+ * their own. A shape of a kind that wears no picture counts for no fill.
+ */
+function filesNamed(doc: ArchDocument): FilesNamed {
+  const shapes = new Set<string>()
+  const own = new Set<string>()
+  for (const diagram of diagramsOf(doc)) {
+    for (const node of Object.values(diagram.nodes)) {
+      if (node.file !== undefined) own.add(node.file)
+      const fill = wearsPicture(node.kind) ? shapePictureFill(doc, node) : undefined
+      if (fill) shapes.add(fill.id)
+    }
+  }
+  return { canvas: canvasPictureFill(doc, doc.settings)?.id, shapes, own }
+}
+
+/** Whether a file of this line draws a picture of the table: one that a shape names as its own, or a fill that the file carries. */
+function drawnBy(line: FormatLine, named: FilesNamed): (id: string) => boolean {
+  return (id) => named.own.has(id) || (line.canvas === 'carries' && named.canvas === id) || (line.shape === 'carries' && named.shapes.has(id))
+}
 
 export interface ForExport extends PicturesInHand {
   /** What is said of the pictures that the export leaves out because a browser is not handed them (src/art/imageText.ts); '' where there is none. */
   notDrawn: string
+  /** What is said, once, of a picture that fills the canvas or a shape and that the file leaves out; '' where it leaves none out, or says nothing of it. */
+  leftOut: string
 }
 
-/** The document an export in this format is made from: with its pictures in hand, or as it is. */
+/**
+ * The document an export in this format is made from: with the pictures that the file draws in hand, or as it
+ * is. A text that is no format of the table is answered as a file that draws every picture and says nothing of
+ * a fill.
+ */
 export async function forExport(doc: ArchDocument, format: string, read: ReadFile): Promise<ForExport> {
-  if (AS_IT_IS.includes(format)) return { doc, notHere: [], withSmall: 0, notDrawn: '' }
-  const inHand = await withPictures(doc, read)
-  return { ...inHand, notDrawn: notDrawnSays(boundsBrokenIn(inHand.doc), 'of the drawing') }
+  const line = Object.hasOwn(FORMAT_TABLE, format) ? FORMAT_TABLE[format] : undefined
+  if (line?.asItIs) return { doc, notHere: [], withSmall: 0, notDrawn: '', leftOut: '' }
+  const named = filesNamed(doc)
+  const inHand = await withPictures(doc, read, line && drawnBy(line, named))
+  const says = line !== undefined && ((line.canvas === 'says' && named.canvas !== undefined) || (line.shape === 'says' && named.shapes.size > 0))
+  return { ...inHand, notDrawn: notDrawnSays(boundsBrokenIn(inHand.doc), 'of the drawing'), leftOut: says ? fileWords.fillLeftOut : '' }
 }

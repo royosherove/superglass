@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent that replaces the steps of a story and gives a step a new id, with its looks, is told
+  that looks of shapes went only for the looks that the steps with new ids do not bring. A step
+  that keeps its id is counted on its own.
 - A gradient in a picture now shows on the drawing. The top of such a picture runs from one colour to the
   next in 3D and in the flat view, in the embedded viewer, in a PNG and in a film; its sides keep the
   gradient's middle colour. This goes for every picture with a straight gradient, wherever it comes from:

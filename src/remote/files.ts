@@ -197,12 +197,13 @@ export function keepCarriedFiles(carried: FileTable | undefined): void {
 
 /**
  * The document an export of the page is made from (`forExport`: a copy with its stored pictures in hand, or
- * the document as it is), and a word to the person where a picture is not here, and where one is not drawn.
+ * the document as it is), and a word to the person where a picture is not here, where one is not drawn, and
+ * where the file leaves out a picture that fills the canvas or a shape.
  */
 export async function withPicturesInHand(doc: ArchDocument, format: string): Promise<ArchDocument> {
-  const { doc: copy, notHere, withSmall, notDrawn } = await forExport(doc, format, (id) => fileBytes(doc, id))
+  const { doc: copy, notHere, withSmall, notDrawn, leftOut } = await forExport(doc, format, (id) => fileBytes(doc, id))
   if (notHere.length > 0) useUI.getState().toast(fileWords.notHereUsed(notHere, withSmall), 'info')
-  if (notDrawn) useUI.getState().toast(notDrawn, 'info')
+  for (const said of [notDrawn, leftOut]) if (said) useUI.getState().toast(said, 'info')
   return copy
 }
 

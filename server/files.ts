@@ -109,7 +109,7 @@ export async function storedFiles(dir: string): Promise<StoredFile[]> {
 
 export interface ForServerExport {
   doc: ArchDocument
-  /** What whoever asked for the export is told with its file: the pictures that are not here, in one sentence; nothing where each is. */
+  /** What whoever asked for the export is told with its file: the pictures that are not here, that are not drawn and that the file leaves out, a sentence each; nothing where there is none. */
   told: { said?: string }
 }
 
@@ -117,15 +117,16 @@ export interface ForServerExport {
  * The document an export of the server is made from (`forExport`): a copy with the stored pictures it uses in
  * hand, read from this workspace's store. With no workspace (the command line on a file) only what is inside
  * the document is in hand; a picture that is not here is drawn as its small picture, and named; one that an
- * export leaves out (src/art/imageText.ts) is said too.
+ * export leaves out (src/art/imageText.ts) is said too, and so is a picture that fills the canvas or a shape
+ * where the file leaves it out.
  */
 export async function withStoredPictures(doc: ArchDocument, dir: string | undefined, format: string): Promise<ForServerExport> {
   const read = async (id: string): Promise<Uint8Array | null> => {
     const hash = entryOf(doc, id)?.hash
     return dir !== undefined && isHash(hash) ? readFile(storedPath(dir, hash)).catch(() => null) : null
   }
-  const { doc: copy, notHere, withSmall, notDrawn } = await forExport(doc, format, read)
-  const said = [notHere.length === 0 ? '' : fileWords.notHereUsed(notHere, withSmall), notDrawn].filter(Boolean)
+  const { doc: copy, notHere, withSmall, notDrawn, leftOut } = await forExport(doc, format, read)
+  const said = [notHere.length === 0 ? '' : fileWords.notHereUsed(notHere, withSmall), notDrawn, leftOut].filter(Boolean)
   return { doc: copy, told: said.length === 0 ? {} : { said: said.join(' ') } }
 }
 

@@ -152,6 +152,9 @@ export const fileWords = {
     return `${said} Their small pictures were used where they have one.`
   },
 
+  /** What an export says, once, of a picture that fills the canvas or a shape, where its file leaves such a picture out. */
+  fillLeftOut: 'A picture that fills the canvas or a shape is not in this file: the colour under it is drawn instead.',
+
   pictureTooWide: (name: string, pixels: number, side: 'wide' | 'tall'): string =>
     `${show(name)} is ${pixels} px ${side}. A picture is at most ${FILE_LIMITS.pictureSide} px on a side.`,
 
