@@ -1,24 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { laidOut } from '../laid'
 import { laidSize } from '../laid/sizes'
 import { IMPORT_LIMITS } from '../limits'
-import type { Imported } from '../result'
 import { parseDocument } from '../../model/validate'
-import { importer } from './index'
 import { DOT_LIMITS } from './limits'
 import { nodeSays, type NodeLook } from './looks'
-import { bytesOf, cluster, defaults, digraph, edge, node } from './testing/file'
-import { leftOutOf, opened as drawing } from './testing/read'
+import { cluster, defaults, digraph, edge, node } from './testing/file'
+import { diagramOf as opened, laidOf, leftOutOf, opened as drawing, shapesOf, type Diagram as Opened } from './testing/read'
 
 /** A DOT file whose nodes say where they stand: the shapes of the diagram stand there, at the sizes of the file. */
-
-type Opened = Extract<Imported, { doc: unknown }>
-
-async function opened(text: string, name = 'yard.gv'): Promise<Opened> {
-  const read = await importer.read(bytesOf(text), name)
-  if ('refused' in read) throw new Error(`refused: ${read.refused.kind}`)
-  return read
-}
 
 const POINT = DOT_LIMITS.unitsAPoint
 const INCH = DOT_LIMITS.pointsAnInch * POINT
@@ -43,13 +32,6 @@ const middle = {
   z: (least((one) => one.z - one.depth / 2) + most((one) => one.z + one.depth / 2)) / 2,
 }
 
-const shapesOf = (read: Opened) => Object.values(read.doc.nodes)
-/** The diagram that the app lays out of the same text, as it does of a file that says no places. */
-const laidOf = (text: string, name = 'yard.gv') => {
-  const laid = laidOut(name, drawing(text).drawn)
-  if ('refused' in laid) throw new Error('refused')
-  return laid.doc
-}
 /** The first place that a text of one node reads, before the drawing is moved: null where the node is not placed. */
 const placeOf = (pos: string): { x: number; z: number } | null => {
   const shape = drawing(digraph(node('a', { pos }))).placed?.shapes[0]
@@ -82,8 +64,17 @@ describe('a DOT file whose nodes say where they stand', () => {
   })
 
   it.each([
-    ['a cluster with a node in it', cluster('bay', 'Bay', node('hoist', { pos: '90,90' }))],
-    ['an empty cluster', 'subgraph cluster_bare { }'],
+    ['a cluster with a node in it', cluster('bay', 'Bay', node('hoist', { pos: '90,90' })), 1],
+    ['an empty cluster', 'subgraph cluster_bare { }', 0],
+  ])('keeps the places where the graph holds %s that says no box: no zone is made of it, and it is counted once', async (_what, more, inIt) => {
+    const read = await opened(yard(more))
+    expect(read.laidOut).toBe(false)
+    expect(shapesOf(read).map((shape) => shape.kind)).toEqual(Array.from({ length: YARD.length + inIt }, () => 'box').fill('ellipse', YARD.length))
+    expect(read.leftOut).toEqual([{ kind: 'notRead', count: 1 }])
+    expect(read.counts.shapes).toBe(YARD.length + inIt)
+  })
+
+  it.each([
     ['one visible node that says no place', node('hoist')],
     ['one visible node whose place does not read', node('hoist', { pos: 'ninety,90' })],
   ])('lays the whole graph out as before where it holds %s, and says that the places were left out', async (_what, more) => {

@@ -7,6 +7,7 @@ import { isHexColor } from '../model/colors'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
+import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR } from '../model/drawn'
 import { writeParts } from '../solid/parts'
 import { flattenToRoot } from '../model/diagrams'
 import { gridStyleOf } from '../model/gridLook'
@@ -331,6 +332,23 @@ function lookLine(look: unknown): string {
   return `the drawing is now in the ${DRAWING_LOOKS.some((one) => one === look) ? look : show(look)} look`
 }
 
+/**
+ * What ends the line of a colour that a look keeps for the way back: the line says the drawing as it was drawn,
+ * and what is seen while the look stands is the look's.
+ */
+export const AS_DRAWN = ' in the drawing as drawn; the look shows its own'
+
+/**
+ * A value that a look keeps beside a field, as a line says it: bare where it is a colour of three or six digits,
+ * `auto` or a number, and else as any value is shown, short and on one line. `none`: the word that stands for no
+ * mark colour.
+ */
+function keptSaid(kept: unknown, none = false): string {
+  if (typeof kept === 'number' && Number.isFinite(kept)) return number(kept)
+  if (typeof kept === 'string' && (kept === 'auto' || (none && kept === NO_MARK_COLOUR) || (isHexColor(kept) && kept === kept.trim()))) return kept
+  return show(kept)
+}
+
 /** `before`: the older version in the look of the newer one; `lookWas`: the look that it said as it stood. */
 function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unknown): string[] {
   const lines: string[] = []
@@ -339,6 +357,8 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
   if (lookWas !== b.palette) lines.push(lookLine(b.palette))
   if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
+  // The canvas that a look keeps for the way back: said where the newer version keeps one that is not the older one's.
+  if (b.paletteOver !== undefined && !same(a.paletteOver, b.paletteOver)) lines.push(`background is now ${keptSaid(b.paletteOver)}${AS_DRAWN}`)
   if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
   if (!same(a.connectorFontSize, b.connectorFontSize)) lines.push(b.connectorFontSize === undefined ? 'the text on connectors is at its usual size again' : `the text size on connectors is now ${number(b.connectorFontSize)}`)
@@ -427,16 +447,42 @@ function value(v: unknown): string {
  * "changed the fill of n3 "Billing" to #ff0000" for a few, "changed the fill of 12 shapes (to #ff0000)" for many.
  * `away`: what the line ends with where the look was taken away, for a look that "to none" would say wrongly.
  */
-function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string, away = 'to none'): string[] {
-  const went = (to: unknown): string => (to === undefined ? away : `to ${value(to)}`)
+function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string, away = 'to none', said: (to: unknown) => string = value, ending = ''): string[] {
+  const went = (to: unknown): string => (to === undefined ? away : `to ${said(to)}`)
   return listed(
     changed,
-    (c) => `changed the ${word} of ${name(c.item)} ${went(c.to)}`,
+    (c) => `changed the ${word} of ${name(c.item)} ${went(c.to)}${ending}`,
     (all) => {
       const alike = all.every((c) => same(c.to, all[0].to))
-      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` ${went(all[0].to)}` : ''}`
+      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` ${went(all[0].to)}` : ''}${ending}`
     },
   )
+}
+
+type Styled = { style: object }
+type StyleChange<T> = { item: T; to: unknown }
+
+/**
+ * The items whose value of `key` moved, in one walk, apart from those for which a look keeps a new value beside
+ * it for the way back (`keptUnder` names where; ../model/drawn.ts). An item is in one list at the most. A kept
+ * value that is gone is no change of its own. Where the value moved as well, the kept one is told only where
+ * it is a colour that neither version shows: a value kept beside itself, and one that the look took as it
+ * stood, are told by the value that moved.
+ */
+function styleMoved<T extends Styled>(pairs: ReadonlyArray<{ old: T; now: T }>, key: string, keptUnder: (item: T) => string | undefined): { changed: Array<StyleChange<T>>; kept: Array<StyleChange<T>> } {
+  const changed: Array<StyleChange<T>> = []
+  const kept: Array<StyleChange<T>> = []
+  for (const { old, now } of pairs) {
+    const was = (old.style ?? {}) as Readonly<Record<string, unknown>>
+    const is = (now.style ?? {}) as Readonly<Record<string, unknown>>
+    const moved = !same(was[key], is[key])
+    const name = keptUnder(now)
+    const keeps = name === undefined ? undefined : is[name]
+    const anew = name !== undefined && keeps !== undefined && !same(was[name], keeps)
+    if (anew && (!moved || (!same(keeps, is[key]) && !same(keeps, was[key])))) kept.push({ item: now, to: keeps })
+    else if (moved) changed.push({ item: now, to: is[key] })
+  }
+  return { changed, kept }
 }
 
 function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: SankeysCompared): string[] {
@@ -526,8 +572,9 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
     ),
   )
   for (const [key, word] of SHAPE_STYLE_WORDS) {
-    const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
-    lines.push(...styleLines(changed, word, shapeName, 'shape', SHAPE_STYLE_AWAY[key]))
+    const moved = styleMoved(kept, key, (node) => drawnOf(node)[key])
+    lines.push(...styleLines(moved.changed, word, shapeName, 'shape', SHAPE_STYLE_AWAY[key]))
+    lines.push(...styleLines(moved.kept, word, shapeName, 'shape', undefined, (to) => keptSaid(to, key === 'markColor'), AS_DRAWN))
   }
   lines.push(
     ...listed(
@@ -754,10 +801,11 @@ function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: 
     ),
   )
   for (const [key, word] of CONNECTOR_STYLE_WORDS) {
-    const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
+    const moved = styleMoved(kept, key, () => (CONNECTOR_DRAWN as Readonly<Record<string, string>>)[key])
     // A colour of the text that is taken away is not gone: the text and its plate are drawn in their usual colours.
     const away = (CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined
-    lines.push(...styleLines(changed, word, (e) => `connector ${e.id}`, 'connector', away))
+    lines.push(...styleLines(moved.changed, word, (e) => `connector ${e.id}`, 'connector', away))
+    lines.push(...styleLines(moved.kept, word, (e) => `connector ${e.id}`, 'connector', undefined, keptSaid, AS_DRAWN))
   }
   lines.push(
     ...listed(

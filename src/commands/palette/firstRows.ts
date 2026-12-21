@@ -1343,6 +1343,24 @@ const THE_DOCUMENTS_PHRASES: FirstRows[] = [
  * command). “teams” leads with the lens, the shape right under it. “owns” is the command alone: what led was found
  * by letters and is not listed once a word is found whole. In Basic neither command is at the head: as it was.
  */
+/*
+ * “Set state…” (src/ui/setState): its title typed whole finds it alone, greyed or not. “state” alone is the command's while a shape is selected; with
+ * none the shape of that name leads, as it did, and the command stands greyed under it. On the way to its title (“set”, “set s”, “set st”, “set stat”)
+ * it stands behind what led before it came.
+ */
+const STATE_IS_ITS_OWN_WORD = 'the word is the command that sets a state while a shape is selected; greyed, it stands under the shape of that name'
+const SET_STATE_WHOLE = 'the title typed whole finds the command alone; greyed, it says why'
+const BEHIND_UNTIL_STATE = 'stands behind until “state” is typed whole: what led before the command came leads'
+const THE_STATE_OF_SHAPES: FirstRows[] = [
+  ...inStates(['B1', 'B2', 'STOP_SEEN'], 'set state', ['shape.setState'], SET_STATE_WHOLE, { whole: true }),
+  ...inStates(['B0', 'C1', 'BASIC'], 'set state', ['shape.setState'], SET_STATE_WHOLE, { greyed: ['shape.setState'], whole: true }),
+  ...inStates(['B1', 'B2'], 'state', ['shape.setState', 'insert.ellipse'], STATE_IS_ITS_OWN_WORD),
+  { typed: 'state', state: 'BASIC', first: ['insert.ellipse', 'shape.setState'], greyed: ['shape.setState'], rule: STATE_IS_ITS_OWN_WORD },
+  ...inStates(['B0', 'B1', 'BASIC'], 'set stat', ['view.startView'], BEHIND_UNTIL_STATE),
+  { typed: 'set sta', state: 'B1', first: ['view.startView', 'startEnd.start'], rule: BEHIND_UNTIL_STATE },
+  { typed: 'set', state: 'B2', first: ['build.hours', 'teams.set'], listed: ['shape.setState'], rule: BEHIND_UNTIL_STATE },
+]
+
 const UNDER_WHAT_LED_FOR_TEAMS = 'steps aside for the row under it: what led before the command of a shape’s team came leads'
 const TEAM_IS_ITS_OWN_WORD = 'the word is the command’s own while it can run; greyed, it steps aside for the row under it'
 const THE_LENS_LEADS = 'the shape steps aside for the lens, from “teams” whole'
@@ -2244,7 +2262,8 @@ const THE_DEBUGGERS_WORDS: FirstRows[] = [
   { typed: 'debug', state: 'STOP_SEEN', first: ['debug.toBreakpoint', 'debug.breakpoints.clearAll', 'debug.breakpoint'], listed: THE_WINDOWS_TWO, rule: A_DEBUGGERS_WORD },
   ...['variables', 'locals', 'values'].map((typed): FirstRows => ({ typed, state: 'STOP_SEEN', first: ['debug.watchAway', 'debug.watch'], greyed: ['debug.watch'], whole: true, rule: typed === 'values' ? AS_IT_WAS : A_DEBUGGERS_WORD })),
   { typed: 'inspect', state: 'STOP_SEEN', first: ['view.panel.inspector'], listed: ['debug.watch'], rule: AS_IT_WAS },
-  { typed: 'state', state: 'STOP_SEEN', first: ['insert.ellipse'], listed: ['debug.watch'], rule: AS_IT_WAS },
+  // A shape is selected at the stop: “Set state…” can run and the word is its own; the shape of that name stands under it, the watch window listed still.
+  { typed: 'state', state: 'STOP_SEEN', first: ['shape.setState', 'insert.ellipse'], listed: ['debug.watch'], rule: STATE_IS_ITS_OWN_WORD },
   // THE RUN PLAYS: neither of the window's two can run.
   { typed: 'debug', state: 'PLAYS', first: ['debug.toBreakpoint', 'debug.breakpoints.clearAll', 'debug.breakpoint'], rule: A_DEBUGGERS_WORD },
   { typed: 'variables', state: 'PLAYS', first: THE_WINDOWS_TWO, greyed: THE_WINDOWS_TWO, whole: true, rule: A_DEBUGGERS_WORD },
@@ -2260,7 +2279,7 @@ const THE_DEBUGGERS_WORDS: FirstRows[] = [
   { typed: 'debugging', state: 'B0', first: ['debug.breakpoint', 'debug.toBreakpoint', 'debug.watch'], greyed: ['debug.breakpoint', 'debug.toBreakpoint', 'debug.watch'], whole: true, rule: A_DEBUGGERS_WORD },
   ...['variables', 'locals'].map((typed): FirstRows => ({ typed, state: 'B0', first: THE_WINDOWS_TWO, greyed: THE_WINDOWS_TWO, whole: true, rule: A_DEBUGGERS_WORD })),
   { typed: 'inspect', state: 'B0', first: ['view.panel.inspector'], listed: ['debug.watch'], rule: AS_IT_WAS },
-  { typed: 'state', state: 'B0', first: ['insert.ellipse'], listed: ['debug.watch'], rule: AS_IT_WAS },
+  { typed: 'state', state: 'B0', first: ['insert.ellipse', 'shape.setState'], greyed: ['shape.setState'], listed: ['debug.watch'], rule: STATE_IS_ITS_OWN_WORD },
   ...['stop here', 'break here'].map((typed): FirstRows => ({ typed, state: 'B0', first: ['debug.breakpoint', 'debug.watch'], greyed: ['debug.breakpoint', 'debug.watch'], whole: true, rule: A_DEBUGGERS_WORD })),
   { typed: 'pause here', state: 'B0', first: ['debug.breakpoint', 'debug.watch'], greyed: ['debug.breakpoint', 'debug.watch'], rule: A_DEBUGGERS_WORD },
   // With a shape selected the breakpoint's own command can run, and leads.
@@ -2930,6 +2949,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_STORYS_NEXT_STEP,
   ...THE_STORY_TUTORIAL,
   ...THE_TEAMS,
+  ...THE_STATE_OF_SHAPES,
   ...THE_TEAMS_PHRASES,
   ...THE_TEXT_AT_THE_STEPS_BETWEEN,
   ...THE_TEXT_OF_THE_INTERFACE,

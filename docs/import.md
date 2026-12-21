@@ -77,11 +77,13 @@ Gantt charts and pie charts do not open. If you drop such a file on the drawing,
 ### DOT
 
 A DOT file of Graphviz opens as shapes and connectors. Each node is a shape with its label, each edge is a
-connector with its label, arrowheads and dashes, and each cluster is a zone around its nodes. A record or a
-table keeps its words, one field or row to a line. When every node says its place (`pos`) and the graph has
-no cluster, as in the output of Graphviz's layout programs, the shapes stand where the file puts them, at
-its sizes, and Superglass draws the connectors between them. Any other graph Superglass lays out itself, to
-the right or downwards as the file asks. Only the first graph of a file opens.
+connector with its label, arrowheads and dashes, and each cluster is a zone. A record or a table keeps its
+words, one field or row to a line. When every node says its place (`pos`), as in the output of Graphviz's
+layout programs, the shapes stand where the file puts them, at its sizes, and Superglass draws the
+connectors between them. A cluster is then a zone at its own box in the file (`bb`), and a cluster that
+has no box of its own is left out. So is a cluster whose box cannot be read; the message after opening
+counts both. Any other graph Superglass lays out itself, to the right or downwards
+as the file asks, with each cluster as a zone around its nodes. Only the first graph of a file opens.
 Colours, fonts, pictures, ports and links are left out, and a shape that Superglass does not have becomes a
 plain box. An attribute of a node that is not one of Graphviz's own is not read: the message after opening
 counts those shapes together with the links, as details.

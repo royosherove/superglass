@@ -14,8 +14,8 @@ const asBeginning = (words: string): string => `${words.charAt(0).toUpperCase()}
 /**
  * One copy: its host, under it the whole address where this browser knows it, then whose download it is, what
  * its files weigh and whether the app checks it by itself, and "Forget" at the end. A copy whose address this
- * browser does not know says so in the address's place, with the way to forget it; its "Forget" is greyed and
- * the keyboard still reaches it.
+ * browser does not know shows its host quiet, since only the folder names it, and says so in the address's
+ * place, with the way to forget it; its "Forget" is greyed and the keyboard still reaches it.
  */
 function Row({ row, now }: { row: KeptRow; now: number }) {
   const { asked } = row
@@ -23,7 +23,7 @@ function Row({ row, now }: { row: KeptRow; now: number }) {
   return (
     <li className="kept-list__row" data-kept-row={asked ? 'known' : 'unknown'}>
       <div className="kept-list__what">
-        <span className="kept-list__host" data-linked-host>
+        <span className={asked ? 'kept-list__host' : 'kept-list__host kept-list__host--quiet'} data-linked-host>
           {row.host}
         </span>
         {asked ? (

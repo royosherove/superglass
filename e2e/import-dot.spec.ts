@@ -27,6 +27,15 @@ const PLACED_STANDS = [
   ['east', 200, 200, 144, 72],
 ]
 
+/** Two boxes that say where they stand and a cluster that says its own box round the first of them, in points with y upward. */
+const BOXED = 'digraph {\n  subgraph cluster_hall { label="Hall"; bb="0,50,200,150"; desk [shape=box, pos="100,100", width="1", height="0.5"]; }\n  gate [shape=box, pos="400,100", width="1", height="0.5"];\n  desk -> gate;\n}\n'
+/** Where the two and the zone of the cluster stand in the diagram, with their kinds: the zone at its box, after the shapes. */
+const BOXED_STANDS = [
+  ['box', 'desk', -236, 0, 144, 72],
+  ['box', 'gate', 364, 0, 144, 72],
+  ['zone', 'Hall', -236, 0, 400, 200],
+]
+
 const opened = (file: string): string => `Opened “${file}” as a new diagram, laid out by Superglass in its own colours. Left out: 1 record or table, now a box with its words. The DOT file stays as it is.`
 
 /** What the drawing in front holds, as the page tells it: its labels in the order of the letters, its connectors and the files that it keeps. */
@@ -103,5 +112,21 @@ test('a DOT file whose nodes say where they stand opens with its shapes there, a
     })
   await expect.poll(stands, { timeout: 60_000 }).toEqual(PLACED_STANDS)
   expect((await onStage(page)).connectors).toBe(2)
+  expect(errors).toEqual([])
+})
+
+test('a DOT file that places its nodes and holds a cluster with a box of its own opens with a zone at that box, beside its shapes', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+
+  await letGo(page, [{ name: 'boxed.gv', text: BOXED }])
+  await expect(said(page, 'full', 'boxed.gv')).toHaveText(/^Opened “boxed.gv” as a new diagram, in \S+ own colours\. The DOT file stays as it is\.$/, { timeout: 60_000 })
+  const stands = () =>
+    page.evaluate(() => {
+      const shapes = Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { kind: string; label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>)
+      return shapes.map((shape) => [shape.kind, shape.label, shape.position.x, shape.position.z, shape.size.width, shape.size.depth])
+    })
+  await expect.poll(stands, { timeout: 60_000 }).toEqual(BOXED_STANDS)
+  expect((await onStage(page)).connectors).toBe(1)
   expect(errors).toEqual([])
 })

@@ -46,6 +46,7 @@ import { shapeOptionsCommands } from '../../ui/shapeOptions/commands'
 import { shapeColourCommands } from '../../ui/shapeColours/commands'
 import { drawingLookCommands, fontCommands, iconCommands } from '../../ui/look/commands'
 import { putInCommands } from '../../ui/putIn/commands'
+import { setStateCommands } from '../../ui/setState/setStateCommand'
 import { docTabCommands } from '../../ui/docTabs/commands'
 import { voiceCommands } from '../../ui/voice/commands'
 import { laneCommands } from '../../ui/lanes/commands'
@@ -135,6 +136,8 @@ export function commandDefs(): CommandDef[] {
     ...stepBackCommands(),
     // "Change shape…": the list of every shape, open on what the selected shape is.
     ...turnIntoCommands(),
+    // "Set state…": the menu of the states, beside the selected shapes.
+    ...setStateCommands(),
     // "Connect this shape to…": two shapes that exist, joined by the second one's name.
     ...connectToCommands(),
     // "Add a loop": from the first selected shape to the second, or from one shape to another chosen by its name.

@@ -109,6 +109,8 @@ vi.mock('../factory/observe', async (original) => ({ ...(await original<typeof i
 vi.mock('../api/factoryText', async (original) => ({ ...(await original<typeof import('../api/factoryText')>()), describeFactory: vi.fn(() => 'The factory, as text.\n') }))
 /** The file of the factory as text: what the stand-in for `describeFactory` says, in one fenced block of plain text. */
 const FACTORY_FILE = '```text\nThe factory, as text.\n```\n'
+/** The file of the trace: what the stand-in for `traceText` says, in one fenced block of plain text. */
+const TRACE_FILE = '```text\nThe trace, as text.\n```\n'
 // The bottleneck's one writer, and the rows of what was tried it is handed: a row for each record of the trail, by its name.
 vi.mock('../factory/bottleneck', async (original) => ({
   ...(await original<typeof import('../factory/bottleneck')>()),
@@ -721,7 +723,7 @@ describe('exportDiagram, what it is asked to export', () => {
     useRun.getState().rerun()
     await vi.waitFor(() => expect(useRun.getState().status).toBe('ready'), { timeout: 25_000, interval: 50 })
     const all = await textOf('md', 'trace')
-    expect(all).toEqual({ filename: `${withScenarioName(doc.name, openScenario().name)} - trace.md`, type: 'text/markdown;charset=utf-8', text: 'The trace, as text.\n' })
+    expect(all).toEqual({ filename: `${withScenarioName(doc.name, openScenario().name)} - trace.md`, type: 'text/markdown;charset=utf-8', text: TRACE_FILE })
     expect(calls(traceText)[0][0]).toBe(useRun.getState().run)
     expect(calls(traceText)[0][3]).toBeNull()
     const work = (calls(traceText)[0][2] as RunReader).cases()

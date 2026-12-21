@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { marksOfShapesThatOpen } from './openMarks.ts'
+import { openUnder, shapeMenu } from './shape-menu.ts'
 
 /**
  * A diagram inside a shape in a tab of its own: asked for by the command “Open the diagram inside in a new tab”,
@@ -30,10 +32,10 @@ const titleOf = (page: Page, id: string) => page.evaluate((command) => (window._
 const isInside = (page: Page) => page.evaluate(() => !!window.__app.useDoc.getState().doc.openDiagramId)
 
 /** Adds a shape called `label` with a diagram inside that holds two shapes, and selects it. The stage stays where it is. */
-const shapeWithDiagram = (page: Page, label: string) =>
-  page.evaluate((name) => {
+const shapeWithDiagram = (page: Page, label: string, at = { x: -600, z: -400 }) =>
+  page.evaluate(([name, place]) => {
     const store = () => window.__app.useDoc.getState()
-    const id = store().addNode({ layerId: store().doc.layers[0].id as string, label: name, x: -600, z: -400 }) as string
+    const id = store().addNode({ layerId: store().doc.layers[0].id as string, label: name, ...place }) as string
     store().createSubDiagram(id)
     store().enterDiagram(id)
     const layerId = store().doc.layers[0].id as string
@@ -42,7 +44,7 @@ const shapeWithDiagram = (page: Page, label: string) =>
     store().exitDiagram()
     window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] })
     return id
-  }, label)
+  }, [label, at] as const)
 
 /** Opens the list of commands and types into it. */
 async function typeInList(page: Page, typed: string): Promise<void> {
@@ -186,4 +188,69 @@ test('a paste pressed while the stage rests at the top, on its way from one such
   expect(arrived).toEqual({ steps: before.steps, shapes: 2, inside: true, moving: false })
   await page.keyboard.press('ControlOrMeta+v')
   await expect.poll(stage).toEqual({ ...arrived, steps: before.steps + 1, shapes: 3 })
+})
+
+/** The drawing with two shapes that hold a diagram each, “Kitchen” and “Cellar”, both in sight, nothing selected and the stage at rest. */
+async function kitchenAndCellar(page: Page): Promise<{ drawing: string; kitchen: string; cellar: string }> {
+  await openApp(page)
+  const drawing = (await tabs(page))[0].replace(/\*$/, '')
+  const kitchen = await shapeWithDiagram(page, 'Kitchen', { x: -420, z: -260 })
+  const cellar = await shapeWithDiagram(page, 'Cellar', { x: -420, z: 260 })
+  await page.evaluate(() => {
+    window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] })
+    window.__app.runCommand('view.fit')
+  })
+  await viewAtRest(page)
+  return { drawing, kitchen, cellar }
+}
+
+/** Where the chip in the corner of the shape with this name stands on the page. */
+async function chipOf(page: Page, name: string): Promise<{ x: number; y: number }> {
+  const chip = (await marksOfShapesThatOpen(page)).find((mark) => mark.on === name)
+  expect(chip, `the shape ${name} wears the mark of a shape that opens`).toBeDefined()
+  return chip!
+}
+
+/** Out of the diagram that is open, back to the top of the drawing, where the tab of a diagram inside stays unlit. */
+async function backToTheTop(page: Page, strip: string[]): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect.poll(() => tabs(page)).toEqual(strip)
+  await viewAtRest(page)
+}
+
+test('Ctrl or Cmd held and a click on the chip of a shape gives its diagram a tab and goes in; a plain click on the chip of another shape goes in and lays no tab', async ({ page }) => {
+  const { drawing } = await kitchenAndCellar(page)
+  const kitchen = await chipOf(page, 'Kitchen')
+  await page.keyboard.down('ControlOrMeta')
+  await page.mouse.click(kitchen.x, kitchen.y)
+  await page.keyboard.up('ControlOrMeta')
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Kitchen*'])
+  await viewAtRest(page)
+  expect(await isInside(page)).toBe(true)
+  await backToTheTop(page, [`${drawing}*`, 'Inside Kitchen'])
+  const cellar = await chipOf(page, 'Cellar')
+  await page.mouse.click(cellar.x, cellar.y)
+  await expect.poll(() => isInside(page)).toBe(true)
+  await viewAtRest(page)
+  expect(await tabs(page)).toEqual([`${drawing}*`, 'Inside Kitchen'])
+})
+
+test('the row under “More” of a shape’s right-click menu gives its diagram a tab, and so does a click with Ctrl or Cmd held on the row that opens the diagram', async ({ page }) => {
+  const { drawing, kitchen, cellar } = await kitchenAndCellar(page)
+  const rightClick = async (shape: string): Promise<void> => {
+    const on = await shapeOnPage(page, shape)
+    await page.mouse.click(on.x, on.y, { button: 'right' })
+    await expect(shapeMenu(page)).toBeVisible()
+  }
+  await rightClick(kitchen)
+  await (await openUnder(page, 'More')).getByRole('menuitem', { name: await titleOf(page, IN_TAB) }).click()
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Kitchen*'])
+  await viewAtRest(page)
+  await backToTheTop(page, [`${drawing}*`, 'Inside Kitchen'])
+  await rightClick(cellar)
+  // At the first level one row alone goes inside: the row of the tab stands one level down.
+  await shapeMenu(page).getByRole('menuitem', { name: /^Open the diagram inside/ }).click({ modifiers: ['ControlOrMeta'] })
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Kitchen', 'Inside Cellar*'])
+  await viewAtRest(page)
+  expect(await isInside(page)).toBe(true)
 })

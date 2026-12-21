@@ -476,6 +476,42 @@ function place(value: unknown): string {
 const IN_PERSPECTIVE: Projection = 'perspective'
 const ORTHOGRAPHIC: Projection = 'orthographic'
 
+/** The most letters of the line of one camera: the longest that a file brings is 204. */
+const LONGEST_CAMERA_LINE = 240
+
+/** The mark that `show` sets where it cuts a text. */
+const CUT = '\u2026'
+
+const BACKSLASH = 0x5c
+const QUOTATION_MARK = 0x22
+/** True where two units on end are the two halves of one mark. */
+const pairAt = (line: string, at: number): boolean => (line.charCodeAt(at) & 0xfc00) === 0xd800 && (line.charCodeAt(at + 1) & 0xfc00) === 0xdc00
+
+/**
+ * A line of bare words and of texts as `show` writes them, in `most` letters at the most. A cut is said by the
+ * mark of a cut and closes the text that it falls in; it parts no mark that is written out (the six letters of
+ * a mark by its number, the two of a quotation mark or a line break) and no pair of surrogates.
+ */
+function heldTo(line: string, most: number): string {
+  if (line.length <= most) return line
+  let kept = 0
+  let closes = false
+  let inText = false
+  for (let at = 0; at < line.length; ) {
+    const unit = line.charCodeAt(at)
+    if (inText && unit === BACKSLASH) at += line[at + 1] === 'u' ? 6 : 2
+    else if (pairAt(line, at)) at += 2
+    else {
+      if (unit === QUOTATION_MARK) inText = !inText
+      at += 1
+    }
+    if (at + CUT.length + (inText ? 1 : 0) > most) break
+    kept = at
+    closes = inText
+  }
+  return `${line.slice(0, kept)}${CUT}${closes ? '"' : ''}`
+}
+
 /** The line of the camera of a saved view: where it stands and what it looks at; none for a view that says no camera. */
 function cameraLines(view: SavedView): string[] {
   if (typeof view.pose !== 'object' || view.pose === null) return []
@@ -484,7 +520,7 @@ function cameraLines(view: SavedView): string[] {
   if (pose.projection !== undefined && pose.projection !== IN_PERSPECTIVE) parts.push(word(pose.projection, PROJECTIONS))
   // Nothing reads the zoom of a view in perspective.
   if (pose.projection === ORTHOGRAPHIC) parts.push(`zoom ${amount(pose.zoom)}`)
-  return [parts.join(', ')]
+  return [heldTo(parts.join(', '), LONGEST_CAMERA_LINE)]
 }
 
 function describeContent(doc: ArchDocument, content: DiagramContent, indent: string): string[] {

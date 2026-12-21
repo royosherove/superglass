@@ -3,13 +3,15 @@ import type { SimilarBy } from '../../model/diagrams'
 import type { LinkAddress } from '../../model/linkAddress'
 import { addressLinkedBy, OPENS_LINKED, opensItsLink } from '../../model/linkedDiagram'
 import type { ID, NodeItem, SubDiagram } from '../../model/types'
+import { clicksInsideAreAnsweredBy } from '../../scene/clickGoesInside'
 import { closeToRoot } from '../../scene/diagramTransition'
 import { addressesAreAskedBy, linksAreFollowedBy } from '../../scene/linkFollower'
 import { useDoc } from '../../store/docStore'
 import { selectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { openLinkOf } from '../../ui/docTabs/linked'
-import { openPlaceHere, openPlaceOf, whyNoPlaceHere, whyNoPlaceOf } from '../../ui/docTabs/placeTabs'
+import { openPlaceHere, whyNoPlaceHere, whyNoPlaceOf } from '../../ui/docTabs/placeTabs'
+import { insideByClick, openInTabOf } from '../../ui/docTabs/tabByClick'
 import { isChecking } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
 import { askToForget } from '../../ui/linked/forget'
@@ -39,6 +41,9 @@ import { collapseDiagram } from './tools'
 // web opens the copy the workspace keeps of it, or is asked about first: who sees to that is said in the same way.
 linksAreFollowedBy(openLinkOf)
 addressesAreAskedBy((address, shape) => void goKept(address, false, shape))
+// The tabs answer a click that goes inside a shape too, on its chip and on the row of its menu: with the key
+// held the diagram inside gets its tab (scene/clickGoesInside.ts says why neither can name the tabs).
+clicksInsideAreAnsweredBy(insideByClick)
 
 function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
@@ -84,7 +89,7 @@ function whyNoTab(): string | undefined {
 async function openInTab(): Promise<void> {
   const node = onlySelectedNode()
   if (!node) openPlaceHere()
-  else if (openPlaceOf(node.id).key !== undefined) await goInsideByPress(node.id, { create: false })
+  else await openInTabOf(node.id)
 }
 
 /**

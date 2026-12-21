@@ -40,6 +40,7 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^arrange\.(rotateCw|rotateCcw)$/, 'Select a shape first'],
   [/^style\.(line\.|cycleDash$|cycleRouting$|cycleArrows$)/, 'Select a connector first'],
   [/^style\.zoneDash$/, 'Select a zone first'],
+  [/^shape\.setState$/, 'Select a shape first'],
   [/^style\.reverse$/, 'Select a connector, or two shapes that a connector joins'],
   [/^style\.(copy|fontLarger|fontSmaller)$/, 'Select a shape or a connector first'],
   [/^style\.(bold|italic)$/, 'Select a shape first'],

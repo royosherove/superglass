@@ -564,6 +564,8 @@ const VIEW: MenuSpec = {
     // ones inside its shapes is a change of view, so it lives here; one row, to keep this menu on the screen.
     subThatSaysWhy('Diagram inside', [
       named('diagram.open', 'Open the diagram inside'),
+      // The same diagram with a tab of its own on the strip of open diagrams (src/ui/docTabs/placeTabs.ts).
+      titled('diagram.openInTab'),
       named('diagram.close', 'Back to the diagram above'),
       // Out of the diagram inside, to a shape a connector leads to (src/ui/inside/outsideCommand.ts).
       named('diagram.goOutside', 'Go to a shape outside this diagram'),

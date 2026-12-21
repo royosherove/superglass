@@ -26,6 +26,8 @@ export const defaults = (of: 'node' | 'edge' | 'graph', attributes: Attributes):
 export const subgraph = (name: string, ...lines: string[]): string => `subgraph ${id(name)} {\n${lines.join('\n')}\n}`
 /** A cluster with its title and what stands in it. */
 export const cluster = (name: string, title: string, ...lines: string[]): string => subgraph(`cluster_${name}`, `label=${id(title)};`, ...lines)
+/** The box that the braces around this statement say of themselves: its lower left corner and then its upper right, as the file writes them. */
+export const box = (bb: string): string => `bb=${id(bb)};`
 export const digraph = (...lines: string[]): string => `digraph {\n${lines.join('\n')}\n}\n`
 export const graph = (...lines: string[]): string => `graph {\n${lines.join('\n')}\n}\n`
 export const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)

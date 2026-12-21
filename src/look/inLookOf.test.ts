@@ -70,6 +70,28 @@ describe('the older of two versions of a drawing in the look of the newer one', 
     expect(whatChanged(onGround, newer).map((changed) => [changed.kind, changed.name, ...changed.which].join(' '))).toEqual(['drawing Turned restyled other', 'shape Area restyled'])
   })
 
+  it('keeps the canvas that the turn of the older version alone leaves to keep, where the newer version keeps one', () => {
+    const newer = after(drawn, [{ op: 'setSettings', background: '#d7e3c1' }, { op: 'setSettings', palette: 'dark' }])
+    expect(newer.settings.paletteOver).toBe('#d7e3c1')
+    const older = inLookOf(drawn, newer)
+    expect(older.settings.paletteOver).toBe(drawn.settings.background)
+    expect({ ...older, settings: { ...older.settings, paletteOver: newer.settings.paletteOver } }).toEqual(newer)
+    // The drawing is flagged as before, and its flag says that more than the look changed.
+    expect(whatChanged(drawn, newer).map((changed) => [changed.kind, changed.name, ...changed.which].join(' '))).toEqual(['drawing Turned restyled other'])
+    expect(whatChanged(drawn, dark).map((changed) => [changed.kind, changed.name, ...changed.which].join(' '))).toEqual(['drawing Turned restyled'])
+  })
+
+  it('is turned once in a comparison of five thousand shapes, with a colour and a canvas set before the turn', () => {
+    const many = after(drawn, Array.from({ length: 5000 }, (_, at): Op => ({ op: 'addShape', id: `crate${at}`, kind: 'box', label: `Crate ${at}`, position: { x: (at % 100) * 200, z: Math.floor(at / 100) * 200 } })))
+    const newer = after(many, [{ op: 'updateShape', shape: 'crate7', style: { stroke: '#121212' } }, { op: 'setSettings', background: '#d7e3c1' }, { op: 'setSettings', palette: 'dark' }])
+    const turns = vi.mocked(applyLook)
+    turns.mockClear()
+    expect(describeChanges(many, newer)).toHaveLength(3)
+    expect(turns).toHaveBeenCalledTimes(1)
+    whatChanged(many, newer)
+    expect(turns).toHaveBeenCalledTimes(2)
+  })
+
   it('is turned once in each comparison, and not at all where both versions say the same look', () => {
     const turns = vi.mocked(applyLook)
     turns.mockClear()

@@ -1234,6 +1234,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The command of the dashes of a zone has the shorter title of the two that say "dashes": with no zone selected it took the first row, greyed, from what led before it came (the dashes of a connector for "dashed"), and Enter did nothing. It leads once a zone is selected and it can run.',
   },
+  {
+    aside: 'shape.setState',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['state'],
+    unless: 'shape.setState',
+    inBasicToo: true,
+    why: 'The command that sets the state of the selected shapes says "state" in its title: with no shape selected it took the first row, greyed, from the shape of that name, which can be inserted, and Enter did nothing. The shape leads again there and the command stands right under it. "state" is the word of the command where it can run, with a shape selected.',
+  },
 ]
 
 /**
@@ -1728,5 +1737,10 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['sankey', 'sankeys'],
     alsoWhileItCannotRun: true,
     why: 'The commands of a picked Sankey have "Sankey" in their titles and rest unless a bar or a band of one is picked. They stand behind until "sankey" is typed whole and, while they cannot run, behind whatever is typed: with nothing of a Sankey picked "sankey" leads with the command that adds one, as before they came, and "s3", "plain" and "make a" with what they led with.',
+  },
+  {
+    commands: ['shape.setState'],
+    words: ['state'],
+    why: 'The command that sets the state of the selected shapes has the shortest title that begins with "set": it led "set" where the command that sets a breakpoint led, "set s" where the one that sets a start point led, and "set st" where the one that sets the start view led. A new command takes no leading row from a typing that led before it came. It stands behind until "state" is typed whole; for "state" alone its pair above says who leads.',
   },
 ]

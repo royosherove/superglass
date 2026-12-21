@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { cluster, defaults, digraph, edge, graph, node, set, subgraph } from './testing/file'
+import { box, cluster, defaults, digraph, edge, graph, node, set, subgraph } from './testing/file'
 import { joinsOf, labelsOf, leftOutOf, opened, refusalOf } from './testing/read'
+import { walk } from './walk'
+
+/** The box that each cluster of a text says of itself, as it is written, in the order of the clusters. */
+function boxesOf(text: string): Array<string | undefined> {
+  const read = walk(text)
+  read.on(Infinity)
+  const walked = read.end()
+  if ('kind' in walked) throw new Error(`refused: ${walked.kind}`)
+  return walked.zones.map((zone) => zone.look.bb)
+}
 
 describe('a DOT graph as a drawing', () => {
   it('makes two ellipses and one connector with an arrow at its end of a digraph of two nodes and one edge', () => {
@@ -120,6 +130,24 @@ describe('a DOT graph as a drawing', () => {
     const read = opened(digraph(cluster('one', 'One', node('a')), 'subgraph cluster_one { b }'))
     expect(read.drawn.zones).toEqual([{ label: 'One' }])
     expect(read.drawn.shapes.map((shape) => shape.zone)).toEqual([0, 0])
+  })
+
+  it('hands no box down: a cluster wears the one that stands between its own braces, and none of the graph, of a cluster or of other braces around it', () => {
+    const bare = 'subgraph cluster_bare { a }'
+    expect(boxesOf(digraph(box('0,0,9,9'), bare))).toEqual([undefined])
+    expect(boxesOf(digraph(defaults('graph', { bb: '0,0,9,9' }), bare))).toEqual([undefined])
+    expect(boxesOf(digraph(subgraph('cluster_around', box('0,0,9,9'), bare)))).toEqual(['0,0,9,9', undefined])
+    expect(boxesOf(digraph(`{ ${box('0,0,9,9')} ${bare} }`))).toEqual([undefined])
+    expect(boxesOf(digraph(subgraph('cluster_around', `{ ${box('0,0,9,9')} }`, subgraph('row', box('1,1,8,8')), 'a')))).toEqual([undefined])
+    // Its title and its direction are still those of the braces around it.
+    expect(opened(digraph('label=Yard;', box('0,0,9,9'), bare)).drawn.zones).toEqual([{ label: 'Yard' }])
+  })
+
+  it('takes the box of a cluster from the bare key and from a graph statement with a list, and of a cluster that is written twice the one that it said last', () => {
+    expect(boxesOf(digraph(subgraph('cluster_one', box('1,2,3,4'), 'a')))).toEqual(['1,2,3,4'])
+    expect(boxesOf(digraph(subgraph('cluster_one', defaults('graph', { bb: '1,2,3,4' }), 'a')))).toEqual(['1,2,3,4'])
+    expect(boxesOf(digraph(subgraph('cluster_one', box('1,2,3,4'), 'a'), subgraph('cluster_one', 'b')))).toEqual(['1,2,3,4'])
+    expect(boxesOf(digraph(subgraph('cluster_one', box('1,2,3,4'), 'a'), subgraph('cluster_one', box('5,6,7,8'), 'b')))).toEqual(['5,6,7,8'])
   })
 
   it('joins a cluster past the thirty-second inside one another to the one around it, and counts it', () => {

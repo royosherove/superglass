@@ -6,10 +6,8 @@ import { getCommand, registerCommands, unregisterCommands } from '../../commands
 import { whyNot } from '../../model/putIn'
 import type { ID } from '../../model/types'
 import { useUI } from '../../store/uiStore'
-import { BESIDE } from '../suggest/place'
-import { shapeOnScreen } from '../whatIs/onStage'
+import { besideShapes } from '../whatIs/onStage'
 import { openPutInMenu } from './store'
-import type { PutInMenuAt } from './store'
 import { HINT, KEYWORDS, TITLE } from './words'
 
 /**
@@ -29,16 +27,6 @@ function unavailable(): string | undefined {
   return whyNot(currentDoc(), selectedShapes()) ?? undefined
 }
 
-/**
- * Where the menu opens: beside the upper right-hand corner of what is selected, so that the shapes are seen
- * beside its rows; in the window's upper middle where the stage shows none of them.
- */
-function besideSelection(): PutInMenuAt {
-  const boxes = selectedShapes().flatMap((id) => shapeOnScreen(id) ?? [])
-  if (boxes.length === 0) return { x: window.innerWidth / 2, y: window.innerHeight / 3 }
-  return { x: Math.max(...boxes.map((box) => box.left + box.width)) + BESIDE, y: Math.min(...boxes.map((box) => box.top)) }
-}
-
 function defs(): CommandDef[] {
   return [
     {
@@ -49,7 +37,7 @@ function defs(): CommandDef[] {
       // Not heard while a name is typed: a key that types (Option+I is "ˆ" on a Mac) is the field's, by the app's rule for every key.
       keys: ['Alt+I'],
       enabled: () => unavailable() === undefined,
-      run: () => openPutInMenu(besideSelection()),
+      run: () => openPutInMenu(besideShapes(selectedShapes())),
       meta: { hint: HINT, unavailable },
     },
   ]

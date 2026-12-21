@@ -87,6 +87,12 @@
   overflow-wrap: anywhere;
 }
 
-.kept-list__detail {
+/* A host that only the folder names is as large and as whole, in the plain weight. */
+.kept-list__host--quiet {
+  font-weight: 400;
+}
+
+.kept-list__detail,
+.kept-list__host--quiet {
   color: var(--text-muted);
 }

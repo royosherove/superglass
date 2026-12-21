@@ -510,11 +510,14 @@ describe('diagrams inside shapes, diving and layer focus', () => {
     ['diagram.create', 'Create a diagram inside'],
     ['diagram.remove', 'Remove the diagram inside'],
   ] as const
+  const IN_TAB = 'diagram.openInTab'
 
   it('groups the diagram commands under View > Diagram inside, in the order they are reached for', () => {
     const group = findSubmenu(resolveMenu(menu('view'), context()), 'Diagram inside')
     expect(group.rows.map((r) => (r.type === 'command' ? r.title : r.type === 'submenu' ? `> ${r.title}` : r.type))).toEqual([
       'Open the diagram inside',
+      // The row of the tab has no words of its own: with no registry to ask it names its command.
+      IN_TAB,
       'Back to the diagram above',
       'Go to a shape outside this diagram',
       'Back to the top',
@@ -525,12 +528,26 @@ describe('diagrams inside shapes, diving and layer focus', () => {
       '> Use this diagram for',
     ])
     expect(commandIdsIn(group.rows)).toEqual([
-      ...DIAGRAM_ROWS.map(([id]) => id),
+      DIAGRAM_ROWS[0][0],
+      IN_TAB,
+      ...DIAGRAM_ROWS.slice(1).map(([id]) => id),
       'diagram.applySimilar.type',
       'diagram.applySimilar.shape',
       'diagram.applySimilar.text',
       'diagram.applySimilar.colour',
     ])
+  })
+
+  it('has the command that gives the diagram inside its tab directly under “Open the diagram inside”, by the title of the registry, and greyed it says why', () => {
+    const why = 'Close one of the four first'
+    const rows = (enabled: boolean): MenuRow[] => {
+      const lookup: CommandLookup = { ...lookupOf([command('diagram.open'), command(IN_TAB, { title: 'A tab for what is inside', enabled: () => enabled })]), why: () => why }
+      return findSubmenu(resolveMenu(menu('view'), { ...context(), lookup }), 'Diagram inside').rows
+    }
+    expect(commandIdsIn(rows(true)).slice(0, 2)).toEqual(['diagram.open', IN_TAB])
+    expect(findCommand(rows(true), IN_TAB)).toEqual({ type: 'command', id: IN_TAB, title: 'A tab for what is inside', enabled: true })
+    expect(findCommand(rows(false), IN_TAB)).toMatchObject({ enabled: false, reason: why })
+    expect(findSubmenu(resolveMenu(menu('view'), context()), 'Diagram inside').saysWhy).toBe(true)
   })
 
   it('shows every diagram row greyed out until its command is registered, then live', () => {

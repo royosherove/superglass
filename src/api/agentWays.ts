@@ -796,6 +796,7 @@ const WAYS: AgentWayTable['ways'] = {
   'shape.colours': { op: 'updateShape' },
   'shape.coloursAsDrawn': { op: 'updateShape' },
   'shape.turnInto': { op: 'updateShape' },
+  'shape.setState': { op: 'updateShape' },
   'shape.putIn': { op: 'updateShape' },
   // Offers the shapes that go with a shape; an agent adds a shape and connects it.
   'suggest.open': { op: 'addShape' },

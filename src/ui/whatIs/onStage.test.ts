@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import { setTextBoxes } from '../../scene/factory/stageText'
 import { useDoc } from '../../store/docStore'
-import { shapeOnScreen, textsOnScreen } from './onStage'
+import { besideShapes, shapeOnScreen, textsOnScreen } from './onStage'
 
 /**
  * What is asked of the stage about a shape in hand: its own box, and apart from it where the scene wrote its
@@ -54,5 +54,23 @@ describe('the box of a shape on the screen', () => {
     setTextBoxes('hand', [{ x: 300, y: 200, width: 56, height: 16 }])
     setTextBoxes('badges', [{ x: 300, y: 420, width: 92, height: 18 }])
     expect(shapeOnScreen('a')).toEqual(alone)
+  })
+})
+
+describe('where a menu about shapes opens', () => {
+  it('is beside the upper right-hand corner of the shapes together, a small gap away', () => {
+    const drawing = useDoc.getState().doc
+    drawing.nodes.far = createNode({ id: 'far', layerId: drawing.layers[0].id, kind: 'roundedBox', x: 300, z: 200 })
+    useDoc.setState({ doc: { ...drawing } })
+    const [near, far] = [shapeOnScreen('a')!, shapeOnScreen('far')!]
+    expect(far.left).toBeGreaterThan(near.left)
+    expect(far.top).toBeGreaterThan(near.top)
+    expect(besideShapes(['a', 'far'])).toEqual({ x: far.left + far.width + 8, y: near.top })
+    expect(besideShapes(['a'])).toEqual({ x: near.left + near.width + 8, y: near.top })
+  })
+
+  it('is the upper middle of the window where the stage shows none of them', () => {
+    expect(besideShapes([])).toEqual({ x: window.innerWidth / 2, y: window.innerHeight / 3 })
+    expect(besideShapes(['gone'])).toEqual({ x: window.innerWidth / 2, y: window.innerHeight / 3 })
   })
 })

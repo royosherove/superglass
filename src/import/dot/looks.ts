@@ -41,6 +41,8 @@ export interface EdgeLook extends Look, Styled {
 }
 export interface GraphLook extends Look {
   rankdir?: string
+  /** The box that the file gives these braces, as it is written: no more of it than a box is read from. It is of these braces alone. */
+  bb?: string
 }
 
 /** The most signs of a value that is one word of a fixed list: a longer one is none of them. */
@@ -51,6 +53,8 @@ const STYLE = 200
 const NUMBER = DOT_LIMITS.numberSigns + 1
 /** The most signs of a place that are kept: two numbers, the comma after the first and the sign that ends the second. */
 const PLACE = 2 * NUMBER
+/** The most signs of a box that are kept: four numbers and the sign after each, so that a fifth number is seen by its comma. */
+const BOX = 4 * NUMBER
 
 const LINKS: ReadonlySet<string> = new Set(
   ['', 'head', 'tail', 'edge', 'label'].flatMap((end) => ['URL', 'href', 'target', 'tooltip'].map((key) => end + key)),
@@ -105,7 +109,16 @@ export function edgeSays(look: EdgeLook, key: string, value: Id): void {
 }
 
 export function graphSays(look: GraphLook, key: string, value: Id): void {
-  if (!shared(look, key, value) && key === 'rankdir') look.rankdir = value.text.slice(0, WORD)
+  if (shared(look, key, value)) return
+  if (key === 'rankdir') look.rankdir = value.text.slice(0, WORD)
+  else if (key === 'bb') look.bb = value.text.slice(0, BOX)
+}
+
+/** What braces take over of the braces around them: everything that those say of themselves but their box. */
+export function handedDown(around: GraphLook = {}): GraphLook {
+  const look = { ...around }
+  delete look.bb
+  return look
 }
 
 const KINDS: ReadonlyMap<string, ShapeKind> = new Map<string, ShapeKind>([

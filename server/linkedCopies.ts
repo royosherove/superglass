@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { isHash } from '../src/files/sha256'
@@ -185,18 +185,35 @@ function lookAt(file: string): Stats | undefined {
 /** True where the folder is there as a folder of its own: nothing is read or written through a link to another place. */
 const isOwnFolder = (folder: string): boolean => lookAt(folder)?.isDirectory() === true
 
+/** True for a plain file that bears one name: under a second name the folder would hold a file of another place. */
+const isOwnFile = (seen: Stats | undefined): boolean => seen?.isFile() === true && seen.nlink <= 1
+
 /**
- * A whole file as text; null where it is no plain file of UTF-8 that weighs `most` bytes at the most. Never
- * through a link (what lies outside the folder is not read), and never waiting for what is no file. It is looked
- * at first: not every system can refuse a link or a pipe at the open.
+ * Which folder of its own lies at a path, by its device and its inode number, both exact: two looks that
+ * answer the same saw the same folder. Null where no folder lies there, a link does, or it cannot be looked at.
+ */
+function ownFolderAt(folder: string): string | null {
+  try {
+    const seen = lstatSync(folder, { bigint: true, throwIfNoEntry: false })
+    return seen?.isDirectory() === true ? `${seen.dev}:${seen.ino}` : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A whole file as text; null where it is no plain file of UTF-8 that bears one name and weighs `most` bytes at
+ * the most. Never through a link (what lies outside the folder is not read), and never waiting for what is no
+ * file. It is looked at first: not every system can refuse a link or a pipe at the open, and none refuses a
+ * second name there.
  */
 function textOf(file: string, most: number): string | null {
-  if (lookAt(file)?.isFile() !== true) return null
+  if (!isOwnFile(lookAt(file))) return null
   let handle: number | null = null
   try {
     handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
     const stat = fstatSync(handle)
-    if (!stat.isFile() || stat.size > most) return null
+    if (!isOwnFile(stat) || stat.size > most) return null
     const buffer = Buffer.alloc(stat.size)
     if (readSync(handle, buffer, 0, buffer.length, 0) !== buffer.length) return null
     return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
@@ -204,6 +221,23 @@ function textOf(file: string, most: number): string | null {
     return null
   } finally {
     if (handle !== null) closeSync(handle)
+  }
+}
+
+/**
+ * The names of a folder, sorted, as far as `MOST_NAMES` and one more: no more of the folder is read than that.
+ * Where the folder holds more, which of its names these are is the disk's choice. Throws where it cannot be read.
+ */
+function namesOf(folder: string): string[] {
+  const opened = opendirSync(folder)
+  try {
+    const names: string[] = []
+    for (let entry = opened.readSync(); entry !== null; entry = opened.readSync()) {
+      if (names.push(entry.name) > MOST_NAMES) break
+    }
+    return names.sort()
+  } finally {
+    opened.closeSync()
   }
 }
 
@@ -427,7 +461,7 @@ export function noRoomFor(dir: string, target: LinkAddress): 'full' | 'cannot-ke
   let names: string[]
   try {
     accessSync(place.folder, constants.W_OK)
-    names = readdirSync(place.folder)
+    names = namesOf(place.folder)
   } catch {
     return 'cannot-keep'
   }
@@ -590,40 +624,55 @@ export interface ListedCopy {
   fetchedHere: boolean
 }
 
+/** The row of the copy at a place; null where its small file is not one of this version that reads as this server writes one, with a host that a link can have. */
+function listedAt(place: Place): ListedCopy | null {
+  let said: unknown
+  try {
+    said = JSON.parse(textOf(at(place, SMALL), SMALL_BYTES) ?? '')
+  } catch {
+    return null
+  }
+  const copy = keptOf(said)
+  if (copy === null) return null
+  const { version, host } = said as Record<string, unknown>
+  const named = typeof host === 'string' ? readLinkAddress(`https://${host}/`) : null
+  if (version !== VERSION || named === null || 'refused' in named || named.host !== host) return null
+  const bytes = [COPY, SMALL, NEXT, PREVIOUS].reduce((sum, ending) => {
+    const there = lookAt(at(place, ending))
+    return there?.isFile() ? sum + there.size : sum
+  }, 0)
+  return { hash: place.hash, host: named.host, fetched: copy.facts.fetched, bytes, fetchedHere: wroteHere.get(at(place, COPY)) === saidOf(copy) }
+}
+
 /**
  * The copies that the folder keeps, `MOST_ADDRESSES` of them at the most, and whether it holds more than were
  * looked at. A copy is a small file of this version that reads field by field as this server writes one, and
  * whose host is a name that the host of a link can have. Only the folder's names and its small files are read,
  * each as every file here is: to its bound, never through a link, never waiting for what is no file. What a
  * copy weighs is looked at and not opened. Nothing where the folder is not the server's own: listing makes none.
+ * The folder is looked at again after its names and after each small file are read: where it is no longer the
+ * folder that was seen first, the list answers no copies and reads nothing more.
  */
 export function listCopies(dir: string): { copies: ListedCopy[]; more: boolean } {
   const folder = path.join(dir, LINKED_FOLDER)
-  let names: string[] = []
+  const nothing = (): { copies: ListedCopy[]; more: boolean } => ({ copies: [], more: false })
+  const seenFirst = ownFolderAt(folder)
+  if (seenFirst === null) return nothing()
+  const standsYet = (): boolean => ownFolderAt(folder) === seenFirst
+  let names: string[]
   try {
-    if (isOwnFolder(folder)) names = readdirSync(folder)
+    names = namesOf(folder)
   } catch {
     // A folder that cannot be read lists nothing.
+    return nothing()
   }
+  if (!standsYet()) return nothing()
   const smallFiles = names.slice(0, MOST_NAMES).filter((name) => SMALL_FILE.test(name))
-  const copies = smallFiles.slice(0, MOST_ADDRESSES).flatMap((name): ListedCopy[] => {
-    const place: Place = { folder, hash: name.slice(0, name.indexOf('.')) }
-    let said: unknown
-    try {
-      said = JSON.parse(textOf(at(place, SMALL), SMALL_BYTES) ?? '')
-    } catch {
-      return []
-    }
-    const copy = keptOf(said)
-    if (copy === null) return []
-    const { version, host } = said as Record<string, unknown>
-    const named = typeof host === 'string' ? readLinkAddress(`https://${host}/`) : null
-    if (version !== VERSION || named === null || 'refused' in named || named.host !== host) return []
-    const bytes = [COPY, SMALL, NEXT, PREVIOUS].reduce((sum, ending) => {
-      const there = lookAt(at(place, ending))
-      return there?.isFile() ? sum + there.size : sum
-    }, 0)
-    return [{ hash: place.hash, host: named.host, fetched: copy.facts.fetched, bytes, fetchedHere: wroteHere.get(at(place, COPY)) === saidOf(copy) }]
-  })
+  const copies: ListedCopy[] = []
+  for (const name of smallFiles.slice(0, MOST_ADDRESSES)) {
+    const listed = listedAt({ folder, hash: name.slice(0, name.indexOf('.')) })
+    if (!standsYet()) return nothing()
+    if (listed !== null) copies.push(listed)
+  }
   return { copies, more: names.length > MOST_NAMES || smallFiles.length > MOST_ADDRESSES }
 }

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- In the list of kept copies of linked diagrams, the host of a copy that this browser cannot match to
+  an address is shown quieter, because only the folder names it.
+- The trace, exported as Markdown, is one fenced block of plain text: a Markdown viewer shows it row
+  by row, every name as it is written.
+- "Open the diagram inside in a new tab" has two more places: under More in the right-click menu of a
+  shape that holds a diagram, and in View, Diagram inside. With the Select tool you can also hold Ctrl
+  (Cmd on a Mac) and click the chip in the corner of the shape, or hold the key and click "Open the
+  diagram inside" in the right-click menu: you go inside and the diagram gets its tab. A plain click
+  goes inside and lays no tab. When four such tabs are open, the click says so and you stay where you are.
+- Set the state of the selected shapes from the list of commands: type "set state", press Enter, then
+  pick planned, built, tested, open or closed, a state that the drawing already uses, or type a word of
+  your own. None takes it off.
+- An agent that reads what changed in a drawing is now told a colour that was set just before the drawing
+  was turned to Dark or Neon in the same step: on a shape, on a connector or on the canvas. The look shows
+  its own colour, and As drawn brings yours back. In the outline of a drawing, the line of a saved view's
+  camera is 240 letters at the most.
 - An agent that replaces the steps of a story and gives a step a new id, with its looks, is told
   that looks of shapes went only for the looks that the steps with new ids do not bring. A step
   that keeps its id is counted on its own.
@@ -35,8 +51,9 @@
 - The factory as text, exported as Markdown, is one fenced block of plain text: a Markdown viewer
   shows every line as it is written, indents and all.
 - A DOT file that Graphviz has laid out opens with its shapes where the file puts them, at the sizes of
-  the file: every node needs a `pos`, and the graph no cluster. Superglass draws the connectors between
-  them, and lays out any other DOT file itself.
+  the file: every node needs a `pos`. Each cluster is a zone at its own box in the file (`bb`), and a
+  cluster with no box of its own is left out. Superglass draws the connectors between the shapes, and
+  lays out any other DOT file itself.
 - The label that a draw.io connector carries itself opens in its own text colour and on its own
   background. A black, white or grey background takes the colour of Superglass's canvas; black, white
   or grey words with no background, and a text colour that you could not read, open in Superglass's own.

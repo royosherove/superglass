@@ -18,13 +18,19 @@ const onGround = (doc: ArchDocument, look: DrawingLook): boolean => typeof doc.s
  * that was laid with a canvas colour of its own keeps nothing for the way back: there the zones are reckoned
  * against that colour and the older canvas stays, so that the colour is still a difference. A drawing that
  * stood on the canvas of the look before its turn keeps nothing either: a canvas colour that it was given after
- * the turn reads as one that came with it, and a zone may then be said as changed. What the newer version keeps
- * for the way back is taken as it stands: it is no difference of its own.
+ * the turn reads as one that came with it, and a zone may then be said as changed.
+ *
+ * Where the newer version keeps a canvas for the way back, the answer keeps the one that the turn of the older
+ * version alone leaves to keep: a canvas colour that was set just before the turn is then a difference between
+ * the two. Where the newer version keeps none, neither does the answer.
  */
 export function inLookOf(older: ArchDocument, newer: ArchDocument): ArchDocument {
   const look = newer.settings.palette
   if (older.settings.palette === look || !turns(older.settings.palette) || !turns(look)) return older
   const own = look !== undefined && newer.settings.paletteOver === undefined && !onGround(newer, look)
-  const { doc } = applyLook(older, look ?? 'none', keptOf(older.settings), own ? newer.settings.background : undefined)
-  return { ...doc, settings: withKept(own ? { ...doc.settings, background: older.settings.background } : doc.settings, keptOf(newer.settings)) }
+  const turn = applyLook(older, look ?? 'none', keptOf(older.settings), own ? newer.settings.background : undefined)
+  const { doc } = turn
+  const kept = keptOf(newer.settings)
+  const laid = kept?.over === undefined ? kept : turn.kept?.over === undefined ? { look: kept.look } : { look: kept.look, over: turn.kept.over }
+  return { ...doc, settings: withKept(own ? { ...doc.settings, background: older.settings.background } : doc.settings, laid) }
 }

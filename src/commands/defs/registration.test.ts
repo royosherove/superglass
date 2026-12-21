@@ -495,6 +495,7 @@ const KEYS: Record<string, string[]> = {
   'style.copy': ['Alt+Mod+C'],
   'style.paste': ['Alt+Mod+V'],
   'shape.turnInto': ['Alt+T'],
+  'shape.setState': [],
   'edge.endsAuto': [],
   'edge.clearBends': ['Alt+Shift+B'],
   'edge.bend.remove': ['Backspace', 'Delete'],

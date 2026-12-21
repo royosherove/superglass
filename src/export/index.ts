@@ -563,8 +563,8 @@ export function storyBoard(steps?: [number, number]): Storyboard {
  * An entry as text, each by its one writer (12.2): the story as a numbered list (`storyScript`), the results
  * (`resultsText`), the trace of the piece of work that is followed or the list of all work (`traceText`), the
  * factory read back in sentences (`describeFactory`), and the bottleneck with what to try and what was tried
- * (`bottleneckDocument`). The same text the commands that copy it give; the factory, which is no Markdown, stands
- * in one fenced block of plain text (`asPlainBlock`).
+ * (`bottleneckDocument`). The same text the commands that copy it give; the trace and the factory, which are no
+ * Markdown, stand in the file in one fenced block of plain text around that text (`asPlainBlock`).
  *
  * The results are of the load: the run on the stage when that is what it is of, else one from the engine. With
  * a what-if they are compared with the record the stage holds beside its run, else with the same load and no
@@ -617,7 +617,7 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       // The bottleneck the runtime holds is of the load's record: it goes with that record when it is the one on
       // the stage, so the text has the findings about it as Observe's tab has them (ai-factory-toc.md, T6.2).
       const constraint = staged !== null && run.part === 'load' ? useRun.getState().constraint : null
-      return constraint ? traceText(run, graph, reader, inHand, { constraint }) : traceText(run, graph, reader, inHand)
+      return asPlainBlock(constraint ? traceText(run, graph, reader, inHand, { constraint }) : traceText(run, graph, reader, inHand))
     }
     case 'factory':
       return asPlainBlock(describeFactory(useDoc.getState().doc))

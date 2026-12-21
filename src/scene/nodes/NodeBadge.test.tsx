@@ -6,11 +6,15 @@ import * as THREE from 'three'
 import type { Object3D, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUI } from '../../store/uiStore'
+import { goInsideByPress } from '../../ui/linked/goInside'
+import { clicksInsideAreAnsweredBy } from '../clickGoesInside'
 import { NodeBadge } from './NodeBadge'
 
 /** What the chip tells the stage of the pointer and its shape: watched, not run. */
 const told = vi.hoisted(() => ({ nodePointerEnter: vi.fn(), nodePointerLeave: vi.fn() }))
 vi.mock('../interaction', () => ({ interaction: told }))
+// Going inside is watched, not run: the rows of the click read what it was handed.
+vi.mock('../../ui/linked/goInside', () => ({ goInsideByPress: vi.fn(() => Promise.resolve(true)) }))
 
 /*
  * The chip of a shape with a diagram inside, in a react-three-fiber scene with no graphics card behind it: what
@@ -20,7 +24,16 @@ vi.mock('../interaction', () => ({ interaction: told }))
 // What the app's canvas does when it mounts: every three.js class can be written as an element.
 extend(THREE as unknown as Parameters<typeof extend>[0])
 
-type Handled = Object3D & { __r3f?: { handlers: { onPointerMove?: (event: ThreeEvent<PointerEvent>) => void; onPointerOut?: () => void } } }
+type Handled = Object3D & {
+  __r3f?: {
+    handlers: {
+      onPointerMove?: (event: ThreeEvent<PointerEvent>) => void
+      onPointerOut?: () => void
+      onPointerDown?: (event: ThreeEvent<PointerEvent>) => void
+      onClick?: (event: ThreeEvent<MouseEvent>) => void
+    }
+  }
+}
 
 let root: ReconcilerRoot<HTMLCanvasElement>
 let store: RootStore
@@ -118,5 +131,54 @@ describe('the chip of a shape with a diagram inside, while it is pointed at', ()
     act(() => target().__r3f?.handlers.onPointerOut?.())
 
     expect(canvas.style.cursor).toBe('')
+  })
+})
+
+describe('a click on the chip of a shape with a diagram inside', () => {
+  const went = vi.mocked(goInsideByPress)
+  /** Whoever the app says answers a click that goes inside a shape: watched. */
+  const answers = vi.fn<(click: MouseEvent | undefined, nodeId: string, plain: () => void) => void>()
+
+  beforeEach(() => clicksInsideAreAnsweredBy(answers))
+
+  /** A press on the chip and the click that follows it, `moved` pixels from where the press began. Answers the click. */
+  function click({ button = 0, moved = 0, ctrlKey = false }: { button?: number; moved?: number; ctrlKey?: boolean } = {}): MouseEvent {
+    const chip = target()
+    const released = new MouseEvent('click', { button, ctrlKey })
+    act(() => {
+      chip.__r3f?.handlers.onPointerDown?.({ nativeEvent: new MouseEvent('pointerdown', { button, ctrlKey }) } as unknown as ThreeEvent<PointerEvent>)
+      chip.__r3f?.handlers.onClick?.({ nativeEvent: released, delta: moved, stopPropagation: () => {} } as unknown as ThreeEvent<MouseEvent>)
+    })
+    return released
+  }
+
+  it('is handed, with the Select tool, to whoever answers clicks that go inside, and its plain click goes inside as it always did', () => {
+    const released = click()
+    expect(answers.mock.calls).toEqual([[released, 'ci', expect.any(Function)]])
+    expect(went.mock.calls).toEqual([])
+    answers.mock.calls[0][2]()
+    expect(went.mock.calls).toEqual([['ci']])
+  })
+
+  it('goes inside as it always did under the Hand tool, whatever key is held: nobody is asked', () => {
+    act(() => useUI.setState({ tool: 'hand' }))
+    click({ ctrlKey: true })
+    expect([answers.mock.calls, went.mock.calls]).toEqual([[], [['ci']]])
+  })
+
+  it.each<[string, () => void]>([
+    ['a press that turned into a drag', () => void click({ moved: 9, ctrlKey: true })],
+    ['a press of another button', () => void click({ button: 2, ctrlKey: true })],
+    [
+      'a press that ended the typing of a label',
+      () => {
+        useUI.setState({ editing: { type: 'node', id: 'ci' } as never })
+        click({ ctrlKey: true })
+        useUI.setState({ editing: null })
+      },
+    ],
+  ])('is no click of the chip after %s: nobody is asked and nothing goes inside', (_after, press) => {
+    press()
+    expect([answers.mock.calls, went.mock.calls]).toEqual([[], []])
   })
 })

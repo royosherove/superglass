@@ -220,6 +220,16 @@ describe('the window that lists the kept copies', () => {
     expect(sent()).toEqual([{ do: 'list' }])
   })
 
+  it('shows quiet the host that only the folder names, and the host of a copy whose address this browser knows as before', async () => {
+    await open()
+    const hostOf = (row: HTMLElement): HTMLElement => row.querySelector<HTMLElement>('[data-linked-host]')!
+    const hosts = [OWN.host, LINKED.host, 'elsewhere.example']
+    expect(drawn().map((row) => row.dataset.keptRow)).toEqual(['known', 'known', 'unknown'])
+    expect(drawn().map((row) => hostOf(row).classList.contains('kept-list__host--quiet'))).toEqual([false, false, true])
+    expect(drawn().map((row) => hostOf(row).textContent)).toEqual(hosts)
+    expect(drawn().map((row) => forgetOf(row).getAttribute('aria-label'))).toEqual(hosts.map(KEPT_LIST.forgetFrom))
+  })
+
   it('opens the question of a forget for the address of the row, over the list, and sends nothing by itself', async () => {
     await open()
     vi.useFakeTimers()

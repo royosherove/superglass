@@ -2,7 +2,7 @@ import { leaveOut, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { Refused } from '../result'
 import { graphHead } from './head'
-import { edgeSays, graphSays, nodeSays, type EdgeLook, type GraphLook, type NodeLook } from './looks'
+import { edgeSays, graphSays, handedDown, nodeSays, type EdgeLook, type GraphLook, type NodeLook } from './looks'
 import { scanner, type Id, type Sign, type Token } from './scan'
 
 /** A node of the graph: its name, what its attributes say, and the cluster that it stands in. */
@@ -125,7 +125,7 @@ export function walk(text: string): Walk {
   const scopeIn = (parent?: Scope): Scope => ({
     node: { ...parent?.node },
     edge: { ...parent?.edge },
-    graph: { ...parent?.graph },
+    graph: handedDown(parent?.graph),
     zone: parent?.zone,
     deep: parent?.deep ?? 0,
     named: new Set(),

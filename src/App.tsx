@@ -58,6 +58,7 @@ import { TeamMenu } from './ui/teams/TeamMenu'
 import { MoveIntoDialog } from './ui/moveInto/MoveIntoDialog'
 import { AllRecentDialog } from './ui/recentAll/AllRecentDialog'
 import { PutInMenu } from './ui/putIn/PutInMenu'
+import { SetStateMenu } from './ui/setState/SetStateMenu'
 import { MyShapesDialog } from './ui/myShapes/MyShapesDialog'
 import { TraceDialog } from './ui/factory/traces/TraceDialog'
 import { ExtensionsDialog } from './ui/extend/ExtensionsDialog'
@@ -437,6 +438,7 @@ export default function App() {
         <TurnIntoDialog />
         <PutInMenu />
         <TeamMenu />
+        <SetStateMenu />
         <ChatHistoryDialog />
         <ConnectDialog />
         <SettingsDialog />

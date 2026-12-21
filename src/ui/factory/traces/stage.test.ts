@@ -610,31 +610,36 @@ describe('told apart, and no money a trace does not carry', () => {
     expect(worthALookOf(null, made)).toBe(made)
   })
 
-  it('a text made in Observe is of the run on the stage: "Copy the trace as text" and the export’s "Trace" begin with where the record comes from and write the recorded run; a simulated run’s text is what it was', async () => {
+  it('a text made in Observe is of the run on the stage: "Copy the trace as text" and the export’s "Trace" begin with where the record comes from and write the recorded run, the export in one fenced block of plain text around the text that is copied; a simulated run’s text is what it was', async () => {
     stopReading = startReading()
     const copied: string[] = []
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (text: string) => (copied.push(text), Promise.resolve()) } })
     // The scenario's own run first: its text says nothing of a record.
     useRun.getState().ensure()
     vi.advanceTimersByTime(2000)
+    // The file of the export is the writer's text in one fenced block of plain text: no word of these holds a backtick.
+    const fence = '`'.repeat(3)
+    const inBlock = (text: string): string => `${fence}text\n${text}${fence}\n`
     const simulated = exportText('trace')
     expect(simulated).not.toMatch(/Recorded|read from|Nothing here is simulated/)
-    expect(simulated).toBe(traceText(useRun.getState().run!, factoryGraph(), runReader()!, null))
+    expect(simulated).toBe(inBlock(traceText(useRun.getState().run!, factoryGraph(), runReader()!, null)))
     // The first sample on the stage.
     opened()
     const run = useRun.getState().run!
     expect(run.source).toBe('recorded')
     const FROM = 'Recorded 21 Nov, 14:02 UTC, read from agent-3-model-2-tool.otlp.json. Nothing here is simulated.'
     const exported = exportText('trace')
-    expect(exported.startsWith(`${FROM} `)).toBe(true)
+    expect(exported.startsWith(`${fence}text\n${FROM} `)).toBe(true)
     // It is the recorded run's: its one piece of work is in hand, so the text is its trace, the three model calls folded.
     expect(exported).toContain('\n\nTrace\n')
     expect(exported).toMatch(/Bedrock ×3/)
     expect(exported).toMatch(/search_orders/)
     expect(exported).not.toMatch(/\$0|Simulated|worked out/)
-    // The same text as "Copy the trace as text" puts on the clipboard.
+    // The block is around the text that "Copy the trace as text" puts on the clipboard, which gets no fence.
     await copyTrace()
-    expect(copied).toEqual([exported])
+    expect(copied).toHaveLength(1)
+    expect(copied[0].startsWith(`${FROM} `)).toBe(true)
+    expect(exported).toBe(inBlock(copied[0]))
     // The whole run as a list of work begins the same way.
     expect(traceText(run, factoryGraph(), runReader()!, null).startsWith(`${FROM} `)).toBe(true)
     // A recorded run that says nothing of itself: the reader's words for no instant, and still no word of a simulation that is not there.

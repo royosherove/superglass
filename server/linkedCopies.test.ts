@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,9 +14,13 @@ import { MOST_BYTES } from './outside'
  * read back, and what a folder that came from somebody else can make the server believe (nothing).
  */
 
-/** A rename, a write, a removal or a look in the folder fails where a case says so, as on a full disk or while another program holds a file. */
-type Step = 'rename' | 'write' | 'remove' | 'look'
-const disk = vi.hoisted(() => ({ stops: (_step: Step, _file: string): boolean => false }))
+/**
+ * A rename, a write, a removal, a look, an open of a file or of a folder, or the reading of one name of a folder fails where a
+ * case says so, as on a full disk or while another program holds a file. A case that counts steps counts them
+ * here; `folders` counts the folders that were opened for their names and those that were closed again.
+ */
+type Step = 'rename' | 'write' | 'remove' | 'look' | 'open' | 'name'
+const disk = vi.hoisted(() => ({ stops: (_step: Step, _file: string): boolean => false, folders: { opened: 0, closed: 0 } }))
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>()
   const unlessStopped = (step: Step, file: unknown): void => {
@@ -40,6 +44,25 @@ vi.mock('node:fs', async (importOriginal) => {
       unlessStopped('look', args[0])
       return real.lstatSync(...args)
     },
+    openSync: (...args: Parameters<typeof real.openSync>): number => {
+      unlessStopped('open', args[0])
+      return real.openSync(...args)
+    },
+    opendirSync: (folder: string) => {
+      unlessStopped('open', folder)
+      const opened = real.opendirSync(folder)
+      disk.folders.opened += 1
+      return {
+        readSync: () => {
+          unlessStopped('name', folder)
+          return opened.readSync()
+        },
+        closeSync: (): void => {
+          disk.folders.closed += 1
+          opened.closeSync()
+        },
+      }
+    },
   }
 })
 
@@ -56,6 +79,7 @@ let small: string
 
 beforeEach(() => {
   disk.stops = () => false
+  disk.folders = { opened: 0, closed: 0 }
   dir = mkdtempSync(path.join(root, 'workspace-'))
   folder = path.join(dir, LINKED_FOLDER)
   copy = path.join(folder, `${HASH}.json`)
@@ -971,5 +995,140 @@ describe('the list of the copies that the folder keeps', () => {
     expect(listCopies(dir)).toEqual(NOTHING)
     writeFileSync(path.join(folder, 'other-2000.txt'), '')
     expect(listCopies(dir).more).toBe(true)
+  })
+
+  it(`answers the first ${MOST_ADDRESSES} small files by name, in that order, where the folder holds one more`, () => {
+    const hashes = Array.from({ length: MOST_ADDRESSES + 1 }, (_, n) => hashOf(n))
+    for (const hash of hashes) lay(hash)
+    expect(listCopies(dir).copies.map((row) => row.hash)).toEqual([...hashes].sort().slice(0, MOST_ADDRESSES))
+  })
+
+  it('has no row for a small file that bears a second name outside the folder, and never opens it', () => {
+    const outside = path.join(dir, 'outside.meta.json')
+    writeFileSync(outside, smallText('elsewhere.example'))
+    lay(hashOf(1))
+    const second = path.join(folder, `${hashOf(2)}.meta.json`)
+    linkSync(outside, second)
+    let opens = 0
+    disk.stops = (step, file) => {
+      if (step === 'open' && file === second) opens += 1
+      return false
+    }
+    expect(listCopies(dir).copies.map((row) => [row.hash, row.host])).toEqual([[hashOf(1), FLOW.host]])
+    expect(opens).toBe(0)
+  })
+
+  /** The first time that it is called: the folder is put aside and a link stands in its place, to a folder outside the workspace that holds a valid copy of another host under each of the same names. */
+  function tradeForOutside(hashes: readonly string[]): () => void {
+    const outside = path.join(dir, 'outside')
+    mkdirSync(outside)
+    for (const hash of hashes) writeFileSync(path.join(outside, `${hash}.meta.json`), smallText('elsewhere.example'))
+    let traded = false
+    return () => {
+      if (traded) return
+      traded = true
+      renameSync(folder, path.join(dir, 'put aside'))
+      symlinkSync(outside, folder)
+    }
+  }
+
+  it.each([
+    ['between the first look and the reading of the names', 1, (step: Step, file: string): boolean => step === 'open' && file === folder],
+    ['between the names and the first small file', 1, (step: Step, file: string, sorted: readonly string[]): boolean => step === 'look' && file === path.join(folder, `${sorted[0]}.meta.json`)],
+    ['after the hundredth small file of 150', 150, (step: Step, file: string, sorted: readonly string[]): boolean => step === 'look' && file === path.join(folder, `${sorted[100]}.meta.json`)],
+  ])('answers no copies where a link to a folder outside comes to stand in the place of the folder %s', (_when, copies, isTheMoment) => {
+    const sorted = Array.from({ length: copies }, (_, n) => hashOf(n)).sort()
+    for (const hash of sorted) lay(hash)
+    const trade = tradeForOutside(sorted)
+    disk.stops = (step, file) => {
+      if (isTheMoment(step, file, sorted)) trade()
+      return false
+    }
+    expect(listCopies(dir)).toEqual(NOTHING)
+    expect(lstatSync(folder).isSymbolicLink()).toBe(true)
+  })
+
+  it('looks at a folder that stands still once at first, once after its names and once after each small file', () => {
+    for (let n = 0; n < 150; n += 1) lay(hashOf(n))
+    let looks = 0
+    disk.stops = (step, file) => {
+      if (step === 'look' && file === folder) looks += 1
+      return false
+    }
+    expect(listCopies(dir).copies).toHaveLength(150)
+    expect(looks).toBe(152)
+  })
+})
+
+describe('the names of the folder that are read', () => {
+  const MOST_NAMES = 10 * MOST_ADDRESSES
+  /** How many names a call asks of the folder, once it holds so many empty files. */
+  function namesAskedBy(call: () => unknown): number {
+    let asked = 0
+    disk.stops = (step) => {
+      if (step === 'name') asked += 1
+      return false
+    }
+    call()
+    return asked
+  }
+
+  it('are 2,001 at the most in a folder of 30,000 names, for the list and for the room of a download', () => {
+    mkdirSync(folder)
+    for (let n = 0; n < 30_000; n += 1) writeFileSync(path.join(folder, `other-${n}.txt`), '')
+    expect(namesAskedBy(() => expect(listCopies(dir)).toEqual({ copies: [], more: true }))).toBe(MOST_NAMES + 1)
+    expect(namesAskedBy(() => expect(noRoomFor(dir, FLOW)).toBe('full'))).toBe(MOST_NAMES + 1)
+  })
+
+  it('are read from a folder that is closed again, also where the reading fails at the third name', () => {
+    mkdirSync(folder)
+    for (let n = 0; n < 5; n += 1) writeFileSync(path.join(folder, `other-${n}.txt`), '')
+    listCopies(dir)
+    noRoomFor(dir, FLOW)
+    expect(disk.folders).toEqual({ opened: 2, closed: 2 })
+    for (const call of [() => expect(listCopies(dir)).toEqual({ copies: [], more: false }), () => expect(noRoomFor(dir, FLOW)).toBe('cannot-keep')]) {
+      let asked = 0
+      disk.stops = (step) => step === 'name' && (asked += 1) === 3
+      call()
+      expect(asked).toBe(3)
+    }
+    expect(disk.folders).toEqual({ opened: 4, closed: 4 })
+  })
+
+  it('are none where the folder cannot be read: the list is empty', () => {
+    mkdirSync(folder, { mode: 0o300 })
+    try {
+      expect(listCopies(dir)).toEqual({ copies: [], more: false })
+      expect(disk.folders).toEqual({ opened: 0, closed: 0 })
+    } finally {
+      chmodSync(folder, 0o700)
+    }
+  })
+})
+
+describe('a file that bears a second name', () => {
+  const CHANGED = serializeDocument(createDocument('Changed online'), { compact: true })
+  const LATER: CopyFacts = { fetched: '2026-12-06T09:30:00.000Z', bytes: 4321, sha256: 'b'.repeat(64), etag: '"v8"' }
+  const namesOfEach = (): number[] => readdirSync(folder).map((name) => lstatSync(path.join(folder, name)).nlink)
+
+  it('is no copy where the diagram is a second name of a diagram outside the folder', () => {
+    const outside = path.join(dir, 'outside.superglass.json')
+    writeFileSync(outside, WRITTEN)
+    mkdirSync(folder)
+    linkSync(outside, copy)
+    writeFileSync(small, JSON.stringify({ version: 1, host: FLOW.host, ...FACTS, written: sha256Of(WRITTEN) }))
+    expect(keptCopy(dir, FLOW)).toBeNull()
+  })
+
+  it('is never what the server leaves: every file of a download, a check and an update bears one name and reads back', () => {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    expect(namesOfEach()).toEqual([1, 1, 1])
+    keepNext(dir, FLOW, CHANGED, LATER)
+    expect(namesOfEach()).toEqual([1, 1, 1, 1])
+    expect(takeNext(dir, FLOW)).toMatchObject({ written: CHANGED, previous: true })
+    expect(namesOfEach()).toEqual([1, 1, 1, 1])
+    expect(swapPrevious(dir, FLOW)).toMatchObject({ written: WRITTEN })
+    expect(namesOfEach()).toEqual([1, 1, 1, 1])
+    expect(keptCopy(dir, FLOW)).toMatchObject({ written: WRITTEN, name: 'Linked flow' })
   })
 })

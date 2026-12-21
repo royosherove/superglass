@@ -3375,7 +3375,7 @@ that these doors alone have, the design document as text):
 | `diagram` (default) | every format but `md` | the diagram |
 | `story` | `mp4`, `webm`, `gif`, `pptx`, `pdf`, `md` | a scenario told step by step: a clip, slides with a caption each, or the steps as text |
 | `results` | `png`, `mp4`, `md` | the run of a scenario's load: the stage with the headline as a caption ending "Simulated.", or the results as text |
-| `trace` | `md` | what happened to one piece of work (`work`), visit by visit; without `work`, the list of all work, one line for each piece |
+| `trace` | `md` | what happened to one piece of work (`work`), visit by visit; without `work`, the list of all work, one line for each piece; in one fenced block of plain text |
 | `factory` | `md` | the factory as text: what `text` of [GET …/factory](#get-apidiagramsidfactory) says, in one fenced block of plain text |
 | `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
 | `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it |

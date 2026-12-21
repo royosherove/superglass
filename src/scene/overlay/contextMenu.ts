@@ -44,6 +44,7 @@ import { PUT_IN } from '../../ui/putIn/commands'
 import { EDIT_OPTIONS } from '../../ui/shapeOptions/commands'
 import { TURN_INTO } from '../../ui/turnInto/commands'
 import { screenToPlane } from '../bridge'
+import { goInsideByClick } from '../clickGoesInside'
 import { newTextLook } from '../interaction/newText'
 import { canvasRows, withSample } from './canvasRows'
 import { diagramPlace, quoteName } from './diagramPlace'
@@ -175,8 +176,12 @@ function diagramItems(node: NodeItem, at: Point): MenuItem[] {
     const item = command(`diagram.applySimilar.${by}`, `${label} (${count})`, at)
     return count === 0 ? { ...item, disabled: true } : item
   })
+  const open = command('diagram.open', 'Open the diagram inside', at)
   return [
-    command('diagram.open', 'Open the diagram inside', at),
+    // Chosen by a click with Ctrl held (Cmd on a Mac), the row gives the diagram its tab as well.
+    { ...open, onSelect: (click) => goInsideByClick(click, node.id, () => open.onSelect?.()) },
+    // The same diagram with a tab of its own on the strip: greyed with its reason where no tab can be laid.
+    ...present([ofRegistry('diagram.openInTab', at)]),
     submenu('similar', 'Use this diagram for', similar),
     command('diagram.remove', 'Remove the diagram inside', at, { danger: true }),
     // Its diagram can come back onto this one (ui/wrap): there with its command, greyed with its reason.

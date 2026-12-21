@@ -12,6 +12,7 @@ import type { ScreenRect } from '../inspector/anchor'
 import type { Box } from '../kit/placement'
 import { boxOf } from '../kit/useFloating'
 import type { Around } from '../lineCard/placeOrder'
+import { BESIDE } from '../suggest/place'
 import { FROM_EDGE } from './place'
 import { audienceSizes } from './sizes'
 
@@ -32,6 +33,16 @@ export const asBox = (rect: ScreenRect | null): Box | null => (rect ? { left: re
 /** The box of a shape on the screen, with the name that lies under it; null while the camera does not see it. */
 export function shapeOnScreen(id: ID): Box | null {
   return asBox(screenBounds(selectionWorldPoints(useDoc.getState().doc, [id], [], NO_ROUTES), worldToScreen))
+}
+
+/**
+ * Where a menu about shapes opens, in pixels of the window: beside the upper right-hand corner of the shapes, so
+ * that they are seen beside its rows; in the window's upper middle where the stage shows none of them.
+ */
+export function besideShapes(ids: readonly ID[]): { x: number; y: number } {
+  const boxes = ids.flatMap((id) => shapeOnScreen(id) ?? [])
+  if (boxes.length === 0) return { x: window.innerWidth / 2, y: window.innerHeight / 3 }
+  return { x: Math.max(...boxes.map((box) => box.left + box.width)) + BESIDE, y: Math.min(...boxes.map((box) => box.top)) }
 }
 
 /**

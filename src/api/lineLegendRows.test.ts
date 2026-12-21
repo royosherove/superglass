@@ -79,8 +79,9 @@ describe('the words of a row of a legend of connectors', () => {
     for (const dash of ['solid', 'dashed', 'dotted'] as const) {
       for (const arrowStart of ['none', 'arrow', 'dot', 'bar'] as const) {
         for (const arrowEnd of ['none', 'arrow', 'dot', 'bar'] as const) {
-          const doc = drawn(line('wq1', { dash, arrowStart, arrowEnd }))
-          const outlined = describeDocument(doc).split('\n').filter((row) => row.includes('wq1'))
+          // The hyphen stands in no id that the app makes up, so no other row of the outline can hold this one.
+          const doc = drawn(line('wq-1', { dash, arrowStart, arrowEnd }))
+          const outlined = describeDocument(doc).split('\n').filter((row) => row.includes('wq-1'))
           expect(outlined).toHaveLength(1)
           const words = legendWords(lineStylesInUse(doc)[0]).replace(' (1 connector)', '')
           if (words === 'solid') {

@@ -13,7 +13,8 @@ import { walk, type Walk, type Walked } from './walk'
 
 /**
  * The drawing of a DOT text, with what it does not carry of the text and how many graphs the text holds.
- * `placed`: the same drawing where the file puts it, for a graph with no cluster whose every shape says its place.
+ * `placed`: the same drawing where the file puts it, for a graph whose every shape says its place: its shapes, and
+ * after them a zone for each cluster that says a box of its own.
  */
 export interface Read {
   drawn: Drawn
@@ -109,10 +110,13 @@ export function drawnOf(walked: Walked): Read | Refused {
   if (shapes.length + zones.length === 0) return { kind: 'nothingDrawn' }
   const rankdir = walked.graph.rankdir?.toUpperCase()
   const drawn: Drawn = { shapes, zones, connectors, direction: rankdir === 'LR' || rankdir === 'RL' ? 'right' : 'down' }
-  const placed = placedOf(drawn, stands)
-  // A drawing that stands where its file puts it leaves no place out, and no direction turns it.
-  if (placed) tally.delete('places')
-  else if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
+  const placed = placedOf(drawn, stands, walked.zones.map((zone) => zone.look.bb))
+  if (placed) {
+    // A drawing that stands where its file puts it leaves no place out, and no direction turns it.
+    tally.delete('places')
+    // A cluster that made no zone there is counted once.
+    leaveOut(tally, 'notRead', shapes.length + zones.length - placed.shapes.length)
+  } else if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
   return { drawn, placed, parts: walked.parts, leftOut: leftOutOf(tally) }
 }
 

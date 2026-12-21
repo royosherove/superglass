@@ -39,10 +39,30 @@ function placeOf(pos: string): Pick<Stand, 'x' | 'z'> | null {
   return x === null || y === null ? null : { x, z: 0 - y }
 }
 
+/** True for a side that a shape can have. */
+const fits = (side: number): boolean => side >= IMPORT_LIMITS.leastSide && side <= IMPORT_LIMITS.mostSide
+
 /** A side that the file says in inches. Null: it says none that reads, or one that a shape cannot have. */
 function sideOf(inches: string | undefined): number | null {
   const side = inches === undefined ? null : numberOf(inches, DOT_LIMITS.pointsAnInch * DOT_LIMITS.unitsAPoint)
-  return side !== null && side >= IMPORT_LIMITS.leastSide && side <= IMPORT_LIMITS.mostSide ? side : null
+  return side !== null && fits(side) ? side : null
+}
+
+/**
+ * The box that a `bb` gives a cluster: four numbers with commas between them, the lower left corner and then the
+ * upper right, in points, y upward. Null: it says none, fewer or more numbers than four, a number that does not
+ * read, an upper right that lies neither above nor to the right of the lower left, or a side that a shape cannot
+ * have.
+ */
+function boxOf(bb: string | undefined): Pick<PlacedShape, 'x' | 'z' | 'width' | 'depth'> | null {
+  const corners = bb?.split(',').map((signs) => numberOf(signs, DOT_LIMITS.unitsAPoint)) ?? []
+  if (corners.length !== 4) return null
+  const [left, low, right, high] = corners
+  if (left === null || low === null || right === null || high === null) return null
+  const width = right - left
+  const depth = high - low
+  // From a corner and half a side: the sum of two corners that read may be no number.
+  return fits(width) && fits(depth) ? { x: left + width / 2, z: 0 - (low + depth / 2), width, depth } : null
 }
 
 /** Where a node stands and how large it is, as its file says. Null: the file says no place of it that reads. */
@@ -53,19 +73,26 @@ export function standOf(look: Pick<NodeLook, 'pos' | 'width' | 'height'>): Stand
 
 /**
  * The drawing as its file places it: every shape with its middle where the file puts it, at the sides that the
- * file says and, for a side that it does not say, at the one of a drawing that is laid out here. No shape is a
- * zone, the connectors run between the same shapes, and the whole is moved round its middle. `stands`: where
- * each shape of the drawing stands. Null: the drawing holds a zone, or a shape with no place: no drawing is half
- * placed.
+ * file says and, for a side that it does not say, at the one of a drawing that is laid out here. A zone of the
+ * drawing whose cluster says a box that reads stands at that box, under its label; any other zone is not in it,
+ * and no shape is a zone by what lies on it. The connectors run between the same shapes, and the whole is moved
+ * round its middle. `stands`: where each shape of the drawing stands. `boxes`: what the cluster of each zone says
+ * as its box. Null: the drawing holds no shape, or a shape with no place: no drawing is half placed, and no box
+ * is read then.
  */
-export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>): Placed | null {
-  if (drawn.zones.length > 0) return null
+export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxes: ReadonlyArray<string | undefined>): Placed | null {
+  if (drawn.shapes.length === 0) return null
   const shapes: PlacedShape[] = []
   for (const [at, { kind, label }] of drawn.shapes.entries()) {
     const stand = stands[at]
     if (!stand) return null
     const usual = laidSize(kind, label)
     shapes.push({ kind, label, x: stand.x, z: stand.z, width: stand.width ?? usual.width, depth: stand.depth ?? usual.depth, zone: false })
+  }
+  // After the shapes, so that every end of a connector keeps its number.
+  for (const [at, { label }] of drawn.zones.entries()) {
+    const box = boxOf(boxes[at])
+    if (box) shapes.push({ kind: 'box', label, ...box, zone: true })
   }
   const shapeOf = (end: Drawn['connectors'][number]['from']): number | null => ('shape' in end ? end.shape : null)
   const connectors = drawn.connectors.map(({ from, to, label, style }) => ({ from: shapeOf(from), to: shapeOf(to), label, style }))

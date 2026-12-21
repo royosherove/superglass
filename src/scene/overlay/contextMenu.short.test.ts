@@ -54,7 +54,7 @@ const ALWAYS = [
 ]
 const IN_AI_FACTORY = ['build.by.agent', 'build.by.code', 'build.by.person', 'build.leaveOut', 'scenario.fromHere', 'shape.putIn']
 const OF_ONE_SHAPE = ['diagram.open']
-const OF_ITS_DIAGRAM = ['diagram.applySimilar.type', 'diagram.applySimilar.shape', 'diagram.applySimilar.text', 'diagram.applySimilar.colour', 'diagram.remove', 'diagram.unwrap']
+const OF_ITS_DIAGRAM = ['diagram.openInTab', 'diagram.applySimilar.type', 'diagram.applySimilar.shape', 'diagram.applySimilar.text', 'diagram.applySimilar.colour', 'diagram.remove', 'diagram.unwrap']
 const OF_SEVERAL = ['diagram.wrap', 'arrange.shapes.right', 'arrange.shapes.down']
 /** What exactly two shapes have of the long list: the four rows of "Add connected shape" gave their place to "Add a loop". */
 const OF_TWO = [...ALWAYS.filter((id) => !id.startsWith('insert.connected.')), ...OF_SEVERAL, ADD_HOME_LOOP]
@@ -90,7 +90,7 @@ const RUN = ['explain.write', '-', 'doer', 'build.leaveOut', 'scenario.fromHere'
 const RUN_IN_BASIC = ['explain.write', '-', ...START_AND_END, '-', 'edit.mark', 'debug.breakpoint']
 const PLACE = ['suggest.open', 'shape.putIn', 'layer', 'arrange.taller', 'arrange.shorter']
 const PLACE_IN_BASIC = ['suggest.open', 'layer', 'arrange.taller', 'arrange.shorter']
-const ITS_DIAGRAM = ['-', 'similar', 'diagram.remove', 'diagram.unwrap']
+const ITS_DIAGRAM = ['-', 'diagram.openInTab', 'similar', 'diagram.remove', 'diagram.unwrap']
 
 const SELECTIONS: Selection[] = [
   { of: 'one shape in AI factory', appMode: 'factory', choose: one, first: firstLevel('diagram.open'), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, '-', 'edit.lock'], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE] },

@@ -200,12 +200,16 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     const one = simulate(graph, busy, { part: 'lead' })
     expect((await markdown({ what: 'results', scenario: 'A busy day', part: 'lead' })).body).toBe(resultsText(one, graph, readRun(one, graph), { was: null, whatIf: null, doc }))
 
+    // The trace is no Markdown either: its file is what its writer says in one fenced block of plain text.
     const trace = await markdown({ what: 'trace', scenario: 'A busy day' })
     expect(trace.status).toBe(200)
-    expect(trace.body).toBe(traceText(load, graph, reader, null, held))
+    expect(trace.headers.get('content-type')).toBe('text/markdown')
+    expect(trace.headers.get('content-disposition')).toContain('filename="Ticket line - A busy day - trace.md"')
+    expect(trace.body).toBe(`${FENCE}text\n${traceText(load, graph, reader, null, held)}${FENCE}\n`)
     const first = reader.cases().find((one) => one.lead)!
-    expect((await markdown({ what: 'trace', scenario: 'A busy day', work: 'lead' })).body).toBe(traceText(load, graph, reader, first.case, held))
-    expect((await markdown({ what: 'trace', scenario: 'A busy day', work: first.number })).body).toBe(traceText(load, graph, reader, first.case, held))
+    const ofFirst = `${FENCE}text\n${traceText(load, graph, reader, first.case, held)}${FENCE}\n`
+    expect((await markdown({ what: 'trace', scenario: 'A busy day', work: 'lead' })).body).toBe(ofFirst)
+    expect((await markdown({ what: 'trace', scenario: 'A busy day', work: first.number })).body).toBe(ofFirst)
     expect((await markdown({ what: 'trace', scenario: 'A busy day', work: 'slowest' })).status).toBe(200)
   })
 
@@ -239,6 +243,66 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(file.headers.get('content-disposition')).toContain('filename="Dye works.md"')
     // The text itself, asked for as text, has no fence.
     expect((await call('GET', '/api/diagrams/dye-works/factory')).body.text).toBe(said)
+  })
+
+  it('writes the trace as one block of plain text around what its writer says: of all work, of one piece of work and of a run of one piece', async () => {
+    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+    const ticks = (count: number): string => sign(96).repeat(count)
+    // Words that a reader of Markdown reads as more than letters: an element, a link, a picture, an entity, a
+    // star and an underscore at the edge of a word, a tilde, a bar, and runs of three and of five backticks.
+    const element = `${sign(60)}marquee${sign(62)}`
+    const link = '[the stitch chart](https://example.com/stitch)'
+    const picture = '![a hide](https://example.com/hide.png)'
+    const entity = `${sign(38)}copy;`
+    const starred = `${sign(42)}waxed${sign(42)}`
+    const scored = `${sign(95)}oiled${sign(95)}`
+    const struck = `${sign(126).repeat(2)}scrap${sign(126).repeat(2)}`
+    const barred = `girth ${sign(124)} strap`
+    const made = await call('POST', '/api/diagrams', {
+      name: 'Saddlery',
+      ops: [
+        { op: 'setWorkKind', id: 'saddle', name: `saddle ${picture}` },
+        { op: 'addShape', concept: 'new-ticket', label: `Hide store ${element} ${starred}` },
+        { op: 'addShape', concept: 'reviewer', label: `Cutting bench ${ticks(5)} ${barred}` },
+        { op: 'addShape', concept: 'pull-request', label: `Rack ${entity} ${struck}` },
+        { op: 'connect', from: 'n1', to: 'n2', label: link, factory: { carries: 'saddle' } },
+        { op: 'connect', from: 'n2', to: 'n3' },
+        // The name of a piece of work begins a line of the trace: one begins with three backticks.
+        { op: 'setScenario', scenario: `Fair week ${scored}`, load: 'stream', starts: [{ at: 'n1', count: 3, kind: 'saddle', label: `${ticks(3)} ${link}` }] },
+      ],
+    })
+    expect(made.status).toBe(201)
+    const doc = await document('saddlery')
+    const graph = readFactory(doc)
+    const load = simulate(graph, doc.factory!.scenarios[0], { part: 'load' })
+    const reader = readRun(load, graph)
+    const held = { constraint: constraintOf(load, graph, reader, verdict(load, graph, reader)) }
+    const first = reader.cases().find((one) => one.lead)!
+    const alone = simulate(graph, doc.factory!.scenarios[0], { part: 'lead' })
+    const texts = {
+      'all work': [traceText(load, graph, reader, null, held), {}, 6],
+      'one piece of work': [traceText(load, graph, reader, first.case, held), { work: 'lead' }, 6],
+      'the run of one piece of work': [traceText(alone, graph, readRun(alone, graph), null, {}), { part: 'lead' }, 4],
+    } as const
+
+    // The fence is one backtick longer than the longest run of the text: five in a label that the load's texts
+    // name make six, three in the name of a piece of work make four.
+    for (const [which, [said, asked, fence]] of Object.entries(texts)) {
+      const file = await call('POST', '/api/diagrams/saddlery/export', { format: 'md', options: { what: 'trace', ...asked } })
+      expect(file.status, which).toBe(200)
+      expect(file.headers.get('content-type'), which).toBe('text/markdown')
+      // The writer's text ends in a line break, so the block adds none.
+      expect(said.endsWith('\n'), which).toBe(true)
+      expect(file.body, which).toBe(`${ticks(fence)}text\n${said}${ticks(fence)}\n`)
+      // No line of the text is backticks alone.
+      expect(said.split('\n').filter((line) => /^[ \t]*`+[ \t]*$/.test(line)), which).toEqual([])
+    }
+    const [all, one, run] = [texts['all work'][0], texts['one piece of work'][0], texts['the run of one piece of work'][0]]
+    // The sentence of a run of one piece of work begins with its name: that line begins with three backticks and goes on.
+    expect(run.split('\n').filter((line) => line.startsWith(ticks(3)))).toEqual([expect.stringMatching(/^`{3} \[the stitch chart\]\(https:\/\/example\.com\/stitch\): \S/)])
+    expect(all).toContain(`- ${ticks(3)} ${link}: `)
+    for (const words of [element, starred, ticks(5), barred, link]) expect(one, words).toContain(words)
+    for (const words of [picture, entity, struck, ticks(5), barred]) expect(all, words).toContain(words)
   })
 
   it('the results of a what-if stand beside the same run without it', async () => {

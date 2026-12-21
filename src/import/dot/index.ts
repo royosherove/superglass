@@ -18,9 +18,10 @@ function together(...lists: ReadonlyArray<readonly LeftOut[]>): LeftOut[] {
 
 /**
  * Reads a DOT file of Graphviz: its first graph becomes a diagram. Nodes are shapes, clusters are zones, edges are
- * connectors. Where every node says its place and the graph holds no cluster, the shapes stand where the file
- * puts them, at its sizes; every other graph is laid out here. The reader opens no other file, asks no address
- * and runs nothing that the file says.
+ * connectors. Where every node says its place, the shapes stand where the file puts them, at its sizes, and each
+ * cluster that says a box of its own is a zone at that box; every other graph is laid out here, with each cluster
+ * as a zone round its nodes. The answer counts the shapes and zones that stand in the diagram. The reader opens
+ * no other file, asks no address and runs nothing that the file says.
  */
 async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
   const text = textOf(bytes)
@@ -40,14 +41,15 @@ async function read(bytes: Uint8Array, fileName: string, options: Parameters<Imp
 
   const graph = readOf(reading)
   if ('kind' in graph) return { refused: graph }
-  const made = graph.placed ? placedDocument(fileName, graph.placed) : laidOut(fileName, graph.drawn)
+  const { drawn, placed } = graph
+  const made = placed ? placedDocument(fileName, placed) : laidOut(fileName, drawn)
   if ('refused' in made) return made
   await tell(bytes.byteLength, counted(), true)
   return {
     doc: made.doc,
-    counts: { parts: graph.parts, shapes: graph.drawn.shapes.length + graph.drawn.zones.length, connectors: graph.drawn.connectors.length },
+    counts: { parts: graph.parts, shapes: placed ? placed.shapes.length : drawn.shapes.length + drawn.zones.length, connectors: drawn.connectors.length },
     leftOut: together(graph.leftOut, made.leftOut),
-    laidOut: !graph.placed,
+    laidOut: !placed,
   }
 }
 

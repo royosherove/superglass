@@ -1,0 +1,47 @@
+/*
+ * The menu "Set state…" (SetStateMenu.tsx). Its rows are the kit's menu rows (`.k-menu__item`), so they read as
+ * every menu of the app does.
+ */
+.state-menu {
+  width: 240px;
+  padding: 0;
+}
+
+/* The menu's whole ground, to its edges: a key pressed anywhere on it is the menu's (`ownKeys` of SetStateMenu.tsx). */
+.state-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
+
+/* Sixteen rows at the most: the list scrolls under the field, and the lit row is kept in sight. */
+.state-menu__rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.state-menu__row {
+  cursor: default;
+}
+
+.state-menu__tick {
+  flex: none;
+  color: var(--accent);
+}
+
+.state-menu__note,
+.state-menu__keys {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.state-menu__note {
+  flex: none;
+}
+
+.state-menu__keys {
+  margin: 0;
+}
