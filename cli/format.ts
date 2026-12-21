@@ -205,9 +205,11 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `${result.created === false ? 'changed' : 'added'} phase ${result.id}`
     case 'removePhase':
       return said(result) ?? `removed phase ${result.id}`
-    // These two say what they did in a sentence of their own, where the ids alone do not: it is quoted.
+    // These say what they did in a sentence of their own, where the ids alone do not: it is quoted.
     case 'mergeLayers':
       return said(result) ?? `merged ${plural((result.removedLayers?.length ?? 0) + 1, 'layer')} into ${result.id ?? 'one'}${result.ids ? ` (${plural(result.ids.length, 'shape')} moved)` : ''}`
+    case 'splitLayer':
+      return said(result) ?? `split a layer: the new layer is ${result.id ?? 'beside it'}${result.ids ? ` (${plural(result.ids.length, 'shape')} went to it)` : ''}`
     case 'adoptWhatIf':
       return said(result) ?? `wrote the what-if into the drawing${result.ids?.length ? ` (${ids(result.ids)})` : ''}`
     case 'wrapShapes':

@@ -58,7 +58,7 @@ describe('where the cut stands', () => {
 
   it('says what it takes away and how many layers beneath it are shown', () => {
     const layers = doc().layers
-    expect(cutIn({ layerCutId: 'top', layerCutHeldId: null }, { layers })).toEqual({ layerId: 'top', name: 'Top', held: false, pinnedBelow: null, above: ['roof'], beneath: 2, hidden: false })
+    expect(cutIn({ layerCutId: 'top', layerCutHeldId: null }, { layers })).toEqual({ layerId: 'top', name: 'Top', held: false, pinnedBelow: null, above: ['roof'], beneath: 2, hidden: false, mates: [], top: 'top' })
     expect(cutIn({ layerCutId: null, layerCutHeldId: 'base' }, { layers })).toMatchObject({ layerId: 'base', held: true, above: ['mid', 'top', 'roof'], beneath: 0 })
     // a layer beneath whose own eye is closed stays closed, and is not counted as shown
     const closed = layers.map((l) => (l.id === 'mid' ? { ...l, visible: false } : l))

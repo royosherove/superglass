@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { nameKeptOpen, onEnterPassedOver } from '../../commands/palette/enterPassed'
 import { IS_MAC, keyWord, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, SAVES_A_FILE, typeItsName } from '../../factory/words/leanLines'
+import { cutTo } from '../../model/line'
 import { LiveFact } from '../../sim/bar/LiveFact'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -107,22 +108,58 @@ function claimOf(says: string): string | undefined {
   return undefined
 }
 
-/** Whether words end early: in the sentence's own box, or in the box of its words where the sheet lays them as a cell. */
-const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.children].some((box) => box.scrollWidth > box.clientWidth)
+/** How a last sentence begins where it is a way out of what the line says: "Esc shows everything.", "Let go to show everything." */
+const WAY_OUT = /^(Esc|Let go)\b/
+
+/**
+ * A sentence of one clause and a way out, in its two parts: the clause, and the way out with the space before
+ * it. The sheet keeps the way out whole and cuts the clause (./lean.css). Null for every other sentence: one
+ * that says more before its way out keeps its first clause, as `claimOf` says.
+ */
+function wayOutOf(says: string): { before: string; way: string } | null {
+  const ends = [...says.matchAll(MAY_END)].filter((end) => end[0] === ';' || !insideAName(says, end.index))
+  if (ends.length !== 1 || ends[0][0] !== '.') return null
+  const at = ends[0].index
+  return WAY_OUT.test(says.slice(at + 2)) ? { before: says.slice(0, at + 1), way: says.slice(at + 1) } : null
+}
+
+/** The letters of its clause that a sentence of a clause and a way out keeps before the mark of the cut: enough to say what the way out leaves. */
+const CLAUSE_KEPT = 24
+
+/** What such a sentence keeps where the line is short of room: the beginning of its clause with the mark of the cut, and the way out whole. */
+function claimWithWayOut({ before, way }: { before: string; way: string }): string {
+  return before.length > CLAUSE_KEPT ? `${cutTo(before, CLAUSE_KEPT)}…${way}` : `${before}${way}`
+}
+
+/** Whether words end early: in the sentence's own box, or in a box inside it where the sheet lays the words as a cell or in two parts. */
+const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.querySelectorAll('*')].some((box) => box.scrollWidth > box.clientWidth)
 
 /**
  * Words that end in an ellipsis where the line is short of room: whole at a rest of the pointer then. They
- * stand in a part of their own, so that the sheet can measure the line by the sentence's claim.
+ * stand in a part of their own, so that the sheet can measure the line by the sentence's claim. A sentence of
+ * one clause and a way out claims the way out, and its words stand in two parts.
  */
 function Sentence() {
   const says = useSentence()
   const enterPassed = useEnterPassedOver()
   const [cut, setCut] = useState(false)
+  const parts = wayOutOf(says)
   return (
     <>
       <Tooltip content={cut ? says : null}>
-        <p className="chrome-status__hint lean-foot__says" data-claim={claimOf(says)} onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}>
-          <span className="lean-foot__words">{says}</span>
+        <p
+          className={parts ? 'chrome-status__hint lean-foot__says lean-foot__says--way-out' : 'chrome-status__hint lean-foot__says'}
+          data-claim={parts ? claimWithWayOut(parts) : claimOf(says)}
+          onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}
+        >
+          {parts ? (
+            <span className="lean-foot__words lean-foot__words--way-out">
+              <span className="lean-foot__before">{parts.before}</span>
+              <span className="lean-foot__way">{parts.way}</span>
+            </span>
+          ) : (
+            <span className="lean-foot__words">{says}</span>
+          )}
         </p>
       </Tooltip>
       {/* Empty until an Enter is passed over: a screen reader hears that sentence once, as it comes. */}

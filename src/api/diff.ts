@@ -12,6 +12,7 @@ import { writeParts } from '../solid/parts'
 import { flattenToRoot } from '../model/diagrams'
 import { gridStyleOf } from '../model/gridLook'
 import { sheetMark } from '../model/layerSheet'
+import { storeyPlaces } from '../model/storey'
 import { startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
 import { meaningOf } from '../model/lineMeaning'
@@ -376,11 +377,20 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   return lines
 }
 
+/** The layer that each layer of a list stands beside, by the id of the layer: the first of its height, and none for a layer that is the first of one. */
+function besideWhich(layers: readonly Layer[]): Map<ID, Layer | null> {
+  return new Map(storeyPlaces(layers).map((place, at) => [layers[at].id, place.at > 0 ? place.run[0] : null]))
+}
+
 function layerLines(before: DiagramContent, after: DiagramContent, doc: ArchDocument): string[] {
   const lines: string[] = []
+  const [stoodBeside, standsBeside] = [besideWhich(before.layers), besideWhich(after.layers)]
   const was = new Map(before.layers.map((l) => [l.id, l]))
   const is = new Map(after.layers.map((l) => [l.id, l]))
-  for (const layer of after.layers) if (!was.has(layer.id)) lines.push(`added layer ${layerName(layer)}`)
+  for (const layer of after.layers) {
+    const beside = standsBeside.get(layer.id)
+    if (!was.has(layer.id)) lines.push(`added layer ${layerName(layer)}${beside ? ` beside ${quotedWhole(beside.name)}` : ''}`)
+  }
   for (const layer of before.layers) if (!is.has(layer.id)) lines.push(`removed layer ${layerName(layer)}`)
   for (const layer of after.layers) {
     const old = was.get(layer.id)
@@ -389,6 +399,9 @@ function layerLines(before: DiagramContent, after: DiagramContent, doc: ArchDocu
     if (old.visible !== layer.visible) lines.push(`${layer.visible ? 'showed' : 'hid'} layer ${layerName(layer)}`)
     if (old.locked !== layer.locked) lines.push(`${layer.locked ? 'locked' : 'unlocked'} layer ${layerName(layer)}`)
     if (!same(old.color, layer.color)) lines.push(`changed the colour of layer ${layerName(layer)} to ${layer.color}`)
+    const [stood, stands] = [stoodBeside.get(layer.id), standsBeside.get(layer.id)]
+    if (stands && stands.id !== stood?.id) lines.push(`layer ${layerName(layer)} now stands beside ${quotedWhole(stands.name)}`)
+    if (stood && !stands) lines.push(`layer ${layerName(layer)} has a floor of its own again`)
     // Its sheet in the 3D view, in the pane's words: "outline only", "solid", "60% solid".
     if (sheetMark(old) !== sheetMark(layer)) lines.push(`made the sheet of layer ${layerName(layer)} ${sheetMark(layer) ?? 'see-through again'}`)
     lines.push(...sheetKeptChanges(old, layer, layerName(layer), { nodes: after.nodes, settings: doc.settings }))

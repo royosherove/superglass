@@ -521,7 +521,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 ```
 
 `results` has one entry per op, in order, with the ids that were made (and `say`, one sentence of what it did,
-where an operation has more to tell than an id: `mergeLayers`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
+where an operation has more to tell than an id: `mergeLayers`, `splitLayer`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
 `saveView` that made a view the start view or took that mark off it, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
 but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
 shape the layout left alone, a shape that is in no group any more because the batch moved or removed the other
@@ -771,8 +771,8 @@ while no layer under it needs more space.
 
 **Strictness.** Unknown fields, wrong types and out-of-range numbers are refused, never guessed at. Locks
 (`locked` shapes and layers) are a rule for the pointer in the app: ops apply to locked things, except that
-`layout` leaves locked shapes where they are and `alignShapes` leaves a shape that is locked or on a locked or
-hidden layer.
+`layout` leaves locked shapes where they are, `alignShapes` leaves a shape that is locked or on a locked or
+hidden layer, and `splitLayer` leaves a locked shape on its layer and refuses a locked layer.
 
 ### addLayer
 
@@ -865,11 +865,31 @@ removed.
 `layers` (required): two or more layers of the diagram, by id or name; `into`: the one of them that stays
 (default: the topmost of them). The shapes of the others move onto it and those layers go: what merging
 layers in the app's Layers pane does. Result: `id` (the layer that stays), `ids` (the shapes that moved), `removedLayers`
-and `say`: `Merged 2 layers into "Layer 1" (l1): 1 shape moved.` Refused, with the layers there are, for fewer
+and `say`: `Merged 2 layers into "Layer 1" (l1): 1 shape moved.` A layer that takes back the layer that was
+split off it is as it was before the split, unless its sheet was moved or sized in between. Refused, with the layers there are, for fewer
 than two different layers, a layer that is not there, or an `into` that is not one of them.
 
 ```json
 { "op": "mergeLayers", "layers": ["Scratch", "Agents"], "into": "Agents" }
+```
+
+### splitLayer
+
+`layer` (required): the layer to split, by id or name; `shapes`: shapes of that layer, by id or label, that go
+to a new layer; `name`: what the new layer is called (default: the name of the layer with the first free
+number from 2 on, like "Agents 2"); `id`. The new layer stands beside the layer, at the same height, each of
+the two on a sheet of its own, and every shape stays where it stood: what "Split layer" does in the app's
+Layers pane. Without `shapes` the new layer is empty. A locked shape that is named stays on its layer.
+`mergeLayers` of the two, into the layer that was split, is the way back. The outline says which layers
+stand at one height: `Layer "Agents 2" (l4) beside "Agents", sheet of 800 x 320 around 200,0, 2 shapes`.
+Result: `id` (the new layer), `ids` (the shapes that went), `stayed` (how many locked shapes stayed; absent
+where none did) and `say`: `Split layer "Agents" (l2): 2 shapes went to the new layer "Agents 2" (l4) beside it.`
+Refused, each with what to send instead: a layer that is not there, a locked layer, a shape that stands on
+another layer, every shape of the layer (a split leaves one on it), a name that a layer already has, and a
+diagram that holds 200 layers already.
+
+```json
+{ "op": "splitLayer", "layer": "Agents", "shapes": ["Planner", "Reviewer"] }
 ```
 
 ### addShape

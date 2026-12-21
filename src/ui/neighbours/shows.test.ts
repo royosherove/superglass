@@ -5,6 +5,7 @@ import { layerCommands } from '../../commands/defs/layers'
 import { splitDefs } from '../../commands/meta'
 import { getCommand, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { stackOf } from '../../model/testing/storeyStack'
 import type { ArchDocument, ID } from '../../model/types'
 import { pinCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
@@ -38,6 +39,12 @@ describe('what the door will do, worked out before anything changes', () => {
 
   it('changes nothing above “Show this layer and those beneath”, also where the eye is closed too: the Layers pane’s own sentence', () => {
     expect(planShowing({ ...SHOWN, aboveCut: 'The line', eyeClosed: true, leftOut: true })).toEqual({ shows: false, says: aboveCutMessage('Models and tools', 'The line') })
+  })
+
+  it('names the layer that stands beside the layer of the cut, by the words of the Layers pane', () => {
+    const says = planShowing({ ...SHOWN, aboveCut: 'Yard', cutMates: ['Barn'] }).says
+    expect(says).toBe(aboveCutMessage('Models and tools', 'Yard', ['Barn']))
+    expect(says).toContain('only Yard with Barn on the same floor and the layers beneath them are')
   })
 
   it('changes nothing where no step shows the shape (its layer waits for the zoom, or lies under a solid layer), and says why', () => {
@@ -109,6 +116,13 @@ describe('the door on the drawing', () => {
     expect(showShape('gateway')).toBe(false)
     expect(useDoc.getState().doc).toBe(before)
     expect(said()).toEqual([aboveCutMessage('Models and tools', 'The line')])
+  })
+
+  it('says the layer beside the layer of the cut for a shape above the two', () => {
+    useDoc.getState().setDocument(stackOf(['cellar', 'yard', 'barn+', 'loft'], [['loft', 40]]))
+    pinCut('yard')
+    expect(showShape('box0')).toBe(false)
+    expect(said()).toEqual([aboveCutMessage('loft', 'yard', ['barn'])])
   })
 
   it('does nothing for a shape that is gone', () => {

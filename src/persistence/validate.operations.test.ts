@@ -142,6 +142,7 @@ const KEPT: readonly string[] = [
   'setScenario whatIfs[].changes[].set.facts.model',
   'setScenario whatIfs[].name',
   'setWorkKind name',
+  'splitLayer name',
   'updateConnector explanation',
   'updateConnector label',
   'updateLayer name',

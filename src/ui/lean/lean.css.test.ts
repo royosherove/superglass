@@ -209,7 +209,14 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect(declared('.lean-foot__row').gap).toBe('var(--sp-4)')
     expect(declared(`${WITH_SHEETS} .lean-foot__words`)).toEqual({ display: 'block', width: '100%', 'margin-right': LESS, overflow: 'hidden', 'text-overflow': 'ellipsis' })
     expect(declared(`${WITH_SHEETS} .lean-foot__says::after`)).toEqual({ width: 'max-content', 'margin-right': LESS })
-    expect([...new Set(selectors.filter((selector) => selector.includes('lean-foot__sheets')))]).toEqual([`${WITH_SHEETS} .lean-foot__words`, `${WITH_SHEETS} .lean-foot__says::after`])
+    expect([...new Set(selectors.filter((selector) => selector.includes('lean-foot__sheets')))]).toEqual([`${WITH_SHEETS} .lean-foot__words`, `${WITH_SHEETS} .lean-foot__says::after`, `${WITH_SHEETS} .lean-foot__says--way-out::after`])
+  })
+
+  it('lays a sentence that ends in a way out as two parts in the box of its words: what stands before the way out gives and ends in “…”, the way out never gives and keeps the space before it, and beside “Sheets” its claim keeps its whole width', () => {
+    expect(declared('.lean-foot .lean-foot__says .lean-foot__words--way-out')).toEqual({ display: 'flex' })
+    expect(declared('.lean-foot__before')).toEqual({ flex: '0 1 auto', 'min-width': '0', overflow: 'hidden', 'text-overflow': 'ellipsis' })
+    expect(declared('.lean-foot__way')).toEqual({ flex: 'none', 'white-space': 'pre' })
+    expect(declared('.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says--way-out::after')).toEqual({ 'margin-right': '0' })
   })
 
   it('lays the panel that a word of what is pressed opens as wide as the page at the right is at rest, by the shell’s `--panel-w` and no width of its own, and never taller than the drawing, by the one bound that the list of shapes has too: its fields roll inside it; and after such a word stands the “v” of “More”', () => {

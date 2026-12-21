@@ -99,6 +99,13 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'mergeLayers', layers: ['Scratch', 'Agents'], into: 'Agents' },
   },
   {
+    op: 'splitLayer',
+    does: 'split a layer in two: the named shapes go to a new layer beside it; mergeLayers is the way back',
+    fields: ['layer', 'shapes', 'name', 'id'],
+    signature: 'layer!, shapes [..] (shapes of that layer, by id or label, not all of them; left out: the new layer is empty), name (of the new layer), id',
+    example: { op: 'splitLayer', layer: 'Layer 1', shapes: ['Orders', 'Payments'] },
+  },
+  {
     op: 'addShape',
     does: 'add a shape, from a concept or as a bare kind',
     fields: ['kind', 'concept', 'label', 'labelAs', 'layer', 'position', 'in', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'state', 'accountId', 'explanation', 'image', 'file', 'artSvg', 'parts', 'phase', 'until', 'id'],

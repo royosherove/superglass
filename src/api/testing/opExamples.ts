@@ -23,6 +23,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   updateLayer: [{ layer: 'top', name: 'Roof' }, { layer: 'top', moveBy: { x: 40, z: -20 } }, { layer: 'top', sheet: { x: 0, z: 0, width: 20000, depth: 20000 }, sheetShape: 'circle' }],
   removeLayer: [{ layer: 'top' }],
   mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
+  splitLayer: [{ layer: 'Layer 1', shapes: ['a'], name: 'Wing', id: 'l8' }],
   addShape: [
     { label: 'Comes later', phase: 'Scale' }, { label: 'Leaves', until: 'Scale' },
     { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },

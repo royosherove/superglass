@@ -4,6 +4,7 @@ import { commandHint } from '../../commands/meta'
 import { getCommand } from '../../commands/registry'
 import { exportDiagram } from '../../export'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { stackOf } from '../../model/testing/storeyStack'
 import type { ArchDocument } from '../../model/types'
 import { addBoxAt } from '../../scene/interaction/create'
 import { setLayerCut, withoutCut } from '../../scene/layerDive'
@@ -161,6 +162,16 @@ describe('a layer the cut took away is not said to be waiting for the zoom', () 
     expect(Object.keys(useDoc.getState().doc.nodes).length).toBe(count)
     expect(said().at(-1)).toBe('Top is not showing: only Base and the layers beneath it are. Show all layers (Shift+A) to add shapes to it.')
     expect(said().join(' ')).not.toMatch(/zoom/i)
+  })
+
+  it('the refusal names the layer that stands beside the layer of the cut', () => {
+    registerAllCommands()
+    const doc = stackOf(['cellar', 'yard', 'barn+', 'loft'])
+    useDoc.getState().setDocument(doc)
+    setLayerCut(doc, 'barn')
+    useUI.setState({ activeLayerId: 'loft' })
+    expect(addBoxAt({ x: 0, z: 0 })).toBeNull()
+    expect(said().at(-1)).toBe('loft is not showing: only barn with yard on the same floor and the layers beneath them are. Show all layers (Shift+A) to add shapes to it.')
   })
 
   it('shapes moved onto it are said to be on a layer that is not showing', () => {

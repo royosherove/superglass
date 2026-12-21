@@ -1108,6 +1108,35 @@
   margin-right: calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)));
 }
 
+/*
+ * A SENTENCE OF ONE CLAUSE AND A WAY OUT ("Esc shows everything.") KEEPS THE WAY OUT WHOLE, in every form in
+ * which the sentence stands. Its words are two parts in the one box of the words (./FootLine.tsx): the clause
+ * gives and ends in "…", and the way out, with the space before it, never gives. The box is measured as the
+ * words of any sentence are: whole in the first forms, for nothing from the form in which a sentence may be cut,
+ * less the room of "Sheets" beside that button. The claim is the beginning of the clause, the mark of the cut
+ * and the way out, and beside "Sheets" it keeps its whole width: the room that the button takes comes out of
+ * the clause.
+ */
+.lean-foot .lean-foot__says .lean-foot__words--way-out {
+  display: flex;
+}
+
+.lean-foot__before {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lean-foot__way {
+  flex: none;
+  white-space: pre;
+}
+
+.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says--way-out::after {
+  margin-right: 0;
+}
+
 /* ------------------------------------------------------------ the list of layers */
 
 /*

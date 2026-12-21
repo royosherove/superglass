@@ -29,6 +29,18 @@ export function storeyRuns<L extends Marked>(layers: readonly L[]): L[][] {
   return runs
 }
 
+/**
+ * The run of the list that is the storey of its `at`-th layer: the place of the first layer of that storey and
+ * the place after its last. It reads the marks of that storey alone, so it can be asked once a layer.
+ */
+export function storeySpan(layers: readonly Marked[], at: number): { from: number; to: number } {
+  let from = at
+  while (standsBeside(layers, from)) from--
+  let to = at + 1
+  while (standsBeside(layers, to)) to++
+  return { from, to }
+}
+
 /** Where a layer stands in its list. */
 export interface StoreyPlace<L> {
   /** The number of its storey in the list, the lowest 0. */

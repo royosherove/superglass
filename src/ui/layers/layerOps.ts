@@ -70,13 +70,13 @@ export function stepActiveLayer(direction: 'up' | 'down'): void {
 }
 
 /**
- * Makes the top or the bottom layer of the stack active. While a cut stands the top is the layer it is at: the
- * layers above it are not on the stage (scene/stage/sheets/layerCut.ts).
+ * Makes the top or the bottom layer of the stack active. While a cut stands the top is the last layer of the
+ * storey it is at: the layers above that storey are not on the stage (scene/stage/sheets/layerCut.ts).
  */
 export function activateEndLayer(end: 'top' | 'bottom'): void {
   const { layers } = useDoc.getState().doc
   const cut = cutNow()
-  const top = cut ? layers.find((l) => l.id === cut.layerId) : layers[layers.length - 1]
+  const top = cut ? layers.find((l) => l.id === cut.top) : layers[layers.length - 1]
   const layer = end === 'top' ? top : layers[0]
   if (layer) activateLayer(layer.id)
 }

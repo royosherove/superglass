@@ -95,7 +95,7 @@ describe('the command that splits the layer in hand', () => {
     expect(store().doc.nodes.bench.layerId).toBe('hall')
   })
 
-  it('has a row in the table of what an agent can do: no operation splits a layer yet', () => {
-    expect(agentWayOf('layer.split')).toEqual({ owed: 'split' })
+  it('has a row in the table of what an agent can do: the operation that splits a layer', () => {
+    expect(agentWayOf('layer.split')).toEqual({ op: 'splitLayer' })
   })
 })

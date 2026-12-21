@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- After "Split layer", "Show this layer and those beneath" keeps the layer beside it. Hold the name of
+  either of the two, or choose the command with one of them in hand: both stay on the stage and only
+  the layers above them go. The status bar names the layer beside, as in "Showing Services,
+  Services 2 and the layer beneath. Esc shows everything." With "Fade layers as you zoom through
+  them" on, the two fade together as you zoom down, and with "Reveal lower layers as you zoom in"
+  they appear together. In the simple interface the line at the foot keeps "Esc shows everything."
+  whole where it is short of room, and shortens the words before it.
+- An agent or a script can now split a layer. The operation `splitLayer` sends the shapes that it
+  names to a new layer beside the layer, at the same height, as "Split layer" does in the Layers
+  pane. `mergeLayers` of the two brings the layer back as it was. The outline of a diagram now says
+  which layers stand at one height: such a layer reads `beside` and the name of the first of them.
 - A file from an older copy of the app that was set not to list findings about running its drawing now
   tells you when they are back. Open it in AI factory and the message reads, after the file's name, for
   example "3 findings about running this drawing are listed again."; Build lists them. It is said once,

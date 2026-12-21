@@ -1,6 +1,7 @@
 import { homeLoopsOf } from '../model/homeLoop'
-import { layerElevation } from '../model/layers'
+import { layerHeights } from '../model/layerRoom'
 import { asDrawn } from '../model/stageGaps'
+import { storeyRuns, storeySpan } from '../model/storey'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { stackSheet } from './stage/sheets/sheetBox'
 import { stepBackShare } from './stage/sheets/stepBack'
@@ -10,7 +11,8 @@ import { stepBackShare } from './stage/sheets/stepBack'
  *
  * In the 3D view, as the camera zooms in on a stack of layers from above, the upper layers fade to ghosts one
  * after another so the layer underneath comes into view: "like in a game where the camera goes through a
- * character". Each layer has a PRESENCE from 1 (solid) to 0 (ghost).
+ * character". Each layer has a PRESENCE from 1 (solid) to 0 (ghost). The layers that stand on one storey
+ * (model/storey.ts) lie at one height: they fade and appear together, and every rule here goes by storey.
  *
  * This file is the single source of truth: pure functions for the target presences, the rules that keep the
  * fade out of the way of work (it is LATCHED to the user's own zooming, see `DiveLatch`), plus the live, eased
@@ -18,7 +20,8 @@ import { stepBackShare } from './stage/sheets/stepBack'
  * packets and sheets multiply their opacity by `presenceOpacity(layerId)`.
  *
  * THE CUT is one more thing that says a layer is not there (`setLayerCut`): with a cut at a layer, every layer
- * above it in the stack is taken off the stage, in the flat view as in 3D, as if its eye were closed. It is
+ * of the storeys above its storey is taken off the stage, in the flat view as in 3D, as if its eye were closed
+ * (the layers that stand beside it on its own storey stay: model/storey.ts). It is
  * part of every answer here (the presences, what is a ghost, what is not drawn, which layers the fade ranks),
  * so whatever reads this file follows it without a line of its own.
  */
@@ -103,7 +106,7 @@ const NO_CUT: ReadonlySet<ID> = new Set()
 
 /** The layer the cut is at; null while there is none. */
 let cutAt: ID | null = null
-/** The layers the cut takes away: the ones above `cutAt` in the stack as it was last seen. */
+/** The layers the cut takes away: the ones of the storeys above `cutAt` in the stack as it was last seen. */
 let cutAway: ReadonlySet<ID> = NO_CUT
 /** The stack `cutAway` was read from. */
 let cutStack: readonly Layer[] | null = null
@@ -120,13 +123,14 @@ function clock(): number {
 }
 
 /**
- * The layers a cut at `layerId` takes away: every layer above it in the stack (`doc.layers` runs bottom → top),
- * shown or hidden. None with no cut, and none when that layer is not in the stack. Pure.
+ * The layers a cut at `layerId` takes away: every layer of the storeys above the storey of that layer, shown or
+ * hidden, in the order of the stack (`doc.layers` runs bottom → top). The layers of its own storey stay, so the
+ * answer is the same at each of them. None with no cut, and none when that layer is not in the stack. Pure.
  */
 export function layersAboveCut(doc: Pick<ArchDocument, 'layers'>, layerId: ID | null): ID[] {
   if (layerId === null) return []
   const index = doc.layers.findIndex((l) => l.id === layerId)
-  return index < 0 ? [] : doc.layers.slice(index + 1).map((l) => l.id)
+  return index < 0 ? [] : doc.layers.slice(storeySpan(doc.layers, index).to).map((l) => l.id)
 }
 
 /**
@@ -187,9 +191,15 @@ export function withoutCut<T extends Pick<ArchDocument, 'layers'>>(doc: T): T {
   return { ...doc, layers: doc.layers.map((l) => (l.visible && cutAway.has(l.id) ? { ...l, visible: false } : l)) }
 }
 
-/** The layers that are on the stage: shown, and not taken away by the cut. Bottom → top. */
-function onStage(doc: ArchDocument): Layer[] {
-  return cutAway.size === 0 ? doc.layers.filter((l) => l.visible) : doc.layers.filter((l) => l.visible && !cutAway.has(l.id))
+/**
+ * The layers that are on the stage (shown, and not taken away by the cut) by storey, the lowest storey first,
+ * each in the order of the stack. A storey is a run of the WHOLE stack, so one whose first layer is hidden is
+ * still one storey; a storey with no layer on the stage is left out.
+ */
+function storeysOnStage(doc: ArchDocument): Layer[][] {
+  return storeyRuns(doc.layers)
+    .map((run) => run.filter((l) => l.visible && !cutAway.has(l.id)))
+    .filter((run) => run.length > 0)
 }
 
 /**
@@ -220,18 +230,21 @@ function stepCut(doc: ArchDocument, now: number): boolean {
   return moving
 }
 
-/** Layers on the stage that can fade (they have another one underneath), top-most first. */
-function fadingLayers(doc: ArchDocument): ID[] {
-  const visible = onStage(doc)
-  return visible
+/**
+ * The storeys on the stage whose layers can fade (another storey on the stage lies underneath), the top-most
+ * first, and each from its last layer: the stack read from the top, as it always was.
+ */
+function fadingStoreys(doc: ArchDocument): Layer[][] {
+  return storeysOnStage(doc)
     .slice(1)
     .reverse()
-    .map((l) => l.id)
+    .map((run) => run.reverse())
 }
 
 /**
  * For every layer that can fade: the distances from the camera (along the view axis) at which it starts to fade
- * and at which it is fully a ghost. Layers that never fade are absent. For camera-path planners.
+ * and at which it is fully a ghost. The layers of one storey have the same two, so they fade together; the rank
+ * counts the storeys on the stage from the top. Layers that never fade are absent. For camera-path planners.
  */
 export function fadeDistances(
   doc: ArchDocument,
@@ -240,12 +253,11 @@ export function fadeDistances(
   const o: Optics = { tanHalfFov: optics.tanHalfFov ?? DEFAULT_TAN_HALF_FOV, aspect: optics.aspect ?? DEFAULT_ASPECT }
   const fill = sheetFill(doc, o)
   const out = new Map<ID, { start: number; end: number }>()
-  fadingLayers(doc).forEach((id, rank) => {
+  fadingStoreys(doc).forEach((storey, rank) => {
     const gain = DIVE.rankGain ** rank
-    out.set(id, {
-      start: fill / (2 * o.tanHalfFov * DIVE.start * gain),
-      end: fill / (2 * o.tanHalfFov * DIVE.end * gain),
-    })
+    const start = fill / (2 * o.tanHalfFov * DIVE.start * gain)
+    const end = fill / (2 * o.tanHalfFov * DIVE.end * gain)
+    for (const layer of storey) out.set(layer.id, { start, end })
   })
   return out
 }
@@ -261,11 +273,15 @@ export function diveSteepness(camera: Pick<DiveCamera, 'forwardY'>): number {
 /**
  * Distance from the camera to a layer's plane along the view axis (not straight down); 0 once the camera is below it.
  * The plane is where the drawing puts the layer: room under a layer on the stage brings it nearer the camera and
- * must not fade it or the layers that ride on it.
+ * must not fade it or the layers that ride on it. The heights are asked once for all the layers of a call.
  */
-function distanceTo(doc: ArchDocument, camera: DiveCamera, layerId: ID): number {
-  const height = camera.y - layerElevation(asDrawn(doc), layerId)
-  return height <= 0 ? 0 : height / -camera.forwardY
+function distancesFrom(doc: ArchDocument, camera: DiveCamera): (layerId: ID) => number {
+  const drawn = asDrawn(doc)
+  const heights = layerHeights(drawn, drawn.settings.layerSpacing)
+  return (layerId) => {
+    const height = camera.y - (heights.get(layerId) ?? 0)
+    return height <= 0 ? 0 : height / -camera.forwardY
+  }
 }
 
 /**
@@ -278,7 +294,8 @@ export function zoomTargets(doc: ArchDocument, camera: DiveCamera): Map<ID, numb
   for (const layer of doc.layers) out.set(layer.id, 1)
   // Looking level or up there is no "from above" to measure, and a collapsed stack has nothing to dive through.
   if (!(camera.forwardY < 0) || doc.settings.layerSpacing <= 0) return out
-  for (const [id, band] of fadeDistances(doc, camera)) out.set(id, smoothstep(band.end, band.start, distanceTo(doc, camera, id)))
+  const distanceTo = distancesFrom(doc, camera)
+  for (const [id, band] of fadeDistances(doc, camera)) out.set(id, smoothstep(band.end, band.start, distanceTo(id)))
   return out
 }
 
@@ -286,7 +303,7 @@ export function zoomTargets(doc: ArchDocument, camera: DiveCamera): Map<ID, numb
  * Target presence of every layer for a camera pose: the plain rule, a function of where the camera is and
  * nothing else. Pure. It is what a camera path that flies through the layers gets (an exporter), and what the
  * stage's latched fade is made of.
- * - Only visible layers with another visible layer underneath can fade (the lowest never does).
+ * - Only visible layers with a visible layer on a storey underneath can fade (those of the lowest storey never do).
  * - Looking down: a layer fades as it grows past the view (see `DIVE`), and is a ghost once the camera is below
  *   it. Looking level, nearly level, or up, nothing fades.
  */
@@ -303,12 +320,15 @@ export function revealZoomTargets(doc: ArchDocument, camera: DiveCamera): Map<ID
   for (const layer of doc.layers) out.set(layer.id, 1)
   if (!(camera.forwardY < 0) || doc.settings.layerSpacing <= 0) return out
   const bands = fadeDistances(doc, camera)
-  const visible = onStage(doc).reverse() // top-most first
-  for (let i = 1; i < visible.length; i++) {
-    const above = visible[i - 1]
+  const distanceTo = distancesFrom(doc, camera)
+  const storeys = storeysOnStage(doc).reverse() // top-most first
+  for (let i = 1; i < storeys.length; i++) {
+    // The layers of a storey lie at one height and fade at one zoom: any of them speaks for the storey.
+    const above = storeys[i - 1][0]
     const band = bands.get(above.id)
     if (!band) continue
-    out.set(visible[i].id, 1 - smoothstep(band.end, band.start, distanceTo(doc, camera, above.id)))
+    const shown = 1 - smoothstep(band.end, band.start, distanceTo(above.id))
+    for (const layer of storeys[i]) out.set(layer.id, shown)
   }
   return out
 }
@@ -318,10 +338,10 @@ export function revealZoomTargets(doc: ArchDocument, camera: DiveCamera): Map<ID
  * view one by one, the next only when the camera is zoomed in deep enough, like the fog of war in a game,
  * only without a fog. 1 = shown, 0 = not there at all. The plain rule, like `presenceTargets`.
  *
- * Looking down from above, only the top visible layer is shown at first. Each layer below appears exactly as
- * the layer above it reaches the zoom at which it would fade (see `DIVE`): with fading on as well, one layer
- * hands over to the next; with fading off, the lower layer simply turns up underneath. Looking along the
- * sheets, everything is shown.
+ * Looking down from above, only the layers of the top storey on the stage are shown at first. Each layer below
+ * appears exactly as the storey above it reaches the zoom at which it would fade (see `DIVE`), every layer of a
+ * storey at once: with fading on as well, one storey hands over to the next; with fading off, the lower layers
+ * simply turn up underneath. Looking along the sheets, everything is shown.
  */
 export function revealTargets(doc: ArchDocument, camera: DiveCamera): Map<ID, number> {
   const steep = diveSteepness(camera)
@@ -430,15 +450,16 @@ export function pinnedLayers(doc: ArchDocument, ui: PinState): Set<ID> {
 }
 
 /**
- * The layers a zoom-in leaves alone because it is aimed at something on them (rule 4): the highest of the
- * given layers and every layer below it. Pure. "Zoom at a thing to look at it, zoom at a gap to go through."
+ * The layers a zoom-in leaves alone because it is aimed at something on them (rule 4): every layer of the storey
+ * of the highest of the given layers, and of the storeys beneath. Pure. "Zoom at a thing to look at it, zoom at
+ * a gap to go through."
  */
 export function protectedLayers(doc: ArchDocument, aimed: readonly ID[]): Set<ID> {
   let top = -1
   doc.layers.forEach((layer, index) => {
     if (aimed.includes(layer.id)) top = Math.max(top, index)
   })
-  return new Set(doc.layers.slice(0, top + 1).map((l) => l.id))
+  return new Set(doc.layers.slice(0, top < 0 ? 0 : storeySpan(doc.layers, top).to).map((l) => l.id))
 }
 
 /** Whether a layer counts as a ghost, given whether it did a moment ago (rule 5: hysteresis). Pure. */
@@ -562,11 +583,14 @@ function classify(set: Set<ID>, live: Map<ID, number>, doc: ArchDocument): void 
   for (const id of [...set]) if (!seen.has(id)) set.delete(id)
 }
 
-/** Layers on the stage below the top-most one: the ones the reveal can keep out of sight. */
+/** Layers on the stage below the top-most storey: the ones the reveal can keep out of sight. */
 function revealableLayers(doc: ArchDocument): Set<ID> {
   if (doc.settings.layerSpacing <= 0) return new Set()
-  const visible = onStage(doc)
-  return new Set(visible.slice(0, -1).map((l) => l.id))
+  return new Set(
+    storeysOnStage(doc)
+      .slice(0, -1)
+      .flatMap((storey) => storey.map((l) => l.id)),
+  )
 }
 
 /**
@@ -623,10 +647,10 @@ export function stepDive(
         const keep = new Set([...protectedLayers(doc, [...pinned]), ...(latch.protect ?? NO_LAYERS)])
         fadeGoal = latchFade(fadeGoal, zoomTargets(doc, camera), latch.zoom, keep)
       }
-      const canFade = new Set(fadingLayers(doc))
+      const canFade = new Set(fadingStoreys(doc).flatMap((storey) => storey.map((l) => l.id)))
       fadeTargets = new Map()
       for (const layer of doc.layers) {
-        // Pinning a layer, or leaving it as the lowest one in view, brings it back for good: only a later
+        // Pinning a layer, or leaving it on the lowest storey in view, brings it back for good: only a later
         // zoom-in fades it again.
         if (pinned.has(layer.id) || !canFade.has(layer.id) || doc.settings.layerSpacing <= 0) fadeGoal.delete(layer.id)
         else fadeTargets.set(layer.id, 1 - steep * (1 - (fadeGoal.get(layer.id) ?? 1)))

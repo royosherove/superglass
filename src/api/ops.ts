@@ -75,7 +75,8 @@ import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, dis
 import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
-import { keepSheet, keepSheetBox, keepSheetShape, SHEET_SHAPES, sheetShapeOf } from '../model/layerSheet'
+import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from '../model/layerSplit'
+import { keepSheet, keepSheetBox, keepSheetShape, SHEET_SHAPES, sheetBoxKept, sheetShapeOf } from '../model/layerSheet'
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
@@ -450,7 +451,8 @@ export interface RemoveLayerOp extends Targeted {
 /**
  * Merges layers into one, as an image editor does: every shape of the others moves to the layer that stays,
  * where it stood, and the others go. The layer that stays is `into` when it is one of them, else the topmost
- * of them; it keeps its own name, colour, lock and visibility.
+ * of them; it keeps its own name, colour, lock and visibility. Where it takes back the layer that splitLayer or
+ * "Split layer" made beside it, and its sheet was not moved or sized since, it is the layer that it was again.
  */
 export interface MergeLayersOp extends Targeted {
   op: 'mergeLayers'
@@ -458,6 +460,22 @@ export interface MergeLayersOp extends Targeted {
   layers: LayerRef[]
   /** The one of them that stays. Default: the topmost. */
   into?: LayerRef
+}
+
+/**
+ * Splits a layer in two, as "Split layer" of the layers pane does: the shapes that are named go to a new layer
+ * that stands beside the layer, at its height, each where it stood, and each of the two layers keeps a box of its
+ * sheet from then on. A locked shape that is named stays. mergeLayers of the two is the way back.
+ */
+export interface SplitLayerOp extends Targeted {
+  op: 'splitLayer'
+  /** The layer to split, by id or name. */
+  layer: LayerRef
+  /** The shapes of that layer that go to the new layer, by id or label; not all of them. Left out: the new layer is empty. */
+  shapes?: ShapeRef[]
+  /** What the new layer is called. Left out: the name of the layer with the first number from 2 on that no layer bears. */
+  name?: string
+  id?: ID
 }
 
 export interface AddShapeOp extends Targeted {
@@ -1342,6 +1360,7 @@ export type Op =
   | UpdateLayerOp
   | RemoveLayerOp
   | MergeLayersOp
+  | SplitLayerOp
   | AddShapeOp
   | UpdateShapeOp
   | UpdateWhereOp
@@ -1426,7 +1445,7 @@ export interface OpResult {
   movedBy?: Vec2
   /** updateLayer with "moveBy": how many shapes of the layer moved. */
   moved?: number
-  /** updateLayer with "moveBy": how many locked shapes of the layer stayed where they were; absent where none did. */
+  /** updateLayer with "moveBy": how many locked shapes of the layer stayed where they were. splitLayer: how many locked shapes that it names stayed on the layer. Absent where none did. */
   stayed?: number
   /**
    * connect, updateConnector: where the connector's label stands along its line (0 its start … 1 its end), as it
@@ -1436,7 +1455,7 @@ export interface OpResult {
   labelAlong?: number
   /**
    * What the operation did, in one sentence, where the ids alone do not say it. mergeLayers: which layer stays
-   * and how many shapes moved. updateLayer: only with "moveBy": how far the layer went with how many shapes, the
+   * and how many shapes moved. splitLayer (`id` is the new layer, `ids` the shapes that went to it): both layers and how many shapes went and stayed. updateLayer: only with "moveBy": how far the layer went with how many shapes, the
    * locked shapes that stayed, and each Sankey whose bars were laid again. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
    * `ids` what was written; none when the what-if names nothing that is there: it then stays). wrapShapes and
    * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. connect and updateConnector:
@@ -1484,6 +1503,7 @@ export const OP_NAMES: readonly OpName[] = [
   'updateLayer',
   'removeLayer',
   'mergeLayers',
+  'splitLayer',
   'addShape',
   'updateShape',
   'updateWhere',
@@ -3444,7 +3464,10 @@ const MERGE_LAYERS_EXAMPLE = '{ "op": "mergeLayers", "layers": ["Services", "Dat
 /**
  * Merges layers as the layers pane does: `planLayerMerge` and `applyLayerMerge` of the model are the one
  * implementation, the store's `mergeLayers` and this operation its two callers. Which layers are meant, and
- * that they are layers of this diagram, is settled here, so that a refusal says what is there.
+ * that they are layers of this diagram, is settled here, so that a refusal says what is there. The layer that
+ * stays lets go first of the box that a split wrote on it (`letGoOfSplitBox`), as it does in the store: where it
+ * keeps a box, the merge tells the budget of arranging of its batch what a split tells it, for the sheet that
+ * is reckoned.
  */
 const mergeLayers: Handler = (c, f, scope) => {
   const written = f.peek('layers')
@@ -3470,8 +3493,10 @@ const mergeLayers: Handler = (c, f, scope) => {
   const moved = Object.values(scope.content.nodes)
     .filter((node) => gone.has(node.layerId))
     .map((node) => node.id)
-  applyLayerMerge(scope.content, merge)
   const kept = scope.content.layers.find((layer) => layer.id === merge.keep)
+  if (kept && sheetBoxKept(kept)) tellSankeyWork(c, scope.content, LAYER_MOVE_READINGS)
+  letGoOfSplitBox({ layers: scope.content.layers, nodes: scope.content.nodes, settings: c.doc.settings }, merge.keep, merge.gone)
+  applyLayerMerge(scope.content, merge)
   return {
     op: 'mergeLayers',
     id: merge.keep,
@@ -4060,6 +4085,50 @@ const moveToLayer: Handler = (c, f, scope) => {
   f.finish()
   for (const node of nodes) node.layerId = layer.id
   return { op: 'moveToLayer', ids: nodes.map((n) => n.id), id: layer.id }
+}
+
+/**
+ * Splits a layer as "Split layer" of the layers pane does: `planLayerSplit` and `applyLayerSplit` of the model
+ * are the one implementation, the store's `splitLayer` and this operation its two callers. What the plan refuses
+ * is settled here before it, so that a refusal names what is there and the operation that helps; the one thing
+ * left for the plan to refuse is a split that would take every shape of the layer. A named shape of another
+ * layer, which a hand's split leaves untouched, is refused: an operation is not guessed at. Each split tells the
+ * budget of arranging of its batch what a move of the layer tells it (`LAYER_MOVE_READINGS`): it walks the shapes
+ * of its diagram and reckons the sheets, so a batch of splits is stopped where a batch of moves is.
+ */
+const splitLayer: Handler = (c, f, scope) => {
+  const { content } = scope
+  const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
+  const asked = f.peek('shapes')
+  const list = asked === undefined ? [] : Array.isArray(asked) && asked.length > 0 ? asked : c.fail(`"shapes" must be a list of one or more shape ids or labels, not ${Array.isArray(asked) ? 'an empty list' : show(asked)}: leave it out for an empty layer beside the layer.`)
+  const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
+  if (layer.locked) c.fail(`layer ${nameLayer(layer)} is locked, so splitLayer cannot split it: unlock it before with { "op": "updateLayer", "layer": ${JSON.stringify(layer.id)}, "locked": false }.`)
+  if (content.layers.length >= MAX_LAYERS) c.fail(`a diagram holds ${MAX_LAYERS} layers at most, and a split adds one: merge two of them with mergeLayers or remove one with removeLayer first.`)
+  tellSankeyWork(c, content, LAYER_MOVE_READINGS)
+  const named = [...shapesListed(c, scope, list)]
+  const elsewhere = named.find((node) => node.layerId !== layer.id)
+  if (elsewhere) {
+    const stands = content.layers.find((other) => other.id === elsewhere.layerId)
+    c.fail(`"shapes" names ${nameShape(elsewhere)}, which stands on layer ${stands ? nameLayer(stands) : elsewhere.layerId} and not on ${nameLayer(layer)}, the layer to split: leave it out, or bring it there first with { "op": "moveToLayer", "shapes": [${JSON.stringify(elsewhere.id)}], "layer": ${JSON.stringify(layer.id)} }.`)
+  }
+  if (written !== undefined) uniqueLayerName(c, scope, written)
+  const id = idFor(c, f, 'l')
+  f.finish()
+  const split = planLayerSplit(content, layer.id, named.map((node) => node.id))
+  if ('refusal' in split) {
+    return c.fail(`"shapes" names every shape of layer ${nameLayer(layer)}, and a split leaves one on it at the least: name fewer, leave "shapes" out for an empty layer beside it, or move the layer whole with { "op": "updateLayer", "layer": ${JSON.stringify(layer.id)}, "moveBy": { "x": … } }.`)
+  }
+  // The plan holds two names apart to the letter, an operation finds a layer by its name whatever its capitals.
+  const alike = written === undefined ? content.layers.find((other) => normal(other.name) === normal(split.name)) : undefined
+  if (alike) c.fail(`the new layer would be called ${show(split.name)}, and layer ${nameLayer(alike)} bears that name but for its capitals: say what to call it with "name".`)
+  applyLayerSplit({ layers: content.layers, nodes: content.nodes, settings: c.doc.settings }, { ...split, name: written ?? split.name }, id)
+  const half = content.layers[content.layers.indexOf(layer) + 1]
+  const went = split.goes.length
+  const said = [
+    went === 0 ? `the new layer ${nameLayer(half)} stands beside it and is empty` : `${counted(went)} ${went === 1 ? 'shape' : 'shapes'} went to the new layer ${nameLayer(half)} beside it`,
+    ...(split.locked > 0 ? [stayedSays(split.locked)] : []),
+  ]
+  return { op: 'splitLayer', id, ids: split.goes, ...(split.locked > 0 ? { stayed: split.locked } : {}), say: `Split layer ${nameLayer(layer)}: ${said.join(', and ')}.` }
 }
 
 function isCompass(side: AnchorSide | undefined): boolean {
@@ -8412,6 +8481,7 @@ const HANDLERS: Record<OpName, Handler> = {
   updateLayer,
   removeLayer: takingBarsToo(removeLayer),
   mergeLayers,
+  splitLayer,
   addShape,
   updateShape: updateShapeOrBar,
   updateWhere,

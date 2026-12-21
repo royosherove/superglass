@@ -1,3 +1,4 @@
+import { storeySpan } from '../../../model/storey'
 import type { ArchDocument, ID } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { layerOutOfFocus } from '../../../store/selectors'
@@ -11,7 +12,8 @@ import type { PressEvent } from './hold'
  * The cut: a press that is held on a layer shows ONLY that layer and the layers beneath it while it is
  * held, and the cut can be pinned, so that a person can move around in what it shows.
  *
- * With a cut at a layer, every layer above it in the stack is not there, exactly as if its eye were closed: its
+ * With a cut at a layer, every layer of the storeys above it is not there, exactly as if its eye were closed (the
+ * layers that stand beside it on its own storey stay, whichever of them the cut is at: model/storey.ts): its
  * sheet, its tab, its shapes, the work of a run on it, and of a connector that ends on it all but the line that
  * fades from a shape still shown (`scene/edges/layersAway.ts`). It is HELD for as long as
  * the button is down on a layer's name tab or its row (`useUI.layerCutHeldId`), and PINNED when it is kept
@@ -48,8 +50,12 @@ export interface CutNow {
   above: ID[]
   /** How many layers beneath the cut are shown. */
   beneath: number
-  /** The layer's own eye is closed: it stays closed under the cut, and only what is beneath it is on the stage. */
+  /** The layer's own eye is closed: it stays closed under the cut, and only what is beneath or beside it is on the stage. */
   hidden: boolean
+  /** The other layers of its storey that are shown, by their names, in the order of the stack. */
+  mates: string[]
+  /** The last layer of its storey in the stack: the topmost that the cut leaves. */
+  top: ID
 }
 
 /** What a layer is called where it is named in one line: its name, or a stand-in for one that has none. */
@@ -62,6 +68,7 @@ export function cutIn(ui: CutState, doc: Pick<ArchDocument, 'layers'>): CutNow |
   const layerId = cutLayerOf(ui, doc)
   if (layerId === null) return null
   const index = doc.layers.findIndex((l) => l.id === layerId)
+  const storey = storeySpan(doc.layers, index)
   const held = ui.layerCutHeldId === layerId
   const pinned = held && ui.layerCutId !== null && ui.layerCutId !== layerId ? doc.layers.find((l) => l.id === ui.layerCutId) : undefined
   return {
@@ -70,8 +77,10 @@ export function cutIn(ui: CutState, doc: Pick<ArchDocument, 'layers'>): CutNow |
     held,
     pinnedBelow: pinned ? nameOf(pinned.name) : null,
     above: layersAboveCut(doc, layerId),
-    beneath: doc.layers.slice(0, index).filter((l) => l.visible).length,
+    beneath: doc.layers.slice(0, storey.from).filter((l) => l.visible).length,
     hidden: !doc.layers[index].visible,
+    mates: doc.layers.slice(storey.from, storey.to).filter((l) => l.id !== layerId && l.visible).map((l) => nameOf(l.name)),
+    top: doc.layers[storey.to - 1].id,
   }
 }
 

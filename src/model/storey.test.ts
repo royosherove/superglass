@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keepBeside, leading, standsBeside, storeyPlaces, storeyRuns } from './storey'
+import { keepBeside, leading, standsBeside, storeyPlaces, storeyRuns, storeySpan } from './storey'
 import { layersNamed } from './testing/storeyStack'
 
 const ids = (runs: ReadonlyArray<ReadonlyArray<{ id: string }>>) => runs.map((run) => run.map((layer) => layer.id))
@@ -47,5 +47,26 @@ describe('the storeys of a list of layers', () => {
     expect(led).toEqual({ ...east, beside: undefined })
     expect('beside' in led).toBe(false)
     expect(east.beside).toBe(true)
+  })
+})
+
+describe('the run of the list that a storey is', () => {
+  it('is said from any layer of the storey: the place of its first layer and the place after its last', () => {
+    const layers = layersNamed('low', 'west', 'east+', 'far+', 'top')
+    expect(storeySpan(layers, 0)).toEqual({ from: 0, to: 1 })
+    for (const at of [1, 2, 3]) expect(storeySpan(layers, at)).toEqual({ from: 1, to: 4 })
+    expect(storeySpan(layers, 4)).toEqual({ from: 4, to: 5 })
+  })
+
+  it('reads the mark of the layers of that storey and of the one after it, however long the list', () => {
+    let reads = 0
+    const counted = Array.from({ length: 200 }, (_, at) => ({
+      get beside() {
+        reads++
+        return at === 101 ? true : undefined
+      },
+    }))
+    expect(storeySpan(counted, 100)).toEqual({ from: 100, to: 102 })
+    expect(reads).toBeLessThanOrEqual(4)
   })
 })

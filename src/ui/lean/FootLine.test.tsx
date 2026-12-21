@@ -467,6 +467,35 @@ describe('the foot line of the simple UI', () => {
     expect(footLineStands()).toBe(true)
   })
 
+  it('keeps a way out whole where a sentence is one clause and a way out: the two are two parts of the words, and the claim is the first 24 letters of the clause, the mark of the cut and the way out; a last sentence that leaves nothing, a sentence of one clause and a sentence that says more before its way out are laid as before', () => {
+    const sentence = () => foot().querySelector<HTMLElement>('.chrome-status__hint')!
+    const parts = () => [...sentence().firstElementChild!.children].map((part) => [part.className, part.textContent])
+    status.hint = 'Showing Yard and the layer beneath it. Esc shows everything.'
+    draw()
+    expect([sentence().className, sentence().firstElementChild?.className, sentence().textContent, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says lean-foot__says--way-out', 'lean-foot__words lean-foot__words--way-out', 'Showing Yard and the layer beneath it. Esc shows everything.', 'Showing Yard and the lay… Esc shows everything.'])
+    expect(parts()).toEqual([['lean-foot__before', 'Showing Yard and the layer beneath it.'], ['lean-foot__way', ' Esc shows everything.']])
+    status.hint = 'Showing Yard, Barn and the layer beneath. Let go to show everything.'
+    draw()
+    expect(parts()).toEqual([['lean-foot__before', 'Showing Yard, Barn and the layer beneath.'], ['lean-foot__way', ' Let go to show everything.']])
+    // A clause of no more letters than the claim keeps is claimed whole, with no mark of a cut.
+    status.hint = 'Showing Yard alone. Esc shows everything.'
+    draw()
+    expect(sentence().getAttribute('data-claim')).toBe('Showing Yard alone. Esc shows everything.')
+    status.hint = 'Restyle them together from the toolbar. Press Delete to remove them.'
+    draw()
+    expect([sentence().className, sentence().firstElementChild?.className, sentence().firstElementChild?.children.length, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 'lean-foot__words', 0, 'Restyle them together from the toolbar.…'])
+    status.hint = 'Esc shows everything.'
+    draw()
+    expect([sentence().className, sentence().firstElementChild?.children.length, sentence().hasAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 0, false])
+    // A sentence that says more before its way out keeps its first clause, as every sentence does.
+    status.hint = 'Hold Shift and drag to raise; let go to drop it here. Esc puts it back.'
+    draw()
+    expect([sentence().className, sentence().firstElementChild?.children.length, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 0, 'Hold Shift and drag to raise;…'])
+    status.hint = 'Drag to move the layer. Shift raises it. Esc puts it back.'
+    draw()
+    expect([sentence().className, sentence().firstElementChild?.children.length, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 0, 'Drag to move the layer.…'])
+  })
+
   it('keeps the first clause of its sentence where the line is short of room: the sentence’s words stand in a part of their own and the sentence carries its claim, that clause to its semicolon with the mark of the cut; a sentence of one clause claims nothing; and the line is laid in the form that the measured fit names, the layer’s word alone before the figure after “Fit” leaves', async () => {
     draw()
     const sentence = () => foot().querySelector<HTMLElement>('.chrome-status__hint')!

@@ -283,6 +283,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (taken.length > 0) other.push(`took the inner diagram off ${shapesIn(taken)}`)
   if (count('rename') > 0) other.push('renamed the diagram')
   if (count('mergeLayers') > 0) other.push('merged layers')
+  if (count('splitLayer') > 0) other.push(count('splitLayer') === 1 ? 'split a layer' : 'split layers')
   // Made or changed: the operation is the same for both, so the line says neither. One that adds a what-if
   // ("addWhatIf") leaves the rest of its scenario as it was: it wrote a what-if, not the scenario.
   const whatIfs = list.filter((op) => op.op === 'setScenario' && isRecord(op.addWhatIf)).length
@@ -315,7 +316,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
-    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey'],
+    ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length
   if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)

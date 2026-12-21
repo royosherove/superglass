@@ -1093,8 +1093,9 @@ In the 3D view a person explains a stack of layers by zooming into it from the t
 camera goes through fades to a ghost, and the layer under it comes into view.
 
 - In the 3D view with a perspective camera, each visible layer has a **presence** from 1 (solid) to 0 (ghost).
-  As the user zooms in on the stack from above, the upper layers fade smoothly to ghosts one after another:
-  their shapes, labels, connectors and sheet stay faintly visible (about 10% opacity, no shadows) so the
+  As the user zooms in on the stack from above, the upper layers fade smoothly to ghosts one after another, the
+  layers that stand on one storey (`model/storey.ts`) together: they lie at one height and share one rank. Their
+  shapes, labels, connectors and sheet stay faintly visible (about 10% opacity, no shadows) so the
   audience keeps their bearings, and the layer underneath comes fully into view. Zooming back out brings each
   layer back.
 - Packets (§4.5) on a ghosted layer are ghosts too, but stronger than the rest (about 34% opacity, 80% size): a
@@ -1102,11 +1103,12 @@ camera goes through fades to a ghost, and the layer under it comes into view.
   the other on the way. On a layer that is not revealed yet, packets are not drawn.
 - **It happens early**, so that the layer underneath is still seen while it is relatively zoomed
   out. A layer fades by how large its sheet looks: the top layer starts to fade as soon as it overflows the
-  view and is a ghost at about 1.35 times the view, while the layer underneath still fits. Each layer further
+  view and is a ghost at about 1.35 times the view, while the layer underneath still fits. Each storey further
   down needs 1.6 times more zoom, which leaves a wide range in which that layer is solid and alone. The numbers
   are `DIVE` in `scene/layerDive.ts`; `fadeDistances(doc, optics)` gives the distances for camera-path planners.
   Looking along the sheets rather than down on them, nothing fades.
-- A layer only ghosts when another visible layer lies below it (the lowest visible layer never fades away).
+- A layer only ghosts when a visible layer lies on a storey below it (the layers of the lowest storey on the
+  stage never fade away, whichever of them are shown).
 
 **Fading follows the user's zooming, and never gets in the way of work** (by the plain rule above alone, upper
 layers could not be edited close up; `src/scene/layerDive.test.ts` holds these rules):
@@ -1126,7 +1128,8 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
    and `useUI.pinnedLayerId`, the layer the user last made active on purpose (`setActiveLayer` sets it; the
    stage clears it on the next zoom-in that is not aimed at that layer).
 4. **Aim.** A zoom-in that starts with the pointer over a shape, a connector or a name tab of a solid layer is a
-   closer look at that thing: its layer and every layer below it are protected for that zoom. Zooming in at
+   closer look at that thing: its layer, the layers that stand beside it on its storey and every layer below
+   are protected for that zoom. Zooming in at
    empty space dives. In short: zoom at a thing to look at it, zoom at a gap to go through.
 5. There is hysteresis around the ghost threshold: a layer does not flicker in and out at the boundary.
 6. Nothing fades, returns or changes the active layer while a shape is exploding or collapsing
@@ -1138,9 +1141,10 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   under the pointer that is still solid, so once a layer has ghosted the next zoom steps head for the layer below.
 - **Reveal**: lower layers come into view one by one: the next layer shows up only once a person has zoomed
   in deep enough, like the fog of war in a game, only without a fog; it goes together with fading. With `useUI.reveal`
-  on (command `view.reveal`, a switch in the layers panel), looking down from above shows only the top visible
-  layer; each layer below appears exactly as the layer above reaches the zoom at which it would fade
-  (`revealTargets`). With the fade on as well, one layer hands over to the next; with it off, the lower layer
+  on (command `view.reveal`, a switch in the layers panel), looking down from above shows only the layers of the
+  top storey on the stage; each layer below appears exactly as the storey above reaches the zoom at which it
+  would fade, every layer of a storey at once (`revealTargets`). With the fade on as well, one storey hands over
+  to the next; with it off, the lower layer
   simply turns up underneath. An unrevealed layer is not drawn at all (`presenceOpacity` is 0), counts as
   ghosted for picking (`isLayerGhosted`, `useUI.ghostLayerIds`), and `unrevealedLayerIds()` tells the two apart.
   Reveal follows the same rules as the fade (latched to the user's zooming, pinned layers always shown), except
@@ -1158,7 +1162,8 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
 - **The cut** (`setLayerCut` in `scene/layerDive.ts`; what a cut is and its keys are said once, with
   `layer.cut` in section 6). It is part of every answer of that file (the presences, what is a ghost, what is
   not drawn, which layers the fade ranks), so whatever reads the file follows the cut without a line of its
-  own. The layers above it go and come back in 150 ms (`CUT_MS`), by the wall's clock and not the frames'.
+  own. The layers of the storeys above it go and come back in 150 ms (`CUT_MS`), by the wall's clock and not the
+  frames'.
   Beside the two that section 6 names, the export dialog's preview asks for the document as the cut leaves it
   (`withoutCut` in `src/export/dialog/usePreview.ts`).
 
@@ -2446,9 +2451,18 @@ A person, by a command or through the agent, shows only the shapes they want to 
   by its one door for a layer inside a run (`addLayerBeside` of `src/model/layerList.ts`), and each of the two
   keeps a box of its sheet from then on, so the two sheets lie apart whatever a sheet is set to fit: the layer that
   is split the box it kept, else the sheet around the shapes that stay; an empty new layer the least sheet, one
-  step of the grid east of the other. A locked layer and a split that would take every shape of a layer are
-  refused in one sentence, which the row shows under its name. "Merge down" on the new layer is the way back.
-  Tests: `src/model/layerSplit.test.ts`, `src/store/docStore.splitLayer.test.ts`,
+  step of the grid east of the other. A locked layer, a split that would take every shape of a layer and a split
+  in a diagram that holds as many layers as a diagram may are
+  refused in one sentence, which the row shows under its name. "Merge down" on the new layer is the way back:
+  a merge, by hand and by the operation `mergeLayers`, first lets go of the box that the split wrote on the layer
+  that was split (`letGoOfSplitBox`), so that layer is as it was; a box that was moved or sized since stays.
+  An agent or a script splits a layer by the operation `splitLayer` (`src/api/ops.ts`), the second caller of the
+  same plan and carrying out: it settles what the plan would refuse before it, in sentences that name the
+  operation that helps, refuses a named shape of another layer, and tells the budget of arranging of its batch
+  what a move of a layer tells it. The outline says `beside` and the name of the first layer of the storey on the
+  line of each layer that bears the mark (`src/api/outline.ts`), and a comparison says in one line that a layer
+  stands beside another now or has a floor of its own again (`layerLines` of `src/api/diff.ts`).
+  Tests: `src/model/layerSplit.test.ts`, `src/store/docStore.splitLayer.test.ts`, `src/api/ops.layerHalved.test.ts`,
   `src/ui/layers/layerSplitDeed.test.ts`, `src/commands/defs/layerSplitCommand.test.ts`, `e2e/layer-split.spec.ts`.
 
 ### 4.18 The tool rail: factory families first
@@ -4690,11 +4704,12 @@ active layer that are not locked go to a new layer right after it in the list, o
 selected that layer is empty; each of the two keeps a box of its sheet from then on; not a locked layer, and not
 every shape of the layer; `src/model/layerSplit.ts`) · `layer.cut` Alt+B ("Show this layer and those
 beneath": pins the cut at the active layer, and takes it away when it is already there. With a cut at a layer,
-every layer above it in the stack is not on the stage, flat or 3D, as if its eye were closed, and nothing is
-written to the document: `useUI.layerCutId`, an input of `scene/layerDive.ts` (`setLayerCut`). Pressing a layer's
+every layer of the storeys above it is not on the stage, flat or 3D, as if its eye were closed, and the layers
+that stand beside it on its own storey stay, whichever of them the cut is at (`layersAboveCut`; the sentences
+of the cut name them with "on the same floor"). Nothing is written to the document: `useUI.layerCutId`, an input of `scene/layerDive.ts` (`setLayerCut`). Pressing a layer's
 name tab or its row for 350 ms holds the cut there for as long as the button is down (`useUI.layerCutHeldId`),
 and letting go on the pin keeps it; `scene/stage/sheets/layerCut.ts`. While it stands `layer.up` stops at the
-layer the cut is at, `layer.showAll` takes it away, and so does Escape after the selection and "show only", in
+last layer of the storey the cut is at, `layer.showAll` takes it away, and so does Escape after the selection and "show only", in
 `tool.cancel`'s own order. A fit and the formats an export draws from the document read the document as the cut
 leaves it (`withoutCut`); JSON never does) · `layer.sheetSolid` Alt+O ("Make this layer’s sheet solid": the
 active layer's sheet, or the ticked layers' sheets, becomes a floor that hides what lies under it in the 3D view,

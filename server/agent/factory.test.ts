@@ -1266,6 +1266,8 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(describeOps([{ op: 'adoptWhatIf', scenario: 'One pull request in a busy week', whatIf: 'Open when work is waiting' }])).toEqual({ line: 'Wrote a what-if into the drawing', kind: 'change' })
     expect(describeOps([{ op: 'adoptWhatIf' }, { op: 'adoptWhatIf' }, { op: 'setScenario', scenario: 'A busy day' }]).line).toBe('Wrote 1 scenario and wrote 2 what-ifs into the drawing')
     expect(describeOps([{ op: 'mergeLayers', layers: ['Scratch', 'Agents'], into: 'Agents' }])).toEqual({ line: 'Merged layers', kind: 'change' })
+    expect(describeOps([{ op: 'splitLayer', layer: 'Agents', shapes: ['Planner'] }])).toEqual({ line: 'Split a layer', kind: 'change' })
+    expect(describeOps([{ op: 'splitLayer', layer: 'Agents' }, { op: 'splitLayer', layer: 'Tools' }]).line).toBe('Split layers')
     // A loop is counted as a connector is: added, changed, removed.
     expect(describeOps([{ op: 'addLoop', home: 'Coding agent', end: 'Tests' }])).toEqual({ line: 'Added 1 loop', kind: 'add' })
     expect(describeOps([{ op: 'addShape' }, { op: 'addLoop' }, { op: 'addLoop' }, { op: 'updateLoop' }, { op: 'removeLoop' }]).line).toBe('Added 1 shape and 2 loops, changed 1 loop, removed 1 loop')

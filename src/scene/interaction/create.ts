@@ -17,7 +17,9 @@ import { stands } from '../../store/stands'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { PlacingSpec } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
+import { onlyShowing } from '../../ui/layers/layerMath'
 import { isLayerCutAway, isLayerSetAside, layerCut, unrevealedLayerIds } from '../layerDive'
+import { cutIn } from '../stage/sheets/layerCut'
 import { overlapsSource, sideAnchor } from './dots'
 import type { DotSide } from './dots'
 import { knownImageFootprint } from './imageSize'
@@ -78,7 +80,7 @@ function refuse(layerId: ID): boolean {
       return true
     }
     const key = shortcutLabel('layer.showAll')
-    const shown = `only ${name(layerCut()) || 'a layer beneath it'} and the layers beneath it are`
+    const shown = onlyShowing(name(layerCut()) || 'a layer beneath it', cutIn({ layerCutId: layerCut(), layerCutHeldId: null }, getDoc())?.mates)
     say(`${name(layerId) || 'This layer'} is not showing: ${shown}. Show all layers${key ? ` (${key})` : ''} to add shapes to it.`, 'error')
     return true
   }

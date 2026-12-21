@@ -1,3 +1,4 @@
+import { cutTo } from '../../model/line'
 import { storeyPlaces } from '../../model/storey'
 import type { ID, Layer, NodeItem } from '../../model/types'
 
@@ -217,14 +218,77 @@ export interface CutWords {
   pinnedBelow?: string | null
   /** The layer's own eye is closed: the cut does not open it, so the sentence does not say that it shows. */
   hidden?: boolean
+  /** The other layers of its storey that are shown, by their names: the cut leaves them on the stage. */
+  mates?: readonly string[]
+}
+
+/** "Barn", "Barn and 2 others": the layers that stand beside the layer of a cut, one name and a count at the most. */
+function matesSaid(mates: readonly string[]): string {
+  const others = mates.length - 1
+  return others === 0 ? mates[0] : `${mates[0]} and ${others === 1 ? '1 other' : `${others} others`}`
+}
+
+/** The layer of a cut as a sentence names it: by itself, or "Yard with Barn on the same floor" where layers beside it show. */
+function onItsFloor(layer: string, mates: readonly string[]): string {
+  return mates.length === 0 ? layer : `${layer} with ${matesSaid(mates)} on the same floor`
+}
+
+/** "it" for the layer of a cut alone, "them" for it and the layers beside it. */
+function itOrThem(mates: readonly string[]): string {
+  return mates.length === 0 ? 'it' : 'them'
+}
+
+/**
+ * The letters that the state of a cut may take where layers beside its layer show: with "Esc shows everything."
+ * after it the sentence has 74, the room that the foot line of the simple interface leaves a sentence in a
+ * window 1280 px wide once the button of the layer stands at its least.
+ */
+const STATE_ROOM = 52
+
+/** The fewest letters that a cut name keeps, its ellipsis among them. */
+const NAME_LEAST = 6
+
+/** A name in `room` letters: whole, or its beginning and the ellipsis. */
+const nameIn = (name: string, room: number): string => (name.length <= room ? name : `${cutTo(name, room - 1).trimEnd()}…`)
+
+/** Names in the letters that the words around them leave: an even share each, and a short name leaves its rest to a longer one. */
+function namesIn(names: readonly string[], room: number): string[] {
+  const said: string[] = []
+  let left = room
+  const shortestFirst = names.map((name, at) => ({ name, at })).sort((a, b) => a.name.length - b.name.length)
+  shortestFirst.forEach(({ name, at }, done) => {
+    said[at] = nameIn(name, Math.max(NAME_LEAST, Math.floor(left / (names.length - done))))
+    left -= said[at].length
+  })
+  return said
+}
+
+/**
+ * What is on the stage where layers beside the layer of a cut show, in short words, so that the way out after
+ * them stands whole: "Showing Yard, Barn and the 3 layers beneath", "Showing Yard and Barn"; several beside it
+ * are counted: "Showing Yard, 2 layers beside it and 3 beneath"; a layer whose own eye is closed: "Yard is
+ * hidden: showing Barn and the layer beneath". A long name is cut in the name.
+ */
+function besideShowing(name: string, beneath: number, hidden: boolean, mates: readonly string[]): string {
+  const one = mates.length === 1
+  const under = beneath <= 0 ? '' : !one ? ` and ${beneath} beneath` : beneath === 1 ? ' and the layer beneath' : ` and the ${beneath} layers beneath`
+  const words = (layer: string, mate: string): string => {
+    const beside = one ? mate : `${mates.length} layers beside it`
+    if (hidden) return `${layer} is hidden: showing ${beside}${under}`
+    return under ? `Showing ${layer}, ${beside}${under}` : `Showing ${layer} and ${beside}`
+  }
+  const [layer, mate = ''] = namesIn(one ? [name, mates[0]] : [name], STATE_ROOM - 1 - words('', '').length)
+  return words(layer, mate)
 }
 
 /**
  * "Showing Agents and the 3 layers beneath it", "…and the layer beneath it", "Showing Hardware alone". A layer
  * whose own eye is closed stays closed under a cut, and the sentence says what is on the stage: "Showing the 3
- * layers beneath Agents, which is hidden", "Nothing is showing: Hardware is hidden".
+ * layers beneath Agents, which is hidden", "Nothing is showing: Hardware is hidden". Where layers that stand
+ * beside it show (`mates`), the cut leaves them too and the sentence names them in short words (`besideShowing`).
  */
-export function cutShowing(name: string, beneath: number, hidden = false): string {
+export function cutShowing(name: string, beneath: number, hidden = false, mates: readonly string[] = []): string {
+  if (mates.length > 0) return besideShowing(name, beneath, hidden, mates)
   if (hidden) {
     if (beneath <= 0) return `Nothing is showing: ${name} is hidden`
     return beneath === 1 ? `Showing the layer beneath ${name}, which is hidden` : `Showing the ${beneath} layers beneath ${name}, which is hidden`
@@ -239,13 +303,16 @@ export function cutShowing(name: string, beneath: number, hidden = false): strin
  */
 export function cutSentence(cut: CutWords): string {
   const how = !cut.held ? 'Esc shows everything.' : cut.pinnedBelow ? `Let go to go back to ${cut.pinnedBelow}.` : 'Let go to show everything.'
-  return `${cutShowing(cut.name, cut.beneath, cut.hidden)}. ${how}`
+  return `${cutShowing(cut.name, cut.beneath, cut.hidden, cut.mates)}. ${how}`
 }
 
-/** What the pin says: where to let go while its layer is held, and what a click does once the cut is pinned. */
-export function pinLabel(name: string, held: boolean): string {
-  const layer = name.trim() || 'this layer'
-  return held ? `Let go here to keep showing only ${layer} and the layers beneath it` : `Only ${layer} and the layers beneath it are showing. Click to show every layer`
+/**
+ * What the pin says: where to let go while its layer is held, and what a click does once the cut is pinned.
+ * `mates` are the layers beside it that show.
+ */
+export function pinLabel(name: string, held: boolean, mates: readonly string[] = []): string {
+  const kept = `${onItsFloor(name.trim() || 'this layer', mates)} and the layers beneath ${itOrThem(mates)}`
+  return held ? `Let go here to keep showing only ${kept}` : `Only ${kept} are showing. Click to show every layer`
 }
 
 /** The row's menu, the Layers menu and the palette: one name for pinning the cut. */
@@ -254,9 +321,18 @@ export const CUT_TITLE = 'Show this layer and those beneath'
 /** The same place in the row's menu while the cut is pinned at that row. */
 export const CUT_OFF_TITLE = 'Show the layers above again'
 
+/**
+ * What a cut leaves on the stage, said to whoever asks for a layer above it: "only Yard and the layers beneath it
+ * are", "only Yard with Barn on the same floor and the layers beneath them are". `mates` are the layers beside
+ * the layer of the cut that show.
+ */
+export function onlyShowing(cutName: string, mates: readonly string[] = []): string {
+  return `only ${onItsFloor(cutName, mates)} and the layers beneath ${itOrThem(mates)} are`
+}
+
 /** Said when a row above the cut is clicked: its layer is not on the stage, so it cannot be the one worked on. */
-export function aboveCutMessage(name: string, cutName: string): string {
-  return `${name.trim() || 'That layer'} is not showing: only ${cutName} and the layers beneath it are. Hold its row to look at it, or press Esc to show everything.`
+export function aboveCutMessage(name: string, cutName: string, mates: readonly string[] = []): string {
+  return `${name.trim() || 'That layer'} is not showing: ${onlyShowing(cutName, mates)}. Hold its row to look at it, or press Esc to show everything.`
 }
 
 /**
@@ -687,7 +763,18 @@ export const FADE_SETTING = 'Fade layers as you zoom through them'
 export function rowSummary(
   name: string,
   count: number,
-  state: { hidden?: boolean; locked?: boolean; ground?: boolean; ticked?: boolean; cut?: RowCut; hiddenHere?: boolean; sheet?: string | null; beside?: string | null } = {},
+  state: {
+    hidden?: boolean
+    locked?: boolean
+    ground?: boolean
+    ticked?: boolean
+    cut?: RowCut
+    hiddenHere?: boolean
+    sheet?: string | null
+    beside?: string | null
+    /** On the row of the layer of a cut: the layers beside it that show. */
+    cutMates?: readonly string[]
+  } = {},
 ): string {
   const parts = [name, count === 0 ? 'no shapes' : plural(count, 'shape', 'shapes')]
   // The layer that it shares a storey with (`rowFloors`), by its name: the one place that words a storey.
@@ -698,7 +785,7 @@ export function rowSummary(
   if (state.locked) parts.push('locked')
   if (state.hiddenHere) parts.push(HIDDEN_HERE_LABEL)
   else if (state.cut === 'above') parts.push('not showing')
-  if (state.cut === 'at') parts.push('only this layer and those beneath it are showing')
+  if (state.cut === 'at') parts.push(`only ${onItsFloor('this layer', state.cutMates ?? [])} and those beneath ${itOrThem(state.cutMates ?? [])} are showing`)
   // How solid its sheet is ("solid sheet", "sheet 60% solid"), said only of one that is not see-through.
   if (state.sheet) parts.push(state.sheet)
   return parts.join(', ')

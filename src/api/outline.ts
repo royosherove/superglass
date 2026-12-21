@@ -11,6 +11,7 @@ import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { meaningOf } from '../model/lineMeaning'
 import { sheetMark } from '../model/layerSheet'
+import { storeyPlaces } from '../model/storey'
 import { shapeIn } from '../model/neighbours'
 import { isAccountZone } from '../model/accountId'
 import { keptFilesOf } from '../model/factoryFolder'
@@ -115,7 +116,13 @@ import { ADD_A_PHASE } from './phases'
  *     n1 "Salary" [box] at 8,134.4, bar of sk1, column 0, size 16x228.48x28
  *       -> n2 "Budget" (e1, band of sk1, $80, curved)
  *
- * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation; a
+ * Layers are listed top to bottom, the way the stack looks. A layer that stands at the height of a layer under it
+ * in the list, each on a sheet of its own, says `beside` and the name of that layer, the first of their height:
+ *
+ *   Layer "Annex" (l3) beside "Services", 1 shape
+ *   Layer "Services" (l2) 2 shapes
+ *
+ * A layer that says nothing stands at a height of its own. Every id shown can be used in an operation; a
  * phase's is also what a run takes as its `phase`.
  * Positions are the centre of a shape on its layer (x to the right, z down the page).
  */
@@ -537,6 +544,8 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   const ofSankeys = sankeysSaid(content)
   lines.push(...ofSankeys.lines.map((line) => `${indent}${line}`))
   const top = content.layers.length - 1
+  // Which layers stand at one height is asked once for the diagram.
+  const places = storeyPlaces(content.layers)
   for (let i = top; i >= 0; i--) {
     const layer = content.layers[i]
     const nodes = Object.values(content.nodes).filter((n) => n.layerId === layer.id)
@@ -548,6 +557,7 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     // Its sheet in the 3D view, where it is not the see-through one, in the pane's words and rounding.
     const sheet = sheetMark(layer)
     if (sheet) marks.push(sheet)
+    if (places[i].at > 0) marks.push(`beside ${quotedWhole(places[i].run[0].name)}`)
     // The outline and the size of its sheet, only where the layer keeps one.
     lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), sheetKeptSaid(layer, { nodes: content.nodes, settings: doc.settings }), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty', layerColour(layer, i)].filter(Boolean).join(', ')}`)
     for (const node of nodes) {

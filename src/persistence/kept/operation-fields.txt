@@ -699,6 +699,12 @@ setWorkKind glyph: refused
 setWorkKind id: refused
 setWorkKind name: kept
 setWorkKind op: refused
+splitLayer diagram: refused
+splitLayer id: refused
+splitLayer layer: refused
+splitLayer name: kept
+splitLayer op: refused
+splitLayer shapes[]: refused
 ungroupShapes diagram: refused
 ungroupShapes op: refused
 ungroupShapes shape: refused

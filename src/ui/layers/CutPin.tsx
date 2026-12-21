@@ -1,6 +1,7 @@
 import { Pin } from 'lucide-react'
 import type { ID } from '../../model/types'
-import { clearCut, justPinnedByHold, PIN_ATTRIBUTE } from '../../scene/stage/sheets/layerCut'
+import { clearCut, cutIn, justPinnedByHold, PIN_ATTRIBUTE } from '../../scene/stage/sheets/layerCut'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { cx, IconButton } from '../kit'
 import { chordOf, useRegistryVersion } from '../rail/run'
@@ -29,6 +30,8 @@ export function CutPin({ layerId, name, where }: CutPinProps) {
   /** The cut stands at this layer: it is the one held, or the pinned one while no other is held. */
   const here = useUI((s) => (s.layerCutHeldId ?? s.layerCutId) === layerId)
   const active = useUI((s) => s.activeLayerId === layerId)
+  /** The layers beside this one that show, as one string: the pin names them, and says so again when one is hidden or shown. */
+  const mates = useDoc((s) => (here ? cutIn(useUI.getState(), s.doc)?.mates.join('\n') : undefined))
   if (!here) return null
   const kept = pinned && !held
   return (
@@ -36,7 +39,7 @@ export function CutPin({ layerId, name, where }: CutPinProps) {
       size="sm"
       className={cx('layers__pin', `layers__pin--${where}`, held && 'is-offered')}
       icon={<Pin />}
-      label={pinLabel(name, held)}
+      label={pinLabel(name, held, mates ? mates.split('\n') : [])}
       // The hotkey works on the active layer, so only its pin can honestly show it.
       shortcut={kept && active ? chordOf('layer.cut') : undefined}
       active={kept}

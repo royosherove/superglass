@@ -267,7 +267,7 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
           window.removeEventListener('pointerup', release, true)
           window.removeEventListener('pointercancel', release, true)
           const still = Math.hypot(up.clientX - clientX, up.clientY - clientY) < HOLD_SLOP
-          if (up.type === 'pointerup' && still && !wasHeld()) useUI.getState().toast(aboveCutMessage(name, standing.name))
+          if (up.type === 'pointerup' && still && !wasHeld()) useUI.getState().toast(aboveCutMessage(name, standing.name, standing.mates))
         }
         window.addEventListener('pointerup', release, true)
         window.addEventListener('pointercancel', release, true)
@@ -417,7 +417,8 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
                 dive={cut?.above.includes(layer.id) || hiddenHereIds.includes(layer.id) ? null : rowDive(ghostIds, waitingIds, layer.id)}
                 hiddenHere={rowHiddenHere(layer, aloneId, hiddenHereIds)}
                 cut={rowCut(cut?.layerId ?? null, cut?.above ?? NO_LAYERS, layer.id)}
-                cutRule={cut?.layerId === layer.id && cut.above.length > 0}
+                cutRule={cut?.top === layer.id && cut.above.length > 0}
+                cutMates={cut?.layerId === layer.id ? cut.mates : undefined}
                 floor={floors.get(layer.id) ?? null}
                 count={counts[layer.id] ?? 0}
                 selected={selected[layer.id] ?? 0}

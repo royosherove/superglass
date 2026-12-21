@@ -28,6 +28,8 @@ export interface ShowFacts {
   layer: string
   /** The layer that "Show this layer and those beneath" stands at, where the shape's layer is above it; null where no cut takes it away. */
   aboveCut: string | null
+  /** The layers that stand beside the layer of that cut and show, by their names. */
+  cutMates?: readonly string[]
   /** Its layer's eye is closed. */
   eyeClosed: boolean
   /** Some layers are in focus ("Focus on this layer", "Focus on the ticked layers"): a layer shown by hand ends that. */
@@ -69,7 +71,7 @@ function eyeSentence({ name, layer, focus, undo, showAll }: ShowFacts): string {
  * it away, with the eye's sentence.
  */
 export function planShowing(facts: ShowFacts): Showing {
-  if (facts.aboveCut !== null) return { shows: false, says: aboveCutMessage(facts.layer, facts.aboveCut) }
+  if (facts.aboveCut !== null) return { shows: false, says: aboveCutMessage(facts.layer, facts.aboveCut, facts.cutMates) }
   if (facts.outOfSight || !(facts.eyeClosed || facts.leftOut)) return { shows: false, says: `${outOfReach('away', facts.name, facts.layer).why}.` }
   return { shows: true, opensEye: facts.eyeClosed, joinsShown: facts.leftOut, says: facts.eyeClosed ? eyeSentence(facts) : `${facts.name} is shown again.` }
 }
@@ -93,6 +95,7 @@ function showFactsOf(id: ID): (ShowFacts & { layerId: ID }) | null {
     name: shapeName(node),
     layer: layer.name.trim(),
     aboveCut,
+    cutMates: cut?.mates,
     eyeClosed: !layer.visible,
     focus: useUI.getState().soloRestore !== null,
     leftOut: !isNodeShown(id),

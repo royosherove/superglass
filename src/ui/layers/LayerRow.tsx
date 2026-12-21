@@ -90,8 +90,10 @@ export interface LayerRowProps {
   cut: RowCut
   /** The layer is hidden in this window (`rowHiddenHere`): the row says so in one mark, in place of any other reason why it is not showing. */
   hiddenHere?: boolean
-  /** The cut is at this layer and has taken layers away: a thin rule above the row parts them from what is shown. */
+  /** The row is the topmost that a cut leaves, and the cut has taken layers away: a thin rule above the row parts them from what is shown. */
   cutRule: boolean
+  /** On the row of the layer of the cut: the layers beside it that show, for the words of the row. */
+  cutMates?: readonly string[]
   /** The row among the rows of its storey (`rowFloors`): it bears its part of the bracket that joins them. Null for a layer alone on its storey. */
   floor?: RowFloor<Layer> | null
   /** Shapes on the layer, and how many of them are selected. */
@@ -127,6 +129,7 @@ export const LayerRow = memo(function LayerRow({
   cut,
   hiddenHere = false,
   cutRule,
+  cutMates,
   floor = null,
   count,
   selected,
@@ -167,7 +170,7 @@ export const LayerRow = memo(function LayerRow({
         role="row"
         id={layerRowId(id)}
         data-layer-row={id}
-        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, hiddenHere, sheet: solidSummary(layer), beside: floor?.beside?.name })}
+        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, hiddenHere, sheet: solidSummary(layer), beside: floor?.beside?.name, cutMates })}
         aria-selected={active}
         aria-current={active || undefined}
         className={cx(
