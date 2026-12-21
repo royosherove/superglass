@@ -1,5 +1,5 @@
 import { fileTooLong, notWritten, readerRefuses } from '../api/tooLongSaid'
-import type { DrawioListener } from '../drawio'
+import type { DrawioListener, PictureAdds, Refused as DrawioRefused } from '../drawio'
 import { convertingBegins } from '../drawio/firstWords'
 import { LISTS, tell, TELL_BYTES } from '../drop/tell'
 import type { Lists, Told } from '../drop/tell'
@@ -25,6 +25,7 @@ import { isNotADiagram, logRefusal, notify, notOpened, readerNotLoaded, reason, 
 import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
 import { fileNoted } from './opened'
 import { fileNotedByOtherWords } from './otherWords'
+import { drawingFileOf } from './pictureDrawing'
 import { BACKUP_KEY, BACKUP_UNREAD_KEY, readItem, wordInUse } from './storage'
 import { useKeeping } from './status'
 import { sameContent } from './wholeDocument'
@@ -333,6 +334,24 @@ function refusedWhileReading(): boolean {
 }
 
 /**
+ * What a drop says of a picture whose drawing the reader refused: `it`, the sentence about "it" that follows the
+ * sentence of the picture's shape; `named`, the same by the picture's name, where no sentence of the shape is said.
+ */
+export interface InsideRefused {
+  it: string
+  named: string
+}
+
+/**
+ * How the opening of a draw.io file ended. `true`: a diagram was opened. `false`: none was, and a sentence has
+ * said why. `busy`: another file was being read into a diagram, and one sentence has said that nothing else is
+ * opened or added. null: the reader finds that the file is no draw.io file after all. `InsideRefused`: the
+ * reader refused the drawing that a dropped picture carries and nothing was said: the picture is still added,
+ * and these are the sentences for it.
+ */
+export type DrawioEnded = boolean | 'busy' | InsideRefused | null
+
+/**
  * Opens a draw.io file as a new diagram with unsaved changes, and each further page of it as a diagram in a tab
  * of its own, the first in front. Nothing of the file is remembered, so such a diagram lives in no file and the
  * first Save asks where. The reader is loaded when the first such file is opened: where
@@ -340,31 +359,38 @@ function refusedWhileReading(): boolean {
  * here to the end of the reading no other file is opened, and a bar says so from the same moment: the file, then
  * how far the reading is.
  *
- * @returns whether a diagram was opened; null where the reader finds that the file is no draw.io file after all
+ * @param picture where the file is the drawing that an SVG picture carried: the name of the picture, which the
+ *   bar and every sentence say, since it is the file that the person knows, while the reader names the diagram by
+ *   `file`; and with `adds`, after a drop, how the sentence of the opened file says that the picture itself is added
+ * @returns how the opening ended
  */
-async function showDrawio(file: File): Promise<boolean | null> {
+async function showDrawio(file: File, picture?: { name: string; adds?: PictureAdds }): Promise<DrawioEnded> {
   // Two files that came in one moment: the second is told what any file is told that comes while one is read.
-  if (refusedWhileReading()) return false
-  const bar = convert(file.name, convertingBegins(file.name))
+  if (refusedWhileReading()) return 'busy'
+  const name = picture?.name ?? file.name
+  const bar = convert(name, convertingBegins(name))
   let opened = false
   try {
     const reader = await bar.loaded(import('../drawio')).catch((error: unknown) => {
-      logRefusal(file.name, error)
+      logRefusal(name, error)
       return null
     })
     if (!reader) {
-      notify(readerNotLoaded(file.name), 'error')
+      notify(readerNotLoaded(name), 'error')
       return false
     }
-    const { convertingSays, leftOutInAll, openedSays, readDrawio, refusedSays, sankeysAmong, tooLargeFor } = reader
+    const { carriedSays, convertingSays, insideRefusedSays, leftOutInAll, openedSays, readDrawio, refusedSays, sankeysAmong, tooLargeFor } = reader
+    // A dropped picture is still added as the picture it is: nothing is said here, and the sentence of its shape says why the drawing inside was not opened.
+    const refuses = (refused: DrawioRefused): false | InsideRefused => {
+      if (picture?.adds) return { it: insideRefusedSays(refused), named: insideRefusedSays(refused, name) }
+      notify(refusedSays(name, refused, 'opened'), 'error')
+      return false
+    }
     // Asked before the file is read: of a larger one no byte more is read, and the bar goes with no report.
     const tooLarge = tooLargeFor(file.size)
-    if (tooLarge) {
-      notify(refusedSays(file.name, tooLarge, 'opened'), 'error')
-      return false
-    }
+    if (tooLarge) return refuses(tooLarge)
     // The last report comes when the file is read: what is left is the stage's, which says nothing of how far it is.
-    const progress: DrawioListener = ({ read, of, ...counts }) => bar.tell(read < of ? { label: convertingSays(file.name, counts), value: read / of } : { label: convertingSays(file.name, 'drawing'), value: null })
+    const progress: DrawioListener = ({ read, of, ...counts }) => bar.tell(read < of ? { label: convertingSays(name, counts), value: read / of } : { label: convertingSays(name, 'drawing'), value: null })
     const bytes = new Uint8Array(await file.arrayBuffer())
     const read = await readDrawio(bytes, file.name, { progress })
     if (!('refused' in read)) {
@@ -374,26 +400,38 @@ async function showDrawio(file: File): Promise<boolean | null> {
       const others = await otherReadings(
         reader,
         bytes,
-        file.name,
+        name,
         pages,
         docs.map(({ id }) => id),
       )
       showMade(docs, (opened) => {
         const shown = pages.slice(0, opened)
         const leftOut = leftOutInAll(shown)
-        const message = openedSays(file.name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut)
+        const ofFile = openedSays(name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut)
+        const message = picture ? `${ofFile} ${carriedSays(picture.adds)}` : ofFile
         const action = keepOthers(others, docs.slice(0, opened).map(({ id }) => id))
         return { message, tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info', ...(action !== undefined && { action }) }
       })
       opened = true
       return true
     }
-    if (read.refused.kind === 'notDrawio') return null
-    notify(refusedSays(file.name, read.refused, 'opened'), 'error')
-    return false
+    return read.refused.kind === 'notDrawio' ? null : refuses(read.refused)
   } finally {
     void bar.ends(opened)
   }
+}
+
+/**
+ * Opens the draw.io drawing that an SVG picture carries, of which the teller said `svg-drawio`, as a draw.io file
+ * is opened. One level: what is taken out of the picture goes straight to the reader of draw.io files, never to a
+ * door that tells a file. Where nothing is taken out nothing is said, and the picture is the picture it was.
+ *
+ * @param adds after a drop: how the picture itself is added, which the sentence of the opened drawing then says
+ * @returns how the opening of a draw.io file ended; null also where nothing was taken out
+ */
+export async function showCarriedDrawing(picture: File, lists: Lists = LISTS, adds?: PictureAdds): Promise<DrawioEnded> {
+  const drawing = await drawingFileOf(picture, lists)
+  return drawing ? showDrawio(drawing, { name: picture.name, adds }) : null
 }
 
 /**
@@ -509,8 +547,9 @@ export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Prom
     }
     // A name that ends as such a file ends opens nothing, whatever the file holds: it is said as a file that is no diagram, and no byte past its head is read.
     if (told !== 'empty' && endsNeverRead(name, lists.neverRead)) throw new DocumentError('A file whose name ends so is not opened.', 'not-a-diagram')
-    const drawn = format ? await showDrawio(picked.file) : null
-    if (drawn !== null) return drawn
+    // An SVG picture that carries a draw.io drawing opens as that drawing; where none is taken out, it is the file that it is.
+    const drawn = format ? await showDrawio(picked.file) : told === 'svg-drawio' ? await showCarriedDrawing(picked.file, lists) : null
+    if (drawn !== null) return drawn === true
     // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the
     // most: every file that Save wrote is read, and one of more bytes holds more characters than a drawing may.
     if (picked.file.size > mostFileBytes(LIMITS.text)) throw new DocumentError(`This is too large to be ${NAME.withArticle} diagram.`, 'too-large')

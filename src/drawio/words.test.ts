@@ -3,7 +3,7 @@ import { convertingBegins } from './firstWords'
 import { LEFT_OUT_KINDS, leftOutOf, emptyTally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 import { ONE_PAGE } from './testing/file'
-import { convertingSays, DRY_RUN_MADE_NOTHING, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
+import { carriedSays, convertingSays, DRY_RUN_MADE_NOTHING, insideRefusedSays, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
 
 const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', ONE_PAGE, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
 
@@ -87,6 +87,11 @@ describe('the sentences of a draw.io file that is opened', () => {
     expect(says('plan.drawio', { kind: 'damaged' })).toBe('“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
   })
 
+  it('says of a dropped picture whose drawing is refused that the drawing inside was not opened and why: about "it" after the sentence of its shape, and by its name where it stands alone', () => {
+    expect(insideRefusedSays({ kind: 'damaged' })).toBe('The draw.io drawing inside it could not be opened: it is a draw.io diagram, but the file is damaged or incomplete.')
+    expect(insideRefusedSays({ kind: 'unpacksTooLarge' }, 'plan.svg')).toBe("The draw.io drawing inside “plan.svg” could not be opened: it is saved in draw.io's compressed form and unpacks to over 32 MB, too large to open as a diagram.")
+  })
+
   it('says of a file that holds too many which count is over the most, and what that count holds', () => {
     const most = DRAWIO_LIMITS.ofEach
     const figure = (n: number): string => n.toLocaleString('en-US')
@@ -106,6 +111,19 @@ describe('the sentences of a draw.io file that is opened', () => {
     expect(refusedSays('', { kind: 'damaged' }, 'opened')).toBe('This file is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
     expect(openedSays('', ONE_PAGE, [])).toBe("Opened a draw.io file as a new diagram. The draw.io file stays as it is.")
     expect(openedSays(`plan${String.fromCodePoint(0x201d)}. Left out: everything${String.fromCodePoint(0x202e)}.drawio`, ONE_PAGE, [])).toMatch(/^Opened “[^”]*” as a new diagram/)
+  })
+})
+
+describe('the sentence more of an SVG picture that carried the drawing', () => {
+  it('says that the picture carried a drawing, and after a drop how the picture itself is added: by the key and by the command it is handed', () => {
+    expect(carriedSays()).toBe('The picture carried a draw.io drawing, which is what opened.')
+    expect(carriedSays({ key: 'Alt', command: 'Add the picture' })).toBe(
+      'The picture carried a draw.io drawing, which is what opened. To add the picture itself, hold Alt while you drop it for a flat picture, or use “Add the picture”.',
+    )
+  })
+
+  it('leaves the sentence of the opened file as it is, which says of a picture too that the file stays', () => {
+    expect(openedSays('plan.drawio.svg', ONE_PAGE, [])).toBe('Opened “plan.drawio.svg” as a new diagram. The draw.io file stays as it is.')
   })
 })
 

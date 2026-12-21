@@ -9,7 +9,7 @@ import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
 import { isCad, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Lists, Told } from '../../drop/tell'
-import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
+import { ADD_ARTWORK, altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
 import type { NeverRead } from '../../import/neverRead'
 import { neverReadKept, neverReadSays } from '../../import/words'
@@ -19,7 +19,8 @@ import { snap } from '../../model/geometry'
 import type { ID } from '../../model/types'
 import { openFromFile } from '../../persistence'
 import { useConverting } from '../../persistence/converting'
-import { showImported } from '../../persistence/files'
+import { showCarriedDrawing, showImported } from '../../persistence/files'
+import type { DrawioEnded, InsideRefused } from '../../persistence/files'
 import type { ImportEnded } from '../../persistence/files'
 import { bodyModel } from '../../solid/body'
 import { useDoc } from '../../store/docStore'
@@ -220,12 +221,22 @@ interface Added {
  * whose plate says it is not as it was drawn. `imports`: why a file of another diagram tool is kept as a file, and what is said of it where the store does not take it. `stands`: told when a file has become its shape or was told why it does not:
  * the first is the one at the drop point. `drop`: asked before each file whether Esc has ended the drop.
  */
+/** What the readers of a drop said of its files, for the sentences of the shapes that they become. */
+type Sentences = Pick<ImportsTaken<File>, 'said' | 'unkept' | 'never'>
+
+/** The sentences of a drop with those of its one picture whose drawing the reader refused: the sentence about "it" after the sentence of its shape, and where that is not said, the same by the picture's name. */
+const withInside = (imports: Sentences, picture: File, { it, named }: InsideRefused): Sentences => ({
+  ...imports,
+  said: new Map([...imports.said, [picture, it]]),
+  unkept: new Map([...imports.unkept, [picture, named]]),
+})
+
 async function addPictures(
   pictures: ReadonlyArray<DroppedPicture<File>>,
   client: { x: number; y: number } | undefined,
   flat: boolean,
   told: ReadonlyMap<File, Told>,
-  imports: Pick<ImportsTaken<File>, 'said' | 'unkept' | 'never'>,
+  imports: Sentences,
   stands: () => void,
   drop: UnderWay,
 ): Promise<Added> {
@@ -270,12 +281,11 @@ async function addPictures(
             : as === 'file'
               ? await (await stored()).addFileShape(file, spot?.aim(FILE_SHAPE.width), never ? saysWhatFirst(drop, never) : drop)
               : await (await stored()).addDroppedPicture(file, spot && (await flatSpot(file, spot.aim, spot.fanned)), flat, drop)
-      if (id) {
-        added.push(id)
-        // A shape that is offered as a picture instead is named by the plate of that offer already.
-        if (standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? imports.said.get(file), never))
-      } else {
-        // The store has said why it does not take the file: what its reader made of it is said after that.
+      if (id) added.push(id)
+      // A shape that is offered as a picture instead is named by the plate of that offer already.
+      if (id && standingOffer()?.shape !== id) taken.push(takenOf(file, id, told.get(file), model?.said ?? imports.said.get(file), never))
+      else {
+        // The store has said why it does not take the file, or the plate names its shape: what its reader made of it is said after that.
         const refusal = imports.unkept.get(file)
         if (refusal) notify(refusal, 'error')
       }
@@ -340,9 +350,29 @@ async function readImport(file: File, format: ReadFormat, keeps: boolean): Promi
 }
 
 /**
+ * Opens the draw.io drawing that a dropped SVG picture carries, in a tab of its own, as a dropped draw.io file
+ * opens. The door has said what there is to say.
+ *
+ * @returns how the opening ended; null also where it threw
+ */
+async function carriedDrawing(picture: File, lists: Lists): Promise<DrawioEnded> {
+  let ended = null as DrawioEnded
+  try {
+    await inNewTab(async () => {
+      ended = await showCarriedDrawing(picture, lists, { key: keyWord('Alt'), command: ADD_ARTWORK })
+    })
+  } catch (err) {
+    console.error(`Could not open the drawing in ${picture.name}`, err)
+  }
+  return ended
+}
+
+/**
  * Takes the files of a drop: each is told by its first bytes, and the whole drop is planned from that. Of more
  * files than one drop adds the first are taken (`firstOfDrop`), and the last sentence says how many were left
- * out. A file of another diagram tool is read by the rule of dropImports.ts. `client`: where they were let go.
+ * out. A file of another diagram tool is read by the rule of dropImports.ts. One SVG picture that carries a
+ * draw.io drawing, let go alone with Alt not held, opens as that drawing; in every other case it is the picture
+ * that any SVG is. `client`: where they were let go.
  * `stands`: told when the first of them stands as a shape or was told why it does not. `lists`: the formats of
  * other diagram tools and the files that are never read.
  */
@@ -355,6 +385,11 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
   const read = await Promise.all(first.map((file) => toldFile(file, lists)))
   const files = read.map(({ file }) => file)
   const told = new Map(read.flatMap(({ file, told }) => (told ? [[file, told] as const] : [])))
+  const carried = !flat && dropped.length === 1 && told.get(files[0]) === 'svg-drawio' ? await carriedDrawing(files[0], lists) : null
+  // Its drawing opened; or another file was being converted, and one sentence has said that nothing else is opened or added.
+  if (carried === true || carried === 'busy') return
+  // The reader refused its drawing: the picture is added, and the sentence of its shape says why the drawing inside was not opened.
+  const inside = typeof carried === 'object' && carried !== null ? carried : undefined
   const factory = useUI.getState().appMode === 'factory'
   // A model among the first files may read a file past them as a part of itself: it is handed the whole drop.
   const options = { flat, traces: factory, told, beside: [...files, ...rest], lists }
@@ -391,7 +426,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     // A layer that takes no shapes takes nothing of the drop: it says why itself, once, and that is all that is said.
     if (!layerForNewShapes()) return
     const drop = dropUnderWay(plan.pictures.length)
-    ended = await addPictures(plan.pictures, client, flat, told, imports, stands, drop).finally(drop.ends)
+    ended = await addPictures(plan.pictures, client, flat, told, inside ? withInside(imports, files[0], inside) : imports, stands, drop).finally(drop.ends)
   }
   const note = skippedMessage(plan, (file) => {
     const never = imports.never.get(file)

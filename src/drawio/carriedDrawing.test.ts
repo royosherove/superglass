@@ -173,6 +173,60 @@ describe('what is taken out of a picture goes to the reader of draw.io files as 
   })
 })
 
+describe('the walk steps over the quoted parts of a doctype, in either quote', () => {
+  const INSIDE = '<mxfile host="address"/>'
+  const OWN = '<mxGraphModel><root><mxCell id="own"/></root></mxGraphModel>'
+  /** An svg tag with a drawing, as it may stand inside a quoted part: its value in the other quote. */
+  const tagIn = (quote: string): string => `<svg content=${quote}${asValue(INSIDE)}${quote}>`
+  /** The element of the picture itself after a doctype, with a drawing of its own or with none. */
+  const after = (doctype: string, own: string | null = OWN): string => pictureOf(own === null ? SIZE : `${SIZE} content="${asValue(own)}"`, `${doctype}\n`)
+
+  it.each([
+    ['an address that holds a greater-than sign and a tag with a drawing, before an element that carries none', after(`<!DOCTYPE svg SYSTEM '>${tagIn('"')}'>`, null), 'noDrawingInside', 'svg'],
+    ['the same before an element that carries another drawing', after(`<!DOCTYPE svg SYSTEM '>${tagIn('"')}'>`), OWN, 'svg-drawio'],
+    ['a public name and then such an address', after(`<!DOCTYPE svg PUBLIC "-//Hand//Drawn 1.0//EN" "ledger>${tagIn("'")}">`), OWN, 'svg-drawio'],
+    ['an address in double quotes that holds an apostrophe and a greater-than sign', after(`<!DOCTYPE svg SYSTEM "o'clock>${tagIn("'")}">`), OWN, 'svg-drawio'],
+    ['an address whose quote never closes', after(`<!DOCTYPE svg SYSTEM '>${tagIn('"')}`), 'noSvgFirst', 'svg'],
+    ['an address that holds an opening bracket alone', after('<!DOCTYPE svg SYSTEM "ledger[2026">'), OWN, 'unknown'],
+    ['the doctype that draw.io writes', carrying(OWN), OWN, 'svg-drawio'],
+  ])('%s', (_, picture, out, word) => {
+    expect([taken(picture), said(bytesOf(picture))]).toEqual([out, word])
+  })
+
+  /** Where a doctype ends that opened before `from`, by a pattern of its own: the place after it, or why it has none. */
+  function doctypeEnds(text: string, from: number): number | 'doctypeDeclares' | 'noSvgFirst' {
+    const part = /"[^"]*"|'[^']*'|["'>[]/y
+    for (let at = from; at < text.length; ) {
+      part.lastIndex = at
+      const [met] = part.exec(text) ?? [null]
+      if (met === '>') return at + 1
+      if (met === '[') return 'doctypeDeclares'
+      if (met === '"' || met === "'") return 'noSvgFirst'
+      at += met === null ? 1 : met.length
+    }
+    return 'noSvgFirst'
+  }
+
+  it('takes out what the element after the doctype carries: a thousand seeded doctypes of the pieces of such pictures', () => {
+    const PIECES = ['"', "'", '>', '[', ']', ' ', 'SYSTEM', 'PUBLIC', 'ledger', tagIn('"'), tagIn("'"), '<', '\n', 'content=']
+    const next = seeded(20_261_222)
+    const met = { own: 0, declares: 0, unended: 0 }
+    for (let row = 0; row < 1000; row++) {
+      let doctype = '<!DOCTYPE svg'
+      for (let piece = next(8); piece > 0; piece--) doctype += PIECES[next(PIECES.length)]
+      const own = `<mxfile host="row ${row}"/>`
+      const picture = `${doctype}>\n<svg content="${asValue(own)}"><rect/></svg>`
+      const ends = doctypeEnds(picture, '<!DOCTYPE'.length)
+      const reckoned = typeof ends === 'number' ? taken(picture.slice(ends)) : ends
+      expect(taken(picture), JSON.stringify(doctype)).toBe(reckoned)
+      if (reckoned === own) met.own++
+      else if (reckoned === 'doctypeDeclares') met.declares++
+      else if (reckoned === 'noSvgFirst') met.unended++
+    }
+    expect(Math.min(met.own, met.declares, met.unended)).toBeGreaterThan(100)
+  })
+})
+
 describe('the teller and the taking out ask one walk of the opening tag: a thousand seeded small files', () => {
   const BEFORES = ['', BEFORE, '\n \t', '<?xml version="1.0"?>', '<!-- content="&lt;mxfile " -->', '<!DOCTYPE svg>', '<!-- a --><?b?>\r\n<!DOCTYPE svg SYSTEM "c">\n']
   const NO_ELEMENT = ['<!DOCTYPE svg [<!ENTITY a "b">]>', 'words ', '<html>', '<!-- never ends ', '<!doctype svg>', String.fromCharCode(0xa0)]

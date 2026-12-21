@@ -88,7 +88,17 @@ const KIND: Partial<Record<FileType, string>> = {
 /** What a file that is no picture is called: "PDF", "text"; any other is a "file". */
 export const kindOf = (type: FileType): string => KIND[type] ?? 'file'
 
+/** Why a picture that a drawing names for its canvas is not drawn, as the end of the sentence that says so. */
+const CANVAS_NOT_DRAWN = {
+  'not-here': 'its file is not here',
+  'no-picture': 'its file is not a PNG, JPEG, GIF or WebP picture',
+  unread: 'it cannot be read',
+} as const
+
 export const fileWords = {
+  /** What the page says, once, of a picture that a drawing names for its canvas and that is not drawn. */
+  canvasNotDrawn: (name: string, why: keyof typeof CANVAS_NOT_DRAWN): string => `The canvas picture ${inStraightMarks(name)} is not drawn: ${CANVAS_NOT_DRAWN[why]}. The canvas keeps its colour.`,
+
   /** On a picture shape whose file's bytes are not in this workspace's store, nor inside the document. */
   notHere: 'File not here',
 

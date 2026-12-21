@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { fileCommands } from './commands/defs/file'
+import { insertCommands } from './commands/defs/insert'
 import { SANKEY, STYLE_NAMES, STYLE_ROW } from './commands/defs/sankeyWords'
 import { formatChord, keyWord } from './commands/registry'
+import { WRITTEN_IN } from './drawio/inPicture'
 import { DRAWIO_LIMITS } from './drawio/limits'
 import { sankeysSay } from './drawio/words'
 import { SANKEY_USUAL } from './model/sankey'
@@ -51,6 +53,18 @@ describe('the pages that say how a draw.io file opens', () => {
     expect(page).toContain(`\`${NAME.command} new ${optionOfNew('from-drawio')} plan.drawio\`. Add \`${optionOfNew('dry-run')}\``)
     expect(page).toMatch(/\]\([^)]+\)/)
     expect(deadLinksOf(PAGE)).toEqual([])
+  })
+
+  it('docs/draw-io.md says how the picture itself is added of an SVG picture that carries a drawing: by the key and by the command as the app names them', () => {
+    const page = onOneLine(read(PAGE))
+    expect(page).toContain(`hold ${keyWord('Alt', 'other')} (${keyWord('Alt', 'mac')} on a Mac) while you drop it`)
+    expect(page).toContain(`run "${insertCommands().find(({ id }) => id === 'insert.artwork')?.title}" from the list of commands`)
+  })
+
+  it('docs/draw-io.md says in which encoding a picture is opened as a drawing, by the name that the code holds, and what is read of a picture whose drawing does not open', () => {
+    const page = onOneLine(read(PAGE))
+    expect(page).toContain(`A picture that is not saved in ${WRITTEN_IN} is never opened as a drawing.`)
+    expect(page).toContain('one whose drawing cannot be opened: it is then read whole, like any SVG picture.')
   })
 
   it('docs/draw-io.md says how many values the labels of a file show with the figure that the code holds', () => {

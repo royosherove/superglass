@@ -18,6 +18,19 @@ each page. Your draw.io file is not changed.
   `.xml` file, and `asShapes: true` to open every page as shapes and connectors, or `asSankey: true` to open
   as a Sankey also a page whose wide connectors do not add up as a flow. [mcp.md](mcp.md) has the call.
 
+## An SVG picture with the drawing inside
+
+draw.io can save a drawing as an SVG picture that carries the draw.io file inside. Drop such a picture on the
+drawing by itself, or pick it with "Open diagram", and Superglass opens the drawing in a tab of its own. The
+message says that the picture carried a drawing. In the dialog of "Open diagram", choose to see all files to
+find an `.svg` file.
+
+To add the picture itself, hold Alt (Option on a Mac) while you drop it: you get a flat picture. Or run "Add
+artwork from an SVG file" from the list of commands: you get the picture as a shape. A picture that you
+drop together with other files is added as a picture too, and so is one whose drawing cannot be opened: it
+is then read whole, like any SVG picture. A picture that is not saved in UTF-8 is never opened as a drawing.
+The command line and the MCP tool do not open such a picture.
+
 ## What you get
 
 - In the app, the diagram opens in a tab of its own. When you save it, Superglass writes a new file.

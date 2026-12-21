@@ -44,8 +44,16 @@ describe('the walk to the drawing that an SVG picture carries', () => {
     ['one comment that never ends', (n: number) => `<!--${'-'.repeat(n - 4)}`],
     ['declarations', (n: number) => '<?a?>'.repeat(n / 5)],
     ['a doctype that never ends', (n: number) => `<!DOCTYPE ${'<!DOCTYPE'.repeat((n - 10) / 9)}`],
+    ['quoted parts of a doctype, each of one mark of the other quote', (n: number) => `<!DOCTYPE ${`"'"`.repeat((n - 10) / 3)}`],
   ])('reads the worst bytes of %s a few times each at the most, whatever their length', (_, worst) => {
     for (const length of [256, 1024, 4096]) expect(looksAt(bytesOf(worst(length)))).toBeLessThanOrEqual(3 * length + 16)
+  })
+
+  it('steps over the quoted parts of a doctype: a megabyte of quotes inside one is read a few times a byte at the most, and the element after it is found', () => {
+    const quoted = `"${"'".repeat(1 << 19)}" '${'">['.repeat((1 << 19) / 3)}'`
+    const picture = bytesOf(carrier(FILE_VALUE, '"', `<!DOCTYPE svg PUBLIC ${quoted}>\n`))
+    expect(carriesDrawing(picture, WORDS)).toBe(true)
+    expect(looksAt(picture)).toBeLessThanOrEqual(3 * picture.length + 16)
   })
 
   it('never throws and never reads a byte more than a few times: a thousand seeded heads of the pieces of a tag', () => {

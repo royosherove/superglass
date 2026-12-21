@@ -585,6 +585,14 @@ never written.
   to 100,000, under at most 32 parents. Each diagram gets at most 200 layers: what lies on a later layer of the
   file stands on the last of them, and a later layer that is hidden is left out. The name of each diagram and
   the name of each layer are cut at 200 characters.
+- **A picture that carries a drawing.** draw.io can save a drawing inside an SVG picture. Of such a picture
+  that you drop by itself or pick with File, Open diagram, only one attribute of the picture's own element is
+  read: the draw.io file in it, which is then read as any draw.io file, within the bounds above. A picture
+  larger than 8 MB is not asked for a drawing, and one whose attribute begins after the first 1,024 bytes of
+  the file stays a picture. A picture that is not written in UTF-8 is never opened as a drawing. A dropped
+  picture whose drawing does not open is then read whole, as any SVG picture is. Nothing in the picture is
+  run, no address that it names is asked, and it is sent nowhere. The command line and the MCP tool read no
+  such picture.
 
 From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
 the same bounds. Each diagram that is made is saved in the workspace or in the file that you named, or sent to

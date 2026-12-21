@@ -1,4 +1,5 @@
 import { addArtworkFromFile } from '../../art/importSvg'
+import { ADD_ARTWORK } from '../../drop/words'
 import { awsOwnWords } from '../../model/aws'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
@@ -227,7 +228,7 @@ export function insertCommands(): CommandDef[] {
     },
     {
       id: 'insert.artwork',
-      title: 'Add artwork from an SVG file',
+      title: ADD_ARTWORK,
       group: 'Insert',
       keys: ['M'],
       keywords: `${KINDS.art.hint} svg vector icon logo pictogram symbol token picture drawing own custom import upload file shape insert`,

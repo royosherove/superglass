@@ -11,7 +11,7 @@ import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
 import { dataUrl } from './base64'
 import { isPicture } from './kinds'
 import { usedFiles } from './refs'
-import { entry } from './table'
+import { entry, entryOf } from './table'
 import type { FileTable } from './table'
 import { fileWords } from './words'
 
@@ -32,9 +32,10 @@ const mapped = <T>(record: Record<string, T>, change: (value: T) => T): Record<s
  * The document with every picture it uses in hand: each used picture entry holds its bytes (`data`), and each
  * picture shape that names one has them as its `imageSrc`. A picture that is not here gets its small picture
  * and is named. A document that uses no stored picture is answered as it is, untouched. `wanted`: which of the
- * used pictures the file draws; any other is not asked for and not named.
+ * used pictures the file draws; any other is not asked for and not named. `named`: which of those are named
+ * where they are not here; any other is said by whoever asked, in a sentence of its own.
  */
-export async function withPictures(doc: ArchDocument, read: ReadFile, wanted: (id: string) => boolean = () => true): Promise<PicturesInHand> {
+export async function withPictures(doc: ArchDocument, read: ReadFile, wanted: (id: string) => boolean = () => true, named: (id: string) => boolean = () => true): Promise<PicturesInHand> {
   const files: FileTable = doc.files ?? {}
   const pictures = [...usedFiles(doc)].filter((id) => isPicture(files[id].type) && wanted(id))
   if (pictures.length === 0) return { doc, notHere: [], withSmall: 0 }
@@ -48,7 +49,7 @@ export async function withPictures(doc: ArchDocument, read: ReadFile, wanted: (i
     const bytes = file.data === undefined ? await read(id) : null
     const data = file.data ?? (bytes === null ? undefined : dataUrl(file.type, bytes))
     if (data !== undefined) inHand[id] = entry(file.name, file, { ...file, data })
-    else {
+    else if (named(id)) {
       notHere.push(file.name)
       if (file.preview !== undefined) withSmall += 1
     }
@@ -85,8 +86,8 @@ export interface FormatLine {
 
 /**
  * The formats of an export, one line each. JSON holds the words and the table of files whole; Markdown writes
- * no look. A picture of the stage and a film show what the stage draws, and the stage draws no picture that
- * fills a seat.
+ * no look. A picture of the stage and a film show what the stage draws: the picture of the canvas, whose bytes
+ * are in hand for it, and no picture that fills a shape.
  */
 export const FORMAT_TABLE: Readonly<Record<string, FormatLine>> = {
   json: { asItIs: true, canvas: 'carries', shape: 'carries' },
@@ -95,12 +96,12 @@ export const FORMAT_TABLE: Readonly<Record<string, FormatLine>> = {
   pdf: { asItIs: false, canvas: 'says', shape: 'says' },
   pptx: { asItIs: false, canvas: 'says', shape: 'says' },
   glb: { asItIs: false, canvas: 'says', shape: 'says' },
-  png: { asItIs: false, canvas: 'silent', shape: 'silent' },
-  jpeg: { asItIs: false, canvas: 'silent', shape: 'silent' },
-  webp: { asItIs: false, canvas: 'silent', shape: 'silent' },
-  mp4: { asItIs: false, canvas: 'silent', shape: 'silent' },
-  webm: { asItIs: false, canvas: 'silent', shape: 'silent' },
-  gif: { asItIs: false, canvas: 'silent', shape: 'silent' },
+  png: { asItIs: false, canvas: 'carries', shape: 'silent' },
+  jpeg: { asItIs: false, canvas: 'carries', shape: 'silent' },
+  webp: { asItIs: false, canvas: 'carries', shape: 'silent' },
+  mp4: { asItIs: false, canvas: 'carries', shape: 'silent' },
+  webm: { asItIs: false, canvas: 'carries', shape: 'silent' },
+  gif: { asItIs: false, canvas: 'carries', shape: 'silent' },
 }
 
 /** What a document names of its table of files, by who names it. */
@@ -141,7 +142,7 @@ function drawnBy(line: FormatLine, named: FilesNamed): (id: string) => boolean {
 export interface ForExport extends PicturesInHand {
   /** What is said of the pictures that the export leaves out because a browser is not handed them (src/art/imageText.ts); '' where there is none. */
   notDrawn: string
-  /** What is said, once, of a picture that fills the canvas or a shape and that the file leaves out; '' where it leaves none out, or says nothing of it. */
+  /** What is said, once, of a picture that fills the canvas or a shape and that the file leaves out, or of the picture of its canvas that the file draws and that is not here; '' where there is nothing to say. */
   leftOut: string
 }
 
@@ -154,7 +155,11 @@ export async function forExport(doc: ArchDocument, format: string, read: ReadFil
   const line = Object.hasOwn(FORMAT_TABLE, format) ? FORMAT_TABLE[format] : undefined
   if (line?.asItIs) return { doc, notHere: [], withSmall: 0, notDrawn: '', leftOut: '' }
   const named = filesNamed(doc)
-  const inHand = await withPictures(doc, read, line && drawnBy(line, named))
+  // The picture that the file draws on its canvas: a small picture never stands in for it and no shape lacks it, so where it is not here it is said in a sentence of its own.
+  const drawn = line?.canvas === 'carries' ? named.canvas : undefined
+  const inHand = await withPictures(doc, read, line && drawnBy(line, named), (id) => id !== drawn || named.own.has(id))
   const says = line !== undefined && ((line.canvas === 'says' && named.canvas !== undefined) || (line.shape === 'says' && named.shapes.size > 0))
-  return { ...inHand, notDrawn: notDrawnSays(boundsBrokenIn(inHand.doc), 'of the drawing'), leftOut: says ? fileWords.fillLeftOut : '' }
+  const away = drawn === undefined ? undefined : entryOf(inHand.doc, drawn)
+  const leftOut = says ? fileWords.fillLeftOut : away !== undefined && away.data === undefined ? fileWords.canvasNotDrawn(away.name, 'not-here') : ''
+  return { ...inHand, notDrawn: notDrawnSays(boundsBrokenIn(inHand.doc), 'of the drawing'), leftOut }
 }

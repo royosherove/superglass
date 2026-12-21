@@ -24,9 +24,15 @@ describe('withStoredPictures: a picture that fills the canvas or a shape, in a f
     expect(told).toEqual({ said: `1 file is not here: "away.jpg". Its shape is drawn without a picture. ${SENTENCE}` })
   })
 
-  it('is not told where no picture is set, nor for a picture of the stage', async () => {
+  it('is not told where no picture is set, nor for a picture of the stage, which draws the canvas picture of the bytes in hand', async () => {
     expect((await withStoredPictures(drawing({ nodes: { a: { kind: 'box', style: {} } } }), undefined, 'svg')).told).toEqual({})
-    expect((await withStoredPictures(drawing({ settings: { backgroundPicture: 'reed' } }), undefined, 'png')).told).toEqual({})
+    const { doc, told } = await withStoredPictures(drawing({ settings: { backgroundPicture: 'reed' } }), undefined, 'png')
+    expect([told, doc.files?.reed.data]).toEqual([{}, dataUrl('image/png', PNG)])
+  })
+
+  it('is told in a sentence of its own where a picture of the stage draws the canvas picture and its file is not here', async () => {
+    const { told } = await withStoredPictures(drawing({ settings: { backgroundPicture: 'away' } }), undefined, 'png')
+    expect(told).toEqual({ said: 'The canvas picture "away.jpg" is not drawn: its file is not here. The canvas keeps its colour.' })
   })
 })
 

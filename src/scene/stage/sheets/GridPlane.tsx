@@ -14,7 +14,7 @@ import { noRaycast } from './noRaycast'
 import { gridColors } from './palette'
 
 /** How far under its layer's plane the grid lies, in world units: above the sheet, below everything else. */
-const GRID_DROP = 0.3
+export const GRID_DROP = 0.3
 /** Sheets and grid draw before the rest of the scene's see-through things, in a fixed order, so nothing flickers. */
 export const GRID_RENDER_ORDER = -5
 

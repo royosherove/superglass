@@ -3,14 +3,20 @@ import { createRoot, extend } from '@react-three/fiber'
 import type { ReconcilerRoot, RootStore } from '@react-three/fiber'
 import { act } from 'react'
 import * as THREE from 'three'
-import type { Object3D, WebGLRenderer } from 'three'
+import type { Mesh, MeshBasicMaterial, Object3D, Texture, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { photoAddress, pngHead } from '../art/testing/madePhotos'
+import { SHEETS_GROUP } from '../export/shapesAlone'
 import { driveByMovie } from '../factory/movie/driving'
+import { entry, factsOf } from '../files/table'
+import { fileWords } from '../files/words'
 import { createDocument, createNode } from '../model/defaults'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { thereIn } from '../model/phases'
+import { parseDocument } from '../model/validate'
+import { full } from '../persistence/testing/documents'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../model/phasesFixture'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -20,6 +26,10 @@ import { chooseLayerNames, resetLayerNames } from '../ui/settings/layerNameChoic
 import { resetDive } from './layerDive'
 import { sheetGives } from './layerRaise/sheetGive'
 import { LayerSheets } from './LayerSheets'
+import { GRID_RENDER_ORDER } from './stage/sheets/GridPlane'
+import { GROUND_PICTURE, groundPictureOnItsWay, hideGroundPicture } from './stage/sheets/groundPictureShown'
+import { SHEET_RENDER_ORDER } from './stage/sheets/LayerSheet'
+import { noRaycast } from './stage/sheets/noRaycast'
 import { OUTLINE } from './stage/sheets/palette'
 import { goTo } from './stage/sheets/pulseTesting'
 import { layerSheet } from './stage/sheets/sheetBox'
@@ -966,5 +976,203 @@ describe('the colour and style that a drawing says for its grid', () => {
         driveByMovie(false)
       }
     }
+  })
+})
+
+describe('the picture that a drawing names for its canvas', () => {
+  /** A made picture of 64 by 32 with its bytes inside the drawing, and one that claims a PNG over the bytes of a page ("<html>" by the numbers of its letters). */
+  const WEAVE = entry('weave.png', factsOf(pngHead(64, 32)), { data: photoAddress(pngHead(64, 32)) })
+  const NO_PICTURE = entry('claimed.png', { ...factsOf(Uint8Array.from([60, 104, 116, 109, 108, 62])), type: 'image/png' }, { data: photoAddress(Uint8Array.from([60, 104, 116, 109, 108, 62])) })
+
+  /** The loader of textures is stood in for: it answers the picture of 64 by 32 that a browser would read. */
+  beforeEach(() => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_address, loaded) => {
+      const texture = new THREE.Texture()
+      texture.image = { width: 64, height: 32 }
+      queueMicrotask(() => loaded?.(texture as Texture<HTMLImageElement>))
+      return texture as Texture<HTMLImageElement>
+    })
+    useUI.setState({ toasts: [] })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** Draws frames until the count and the turn of a new picture have answered. */
+  async function frames(count = 6): Promise<void> {
+    for (let n = 0; n < count; n++) {
+      await act(async () => {
+        store.getState().advance(performance.now())
+        await Promise.resolve()
+      })
+    }
+  }
+
+  /** The drawing names `file` for its canvas, with what else its settings say. */
+  async function names(file: typeof WEAVE, more: Record<string, unknown> = {}): Promise<void> {
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, files: { f1: file }, settings: { ...s.doc.settings, backgroundPicture: 'f1', ...more } } })))
+    await frames()
+  }
+
+  const meshes = (): Mesh[] => {
+    const found: Mesh[] = []
+    store.getState().scene.traverse((o: Object3D) => void ((o as Mesh).isMesh && found.push(o as Mesh)))
+    return found
+  }
+  const picture = (): Mesh | undefined => meshes().find((mesh) => mesh.name === GROUND_PICTURE)
+  const tiles = (): { repeat: number[]; offset: number[] } => {
+    const map = ((picture() as Mesh).material as MeshBasicMaterial).map as Texture
+    return { repeat: map.repeat.toArray(), offset: map.offset.toArray() }
+  }
+  /** The box of every sheet that shows. */
+  const ground = (): Rect2 => useDoc.getState().doc.layers.reduce<Rect2 | null>((box, layer) => rectUnion(box, layerSheet(useDoc.getState().doc, layer.id)), null) as Rect2
+  const said = () => useUI.getState().toasts.map((toast) => toast.message)
+
+  it.each([
+    ['the 3D view', 0],
+    ['the flat view', 1],
+  ])('in %s: the meshes of today where none is named, and one mesh more where one is: under the lowest sheet and the grid, drawn before both', async (_, flat) => {
+    stageView.flat = flat
+    await frames()
+    const before = meshes().length
+    expect(picture()).toBeUndefined()
+    await names(WEAVE)
+    expect(meshes()).toHaveLength(before + 1)
+    const mesh = picture() as Mesh
+    const box = ground()
+    const lowest = Math.min(...useDoc.getState().doc.layers.map((layer) => layerElevation(useDoc.getState().doc, layer.id)))
+    // Under the lowest sheet (half a unit under its layer) and under the grid (a third under it).
+    expect(mesh.position.toArray()).toEqual([(box.minX + box.maxX) / 2, lowest - 0.8, (box.minZ + box.maxZ) / 2])
+    expect(mesh.scale.toArray()).toEqual([box.maxX - box.minX, box.maxZ - box.minZ, 1])
+    expect(mesh.renderOrder).toBeLessThan(SHEET_RENDER_ORDER)
+    expect(mesh.renderOrder).toBeLessThan(GRID_RENDER_ORDER)
+    expect(mesh.visible).toBe(true)
+    // It takes no pointer, writes no depth and paints no colour of its own under the see-through parts of the picture.
+    const material = mesh.material as MeshBasicMaterial
+    expect(mesh.raycast).toBe(noRaycast)
+    expect([material.transparent, material.depthWrite, material.color.getHexString()]).toEqual([true, false, 'ffffff'])
+    expect([(material.map as Texture).wrapS, (material.map as Texture).wrapT]).toEqual([THREE.RepeatWrapping, THREE.RepeatWrapping])
+  })
+
+  it('repeats at the width that the file says, and at 40 where it says none: no word is written into the file', async () => {
+    stageView.flat = 0
+    await names(WEAVE, { backgroundPictureTile: 200 })
+    const box = ground()
+    // The picture is twice as wide as deep: a tile of 200 is 100 deep.
+    expect(tiles().repeat).toEqual([(box.maxX - box.minX) / 200, (box.maxZ - box.minZ) / 100])
+    await names(WEAVE, { backgroundPictureTile: undefined })
+    expect(tiles().repeat).toEqual([(box.maxX - box.minX) / 40, (box.maxZ - box.minZ) / 20])
+    expect(useDoc.getState().doc.settings.backgroundPictureTile).toBeUndefined()
+  })
+
+  it('stays with the sheets hidden, with the grid off, in a picture or a clip and while presenting', async () => {
+    stageView.flat = 0
+    await names(WEAVE, { showLayerPlanes: false, showGrid: false })
+    expect(picture()?.visible).toBe(true)
+    act(() => useUI.setState({ exporting: true, presenting: true }))
+    await frames(2)
+    expect(picture()?.visible).toBe(true)
+  })
+
+  it('a tile stays where it is when a shape far to the west makes the ground grow', async () => {
+    stageView.flat = 0
+    await names(WEAVE)
+    const was = { box: ground(), tiles: tiles() }
+    const layerId = useDoc.getState().doc.layers[0].id
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { far: { ...createNode({ kind: 'box', layerId }), id: 'far', position: { x: -5_013, y: 0, z: 7 } } } } })))
+    await frames(2)
+    const now = { box: ground(), tiles: tiles() }
+    expect(now.box.minX).toBeLessThan(was.box.minX)
+    /** Where the origin of the drawing lies in its tile, as a share of the tile. */
+    const atOrigin = ({ box, tiles: { repeat, offset } }: typeof was) => {
+      const u = offset[0] + (repeat[0] * (0 - box.minX)) / (box.maxX - box.minX)
+      const v = offset[1] + (repeat[1] * (box.maxZ - 0)) / (box.maxZ - box.minZ)
+      return [u, v].map((share) => Number((((share % 1) + 1) % 1).toFixed(4)) % 1)
+    }
+    expect(atOrigin(was)).toEqual([0, 0])
+    expect(atOrigin(now)).toEqual([0, 0])
+  })
+
+  it('lies under the whole ground under a cut too: a cut closes no eye', async () => {
+    stageView.flat = 0
+    await names(WEAVE)
+    const whole = picture()?.scale.toArray()
+    act(() => useUI.setState({ layerCutId: useDoc.getState().doc.layers[0].id }))
+    await frames(2)
+    expect(picture()?.scale.toArray()).toEqual(whole)
+  })
+
+  it('a drawing that says the picture and a run of two colours draws what the picture alone draws', async () => {
+    stageView.flat = 0
+    await names(WEAVE)
+    const alone = { meshes: meshes().length, tiles: tiles(), at: picture()?.position.toArray() }
+    await names(WEAVE, { backgroundFrom: '#102030', backgroundTo: '#405060' })
+    expect({ meshes: meshes().length, tiles: tiles(), at: picture()?.position.toArray() }).toEqual(alone)
+    expect(store.getState().scene.background).toBeNull()
+  })
+
+  it('is hidden for as long as a picture of the stage over another background lasts, and back after it, whoever else hid it meanwhile', async () => {
+    stageView.flat = 0
+    await names(WEAVE)
+    const first = hideGroundPicture()
+    const second = hideGroundPicture()
+    frame()
+    expect(picture()?.visible).toBe(false)
+    first()
+    first()
+    frame()
+    expect(picture()?.visible).toBe(false)
+    second()
+    frame()
+    expect(picture()?.visible).toBe(true)
+  })
+
+  it('is on its way from the moment the drawing names it until it is drawn, and never where a sentence says that it is left out', async () => {
+    stageView.flat = 0
+    const scene = () => store.getState().scene
+    expect(groundPictureOnItsWay(scene())).toBe(false)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, files: { f1: WEAVE }, settings: { ...s.doc.settings, backgroundPicture: 'f1' } } })))
+    expect(groundPictureOnItsWay(scene())).toBe(true)
+    await frames()
+    expect(picture()).toBeDefined()
+    expect(groundPictureOnItsWay(scene())).toBe(false)
+    await names(NO_PICTURE)
+    expect(groundPictureOnItsWay(scene())).toBe(false)
+  })
+
+  it('is one of the group of sheets: a picture of chosen shapes alone, which leaves that group out, leaves it out', async () => {
+    stageView.flat = 0
+    await names(WEAVE)
+    const above: string[] = []
+    picture()?.traverseAncestors((o) => void above.push(o.name))
+    expect(above).toContain(SHEETS_GROUP)
+  })
+
+  it('an inner diagram has the same picture, counted from its own origin and as wide as its own ground', async () => {
+    stageView.flat = 0
+    act(() => useDoc.getState().setDocument(parseDocument(full()).doc))
+    await names(WEAVE)
+    const outer = picture()?.scale.toArray()
+    act(() => void useDoc.getState().enterDiagram('n_a'))
+    await frames()
+    const mesh = picture() as Mesh
+    const box = ground()
+    expect(mesh.scale.toArray()).toEqual([box.maxX - box.minX, box.maxZ - box.minZ, 1])
+    expect(mesh.scale.toArray()).not.toEqual(outer)
+    const { repeat, offset } = tiles()
+    const share = (count: number) => Number((((count % 1) + 1) % 1).toFixed(4)) % 1
+    expect([share(offset[0] + (repeat[0] * (0 - box.minX)) / (box.maxX - box.minX)), share(offset[1] + (repeat[1] * box.maxZ) / (box.maxZ - box.minZ))]).toEqual([0, 0])
+  })
+
+  it('bytes that are no picture under the name of a PNG: no mesh, no texture, and one sentence however many frames are drawn', async () => {
+    stageView.flat = 0
+    await frames()
+    const before = meshes().length
+    await names(NO_PICTURE)
+    await frames(12)
+    expect(meshes()).toHaveLength(before)
+    expect(THREE.TextureLoader.prototype.load).not.toHaveBeenCalled()
+    expect(said()).toEqual([fileWords.canvasNotDrawn('claimed.png', 'no-picture')])
   })
 })

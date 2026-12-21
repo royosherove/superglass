@@ -21,6 +21,8 @@ import { ASK_MS, HEARS_BY, KEPT_CHARACTERS, STEPS, WALL_MS } from './art/room/cl
 import { TEXT_BOUNDS } from './art/textCount'
 import { MOST_PIXELS } from './commands/images'
 import { DRAWIO_LIMITS } from './drawio/limits'
+import { WRITTEN_IN } from './drawio/inPicture'
+import { TELL_BYTES } from './drop/tell'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { PACK_LIMITS } from './extend/packs/manifest'
 import { readPackAddresses } from './extend/packs/source'
@@ -351,9 +353,16 @@ const DRAWIO_BOUNDS = [
   `at most ${DRAWIO_LIMITS.parents} parents`,
   `at most ${DRAWIO_LIMITS.layers} layers`,
   `cut at ${DRAWIO_LIMITS.name} characters`,
+  `A picture larger than ${DRAWIO_LIMITS.pictureBytes / DRAWIO_LIMITS.megabyte} MB is not asked for a drawing`,
+  `after the first ${counted(TELL_BYTES)} bytes of the file stays a picture`,
+  `A picture that is not written in ${WRITTEN_IN} is never opened as a drawing`,
 ]
 
 describe('what SECURITY.md says of a draw.io file from somebody else', () => {
+  it('says what is read of a dropped picture whose drawing does not open', () => {
+    expect((partUnder('\n## What Superglass reads from a draw.io file\n') ?? '').replace(/\s+/g, ' ')).toContain('A dropped picture whose drawing does not open is then read whole, as any SVG picture is.')
+  })
+
   it('says each bound with the figure that the code holds, and names no figure but those bounds: a new figure comes with the constant that holds it', () => {
     const part = (partUnder('\n## What Superglass reads from a draw.io file\n') ?? '').replace(/\s+/g, ' ')
     for (const bound of DRAWIO_BOUNDS) expect(part).toContain(bound)

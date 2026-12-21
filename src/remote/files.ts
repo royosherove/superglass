@@ -1,8 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { headersSaying } from '../api/wire.mjs'
 import { MOST_PIXELS_OF_A_SHAPE, tooManyPixels } from '../art/drawnSize'
-import { brokenByBytes, notDrawnSays, saidOnASlab } from '../art/imageText'
+import { brokenByBytes, brokenFor, notDrawnSays, saidOnASlab } from '../art/imageText'
 import type { ImageBound } from '../art/imageText'
 import { HEAD_BYTES } from '../art/photoSize'
 import { bytesOfPayload, dataUrl, payloadOf } from '../files/base64'
@@ -12,8 +12,10 @@ import { isPicture } from '../files/kinds'
 import { FILE_LIMITS } from '../files/limits'
 import { forExport } from '../files/pack'
 import { pictureSaid } from '../files/pictureSize'
-import { pictureShown } from '../files/shown'
-import type { PictureShown } from '../files/shown'
+import { provenAddress, provenByBytes } from '../files/provenPicture'
+import type { NotProven, Proof } from '../files/provenPicture'
+import { canvasShown, pictureShown } from '../files/shown'
+import type { PictureAsked, PictureShown } from '../files/shown'
 import { hasNoRoom, roomOf } from '../files/refs'
 import { cleanName, entry, entryOf, factsOf, pastInside, tableThatTakes } from '../files/table'
 import type { DocFile, FileTable } from '../files/table'
@@ -217,6 +219,8 @@ interface NotHanded {
  * the bytes break a bound for a picture shape, or null: it is not here.
  */
 const shown = new Map<string, string | NotHanded | null>()
+/** What the first bytes of each stored picture that the store answered prove of it (src/files/provenPicture.ts), by its hash. */
+const proofs = new Map<string, Proof>()
 const asked = new Set<string>()
 const watchers = new Set<() => void>()
 /** The bounds that stored pictures broke and the page has not said yet. */
@@ -237,11 +241,12 @@ function forget(hash: string): void {
 /**
  * What the stage is given for the bytes of a stored picture. They are asked first what they say, for the pixels
  * that a picture shape draws: bytes that break a bound get no address, and their shape says on its slab what a
- * picture that the drawing keeps inside itself says there.
+ * picture that the drawing keeps inside itself says there. A browser is told the kind that the bytes prove, where
+ * they prove one: what an entry claims of bytes that say another kind is told to no browser.
  */
-function answered(bytes: Uint8Array, type: string): string | NotHanded {
+function answered(bytes: Uint8Array, type: string, proof: Proof): string | NotHanded {
   const bound = brokenByBytes(bytes.subarray(0, HEAD_BYTES), MOST_PIXELS_OF_A_SHAPE)
-  if (bound === null) return URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }))
+  if (bound === null) return URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: proof.type ?? type }))
   unsaid.push(bound)
   return { says: saidOnASlab(bound) }
 }
@@ -261,30 +266,79 @@ function ask(picture: DocFile): void {
   if (asked.has(picture.hash)) return
   asked.add(picture.hash)
   void fromServer(picture.hash).then((bytes) => {
-    shown.set(picture.hash, bytes === null ? null : answered(bytes, picture.type))
+    const proof = bytes && provenByBytes(bytes.subarray(0, HEAD_BYTES), MOST_PIXELS_OF_A_SHAPE)
+    if (proof) proofs.set(picture.hash, proof)
+    shown.set(picture.hash, bytes && proof ? answered(bytes, picture.type, proof) : null)
     sayNotDrawn()
     for (const tell of watchers) tell()
   })
 }
 
 /**
- * What a picture shape shows and says (`pictureShown`): its own picture (`imageSrc`), else the bytes of the
- * file it names, asked of the store once where they are not inside the entry. A stored picture that got no
- * address is a bare slab that says why.
+ * What the page has of the picture of an entry of the table, for whoever shows it: the bytes of the file, asked
+ * of the store once where they are not inside the entry, and whether there is a store to ask. `own`: a picture
+ * that goes before any file. `refused`: a stored picture that got no address, with what stands in its place.
  */
-function usePictureOf(node: NodeItem): PictureShown {
-  const file = useDoc((s) => entryOf(s.doc, node.file))
+function usePictureOf(file: DocFile | undefined, own?: string): { asked: PictureAsked; refused: NotHanded | undefined } {
   const connected = useRemote((s) => s.connected)
-  const inStore = node.imageSrc === undefined && file !== undefined && isPicture(file.type) && file.data === undefined ? file : undefined
+  const inStore = own === undefined && file !== undefined && isPicture(file.type) && file.data === undefined ? file : undefined
   const loaded = useSyncExternalStore(watch, () => (inStore ? shown.get(inStore.hash) : undefined))
   useEffect(() => {
     if (inStore && connected) ask(inStore)
   }, [inStore, connected])
-  if (typeof loaded === 'object' && loaded !== null) return { src: undefined, says: loaded.says }
-  return pictureShown({ own: node.imageSrc, file, loaded, connected })
+  if (typeof loaded === 'object' && loaded !== null) return { asked: { own, file, loaded: undefined, connected }, refused: loaded }
+  return { asked: { own, file, loaded, connected }, refused: undefined }
 }
 
-/** Hands what a picture shape shows to what draws it: `<PictureOf node={node}>{(shown) => …}</PictureOf>`. */
+/**
+ * Hands what a picture shape shows and says (`pictureShown`) to what draws it: its own picture (`imageSrc`),
+ * else the picture of the file it names. A stored picture that got no address is a bare slab that says why.
+ * `<PictureOf node={node}>{(shown) => …}</PictureOf>`.
+ */
 export function PictureOf({ node, children }: { node: NodeItem; children: (shown: PictureShown) => ReactNode }): ReactNode {
-  return children(usePictureOf(node))
+  const file = useDoc((s) => entryOf(s.doc, node.file))
+  const { asked, refused } = usePictureOf(file, node.imageSrc)
+  return children(refused ? { src: undefined, says: refused.says } : pictureShown(asked))
+}
+
+/** What the canvas draws of the picture that a drawing names for it, and the one sentence that the page says where it draws none. */
+export interface CanvasPicture {
+  src: string | undefined
+  says?: string
+}
+
+const NO_CANVAS_PICTURE: CanvasPicture = { src: undefined }
+
+/** The sentence of a canvas picture whose bytes prove no picture to draw: a bound in the words of a picture shape. */
+function notProvenSays(name: string, why: NotProven): string {
+  return why === 'no-picture' ? fileWords.canvasNotDrawn(name, why) : notDrawnSays([why], 'of the drawing', MOST_PIXELS_OF_A_SHAPE)
+}
+
+/**
+ * The address that the canvas draws for the whole picture of its entry, once its first bytes have proven a PNG,
+ * a JPEG, a GIF or a WebP within the bound of a picture shape; else the sentence. `stored`: what the bytes of
+ * the store proved, where the entry keeps none inside.
+ */
+export function canvasPictureOf(file: DocFile, whole: string, stored: Proof | undefined): CanvasPicture {
+  if (file.data === undefined) return stored?.type === undefined ? { src: undefined, says: notProvenSays(file.name, stored?.why ?? 'no-picture') } : { src: whole }
+  const proven = provenAddress(whole, MOST_PIXELS_OF_A_SHAPE)
+  if (proven.address === undefined) return { src: undefined, says: notProvenSays(file.name, proven.why) }
+  const bound = brokenFor(proven.address, MOST_PIXELS_OF_A_SHAPE)
+  return bound === null ? { src: proven.address } : { src: undefined, says: notDrawnSays([bound], 'of the drawing', MOST_PIXELS_OF_A_SHAPE) }
+}
+
+/**
+ * What the canvas draws of the picture that a drawing names for it (`file`: the entry, src/model/pictureFill.ts),
+ * through the door of a picture shape: the whole picture or nothing, never its small picture. A stored picture
+ * that got no address was said by the door; one that is not here, and one whose bytes prove no picture, is said
+ * in one sentence, which whoever draws the canvas says once.
+ */
+export function useCanvasPicture(file: DocFile | undefined): CanvasPicture {
+  const { asked, refused } = usePictureOf(file)
+  const { src, notHere } = canvasShown(asked)
+  return useMemo(() => {
+    if (file === undefined || refused) return NO_CANVAS_PICTURE
+    if (src === undefined) return notHere ? { src: undefined, says: fileWords.canvasNotDrawn(file.name, 'not-here') } : NO_CANVAS_PICTURE
+    return canvasPictureOf(file, src, proofs.get(file.hash))
+  }, [file, refused, src, notHere])
 }

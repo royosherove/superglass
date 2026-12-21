@@ -31,7 +31,8 @@ such a file.
 
 A draw.io file opens with its shapes where they stood and the connectors between them.
 [Open a draw.io file](draw-io.md) says what you get, what is left out, how a file with several pages opens,
-and how the command line or an agent makes one page alone.
+and how the command line or an agent makes one page alone. An SVG picture that draw.io saved with the
+drawing inside opens as that drawing when you drop it by itself or pick it with "Open diagram".
 
 ### Mermaid
 

@@ -10,6 +10,8 @@ import { SANKEY_STYLES, SANKEY_THEMES } from '../src/model/sankeyStyle'
 import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../src/model/accountId'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { LIMITS } from '../src/model/validate'
+import { FILL_DIRECTIONS } from '../src/model/fillRun'
+import { FILL_OF_A_GRADIENT } from '../src/look/words'
 import { PARTS_MARK } from '../src/solid/words'
 
 /**
@@ -31,7 +33,13 @@ export interface OpDoc {
   example: Record<string, unknown>
 }
 
-const SHAPE_STYLE = 'style {fill, stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
+/** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
+export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
+
+/** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
+const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
+
+const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =
@@ -124,7 +132,7 @@ export const OPS: readonly OpDoc[] = [
     does: 'change every shape, or every connector, that matches a rule, in one step; the result says how many matched',
     fields: ['shapes', 'connectors', 'set', 'everywhere'],
     signature:
-      'shapes {concept, kind, family (a catalogue section), does (who works there: agent, code, person or system), layer, label ("*db", * is any text), labelMatches (a regular expression), fill, in (a zone), connected, hasSubDiagram, locked, state (one word or a list: shapes whose state is one of them, case ignored), among [..], not {..}} ' +
+      'shapes {concept, kind, family (a catalogue section), does (who works there: agent, code, person or system), layer, label ("*db", * is any text), labelMatches (a regular expression), fill (' + FOUND_BY_THE_MIDDLE + '), in (a zone), connected, hasSubDiagram, locked, state (one word or a list: shapes whose state is one of them, case ignored), among [..], not {..}} ' +
       'or connectors {label, labelMatches, from, to, touches (a shape, or a shape rule), routing, dash, color, crossLayer, means (one word or a list: connectors that say one of them), not {..}}; every field given must hold, a list means any of its values, {} matches all. ' +
       'set! (shapes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer, phase, until; connectors: label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until), everywhere: true (every diagram of the document, not one)',
     example: { op: 'updateWhere', shapes: { concept: 'service' }, set: { style: { fill: 'teal' } } },

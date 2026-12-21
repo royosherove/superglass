@@ -107,6 +107,22 @@ export function openedSays(fileName: string, pages: PagesOpened, leftOut: readon
   return `Opened ${as}.${sankeys}${notOpenedSays(pages)}${left} The ${FORMAT} file stays as it is.`
 }
 
+/** How the picture itself is added, as the sentence of a picture that was dropped says it: the key that is held while dropping, as the app writes a key, and the title of the command that adds the picture with no pointer. */
+export interface PictureAdds {
+  key: string
+  command: string
+}
+
+/**
+ * THE ONE SENTENCE MORE where the opened file was an SVG picture that carried the drawing, said after the sentence
+ * of the opened file: that the picture carried a drawing and that the drawing is what opened; and with `adds`,
+ * after a drop, how the picture itself is added.
+ */
+export function carriedSays(adds?: PictureAdds): string {
+  const carried = `The picture carried a ${FORMAT} drawing, which is what opened.`
+  return adds ? `${carried} To add the picture itself, hold ${adds.key} while you drop it for a flat picture, or use “${adds.command}”.` : carried
+}
+
 /**
  * WHAT A DOOR SAYS WHERE IT OPENS ONE PAGE OF A FILE IN ITS OTHER READING: as shapes and connectors after the page
  * had opened as a Sankey, or as a Sankey after its wide connectors had been turned down as one. Of a file of one
@@ -301,6 +317,14 @@ function why(refused: Refused): string {
 
 /** THE ONE SENTENCE of a file that is not read into a diagram. */
 export const refusedSays = (fileName: string, refused: Refused, nothing: keyof typeof NOTHING): string => `${saidAlone(fileName, 'This file')} ${why(refused)}, ${NOTHING[nothing]}.`
+
+/**
+ * THE ONE SENTENCE MORE of an SVG picture that was dropped and is added as the picture it is, where the reader
+ * refused the drawing that it carries: that the drawing was not opened, and why, by the reason of the reader. It
+ * is about "it", after the sentence of the picture's shape; with `picture`, the picture's name, it stands alone.
+ */
+export const insideRefusedSays = (refused: Refused, picture?: string): string =>
+  `The ${FORMAT} drawing inside ${picture === undefined ? 'it' : saidAlone(picture, 'the picture')} could not be opened: it ${why(refused)}.`
 
 /** So many of one thing, as a line counts them: "1 shape", "41 shapes". */
 const some = (n: number, one: string): string => `${count(n)} ${one}${n === 1 ? '' : 's'}`

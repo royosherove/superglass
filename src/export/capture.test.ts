@@ -32,6 +32,7 @@ import {
   hideCutNames,
   frameTurn,
   inkBackground,
+  leavesCanvasPictureOut,
   MAX_CAPTURE_PIXELS,
   MAX_CAPTURE_SIDE,
   stagePoints,
@@ -108,6 +109,14 @@ describe('inkBackground', () => {
   it('does not take anything else for a colour', () => {
     expect(inkBackground('white', '#0f2440')).toBeNull()
     expect(inkBackground('#12', '#0f2440')).toBeNull()
+  })
+})
+
+describe('leavesCanvasPictureOut', () => {
+  it('keeps the canvas picture on the own background of the drawing, and leaves it out over a see-through one and over a colour that was asked', () => {
+    expect(leavesCanvasPictureOut('document')).toBe(false)
+    expect(leavesCanvasPictureOut('transparent')).toBe(true)
+    expect(leavesCanvasPictureOut('#0f2440')).toBe(true)
   })
 })
 

@@ -1,7 +1,7 @@
 import { madeAutomatic } from './palette'
 import type { Look, LookAsked, LookCount } from './palette'
 
-/** What an operation answers of the monospace font, of the way an icon is drawn and of the look of a whole drawing. Each sentence is ONE line of a batch, and counts its shapes. */
+/** What an operation answers of the monospace font, of the way an icon is drawn, of a gradient and of the look of a whole drawing. Each sentence is ONE line of a batch, and counts its shapes. */
 
 /** The id of the shape theme that suits a dark canvas: what a look names for the shapes that it leaves to their theme. */
 export const SUITS_A_DARK_CANVAS = 'slate'
@@ -103,4 +103,55 @@ export function lookLaidSays(look: LookAsked, count: LookCount, canvas: boolean,
   const theme = toTheme > 0 ? ` ${drawn} its colours: the shape theme "${SUITS_A_DARK_CANVAS}" suits a dark canvas (setSettings "shapeTheme": "${SUITS_A_DARK_CANVAS}").` : ''
   const own = count.own > 0 ? ` ${count.own === 1 ? '1 shape keeps' : `${count.own} shapes keep`} a fill that is no stock colour.` : ''
   return `${turned}${automatic}${theme}${own}`
+}
+
+/** What every text for an agent says of the fill of a shape that has a gradient. */
+export const FILL_OF_A_GRADIENT = 'the fill of a gradient is the middle of its two colours and is written by the app'
+
+/** For shapes on which a gradient was laid: the fill that the app wrote on the first of them, and their count. */
+export function gradientLaidSays(fill: string, shapes: number): string {
+  return shapes === 1
+    ? `A gradient was laid on 1 shape: its "fill" is now the middle of the two colours, ${fill}, written by the app.`
+    : `A gradient was laid on ${shapes} shapes: the "fill" of each is now the middle of its two colours, written by the app (${fill} on the first).`
+}
+
+/** For shapes that had a gradient and were given a fill alone. */
+export function gradientWentSays(shapes: number): string {
+  return `"fill" made ${counted(shapes, 'shape')} one colour: the gradient that ${shapes === 1 ? 'it' : 'they'} had was taken off.`
+}
+
+/** For shapes that were given a gradient and draw none. */
+export function gradientNotDrawnSays(shapes: number): string {
+  return `${counted(shapes, 'shape')} ${shapes === 1 ? 'is' : 'are'} of a kind that draws no gradient: "fillFrom", "fillTo" and "fillDirection" were not set, and the "fill" is the middle of the two colours.`
+}
+
+/** The two ends of a gradient as an operation names them: "style.fillFrom", "set.style.fillTo". */
+export interface EndsNamed {
+  from: string
+  to: string
+}
+
+/** Refuses a fill beside a word of a gradient; `fill` as the operation names it. */
+export function fillBesideGradientSays(fill: string): string {
+  return `"${fill}" is not sent beside "fillFrom", "fillTo" or "fillDirection": ${FILL_OF_A_GRADIENT}.`
+}
+
+/** Refuses null at the start or at the direction of a gradient; `word` as the operation names it. */
+export function gradientTakesNoNullSays(word: string, ends: EndsNamed): string {
+  return `"${word}" takes no null: "${ends.to}": null takes the gradient off, and "fillFrom" and "fillDirection" go with it.`
+}
+
+/** Refuses a start or a direction beside the null that takes a gradient off. */
+export function gradientOffAloneSays(ends: EndsNamed): string {
+  return `"${ends.to}": null takes the gradient off: leave "fillFrom" and "fillDirection" out with it.`
+}
+
+/** Refuses a start or a direction alone on a shape that shows no gradient; `shape` as the operation names it. */
+export function noGradientToChangeSays(shape: string, ends: EndsNamed): string {
+  return `${shape} shows no gradient to change: send "${ends.to}" to lay one (with "${ends.from}", or it starts at the colour that the shape has).`
+}
+
+/** Refuses a gradient that would start at a fill that the look of the drawing coloured. */
+export function gradientFromLookSays(look: Look, shape: string, ends: EndsNamed): string {
+  return `the ${look} look coloured the fill of ${shape}, so no gradient starts at it: send "${ends.from}" with "${ends.to}", or set the drawing as drawn first (setSettings "palette": "none").`
 }

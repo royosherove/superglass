@@ -1,13 +1,35 @@
 import { artworkFor } from '../art/registry'
 import { DRAWING_LOOKS, SHAPE_FONTS } from '../model/choices'
-import type { DrawingLook, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
-import { cameInLookSays, fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays } from './words'
+import { PALETTE } from '../model/defaults'
+import type { Swatch } from '../model/defaults'
+import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from '../model/fillRun'
+import type { FillDirection } from '../model/fillRun'
+import type { Color, DrawingLook, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
+import { LOOKS, shapeOutOfLook } from './palette'
+import type { LookOf } from './palette'
+import {
+  cameInLookSays,
+  fillBesideGradientSays,
+  fontNotSetSays,
+  fontWrapsSays,
+  gradientFromLookSays,
+  gradientLaidSays,
+  gradientNotDrawnSays,
+  gradientOffAloneSays,
+  gradientTakesNoNullSays,
+  gradientWentSays,
+  iconModeNotSetSays,
+  iconModeTakenOffSays,
+  noGradientToChangeSays,
+} from './words'
+import type { EndsNamed } from './words'
 
 /**
  * The font of a style as an operation writes it: "mono", or "none" for the usual font; and the way its icon is
  * drawn: "mono" for one colour, or "none" for the icon as it was made. What is taken away is written as
  * `undefined`: laid on a style that stands it takes the key off, and `present` leaves it out of the style a new
- * shape is made with.
+ * shape is made with. And the gradient of a fill as an operation writes it: `fillFrom`, `fillTo` and
+ * `fillDirection`, kept beside the written style until each shape is known (`layFillRun`).
  */
 
 const NONE = 'none'
@@ -23,9 +45,16 @@ const OFFERED_ICON_MODES = ['mono'] as const satisfies readonly IconMode[]
 
 export type WrittenIconMode = (typeof OFFERED_ICON_MODES)[number] | typeof NONE
 
-/** What reads an operation's fields (`Fields` of src/api/fields.ts): the one reading the font needs. */
+/** What reads an operation's fields (`Fields` of src/api/fields.ts): the readings that the font and the gradient need. */
 interface Written {
   oneOf<T extends string>(key: string, allowed: readonly T[]): T | undefined
+}
+
+/** What the gradient needs of that reader besides: a colour by its name or as hex, a null that was written, and a field as the operation names it. */
+interface WrittenColours extends Written {
+  color(key: string, choice: { names: readonly Swatch[] }): Color | undefined
+  isNull(key: string): boolean
+  path(key: string): string
 }
 
 export function readFont(f: Written, style: Partial<NodeStyle>): void {
@@ -36,6 +65,34 @@ export function readFont(f: Written, style: Partial<NodeStyle>): void {
 export function readIconMode(f: Written, style: Partial<NodeStyle>): void {
   const iconMode = f.oneOf<WrittenIconMode>('iconMode', [...OFFERED_ICON_MODES, NONE])
   if (iconMode !== undefined) style.iconMode = iconMode === NONE ? undefined : iconMode
+}
+
+/** What an operation wrote of a gradient: an end that it left out is absent, and `to` is null where it takes the gradient off. */
+interface RunWritten {
+  from?: Color
+  to?: Color | null
+  direction?: FillDirection
+  named: EndsNamed
+}
+
+/** What was written of a gradient beside each written style: a style cannot say an end that is taken off, and no shape is known yet. */
+const RUN_WRITTEN = new WeakMap<object, RunWritten>()
+
+/**
+ * Reads the three words of a gradient beside a written style, after its fill was read. Refused: null at the
+ * start or at the direction, either of them beside the null that takes the gradient off, and a fill beside a
+ * word that lays or turns a gradient.
+ */
+export function readFillRun(f: WrittenColours, style: Partial<NodeStyle>, fail: (message: string) => never): void {
+  const named = { from: f.path(FILL_RUN_WORDS.from), to: f.path(FILL_RUN_WORDS.to) }
+  for (const word of [FILL_RUN_WORDS.from, FILL_RUN_WORDS.direction]) if (f.isNull(word)) fail(gradientTakesNoNullSays(f.path(word), named))
+  const from = f.color(FILL_RUN_WORDS.from, { names: PALETTE })
+  const to = f.isNull(FILL_RUN_WORDS.to) ? null : f.color(FILL_RUN_WORDS.to, { names: PALETTE })
+  const direction = f.oneOf(FILL_RUN_WORDS.direction, FILL_DIRECTIONS)
+  if (from === undefined && to === undefined && direction === undefined) return
+  if (to === null && (from !== undefined || direction !== undefined)) fail(gradientOffAloneSays(named))
+  if (to !== null && style.fill !== undefined) fail(fillBesideGradientSays(f.path('fill')))
+  RUN_WRITTEN.set(style, { from, to, direction, named })
 }
 
 /** A written style without the fields it takes away: what a new shape is made with. */
@@ -57,6 +114,11 @@ export function takesIconMode(node: NodeItem): boolean {
 interface Answer {
   warnings: string[]
   warn(line: string): void
+}
+
+/** An answer that can also refuse the operation. */
+interface Refusing extends Answer {
+  fail(message: string): never
 }
 
 interface Counted {
@@ -111,6 +173,54 @@ export function keepIconMode(to: Answer, node: NodeItem, written: Partial<NodeSt
   delete node.style.iconMode
   if (had !== undefined) sayCounted(to, 'icon taken off', node.id, iconModeTakenOffSays)
   else if (!counted(to, 'icon taken off', node.id)) sayCounted(to, 'no icon', node.id, iconModeNotSetSays)
+}
+
+/** Whether the look of the drawing coloured the fill of this shape: taken out of the look, the shape has another. */
+function fillOfTheLook(node: NodeItem, look: LookOf): boolean {
+  return shapeOutOfLook(node, look).style.fill !== node.style.fill
+}
+
+/** A fill that an operation wrote alone is one colour: the gradient that the shape had goes off, and one line counts such shapes. */
+function chooseOneColour(to: Answer, node: NodeItem, fill: Color): void {
+  const chosen = withFillChosen(node, { fill })
+  if (!chosen.runTakenOff) return
+  node.style = chosen.style
+  sayCounted(to, 'gradient off', node.id, gradientWentSays)
+}
+
+/**
+ * Lays what an operation wrote of a gradient on one shape, before the rest of the written style is laid on it:
+ * every laying and every taking off goes through src/model/fillRun.ts, which also says which shape draws one.
+ * An end that was left out is the end of the gradient that the shape draws; with none, the start is the fill
+ * that the shape shows, unless the look of the drawing coloured it. A shape that draws no gradient loses the
+ * words again and keeps the middle. `named`: a shape as a refusal names it. `look`: the look that the shape
+ * stands in; absent for a shape that is in none yet.
+ */
+export function layFillRun(to: Refusing, node: NodeItem, written: Partial<NodeStyle> | undefined, named: (node: NodeItem) => string, look?: LookOf): void {
+  if (written === undefined) return
+  const run = RUN_WRITTEN.get(written)
+  if (run === undefined) {
+    if (written.fill !== undefined) chooseOneColour(to, node, written.fill)
+    return
+  }
+  if (run.to === null) {
+    node.style = withoutFillRun(node)
+    return
+  }
+  const stood = node.style
+  const drawn = shapeFillRun(node) ? stood : undefined
+  const end = run.to ?? drawn?.fillTo
+  if (end === undefined) return to.fail(noGradientToChangeSays(named(node), run.named))
+  const turned = LOOKS.find((each) => each === look?.palette)
+  if (run.from === undefined && !drawn && look && turned && fillOfTheLook(node, look)) to.fail(gradientFromLookSays(turned, named(node), run.named))
+  node.style = withFillRun(stood, { from: run.from ?? drawn?.fillFrom ?? stood.fill, to: end, direction: run.direction })
+  if (shapeFillRun(node) === undefined) {
+    node.style = withoutFillRun(node)
+    sayCounted(to, 'no gradient', node.id, gradientNotDrawnSays)
+    return
+  }
+  const { fill } = node.style
+  if (fill !== stood.fill) sayCounted(to, 'gradient laid', node.id, (shapes) => gradientLaidSays(fill, shapes))
 }
 
 /** Says that a shape's words in the font are wider than the shape: `named` as the operation names it, `width` what holds them. */

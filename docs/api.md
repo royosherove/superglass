@@ -918,7 +918,12 @@ is taken off, and a warning says which; `get_diagram` says it back as `icon mono
 3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; the command
 "Next zone dashes: solid, dashed, dotted" sets the same on the selected zones; an exported SVG, PDF, PPTX or
 3D model keeps the dashes, a PPTX in PowerPoint's own dash pattern; `get_diagram` says it back as `dashed`
-or `dotted`),
+or `dotted`; `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
+colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
+usual way); `fillTo` alone starts at the colour the shape has; the fill of a gradient is the middle of its two
+colours and is written by the app, so `fill` is not sent beside them; a box, a rounded box, an ellipse, a
+hexagon, a diamond and a parallelogram draw a gradient, and any other shape keeps the middle as its one colour
+and a warning says so),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
@@ -1032,7 +1037,12 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
+or `z`), `size`, `style` (as in [`addShape`](#addshape); on a shape that has a gradient `fillTo` alone keeps
+the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
+shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
+`fill` alone makes it the colour you give, and a warning says that the gradient was taken off; in the Dark or
+Neon look `fillTo` alone is refused where the look coloured the fill: send `fillFrom` with it), `lift`,
+`rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
 off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape; a zone that becomes a shape that is no account zone does not keep its id, and the answer says so), `explanation` (as in [`addShape`](#addshape): the words
@@ -1102,7 +1112,7 @@ A rule for **shapes**:
 | `layer` | on this layer (name or id), or any of a list |
 | `label` | whose whole label is this, case ignored, `*` for any text: `"*DB"`, `"Order*"`, `"*queue*"` |
 | `labelMatches` | whose label matches this regular expression somewhere (case ignored) |
-| `fill` | with this fill colour (a name or `#rrggbb`) |
+| `fill` | with this fill colour (a name or `#rrggbb`); a shape with a gradient is found by the middle of its two colours |
 | `in` | inside this zone |
 | `connected` | `true`: with at least one connector; `false`: with none |
 | `hasSubDiagram` | `true`: that open a diagram of their own |
@@ -1133,7 +1143,8 @@ are the ones that `not` matches: `{ "not": { "state": ["planned", "built"] } }` 
 is neither word, the shapes with no state among them.
 
 `set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `accountId`, `phase`, `until` (what
-[`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
+[`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent; `fillTo`
+alone in `style` starts the gradient of each shape at its own colour). For
 connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in

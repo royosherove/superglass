@@ -28,8 +28,10 @@ import type { PageNotOpened, Refused, SankeyPage } from './words'
 
 export type { LeftOut } from './kinds'
 export type { DrawioListener, DrawioProgress } from './progress'
-export { convertingSays, openedOtherSays, openedSays, refusedSays } from './words'
-export type { PageNotOpened, SankeyPage } from './words'
+export { carriedSays, convertingSays, insideRefusedSays, openedOtherSays, openedSays, refusedSays } from './words'
+export { DRAWIO_LIMITS } from './limits'
+export { drawingOf } from './unpack'
+export type { PageNotOpened, PictureAdds, SankeyPage } from './words'
 export type { TurnedDown } from './sankey'
 export type { Refused } from './words'
 

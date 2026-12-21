@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pictureShown } from './shown'
+import { canvasShown, pictureShown } from './shown'
 import type { DocFile } from './table'
 import { fileWords } from './words'
 
@@ -49,5 +49,28 @@ describe('what a picture shape shows of the file it names', () => {
     expect(pictureShown({ own: undefined, file: pdf, loaded: undefined, connected: true })).toEqual({ src: undefined, says: 'spec.pdf (PDF)' })
     expect(pictureShown({ own: undefined, file: text, loaded: undefined, connected: true }).says).toBe('notes.txt (text)')
     expect(pictureShown({ own: undefined, file: unknown, loaded: undefined, connected: false }).says).toBe('thing.bin (file)')
+  })
+})
+
+describe('what the canvas shows of the picture that a drawing names for it', () => {
+  const stored: DocFile = { name: 'weave.png', type: 'image/png', bytes: 10, hash: 'a'.repeat(64), preview: 'data:image/png;base64,c21hbGw=' }
+  const inside: DocFile = { ...stored, data: 'data:image/png;base64,d2hvbGU=' }
+
+  it('the whole picture: the bytes inside the entry, else what the store answered', () => {
+    expect(canvasShown({ file: inside, loaded: undefined, connected: false })).toEqual({ src: inside.data, notHere: false })
+    expect(canvasShown({ file: stored, loaded: 'blob:made', connected: true })).toEqual({ src: 'blob:made', notHere: false })
+  })
+
+  it('never its small picture: on its way it is the colour without a word', () => {
+    expect(canvasShown({ file: stored, loaded: undefined, connected: true })).toEqual({ src: undefined, notHere: false })
+  })
+
+  it('not here where the store holds none, and where there is no store to ask: the colour, and a person is told', () => {
+    expect(canvasShown({ file: stored, loaded: null, connected: true })).toEqual({ src: undefined, notHere: true })
+    expect(canvasShown({ file: stored, loaded: undefined, connected: false })).toEqual({ src: undefined, notHere: true })
+  })
+
+  it('nothing, and nothing said, where the drawing names no picture', () => {
+    expect(canvasShown({ file: undefined, loaded: undefined, connected: true })).toEqual({ src: undefined, notHere: false })
   })
 })

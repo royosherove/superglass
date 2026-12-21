@@ -43,7 +43,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -2178,11 +2178,12 @@ function factoryAsItStands(doc: ArchDocument): FactoryGraph {
 
 /* ------------------------------------------------------------ field groups */
 
-function readShapeStyle(f: Fields | undefined): Partial<NodeStyle> | undefined {
+function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> | undefined {
   if (!f) return undefined
   const style: Partial<NodeStyle> = {}
   const fill = f.color('fill', { names: PALETTE })
   if (fill !== undefined) style.fill = fill
+  readFillRun(f, style, fail)
   const stroke = f.color('stroke', { names: LINE_COLORS, auto: true })
   if (stroke !== undefined) style.stroke = stroke
   const strokeWidth = f.number('strokeWidth', 0, 100)
@@ -3544,7 +3545,7 @@ const addShape: Handler = (c, f, scope) => {
     c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out, or name that layer.`)
   }
   const size = readSize(f.object('size'))
-  const style = readShapeStyle(f.object('style'))
+  const style = readShapeStyle(f.object('style'), c.fail)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f.object('flow'))
@@ -3578,6 +3579,7 @@ const addShape: Handler = (c, f, scope) => {
   if (rotation !== undefined && rotation !== 0 && hasOfficialArt(node)) {
     c.fail(`${NOT_TURNED} A shape of the concept "${node.concept}" is drawn with AWS's own icon in the shape theme "${shapeThemeOf(c.doc)}": leave "rotation" out, or give 0.`)
   }
+  layFillRun(c, node, style, nameShape)
   keepColours(c, node, style)
   keepFont(c, node, style)
   keepIconMode(c, node, style)
@@ -3740,7 +3742,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const conceptName = f.text('concept')
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
   const size = readSize(f.object('size'))
-  const style = readShapeStyle(f.object('style'))
+  const style = readShapeStyle(f.object('style'), c.fail)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f.object('flow'))
@@ -3781,6 +3783,8 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
     if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
     if (size) Object.assign(node.size, size)
+    // A shape that this operation takes out of the look is as drawn here: no fill of it is the look's.
+    layFillRun(c, node, style, nameShape, sort ? undefined : c.doc.settings)
     if (style) layStyle(node.style, withMarkColour(c, node, style))
     if (lift !== undefined) node.lift = lift
     keepUpright(c, node, rotation, wasOfficial)

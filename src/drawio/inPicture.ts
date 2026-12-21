@@ -7,6 +7,10 @@
  * passed, reads each byte by its place and makes nothing. Whoever tells a file by its first bytes and whoever
  * takes the drawing out ask this one walk, so that they cannot differ on which attribute it is or where its
  * value begins. This file imports nothing, so that the teller loads none of the reader.
+ *
+ * A PICTURE IS WALKED ONLY WHERE IT IS WRITTEN IN UTF-8, so that the element the walk comes to is the element that
+ * every reader of the picture comes to: a declaration that names another encoding, or a control byte before the
+ * element, which no text of XML holds, and the svg element is not the first of such bytes.
  */
 
 const TAB = 0x09
@@ -30,13 +34,19 @@ const ENDS_AT_ITS_MARK = [
   { opens: '<!--', closes: '-->' },
 ] as const
 const DOCTYPE = '<!DOCTYPE'
+/** The declaration of XML, which stands before everything but the byte order mark, and the name under which it says how the bytes are written. */
+const DECLARATION = '<?xml'
+const ENCODING = 'encoding'
+/** The one encoding in which a picture is walked, as a page names it, and in small letters. */
+export const WRITTEN_IN = 'UTF-8'
+const UTF_8 = WRITTEN_IN.toLowerCase()
 const ELEMENT = '<svg'
 const ATTRIBUTE = 'content'
 const ESCAPED_LESS = '&lt;'
 const ESCAPED_GREATER = '&gt;'
 
 /**
- * Why the walk did not come to the attribute. `noSvg`: the svg element is not the first; `declares`: a doctype with
+ * Why the walk did not come to the attribute. `noSvg`: the svg element is not the first of bytes written in UTF-8; `declares`: a doctype with
  * a bracketed part stands before it; `broken`: its opening tag is not written as XML writes one; `none`: the tag
  * closed without the attribute; `open`: the bytes ended inside the tag.
  */
@@ -82,18 +92,52 @@ function afterMark(bytes: Uint8Array, mark: string, from: number): number {
 const UNENDED = -1
 const BRACKETED = -2
 
-/** The place after a doctype that opened before `from`: after its first `>`, where no bracketed part opens before that. */
+/**
+ * The place after a doctype that opened before `from`: after its first `>`, where no bracketed part opens before
+ * that. A quoted part, in either quote, runs to its like: nothing inside it ends the doctype or opens a
+ * bracketed part, and bytes that end inside it leave the doctype unended.
+ */
 function afterDoctype(bytes: Uint8Array, from: number): number {
+  let quote: number | null = null
   for (let at = from; at < bytes.length; at++) {
-    if (bytes[at] === GREATER) return at + 1
-    if (bytes[at] === OPENING_BRACKET) return BRACKETED
+    const byte = bytes[at]
+    if (quote !== null) {
+      if (byte === quote) quote = null
+    } else if (isQuote(byte)) quote = byte
+    else if (byte === GREATER) return at + 1
+    else if (byte === OPENING_BRACKET) return BRACKETED
   }
   return UNENDED
 }
 
-/** The place after the name of the svg element, where that element is the first of the bytes; else why it is not. */
+/** A capital letter of ASCII as its small one; any other byte as it is. */
+const small = (byte: number): number => (byte >= 0x41 && byte <= 0x5a ? byte + 0x20 : byte)
+
+/**
+ * Whether a declaration opens at `at` that names an encoding other than UTF-8, in any capitals. No declaration,
+ * and one that names no encoding, is of UTF-8.
+ */
+function declaresOther(bytes: Uint8Array, at: number): boolean {
+  if (!standsAt(bytes, DECLARATION, at)) return false
+  const named = attributesFrom(bytes, at + DECLARATION.length, ENCODING)
+  if (!named.found) return false
+  for (let letter = 0; letter < UTF_8.length; letter++) if (small(bytes[named.value + letter]) !== UTF_8.charCodeAt(letter)) return true
+  return bytes[named.value + UTF_8.length] !== named.quote
+}
+
+/** Whether a control byte stands before `to`: any below a blank but the white space of XML. An encoding that switches its letters does so by one. */
+function controlBefore(bytes: Uint8Array, to: number): boolean {
+  for (let at = 0; at < to; at++) {
+    const byte = bytes[at]
+    if (byte < BLANK && !isSpace(byte)) return true
+  }
+  return false
+}
+
+/** The place after the name of the svg element, where that element is the first of bytes written in UTF-8; else why it is not. */
 function afterElementName(bytes: Uint8Array): number | InPicture {
   let at = standsAt(bytes, BYTE_ORDER_MARK, 0) ? BYTE_ORDER_MARK.length : 0
+  if (declaresOther(bytes, at)) return NOT.noSvg
   for (;;) {
     at = afterSpace(bytes, at)
     const before = ENDS_AT_ITS_MARK.find(({ opens }) => standsAt(bytes, opens, at))
@@ -104,7 +148,8 @@ function afterElementName(bytes: Uint8Array): number | InPicture {
     if (at === UNENDED) return NOT.noSvg
   }
   const after = at + ELEMENT.length
-  return standsAt(bytes, ELEMENT, at) && after < bytes.length && (isSpace(bytes[after]) || bytes[after] === GREATER) ? after : NOT.noSvg
+  const first = standsAt(bytes, ELEMENT, at) && after < bytes.length && (isSpace(bytes[after]) || bytes[after] === GREATER)
+  return first && !controlBefore(bytes, at) ? after : NOT.noSvg
 }
 
 /**

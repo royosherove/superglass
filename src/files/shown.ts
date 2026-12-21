@@ -1,6 +1,7 @@
 /**
  * What a picture shape shows of the file it names, and the words that stand on it where that is not its whole
- * picture: a file on its way from the store, one that is not here, one that is no picture.
+ * picture: a file on its way from the store, one that is not here, one that is no picture. And what the canvas
+ * shows of the picture that a drawing names for it: the whole picture, or its colour.
  */
 
 import { isPicture } from './kinds'
@@ -33,4 +34,19 @@ export function pictureShown({ own, file, loaded, connected }: PictureAsked): Pi
   // On its way, the small picture stands in without a word: it turns sharp when the bytes are here.
   if (connected && loaded === undefined) return file.preview === undefined ? { src: undefined, says: fileWords.loading } : { src: file.preview }
   return { src: file.preview, says: fileWords.notHere }
+}
+
+/** What the canvas shows of the picture that a drawing names for it: the whole picture, or nothing, and whether a person is told that its file is not here. */
+export interface CanvasShown {
+  src: string | undefined
+  notHere: boolean
+}
+
+/**
+ * The canvas shows the whole picture or its colour: a small picture never stands in for it, on its way neither.
+ * Its file is not here where no bytes are inside the entry and there is no store to ask, or the store holds none.
+ */
+export function canvasShown({ file, loaded, connected }: Omit<PictureAsked, 'own'>): CanvasShown {
+  const whole = file?.data ?? loaded ?? undefined
+  return { src: whole, notHere: file !== undefined && whole === undefined && !(connected && loaded === undefined) }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { asTheStageShows, isOwnReason, isSvgAddress, notDrawnHere, rasterOf } from '../../art/drawn'
 import type { OwnReason } from '../../art/drawn'
 import { drawnSize, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
@@ -220,4 +220,28 @@ export function usePicture(src: string | undefined, asker: PictureAsker): Pictur
   if (refused !== null) return { status: refused, image: null }
   if (!settled || settled.src !== src) return { status: 'loading', image: null }
   return typeof settled.outcome === 'string' ? { status: settled.outcome, image: null } : { status: 'ready', image: settled.outcome }
+}
+
+/** The pixels of a picture as the card is handed it. */
+export function pixelsOnCard({ texture }: LoadedImage): number {
+  const { width, height } = texture.image as { width: number; height: number }
+  return width * height
+}
+
+/**
+ * A twin of the texture of a picture that has loaded, which repeats along both sides: for a picture that fills
+ * the canvas in tiles. It shares the decoded picture with the texture it was made of, and is a copy of its own on
+ * the card, since a card keeps a texture by how it wraps: whoever counts what a stage holds weighs it under a
+ * name of its own. Let go when its picture changes and when whoever asked goes away. Null for no picture.
+ */
+export function useRepeatingTwin(image: LoadedImage | null): Texture | null {
+  const twin = useMemo(() => {
+    if (image === null) return null
+    const made = image.texture.clone()
+    made.wrapS = made.wrapT = RepeatWrapping
+    made.needsUpdate = true
+    return made
+  }, [image])
+  useEffect(() => () => twin?.dispose(), [twin])
+  return twin
 }

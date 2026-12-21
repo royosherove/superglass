@@ -181,6 +181,9 @@ export function drawnPictureName(fileName: string, type: string): string {
   return `${ending === undefined ? fileName : fileName.slice(0, -ending.length - 1)}.${endings[0]}`
 }
 
+/** The title of the command that adds an SVG file as an artwork shape, with no pointer. */
+export const ADD_ARTWORK = 'Add artwork from an SVG file'
+
 /** The title of the command that adds files chosen with the keys, as a drop adds them. */
 export const ADD_FILE = 'Any file from your computer…'
 

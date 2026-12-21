@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { RefObject } from 'react'
-import type { Object3D } from 'three'
+import type { Camera, Object3D } from 'three'
 import { drawnSize, MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
 import { sizeSaid } from '../../art/imageText'
 import type { ID } from '../../model/types'
@@ -156,13 +156,39 @@ const shapePicturesOn = countOfStages(() => shapePictures<object>())
  * known (`weightKnown`: by its first bytes, or once it has loaded) a picture asks as the largest that a shape
  * draws, and a shape that waits then waits for its turn to load, not for a person to come nearer.
  */
-export function useShapePictureShare(
-  src: string | undefined,
-  nodeId: ID | undefined,
-  place: RefObject<Object3D | null>,
-): { share: ShapeShare; weightKnown: boolean; weighed: (pixels: number) => void } {
+export function useShapePictureShare(src: string | undefined, nodeId: ID | undefined, place: RefObject<Object3D | null>): PictureShare {
+  const stands = useCallback((shape: Object3D, camera: Camera) => ({ inHand: nodeId !== undefined && useUI.getState().selection.nodeIds.includes(nodeId), far: farOf(shape, camera) }), [nodeId])
+  return usePictureShare(src, src, place, stands)
+}
+
+/** The name under which a stage weighs the repeating twin of its canvas picture: one a stage, and no address of a picture. */
+export const CANVAS_TWIN = 'the repeating twin of the canvas picture'
+
+/** The canvas picture asks before every shape: as one in hand, nearer than any. */
+export const BEFORE_EVERY_SHAPE: PageClaim = { inHand: true, far: -1 }
+
+const beforeEveryShape = (): PageClaim => BEFORE_EVERY_SHAPE
+
+/**
+ * The share of the canvas picture `src`, which the mesh at `place` repeats: asked of the count of the picture
+ * shapes of its stage, before each of them. Its texture is a twin that repeats, a copy of its own on the card
+ * (imageTextures.ts `useRepeatingTwin`): it is weighed under a name of its own, beside the same picture on a shape.
+ */
+export function useCanvasPictureShare(src: string | undefined, place: RefObject<Object3D | null>): PictureShare {
+  return usePictureShare(src, CANVAS_TWIN, place, beforeEveryShape)
+}
+
+/** What whoever asks is told of its share, and how it says the weight of its picture: see `useShapePictureShare`. */
+export interface PictureShare {
+  share: ShapeShare
+  weightKnown: boolean
+  weighed: (pixels: number) => void
+}
+
+/** The share of whoever stands at `place` for the picture `src`, weighed under `name`; `stands`: where it stands before the count, asked in every frame. */
+function usePictureShare(src: string | undefined, name: string | undefined, place: RefObject<Object3D | null>, stands: (shape: Object3D, camera: Camera) => PageClaim): PictureShare {
   const stage = useThree((state) => state.scene)
-  const asks = useMemo(() => (src ? shapeAsks(shapePicturesOn(stage), place, src) : null), [stage, place, src])
+  const asks = useMemo(() => (src && name ? shapeAsks(shapePicturesOn(stage), place, name) : null), [stage, place, src, name])
   const said = useMemo(() => (src ? pixelsSaid(src) : null), [src])
   const [loaded, setLoaded] = useState<{ src: string; pixels: number } | null>(null)
   const weight = loaded !== null && loaded.src === src ? loaded.pixels : said
@@ -173,8 +199,7 @@ export function useShapePictureShare(
   useFrame(({ camera }) => {
     const shape = place.current
     if (!shape || !src || !asks) return
-    const inHand = nodeId !== undefined && useUI.getState().selection.nodeIds.includes(nodeId)
-    const now = asks.frame({ inHand, far: farOf(shape, camera) }, weight ?? MOST_PIXELS_OF_A_SHAPE)
+    const now = asks.frame(stands(shape, camera), weight ?? MOST_PIXELS_OF_A_SHAPE)
     if (now.asksAFrame) invalidate()
     if (now.share !== share) setTold({ src, share: now.share })
   })

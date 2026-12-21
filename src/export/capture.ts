@@ -17,6 +17,7 @@ import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
+import { groundPictureOnItsWay, hideGroundPicture } from '../scene/stage/sheets/groundPictureShown'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { nameColumns, namePlate, plateCorners } from '../scene/stage/sheets/namePlate'
@@ -683,6 +684,21 @@ export function textBeingLaidOut(scene: THREE.Object3D): boolean {
   return pending
 }
 
+/** True where a picture of the stage leaves the canvas picture out: its background is not the drawing's own, but see-through or a colour that was asked. */
+export const leavesCanvasPictureOut = (background: string): boolean => background !== 'document'
+
+/**
+ * Resolves once the picture that the drawing names for its canvas is drawn, or after `patience` milliseconds, as
+ * the names are waited for. Costs nothing where no canvas picture is on its way, which is nearly always.
+ */
+async function whenGroundPictureIsDrawn(root: { scene: THREE.Object3D; invalidate: () => void }, patience = TEXT_PATIENCE): Promise<void> {
+  const deadline = performance.now() + patience
+  while (groundPictureOnItsWay(root.scene) && performance.now() < deadline) {
+    root.invalidate()
+    await nextFrame()
+  }
+}
+
 /**
  * Resolves once every text on the stage has been laid out and drawn, or after `patience` milliseconds. Costs
  * nothing when no text is in the making, which is nearly always: only a capture taken in the same moment as
@@ -956,6 +972,8 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     //     changes" mark included (`borrowDocument`). Done before the frames below, so every colour has arrived
     //     when the first one is read.
     const mode = request.background ?? 'document'
+    // The canvas picture is of the drawing's own background: over another one it is left out for as long as the capture lasts.
+    if (leavesCanvasPictureOut(mode)) undo.push(hideGroundPicture())
     const own = useDoc.getState().doc.settings.background
     const page = inkBackground(mode, own)
     if (page) {
@@ -973,6 +991,8 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     await nextFrame()
     // A shape that has only just been added is there by now, but its name may still be on its way.
     await whenTextIsLaidOut(initial)
+    // So may the picture of its canvas, in a drawing that was only just opened.
+    await whenGroundPictureIsDrawn(initial)
 
     const root = bridge.root
     if (!root || root.gl !== gl) throw new Error(NOT_READY)

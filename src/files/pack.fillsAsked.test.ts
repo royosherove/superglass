@@ -23,11 +23,15 @@ function store(holds: boolean) {
 }
 
 const FORMATS = ['svg', 'png']
+/** The picture of the canvas that a file of this format draws, and so asks for: a picture of the stage draws it, an SVG does not yet. */
+const CANVAS_ASKED: Record<string, string[]> = { svg: [], png: ['dune'] }
 
 describe('forExport: the bytes of a picture that only the canvas or a fill names', () => {
-  it.each(FORMATS)('are not asked of the store for a %s, and the picture is not named as not here', async (format) => {
+  it.each(FORMATS)('are asked of the store for a %s only where it draws the canvas picture, and no picture is named as not here', async (format) => {
+    const canvas = store(false)
+    const ofCanvas = await forExport(drawing({ settings: { backgroundPicture: 'dune' } }), format, canvas.read)
+    expect([canvas.asked, ofCanvas.notHere, ofCanvas.withSmall, ofCanvas.doc.files]).toEqual([CANVAS_ASKED[format], [], 0, files])
     const seats = [
-      drawing({ settings: { backgroundPicture: 'dune' } }),
       drawing({ nodes: { a: shape('box', { picture: 'kelp' }) } }),
       drawing({ diagrams: { inner: { nodes: { b: shape('zone', { picture: 'kelp' }) } } }, trail: [{ nodes: { c: shape('cylinder', { picture: 'dune' }) } }] }),
     ]
@@ -44,6 +48,13 @@ describe('forExport: the bytes of a picture that only the canvas or a fill names
     const answer = await forExport(doc, format, read)
     expect(asked).toEqual(['dune'])
     expect([answer.doc.nodes.a.imageSrc, answer.doc.files?.dune.data, answer.doc.files?.kelp.data, answer.notHere]).toEqual([dataUrl('image/webp', WEBP), dataUrl('image/webp', WEBP), undefined, []])
+  })
+
+  it.each(['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'])('of the canvas are in hand for a %s, a picture of the stage, and those of a fill are not asked', async (format) => {
+    const { asked, read } = store(true)
+    const answer = await forExport(drawing({ settings: { backgroundPicture: 'dune' }, nodes: { a: shape('box', { picture: 'kelp' }) } }), format, read)
+    expect(asked).toEqual(['dune'])
+    expect([answer.doc.files?.dune.data, answer.doc.files?.kelp.data, answer.notHere, answer.leftOut]).toEqual([dataUrl('image/webp', WEBP), undefined, [], ''])
   })
 
   it('are asked as ever for a text that is no format of the table', async () => {

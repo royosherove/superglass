@@ -93,6 +93,9 @@ addShape state: kept
 addShape style.bold: refused
 addShape style.dash: refused
 addShape style.fill: refused
+addShape style.fillDirection: refused
+addShape style.fillFrom: refused
+addShape style.fillTo: refused
 addShape style.font: refused
 addShape style.fontSize: refused
 addShape style.iconMode: refused
@@ -873,6 +876,9 @@ updateShape state: kept
 updateShape style.bold: refused
 updateShape style.dash: refused
 updateShape style.fill: refused
+updateShape style.fillDirection: refused
+updateShape style.fillFrom: refused
+updateShape style.fillTo: refused
 updateShape style.font: refused
 updateShape style.fontSize: refused
 updateShape style.iconMode: refused
@@ -938,6 +944,9 @@ updateWhere set.state: kept
 updateWhere set.style.bold: refused
 updateWhere set.style.dash: refused
 updateWhere set.style.fill: refused
+updateWhere set.style.fillDirection: refused
+updateWhere set.style.fillFrom: refused
+updateWhere set.style.fillTo: refused
 updateWhere set.style.font: refused
 updateWhere set.style.fontSize: refused
 updateWhere set.style.iconMode: refused

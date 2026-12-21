@@ -43,8 +43,22 @@ describe('forExport: a picture that fills the canvas or a shape, in a file that 
     }
   })
 
-  it.each(OF_THE_STAGE)('says nothing for a %s, a picture of the stage', async (format) => {
-    expect(await leftOut(canvasAlone, format)).toBe('')
+  it.each(OF_THE_STAGE)('says nothing of a fill of a shape for a %s, a picture of the stage, and nothing of a canvas picture that is in hand', async (format) => {
+    expect(await leftOut(drawing({ nodes: { a: shape('box', { picture: 'slate' }) } }), format)).toBe('')
+    expect((await forExport(canvasAlone, format, async () => GIF)).leftOut).toBe('')
+  })
+
+  it.each(OF_THE_STAGE)('says of a canvas picture that is not here what is true of it for a %s: not that a small picture was used, nor that a shape lacks it', async (format) => {
+    const withSmall = drawing({ settings: { backgroundPicture: 'moss' }, files: { moss: { ...files.moss, preview: 'data:image/png;base64,c21hbGw=' } } })
+    for (const doc of [canvasAlone, withSmall]) {
+      const answer = await forExport(doc, format, nowhere)
+      expect([answer.notHere, answer.withSmall, answer.leftOut]).toEqual([[], 0, fileWords.canvasNotDrawn('moss.gif', 'not-here')])
+    }
+  })
+
+  it('names a picture that a picture shape shows beside the canvas as ever, and says the canvas too', async () => {
+    const answer = await forExport(drawing({ settings: { backgroundPicture: 'moss' }, nodes: { a: shape('image', {}, { file: 'moss' }) } }), 'png', nowhere)
+    expect([answer.notHere, answer.leftOut]).toEqual([['moss.gif'], fileWords.canvasNotDrawn('moss.gif', 'not-here')])
   })
 
   it('says the sentence once for the canvas and three shapes, wherever the shapes stand', async () => {

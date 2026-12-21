@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Your agent or a script gives a shape a gradient and takes it off again. In the `style` of `addShape`,
+  `updateShape` and `updateWhere`, `fillFrom` and `fillTo` are the two colours and `fillDirection` is
+  `down`, `right`, `up` or `left`. `fillTo` alone starts at the colour the shape has, and
+  `"fillTo": null` makes the shape one colour again. The fill of a gradient is the middle of its two
+  colours: the app writes it and the answer names it. A `fill` sent alone makes the shape one colour,
+  and a shape that draws no gradient, such as a can, a sticky note or an icon, keeps the middle as
+  its colour. The answer says either in one line.
+- An SVG picture that draw.io saved with its drawing inside now opens as that drawing. Drop it on the
+  drawing by itself, or pick it with "Open diagram": the drawing opens in a tab of its own. To add the
+  picture itself, hold Alt (Option on a Mac) while you drop it, or run "Add artwork from an SVG file".
+- A drawing can have a picture as its canvas. The picture repeats behind the drawing, in the 2D and
+  the 3D view, in a PNG, JPEG or WebP, in a video and while presenting; its see-through parts show
+  the canvas colour. A drawing file names the picture: in its settings, `"backgroundPicture"` holds
+  the id of a PNG, JPEG, GIF or WebP of the drawing's files (up to 4,096 x 4,096 px) and
+  `"backgroundPictureTile"` the width of one tile, 40 where it says none. No menu sets it. A picture
+  taken with a see-through background or another colour leaves it out. Where the picture cannot be
+  drawn the canvas keeps its colour and one sentence says why.
 - The simple interface no longer explains what Basic is. In Basic the line under the top line shows
   the counts of your drawing, and says "playing" or "paused" only while data flows. Hovering over
   "Basic", its row under "More" and its command in the list of commands show the name alone.

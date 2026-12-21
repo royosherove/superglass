@@ -143,3 +143,13 @@ describe('sizeWords', () => {
     expect(sizeWords(bytes)).toBe(said)
   })
 })
+
+describe('a picture that a drawing names for its canvas and that is not drawn', () => {
+  it('is said in one sentence: its name in straight marks on one line, why, and that the canvas keeps its colour', () => {
+    expect(fileWords.canvasNotDrawn('weave.png', 'not-here')).toBe('The canvas picture "weave.png" is not drawn: its file is not here. The canvas keeps its colour.')
+    expect(fileWords.canvasNotDrawn('weave.png', 'no-picture')).toBe('The canvas picture "weave.png" is not drawn: its file is not a PNG, JPEG, GIF or WebP picture. The canvas keeps its colour.')
+    expect(fileWords.canvasNotDrawn('weave.png', 'unread')).toBe('The canvas picture "weave.png" is not drawn: it cannot be read. The canvas keeps its colour.')
+    // A name of two lines with a straight mark, by the numbers of its letters: one line, and the mark said as the single one.
+    expect(fileWords.canvasNotDrawn(String.fromCharCode(97, 34, 10, 98), 'not-here')).toBe(`The canvas picture "a' b" is not drawn: its file is not here. The canvas keeps its colour.`)
+  })
+})

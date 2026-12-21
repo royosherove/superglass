@@ -22,6 +22,7 @@ import { TravelMarks } from './layerMotion/TravelMarks'
 import { pageIsFilm } from './stage/cubeShown'
 import { followFloors } from './stage/sheets/floorSelection'
 import { GridPlane } from './stage/sheets/GridPlane'
+import { GroundPicture } from './stage/sheets/GroundPicture'
 import { rimOfGrid } from './stage/sheets/gridRim'
 import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
@@ -75,7 +76,8 @@ const noTab = { tabColumn: null, onTabWidth: () => {} }
  * is drawn a moment longer, as `layer-sheet-leaving`. The grid goes with the layer in hand: its group opens
  * with that layer's field and rides its slide. In the 3D view the grid also lies on the ground, under every sheet
  * that shows: the grid in hand reaches that far while its layer is the lowest, and under a higher layer in hand
- * the ground has a grid of its own, which stays where it is.
+ * the ground has a grid of its own, which stays where it is. Under the ground, in every view, lies the picture that
+ * the drawing names for its canvas, where it names one (stage/sheets/GroundPicture.tsx).
  */
 export function LayerSheets() {
   const layers = usePartOnStage((drawn) => drawn.layers)
@@ -196,6 +198,7 @@ export function LayerSheets() {
 
   return (
     <group name="layer-sheets">
+      <GroundPicture box={ground} height={groundHeight} />
       {showTabs &&
         layers.map((layer, index) => {
           if (!hasTab(layer)) return null

@@ -27,7 +27,7 @@ import { keepsOut, SHEET_DROP } from './solid'
  * Sheets draw before the scene's other see-through things, bottom sheet first, in a fixed order. Sorting such big
  * overlapping planes by distance would make their tints flicker as the camera moves.
  */
-const SHEET_RENDER_ORDER = -1000
+export const SHEET_RENDER_ORDER = -1000
 /** The wash, the shadows, the line of light of the active sheet, the border, the tab and its name. */
 const ORDERS_PER_SHEET = 6
 /** The side of the sheet in hand that is under the pointer or dragged: over the border, under the tab. */

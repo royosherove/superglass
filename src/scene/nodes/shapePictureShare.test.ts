@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
 import { avifHead, photoAddress, pngHead } from '../../art/testing/madePhotos'
 import { HONEST, svgAddress } from '../../art/testing/madePictures'
-import { drawingTurns, pictureNames, PIXELS_FIRST_DRAWN_A_FRAME, pixelsSaid, shapeAsks, shapePictures } from './shapePictureShare'
+import { BEFORE_EVERY_SHAPE, CANVAS_TWIN, drawingTurns, pictureNames, PIXELS_FIRST_DRAWN_A_FRAME, pixelsSaid, shapeAsks, shapePictures } from './shapePictureShare'
 
 describe('the pixels that a picture says before it has loaded', () => {
   it('reads them out of the first bytes of a photo, as the card will be handed it', () => {
@@ -112,5 +112,36 @@ describe('the turns in which the pictures of a stage are first drawn', () => {
 
   it('draws the first picture of a frame whatever it weighs', () => {
     expect(drawingTurns(1_000).takes(1, 2_000)).toBe(true)
+  })
+})
+
+describe('the canvas picture before the count of the picture shapes of its stage', () => {
+  const LARGEST = MOST_PIXELS_OF_A_SHAPE
+  const at = (far: number, inHand = false) => ({ inHand, far })
+
+  it('asks first: beside sixteen of the largest pictures it is drawn, and the farthest shape waits, a shape in hand too', () => {
+    const stage = shapePictures<number | string>()
+    const shapes = Array.from({ length: 16 }, (_, shape) => shapeAsks(stage, shape, `picture ${shape}`))
+    const canvas = shapeAsks(stage, 'canvas', CANVAS_TWIN)
+    const frame = (inHand: number | null) => ({ shapes: shapes.map((shape, place) => shape.frame(at(place + 1, place === inHand), LARGEST).share), canvas: canvas.frame(BEFORE_EVERY_SHAPE, LARGEST).share })
+    frame(null)
+    expect(frame(null)).toEqual({ shapes: [...Array.from({ length: 15 }, () => LARGEST), 0], canvas: LARGEST })
+    frame(15)
+    expect(frame(15)).toEqual({ shapes: [...Array.from({ length: 14 }, () => LARGEST), 0, LARGEST], canvas: LARGEST })
+  })
+
+  it('is weighed beside a shape that shows the same picture: its twin that repeats is a copy of its own on the card', () => {
+    const stage = shapePictures<number | string>()
+    const same = shapeAsks(stage, 0, 'one picture')
+    const others = Array.from({ length: 15 }, (_, shape) => shapeAsks(stage, 1 + shape, `picture ${shape}`))
+    const canvas = shapeAsks(stage, 'canvas', CANVAS_TWIN)
+    const shapesAsk = () => [same, ...others].map((shape, place) => shape.frame(at(place + 1), LARGEST).share)
+    const frame = () => ({ canvas: canvas.frame(BEFORE_EVERY_SHAPE, LARGEST).share, shapes: shapesAsk() })
+    frame()
+    // Seventeen copies are asked of a card that holds sixteen: the one shape with the picture of the canvas does not ride on the canvas.
+    expect(frame()).toEqual({ canvas: LARGEST, shapes: [...Array.from({ length: 15 }, () => LARGEST), 0] })
+    canvas.release()
+    shapesAsk()
+    expect(shapesAsk()).toEqual(Array.from({ length: 16 }, () => LARGEST))
   })
 })

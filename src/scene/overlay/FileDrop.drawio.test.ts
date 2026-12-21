@@ -61,7 +61,7 @@ describe('a draw.io file that is let go on the drawing', () => {
     expect(said()).toEqual([openedSays('plan.xml', ONE_PAGE, []), expect.stringContaining('Only the diagram was opened.')])
   })
 
-  it('an SVG picture that carries a draw.io file is the picture it is: handed alone it adds the one shape that any SVG adds, and opens no diagram', async () => {
+  it('an SVG picture that carries a draw.io file goes the same road where it is handed alone: it opens as that drawing, where any other SVG adds one shape', async () => {
     const dropped = async (file: File) => {
       const doc = createDocument('Test')
       useDoc.setState({ doc })
@@ -73,7 +73,8 @@ describe('a draw.io file that is let go on the drawing', () => {
     const anySvg = await dropped(new File([pictureOf(SIZE)], 'budget.svg', { type: 'image/svg+xml' }))
     expect(anySvg).toMatchObject({ stayed: true, shapes: [{ kind: 'art', label: 'Budget' }] })
     expect(anySvg.said).toHaveLength(1)
-    for (const type of ['image/svg+xml', 'text/xml', '']) expect(await dropped(new File([carrying(PLAN)], 'budget.svg', { type })), type).toEqual(anySvg)
+    const drawing = { stayed: false, shapes: [{ label: 'Orders' }, { label: 'Billing' }, { label: 'Ledger' }] }
+    for (const type of ['image/svg+xml', 'text/xml', '']) expect(await dropped(new File([carrying(PLAN)], 'budget.svg', { type })), type).toMatchObject(drawing)
   })
 
   it('an XML text that is no draw.io file is kept as a file, as before', async () => {
