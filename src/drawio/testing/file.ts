@@ -137,11 +137,19 @@ function wordsOf(bytes: Uint8Array): string[] {
   return [...text.matchAll(/\b(?:value|id|label|link|tooltip)="([^"]*)"/g)].flatMap(([, written]) => written.match(/[A-Za-z_]{3,}/g) ?? [])
 }
 
-/** The rows that hold of every fixture of a file. They stand last in it. `sankeyPages`: how many pages of its fixtures the file writes to open as a Sankey. */
-export function holdsOfEveryFixture(sankeyPages = 0): void {
+/**
+ * The rows that hold of every fixture of a file. They stand last in it. `sankeyPages`: how many pages of its
+ * fixtures the file writes to open as a Sankey. `loosePages`: how many it writes to draw one of loose pieces.
+ */
+export function holdsOfEveryFixture(sankeyPages = 0, loosePages = 0): void {
   it(`opens ${sankeyPages === 0 ? 'no page' : `${sankeyPages} pages`} of its fixtures as a Sankey`, () => {
     const pages = seen.flatMap(({ read: answer }) => ('refused' in answer ? [] : answer.pages))
     expect(pages.filter((one) => one.sankey).length).toBe(sankeyPages)
+  })
+
+  it(`tells ${loosePages === 0 ? 'no page' : `${loosePages} pages`} of its fixtures as a drawing of a Sankey made of loose pieces`, () => {
+    const pages = seen.flatMap(({ read: answer }) => ('refused' in answer ? [] : answer.pages))
+    expect(pages.filter((one) => one.loosePieces).length).toBe(loosePages)
   })
 
   it('makes of every fixture a refusal or a diagram that is read back as it is, with no repair and no warning', { timeout: 120_000 }, () => {

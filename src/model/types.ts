@@ -532,6 +532,12 @@ export interface SankeyHand {
   z?: number
   /** Its upright height, in the place of the height that its column has. */
   height?: number
+  /**
+   * Whether the drawing follows the place that `x` and `z` say: true, the bar stands that far from where the
+   * Sankey lays it; false, it stands where the Sankey lays it. Only beside `x` or `z`. A file may say it and
+   * it is kept as said; nothing of the app sets it or reads it yet.
+   */
+  followed?: boolean
 }
 
 /**

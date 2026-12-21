@@ -1,6 +1,7 @@
 import type { Vec2 } from '../model/types'
 import type { Connector, Connectors, End, FreeConnector } from './connectors'
 import { DRAWIO_LIMITS } from './limits'
+import type { Cell } from './read'
 import type { Shape } from './shapes'
 
 /**
@@ -201,6 +202,40 @@ export function sankeyOf(connectors: Connectors, shapes: readonly Shape[], table
 
 /** The shape that an end stands on: none where it lies free. */
 const shapeAt = (end: End): Shape | undefined => ('shape' in end ? end.shape : undefined)
+
+/** A page of loose pieces has this many at the least, and they are this share of its shapes. */
+const FEWEST_PIECES = 3
+const SHARE_OF_SHAPES = 0.5
+
+/**
+ * A PAGE DRAWS A SANKEY OF LOOSE PIECES: pipes made of stretches and bends that touch, with no band that is one
+ * thing and no amount anywhere. All of these hold: the page is told as no Sankey; enough of its shapes are pieces
+ * (`Style.piece`) that stand on no other shape, which `onShape` answers of the cell of a piece, since a row of a
+ * table is such an outline too and stands on its table; and no connector that is tied to a piece has a head at
+ * either end, since the store of a data flow drawing is such an outline and a flow with a head ends on it. The
+ * answer is for the sentence of whoever opens the page: nothing is drawn by it. One walk of the shapes and one of
+ * the connectors, each looked at once.
+ */
+export function ofLoosePieces(told: PageTold, { joined, free }: Connectors, shapes: readonly Shape[], onShape: (cell: Cell) => boolean): boolean {
+  if (told.sankey !== 'no') return false
+  const pieces = new Set<Shape>()
+  for (const shape of shapes) {
+    const { cell } = shape
+    if (cell.style.piece && !onShape(cell)) pieces.add(shape)
+  }
+  if (pieces.size < FEWEST_PIECES || pieces.size < SHARE_OF_SHAPES * shapes.length) return false
+  const onPiece = (end: Shape | End): boolean => {
+    const shape = shapeAt(endOf(end))
+    return shape !== undefined && pieces.has(shape)
+  }
+  for (const connectors of [joined, free]) {
+    for (const { cell, source, target } of connectors) {
+      const { arrowStart, arrowEnd } = cell.style
+      if ((arrowStart !== 'none' || arrowEnd !== 'none') && (onPiece(source) || onPiece(target))) return false
+    }
+  }
+  return true
+}
 
 /**
  * A band says its amount and where it flows. Its width is said in the file and kept as said: one that is not

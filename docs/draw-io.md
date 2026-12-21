@@ -86,6 +86,11 @@ each page. Your draw.io file is not changed.
 - On the command line `--as-sankey` opens any page of such wide connectors as a Sankey, and so does
   `asSankey: true` in `create_diagram`. The answer about a page that is nearly a Sankey ends with how to ask.
   A page without such wide connectors is never a Sankey, and the two choices do not go together.
+- A page that only looks like a Sankey, with pipes drawn from loose pieces that touch and no amounts
+  anywhere, opens as the drawing it is. The message says why: "Page 1 is a drawing of a Sankey made of loose
+  pieces. It holds no amounts, so it opened as a drawing." The command line and `create_diagram` say the
+  same under the line of the page. No Sankey is offered for such a page: the file holds no flows to make
+  one from.
 - Either button is offered for the draw.io file that was opened last, while the tab of its page stands open
   and until the browser page is reloaded. After that, open the file again.
 - A shape that is turned by 90, 180 or 270 degrees opens turned the same way. A turn by any other angle is left

@@ -162,6 +162,14 @@ describe('a patched Sankey', () => {
     expect(patchedSankey(doc, 'sk1', { fall: 0 })).toBe(doc.sankeys?.sk1)
   })
 
+  it('keeps what an entry says of following its place under a patch, and is the record itself where nothing changes', () => {
+    const hand = { Rent: { x: 90, z: 70, followed: true }, Food: { z: -12, height: 60, followed: false }, Fun: { x: 4 } }
+    const doc = withSankey(budget(), { ...sankeyRecord(), hand })
+    expect(sankeysOf(doc).map((sankey) => sankey.hand)).toEqual([hand])
+    expect(patchedSankey(doc, 'sk1', { fall: 40, columns: { Rent: 2 } })).toEqual({ ...sankeyRecord(), fall: 40, columns: { Rent: 2 }, hand })
+    expect(patchedSankey(doc, 'sk1', { fall: 0 })).toBe(doc.sankeys?.sk1)
+  })
+
   it.each<[string, unknown]>([
     ['no entry', {}],
     ['an entry that says nothing', { Rent: {} }],
@@ -169,6 +177,9 @@ describe('a patched Sankey', () => {
     ['a place past its bound', { Rent: { z: SANKEY_LIMITS.hand + 1 } }],
     ['a height under the least', { Rent: { height: 1 } }],
     ['a key that is none of a bar by hand', { Rent: { x: 5, bow: 2 } }],
+    ['whether a bar follows a height alone', { Rent: { height: 60, followed: true } }],
+    ['whether a bar follows as a text', { Rent: { x: 5, followed: 'true' } }],
+    ['whether a bar follows as a number', { Rent: { z: 5, followed: 0 } }],
     ['what is no number', { Rent: { x: Number.NaN } }],
     ['a list', [{ x: 5 }]],
   ])('a record whose "hand" holds %s is no Sankey of the diagram', (_why, hand) => {
@@ -183,6 +194,10 @@ describe('a patched Sankey', () => {
     expect(made?.hand).toEqual({ a: { x: 5, height: 60 } })
     expect(Object.keys(made!.hand!.a)).toEqual(['x', 'height'])
     expect(createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { x: 0 } } })).not.toHaveProperty('hand')
+    const follows = createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { followed: false, height: 60, z: 5 }, b: { x: 0, height: 9, followed: true }, c: { z: 0, followed: false } } })
+    expect(follows?.hand).toEqual({ a: { z: 5, height: 60, followed: false }, b: { height: 9 } })
+    expect(Object.keys(follows!.hand!.a)).toEqual(['z', 'height', 'followed'])
+    expect(createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { x: 5, followed: 1 as never } } })).toBeNull()
     expect(createSankey(createDocument('New'), { id: 'sk1', ...frame, hand: { a: { x: 50_000 } } })).toBeNull()
   })
 

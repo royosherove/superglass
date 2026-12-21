@@ -496,3 +496,19 @@ describe('"fromDrawio" and "asShapes": a page that is drawn as a Sankey with wid
     }
   })
 })
+
+describe('"fromDrawio": a page that draws a Sankey of loose pieces', () => {
+  /** A stretch of a filled pipe: an outline whose top and bottom are off, so that it meets the next with no seam. */
+  const stretch = (id: string, x: number, label = ''): string => box(id, label, x, 0, 'shape=partialRectangle;top=0;bottom=0;html=1')
+  const PIPES = drawn(stretch('p1', 0, 'Quench'), stretch('p2', 120, 'Anneal'), stretch('p3', 240), box('v', 'Slagheap', 400, 0))
+
+  it('opens as the drawing that it is, and the answer of the tool says why it is no Sankey in a sentence that holds no word of the file', async () => {
+    await written('pipes.drawio', PIPES)
+    const answer = await call('create_diagram', { name: 'Pipes', fromDrawio: { path: 'pipes.drawio' } })
+    expect(answer.isError ?? false, answer.text).toBe(false)
+    expect(answer.text).toContain('Read “pipes.drawio”: 1 page, 4 shapes, 0 connectors.\nPage 1 is a drawing of a Sankey made of loose pieces. It holds no amounts, so it opened as a drawing.\n')
+    const { lines } = await drawioSource(dir, 'pipes.drawio', dir)
+    for (const word of ['Quench', 'Anneal', 'Slagheap']) expect(lines.join(' ')).not.toContain(word)
+    expect(lines.join(' ')).not.toContain('send "as')
+  })
+})

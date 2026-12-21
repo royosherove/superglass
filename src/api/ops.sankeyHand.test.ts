@@ -81,6 +81,8 @@ describe('setSankey says where a bar stands by hand', () => {
     ['a height under the least', { Rent: { height: 1 } }],
     ['a text for a number', { Rent: { z: '30' } }],
     ['a key that the record does not keep', { Rent: { x: 40, y: 3 } }],
+    ['that its place is followed, which no operation sets', { Rent: { x: 40, followed: true } }],
+    ['that its place is not followed, which no operation sets', { Rent: { x: 40, z: 30, followed: false } }],
     ['a number for an entry', { Rent: 40 }],
   ])('refuses %s with the bounds of the record', (_, hand) => {
     const said = refusal(settled(), { op: 'setSankey', sankey: 'sk1', hand })

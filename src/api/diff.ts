@@ -1022,10 +1022,15 @@ function sankeyLines(before: DiagramContent, { was, is }: SankeysCompared): stri
   const then = new Map(was.laid.map((laid) => [laid.sankey.id, laid]))
   const now = new Set(is.laid.map((laid) => laid.sankey.id))
   const ends = (edge: EdgeItem): unknown => [edge.source.side, edge.source.offset, edge.target.side, edge.target.offset]
+  /** What somebody set of a bar by hand: how far it stands from its place and how high it is, and nothing else that its entry says. */
+  const setByHand = (sankey: Sankey, bar: NodeItem): unknown => {
+    const said = handOfBar(sankey, bar.id)
+    return said && [said.x, said.z, said.height]
+  }
   /** A bar that stood before and of which the record says another thing by hand now: it stands elsewhere, or is another height, because somebody said so. */
   const byHandAnew = (laid: SankeyLaid, bar: NodeItem): boolean => {
     const stood = then.get(laid.sankey.id)
-    return stood !== undefined && before.nodes[bar.id] !== undefined && !same(handOfBar(stood.sankey, bar.id), handOfBar(laid.sankey, bar.id))
+    return stood !== undefined && before.nodes[bar.id] !== undefined && !same(setByHand(stood.sankey, bar), setByHand(laid.sankey, bar))
   }
   const laidElsewhere = is.laid.filter(
     (laid) =>

@@ -511,7 +511,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     },
   },
   sankeys: {
-    sk_ab: { id: 'sk_ab', at: { x: -40, z: -20.5 }, along: 320, across: 240, unit: 'TWh', style: 'paper', theme: 'pastel', fall: 40, columns: { n_b: 1 }, hand: { n_b: { x: 12.5, z: -7.25, height: 60 } } },
+    sk_ab: { id: 'sk_ab', at: { x: -40, z: -20.5 }, along: 320, across: 240, unit: 'TWh', style: 'paper', theme: 'pastel', fall: 40, columns: { n_b: 1 }, hand: { n_b: { x: 12.5, z: -7.25, height: 60, followed: true } } },
   },
   loops: {
     h_ab: { id: 'h_ab', home: 'n_a', end: 'n_b', color: '#41e0ff' },
@@ -719,7 +719,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         },
       },
       sankeys: {
-        sk_ab: { id: 'sk_ab', at: { x: 12, z: 0 }, along: 80, across: 40000, unit: '%', style: 'ribbons', theme: 'drawing', fall: 0, columns: { n_a: 63 }, hand: { n_a: { x: -40000, z: 40000, height: 100000 } } },
+        sk_ab: { id: 'sk_ab', at: { x: 12, z: 0 }, along: 80, across: 40000, unit: '%', style: 'ribbons', theme: 'drawing', fall: 0, columns: { n_a: 63 }, hand: { n_a: { x: -40000, z: 40000, height: 100000, followed: false } } },
       },
       loops: {
         h_ab: { id: 'h_ab', home: 'n_c', end: 'n_a', color: '#ff8fb1' },
@@ -1613,16 +1613,18 @@ export function problems(doc: ArchDocument): string[] {
           check(Object.keys(columns).length >= 1, `${w} columns are none`)
           for (const [shape, column] of Object.entries(columns)) check(bars.has(shape) && whole(column, 0, 63), `${w} column of ${shape}`)
         }
-        // A bar by hand: never an empty record or entry, never nought along or across the flow.
+        // A bar by hand: never an empty record or entry, never nought along or across the flow, and whether
+        // its place is followed only beside a place.
         const hand: unknown = sankey.hand
         if ('hand' in sankey && plain(hand, `${w} hand`, [], Object.keys(sankey.hand ?? {}))) {
           check(Object.keys(hand).length >= 1, `${w} hand is none`)
           for (const [shape, one] of Object.entries(hand)) {
             const h = `${w} hand of ${shape}`
-            if (!plain(one, h, [], ['x', 'z', 'height'])) continue
+            if (!plain(one, h, [], ['x', 'z', 'height', 'followed'])) continue
             check(bars.has(shape) && Object.keys(one).length >= 1, h)
             for (const step of [one.x, one.z]) check(step === undefined || (step !== 0 && num(step, -40_000, 40_000)), `${h} place`)
             check(one.height === undefined || num(one.height, 2, 100_000), `${h} height`)
+            check(one.followed === undefined || (typeof one.followed === 'boolean' && (one.x !== undefined || one.z !== undefined)), `${h} followed`)
           }
         }
       }

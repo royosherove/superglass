@@ -392,7 +392,8 @@ Notes on a few of them:
   A page whose wide connectors lead round in a circle, do not balance at a shape or flow through no shape opens
   as shapes and connectors; add `asSankey: true` to open it as a Sankey. Where the page is nearly a Sankey
   (a circle of even shapes, or every shape within 24 percent of even) the answer says why and how to ask. Send
-  one of the two. The answer says how many shapes and connectors were
+  one of the two. A page that only looks like a Sankey, with pipes drawn from loose pieces and no amounts,
+  opens as shapes and connectors, and the answer says so. The answer says how many shapes and connectors were
   made and what was left out, and names the file; it holds no word from inside the file. The draw.io file is
   not changed.
   A path with another ending is refused ("The draw.io file must end in .drawio, .dio or .xml."), and so is `layers` or

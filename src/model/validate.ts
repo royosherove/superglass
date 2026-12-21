@@ -3926,24 +3926,30 @@ interface SankeyHands {
  * Where the bars of a Sankey stand by hand, by the ids of their shapes (`sankeyByShapes`). An entry is read
  * whole or not at all, and never held to a bound: half an entry, or a nearer one, is a place that nobody set.
  * Nought along or across says nothing and is left out without a word, and so is an entry that says nothing
- * else. One sentence, however many entries are left out.
+ * else. One sentence, however many entries are left out. Whether a place is followed is kept beside a place
+ * where it is a true or a false; anything else there is left out alone, with one sentence of its own.
  */
 function sankeyHand(report: Report, r: Reader, joined: ReadonlyMap<ID, unknown>, listed: { room: number }): SankeyHands {
   const said = sankeyByShapes(r, 'hand', 'places', joined, listed)
   if (!said) return { ofNoBar: 0 }
   const hands = new Map<ID, SankeyHand>()
   let wrong = 0
+  let notSaid = 0
   for (const shape of said.asked) {
     const entry = said.written[shape]
     const one = isRecord(entry) ? new Reader(report, r.where, 'a bar of a Sankey by hand', entry) : null
-    const hand = one ? sankeyHandOf({ x: one.peek('x'), z: one.peek('z'), height: one.peek('height') }) : null
+    const followed = one?.peek('followed')
+    const hand = one ? sankeyHandOf({ x: one.peek('x'), z: one.peek('z'), height: one.peek('height'), ...(typeof followed === 'boolean' && { followed }) }) : null
     if (hand === null) {
       wrong++
       continue
     }
     one?.finish()
-    if (hand) hands.set(shape, hand)
+    if (!hand) continue
+    hands.set(shape, hand)
+    if (followed !== undefined && typeof followed !== 'boolean' && (hand.x !== undefined || hand.z !== undefined)) notSaid++
   }
+  if (notSaid > 0) r.warn(`${entries(notSaid)} of "hand" said something other than true or false for "followed"; left that out and kept the rest.`)
   if (wrong > 0)
     r.warn(
       `${entries(wrong)} of "hand" did not say how far a shape stands from its place ("x", "z": within ${SANKEY_LIMITS.hand} either way) or how high it is ("height": ${SANKEY_LIMITS.handHeightLeast} to ${SANKEY_LIMITS.handHeightMost}); left out.`,
@@ -4892,7 +4898,7 @@ const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
 const SANKEY_KEYS = keysOf<Sankey>()(['id', 'at', 'along', 'across', 'unit', 'style', 'theme', 'fall', 'columns', 'hand'])
-const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height'])
+const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])

@@ -41,7 +41,8 @@ export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? L
  * was made as any other page, since whoever read the file asked for shapes; `loose`: so many of its connectors
  * were left out because an end of theirs stands on no shape. `turnedDown`: its wide connectors bear the marks of
  * a Sankey and it was made as any other page, for this reason. `noSankey`: a Sankey was asked of it and it was
- * made as any other page: it bears no marks of one, or none could be laid.
+ * made as any other page: it bears no marks of one, or none could be laid. `loosePieces`: it draws a Sankey of
+ * loose pieces, and was made as any other page.
  */
 export type SankeyPage =
   | { number: number; bands: number; barsMade?: number }
@@ -49,6 +50,7 @@ export type SankeyPage =
   | { number: number; asShapes: true; loose: number }
   | { number: number; turnedDown: TurnedDown }
   | { number: number; noSankey: 'noBands' | 'notLaid' }
+  | { number: number; loosePieces: true }
 
 /** The pages of a file as a door opened them: how many the file has, how many were opened, the pages that were read and are no diagram, and those among the opened that keep the table of a Sankey. */
 export interface PagesOpened {
@@ -207,6 +209,14 @@ function turnedDownSay(pages: readonly { number: number; turnedDown: TurnedDown 
   })
 }
 
+/** The pages that draw a Sankey of loose pieces and opened as any other page, in one entry of two short sentences: nothing where there is none. */
+function loosePiecesSay(numbers: readonly number[]): string[] {
+  if (numbers.length === 0) return []
+  const one = numbers.length === 1
+  const are = `${one ? 'Page' : 'Pages'} ${numbersNamed(numbers)} ${one ? 'is a drawing' : 'are drawings'} of a Sankey made of loose pieces.`
+  return [`${are} ${one ? 'It holds' : 'They hold'} no amounts, so ${one ? 'it opened as a drawing' : 'they opened as drawings'}.`]
+}
+
 /** How a sentence of the pages of which a Sankey was asked in vain begins after their numbers, of one page and of several. */
 const NO_SANKEY = {
   noBands: { one: 'has no wide connectors that make a Sankey', several: 'have no wide connectors that make a Sankey' },
@@ -230,8 +240,9 @@ function noSankeySay(pages: readonly { number: number; noSankey: keyof typeof NO
  * WHAT IS SAID of the pages that are a Sankey or are drawn as one, the same at every door: a door of the app
  * says it of all the pages that it opened, and a command of the page of a line. ONE SENTENCE of those that are
  * the Sankey of their table, then what is said of those that are one by their wide connectors, then one of those
- * whose table was not used, then one of those that were asked for as shapes, then of those that were turned down
- * and of those of which a Sankey was asked in vain; nothing where no page is any of these.
+ * whose table was not used, then one of those that were asked for as shapes, then of those that were turned down,
+ * of those that draw one of loose pieces and of those of which a Sankey was asked in vain; nothing where no page
+ * is any of these.
  */
 export function sankeysSay(pages: readonly SankeyPage[]): string[] {
   const ofTable = new Map<number, number>()
@@ -240,15 +251,17 @@ export function sankeysSay(pages: readonly SankeyPage[]): string[] {
   const asShapes: Extract<SankeyPage, { asShapes: true }>[] = []
   const turnedDown: Extract<SankeyPage, { turnedDown: TurnedDown }>[] = []
   const noSankey: Extract<SankeyPage, { noSankey: string }>[] = []
+  const loosePieces: number[] = []
   for (const page of pages) {
     if ('notUsed' in page) notUsed.push(page.number)
     else if ('asShapes' in page) asShapes.push(page)
     else if ('turnedDown' in page) turnedDown.push(page)
     else if ('noSankey' in page) noSankey.push(page)
+    else if ('loosePieces' in page) loosePieces.push(page.number)
     else if (page.barsMade === undefined) ofTable.set(page.number, page.bands)
     else drawn.push({ ...page, barsMade: page.barsMade })
   }
-  return [...madeSay(ofTable), ...drawnSay(drawn), ...notUsedSay(notUsed), ...asShapesSay(asShapes), ...turnedDownSay(turnedDown), ...noSankeySay(noSankey)]
+  return [...madeSay(ofTable), ...drawnSay(drawn), ...notUsedSay(notUsed), ...asShapesSay(asShapes), ...turnedDownSay(turnedDown), ...loosePiecesSay(loosePieces), ...noSankeySay(noSankey)]
 }
 
 /**

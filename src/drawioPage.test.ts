@@ -4,6 +4,7 @@ import { fileCommands } from './commands/defs/file'
 import { SANKEY, STYLE_NAMES, STYLE_ROW } from './commands/defs/sankeyWords'
 import { formatChord, keyWord } from './commands/registry'
 import { DRAWIO_LIMITS } from './drawio/limits'
+import { sankeysSay } from './drawio/words'
 import { SANKEY_USUAL } from './model/sankey'
 import { NAME } from './name.mjs'
 import { bulletsOf, deadLinksOf, isThere, onOneLine, read } from './testing/pages'
@@ -60,6 +61,10 @@ describe('the pages that say how a draw.io file opens', () => {
     const page = onOneLine(read(PAGE))
     expect(page).toContain(`is drawn in the usual style, ${STYLE_NAMES[SANKEY_USUAL.style]}.`)
     expect(page).toContain(`right-click a bar or a band and choose ${SANKEY}, ${STYLE_ROW}, ${STYLE_NAMES.paper}.`)
+  })
+
+  it('docs/draw-io.md says of a page that draws a Sankey of loose pieces the sentence that the app says', () => {
+    expect(onOneLine(read(PAGE))).toContain(`The message says why: "${sankeysSay([{ number: 1, loosePieces: true }]).join(' ')}"`)
   })
 
   it('a release carries the page that the README links', () => {

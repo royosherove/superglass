@@ -61,6 +61,12 @@ export interface Style {
   /** It lays what stands on it in a stack, one under another, as the rows of a table. */
   stacked: boolean
   /**
+   * It is a loose piece of a pipe, by a whole style that names no picture: a stretch, which is an outline of sides
+   * with one pair of opposite sides off and the other pair drawn, or a bend, which is a part of a ring. Whether it
+   * stands on its own is asked of its page (`ofLoosePieces`).
+   */
+  piece: boolean
+  /**
    * The id of the shape of the catalogue that it names: our own shape of the service of a cloud by its icon, or the
    * shape of the pack Threat modelling that a whole style is a sure sign of (`threat.ts`). Empty where it names none
    * that we have.
@@ -121,6 +127,7 @@ export const NO_STYLE: Style = {
   openTop: false,
   openBottom: false,
   stacked: false,
+  piece: false,
   ours: '',
   soft: '',
   rotated: 0,
@@ -254,6 +261,16 @@ const OUTLINES: ReadonlyMap<string, Outline> = new Map<string, Outline>([
   ['group', 'group'],
 ])
 
+/** The outline of sides that are each drawn or not, and the part of a ring, as a style names them. */
+const SIDES = 'partialRectangle'
+const PART_OF_RING = 'mxgraph.basic.partConcEllipse'
+
+/** An outline of this name is a loose piece of a pipe: a part of a ring, or sides of which exactly one pair that lie opposite is off. */
+function pieceOf(name: string, { openLeft, openRight, openTop, openBottom }: Style): boolean {
+  if (name === PART_OF_RING) return true
+  return name === SIDES && openLeft === openRight && openTop === openBottom && openLeft !== openTop
+}
+
 function outlineOf(name: string, picture: boolean): Outline {
   if (picture || name === 'image') return 'picture'
   return OUTLINES.get(name) ?? (name.startsWith(ICON_SET) ? 'icon' : 'other')
@@ -362,6 +379,7 @@ export function styleOf(text: string, whole: boolean): Style {
   if (whole && !picture) {
     style.ours = threatShapeOf(shape || word, style)
     style.soft = softShapeOf(shape || word)
+    style.piece = pieceOf(shape || word, style)
   }
   // The icon of a service that a style names by a key is that service, whatever sign its outline is: else the sign, else the icon that the outline names.
   if (style.outline === 'icon') style.ours = ourShapeOf(icon) ?? (style.ours || ourShapeOf(shape) || '')

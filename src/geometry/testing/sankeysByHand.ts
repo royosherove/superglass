@@ -57,8 +57,11 @@ export function fedOf(doc: ArchDocument): { id: ID; z: number; length: number }[
 /** One pass of the opening: the text of a file read, settled and written. */
 export const pass = (text: string): string => serializeDocument(opened(parseDocument(text).doc))
 
-/** What the record of `sk1` says by hand, as one line. */
-export const recordOf = (doc: ArchDocument): string => JSON.stringify(doc.sankeys?.sk1?.hand ?? null)
+/** What somebody set by hand in the record of `sk1`, as one line: how far each bar stands from its place and how high it is. */
+export function recordOf(doc: ArchDocument): string {
+  const hand = doc.sankeys?.sk1?.hand
+  return JSON.stringify(hand ? Object.fromEntries(Object.entries(hand).map(([bar, { x, z, height }]) => [bar, { x, z, height }])) : null)
+}
 
 /** Whether the record of a file stands in the text of every pass. A text that is byte for byte the text before it holds the record of that text and is not read again. */
 export function recordKept(file: string, texts: readonly string[]): boolean {

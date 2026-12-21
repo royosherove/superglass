@@ -749,3 +749,33 @@ describe('superglass new --from-drawio: a page whose wide connectors are turned 
     expect([exit, err.split('\n')[0]]).toEqual([EXIT.usage, sentence('--as-sankey goes with a draw.io file: this file is none.')])
   })
 })
+
+describe('superglass new --from-drawio: a page that draws a Sankey of loose pieces', () => {
+  /** A stretch of a filled pipe: an outline whose top and bottom are off, so that it meets the next with no seam. */
+  const stretch = (id: string, x: number, label = ''): string => box(id, label, x, 0, 'shape=partialRectangle;top=0;bottom=0;html=1')
+  const PIPES = [stretch('p1', 0, 'Quench'), stretch('p2', 120), stretch('p3', 240), box('v', 'Vat', 400, 0)]
+  const NOTHING_MADE = 'Nothing was made: --dry-run reads the file and writes nothing.'
+  const looked = async (file: string, ...more: string[]): Promise<string[]> => (await reading(file, ['new', '--dry-run', '--from-drawio', 'plan.drawio', ...more])).out.split('\n')
+  const pagesSaid = async (file: string, ...more: string[]): Promise<unknown> => (JSON.parse((await looked(file, '--json', ...more)).join('\n')) as { pages: unknown }).pages
+
+  it('says so in a line under its page and offers no other reading, and the pages under --json are those of --as-shapes', async () => {
+    const one = await fileOf(drawn(...PIPES))
+    expect(await looked(one)).toEqual([
+      'Read “plan.drawio”: 1 page, 4 shapes, 0 connectors.',
+      'Page 1 is a drawing of a Sankey made of loose pieces. It holds no amounts, so it opened as a drawing.',
+      'Left out: 3 other shapes, now plain boxes.',
+      NOTHING_MADE,
+    ])
+    expect(await looked(one, '--as-shapes')).toEqual(['Read “plan.drawio”: 1 page, 4 shapes, 0 connectors.', 'Left out: 3 other shapes, now plain boxes.', NOTHING_MADE])
+    expect(await pagesSaid(one)).toEqual(await pagesSaid(one, '--as-shapes'))
+  })
+
+  it('says it under each such page of a file of several, in the words of one page', async () => {
+    const several = await fileOf(pages(page(box('a', 'Ask', 0, 0)), page(...PIPES), page(...PIPES)))
+    const lines = await looked(several)
+    const under = (line: string): string => lines[lines.indexOf(line) + 1]
+    expect(under('Page 2: 4 shapes, 0 connectors.')).toBe('Page 2 is a drawing of a Sankey made of loose pieces. It holds no amounts, so it opened as a drawing.')
+    expect(under('Page 3: 4 shapes, 0 connectors.')).toBe('Page 3 is a drawing of a Sankey made of loose pieces. It holds no amounts, so it opened as a drawing.')
+    expect(lines.filter((line) => line.includes('loose pieces'))).toHaveLength(2)
+  })
+})

@@ -54,6 +54,15 @@ describe('copies of bars with the bands between them', () => {
     expect(second.hand).toEqual({ [copy('Rent')]: { x: 20 } })
   })
 
+  it('keep on the copies what an entry by hand says of following its place', () => {
+    const doc = budget()
+    doc.sankeys!.sk1 = { ...doc.sankeys!.sk1, hand: { Rent: { x: 20, followed: false }, Food: { z: -8, height: 44, followed: true }, Fun: { z: 3 } } }
+    const laid = lay(doc, copyOf(doc))
+    const copy = (label: string): ID => laid.nodeIds[Object.keys(doc.nodes).indexOf(label)]
+    expect(sankeysOf(doc)[1].hand).toEqual({ [copy('Rent')]: { x: 20, followed: false }, [copy('Food')]: { z: -8, height: 44, followed: true }, [copy('Fun')]: { z: 3 } })
+    expect(repairs(doc)).toEqual([])
+  })
+
   it('of some bars are a Sankey of those bars in a frame round them', () => {
     const doc = budget()
     lay(doc, copyOf(doc, ['Budget', 'Rent', 'Food']))

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A draw.io page that only looks like a Sankey, with pipes drawn from loose pieces and no amounts, still
+  opens as a drawing, and the message now says why. `superglass new --from-drawio` and the MCP tool
+  `create_diagram` say the same in their answers.
 - The page that `superglass pack check <folder> --page` makes for a pack says the pack's icon set. Its
   line of counts ends with "and an icon set", and a short part "Icon set" says how many pictures the set
   has of its own, what draws the rest, and where you choose the set after you install the pack.

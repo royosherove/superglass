@@ -278,3 +278,38 @@ test('a draw.io page of thick lines that is far from a Sankey opens as shapes wi
   await expect(page.getByRole('button', { name: AS_SANKEY })).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+/** A stretch of a filled pipe, whose top and bottom are off, and a bend as a part of a ring: the loose pieces that a drawing of a Sankey is made of. */
+const PIPE = 'fillColor=#cfe3f0;strokeColor=#35607a'
+const stretch = (id: string, label: string, x: number, y: number): string =>
+  cell(`id="${id}" value="${label}" style="shape=partialRectangle;top=0;bottom=0;${PIPE}" vertex="1" parent="1"`, `<mxGeometry x="${x}" y="${y}" width="120" height="40" as="geometry"/>`)
+const bend = (id: string, x: number, y: number): string =>
+  cell(`id="${id}" value="" style="shape=mxgraph.basic.partConcEllipse;startAngle=0.25;endAngle=0.5;arcWidth=0.4;${PIPE}" vertex="1" parent="1"`, `<mxGeometry x="${x}" y="${y}" width="80" height="80" as="geometry"/>`)
+
+/** A page of pipes that touch: two stretches round a bend, beside the vessel that they feed. No connector, and no amount anywhere. */
+const pipes = (name: string, into: string, out: string): string =>
+  [`<diagram name="${name}"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>`, stretch('a', into, 40, 40), bend('b', 160, 40), stretch('c', out, 200, 120), vat('v', name, 400, 40), '</root></mxGraphModel></diagram>'].join('')
+
+/** The brewery: two pages, each a drawing of a Sankey made of loose pieces. */
+const brewery = (): string => `<mxfile>${pipes('Mash', 'Malt', 'Wort')}${pipes('Boil', 'Wort', 'Steam')}</mxfile>`
+
+const OF_LOOSE_PIECES = 'Opened the 2 pages of “brewery.drawio” as tabs. Pages 1 and 2 are drawings of a Sankey made of loose pieces. They hold no amounts, so they opened as drawings.'
+
+for (const [ui, shell] of [
+  ['the classic UI', 'full'],
+  ['the simple UI', 'lean'],
+] as const) {
+  test(`in ${ui} a draw.io file of two pages that draw a Sankey of loose pieces opens as two tabs, says why they are no Sankey and offers none`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await viewAtRest(page)
+    const first = await page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
+
+    await letGo(page, [{ name: 'brewery.drawio', text: brewery() }])
+    await expect(said(page, shell, 'brewery.drawio')).toContainText(OF_LOOSE_PIECES, { timeout: 60_000 })
+    await viewAtRest(page)
+    expect(await tabs(page)).toEqual([first, 'Mash*', 'Boil'])
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toMatchObject({ name: 'Mash', sankeys: 0, bars: ['Malt', '', 'Wort', 'Mash'], bands: [], plainConnectors: 0 })
+    await expect(page.getByRole('button', { name: AS_SANKEY })).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+}

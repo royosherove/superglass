@@ -1,0 +1,25 @@
+# The packages of others inside the viewer of embedded diagrams (dist/v1/viewer.min.js), one a line:
+# the name, a colon, and the licence that the package declares, in its own words. The line of a package
+# that brings no licence file ends with "; no licence file". The build of the viewer stops where this
+# list and the file differ, and says the line to add, to take out or to turn.
+@babel/runtime: MIT
+@fontsource/barlow-semi-condensed: OFL-1.1
+@react-three/drei: MIT
+@react-three/fiber: MIT; no licence file
+bidi-js: MIT
+camera-controls: MIT
+immer: MIT
+its-fine: MIT
+lucide-react: ISC
+react: MIT
+react-dom: MIT
+react-use-measure: MIT
+scheduler: MIT
+suspend-react: MIT
+three: MIT
+three-stdlib: MIT
+troika-three-text: MIT
+troika-three-utils: MIT
+use-sync-external-store: MIT
+webgl-sdf-generator: MIT
+zustand: MIT

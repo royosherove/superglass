@@ -17,7 +17,7 @@ import { soFar, stepOf, teller } from './progress'
 import type { DrawioListener } from './progress'
 import { Reading } from './read'
 import type { Cell, Waiting } from './read'
-import { flowOf, sankeyOf } from './sankey'
+import { flowOf, ofLoosePieces, sankeyOf } from './sankey'
 import type { DrawnBand, TurnedDown } from './sankey'
 import { shapesOf } from './shapes'
 import type { Placed } from './shapes'
@@ -42,7 +42,8 @@ export type { Refused } from './words'
  * Sankey and it is made as any other page, for this reason; whoever asks for a Sankey gets one of it. `nearly`:
  * and it is nearly a Sankey (`Flow.nearly`): only of such a page is the reason said in a sentence, and the Sankey offered.
  * `noSankey`: a Sankey was asked for and the page is made as any other: it bears no marks of one (`'noBands'`),
- * or no Sankey could be laid of its bands (`'notLaid'`).
+ * or no Sankey could be laid of its bands (`'notLaid'`). `loosePieces`: with nothing asked, the page draws a Sankey
+ * of loose pieces (`ofLoosePieces`) and is made as any other page.
  */
 export interface DrawioPage {
   number: number
@@ -55,6 +56,7 @@ export interface DrawioPage {
   turnedDown?: TurnedDown
   nearly?: true
   noSankey?: NoSankey
+  loosePieces?: true
   leftOut: LeftOut[]
 }
 
@@ -85,15 +87,16 @@ const looseIn = ({ leftOut }: DrawioPage): number => leftOut.find(({ kind }) => 
  * The pages among these that are a Sankey or are drawn as one, as a sentence says each: those that are a Sankey,
  * by their table or by their wide connectors; those whose table was not used; those that were asked for as
  * shapes, with the connectors that were left out of them at free ends; those that were turned down and are nearly
- * a Sankey; and those of which a Sankey was asked in vain.
+ * a Sankey; those that draw one of loose pieces; and those of which a Sankey was asked in vain.
  */
 export const sankeysAmong = (pages: readonly DrawioPage[]): SankeyPage[] =>
   pages.flatMap<SankeyPage>((page) => {
-    const { number, sankey, tableNotUsed, asShapes, turnedDown, nearly, noSankey } = page
+    const { number, sankey, tableNotUsed, asShapes, turnedDown, nearly, noSankey, loosePieces } = page
     if (sankey) return [{ number, ...sankey }]
     if (tableNotUsed) return [{ number, notUsed: true }]
     if (asShapes) return [{ number, asShapes: true, loose: looseIn(page) }]
     if (turnedDown && nearly) return [{ number, turnedDown }]
+    if (loosePieces) return [{ number, loosePieces }]
     return noSankey ? [{ number, noSankey }] : []
   })
 
@@ -158,7 +161,8 @@ function besideTheTable(table: Cell | undefined, { shapes }: Placed, { joined, f
  * The diagram of the page in hand, named as the file; or why the page is none. With shapes asked the page is made
  * as any other page whatever it is drawn as, and says so where it would have been made a Sankey. With a Sankey
  * asked a page that was turned down is made one, and a page that is made as any other says why. With nothing
- * asked a page that was turned down says so, where a Sankey can be laid of it, and says whether it is nearly one.
+ * asked a page that was turned down says so, where a Sankey can be laid of it, and says whether it is nearly one;
+ * and a page that draws a Sankey of loose pieces says so.
  */
 function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefined): Made | Refused {
   if (Math.max(reading.others, reading.connectors) > DRAWIO_LIMITS.ofEach) return { kind: 'tooMany', shapes: reading.others, connectors: reading.connectors }
@@ -178,6 +182,11 @@ function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefin
   if (ofBands) return ofBands
   // What a page that is made as any other says of the Sankey that it is not: the first of these that holds.
   const laid = (): boolean => flow !== null && sankeyDocumentOf(fileName, flow.bands, placed.layers[0]) !== null
+  /** A cell stands on a shape: the cell that it names as its parent made one. */
+  const onShape = ({ parent }: Cell): boolean => {
+    const above = parent ? reading.byId.get(parent) : undefined
+    return above !== undefined && placed.made.has(above)
+  }
   const said =
     ofTable !== null
       ? { tableNotUsed: true as const }
@@ -185,7 +194,9 @@ function pageOf(reading: Reading, fileName: string, asked: DrawioAsked | undefin
         ? (told.sankey === 'table' || (!flow?.turnedDown && laid())) && { asShapes: true as const }
         : asked === 'sankey'
           ? { noSankey: flow === null ? ('noBands' as const) : ('notLaid' as const) }
-          : flow?.turnedDown && laid() && { turnedDown: flow.turnedDown, ...(flow.nearly && { nearly: flow.nearly }) }
+          : flow?.turnedDown && laid()
+            ? { turnedDown: flow.turnedDown, ...(flow.nearly && { nearly: flow.nearly }) }
+            : ofLoosePieces(told, found, placed.shapes, onShape) && { loosePieces: true as const }
   leftOutFree(free, reading, placed)
   const counts = { shapes: placed.shapes.length, connectors: connectors.length }
   return { number: reading.number, written: reading.name, doc: documentOf(fileName, placed, connectors), counts, ...said, leftOut: leftOutOf(reading.tally) }

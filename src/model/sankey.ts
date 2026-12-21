@@ -87,31 +87,38 @@ function isColumns(value: unknown): value is Record<ID, number> {
 }
 
 /** The keys of a bar by hand. */
-const HAND_KEYS: ReadonlySet<string> = new Set<keyof SankeyHand>(['x', 'z', 'height'])
+const HAND_KEYS: ReadonlySet<string> = new Set<keyof SankeyHand>(['x', 'z', 'height', 'followed'])
 
 /** How far a bar stands by hand along the flow or across it: a number within the bound and not nought, which says nothing. */
 const isHandStep = (value: unknown): value is number => value !== 0 && isWithin(value, -SANKEY_LIMITS.hand, SANKEY_LIMITS.hand)
 
-/** A bar by hand as it is kept: an object of its own keys alone that says at least one of them, each within its bound. */
+/**
+ * A bar by hand as it is kept: an object of its own keys alone that says at least one of them, each within its
+ * bound. Whether its place is followed is a true or a false, and only beside a place.
+ */
 function isSankeyHand(value: unknown): value is SankeyHand {
   if (!isObject(value)) return false
   const keys = Object.keys(value)
-  const { x, z, height } = value
+  const { x, z, height, followed } = value
   return (
     keys.length > 0 &&
     keys.every((key) => HAND_KEYS.has(key)) &&
     (x === undefined || isHandStep(x)) &&
     (z === undefined || isHandStep(z)) &&
-    (height === undefined || isWithin(height, SANKEY_LIMITS.handHeightLeast, SANKEY_LIMITS.handHeightMost))
+    (height === undefined || isWithin(height, SANKEY_LIMITS.handHeightLeast, SANKEY_LIMITS.handHeightMost)) &&
+    (followed === undefined || (typeof followed === 'boolean' && (x !== undefined || z !== undefined)))
   )
 }
 
 /**
- * A bar by hand as it is kept, from what is said of it: its own keys in one order, and no key for nought along
- * or across. Undefined where it then says nothing; null where a value breaks its bound.
+ * A bar by hand as it is kept, from what is said of it: its own keys in one order, no key for nought along or
+ * across, and whether its place is followed only where it then says a place. Undefined where it then says
+ * nothing; null where a value breaks its bound.
  */
-export function sankeyHandOf({ x, z, height }: { [key in keyof SankeyHand]?: unknown }): SankeyHand | null | undefined {
-  const hand = { ...(x !== undefined && x !== 0 && { x }), ...(z !== undefined && z !== 0 && { z }), ...(height !== undefined && { height }) }
+export function sankeyHandOf({ x, z, height, followed }: { [key in keyof SankeyHand]?: unknown }): SankeyHand | null | undefined {
+  const place = { ...(x !== undefined && x !== 0 && { x }), ...(z !== undefined && z !== 0 && { z }) }
+  const hasPlace = Object.keys(place).length > 0
+  const hand = { ...place, ...(height !== undefined && { height }), ...(hasPlace && followed !== undefined && { followed }) }
   if (Object.keys(hand).length === 0) return undefined
   return isSankeyHand(hand) ? hand : null
 }

@@ -290,6 +290,63 @@ describe('the bars of a Sankey that a file says by hand', () => {
     expect(parseDocument(serializeDocument(read.doc)).warnings).toEqual([])
   })
 
+  describe('whether a bar follows its place', () => {
+    const NOT_SAID = (entries: string) => `Sankey "sk1": ${entries} of "hand" said something other than true or false for "followed"; left that out and kept the rest.`
+    const handWritten = (doc: ArchDocument) => JSON.stringify(fileOf(doc).sankeys.sk1.hand)
+
+    it('is read beside a place, kept and written last of the keys with the same bytes', () => {
+      const doc = budget()
+      const hand = { Rent: { followed: true, x: 90 }, Food: { z: -70.25, followed: false }, Budget: { followed: true, z: 12, x: -0.5 }, Fun: { height: 30, followed: false, x: 4, z: 6 }, Travel: { z: 9 }, Savings: { height: 60 } }
+      doc.sankeys = { sk1: { ...sankeyRecord(), hand } }
+      const text = serializeDocument(doc)
+      expect(handWritten(doc)).toBe(
+        '{"Rent":{"x":90,"followed":true},"Food":{"z":-70.25,"followed":false},"Budget":{"x":-0.5,"z":12,"followed":true},"Fun":{"x":4,"z":6,"height":30,"followed":false},"Travel":{"z":9},"Savings":{"height":60}}',
+      )
+      const read = parseDocument(text)
+      expect(read.warnings).toEqual([])
+      expect(only(read.doc)).toEqual(only(doc))
+      expect(serializeDocument(read.doc)).toBe(text)
+    })
+
+    it.each<[string, unknown]>([
+      ['the text true', 'true'],
+      ['the text false', 'false'],
+      ['one', 1],
+      ['nought', 0],
+      ['a list', [true]],
+      ['an object', { followed: true }],
+    ])('written as %s is left out with one sentence, and the place is kept', (_why, followed) => {
+      const read = readWith({ Rent: { x: 90, z: 70, height: 40, followed }, Food: { z: 7, followed: true } })
+      expect(read.warnings).toEqual([NOT_SAID('1 entry')])
+      expect(only(read.doc).hand).toEqual({ Rent: { x: 90, z: 70, height: 40 }, Food: { z: 7, followed: true } })
+      expect(parseDocument(serializeDocument(read.doc)).warnings).toEqual([])
+    })
+
+    it('is said once for a Sankey, however many entries it is left out of', () => {
+      const read = readWith({ Rent: { x: 90, followed: 'yes' }, Food: { z: 7, followed: 2 }, Travel: { x: 3, z: 3, followed: {} }, Fun: { x: 1, followed: false }, Savings: { x: 1e9, followed: 'no' } })
+      expect(read.warnings).toEqual([NOT_SAID('3 entries'), WRONG('1 entry')])
+      expect(only(read.doc).hand).toEqual({ Rent: { x: 90 }, Food: { z: 7 }, Travel: { x: 3, z: 3 }, Fun: { x: 1, followed: false } })
+    })
+
+    it('written as null is not there: nothing is said and the place is kept', () => {
+      const read = readWith({ Rent: { x: 90, followed: null }, Food: { z: 7, height: 30, followed: null } })
+      expect(read.warnings).toEqual([])
+      expect(only(read.doc).hand).toEqual({ Rent: { x: 90 }, Food: { z: 7, height: 30 } })
+    })
+
+    it.each<[string, unknown]>([
+      ['true', true],
+      ['false', false],
+      ['a text', 'yes'],
+      ['a number', 7],
+    ])('beside no place it is left out without a word, whatever it says: %s', (_why, followed) => {
+      const read = readWith({ Rent: { height: 60, followed }, Food: { x: 0, z: 0, height: 30, followed }, Travel: { x: 0, followed }, Fun: { followed } })
+      expect(read.warnings).toEqual([])
+      expect(only(read.doc).hand).toEqual({ Rent: { height: 60 }, Food: { height: 30 } })
+      expect(handWritten(read.doc)).toBe('{"Rent":{"height":60},"Food":{"height":30}}')
+    })
+  })
+
   it('a "hand" in which nothing can be used leaves no key', () => {
     const read = readWith({ Rent: { x: 0 }, Food: { z: 'far' } })
     expect(read.warnings).toEqual([WRONG('1 entry')])

@@ -66,6 +66,8 @@ SOFTWARE.
 
 `npm run build` and `npm run release` make a copy of the app that also holds parts of packages from npm. The Lucide icons of the package `lucide-react` are among them, under the licence above. The notices for the fonts and for the video library follow.
 
+A built copy also holds the viewer of embedded diagrams as one file, `dist/v1/viewer.min.js`, and beside it `viewer.notices.txt`, a file with the licences of everything of others inside that file.
+
 ### The fonts Barlow and Barlow Semi Condensed
 
 A built copy holds the font files of the packages `@fontsource/barlow` and `@fontsource/barlow-semi-condensed`. They are under the SIL Open Font License, version 1.1. The copyright lines of the two packages come first, then the licence.
