@@ -11,6 +11,7 @@ import { goInsideByPress } from '../linked/goInside'
 import { useDoc } from '../../store/docStore'
 import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { patchByRule } from '../shapeColours/write'
 import { arrangeNeeds, arrangePositions } from './arrange'
 import type { ArrangeMode } from './arrange'
 import { diagramInside } from './diagramLinks'
@@ -188,7 +189,7 @@ function applyDiagram(by: SimilarBy): void {
 export const quick = {
   /** A palette swatch as the fill of the selected shapes. */
   fill: (swatchId: string, color: Color) =>
-    runOr(`style.fill.${swatchId}`, () => patchNodes(selectedNodeIds(), { style: { fill: color } })),
+    runOr(`style.fill.${swatchId}`, () => patchByRule(selectedNodeIds(), () => ({ fill: color }))),
   /** A palette swatch as the colour of what is written or drawn on the selected shapes: the command's work, which knows which shapes have such a thing. */
   text: (swatchId: string) => void runCommand(`style.text.${swatchId}`),
   fontLarger: () => runOr('style.fontLarger', () => changeFontSize(1)),

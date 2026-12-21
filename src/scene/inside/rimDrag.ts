@@ -177,7 +177,7 @@ function update(s: Session, clientX: number, clientY: number, free: boolean): vo
     const pixels = pixelsAt(root.camera, point, root.size.height)
     return pixels > 0 ? 1 / pixels : 1
   }
-  const end: EndFinder = { snap: !free, find: (of, along, how) => landCarried(of, along, { x: clientX, y: clientY }, how) }
+  const end: EndFinder = { snap: !free, find: (of, along, how) => landCarried(of, along, { x: clientX, y: clientY }, how, null, { wallPlaces: false }) }
   s.landing = rimLanding(doc, ray3, accepted, scaleAt, end)
   // The arrow is in the hand: whatever the pointer passes over, the cursor says so.
   setCursor('grabbing')

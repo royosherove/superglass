@@ -71,8 +71,14 @@ A Mermaid sequence diagram opens too, as a drawing of who talks to whom: each pa
 connector runs from each sender to each of its receivers, and the messages in their order are a story that
 Play walks. Its notes and the heads of its blocks are steps of that story too, each a caption at its shape.
 
-Other kinds of Mermaid diagram do not open. C4 and block diagrams and mind maps do not open yet. Git graphs,
-Gantt charts and pie charts do not open. If you drop such a file on the drawing, it is kept as a file.
+A Mermaid mind map opens too: a file that begins with `mindmap`. Each line becomes a shape, joined by a plain
+line to its parent: the nearest line above it that is set in less. A line of words alone is a rounded box,
+`id[words]` a box, `id(words)` a rounded box, `id((words))` an ellipse, `id{{words}}` a hexagon and
+`id)words(` a cloud; `id))words((` is a plain box. The icon and the classes of a node are left out, and the
+message after opening says how many.
+
+Other kinds of Mermaid diagram do not open. C4 and block diagrams do not open yet. Git graphs, Gantt charts
+and pie charts do not open. If you drop such a file on the drawing, it is kept as a file.
 
 ### DOT
 

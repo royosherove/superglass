@@ -61,6 +61,8 @@ export interface NoteLooksSurfaceProps {
   label: string
   /** The steps that can be taken back and again. Whoever holds the note keeps them while the look is away, and lets them go where the Markdown is changed in another way. */
   steps: RefObject<LookSteps>
+  /** The look stands as its dialog opens: it takes the keyboard, the caret after the last word. Left out, the keyboard stays where it is. */
+  keyboardAtOpening?: boolean
 }
 
 type ToolId = (typeof TOOLS)[number]['id']
@@ -154,7 +156,7 @@ function OpenLine({ kind, level, number }: { kind: LineKind; level: HeadingDepth
   return kind === 'number' ? <ol start={number}>{item}</ol> : <ul>{item}</ul>
 }
 
-export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, label, steps, children, ref }: NoteLooksSurfaceProps) {
+export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, label, steps, keyboardAtOpening = false, children, ref }: NoteLooksSurfaceProps) {
   /** The caret that the last step left: it alone knows of a line with no words yet and of a space that waits. */
   const [caret, setCaret] = useState<Caret | null>(null)
   /** Why the last key did nothing; null after a step that was done. */
@@ -167,7 +169,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   const inHand = linking !== null && linking.of === text ? linking : null
   const surface = useRef<HTMLDivElement>(null)
   /** What the page's selection becomes once the note is drawn again; undefined where it stays as it is. */
-  const select = useRef<Caret | Words | null | undefined>(undefined)
+  const select = useRef<Caret | Words | null | undefined>(keyboardAtOpening ? null : undefined)
   /**
    * What stood when an input method began to write: the words of every line, and the place where its words are
    * typed; null where they are read from the page.

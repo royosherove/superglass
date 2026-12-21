@@ -8,6 +8,7 @@ import { kindHasBody } from '../../geometry/shapes3d'
 import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
 import { conceptById, nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
+import { shapeFillRun } from '../../model/fillRun'
 import { isNodeEditable } from '../../model/layers'
 import { STATE_MAX_LENGTH } from '../../model/shapeState'
 import { autoMarkColor, backgroundPatch, colourParts, drawnFill, isRepainted, markPatch, resolveMarkColor } from '../../model/shapeColours'
@@ -43,6 +44,7 @@ import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } fro
 import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { DASH_OPTIONS, NO_DASH_CHOSEN } from './dashChoices'
+import { FillRunRow } from './FillRunRow'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
 import { LayerGlyph } from './glyphs'
@@ -216,6 +218,8 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
 
   // Free text has no body to fill.
   const hasBody = nodes.some((n) => n.kind !== 'text')
+  // While the fill of every shape has a gradient, the row "Fill" shows its two colours in the place of the one.
+  const gradient = nodes.length > 0 && nodes.every((n) => shapeFillRun(n) !== undefined)
   // Artwork is drawn in its own lines: a border is not something it has, so the border fields are about the rest.
   const bordered = nodes.filter((n) => n.kind !== 'art')
   const borderedIds = bordered.map((n) => n.id)
@@ -233,7 +237,8 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
 
   return (
     <>
-      {hasBody && (
+      {gradient && <FillRunRow nodes={nodes} ids={ids} />}
+      {hasBody && !gradient && (
         <Field label="Fill">
           <ColorField
             // Written by the rule of a shape's two colours and never as a fill alone: a picture with a mark would keep its old line, and a maker's icon would not change at all.

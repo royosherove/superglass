@@ -1855,7 +1855,9 @@ end, which takes it in hand, and a drag.
   (`hasTallWalls`) takes its `rise` from the height at which the pointer meets the wall, and on the top face of
   the shape, off its middle, it stands at the top; the foot, the middle and the top of the wall hold it as the
   middle and the ends of a side do, and an end moved on its own shape where the pointer says no height keeps
-  the one it had.
+  the one it had. The three heights and the three places across a side are one list each (`WALL_RISES` and
+  `SIDE_HOLDS` of `scene/handles/attach.ts`); three by three they are the nine places of a wall
+  (`scene/interaction/wallPlaces.ts`).
   In a file, a connector with such an end on a rotated shape
   carries `"sides": "stage"`; without it the file is an older one, and the end is read once in the shape's own
   frame and tied to the side of the stage where it stood (`tiedToStage` in `geometry/stageSides.ts`). That
@@ -1889,7 +1891,14 @@ end, which takes it in hand, and a drag.
   end, an end that is moved stays on the side it is on (`attachmentAtLocal` in `scene/handles/attach.ts`; Mod turns
   the snap and the dots' hold off). While an end is carried the shape it has
   found shows its four dots, and a dot takes the end where it is DRAWN (`askDot` of
-  `scene/interaction/view/dotTake.ts`; the dot that has hold is drawn larger before the button is let go). This
+  `scene/interaction/view/dotTake.ts`; the dot that has hold is drawn larger before the button is let go).
+  While that end is on a wall of a shape that stands tall, the wall shows its nine places as small rings under
+  the dots, and the one that will hold the end is a lit disc: `landCarried` writes the wall beside the dots
+  (`carriedOnWall` of the visuals) and `view/WallMarks.tsx` draws it, one wall at a time. A mark takes no ray;
+  a place that the body of its shape hides is not drawn (of a wall at the back the three of the top edge are,
+  of a round shape those turned to the eye), and a wall seen so small that two marks would touch shows the lit
+  one alone. Nothing of it at rest, from above, with a dot's answer, or for the arrow of a diagram inside, whose
+  end keeps no height. This
   works on another shape AND on the shape the end is already on (that is how an end is moved to a different point of
   the same shape). Which shape shows its dots, and for how long, is one answer for the shape under the pointer and
   for the shape a carried end has found (`offersDots` and `nearDots` of `scene/interaction/dotsUp.ts`): write no

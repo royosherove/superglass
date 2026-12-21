@@ -57,5 +57,11 @@ export const architecture = (statements: readonly string[], header = 'architectu
 export const thing = (word: 'group' | 'service' | 'junction', id: string, { icon, title, around }: { icon?: string; title?: string; around?: string } = {}): string =>
   `${word} ${id}${icon === undefined ? '' : `(${icon})`}${title === undefined ? '' : `[${title}]`}${around === undefined ? '' : ` in ${around}`}`
 
+/** A mind map of these lines, a line each, under its header. */
+export const mindmap = (lines: readonly string[], header = 'mindmap'): string => `${[header, ...lines].join('\n')}\n`
+
+/** A line of a mind map: its words after so many blanks. */
+export const setIn = (blanks: number, words: string): string => `${' '.repeat(blanks)}${words}`
+
 /** A relation of two classes, with words or none: its line with the signs of its ends. */
 export const relation = (from: string, to: string, signs = '-->', words?: string): string => `${from} ${signs} ${to}${words === undefined ? '' : ` : ${words}`}`

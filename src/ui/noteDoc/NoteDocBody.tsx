@@ -28,6 +28,7 @@ import { handWithin } from './noteDocHandLetters'
 import { handSteps, wayOfInput } from './noteDocHandSteps'
 import type { Way } from './noteDocHandSteps'
 import { keepNote } from './noteDocKeep'
+import { keepModeUsed, modeLastUsed } from './noteDocLastMode'
 import { holdsTheSame, noteThereNow } from './noteDocMeanwhile'
 import type { NoteThere } from './noteDocMeanwhile'
 import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
@@ -59,6 +60,8 @@ import './noteDoc.css'
  * typed into (./asLooks/NoteLooksSurface.tsx). One truth under both: the Markdown of this body. The switch itself
  * changes no letter of it; a key in the look writes it anew from what it reads as, so the look is typed into
  * only where that loses nothing: where the reader left nothing out and reads its own writing as the same note.
+ * The dialog opens the way the switch was last pressed in this browser (./noteDocLastMode.ts), with the keyboard
+ * where a person types; a note that cannot be typed as it looks opens under Markdown that once.
  *
  * A PICTURE comes in by the button "Add a picture" or by a paste that carries one, under either way of typing,
  * through the app's one door for pictures (../explain/pictures.ts): it is drawn again before it is kept, and a
@@ -93,10 +96,19 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   const inHand = useMemo(() => picturesInHand(pictures), [pictures])
   const read = useMemo(() => blocksOfMarks(typed.text, inHand, AS_NOTE), [typed.text, inHand])
   const linked = useMemo(() => newLinks(read.blocks, []), [read])
-  const [mode, setMode] = useState<Mode>('markdown')
   /** The steps taken in the look: kept while the way is switched, let go where the Markdown itself is typed into. */
   const looksSteps = useRef(noSteps())
   const typedAsItLooks = useMemo(() => read.notes.length === 0 && keepsWhatIsRead(read.blocks), [read])
+  /** As the dialog opens, the way last pressed in this browser; Markdown this once where the note as it opens cannot be typed as it looks. */
+  const [mode, setMode] = useState<Mode>(() => (typedAsItLooks ? modeLastUsed() : 'markdown'))
+  /** True until the switch is pressed: the look that stands as the dialog opens takes the keyboard, one that a press brings leaves it where it is. */
+  const [asOpened, setAsOpened] = useState(true)
+  /** A press on the switch: this browser keeps the way from that press on, however the dialog is then left. */
+  const chooseMode = (to: Mode): void => {
+    keepModeUsed(to)
+    setAsOpened(false)
+    setMode(to)
+  }
   /** What the note held as the dialog opened: a press that would write asks whether it still does. */
   const [opened] = useState<NoteThere>(() => (id === null ? 'gone' : noteThereNow(useDoc.getState().doc, id)))
   /** What another wrote into the note meanwhile, as a press found it and the dialog now shows it: the next press is asked against it. */
@@ -260,11 +272,11 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
     <Dialog open onClose={() => keep(false)} title={TITLE} footer={footer} width={860}>
       <div ref={root} className="note-doc" data-testid="note-doc">
         {meanwhile}
-        <Segmented className="note-doc__mode" size="sm" aria-label={MODE} value={mode} options={MODES} onChange={setMode} />
+        <Segmented className="note-doc__mode" size="sm" aria-label={MODE} value={mode} options={MODES} onChange={chooseMode} />
         {mode === 'looks' && (
           <div className="note-doc__see note-doc__see--alone">
             {typedAsItLooks ? (
-              <NoteLooksSurface ref={looks} text={typed.text} blocks={read.blocks} pictures={inHand} onPictures={(files) => void addPictures(files)} onType={type} label={LOOKS_FIELD} steps={looksSteps}>
+              <NoteLooksSurface ref={looks} text={typed.text} blocks={read.blocks} pictures={inHand} onPictures={(files) => void addPictures(files)} onType={type} label={LOOKS_FIELD} steps={looksSteps} keyboardAtOpening={asOpened}>
                 {addPicture}
               </NoteLooksSurface>
             ) : (

@@ -17,6 +17,7 @@ import { sayHeldBack } from './dotsHeldBack'
 import { askDotAtRest, dotOnAnotherShape, DOT_HALO_PX, GRAB_PX } from './dotTake'
 import { dotOnText } from './dotText'
 import { noRaycast, RENDER_ORDER } from './screen'
+import { WallMarks } from './WallMarks'
 
 /** A dot grows when the pointer is on it (it is about to be dragged), and when it has hold of a carried end. */
 const HOT_SCALE = 1.4
@@ -157,6 +158,7 @@ function ShapeDots({ nodeId }: { nodeId: ID }) {
       {DOT_SIDES.map((side) => (
         <Dot key={side} nodeId={nodeId} side={side} hot={hotSide === side} color={color} halo={background} />
       ))}
+      <WallMarks nodeId={nodeId} color={color} halo={background} />
     </>
   )
 }
@@ -173,6 +175,8 @@ function ShapeDots({ nodeId }: { nodeId: ID }) {
  * While a connector's end is carried (a moved end, a new connector pulled out of a dot) the dots of the shape it
  * has found are up instead, drawn the same way, and the one that has hold of the end is drawn larger
  * (`carriedTo`). They are a sign there, not a control: a press on one starts nothing until the end is let go.
+ * And while that end is on a wall of a shape that stands tall, the wall shows its nine places under the dots,
+ * the one that will hold the end lit (WallMarks.tsx).
  *
  * While the pointer is on a piece of work of a run the work is what is pointed at. No shape shows dots because
  * the pointer is there (the controller names no host), no dot is hit, and of the selected shape's dots the one

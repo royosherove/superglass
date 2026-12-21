@@ -28,6 +28,10 @@ export const RENDER_ORDER = {
   ghost: 900,
   guide: 910,
   preview: 920,
+  /** The marks of a wall's places: under the dots, and clear of what others reckon from the preview and from the dots. */
+  wallMarkHalo: 924,
+  wallMark: 925,
+  wallMarkLit: 926,
   dotHalo: 930,
   dot: 931,
 } as const

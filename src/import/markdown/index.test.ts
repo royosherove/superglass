@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../../model/defaults'
 import type { ImportFormat } from '../format'
-import { architecture, flowchart, link, many, node, thing } from '../mermaid/testing/text'
+import { architecture, flowchart, link, many, mindmap, node, setIn, thing } from '../mermaid/testing/text'
 import type { Imported, Importer, ImportProgress } from '../result'
 import { formatRow } from '../testing/rows'
 import { openedSays, refusedSays } from '../words'
@@ -103,6 +103,14 @@ describe('the reader of Markdown files', () => {
     expect(made).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 1 }, part: 1, leftOut: [{ kind: 'mermaid.groupIcons', count: 1 }], laidOut: true })
     expect(labels(made)).toEqual(['Ledger', 'Quay', 'Yard'])
     expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: the icon of 1 group. The Markdown file stays as it is.')
+  })
+
+  it('opens a first block that is a Mermaid mind map as shapes that are each tied to their parent, and says what was left out in the words of that reader', async () => {
+    const voyage = mindmap([setIn(2, 'Harbour'), setIn(4, 'quay[Quay]'), setIn(4, '::icon(fa fa-anchor)'), setIn(6, 'Crane')])
+    const made = await read(page(fenced('mermaid', voyage), fenced('mermaid', FLOW)))
+    expect(made).toMatchObject({ counts: { parts: 2, shapes: 3, connectors: 2 }, part: 1, leftOut: [{ kind: 'mermaid.nodeIcons', count: 1 }], laidOut: true })
+    expect(labels(made)).toEqual(['Harbour', 'Quay', 'Crane'])
+    expect(opened(made)).toBe('Opened diagram 1 of 2 of “README.md” as a new diagram, laid out by Superglass in its own colours. The other diagram was not opened. Left out: the icon of 1 node. The Markdown file stays as it is.')
   })
 
   it('says what the reader of the block left out in the words of that reader', async () => {

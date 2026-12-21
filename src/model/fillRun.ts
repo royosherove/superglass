@@ -236,3 +236,38 @@ export function fillRunShade(fill: Color): Color {
   if (colour === null) return fill
   return isDark(colour) ? mix(colour, WHITE, SHADE.lighter) : mix(colour, BLACK, SHADE.darker)
 }
+
+/** What a colour chosen on purpose leaves of the style of a shape. */
+export interface FillChosen {
+  /** The whole new style; the style of the shape itself where the choice changes nothing. */
+  style: NodeStyle
+  /** Whether the words of a run went off the style. */
+  runTakenOff: boolean
+}
+
+/** Whether two colours are one: `#rgb`, `#rrggbb`, in upper or lower case. */
+function oneColour(a: Color, b: Color): boolean {
+  return (hex(a) ?? a) === (hex(b) ?? b)
+}
+
+/** Whether a patch says of a style only what stands in it already, each word under its own name. */
+function saysWhatStands(style: object, patch: object): boolean {
+  const stands = style as Said
+  return Object.entries(patch).every(([word, value]) => Object.hasOwn(stands, word) && stands[word] === value)
+}
+
+/**
+ * THE CHOICE OF ONE COLOUR: the style of a shape with the patch laid that a hand of purpose gives it (a colour
+ * of the palette, a colour field). Where the patch says a fill, the three words of a run go off with it: a
+ * colour chosen on purpose is one colour. A patch that says no fill leaves the words. So does one that says the
+ * very fill that stands on a shape that draws no run: under a look that turned the fill, the colour that is
+ * shown, chosen again, changes nothing, and the run comes back with the fill.
+ */
+export function withFillChosen(shape: Pick<NodeItem, 'kind' | 'style'>, patch: Partial<NodeStyle>): FillChosen {
+  const { style } = shape
+  const laid: NodeStyle = saysWhatStands(style, patch) ? style : { ...style, ...patch }
+  const { fill } = patch
+  const keepsWords = fill === undefined || (shapeFillRun(shape) === undefined && oneColour(fill, style.fill))
+  const next = keepsWords ? laid : withoutRun(laid, STYLE_WORDS, false)
+  return { style: next, runTakenOff: next !== laid }
+}

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- While a shape's fill has a gradient, the row "Fill" of the Design tab shows its two colours, four
+  arrows for its direction and "Remove", in the right bar and in the options of a shape. Choose a
+  colour to change where the gradient starts or ends, press an arrow to turn it, or press "Remove"
+  to give the shape its first colour back. With several shapes selected, a colour that differs
+  among them reads "Mixed". Choosing a fill colour, such as "Fill: Red" in the list of commands or
+  a colour of the floating bar, makes the shape one colour again, and one Undo brings the gradient
+  back.
+- In the 3D view, a tall shape now shows where a connector can stop on its side. While you drag
+  the end of a connector over a side of a shape that stands tall, that side shows nine small rings:
+  its two corners and its middle, each at the foot, half way up and at the top. The ring that will
+  hold the end fills in, so you see where the connector lands before you let go. Hold Ctrl (Cmd on a
+  Mac) to place the end freely: the rings stay and none fills in. Nothing is added while you are not
+  dragging, and nothing in the flat view.
+- A sticky note's editor now opens the way you last used it in this browser. If you chose "As it looks",
+  the next double-click on any note opens it that way, ready to type: the first key you press goes
+  after the note's last word. Choose "Markdown" and the editor opens with the Markdown field again.
+  A note that cannot be typed as it looks still opens as Markdown, and your choice is kept.
+- A Mermaid mind map opens as a new diagram: a `.mmd` or `.mermaid` file that begins with `mindmap`. Each
+  line is a shape, joined by a plain line to its parent, the nearest line above it that is set in less, so
+  the tree reads from its root outward. `id[words]` is a box, `id(words)` a rounded box, `id((words))` an
+  ellipse, `id{{words}}` a hexagon and `id)words(` a cloud; a line of words alone is a rounded box. Choose it
+  in File, Open diagram, drop it on the drawing, or hand it to `superglass new --from` or to an agent. Such
+  a block in a Markdown file opens by Open diagram or a drop. The icon and the classes of a node are left
+  out, and the message after opening says how many.
 - The example pack with an icon set, `examples/packs/chalk`, has a README. Open the folder and you
   read the pack's name and its sentence, how to install it, how many pictures the set has of its own
   and where you choose the set once the pack is installed.

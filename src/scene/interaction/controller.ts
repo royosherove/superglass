@@ -1709,6 +1709,7 @@ export function attachInteraction(stage: HTMLElement): () => void {
       dotHostId: null,
       hotDot: null,
       carriedTo: null,
+      carriedOnWall: null,
       hotEnd: null,
       pullCursor: null,
       stagePressed: false,

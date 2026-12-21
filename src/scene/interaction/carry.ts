@@ -10,6 +10,7 @@ import { nearDots, offersDots, readableNameAway } from './dotsUp'
 import type { ScreenPoint } from './marquee'
 import { askDot, GRAB_PX, onWayToDot } from './view/dotTake'
 import { useVisuals } from './visuals'
+import { wallOf } from './wallPlaces'
 
 /**
  * A connector's end while it is carried: where it would land, and what the dots show of it (ARCHITECTURE.md
@@ -47,6 +48,12 @@ function dotOf(found: Landing | null): DotSide | null {
   return at && standsOnDot(at) ? at.side : null
 }
 
+/** What a drag shows of the end it carries, beyond the dots. */
+export interface CarriedShows {
+  /** The places of a tall wall that the end is on. Not for an end that keeps no height: it would light a place where the end does not stay. */
+  wallPlaces: boolean
+}
+
 /**
  * Where an end carried to `pointer` (client pixels; `ray` is the pointer's ray) would attach, and the word for
  * the dots: the shape it found shows its four dots, and the dot whose point the end stands on is drawn larger,
@@ -55,6 +62,9 @@ function dotOf(found: Landing | null): DotSide | null {
  * (`findLanding`). The readable name under a shape is where the stage draws it, so it is said from here too.
  *
  * `ahead` is an answer that comes before the rule: the end's own wall at the back of its shape (the 3D view).
+ *
+ * On a wall of a shape that stands tall the answer says a height too: that wall is told with the place of its
+ * nine that the end stands on (`carriedOnWall`), unless `shows` says that this drag keeps none.
  */
 export function landCarried(
   doc: ArchDocument,
@@ -62,18 +72,23 @@ export function landCarried(
   pointer: ScreenPoint,
   options: Omit<LandingOptions, 'dots' | 'readableName'>,
   ahead: Landing | null = null,
+  shows: CarriedShows = { wallPlaces: true },
 ): Landing | null {
   const upId = dotsUpFor(doc, pointer)
   // `pointer` is where `ray` is seen, and the readable names are measured as they are seen.
   const readableName = (node: NodeItem): number | null => readableNameAway(node, pointer)
   const found = ahead ?? findLanding(doc, ray, { ...options, dots: dotsAsDrawn(doc, upId), readableName })
   const nodeId = found ? found.node.id : upId
-  // With the snap off (Mod held) no dot holds: the dots stay drawn and none grows.
-  useVisuals.setState({ carriedTo: nodeId ? { nodeId, dot: options.snap ? dotOf(found) : null } : null })
+  const wall = found && shows.wallPlaces ? wallOf(found.attachment) : null
+  // With the snap off (Mod held) no dot and no place holds: the dots and the places stay drawn, none grows and none is lit.
+  useVisuals.setState({
+    carriedTo: nodeId ? { nodeId, dot: options.snap ? dotOf(found) : null } : null,
+    carriedOnWall: found && wall ? { nodeId: found.node.id, side: wall.side, held: options.snap ? wall.held : null } : null,
+  })
   return found
 }
 
-/** The end is carried no longer, or is back where it was picked up: no dots are up for it. */
+/** The end is carried no longer, or is back where it was picked up: no dots and no places of a wall are up for it. */
 export function endCarry(): void {
-  if (useVisuals.getState().carriedTo) useVisuals.setState({ carriedTo: null })
+  if (useVisuals.getState().carriedTo) useVisuals.setState({ carriedTo: null, carriedOnWall: null })
 }

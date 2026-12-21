@@ -138,6 +138,21 @@ function holdReach(length: number, scale: number): number {
 const FOOT = END_RISE_BOUNDS.least
 /** The middle of a wall as a rise. */
 const HALF_WAY_UP = 0.5
+/**
+ * The three heights of a wall that hold an end let go close to them, as rises, from the foot up. One list for
+ * the rule (`riseOnWall`) and for whoever shows the places (interaction/wallPlaces.ts).
+ */
+export const WALL_RISES = [FOOT, HALF_WAY_UP, END_RISE_BOUNDS.most] as const
+
+/** The middle of a side as an offset: where its connection dot points. */
+const MIDDLE = 0
+/** The two ends of a side as offsets: corners of the shape. */
+const SIDE_ENDS = [-1, 1] as const
+/**
+ * The three places across a side that hold an end let go close to them, as offsets, in the order they stand
+ * along it. One list for the rule (`holdNear`) and for whoever shows the places.
+ */
+export const SIDE_HOLDS = [SIDE_ENDS[0], MIDDLE, SIDE_ENDS[1]] as const
 
 /**
  * The rise of an end let go where the pointer meets a wall of a shape that stands tall (`hasTallWalls`): the
@@ -154,8 +169,8 @@ function riseOnWall(node: NodeItem, options: AttachOptions): number | undefined 
   if (options.snap) {
     const reach = holdReach(tall, wall.scale)
     let best: { rise: number; distance: number } | null = null
-    for (const [rise, at] of [[FOOT, wall.foot], [HALF_WAY_UP, tall / 2], [END_RISE_BOUNDS.most, tall]]) {
-      const distance = Math.abs(wall.height - at)
+    for (const rise of WALL_RISES) {
+      const distance = Math.abs(wall.height - (rise === FOOT ? wall.foot : rise * tall))
       if (distance < reach && (!best || distance < best.distance)) best = { rise, distance }
     }
     if (best) return best.rise
@@ -178,7 +193,7 @@ function middleNear(outline: readonly Vec2[], place: Vec2, sides: readonly Compa
   const extent = extentOf(outline)
   let best: { side: CompassSide; distance: number } | null = null
   for (const side of sides) {
-    const middle = sideAnchor(outline, side, 0)
+    const middle = sideAnchor(outline, side, MIDDLE)
     const distance = Math.hypot(place.x - middle.x, place.z - middle.z)
     if (distance < holdReach(sideLength(side, extent), scale) && (!best || distance < best.distance)) best = { side, distance }
   }
@@ -196,7 +211,7 @@ type Hold = Exclude<Attachment, { side: 'auto' }>
 function endNear(outline: readonly Vec2[], place: NearestAnchor, keep: CompassSide | undefined, scale: number): Hold | null {
   const extent = extentOf(outline)
   for (const side of keep && keep !== place.side ? [keep, place.side] : [place.side]) {
-    for (const offset of [-1, 1]) {
+    for (const offset of SIDE_ENDS) {
       const end = sideAnchor(outline, side, offset)
       if (Math.hypot(place.point.x - end.x, place.point.z - end.z) < holdReach(sideLength(side, extent), scale)) return { side, offset }
     }
@@ -211,7 +226,7 @@ function endNear(outline: readonly Vec2[], place: NearestAnchor, keep: CompassSi
  */
 function holdNear(outline: readonly Vec2[], place: NearestAnchor, sides: readonly CompassSide[], keep: CompassSide | undefined, scale: number): Hold | null {
   const middle = middleNear(outline, place.point, sides, scale)
-  return middle ? { side: middle, offset: 0 } : endNear(outline, place, keep, scale)
+  return middle ? { side: middle, offset: MIDDLE } : endNear(outline, place, keep, scale)
 }
 
 /**
@@ -271,12 +286,12 @@ export function attachmentAt(node: NodeItem, worldPoint: { x: number; z: number 
  */
 function riseSaid(attachment: Attachment): number | undefined {
   if (attachment.side === 'auto') return undefined
-  return attachment.rise ?? (attachment.offset === 0 ? FOOT : undefined)
+  return attachment.rise ?? (attachment.offset === MIDDLE ? FOOT : undefined)
 }
 
 /** True for an attachment that puts its end on the dot of a side: on the middle of the side, at the foot. */
 export function standsOnDot(attachment: Attachment): attachment is Hold {
-  return attachment.side !== 'auto' && attachment.offset === 0 && riseSaid(attachment) === FOOT
+  return attachment.side !== 'auto' && attachment.offset === MIDDLE && riseSaid(attachment) === FOOT
 }
 
 /**

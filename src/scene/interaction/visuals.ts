@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import type { HomeLoopEnd, HomeLoopEndRefused, HomeLoopRefused } from '../../geometry/homeLoopLayout'
+import type { CompassSide } from '../../geometry/outline'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { Color, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import type { DrawnHomeLoop } from '../homeLoops/drawn'
 import type { DotSide } from './dots'
 import type { GuideLine } from './snapping'
+import type { PlaceHeld } from './wallPlaces'
 
 /**
  * What the interaction controller wants drawn right now. The controller writes it; the in-scene visuals
@@ -101,6 +103,13 @@ export interface InteractionVisuals {
    * `landCarried` (carry.ts) alone; null while nothing is carried, and while the end has found no shape.
    */
   carriedTo: { nodeId: ID; dot: DotSide | null } | null
+  /**
+   * While a carried end is on a wall of a shape that stands tall (the 3D view): that shape, the side whose wall
+   * it is, and the place of the wall's nine that holds the end, null where none does. The wall then shows its
+   * places (view/WallMarks.tsx). Written by `landCarried` alone; null wherever `carriedTo` is null, and where
+   * the answer says no height: from above, on a dot, over the middle of the top face, on a low shape.
+   */
+  carriedOnWall: { nodeId: ID; side: CompassSide; held: PlaceHeld | null } | null
   /** The end of an unselected connector that a press would take hold of: the pointer is on its last few pixels. */
   hotEnd: { edgeId: ID; end: 'source' | 'target' } | null
   /**
@@ -152,6 +161,7 @@ export const useVisuals = create<InteractionVisuals>()(() => ({
   dotHostId: null,
   hotDot: null,
   carriedTo: null,
+  carriedOnWall: null,
   hotEnd: null,
   litHomeLoopId: null,
   pullCursor: null,

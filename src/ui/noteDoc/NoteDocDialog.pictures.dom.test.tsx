@@ -104,6 +104,7 @@ async function open(doc: ArchDocument = drawing()): Promise<void> {
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.clear()
   vi.mocked(encode).mockReset().mockResolvedValue(from(PNG))
   vi.mocked(pickFiles).mockReset().mockResolvedValue([FILE])
   useUI.setState({ dialog: null, selection: { nodeIds: [], edgeIds: [] } })

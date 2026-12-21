@@ -1,10 +1,11 @@
 import { LOOKS, shapeOutOfLook } from '../../look/palette'
 import type { Look } from '../../look/palette'
 import { FILL_DIRECTION_USUAL, fillRunShade, shapeFillRun, withFillRun, withoutFillRun } from '../../model/fillRun'
-import type { DocSettings, ID, NodeItem, NodeStyle, ShapeKind } from '../../model/types'
+import type { DocSettings, NodeItem, NodeStyle, ShapeKind } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LOOK_NAMES, lookTitle } from '../../ui/look/words'
+import { restyle } from '../../ui/shapeColours/write'
 import { selectedNodes } from '../context'
 import { getCommand, registerCommands } from '../registry'
 import { ADD_GRADIENT, ADD_GRADIENT_AGAIN, fillIsOfTheLook, GRADIENT_COMMAND, NO_GRADIENT_HERE, REMOVE_GRADIENT, REMOVE_GRADIENT_AGAIN } from './gradientWords'
@@ -77,23 +78,42 @@ function fillOfTheLook(node: NodeItem, settings: DocSettings): boolean {
 }
 
 /**
- * Why the command is greyed: no shape is selected, none of the selected shapes is of a kind that draws a gradient,
- * or the look of the drawing coloured the fill of one that does. One such shape greys it for the whole selection:
- * no shape is passed by without a word.
+ * Why no gradient is laid on these shapes or taken off them: none of them is of a kind that draws a gradient, or
+ * the look of the drawing coloured the fill of one that does. One such shape answers for them all: no shape is
+ * passed by without a word. The command asks it of the selected shapes, the row "Fill" of the shapes that it shows.
  */
-export function whyNoGradient(): string | undefined {
-  const nodes = selectedNodes()
-  if (nodes.length === 0) return NO_SHAPE
+export function whyNoGradientOn(nodes: readonly NodeItem[]): string | undefined {
   if (!nodes.some((node) => drawsGradient(node.kind))) return NO_GRADIENT_HERE
   const { settings } = useDoc.getState().doc
   const look = lookOf(settings)
   return look && nodes.some((node) => drawsGradient(node.kind) && fillOfTheLook(node, settings)) ? fillIsOfTheLook(LOOK_NAMES[look], lookTitle('none')) : undefined
 }
 
+/** Why the command is greyed: no shape is selected, or no gradient is laid on the selected shapes (`whyNoGradientOn`). */
+export function whyNoGradient(): string | undefined {
+  const nodes = selectedNodes()
+  return nodes.length === 0 ? NO_SHAPE : whyNoGradientOn(nodes)
+}
+
 /** The fill of a shape running downward from its colour into a shade of that colour. The usual direction is said, so a direction that stood goes off. */
 function withGradient(node: NodeItem): NodeStyle {
   const { fill } = node.style
   return withFillRun(node.style, { from: fill, to: fillRunShade(fill), direction: FILL_DIRECTION_USUAL })
+}
+
+const idsOf = (nodes: readonly NodeItem[]) => nodes.map((node) => node.id)
+
+/** Each of these shapes without its gradient, in one step of the store: its first colour again, as it was written. */
+function withoutGradients(nodes: readonly NodeItem[]): void {
+  restyle(idsOf(nodes), withoutFillRun)
+}
+
+/**
+ * The gradient taken off these shapes, as the command takes it off the selected ones: for the row "Fill", which
+ * shows the shapes that it was drawn for. Nothing is written where no gradient is laid on them (`whyNoGradientOn`).
+ */
+export function takeGradientOff(nodes: readonly NodeItem[]): void {
+  if (whyNoGradientOn(nodes) === undefined) withoutGradients(nodes.filter((node) => drawsGradient(node.kind)))
 }
 
 /**
@@ -105,19 +125,8 @@ function withGradient(node: NodeItem): NodeStyle {
 export function turnGradient(): void {
   if (whyNoGradient() !== undefined) return
   const nodes = selectedNodes().filter((node) => drawsGradient(node.kind))
-  const removes = pressRemoves(nodes)
-  const styles = new Map<ID, NodeStyle>()
-  for (const node of nodes) {
-    if (removes) styles.set(node.id, withoutFillRun(node))
-    else if (!runs(node)) styles.set(node.id, withGradient(node))
-  }
-  if (styles.size === 0) return
-  useDoc.getState().apply((draft) => {
-    for (const [id, style] of styles) {
-      const node = draft.nodes[id]
-      if (node) node.style = style
-    }
-  })
+  if (pressRemoves(nodes)) withoutGradients(nodes)
+  else restyle(idsOf(nodes), (node) => (runs(node) ? null : withGradient(node)))
 }
 
 /**
