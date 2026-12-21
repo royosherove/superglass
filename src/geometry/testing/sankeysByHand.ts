@@ -154,3 +154,12 @@ export function seededByHand(seed: number, mostBars: number): string {
   const standing = Object.keys(hand).filter(() => seed % 2 === 0 || next() < 0.5)
   return serializeDocument(saidByHand(doc, hand, standing))
 }
+
+/** The entries with which bars of a column say the slot so many places further down, or further up where the number is under nought: the bars by their number from the top. */
+export function sayingSlots(column: ArchDocument, slots: Readonly<Record<number, number>>): Hand {
+  const fed = fedOf(column)
+  return Object.fromEntries(Object.entries(slots).map(([nth, by]) => [fed[Number(nth)].id, { z: hundredth(fed[Number(nth) + by].z - fed[Number(nth)].z) }]))
+}
+
+/** The two files of a column with entries: every bar by hand where its entry says, and every bar where it is laid. */
+export const bothWays = (column: ArchDocument, hand: Hand): string[] => [serializeDocument(saidByHand(column, hand)), serializeDocument(saidByHand(column, hand, []))]

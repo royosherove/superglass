@@ -36,6 +36,7 @@ async function draw(
   legend: boolean,
   pdf: boolean,
   bands: SvgOptions['bands'],
+  pictures: SvgOptions['pictures'],
   leave: AbortSignal,
 ): Promise<{ blob: Blob; leftOut: string }> {
   if (source === 'view') {
@@ -56,7 +57,7 @@ async function draw(
   // preview alone: the file that is made of the same drawing may hold what its preview leaves out.
   // The table and the flat drawing tell this preview's own hearer of each picture that they leave out: a file that is made meanwhile does not hear it.
   const { made, leftOut } = await hearingWhatAPreviewLeavesOut(async (hear) => {
-    const drawn = renderSvg(doc, { background: page, embedFont: true, drawnPictures: await drawnPictures([doc], hear, leave), tell: hear, bands, ...shownShapes() })
+    const drawn = renderSvg(doc, { background: page, embedFont: true, drawnPictures: await drawnPictures([doc], hear, leave), tell: hear, bands, pictures, ...shownShapes() })
     // The flat text holds every photo, and a PDF does not: which ones the file will leave out is asked of the PDF's own gathering, and said with this preview.
     if (pdf) await (await import('../pdf')).tellWhatAPdfLeavesOut(doc, shownShapes(), hear, leave)
     return drawn
@@ -95,6 +96,8 @@ export function usePreview(plan: PreviewPlan | null, paused: boolean): PreviewSt
   const pdf = plan?.pdf === true
   // Slides hold each band of a Sankey in one colour, and so does the picture of them.
   const bands = plan?.slides === true ? 'one-colour' : undefined
+  // A PDF and slides hold a fill of a picture that runs from one colour to the next in one colour, and so does the picture of them.
+  const pictureRuns = pdf || plan?.slides === true ? 'one-colour' : undefined
   const request = source ? `${source}|${aspect.toFixed(4)}|${background}|${framing}|${run ? 'run' : 'bare'}|${legend ? 'legend' : 'plain'}|${pdf ? 'pdf' : 'other'}|${bands ?? 'blended'}` : null
   const pictures = useOfficialArt() // an official picture that comes after its square: the preview is drawn again with it
 
@@ -102,7 +105,7 @@ export function usePreview(plan: PreviewPlan | null, paused: boolean): PreviewSt
     if (!source || !request || paused) return
     let stale = false
     const timer = setTimeout(() => {
-      draw(source, aspect, background, framing, run, legend, pdf, bands, (leaving.current ??= new AbortController()).signal).then(
+      draw(source, aspect, background, framing, run, legend, pdf, bands, pictureRuns, (leaving.current ??= new AbortController()).signal).then(
         ({ blob, leftOut }) => {
           if (stale) return
           if (shown.current) URL.revokeObjectURL(shown.current)
@@ -119,7 +122,7 @@ export function usePreview(plan: PreviewPlan | null, paused: boolean): PreviewSt
       stale = true
       clearTimeout(timer)
     }
-  }, [source, aspect, background, framing, run, legend, pdf, bands, request, paused, pictures])
+  }, [source, aspect, background, framing, run, legend, pdf, bands, pictureRuns, request, paused, pictures])
 
   useEffect(
     () => () => {

@@ -101,6 +101,12 @@ export interface NodeStyle {
   picture?: ID
   /** The width of one tile of that picture, in world units. Absent: the picture lies once. Never without `picture`. */
   pictureTile?: number
+  /** The colour where a fill that runs starts (./fillRun.ts). Absent: the fill is one colour. Never without `fillTo`; `fill` is then the middle of the two. */
+  fillFrom?: Color
+  /** The colour where that fill ends. Absent: the fill is one colour. Never without `fillFrom`. */
+  fillTo?: Color
+  /** Which way that fill runs: `right`, `up` or `left`, or a word of a newer build, which runs downward here. Absent: downward. Never stored as `down`, never without the two colours. */
+  fillDirection?: string
 }
 
 /**

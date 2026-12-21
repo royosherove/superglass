@@ -53,18 +53,32 @@ export function holdsRun(svg: string): boolean {
 }
 
 /**
+ * How whoever writes a picture names a run that an element is filled with: the id under which the gradient of
+ * that run lies, or null where the text holds no gradient for it. It is asked with the run as it is kept.
+ */
+export type NamesRun = (run: Run) => string | null
+
+/**
+ * The fill of an element as it is written. An element runs only while the colour painted on it is still the
+ * middle of its run, and only where `named` has a name for that run; else it is its one flat colour.
+ */
+function fillWritten(e: ArtElement, bodyFill: Color | undefined, named: NamesRun): string {
+  const flat = flatFill(e, bodyFill)
+  if (flat === null) return 'none'
+  const run = e.run && keptRun(e.run)
+  if (!run || !paintsAsRun(run) || !stillTheMiddle(flat, run)) return flat
+  const id = named(run)
+  return id === null ? flat : `url(#${id})`
+}
+
+/**
  * The elements of a standalone picture and, before them, the runs that their fills name: each different run
- * once, named `g` with a number by first use, as the artwork format writes them. An element runs only while
- * the colour painted on it is still the middle of its run; under any other colour it is that one colour.
+ * once, named `g` with a number by first use, as the artwork format writes them.
  */
 function standaloneMarkup(art: Artwork, bodyFill: Color | undefined): string {
   const numbers = new Map<string, number>()
   let runs = ''
-  const fillOf = (e: ArtElement): string => {
-    const flat = flatFill(e, bodyFill)
-    if (flat === null) return 'none'
-    const run = e.run && keptRun(e.run)
-    if (!run || !paintsAsRun(run) || !stillTheMiddle(flat, run)) return flat
+  const named: NamesRun = (run) => {
     const key = runKey(run)
     let n = numbers.get(key)
     if (n === undefined) {
@@ -72,9 +86,9 @@ function standaloneMarkup(art: Artwork, bodyFill: Color | undefined): string {
       numbers.set(key, n)
       runs += runSvg(run, n)
     }
-    return `url(#g${n})`
+    return `g${n}`
   }
-  const elements = art.elements.map((e) => element(e, fillOf(e))).join('')
+  const elements = art.elements.map((e) => element(e, fillWritten(e, bodyFill, named))).join('')
   return runs ? `${DEFS}${runs}</defs>${elements}` : elements
 }
 
@@ -105,15 +119,19 @@ export interface ArtPlacement {
 
 /**
  * An SVG <g> that draws the artwork at a place and size inside a larger drawing. Like the stage, it fits the
- * picture into the shape's size without stretching it (see `artFit`).
+ * picture into the shape's size without stretching it (see `artFit`). With `named`, a fill that runs from one
+ * colour to the next names the gradient that the drawing holds for it: a run is said in the picture's own
+ * units, which the group brings, so one gradient serves the picture at every place, size and turn. Without it
+ * every fill is one flat colour.
  */
-export function artGroup(art: Artwork, at: ArtPlacement): string {
+export function artGroup(art: Artwork, at: ArtPlacement, named?: NamesRun): string {
   const fit = artFit(art, at.width, at.depth)
   const transform =
     (at.rotation ? `rotate(${f(at.rotation)} ${f(at.cx)} ${f(at.cy)}) ` : '') +
     `translate(${f(at.cx - fit.width / 2)} ${f(at.cy - fit.depth / 2)}) scale(${f(fit.scale)})`
   const opacity = at.opacity !== undefined && at.opacity < 1 ? ` opacity="${f(at.opacity)}"` : ''
-  return `<g transform="${transform}"${opacity}>${artElementsMarkup(art, at.fill)}</g>`
+  const elements = named ? art.elements.map((e) => element(e, fillWritten(e, at.fill, named))).join('') : artElementsMarkup(art, at.fill)
+  return `<g transform="${transform}"${opacity}>${elements}</g>`
 }
 
 /** A data: URL of the artwork as an SVG image (for <img>, PowerPoint pictures and textures). */

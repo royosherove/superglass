@@ -1,7 +1,8 @@
 import { artElementsMarkup, artFit, artGroup } from '../art'
-import type { Artwork } from '../art'
+import type { Artwork, NamesRun } from '../art'
 import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
+import { runKey, runSvgUnder } from '../art/run'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { artBox, buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
@@ -96,6 +97,12 @@ export interface SvgOptions {
    * hears of each. Left out, a band turns from the colour of one bar to that of the other.
    */
   bands?: 'one-colour'
+  /**
+   * How a fill of a picture that runs from one colour to the next is drawn where this text is the picture of a
+   * file that holds such a fill in one colour (the preview of a PDF and of slides): `'one-colour'`, the colour at
+   * the middle of the run; `tell` hears of each shape. Left out, the fill runs: its gradient lies in the head.
+   */
+  pictures?: 'one-colour'
   /** Asked once with how much the picture draws (`drawnOnPages`, flat/drawn.ts), before a letter of the text is made. What it throws ends the export. */
   beforeDrawing?: (drawn: number) => void
   /** Asked again and again while the picture is laid out (`FlatOptions.whileWorking`) and, once `beforeDrawing` has been asked, while its text is written (`FlatSvgOptions.whileWorking`). What it throws ends the export. */
@@ -141,8 +148,8 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     tell,
     whileWorking: opts.whileWorking,
   })
-  // The file draws no fill that runs from one colour to the next: each picture is in its flat colours, and `tell` hears of it.
-  const flat = picturesInOneColour(opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid, tell)
+  const banded = opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid
+  const flat = opts.pictures === 'one-colour' ? picturesInOneColour(banded, tell) : banded
   opts.beforeDrawing?.(drawnOnPages([flat]))
   let fontCss = ''
   if (opts.embedFont) {
@@ -238,7 +245,9 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     writing: askedWhileWriting(options.whileWorking),
     id: idMaker(),
     signs: new Map(),
+    run: (run) => runs.named(run),
   }
+  const runs = runEntries(ctx.id)
   const signs = zoneSignsOf(flat)
   for (const artwork of signs.keys()) ctx.signs.set(artwork, ctx.id('picture', artwork, 'picture'))
   const hasPictures =
@@ -261,12 +270,15 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   if (options.fontCss) out.push(`  <defs><style>${escapeText(options.fontCss)}</style></defs>`)
   // The picture of a sign lies here once, exactly as its artwork draws it: every zone that wears it points at it.
   if (signs.size > 0) out.push('  <defs>', ...Array.from(signs, ([artwork, art]) => `    <g${attrs({ id: ctx.signs.get(artwork) })}>${artElementsMarkup(art)}</g>`), '  </defs>')
+  const afterSigns = out.length
   if (flat.background !== null) {
     out.push(`  <rect${attrs({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, fill: flat.background })}/>`)
   }
   // One line at a time: a layer may hold more lines than a call takes arguments.
   for (const layer of flat.layers) for (const line of indent(layerSvg(layer, ctx), 1)) out.push(line)
   if (flat.states) out.push(...indent(keySvg(flat.states, ctx), 1))
+  // The gradients of the pictures lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
+  if (runs.entries.length > 0) out.splice(afterSigns, 0, ['  <defs>', ...indent(runs.entries, 2), '  </defs>'].join('\n'))
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
 }
@@ -284,6 +296,29 @@ interface Context {
   id: (prefix: string, name: string, fallback: string) => string
   /** The id under which the picture of a sign lies in the head of the file, by the id of its artwork. */
   signs: Map<string, string>
+  /** The id under which the gradient of a run of a picture lies in the head of the file. */
+  run: NamesRun
+}
+
+/**
+ * The gradients of the pictures of a file: each different run once (`runKey`), in the order in which the shapes
+ * that are written name them, under an id of the file's own maker. An id holds nothing of a picture, a shape or
+ * a layer: a run is said in the units of its picture, so one entry serves every shape that wears it.
+ */
+function runEntries(id: Context['id']): { named: NamesRun; entries: string[] } {
+  const ids = new Map<string, string>()
+  const entries: string[] = []
+  const named: NamesRun = (run) => {
+    const key = runKey(run)
+    let name = ids.get(key)
+    if (name === undefined) {
+      name = id('run', '', 'fill')
+      ids.set(key, name)
+      entries.push(runSvgUnder(run, name))
+    }
+    return name
+  }
+  return { named, entries }
 }
 
 /** The pictures of the signs that the zones of a page wear, each once, by the id of its artwork. */
@@ -449,7 +484,7 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
       // One picture, faded as a whole: nothing of the artwork shows through anything else of it.
       const box = artBox(shape)
       drawn.push(`<image${attrs({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, opacity: shape.opacity, 'xlink:href': picture })}/>`)
-    } else drawn.push(faded ? artGroup(fadedArtwork(shape.art, shape.opacity), place) : artGroup(shape.art, { ...place, opacity: shape.opacity }))
+    } else drawn.push(faded ? artGroup(fadedArtwork(shape.art, shape.opacity), place, ctx.run) : artGroup(shape.art, { ...place, opacity: shape.opacity }, ctx.run))
   } else if (body.length && shape.opacity < 1 && apart === 1) {
     drawn.push(`<g${attrs({ opacity: shape.opacity })}>`, ...indent(body, 1), '</g>')
   } else {

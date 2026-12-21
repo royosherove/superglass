@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ArchDocument, ID, SankeyHand } from '../model/types'
+import type { ID, SankeyHand } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { BY_HAND, hundredth } from './sankeyLaid'
-import { columnOf, fedOf, pass, recordKept, saidByHand, seeded } from './testing/sankeysByHand'
+import { bothWays, columnOf, fedOf, pass, recordKept, saidByHand, sayingSlots, seeded } from './testing/sankeysByHand'
 
 /**
  * A column of which some bars say by hand the slot of another bar of the column is the same drawing however
@@ -19,15 +19,6 @@ function unsteady(file: string): string[] {
   if (!recordKept(file, texts)) wrong.push('the record changed')
   return wrong
 }
-
-/** The entries with which bars of a column say the slot so many places further down, or further up where the number is under nought: the bars by their number from the top. */
-function sayingSlots(column: ArchDocument, slots: Readonly<Record<number, number>>): Hand {
-  const fed = fedOf(column)
-  return Object.fromEntries(Object.entries(slots).map(([nth, by]) => [fed[Number(nth)].id, { z: hundredth(fed[Number(nth) + by].z - fed[Number(nth)].z) }]))
-}
-
-/** The two files of a column with entries: every bar by hand where its entry says, and every bar where it is laid. */
-const bothWays = (column: ArchDocument, hand: Hand): string[] => [serializeDocument(saidByHand(column, hand)), serializeDocument(saidByHand(column, hand, []))]
 
 describe('bars of one length that say the slot of another bar of their column', () => {
   it.each<[number, Record<number, number>]>([

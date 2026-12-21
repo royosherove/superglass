@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderSvg } from '../../export/svg'
+import { drawingOfPictures, entriesOf, fillsNamed, idsOf, kite, lantern, ROSE_TO_NAVY, TEAL_TO_OCHRE } from '../../export/testing/lanterns'
 import { scenariosOf } from '../../model/factory'
 import { loadSample, SAMPLES } from '../index'
 import { BLANK, exampleCards, loadThumbnails } from './catalog'
@@ -231,5 +233,20 @@ describe('thumbnails drawn by the real SVG exporter', () => {
 
   it('draws them once and hands out the same pictures afterwards', async () => {
     expect(await loadThumbnails()).toBe(await loadThumbnails())
+  })
+})
+
+describe('two cards of one drawing whose pictures run, side by side in one page', () => {
+  it('share no id, and each fill names a gradient of its own card', () => {
+    const doc = drawingOfPictures([{ text: lantern(ROSE_TO_NAVY, TEAL_TO_OCHRE) }, { text: kite(TEAL_TO_OCHRE) }])
+    const scopes = ['ex-first', 'ex-second']
+    const cards = scopes.map((scope) => thumbnailMarkup(doc, renderSvg, scope) ?? '')
+    const ids = cards.flatMap(idsOf)
+    expect(new Set(ids).size).toBe(ids.length)
+    cards.forEach((card, at) => {
+      const [rose, teal] = [`${scopes[at]}-run-fill`, `${scopes[at]}-run-fill-2`]
+      expect(entriesOf(card).map(({ id }) => id)).toEqual([rose, teal])
+      expect(fillsNamed(card)).toEqual([rose, teal, teal])
+    })
   })
 })

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../../../testing/time'
 import type { ExplanationBlock } from '../../../model/types'
+import { linked } from './noteDocLinkStep'
 import { asKind, BLOCKS_FULL, deleted, marked, newParagraph, NO_ROOM, typed } from './noteDocSteps'
 import type { Caret, Stepped } from './noteDocSteps'
 import { blocksOfNote, sign } from './noteDocStepsTexts'
@@ -73,6 +74,19 @@ describe('the cost of one step on a note as it looks', () => {
       expect(closed.ok && closed.caret.bare).toBe(true)
       expect(handed).toMatchObject({ writes: 2, reads: 1 })
       expect(handed.characters).toBeLessThanOrEqual(size + 8 + begun.length + last.length)
+    }
+  })
+
+  it('is the note written twice and read once for an address put on a range: the rule of the address and the look at what was read back write and read nothing more', () => {
+    const address = 'https://notes.example/a'
+    for (const size of [2_500, 5_000, 9_900]) {
+      const note = noteOf(size)
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      expect(linked(note, { from: { ...middle, offset: 0 }, to: { ...middle, offset: 4 } }, address).ok).toBe(true)
+      expect(handed).toMatchObject({ writes: 2, reads: 1 })
+      expect(handed.characters).toBeGreaterThan(size * 0.9)
+      // The address and the four signs that hold it are read with the note.
+      expect(handed.characters).toBeLessThanOrEqual(size + 8 + address.length + 4)
     }
   })
 

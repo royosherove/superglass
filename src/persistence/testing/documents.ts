@@ -97,10 +97,14 @@ type CompleteShape =
  * a concept, so a shape theme draws it, and such a shape holds nothing that a look kept but the wash of a zone;
  * none of the fixture is a zone. drawingLook.test.ts holds those values on plain shapes and on zones. Nor does a
  * shape wear a picture (`picture`, `pictureTile`): the fixture has no table of files to name one of.
- * validate.pictureFill.test.ts holds those two words.
+ * validate.pictureFill.test.ts holds those two words. Nor does the fill of a shape run from one colour into
+ * another (`fillFrom`, `fillTo`, `fillDirection`): the three stand only together, with the fill as the middle of
+ * the two colours, and the usual direction is said by no word, so a fixture that says each property once has no
+ * shape to say them on. validate.fillRunWords.test.ts holds those three words.
  */
 type KeptName = (typeof SHAPE_DRAWN)[keyof typeof SHAPE_DRAWN]
-type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName | 'picture' | 'pictureTile'>> & { [K in KeptName]?: never } & { picture?: never; pictureTile?: never }
+type FillRunName = 'fillFrom' | 'fillTo' | 'fillDirection'
+type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName | 'picture' | 'pictureTile' | FillRunName>> & { [K in KeptName | FillRunName]?: never } & { picture?: never; pictureTile?: never }
 
 /**
  * The settings of a drawing that leave nothing out but the picture of the canvas (`backgroundPicture`,
@@ -1455,8 +1459,10 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection'], true)) {
           const s = node.style
+          if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
+          if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
           if ('picture' in s) check(namesPicture(doc, s.picture), `${w} picture`)
           if ('pictureTile' in s) check('picture' in s && num(s.pictureTile, 5, 100_000), `${w} width of a tile of its picture`)
           check(hex(s.fill), `${w} fill`)

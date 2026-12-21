@@ -1763,8 +1763,10 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
   (canonical text), `artworkFor(node)`, `packArtwork(id)`, `packArtIds()`, `artworkFromText(text)`,
   `buildRelief(art, size, bodyFill)` → layers (regions with holes, top height, colour, outline) and marks, as
   plain data for the 3D scene and the GLB exporter, `artFootprint(art, width, depth)`, `artFit(art, width,
-  depth)`, `artStandingHeight(art, baseHeight)`, `artSvg(art, { fill, size })`, `artGroup(art, placement)` and
-  `artDataUrl(art)` for exporters and icons.
+  depth)`, `artStandingHeight(art, baseHeight)`, `artSvg(art, { fill, size })`, `artGroup(art, placement,
+  named?)` and `artDataUrl(art)` for exporters and icons. `artGroup` writes a fill that runs from one colour
+  to the next as a gradient only where `named` gives the id of that gradient in the drawing around it (the
+  SVG exporter keeps each different run once in the head of its file); without `named` every fill is flat.
 - **A picture is fitted into its shape and never stretched** (`artFit`): it is scaled evenly until it fits
   `size.width` x `size.depth` and centred; a shape of other proportions simply has room to spare. Everything
   that draws or measures artwork goes through `artFit` (the relief, the footprint and `artGroup` do).

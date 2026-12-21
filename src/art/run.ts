@@ -187,13 +187,24 @@ export function runKey(run: Run): string {
   return `${tag} ${rest}`
 }
 
+/** The id that a gradient may lie under: lower-case letters, digits and dashes, a letter first. */
+const ID = /^[a-z][a-z0-9-]*$/
+
 /**
- * A run as an SVG gradient named `g<n>`, in the picture's own units. Every value in it is a number written
- * here, a colour of six digits or that name: nothing of the text that a run was read from is carried.
+ * A run as an SVG gradient under `id`, in the picture's own units: for a file that holds several pictures and
+ * makes its own ids. Every value in it is a number written here, a colour of six digits or that id, and an id
+ * that is anything but lower-case letters, digits and dashes after a first letter is refused: nothing of the
+ * text that a run was read from is carried.
  */
-export function runSvg(run: Run, n: number): string {
+export function runSvgUnder(run: Run, id: string): string {
+  if (!ID.test(id)) throw new Error('The id of a gradient is lower-case letters, digits and dashes, a letter first.')
   const { tag, rest } = said(run)
-  return `<${tag} id="g${Number.isSafeInteger(n) && n >= 1 ? n : 1}" gradientUnits="userSpaceOnUse" ${rest}</${tag}>`
+  return `<${tag} id="${id}" gradientUnits="userSpaceOnUse" ${rest}</${tag}>`
+}
+
+/** A run as an SVG gradient named `g<n>`, as a picture that stands alone names its runs (`runSvgUnder`). */
+export function runSvg(run: Run, n: number): string {
+  return runSvgUnder(run, `g${Number.isSafeInteger(n) && n >= 1 ? n : 1}`)
 }
 
 /** Whether two colours are written alike, in upper or lower case. */

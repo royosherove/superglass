@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In a sticky note's editor, under "As it looks", the new "Link" button makes a link without typing
+  brackets. Select words and press "Link": a row opens with a field for the address. Type or paste
+  the address and press Enter. A web address may be typed without `https://`. To change a link or
+  remove it, click in the link and press "Link". Esc closes the row.
+- A saved SVG file and the design document now show the gradient of a picture. A PDF, slides and a
+  3D model file still show the gradient's middle colour.
 - A draw.io page that only looks like a Sankey, with pipes drawn from loose pieces and no amounts, still
   opens as a drawing, and the message now says why. `superglass new --from-drawio` and the MCP tool
   `create_diagram` say the same in their answers.
@@ -109,8 +115,7 @@
   one that an agent sends (`artSvg`), one in a drawing that you open, one that comes with a pack; a very
   heavy picture keeps some of its tops in one colour.
   A shape in a colour that you chose, a mark in a mark colour, and icons in one colour or as
-  outlines stay one colour. An SVG file, a PDF, slides and a 3D model file still show the middle
-  colour.
+  outlines stay one colour. A PDF, slides and a 3D model file still show the middle colour.
 - A PlantUML sequence diagram opens as a new diagram, with its messages as a story: a `.puml` or
   `.plantuml` file, or a block tagged `plantuml` or `puml` in a Markdown file. Each participant
   becomes a shape, an actor a person, and one connector runs from each sender to each of its

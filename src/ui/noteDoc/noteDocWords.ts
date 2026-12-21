@@ -55,3 +55,24 @@ export function linksGoTo(hosts: readonly string[]): string {
   const more = hosts.length - HOSTS_NAMED
   return `Links go to: ${hosts.slice(0, HOSTS_NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}. To follow one, copy its address from the Markdown.`
 }
+
+/** The row of an address under the buttons of the look, as a screen reader says it. */
+export const LINK_ROW = 'Address of the link'
+/** The button that lays the address of the row on the words in hand, and the one that takes their link off. */
+export const SET_LINK = 'Set link'
+export const REMOVE_LINK = 'Remove link'
+/** Where the field of the row holds no address that a link takes. It names the three kinds. */
+export const ADDRESS_NOT_TAKEN = 'That is not an address a link can go to. Type a web address (https:// or http://) or a mail address (mailto:).'
+/** Where the address is one and the selected words cannot wear it. */
+export const WORDS_NOT_A_LINK = 'These words cannot be a link. Select fewer words, with no square bracket among them.'
+
+const WORDS_NAMED = 40
+/**
+ * Before the field of the row: the words in hand, line by line, since the page cannot show them selected while
+ * the field has the keyboard. The first of them, and three dots where there are more.
+ */
+export function linkTo(lines: readonly string[]): string {
+  const signs = Array.from(lines[0] ?? '')
+  const more = signs.length > WORDS_NAMED || lines.length > 1
+  return `Link \u201c${signs.slice(0, WORDS_NAMED).join('')}${more ? '\u2026' : ''}\u201d to`
+}

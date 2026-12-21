@@ -116,6 +116,36 @@
   text-underline-offset: 0.15em;
 }
 
+/*
+ * The row of an address under the buttons of the look (./asLooks/NoteLooksLinkRow.tsx): as wide as the dialog
+ * gives it. The field takes what the words before it and the buttons after it leave.
+ */
+.note-looks__link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.note-looks__link-words {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-looks__link-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.note-looks__link .k-btn {
+  flex: none;
+}
+
 @media (max-width: 720px) {
   .note-doc {
     grid-template-columns: minmax(0, 1fr);

@@ -10,11 +10,15 @@ import { pastedPictures } from '../../explain/pictures'
 import { TOOLS } from '../../explain/words'
 import { Button, isImeKey, Toolbar } from '../../kit'
 import { TEXT_CUT } from '../noteDocBound'
+import { ADDRESS_NOT_TAKEN } from '../noteDocWords'
 import type { Way } from '../noteDocHandSteps'
-import { deleted, NOTHING_TO_DELETE, pictureLaid, sameBlocks } from './noteDocSteps'
+import { linked, linkInHand, wordsInHand } from './noteDocLinkStep'
+import { deleted, NOTHING_SELECTED, NOTHING_TO_DELETE, pictureLaid, sameBlocks } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Range as Words, Stepped } from './noteDocSteps'
 import { kindPressed, sameWordsIn } from './noteLooksLineKinds'
 import type { PressedKind } from './noteLooksLineKinds'
+import { addressTyped } from './noteLooksLinkAddress'
+import { NoteLooksLinkRow } from './NoteLooksLinkRow'
 import { inAPlate, isPicture, OPEN_LINE, openLineOf, openWordsRead, pointOf, standOf, wordsRead } from './noteLooksPlaces'
 import type { Stand } from './noteLooksPlaces'
 import type { LookSteps, Stood } from './noteLooksTyping'
@@ -67,8 +71,18 @@ const MARK_OF: Partial<Record<ToolId, Mark>> = { strong: 'strong', em: 'em', cod
 /** The tools that make the line of the caret a list item or a heading, and a paragraph again. */
 const KIND_OF: Partial<Record<ToolId, PressedKind>> = { list: 'bullet', heading: 'heading' }
 
+/** The tool that opens the row of an address for the words in hand. */
+const LINK: ToolId = 'link'
+
 /** The buttons over the look: those tools of the Markdown field, by the same words and chords and in its order. */
-const BUTTONS = TOOLS.filter((tool) => MARK_OF[tool.id] !== undefined || KIND_OF[tool.id] !== undefined)
+const BUTTONS = TOOLS.filter((tool) => tool.id === LINK || MARK_OF[tool.id] !== undefined || KIND_OF[tool.id] !== undefined)
+
+/** The words that a press on Link took in hand, the address that they wear, and the Markdown of the note at that press. */
+interface Linking {
+  words: Words
+  address: string | null
+  of: string
+}
 
 /** What an input method writes: these changes of a browser cannot be cancelled, and are read back when it ends. */
 const COMPOSES = new Set(['insertCompositionText', 'insertFromComposition', 'deleteCompositionText'])
@@ -148,6 +162,9 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   /** Counts the times the look was made anew after an input method wrote into it. */
   const [made, setMade] = useState(0)
   const [kind] = useState(fieldKind)
+  const [linking, setLinking] = useState<Linking | null>(null)
+  /** The row of an address stands for as long as the note is the one it was opened on: its places are places of that note alone. */
+  const inHand = linking !== null && linking.of === text ? linking : null
   const surface = useRef<HTMLDivElement>(null)
   /** What the page's selection becomes once the note is drawn again; undefined where it stays as it is. */
   const select = useRef<Caret | Words | null | undefined>(undefined)
@@ -199,6 +216,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   /** The Markdown and the caret as they are from now on, come to by `way` and drawn with the selection at `selects`. */
   const show = (next: Stood, way: Way, selects: Caret | Words | null = next.caret): void => {
     setWhy(null)
+    setLinking(null)
     setCaret(next.caret)
     select.current = selects
     onType(next.text, way)
@@ -252,11 +270,45 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     if (stepped) step(stepped, stepped.ok && 'from' in at ? sameWordsIn(blocks, stepped.blocks, at) : undefined)
   }
 
-  /** A press on a button over the look: its mark on the selected words, or the kind of the line. */
+  /** The row of an address goes and nothing is laid: the words in hand are selected in the look again. */
+  const closeLink = (words: Words): void => {
+    select.current = words
+    setWhy(null)
+    setLinking(null)
+  }
+
+  /** A press on Link: the row of an address opens for the selected words, or for the link of the caret; a second press closes it. */
+  const pressLink = (): void => {
+    if (inHand) return closeLink(inHand.words)
+    const at = standing()
+    if (!at) return
+    const worn = linkInHand(blocks, at)
+    const words = 'from' in at ? at : worn?.words
+    if (!words) return setWhy(NOTHING_SELECTED)
+    setWhy(null)
+    setLinking({ words, address: worn?.address ?? null, of: text })
+  }
+
+  /** The end of the row: an address laid on the words in hand, or their link taken off. One that changes nothing is no step; one that is refused keeps the row and says why. */
+  const linkStep = ({ words }: Linking, stepped: Stepped): void => {
+    if (!stepped.ok) return setWhy(stepped.why)
+    if (sameBlocks(stepped.blocks, blocks)) return closeLink(words)
+    // The field of the row has the keyboard: a step back selects the words that were in hand.
+    stepFrom({ ...drawnNow(), stood: words }, stepped, words)
+  }
+
+  const layLink = (hand: Linking, typed: string): void => {
+    const address = addressTyped(typed)
+    if (address === null) setWhy(ADDRESS_NOT_TAKEN)
+    else linkStep(hand, linked(blocks, hand.words, address))
+  }
+
+  /** A press on a button over the look: its mark on the selected words, the kind of the line, or the row of an address. */
   const pressTool = (tool: ToolId): void => {
     const [mark, kind] = [MARK_OF[tool], KIND_OF[tool]]
     if (mark) press(mark)
     else if (kind) pressKind(kind)
+    else if (tool === LINK) pressLink()
   }
 
   /** A text of the clipboard or of a drag, laid as far as a note holds; it is said where something that is seen was left out of it. */
@@ -418,17 +470,30 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     press(mark)
   }
 
+  /** Why the last key or press did nothing: under the look, or under the row of an address where that stands. */
+  const said = why !== null && (
+    <p className="note-doc__mind" role="status">
+      {why}
+    </p>
+  )
+
   return (
     <>
       <Toolbar flat className="explain-dialog__tools" aria-label="Marks">
         {BUTTONS.map((tool) => (
           // The press leaves the keyboard and the selection in the look.
-          <Button key={tool.id} size="sm" shortcut={tool.chord} onMouseDown={(event) => event.preventDefault()} onClick={() => pressTool(tool.id)}>
+          <Button key={tool.id} size="sm" shortcut={tool.chord} aria-expanded={tool.id === LINK ? inHand !== null : undefined} onMouseDown={(event) => event.preventDefault()} onClick={() => pressTool(tool.id)}>
             {tool.label}
           </Button>
         ))}
         {children}
       </Toolbar>
+      {inHand && (
+        <>
+          <NoteLooksLinkRow words={wordsInHand(blocks, inHand.words)} address={inHand.address} onLay={(typed) => layLink(inHand, typed)} onTakeOff={() => linkStep(inHand, linked(blocks, inHand.words, null))} onClose={() => closeLink(inHand.words)} />
+          {said}
+        </>
+      )}
       <div
         key={made}
         ref={surface}
@@ -458,11 +523,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
         )}
         {shown.after.length > 0 && <Explanation blocks={shown.after} live={false} as={AS_NOTE} picturesBefore={shown.before.filter((block) => block.block === 'picture').length} />}
       </div>
-      {why !== null && (
-        <p className="note-doc__mind" role="status">
-          {why}
-        </p>
-      )}
+      {!inHand && said}
     </>
   )
 }

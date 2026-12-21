@@ -100,6 +100,8 @@ export interface SankeyLaid {
   columnLines: ReadonlyMap<number, number>
   /** The bars whose place the record says by hand, by the ids of their shapes. */
   hand: ReadonlyMap<ID, BarByHand>
+  /** Whether the laying ended read as laid: written as it lies here, the Sankey is read as it is laid, so the next asking lays it the same. Not where its readings or its looks were used up first; always where no bar says a place by hand. */
+  readsAsLaid: boolean
 }
 
 /**
@@ -575,18 +577,24 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const first = lay(bars, said)
   const columnLines = new Map<number, number>()
   for (const place of first.bars.values()) columnLines.set(place.column, place.x)
-  if (said.size === 0) return { sankey, bars, bands, thickness, course, layout: first, columnLines, hand: NO_BAR_BY_HAND }
+  if (said.size === 0) return { sankey, bars, bands, thickness, course, layout: first, columnLines, hand: NO_BAR_BY_HAND, readsAsLaid: true }
   // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
   const looks = { left: BY_HAND.heldToRead }
   const less = lessTheirEntry(sankey, bars, said, first, looks)
   let laid = less.size === said.size ? first : lay(bars, less)
   let stops = new Map<ID, NotFollowed>()
   let followed = followedOf(laid, bands, said, sankey, thickness, stops)
+  let readsAsLaid = false
+  /** Whether every bar stands at the very place and with the very length of these bars, which are in the same order: one walk that ends at the first bar that stands otherwise. */
+  const standAs = (written: readonly BarStanding[]): boolean => bars.every(({ position, size }, at) => position.x === written[at].position.x && position.z === written[at].position.z && size.depth === written[at].size.depth)
   // What is laid is read again as it would be written, and laid as it is read then, until it is read as it is laid (the next asking then reads it so) or the readings are used up. A reading during which the looks run out is not laid.
+  // Bars that stand as they would be written were read so already: that first reading is the reading again, and no look is spent on a second one.
   for (let again = 0; again < BY_HAND.again && looks.left > 0; again++) {
     const written = asWritten(sankey, bars, laid, followed)
-    const read = lessTheirEntry(sankey, written, said, laid, looks)
-    if (looks.left <= 0 || readAsLaid(sankey, written, read, laid)) break
+    const read = again === 0 && standAs(written) ? less : lessTheirEntry(sankey, written, said, laid, looks)
+    if (looks.left <= 0) break
+    readsAsLaid = readAsLaid(sankey, written, read, laid)
+    if (readsAsLaid) break
     laid = lay(written, read)
     stops = new Map()
     followed = followedOf(laid, bands, said, sankey, thickness, stops)
@@ -597,7 +605,7 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
     const stop = followed.has(bar) ? undefined : stops.get(bar)
     hand.set(bar, { laid: { x, z }, followed: followed.has(bar), ...(stop && { stop }) })
   }
-  return { sankey, bars, bands, thickness, course, layout: followed.size > 0 ? withPlacesByHand(laid, bands, followed) : laid, columnLines, hand }
+  return { sankey, bars, bands, thickness, course, layout: followed.size > 0 ? withPlacesByHand(laid, bands, followed) : laid, columnLines, hand, readsAsLaid }
 }
 
 /**

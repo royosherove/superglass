@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { LISTS_12, PARAGRAPHS_150, THREE_WORDS, listsByTurns } from '../src/ui/noteDoc/asLooks/noteLooksLongTexts.ts'
 import { HANDS_KEPT } from '../src/ui/noteDoc/noteDocHandSteps.ts'
-import { FIELD, LOOKS_FIELD, MODE, MODES, TEXT_WAS_LONGER, TITLE, linksGoTo } from '../src/ui/noteDoc/noteDocWords.ts'
+import { FIELD, LINK_ROW, LOOKS_FIELD, TEXT_WAS_LONGER, linksGoTo } from '../src/ui/noteDoc/noteDocWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { AS_IT_LOOKS, BEGAN, KNOWN, MARKDOWN, labelOf, looksOf, markdownOf, noteOpen, tagsOf, way } from './noteLooksKit.ts'
 
 /*
  * A STICKY NOTE TYPED AS IT LOOKS. At the head of the dialog of a sticky note stands a switch of two: "Markdown"
@@ -20,8 +20,6 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const BEGAN = 'Ask the night shift'
-const [AS_IT_LOOKS, MARKDOWN] = MODES.map((mode) => mode.label)
 /** Where the browser keeps the size of the interface text. */
 const TEXT_SIZE = 'superglass.textSize'
 const LARGEST_TEXT = TEXT_STEPS[TEXT_STEPS.length - 1].step
@@ -35,81 +33,6 @@ const ELSEWHERE = 'pictures.example'
 const FRAGMENT = `${LT}p>Seen ${LT}b>elsewhere${LT}/b> ${LT}img src="https://${ELSEWHERE}/seen.png" alt="a picture">${LT}a href="https://${ELSEWHERE}/page">a link${LT}/a>${LT}/p>`
 /** What the same fragment says as plain text. */
 const FRAGMENT_PLAIN = 'Seen elsewhere a link'
-/** The elements that the look of a note may hold: what the one renderer draws, and the line with no words yet. */
-const KNOWN = ['BR', 'CODE', 'DIV', 'EM', 'LI', 'OL', 'P', 'SPAN', 'STRONG', 'UL']
-
-const labelOf = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.nodes.note as { label: string }).label)
-
-/**
- * A new drawing with one sticky note, its dialog open by a double click; every request to another host is counted
- * and refused. `pictures`: so many pictures of the page's own drawing, each of one colour, are the note's, and
- * the note is read as Markdown.
- */
-async function noteOpen(page: Page, query?: string, began = BEGAN, pictures = 0): Promise<{ dialog: Locator; errors: string[]; asked: string[] }> {
-  const asked: string[] = []
-  await page.route(
-    (url) => url.hostname !== '127.0.0.1',
-    (route) => {
-      asked.push(route.request().url())
-      return route.abort()
-    },
-  )
-  const errors = await openApp(page, query)
-  await page.evaluate(
-    ([label, count]) => {
-      const store = () =>
-        window.__app.useDoc.getState() as unknown as {
-          doc: { layers: { id: string }[] }
-          newDocument(name: string): void
-          addNode(node: unknown): string
-          apply(change: (draft: { nodes: Record<string, object> }) => void): void
-        }
-      store().newDocument('A note to type into')
-      const layerId = store().doc.layers[0].id
-      const drawn = ['#2f9e44', '#1971c2', '#e8590c'].slice(0, count).map((colour) => {
-        const canvas = document.createElement('canvas')
-        canvas.width = 240
-        canvas.height = 120
-        const pen = canvas.getContext('2d')!
-        pen.fillStyle = colour
-        pen.fillRect(0, 0, 240, 120)
-        return canvas.toDataURL('image/png')
-      })
-      store().addNode({ id: 'note', layerId, kind: 'note', label, x: 0, z: 0 })
-      if (drawn.length > 0) store().apply((draft) => void Object.assign(draft.nodes.note, { labelAs: 'markdown', pictures: drawn }))
-      store().addNode({ id: 'beside', layerId, kind: 'box', label: 'Night desk', x: 320, z: 0 })
-      window.__app.runCommand('view.fit')
-    },
-    [began, pictures] as const,
-  )
-  await viewAtRest(page)
-  const at = await shapeOnPage(page, 'note')
-  await page.mouse.dblclick(at.x, at.y)
-  const dialog = page.getByRole('dialog', { name: TITLE })
-  await expect(dialog.getByRole('textbox', { name: FIELD })).toBeFocused()
-  return { dialog, errors, asked }
-}
-
-const way = (dialog: Locator, name: string) => dialog.getByRole('radiogroup', { name: MODE }).getByRole('radio', { name, exact: true })
-
-/** The look that is typed into, with the keyboard in it and the caret after its last word. */
-async function looksOf(page: Page, dialog: Locator): Promise<Locator> {
-  await way(dialog, AS_IT_LOOKS).click()
-  const look = dialog.getByRole('textbox', { name: LOOKS_FIELD })
-  await look.click()
-  await page.keyboard.press('ControlOrMeta+End')
-  return look
-}
-
-const tagsOf = (look: Locator) => look.evaluate((el) => [...new Set([...el.querySelectorAll('*')].map((one) => one.tagName))].sort())
-
-/** The Markdown under both ways, read where a person reads it: in the field. */
-async function markdownOf(dialog: Locator): Promise<string> {
-  await way(dialog, MARKDOWN).click()
-  const value = await dialog.getByRole('textbox', { name: FIELD }).inputValue()
-  await way(dialog, AS_IT_LOOKS).click()
-  return value
-}
 
 test('words, Enter, Backspace, Strong and Emphasis are typed into the look of a sticky note, and Done keeps them in the note as its Markdown', async ({ page }) => {
   const { dialog, errors } = await noteOpen(page)
@@ -946,7 +869,7 @@ for (const [where, query] of [
   })
 }
 
-test('the five buttons over the look and the one that adds a picture stand whole in one row inside the dialog at the largest text in a window of 1,024 px', async ({ page }) => {
+test('the six buttons over the look and the one that adds a picture stand whole in one row inside the dialog at the largest text in a window of 1,024 px, and the row of an address stands whole under them', async ({ page }) => {
   await page.addInitScript(([key, step]) => window.localStorage.setItem(key, JSON.stringify({ step })), [TEXT_SIZE, LARGEST_TEXT] as const)
   await page.setViewportSize({ width: 1024, height: 720 })
   const { dialog, errors } = await noteOpen(page)
@@ -961,7 +884,7 @@ test('the five buttons over the look and the one that adds a picture stand whole
       return { words: one.textContent, x, y, right, whole: one.scrollWidth <= one.clientWidth }
     }),
   )
-  expect(boxes).toHaveLength(6)
+  expect(boxes).toHaveLength(7)
   for (const [at, box] of boxes.entries()) {
     // Its words are not cut, it stands on the line of the first, and after the one before it.
     expect(box.whole, `${box.words}`).toBe(true)
@@ -969,6 +892,32 @@ test('the five buttons over the look and the one that adds a picture stand whole
     if (at > 0) expect(box.x, `${box.words}`).toBeGreaterThanOrEqual(boxes[at - 1].right)
   }
   expect(boxes[0].x).toBeGreaterThanOrEqual(around.x)
-  expect(boxes[5].right).toBeLessThanOrEqual(around.x + around.width)
+  expect(boxes[6].right).toBeLessThanOrEqual(around.x + around.width)
+
+  // The row of an address for the last word: under the buttons, inside the dialog, its field and its buttons not cut.
+  await dialog.getByRole('textbox', { name: LOOKS_FIELD }).click()
+  await page.keyboard.press('ControlOrMeta+End')
+  for (let i = 0; i < 'shift'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft')
+  await row.getByRole('button', { name: 'Link', exact: true }).click()
+  const address = dialog.getByRole('group', { name: LINK_ROW })
+  await expect(address.getByRole('textbox')).toBeFocused()
+  const parts = await address.locator('input, button').evaluateAll((all) =>
+    all.map((one) => {
+      const { x, y, right, bottom, width } = one.getBoundingClientRect()
+      return { words: one.textContent, x, y, right, bottom, width, whole: one.scrollWidth <= one.clientWidth || one.tagName === 'INPUT' }
+    }),
+  )
+  expect(parts).toHaveLength(2)
+  const [field, set] = parts
+  // The dialog grew by the row: both are measured as they stand now.
+  const [grown, buttons] = [(await dialog.boundingBox())!, (await row.boundingBox())!]
+  expect(field.y).toBeGreaterThanOrEqual(buttons.y + buttons.height)
+  expect(field.x).toBeGreaterThanOrEqual(grown.x)
+  // A field wide enough to read the start of an address in.
+  expect(field.width).toBeGreaterThan(200)
+  expect(set.x).toBeGreaterThanOrEqual(field.right)
+  expect(set.whole).toBe(true)
+  expect(set.right).toBeLessThanOrEqual(grown.x + grown.width)
+  expect(set.bottom).toBeLessThanOrEqual(grown.y + grown.height)
   expect(errors).toEqual([])
 })

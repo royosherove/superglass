@@ -60,6 +60,7 @@ import { readToday, type Today } from './today'
 import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
+import { FILL_DIRECTION_USUAL, FILL_DIRECTIONS, FILL_RUN_WORDS } from './fillRun'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { END_RISE_BOUNDS } from './geometry'
 import { dropLooseWords } from './group'
@@ -1199,14 +1200,25 @@ function isThemeId(id: string): boolean {
   return isArtworkName(id, 40)
 }
 
-/** The styles of a grid as a sentence offers them: the last after "or". */
-const GRID_STYLES_SAID = `"${GRID_STYLES.slice(0, -1).join('", "')}" or "${GRID_STYLES[GRID_STYLES.length - 1]}"`
+/** Words as a sentence offers them, each in quotes: the last after "or". */
+const offered = (words: readonly string[]): string => `"${words.slice(0, -1).join('", "')}" or "${words[words.length - 1]}"`
+
+const GRID_STYLES_SAID = offered(GRID_STYLES)
 
 /** The style of a grid: a short plain word, as the id of a shape theme is. Whether this build draws such a style is not asked. */
 const gridStyle: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a style of grid like ${GRID_STYLES_SAID}` }
+
+/** The directions of a fill that a word says: the usual one is said by no word. */
+const FILL_DIRECTIONS_SAID = offered(FILL_DIRECTIONS.filter((direction) => direction !== FILL_DIRECTION_USUAL))
+
+/** The direction of a fill that runs: a short plain word, as the style of a grid is. Whether this build draws such a direction is not asked. */
+const fillDirection: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not a direction of a fill like ${FILL_DIRECTIONS_SAID}` }
 
 const shapeThemeId: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
@@ -1654,6 +1666,8 @@ function buildNode(
   const worn = wears ? readPictureFill(wears, PICTURE_WORDS.shape, files) : {}
   put(node.style, 'picture', worn.picture)
   put(node.style, 'pictureTile', worn.tile)
+  // A fill that runs is of the style as it was drawn: a settled style reads none of its words, as it reads no fill.
+  if (style) Object.assign(node.style, readFillRun(style))
   if (conceptId !== undefined) node.concept = conceptId
   // How the label reads is the word of a sticky note alone (./noteDoc.ts), and it has one value.
   const labelAs = r.optional('labelAs', choice(['markdown'] as const))
@@ -2565,6 +2579,28 @@ function readPictureFill(r: Reader, words: { picture: string; tile: string }, fi
   const tile = r.optional(words.tile, pictureTile)
   if (tile !== undefined && picture === undefined) r.warn(`"${r.path(words.tile)}" is kept only beside "${r.path(words.picture)}"; ignored.`)
   return picture === undefined ? {} : { picture, tile }
+}
+
+/**
+ * The three words of a fill that runs (./fillRun.ts) on a style: both ends as colours and, beside them, the
+ * direction as it is written, but for the usual one, which no word says. One end alone, and a direction
+ * without both ends, are left out and said. Whether the fill still is the middle of the two ends is not asked:
+ * the words are kept either way.
+ */
+function readFillRun(r: Reader): Pick<NodeStyle, 'fillFrom' | 'fillTo' | 'fillDirection'> {
+  const words = FILL_RUN_WORDS
+  const fillFrom = r.optional(words.from, color)
+  const fillTo = r.optional(words.to, color)
+  const direction = r.optional(words.direction, fillDirection)
+  if (fillFrom !== undefined && fillTo !== undefined) {
+    return direction === undefined || direction === FILL_DIRECTION_USUAL ? { fillFrom, fillTo } : { fillFrom, fillTo, fillDirection: direction }
+  }
+  const named = (word: string): string => `"${r.path(word)}"`
+  const alone = (word: string, beside: string): void => r.warn(`${named(word)} is kept only beside ${beside}; ignored.`)
+  if (fillFrom !== undefined) alone(words.from, named(words.to))
+  if (fillTo !== undefined) alone(words.to, named(words.from))
+  if (direction !== undefined) alone(words.direction, `${named(words.from)} and ${named(words.to)}`)
+  return {}
 }
 
 function isTakenName(name: string): boolean {
@@ -4893,7 +4929,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])

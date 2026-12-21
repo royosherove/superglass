@@ -194,7 +194,7 @@ const BARE: ExplanationRun = { text: '' }
 const eachOnce = (worn: readonly ExplanationRun[]): ExplanationRun[] => worn.filter((run, at) => worn.findIndex((other) => JSON.stringify(other) === JSON.stringify(run)) === at)
 
 /** A run without its address. */
-function unlinked(run: ExplanationRun): ExplanationRun {
+export function unlinked(run: ExplanationRun): ExplanationRun {
   const out: ExplanationRun = { ...run }
   delete out.link
   return out
@@ -696,10 +696,10 @@ function withMark(run: ExplanationRun, mark: Mark, on: boolean): ExplanationRun 
 }
 
 /**
- * A mark put on the words of a range, or taken off them, across marks and lines. The caret stands at the later
- * end. Marks do not move a place: the range holds the same words after.
+ * The words of a range worn another way, run by run, across marks and lines. The caret stands at the later end.
+ * What words wear does not move a place: the range holds the same words after.
  */
-export function marked(blocks: readonly ExplanationBlock[], range: Range, mark: Mark, on: boolean): Stepped {
+export function reworn(blocks: readonly ExplanationBlock[], range: Range, wear: (run: ExplanationRun) => ExplanationRun): Stepped {
   const lines = linesOf(blocks)
   const ends = endsOf(blocks, lines, range)
   if (!ends) return refused(NO_SUCH_PLACE)
@@ -709,11 +709,13 @@ export function marked(blocks: readonly ExplanationBlock[], range: Range, mark: 
     const { runs } = lines[line]
     const start = line === from.line ? from.offset : 0
     const end = line === to.line ? to.offset : Number.POSITIVE_INFINITY
-    const inside = part(runs, start, end).map((run) => withMark(run, mark, on))
-    lines[line] = { ...lines[line], runs: [...part(runs, 0, start), ...inside, ...part(runs, end, Number.POSITIVE_INFINITY)] }
+    lines[line] = { ...lines[line], runs: [...part(runs, 0, start), ...part(runs, start, end).map(wear), ...part(runs, end, Number.POSITIVE_INFINITY)] }
   }
   return settled({ lines, ...to })
 }
+
+/** A mark put on the words of a range, or taken off them. */
+export const marked = (blocks: readonly ExplanationBlock[], range: Range, mark: Mark, on: boolean): Stepped => reworn(blocks, range, (run) => withMark(run, mark, on))
 
 /**
  * The line of the caret, or every line of words that a range reaches, as a paragraph, a heading (of the size

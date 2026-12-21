@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
-import { act, useMemo, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
-import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
-import type { PicturesInHand } from '../../../model/explanationMarks'
-import { AS_NOTE } from '../../../model/explanationRead'
+import { act } from 'react'
+import { describe, expect, it } from 'vitest'
+import { marksOfBlocks } from '../../../model/explanationMarks'
 import { JPEG_ONE_PIXEL, PNG } from '../../../model/testing/pictures'
 import { TOOLS } from '../../explain/words'
 import { TEXT_CUT } from '../noteDocBound'
 import { EMPTY_ALREADY, NOTHING_SELECTED } from './noteDocSteps'
 import { blocksOfNote, HEBREW, sign } from './noteDocStepsTexts'
 import { pointOf, standOf, wordsRead } from './noteLooksPlaces'
-import { NoteLooksSurface } from './NoteLooksSurface'
-import { noSteps } from './noteLooksTyping'
+import { button, carried, composed, key, markdown, replaced, said, select, selection, shows, surface, tags } from './noteLooksDomKit'
 
 /*
  * The look of a sticky note that is typed into, in a DOM without layout and without editing: what each event of
@@ -26,82 +21,12 @@ const NOTE = 'Count the tickets\n\n- open ones\n- closed ones\n\nThen call **Dan
 const LT = sign(0x3c)
 const FRAGMENT = `${LT}img src="https://pictures.example/a.png" onerror="alert(1)">${LT}b>bold${LT}/b>`
 
-let host: HTMLElement
-let root: Root
-/** What holds the note as the dialog does: the Markdown, written out beside the look so that a row reads it. */
-function Note({ began, pictures }: { began: string; pictures?: PicturesInHand }) {
-  const [text, setText] = useState(began)
-  const blocks = useMemo(() => (pictures ? blocksOfMarks(text, pictures, AS_NOTE).blocks : blocksOfNote(text)), [text, pictures])
-  const steps = useRef(noSteps())
-  return (
-    <>
-      <NoteLooksSurface text={text} blocks={blocks} pictures={pictures} onType={setText} label="The note as it looks" steps={steps} />
-      <output>{text}</output>
-    </>
-  )
-}
-
-/** The Markdown as the note holds it now. */
-const markdown = () => document.querySelector('output')!.textContent
-const surface = () => document.querySelector<HTMLElement>('[data-testid="note-looks"]')!
-const said = () => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent ?? '')
-const shows = (began: string, pictures?: PicturesInHand) => act(() => root.render(<Note began={began} pictures={pictures} />))
-const selection = () => window.getSelection()!
-
-/** The caret of the page at a place of a line, or a range from there to a second place. */
-function select(line: number, offset: number, toLine = line, toOffset = offset): void {
-  const [from, to] = [pointOf(surface(), { line, offset })!, pointOf(surface(), { line: toLine, offset: toOffset })!]
-  act(() => selection().setBaseAndExtent(from[0], from[1], to[0], to[1]))
-}
-
 /** A change that a browser is about to make: true where the look cancelled it. */
 function about(inputType: string, data: string | null = null, isComposing = false): boolean {
   const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data, isComposing })
   act(() => void surface().dispatchEvent(event))
   return event.defaultPrevented
 }
-
-/** A word that a spell check is about to lay over the words of a line from one offset to another, as a browser says it: the range and the word are the event's. */
-function replaced(line: number, from: number, to: number, word: string): void {
-  const [start, end] = [pointOf(surface(), { line, offset: from })!, pointOf(surface(), { line, offset: to })!]
-  const named = { startContainer: start[0], startOffset: start[1], endContainer: end[0], endOffset: end[1] }
-  const event = Object.assign(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertReplacementText' }), {
-    dataTransfer: { getData: (kind: string) => (kind === 'text/plain' ? word : '') },
-    getTargetRanges: () => [named],
-  })
-  act(() => void surface().dispatchEvent(event))
-}
-
-/** An event that carries what a clipboard or a drag holds: true where the look cancelled it. */
-function carried(type: 'paste' | 'drop' | 'dragover' | 'cut', held: Record<string, string>): boolean {
-  const data = { getData: (kind: string) => held[kind] ?? '', setData: (kind: string, text: string) => void (held[kind] = text), dropEffect: 'none' }
-  const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clipboardData: data, dataTransfer: data, clientX: 0, clientY: 0 })
-  act(() => void surface().dispatchEvent(event))
-  return event.defaultPrevented
-}
-
-/** The input method ends; the look reads the page once the browser has written what it composed. */
-async function composed(data = ''): Promise<void> {
-  act(() => void surface().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data })))
-  await act(() => new Promise<void>((done) => setTimeout(done, 0)))
-}
-
-const key = (init: KeyboardEventInit) => act(() => void surface().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })))
-const button = (words: string) => [...document.querySelectorAll('button')].find((one) => one.textContent?.trim().startsWith(words))!
-/** Every element of the look by its tag, so that one made of a stranger's text would be seen. */
-const tags = () => [...new Set([...surface().querySelectorAll('*')].map((el) => el.tagName))].sort()
-
-beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-})
-
-afterEach(() => {
-  act(() => root.unmount())
-  host.remove()
-})
 
 describe('the look of a note that is typed into', () => {
   it('is a field of plain text that says its name', () => {
@@ -243,11 +168,11 @@ describe('the look of a note that is typed into', () => {
 })
 
 describe('the buttons over the look', () => {
-  it('are those of the Markdown field but Link, in its order', () => {
+  it('are those of the Markdown field, in its order', () => {
     shows(NOTE)
     const words = [...document.querySelectorAll('[aria-label="Marks"] button')].map((one) => one.textContent ?? '')
-    const asked = TOOLS.filter((tool) => tool.id !== 'link').map((tool) => tool.label)
-    expect(asked).toEqual(['Strong', 'Emphasis', 'Code', 'List', 'Heading'])
+    const asked = TOOLS.map((tool) => tool.label)
+    expect(asked).toEqual(['Strong', 'Emphasis', 'Code', 'Link', 'List', 'Heading'])
     expect(words).toHaveLength(asked.length)
     words.forEach((one, at) => expect(one.startsWith(asked[at]), `${one} at ${at}`).toBe(true))
   })
