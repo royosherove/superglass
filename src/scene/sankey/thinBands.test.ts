@@ -6,6 +6,7 @@ import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
 import { bandsDrawn } from './bandArrays'
+import { quarry } from './testing/quarry'
 import { uneven } from './testing/thin'
 import { THIN_DOTS, thinArrays, thinBands, thinCount, type ThinBand } from './thinBands'
 
@@ -145,5 +146,19 @@ describe('a band of nought is a row of dots', () => {
     const { points, corners } = thinArrays([straight(12), straight(12)])
     expect(points).toHaveLength(2 * 2 * 4 * 3)
     expect([...corners.subarray(12, 18)]).toEqual([8, 9, 10, 9, 11, 10])
+  })
+})
+
+describe('the thin bands of a Sankey without those that a view says are not on the stage', () => {
+  it('are the lines of the others as they lay, the very same lines to who asks with the set and to who asks with none', () => {
+    const doc = quarry()
+    const all = thinBands(doc, 'sk1')
+    const off = new Set(['e-Yard-Spill', 'e-Quarry-Kiln'])
+    const left = thinBands(doc, 'sk1', off)
+    expect(all.map((line) => line.id)).toEqual(['e-Kiln-Dust', 'e-Yard-Spill'])
+    expect(left).toEqual([all[0]])
+    expect(thinBands(doc, 'sk1')).toBe(all)
+    expect(thinBands(doc, 'sk1', off)).toBe(left)
+    expect(thinBands(doc, 'sk1', new Set(['e-Kiln-Dust', 'e-Yard-Spill']))).toEqual([])
   })
 })

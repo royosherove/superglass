@@ -362,6 +362,41 @@
   background: var(--layer-color, var(--accent));
 }
 
+/*
+ * The rows of layers that stand on one storey are joined by a bracket at the left of the rows: paint alone, which
+ * takes no room and no pointer. Each row bears its part: the first and the last end it with a short stroke, and a
+ * part runs on through the gap to the next row, and through the line of a slider that stands under its row. It is
+ * not drawn while a row is carried to a new place: the rows then stand where the pointer puts them.
+ */
+.layers__floor {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: -1px;
+  left: 0;
+  width: 3px;
+  border-left: 1px solid var(--text-faint);
+  pointer-events: none;
+}
+
+.layers__floor[data-over-line] {
+  bottom: calc(-1px - var(--control-h-sm));
+}
+
+.layers__floor[data-floor='first'] {
+  top: 5px;
+  border-top: 1px solid var(--text-faint);
+}
+
+.layers__floor[data-floor='last'] {
+  bottom: 5px;
+  border-bottom: 1px solid var(--text-faint);
+}
+
+.layers__list.is-reordering .layers__floor {
+  display: none;
+}
+
 /* While a row is being carried, nothing else reacts to the pointer; the rows it passes glide out of its way. */
 .layers__list.is-reordering .layers__row {
   pointer-events: none;

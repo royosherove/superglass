@@ -56,6 +56,32 @@ describe('a column whose looks are used up', () => {
       Object.assign(bound, { heldToRead, again })
     }
   })
+
+  it.each<[number, Record<number, number>]>([
+    [6, { 0: 2, 1: -1, 2: -2, 3: 1, 4: 1 }],
+    [12, { 1: 2, 2: -1, 3: 1, 4: 1, 5: -2, 7: 1, 8: 1, 9: -3, 10: -1 }],
+  ])('%i bars, so many slots on %j, with fewer looks: laid as a whole reading says, never as a reading during which the looks ran out', (count, slots) => {
+    const column = columnOf(count, 400)
+    const bound: { heldToRead: number; again: number } = BY_HAND
+    const { heldToRead, again } = bound
+    const laidWith = (looks: number, readAgain: number): string[] => {
+      Object.assign(bound, { heldToRead: looks, again: readAgain })
+      return bothWays(column, sayingSlots(column, slots)).map(pass)
+    }
+    try {
+      /** What the two files are laid as after each count of whole readings. */
+      const whole = [new Set<string>(), new Set<string>()]
+      for (let readAgain = 0; readAgain <= again; readAgain++) laidWith(heldToRead, readAgain).forEach((laid, file) => whole[file].add(laid))
+      const cutShort: number[] = []
+      for (let looks = 1; looks <= 1500; looks += 3) {
+        const first = laidWith(looks, 0)
+        if (laidWith(looks, again).some((laid, file) => laid !== first[file] && !whole[file].has(laid))) cutShort.push(looks)
+      }
+      expect(cutShort).toEqual([])
+    } finally {
+      Object.assign(bound, { heldToRead, again })
+    }
+  })
 })
 
 describe('a longer column of which some bars stand where no entry says', () => {

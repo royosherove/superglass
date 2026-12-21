@@ -6,6 +6,7 @@ import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { registerSmallName } from '../names'
 import { FlatText } from '../nodes/NodeLabel'
@@ -56,17 +57,19 @@ function BarWordsHandedOver({ id, children }: { id: ID; children: ReactNode }) {
  * The words beside the bars of one Sankey, `sankey-words:<id>`: the name of each bar over its amount, lying
  * level where ./labelPlace.ts puts them, the same in the flat and in the tilted view (there each line turns
  * to be read from the far side). They take no press. Words that have no room in a crowded column are drawn
- * while their bar is pointed at or picked.
+ * while their bar is pointed at or picked. A bar that is not on the stage ("show only", a phase) has no words;
+ * the words of the others lie where they lay.
  */
 export function SankeyLabels({ id }: { id: ID }) {
   const doc = useDoc((s) => s.doc)
   const in3d = useUI((s) => s.viewMode === '3d')
   const pointed = useUI((s) => s.hoveredNodeId)
   const picked = useUI((s) => s.selection.nodeIds)
+  useUI((s) => s.shownNodeIds)
   const laid = sankeyLaid(doc, id)
   if (!laid) return null
   const canvas = doc.settings.background
-  const drawn = barWords(doc, id).filter((words) => words.fits || words.id === pointed || picked.includes(words.id))
+  const drawn = barWords(doc, id).filter((words) => isNodeShown(words.id) && (words.fits || words.id === pointed || picked.includes(words.id)))
   return (
     <group name={`sankey-words:${id}`}>
       <Suspense fallback={null}>

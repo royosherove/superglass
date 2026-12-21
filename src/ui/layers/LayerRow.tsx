@@ -26,7 +26,7 @@ import {
   WAITING_LABEL,
   WAITING_TOOLTIP,
 } from './layerMath'
-import type { RowCut, RowDive, RowFocus } from './layerMath'
+import type { RowCut, RowDive, RowFloor, RowFocus } from './layerMath'
 import { CLICK_FOCUSES } from './focusWords'
 import { useDeletingKeyName } from './keyTakes'
 import { layerMenuItems } from './layerMenu'
@@ -92,6 +92,8 @@ export interface LayerRowProps {
   hiddenHere?: boolean
   /** The cut is at this layer and has taken layers away: a thin rule above the row parts them from what is shown. */
   cutRule: boolean
+  /** The row among the rows of its storey (`rowFloors`): it bears its part of the bracket that joins them. Null for a layer alone on its storey. */
+  floor?: RowFloor<Layer> | null
   /** Shapes on the layer, and how many of them are selected. */
   count: number
   selected: number
@@ -125,6 +127,7 @@ export const LayerRow = memo(function LayerRow({
   cut,
   hiddenHere = false,
   cutRule,
+  floor = null,
   count,
   selected,
   shown,
@@ -164,7 +167,7 @@ export const LayerRow = memo(function LayerRow({
         role="row"
         id={layerRowId(id)}
         data-layer-row={id}
-        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, hiddenHere, sheet: solidSummary(layer) })}
+        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, hiddenHere, sheet: solidSummary(layer), beside: floor?.beside?.name })}
         aria-selected={active}
         aria-current={active || undefined}
         className={cx(
@@ -191,6 +194,8 @@ export const LayerRow = memo(function LayerRow({
         onPointerDown={(e) => onPointerDown(e, id)}
         onContextMenu={(e) => onContextMenu(e, id)}
       >
+        {/* The row's part of the bracket that joins the rows of one storey: paint alone, down through the line of a slider under the row (layers.css). */}
+        {floor && <span className="layers__floor" aria-hidden="true" data-floor={floor.place} data-over-line={(slider && !dragging && floor.place !== 'last') || undefined} />}
         {/* Where a finger takes hold of the row to drag it: shown on touch screens only (see layers.css). */}
         <span className="layers__grip" aria-hidden="true" data-layers="grip">
           <GripVertical />

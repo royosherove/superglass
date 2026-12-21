@@ -17,6 +17,7 @@ import {
   panelOrder,
   rowCut,
   rowDive,
+  rowFloors,
   rowHiddenHere,
   rowFocus,
   scrollToShow,
@@ -88,6 +89,7 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
   const cut = useMemo(() => cutIn({ layerCutId: cutPinnedId, layerCutHeldId: cutHeldId }, { layers }), [cutPinnedId, cutHeldId, layers])
 
   const rows = useMemo(() => panelOrder(layers), [layers])
+  const floors = useMemo(() => rowFloors(layers), [layers])
   const counts = useMemo(() => shapeCounts(nodes), [nodes])
   const selected = useMemo(() => selectedCounts(nodes, selectedIds), [nodes, selectedIds])
   // While "show only" is on, a row counts what is shown of its layer ("3 of 11").
@@ -416,6 +418,7 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
                 hiddenHere={rowHiddenHere(layer, aloneId, hiddenHereIds)}
                 cut={rowCut(cut?.layerId ?? null, cut?.above ?? NO_LAYERS, layer.id)}
                 cutRule={cut?.layerId === layer.id && cut.above.length > 0}
+                floor={floors.get(layer.id) ?? null}
                 count={counts[layer.id] ?? 0}
                 selected={selected[layer.id] ?? 0}
                 shown={shown ? (shown[layer.id] ?? 0) : null}

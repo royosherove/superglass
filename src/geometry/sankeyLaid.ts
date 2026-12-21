@@ -25,7 +25,8 @@ import { sankeyLayout, type SankeyBarPlace, type SankeyLayout } from './sankeyLa
  * one more layout for each time that it was read otherwise. Every column of nine bars and fewer reaches it; a
  * long column in which many bars say slots of each other may not: what was laid last stands then, and a later
  * asking can lay it another way (every bar is drawn once, and the record is the same). Every reading counts
- * down the same looks (`BY_HAND.heldToRead`): once they are used up, what is laid is not read again.
+ * down the same looks (`BY_HAND.heldToRead`): once they are used up, what is laid is not read again, and a
+ * reading during which they run out is not laid: what was laid before it stands.
  *
  * Nothing is worked twice. An answer is remembered for the very tables it was asked with (the shapes, the
  * connectors and the Sankeys of a diagram), so another object that holds the same three tables is answered from
@@ -581,11 +582,11 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   let laid = less.size === said.size ? first : lay(bars, less)
   let stops = new Map<ID, NotFollowed>()
   let followed = followedOf(laid, bands, said, sankey, thickness, stops)
-  // What is laid is read again as it would be written, and laid as it is read then, until it is read as it is laid (the next asking then reads it so) or the readings are used up.
+  // What is laid is read again as it would be written, and laid as it is read then, until it is read as it is laid (the next asking then reads it so) or the readings are used up. A reading during which the looks run out is not laid.
   for (let again = 0; again < BY_HAND.again && looks.left > 0; again++) {
     const written = asWritten(sankey, bars, laid, followed)
     const read = lessTheirEntry(sankey, written, said, laid, looks)
-    if (readAsLaid(sankey, written, read, laid)) break
+    if (looks.left <= 0 || readAsLaid(sankey, written, read, laid)) break
     laid = lay(written, read)
     stops = new Map()
     followed = followedOf(laid, bands, said, sankey, thickness, stops)

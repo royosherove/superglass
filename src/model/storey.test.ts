@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keepBeside, leading, standsBeside, storeyRuns } from './storey'
+import { keepBeside, leading, standsBeside, storeyPlaces, storeyRuns } from './storey'
 import { layersNamed } from './testing/storeyStack'
 
 const ids = (runs: ReadonlyArray<ReadonlyArray<{ id: string }>>) => runs.map((run) => run.map((layer) => layer.id))
@@ -20,6 +20,14 @@ describe('the storeys of a list of layers', () => {
     const layers = layersNamed('low+', 'mid+', 'top')
     expect(standsBeside(layers, 0)).toBe(false)
     expect(ids(storeyRuns(layers))).toEqual([['low', 'mid'], ['top']])
+  })
+
+  it('each layer knows the number of its storey, the layers of that storey and which of them it is', () => {
+    const layers = layersNamed('low', 'west', 'east+', 'far+', 'top')
+    const places = storeyPlaces(layers)
+    expect(places.map((place) => [place.storey, place.at])).toEqual([[0, 0], [1, 0], [1, 1], [1, 2], [2, 0]])
+    expect(places.map((place) => place.run.map((layer) => layer.id).join(' '))).toEqual(['low', 'west east far', 'west east far', 'west east far', 'top'])
+    expect(storeyPlaces([])).toEqual([])
   })
 
   it('the mark is written as true alone, and a layer that does not stand beside keeps no key', () => {

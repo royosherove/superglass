@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, settled, viewAtRest } from './helpers.ts'
+import { openApp, settled, ui, viewAtRest } from './helpers.ts'
 
 /**
  * The bands of a Sankey on the stage. No command makes a Sankey yet, so the case lays one into the store of the
@@ -9,6 +9,7 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
  * Held: its bands are one mesh and none of them is a line; a band is seen where its middle lies, and is not the
  * canvas beside it; the same mesh is drawn flat and tilted; and nothing is written while the camera moves.
  * A band thinner than a line and a band of nought are a second mesh of ink: a line, and dots with gaps.
+ * While only some bars are shown, the bands between those bars and their words alone are drawn.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -223,4 +224,75 @@ test('a band thinner than a line is a hairline of ink and a band of nought a dot
 
   // Both views drew the lines and nothing more was written or handed to the card.
   expect(await thinOnStage(page)).toEqual(stage)
+})
+
+/** What the stage draws of the quarry: the bands that have an area in the meshes, what the mesh of thin lines says where it is mounted, and the bars whose words are mounted. */
+const quarryOnStage = (page: Page) =>
+  page.evaluate(async () => {
+    const { BAND_ROOM, gapsDrawn } = await import('/src/scene/sankey/bandArrays.ts' as string)
+    const { useDoc, bridge } = window.__app
+    const scene = bridge.store!.getState().scene
+    const numbers = BAND_ROOM.points * 3
+    const meshes = (scene.getObjectByName('sankeys')?.children ?? []).filter((child: { name: string }) => child.name.startsWith('sankey-bands:')) as unknown as Array<{ geometry: { attributes: { position: { array: Float32Array } } } }>
+    const gaps = gapsDrawn(useDoc.getState().doc, 'sk1') as Array<{ bands: Array<{ id: string }> }>
+    /** Whether a room of a mesh holds a band with an area: its points are not all one point. */
+    const hasArea = (points: Float32Array, room: number) => points.subarray(room * numbers, (room + 1) * numbers).some((value, at) => Math.abs(value - points[room * numbers + (at % 3)]) > 1e-6)
+    const bands = gaps.flatMap((gap, nth) => gap.bands.filter((_, room) => hasArea(meshes[nth].geometry.attributes.position.array, room)).map((band) => band.id))
+    const thin = scene.getObjectByName('sankey-thin:sk1')?.userData as { hairlines: number; noughts: number } | undefined
+    return {
+      bands: [...new Set(bands)].sort(),
+      lines: thin ? [thin.hairlines, thin.noughts] : null,
+      words: (scene.getObjectByName('sankey-words:sk1')?.children ?? []).map((child: { name: string }) => child.name.replace('sankey-words-of:', '')),
+    }
+  })
+
+/** The same once two looks, a frame apart, say the same: the words are mounted when their font has come. */
+async function quarryAtRest(page: Page) {
+  let was = await quarryOnStage(page)
+  await expect(async () => {
+    await settled(page)
+    const now = await quarryOnStage(page)
+    const same = JSON.stringify(now) === JSON.stringify(was)
+    was = now
+    expect(same).toBe(true)
+  }).toPass()
+  return was
+}
+
+/** Runs a command by the list of commands, found by its title as the command says it. */
+async function byTheList(page: Page, command: string): Promise<void> {
+  const title = await page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(title)
+  await expect(page.getByRole('option', { selected: true })).toContainText(title)
+  await page.keyboard.press('Enter')
+}
+
+test('after Show only the selection a Sankey draws the bands between the shown bars and the words of those bars alone, flat and tilted, and all again after Show everything', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=2d')
+  const wide = await page.evaluate(async () => {
+    const { quarry, QUARRY_WIDE } = await import('/src/scene/sankey/testing/quarry.ts' as string)
+    window.__app.useDoc.getState().setDocument(quarry())
+    window.__app.bridge.camera?.fit('all', { animate: false })
+    return QUARRY_WIDE as string[]
+  })
+  await viewAtRest(page)
+  const whole = await quarryAtRest(page)
+  expect(whole.bands).toEqual(wide)
+  expect(whole.lines).toEqual([1, 1])
+  expect(whole.words).toEqual(expect.arrayContaining(['Quarry', 'Kiln', 'Yard', 'Depot']))
+
+  const bars = ['Quarry', 'Kiln', 'Depot']
+  await page.evaluate((ids) => window.__app.useUI.getState().select({ nodeIds: ids, edgeIds: [] }), bars)
+  await byTheList(page, 'view.showOnlySelection')
+  await expect.poll(() => ui<string[] | null>(page, 'shownNodeIds')).toEqual(bars)
+  for (const mode of ['2d', '3d'] as const) {
+    await page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
+    await viewAtRest(page)
+    expect(await quarryAtRest(page), mode).toEqual({ bands: ['e-Kiln-Depot', 'e-Quarry-Depot', 'e-Quarry-Kiln'], lines: null, words: bars })
+  }
+
+  await byTheList(page, 'view.showAll')
+  await expect.poll(() => ui<string[] | null>(page, 'shownNodeIds')).toBeNull()
+  expect(await quarryAtRest(page)).toEqual(whole)
 })

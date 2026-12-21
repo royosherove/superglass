@@ -569,7 +569,11 @@ for no frame itself.
   It draws no name of a layer in part: with "show only" on it is the picture of the shapes that are shown,
   and a name whose plate does not lie whole inside it is left out of that picture (`hideCutNames`).
   The names of layers whose sheets lie on one plane, a stack with no space between its layers,
-  stand as a column at one corner, each under the one before (`nameColumns`). The active layer's name is drawn in
+  stand as a column at one corner, each under the one before (`nameColumns`). Of the layers of one storey only
+  those whose sheets touch stand as a column: a sheet that lies apart from its mates keeps its name at its own rim.
+  A column draws twelve plates at the most (`NAMES_IN_COLUMN`): the names of its highest layers, and always that
+  of the active layer. A layer whose name is left out has no tab on the stage, and the fit and the frame of a
+  picture count the plates that are drawn. The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
@@ -2408,6 +2412,9 @@ A person, by a command or through the agent, shows only the shapes they want to 
   `src/ui/layers/layerMath.ts`, which the list of layers of the simple UI reads too, and `TabEye` draws no eye
   on the stage for a layer of the set. The Export dialog says how many such layers a picture, a clip or a file
   leaves out (`hiddenHereNote` of `src/export/dialog/settings.ts`, counted in `useExportContext`).
+  The rows of layers that stand on one storey are joined by a bracket at their left in the Layers panel, and each
+  but the layer that the others stand beside is read out with "on the same floor as" and the name of that layer
+  (`rowFloors` and `rowSummary` of `src/ui/layers/layerMath.ts`). The list of layers of the simple UI says neither.
 
 ### 4.18 The tool rail: factory families first
 

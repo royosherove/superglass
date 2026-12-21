@@ -29,6 +29,21 @@ export function storeyRuns<L extends Marked>(layers: readonly L[]): L[][] {
   return runs
 }
 
+/** Where a layer stands in its list. */
+export interface StoreyPlace<L> {
+  /** The number of its storey in the list, the lowest 0. */
+  storey: number
+  /** The layers of its storey, in the order of the list. */
+  run: readonly L[]
+  /** Which of them it is. */
+  at: number
+}
+
+/** Where each layer of a list stands, in the order of the list. */
+export function storeyPlaces<L extends Marked>(layers: readonly L[]): StoreyPlace<L>[] {
+  return storeyRuns(layers).flatMap((run, storey) => run.map((_, at) => ({ storey, run, at })))
+}
+
 /** Makes a layer say that it stands beside the layer before it, or say nothing: the one writer of the mark. */
 export function keepBeside(layer: Layer, beside: boolean | undefined): void {
   if (beside) layer.beside = true

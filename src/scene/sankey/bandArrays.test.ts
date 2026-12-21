@@ -13,6 +13,7 @@ import { BUDGET, budget, sankeyRecord, withSankeyOf, type Link } from '../../mod
 import type { ArchDocument, ID, Sankey, SankeyHand } from '../../model/types'
 import { Rng } from '../../sim/rng'
 import { BAND_ROOM, bandArrays, bandsDrawn, bandsLit, drawnThin, gapsDrawn, paintOrder, type BandArrays, type BandDrawn, type GapDrawn } from './bandArrays'
+import { quarry } from './testing/quarry'
 import { uneven } from './testing/thin'
 
 /** The budget that the layout was checked against by hand, its bars and bands where the layout puts them. */
@@ -631,5 +632,44 @@ describe('how strongly a band is drawn while something is pointed at', () => {
     expect(again).toMatchObject({ rooms: 1, colours: true })
     expect(strengths(arrays, roomOf(bands, 'e-Other-Budget'))).toEqual(all(SANKEY_PICTURE.fade.rest))
     expect(strengths(arrays, roomOf(bands, 'e-Salary-Budget'))).toEqual(all(1))
+  })
+})
+
+describe('the bands of a Sankey without those that a view says are not on the stage', () => {
+  const OFF = ['e-Quarry-Yard', 'e-Kiln-Dust']
+
+  it('are not seen where the set names them, and every other band is as it is with none left out', () => {
+    const doc = quarry()
+    const all = bandsDrawn(doc, 'sk1')
+    const left = bandsDrawn(doc, 'sk1', new Set(OFF))
+    expect(left.map((band) => band.id)).toEqual(all.map((band) => band.id))
+    expect(left.filter((band) => !band.ends).map((band) => band.id)).toEqual(OFF)
+    left.forEach((band, nth) => {
+      if (!OFF.includes(band.id)) expect(band).toEqual(all[nth])
+      else expect([band.width, band.colour]).toEqual([all[nth].width, all[nth].colour])
+    })
+  })
+
+  it('come back as the very same bands and gaps to who asks with a set and to who asks with none, in turn', () => {
+    const doc = quarry(40)
+    const off = new Set(OFF)
+    const [left, all] = [bandsDrawn(doc, 'sk1', off), bandsDrawn(doc, 'sk1')]
+    const [gapsLeft, gapsAll] = [gapsDrawn(doc, 'sk1', off), gapsDrawn(doc, 'sk1')]
+    expect(left).not.toBe(all)
+    expect(bandsDrawn(doc, 'sk1', off)).toBe(left)
+    expect(bandsDrawn(doc, 'sk1')).toBe(all)
+    expect(gapsDrawn(doc, 'sk1', off)).toBe(gapsLeft)
+    expect(gapsDrawn(doc, 'sk1')).toBe(gapsAll)
+    const other = bandsDrawn(doc, 'sk1', new Set(['e-Quarry-Kiln']))
+    expect(other.find((band) => band.id === 'e-Quarry-Yard')?.ends).toBeDefined()
+    expect(bandsDrawn(doc, 'sk1', off)).toBe(left)
+  })
+
+  it('keep every room of every gap: a band that is left out moves no other band to another room', () => {
+    const doc = quarry(40)
+    const rooms = (gaps: readonly GapDrawn[]) => gaps.map((gap) => ({ at: gap.at, bands: gap.bands.map((band) => band.id) }))
+    expect(rooms(gapsDrawn(doc, 'sk1', new Set(OFF)))).toEqual(rooms(gapsDrawn(doc, 'sk1')))
+    const written = bandArrays(gapsDrawn(doc, 'sk1', new Set(OFF))[0].bands, undefined, gapsDrawn(doc, 'sk1')[0].at).arrays
+    expect(written.points).toHaveLength(bandArrays(gapsDrawn(doc, 'sk1')[0].bands, undefined, gapsDrawn(doc, 'sk1')[0].at).arrays.points.length)
   })
 })

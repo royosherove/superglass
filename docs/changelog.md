@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- After Show only the selection, a Sankey shows the bands between the bars that are shown and the
+  names and amounts of those bars.
+- Layers that a drawing file puts at the same height read better. In the 3D view each of their names
+  hangs at its own sheet when the sheets lie apart; before, all of them stood as one column at one
+  corner. Names that stand as a column show twelve at most, the top layers and the layer you work on,
+  so a file with hundreds of layers at one height no longer gives a picture in which the drawing is
+  tiny. A layer whose name is left out is still in the Layers panel. There a bracket at the left joins
+  the rows of layers at the same height, and a screen reader says "on the same floor as" with the name
+  of the layer the others stand beside.
+- A box of an opened Mermaid, PlantUML, D2 or DOT file grows for all of its lines. A table or a class
+  with twenty long rows stands inside its outline with its words at full size. Before, the box stopped
+  growing at a fixed depth: the words were drawn smaller and the first and last rows ran over its edges.
 - The repository of extra shapes says how a pack brings an icon set. Under "Pack format" its page shows
   where the files of the set go and how `superglass-pack.json` names them, and says that Superglass
   0.8.0 and newer reads them. The Starter pack there now brings an icon set, to try and to copy.

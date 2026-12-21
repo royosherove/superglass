@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLayer, createNode } from '../../model/defaults'
 import type { ID, Layer, NodeItem } from '../../model/types'
+import { layersNamed } from '../../model/testing/storeyStack'
 import {
   aloneByAsking,
   beginEyeDrag,
@@ -43,6 +44,7 @@ import {
   rowFocus,
   rowHiddenHere,
   rowRun,
+  rowFloors,
   rowSummary,
   scrollToShow,
   selectedCounts,
@@ -930,3 +932,33 @@ describe('the tooltip of a row\'s name', () => {
     expect(nameTooltip('Systems of record and more', true, true)).toBe(`Systems of record and more. ${GROUND_TOOLTIP}`)
   })
 })
+
+describe('the rows of layers on one storey', () => {
+  const floors = (...written: string[]) => {
+    const found = rowFloors(layersNamed(...written))
+    return written.map((word) => word.replace(/\+$/, '')).map((id) => [id, found.get(id)?.place ?? null, found.get(id)?.beside?.id ?? null])
+  }
+
+  it('stand first, in the middle and last as the panel lists them, the top of the stack first; all but the layer that the others stand beside know that layer', () => {
+    expect(floors('yard', 'west', 'east+', 'deck', 'port', 'keel+', 'bow+')).toEqual([
+      ['yard', null, null],
+      ['west', 'last', null],
+      ['east', 'first', 'west'],
+      ['deck', null, null],
+      ['port', 'last', null],
+      ['keel', 'middle', 'port'],
+      ['bow', 'first', 'port'],
+    ])
+  })
+
+  it('are none where a storey holds one layer: a list with no layer beside another has no such row', () => {
+    expect(rowFloors(layersNamed('yard', 'deck', 'mast')).size).toBe(0)
+    expect(rowFloors([]).size).toBe(0)
+  })
+
+  it('are read out with the storey inside the sentence, after the count and before every state', () => {
+    expect(rowSummary('East', 2, { beside: 'West', ticked: true, locked: true })).toBe('East, 2 shapes, on the same floor as West, ticked, locked')
+    expect(rowSummary('West', 2, { beside: null, ground: true })).toBe('West, 2 shapes, ground layer')
+  })
+})
+

@@ -20,6 +20,7 @@ import { FlatText } from '../nodes/NodeLabel'
 import { noRaycast } from '../stage/sheets/noRaycast'
 import { outlineOf, PLATE_GROWS, plateOver } from './amountPlate'
 import { bandAt, bandsStanding, type BandEdges, type BandFound } from './bandAt'
+import { bandsOffStage, useBandsOffStage } from './bandsOffStage'
 import { outlineArrays } from './pickedOutline'
 
 const { size: SIZE, line: LINE, platePad: PAD } = SANKEY_PICTURE.words
@@ -43,7 +44,7 @@ function seenAt(stage: Object3D, camera: Camera, frame: { width: number; height:
  */
 function bandUnder(clientX: number, clientY: number): BandFound | null {
   const ray = rayAt(clientX, clientY)
-  return ray && bandAt(bandsStanding(getDoc()), { ray, reach: (at) => Math.max(SANKEY_PICTURE.thinBand / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) })
+  return ray && bandAt(bandsStanding(getDoc(), bandsOffStage(getDoc())), { ray, reach: (at) => Math.max(SANKEY_PICTURE.thinBand / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) })
 }
 
 /**
@@ -60,13 +61,14 @@ export function BandPicked() {
   const plain = useUI((s) => s.presenting || s.exporting)
   const in3d = useUI((s) => s.viewMode === '3d')
   const typed = useUI((s) => (s.editing?.type === 'amount' ? s.editing.id : null))
+  const off = useBandsOffStage(doc)
   useEffect(() => {
     interaction.setBandProbe(bandUnder)
     return () => interaction.setBandProbe(null)
   }, [])
   if (plain || picked.length === 0) return null
   const read = readSankeys(doc)
-  const standing = bandsStanding(doc)
+  const standing = bandsStanding(doc, off)
   const canvas = doc.settings.background
   return (
     <group name="sankey-picked">

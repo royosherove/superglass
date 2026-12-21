@@ -1,5 +1,6 @@
 import { shapeBoxes } from '../../../model/geometry'
 import { layerElevation, visibleNodes } from '../../../model/layers'
+import { storeyPlaces } from '../../../model/storey'
 import type { ArchDocument, ID, Selection } from '../../../model/types'
 import { diagramAsDrawn } from '../drawn'
 import { useUI } from '../../../store/uiStore'
@@ -109,9 +110,11 @@ function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanH
   const axes = viewBasis(view.azimuth, view.polar)
   const point = new THREE.Vector3()
   const plates: THREE.Vector3[][] = []
-  // The names of sheets on one plane stand as a column at one corner (sheets/namePlate.ts, `nameColumns`).
-  const shown = doc.layers.filter((layer) => layer.visible).map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id) }))
+  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that touch (sheets/namePlate.ts, `nameColumns`).
+  const storeys = storeyPlaces(doc.layers)
+  const shown = doc.layers.flatMap((layer, at) => (layer.visible ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : []))
   nameColumns(shown).forEach((column, index) => {
+    if (column.leftOut) return
     const { y, width } = shown[index]
     // A place behind the lens is not in the picture, and so no name is drawn there.
     let inSight = true

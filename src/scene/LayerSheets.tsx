@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { storeyPlaces } from '../model/storey'
 import { sheetShapeOf } from '../model/layerSheet'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -186,10 +187,12 @@ export function LayerSheets() {
   const inHandOnGround = active?.visible === true && activeElevation === groundHeight
 
   // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
-  // instead (stage/sheets/namePlate.ts).
-  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index] }] : []))
+  // instead, and the layers of one storey as a column for each group of sheets that touch (stage/sheets/namePlate.ts).
+  const storeys = storeyPlaces(layers)
+  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index], floor: storeys[index].storey, inHand: layer.id === activeLayerId }] : []))
   const laid = nameColumns(tabbed)
-  const tabColumns = new Map(tabbed.map(({ index }, place) => [index, laid[place]]))
+  // A column draws so many names and no more: a layer whose name is left out has no tab, and its row in the pane does everything.
+  const tabColumns = new Map(tabbed.flatMap(({ index }, place) => (laid[place].leftOut ? [] : [[index, laid[place]] as const])))
 
   return (
     <group name="layer-sheets">

@@ -17,6 +17,7 @@ import { SankeyThinView } from './SankeyThinView'
 import { bandArrays, bandsLit, gapsDrawn, type BandArrays, type GapDrawn } from './bandArrays'
 import { fadeAfter, fadesByPoint, type FadeShare } from './bandFade'
 import { useBandPointed } from './bandPointed'
+import { useBandsOffStage } from './bandsOffStage'
 import { drawnAsStrongly, layerStrength } from './followsLayer'
 import { thinBands } from './thinBands'
 
@@ -36,6 +37,9 @@ const AT_ITS_MESH = new Sphere()
  * is under it, the widest lie lowest, and a style with a hairline draws it in the same mesh. No mesh takes a press. A band that is too thin to be seen as a band is drawn beside
  * them as a line (./SankeyThinView.tsx), mounted only where the Sankey has one.
  *
+ * A BAND THAT IS NOT ON THE STAGE (./bandsOffStage.ts: "show only" or a phase took a bar of it away, or the
+ * band itself) is drawn neither as a band nor as a line, at once; the others lie where they lay.
+ *
  * WHILE A BAR OR A BAND OF THE SANKEY IS POINTED AT, every band that is not up or down the flow from it
  * (../../geometry/sankeyReach.ts) is drawn at a share of its strength (./bandFade.ts); the change eases, and
  * is there at once for a person who asked for less motion. It ends when the pointer leaves. A picture has none
@@ -43,8 +47,9 @@ const AT_ITS_MESH = new Sphere()
  */
 export function SankeyBandsView({ id }: { id: ID }) {
   const doc = useDoc((s) => s.doc)
-  const gaps = gapsDrawn(doc, id)
-  const thin = thinBands(doc, id)
+  const off = useBandsOffStage(doc)
+  const gaps = gapsDrawn(doc, id, off)
+  const thin = thinBands(doc, id, off)
   const laid = sankeyLaid(doc, id)
   const strength = bandStrengthOn(sankeyStyleOf(laid?.sankey.style), doc.settings.background)
   const layer = laid?.bars[0]?.layerId

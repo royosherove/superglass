@@ -34,6 +34,9 @@ import { TAB, tabGrowth } from './tabSlide'
  *
  * The names of layers whose sheets lie on one plane (a stack with no space between its layers) would hang on each
  * other: they stand as a column (`nameColumns`), each plate under the one before, down the line of its letters.
+ * The layers of one storey lie on one plane by what they are: there only the names of sheets that touch stand as
+ * a column, and a sheet that lies apart from its mates keeps its name at its own rim. Such a name is left of its
+ * own sheet alone: it may lie over the sheet of a mate that the camera sees in front of it.
  */
 
 export interface Vec3 {
@@ -83,11 +86,15 @@ export interface SheetName {
   width: number
   /** The rim of that sheet where its name hangs from one (sheetBox.ts, `nameRim`). */
   rim?: readonly Vec2[] | null
+  /** The number of the storey of its layer (model/storey.ts, `storeyPlaces`). Left out, its plane is laid as one column. */
+  floor?: number
+  /** The layer in hand, where the caller knows one: its name is never left out of its column. */
+  inHand?: boolean
 }
 
 /** Where a name hangs among the names of its plane. All in the units of a plate before it grows. */
 export interface NameColumn {
-  /** The box the plate hangs from the rim of: the sheet of its layer, or the box around the sheets of every layer of its plane. */
+  /** The box the plate hangs from the rim of: the sheet of its layer, or the box around the sheets of every layer of its column. */
   rect: Rect2
   /** How wide the widest name of its column is: the column hangs under its place and slides along its edge as one, by that name. */
   widest: number
@@ -95,31 +102,98 @@ export interface NameColumn {
   down: number
   /** How far under the first plate the last one hangs. */
   tall: number
-  /** The rim that the plate hangs from: that of its own sheet, for a name alone on its plane whose sheet has such a rim. */
+  /** The rim that the plate hangs from: that of its own sheet, for a name alone in its column whose sheet has such a rim. */
   rim?: readonly Vec2[]
+  /** No plate is drawn for this name: its column holds more names than it draws (`NAMES_IN_COLUMN`). */
+  leftOut?: true
+}
+
+/**
+ * The most plates that a column draws. A column grows down the screen by a plate for each name, and a picture
+ * is fitted around its names: a few names are a margin, a few hundred would be the picture. Twelve plates are
+ * about a third of the height of a window at the size a name is read at, and no drawing that ships has more
+ * than eight layers, so every column of those is drawn whole.
+ */
+export const NAMES_IN_COLUMN = 12
+
+/** Whether two sheets share a point: one lies over a part of the other, or their edges touch. */
+const touch = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
+
+/**
+ * The names of one plane as the columns they stand in, each a list of places in `names`, the lowest layer first.
+ * Layers of several storeys on one plane (a stack with no space between its layers), and names that say no
+ * storey, are one column. The layers of one storey are parted by where their sheets lie: sheets that touch,
+ * straight or through a chain of others, are one column, and a sheet that touches none is a column of its own.
+ */
+function columnsOf(names: readonly SheetName[], plane: readonly number[]): number[][] {
+  const floor = names[plane[0]].floor
+  if (floor === undefined || plane.some((at) => names[at].floor !== floor)) return [[...plane]]
+  // Each sheet starts as a group of its own; two groups with sheets that touch become one, under the lower layer.
+  const group = plane.map((_, place) => place)
+  const lead = (place: number): number => {
+    while (group[place] !== place) place = group[place]
+    return place
+  }
+  plane.forEach((at, place) => {
+    for (let earlier = 0; earlier < place; earlier++) {
+      if (!touch(names[at].rect, names[plane[earlier]].rect)) continue
+      const [low, high] = [lead(earlier), lead(place)].sort((a, b) => a - b)
+      group[high] = low
+    }
+  })
+  const columns = new Map<number, number[]>()
+  plane.forEach((at, place) => {
+    const first = lead(place)
+    const column = columns.get(first)
+    if (column) column.push(at)
+    else columns.set(first, [at])
+  })
+  return [...columns.values()]
+}
+
+/**
+ * The names of a column that are drawn, the lowest layer first: all of a column of no more than
+ * `NAMES_IN_COLUMN`; of a longer one those of its highest layers, and that of the layer in hand in the place of
+ * the lowest of them where it is not among them.
+ */
+function drawnOf(names: readonly SheetName[], column: readonly number[]): readonly number[] {
+  if (column.length <= NAMES_IN_COLUMN) return column
+  const highest = column.slice(-NAMES_IN_COLUMN)
+  const inHand = column.find((at) => names[at].inHand)
+  return inHand === undefined || highest.includes(inHand) ? highest : [inHand, ...highest.slice(1)]
 }
 
 /**
  * Where each name hangs among the names of its plane: `names` in the order of the layers, the lowest first. A
- * name alone on its plane hangs from its own sheet. The names of one plane stand as a column at one corner, that
+ * name alone in its column hangs from its own sheet. The names of a column (`columnsOf`) stand at one corner, that
  * of the box around their sheets: the name of the top layer first, each further one a plate's height and a gap
  * under the one before, so that no plate meets another and the column is no wider than its widest name. A column
- * hangs from the box around its sheets, whatever their outlines.
+ * hangs from the box around its sheets, whatever their outlines. It is as tall and as wide as the names that it
+ * draws (`drawnOf`); a name that it leaves out says so (`leftOut`) and has no plate.
  */
 export function nameColumns(names: readonly SheetName[]): NameColumn[] {
-  const planes = new Map<number, { rect: Rect2; widest: number; names: number; rim?: readonly Vec2[] }>()
-  for (const { rect, y, width, rim } of names) {
+  const planes = new Map<number, number[]>()
+  names.forEach(({ y }, at) => {
     const plane = planes.get(y)
-    planes.set(y, plane ? { rect: rectUnion(plane.rect, rect), widest: Math.max(plane.widest, width), names: plane.names + 1 } : { rect, widest: width, names: 1, ...(rim ? { rim } : {}) })
-  }
-  const pitch = TAB.height + TAB.gap
-  const laid = new Map<number, number>()
-  return names.map(({ y }) => {
-    const { rect, widest, names: inColumn, rim } = planes.get(y)!
-    const below = laid.get(y) ?? 0
-    laid.set(y, below + 1)
-    return { rect, widest, down: (inColumn - 1 - below) * pitch, tall: (inColumn - 1) * pitch, ...(rim ? { rim } : {}) }
+    if (plane) plane.push(at)
+    else planes.set(y, [at])
   })
+  const pitch = TAB.height + TAB.gap
+  const laid: NameColumn[] = []
+  for (const plane of planes.values()) {
+    for (const column of columnsOf(names, plane)) {
+      const rect = column.map((at) => names[at].rect).reduce(rectUnion)
+      const drawn = drawnOf(names, column)
+      const widest = Math.max(...drawn.map((at) => names[at].width))
+      const rim = column.length === 1 ? names[column[0]].rim : null
+      const tall = (drawn.length - 1) * pitch
+      for (const at of column) laid[at] = { rect, widest, down: 0, tall, leftOut: true }
+      drawn.forEach((at, below) => {
+        laid[at] = { rect, widest, down: tall - below * pitch, tall, ...(rim ? { rim } : {}) }
+      })
+    }
+  }
+  return laid
 }
 
 /**

@@ -83,10 +83,11 @@ function moved(slot: Vec2, filled: Stretch | undefined, bar: Stretch | undefined
 /**
  * The thin bands of a Sankey of a drawing as they are drawn, in the order made: none where it has none, where
  * the drawing has no such Sankey, and for a band that is not seen. Asked again while the bands are drawn as
- * they were, the very same lines come back.
+ * they were, the very same lines come back. `off` is what `bandsDrawn` takes: the bands that a view says are
+ * not on the stage.
  */
-export function thinBands(doc: ArchDocument, id: ID): readonly ThinBand[] {
-  const bands = bandsDrawn(doc, id)
+export function thinBands(doc: ArchDocument, id: ID, off?: ReadonlySet<ID>): readonly ThinBand[] {
+  const bands = bandsDrawn(doc, id, off)
   const before = answered.get(bands)
   if (before) return before
   const laid = sankeyLaid(doc, id)

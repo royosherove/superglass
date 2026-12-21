@@ -47,9 +47,9 @@ const ON_EDGE = 1e-4
 
 const ROOM_NUMBERS = BAND_ROOM.points * 3
 
-/** The bands of every Sankey of a drawing as they stand on the stage. Asked again while they are drawn as they were, the very same gaps and lines come back. */
-export function bandsStanding(doc: ArchDocument): BandsStanding[] {
-  return sankeysOf(doc).map(({ id }) => ({ gaps: gapsDrawn(doc, id), thin: thinBands(doc, id) }))
+/** The bands of every Sankey of a drawing as they stand on the stage, without those that a view says are not on it (`off`). Asked again while they are drawn as they were, the very same gaps and lines come back. */
+export function bandsStanding(doc: ArchDocument, off?: ReadonlySet<ID>): BandsStanding[] {
+  return sankeysOf(doc).map(({ id }) => ({ gaps: gapsDrawn(doc, id, off), thin: thinBands(doc, id, off) }))
 }
 
 /** The rooms of a gap as its mesh holds them, counted from where the gap stands, and round each room a ball that holds every point of it: its middle and its reach. */

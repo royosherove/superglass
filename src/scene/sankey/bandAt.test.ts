@@ -168,3 +168,26 @@ describe('the two edges of a band as it is drawn', () => {
     expect(bandEdges(bandsStanding(hidden), 'e-Big-Hub')).toBeNull()
   })
 })
+
+describe('the band under the pointer while a view says that some bands are not on the stage', () => {
+  it('is the band that is drawn where one that is not drawn crosses it, and none where only that one lies', () => {
+    const doc = crossed(30, 10)
+    const crossing = middleOf(doc, 'e-b-c')
+    const sight = over(crossing.x, crossing.z)
+    expect(found(doc, sight)).toBe('e-b-c')
+    const off = new Set(['e-b-c'])
+    expect(bandAt(bandsStanding(doc, off), sight)?.id).toBe('e-a-d')
+    expect(bandEdges(bandsStanding(doc, off), 'e-b-c')).toBeNull()
+    expect(bandAt(bandsStanding(doc, new Set(['e-b-c', 'e-a-d'])), sight)).toBeNull()
+    expect(found(doc, sight)).toBe('e-b-c')
+  })
+
+  it('is no thin band that is not drawn', () => {
+    const doc = uneven()
+    const line = thinBands(doc, 'sk1').find((one) => one.id === 'e-Small-Hub')!
+    const sight = over((line.from.x + line.to.x) / 2, (line.from.z + line.to.z) / 2)
+    const drawn = bandAt(bandsStanding(doc), sight)?.id
+    expect(drawn).toBeDefined()
+    expect(bandAt(bandsStanding(doc, new Set([drawn!])), sight)?.id).not.toBe(drawn)
+  })
+})

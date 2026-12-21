@@ -1,3 +1,4 @@
+import { storeyPlaces } from '../../model/storey'
 import type { ID, Layer, NodeItem } from '../../model/types'
 
 /**
@@ -15,6 +16,24 @@ export function layerRowId(id: ID): string {
 /** Layers in panel order: top of the stack first. */
 export function panelOrder<T>(layers: readonly T[]): T[] {
   return layers.toReversed()
+}
+
+/** A row among the rows of its storey, where that storey holds two layers or more. */
+export interface RowFloor<L> {
+  /** Where the row stands among those rows as the panel lists them, the top of the stack first. */
+  place: 'first' | 'middle' | 'last'
+  /** The layer that the others of the storey stand beside; null on the row of that layer itself. */
+  beside: L | null
+}
+
+/** The rows of layers that share a storey with another (model/storey.ts), by the id of the layer. A layer alone on its storey has none. */
+export function rowFloors<L extends Pick<Layer, 'id' | 'beside'>>(layers: readonly L[]): Map<ID, RowFloor<L>> {
+  const floors = new Map<ID, RowFloor<L>>()
+  storeyPlaces(layers).forEach(({ run, at }, index) => {
+    if (run.length < 2) return
+    floors.set(layers[index].id, { place: at === run.length - 1 ? 'first' : at === 0 ? 'last' : 'middle', beside: at === 0 ? null : run[0] })
+  })
+  return floors
 }
 
 /** Converts a panel index to a stack index (bottom → top) and back: the mapping is its own inverse. */
@@ -641,16 +660,18 @@ export function focusSwitchTooltip(ticked: number, focused: number): string {
 export const FADE_SETTING = 'Fade layers as you zoom through them'
 
 /**
- * What a row is called when it is read out: the layer's name, how many shapes it holds, and the states a
- * listener has to know about before acting on it. (Left to itself the row would be named by everything in it,
+ * What a row is called when it is read out: the layer's name, how many shapes it holds, the layer that it
+ * stands beside, and the states a listener has to know about before acting on it. (Left to itself the row would be named by everything in it,
  * the label of every button included.)
  */
 export function rowSummary(
   name: string,
   count: number,
-  state: { hidden?: boolean; locked?: boolean; ground?: boolean; ticked?: boolean; cut?: RowCut; hiddenHere?: boolean; sheet?: string | null } = {},
+  state: { hidden?: boolean; locked?: boolean; ground?: boolean; ticked?: boolean; cut?: RowCut; hiddenHere?: boolean; sheet?: string | null; beside?: string | null } = {},
 ): string {
   const parts = [name, count === 0 ? 'no shapes' : plural(count, 'shape', 'shapes')]
+  // The layer that it shares a storey with (`rowFloors`), by its name: the one place that words a storey.
+  if (typeof state.beside === 'string') parts.push(`on the same floor as ${state.beside}`)
   if (state.ticked) parts.push('ticked')
   if (state.ground) parts.push('ground layer')
   if (state.hidden) parts.push('hidden')

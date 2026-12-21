@@ -14,8 +14,9 @@ import { barHue } from './barHue'
  * EVERY BAND HAS THE SAME ROOM, in the order in which the bands were made: as many pieces as the longest band
  * may have. A band of fewer pieces fills its room from the start and ends it with its last two points, which
  * are pieces of no area. So a band that changes writes its own room and moves no other, and a band that is
- * not seen (a bar of it stands on a layer that is not shown) keeps its room empty. So does a band that is too
- * thin to be seen as a band: it is drawn as a line by ./thinBands.ts.
+ * not seen (a bar of it stands on a layer that is not shown, or the view says that the band is not on the
+ * stage) keeps its room empty. So does a band that is too thin to be seen as a band: it is drawn as a line by
+ * ./thinBands.ts.
  *
  * THE BANDS ARE PAINTED WIDEST FIRST, two of one width in the order made: the order names the rooms, so a
  * band that grows wider than another changes the order and no point.
@@ -122,14 +123,27 @@ export interface BandsWritten {
 }
 
 /** What was last answered for a laid Sankey, and what it was answered for beside the layout: the canvas, how high its bands hang at each bar that is seen, and the hue of each bar. */
-const answered = new WeakMap<SankeyLaid, { stands: string; bands: readonly BandDrawn[] }>()
+type Answered = WeakMap<SankeyLaid, { stands: string; bands: readonly BandDrawn[] }>
+const answered: Answered = new WeakMap()
+/** The same for each set of bands that a view left out, by the set itself: who asks with a set and who asks with none each get their own answer back. */
+const answeredWithout = new WeakMap<ReadonlySet<ID>, Answered>()
+
+function answeredFor(off: ReadonlySet<ID> | undefined): Answered {
+  if (!off) return answered
+  let kept = answeredWithout.get(off)
+  if (!kept) answeredWithout.set(off, (kept = new WeakMap()))
+  return kept
+}
 
 /**
  * The bands of a Sankey of a drawing as they are drawn, in the order made; none where the drawing has no such
  * Sankey. Asked again while the Sankey lies as it did, on the same canvas and with every bar as high and as
  * seen as before, the very same bands come back.
+ *
+ * `off` is what a view of the stage hands: the bands that are not on the stage. Such a band is not seen. Asked
+ * with the same set again, the very same bands come back, whoever asked with another set or with none between.
  */
-export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
+export function bandsDrawn(doc: ArchDocument, id: ID, off?: ReadonlySet<ID>): readonly BandDrawn[] {
   const laid = sankeyLaid(doc, id)
   if (!laid) return []
   const canvas = doc.settings.background
@@ -137,7 +151,8 @@ export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
   const heights = new Map(laid.bars.map((bar) => [bar.id, shown.has(bar.layerId) ? bandHeightAt(doc, bar) : null]))
   const hues = laid.bars.map((bar) => barHue(doc, bar))
   const stands = `${canvas} ${laid.bars.map((bar, nth) => `${heights.get(bar.id)} ${hues[nth]}`).join(' ')}`
-  const before = answered.get(laid)
+  const kept = answeredFor(off)
+  const before = kept.get(laid)
   if (before?.stands === stands) return before.bands
 
   const { sankey, layout } = laid
@@ -164,14 +179,14 @@ export function bandsDrawn(doc: ArchDocument, id: ID): readonly BandDrawn[] {
     if (style.edge === 'hairline') drawn.edge = colours.get(worn.from)?.edge ?? canvas
     const from = heights.get(band.source.nodeId)
     const to = heights.get(band.target.nodeId)
-    if (place && typeof from === 'number' && typeof to === 'number') {
+    if (place && typeof from === 'number' && typeof to === 'number' && !off?.has(band.id)) {
       drawn.ends = { from: end(place.from, from), to: end(place.to, to) }
       const falls = fallsOf(laid, along, band, drawn.ends, fallen)
       if (falls.length > 0) drawn.falls = falls
     }
     return drawn
   })
-  answered.set(laid, { stands, bands })
+  kept.set(laid, { stands, bands })
   return bands
 }
 
@@ -275,11 +290,12 @@ const gapsAnswered = new WeakMap<readonly BandDrawn[], readonly GapDrawn[]>()
  * The bands of a Sankey of a drawing by the gaps between its columns, the first gap first; none where the
  * drawing has no such Sankey. A Sankey on which no band steps down is one gap at the origin of the drawing
  * that holds every band whole. Asked again while the bands are drawn as they were, the very same gaps come back.
+ * `off` is what `bandsDrawn` takes.
  */
-export function gapsDrawn(doc: ArchDocument, id: ID): readonly GapDrawn[] {
+export function gapsDrawn(doc: ArchDocument, id: ID, off?: ReadonlySet<ID>): readonly GapDrawn[] {
   const laid = sankeyLaid(doc, id)
   if (!laid) return NO_GAPS
-  const bands = bandsDrawn(doc, id)
+  const bands = bandsDrawn(doc, id, off)
   const before = gapsAnswered.get(bands)
   if (before) return before
   const gaps = bands.some((band) => band.falls) ? steppedGaps(laid, bands) : [{ at: ORIGIN, bands }]

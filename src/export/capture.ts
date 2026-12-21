@@ -6,6 +6,7 @@ import { exactRoutes } from '../geometry/routing'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
+import { storeyPlaces } from '../model/storey'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDiagramTransition } from '../scene/diagramTransition'
@@ -467,11 +468,13 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
   const { camera, stage, turning } = seenBy
   const seen = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
   const stands = turning ? TURN_STANDS.map((turn) => ({ right: seen.right.clone().applyAxisAngle(UPRIGHT, turn), up: seen.up.clone().applyAxisAngle(UPRIGHT, turn) })) : [seen]
-  // The names of sheets on one plane stand as a column at one corner (`nameColumns`).
-  const named = doc.layers
-    .filter((layer) => layer.visible && !absent.has(layer.id))
-    .map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id) }))
-  nameColumns(named).forEach(({ rect, widest, down, rim }, index) => {
+  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that touch (`nameColumns`).
+  const storeys = storeyPlaces(doc.layers)
+  const named = doc.layers.flatMap((layer, at) =>
+    layer.visible && !absent.has(layer.id) ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : [],
+  )
+  nameColumns(named).forEach(({ rect, widest, down, rim, leftOut }, index) => {
+    if (leftOut) return
     const { y, width } = named[index]
     // Where the camera will stand on its turn is the clip's to say: there a name is as large as at the middle of its sheet.
     const middle = pixelsAt(camera, stage, (rect.minX + rect.maxX) / 2, y, (rect.minZ + rect.maxZ) / 2)

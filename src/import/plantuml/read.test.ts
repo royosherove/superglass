@@ -281,8 +281,9 @@ describe('a PlantUML file of components, as a drawing with no places', () => {
     expect(leftOutOfFile(file)).toEqual({ members: 3 })
   })
 
-  it('has room in the deepest box that the layout makes for a name and as many lines as a box keeps', () => {
-    expect((1 + PLANTUML_LIMITS.memberLines) * LAID_SIZES.line).toBeLessThanOrEqual(LAID_SIZES.mostDepth)
+  it('has room in the deepest box that the layout makes for a name and as many lines as a box keeps, each as long as a box keeps and counted as the lines it wraps to', () => {
+    const wrapped = Math.ceil(PLANTUML_LIMITS.memberCharacters / LETTERS_ACROSS)
+    expect((1 + PLANTUML_LIMITS.memberLines * wrapped) * LAID_SIZES.line + LAID_SIZES.besideLines).toBeLessThanOrEqual(LAID_SIZES.mostDepth)
   })
 
   it('cuts the name and the members together at the most of one label, and counts the class as cut short', () => {
