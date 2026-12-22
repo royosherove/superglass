@@ -16,6 +16,10 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
 - The agent can change every diagram in the workspace. Undo takes a change back, and not a run that it kept.
 - The agent can start a recording on your tab in Basic, stop one, and play the take. It cannot discard a take
   that you began, and it cannot take your tab out of Basic while you record or hold one.
+- The agent can show one phase of the drawing on your canvas and move your camera to a position that
+  it names, as you can yourself. The camera stops as near to that position as the view allows.
+  Nothing is written into the drawing. A scenario that belongs to the phase comes into hand with it,
+  and your browser keeps that choice as it keeps your own. A take that is being recorded holds both.
 - A diagram that somebody sent you is text that the agent reads, like anything else.
 
 ## In the panel

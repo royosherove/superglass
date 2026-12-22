@@ -129,7 +129,7 @@ export interface ExportSettings {
   video: VideoSettings
   model: ModelSettings
   run: RunSettings
-  /** The film of a take of Record: the kind and the size of the last one that was saved. */
+  /** The film of a take of Record: the kind and the size of the last one that was saved, and that it showed the pointer where it did; one that did not says nothing of it. */
   recording: TakeFilmChoice
 }
 
@@ -1143,7 +1143,7 @@ export interface ExportSettingsState extends ExportSettings {
   patchVideo: (patch: Partial<VideoSettings>) => void
   patchModel: (patch: Partial<ModelSettings>) => void
   patchRun: (patch: Partial<RunSettings>) => void
-  /** A take was saved as a film of this kind and size: the next window opens on them. */
+  /** A take was saved as a film of this kind and size: the next window opens on them. What it says of the pointer is kept too, and where it says nothing of it what was kept stays. */
   keepRecording: (recording: TakeFilmChoice) => void
 }
 
@@ -1163,7 +1163,7 @@ export const useExportSettings = create<ExportSettingsState>()((set) => ({
   patchVideo: (patch) => set((s) => ({ video: { ...s.video, ...patch } })),
   patchModel: (patch) => set((s) => ({ model: { ...s.model, ...patch } })),
   patchRun: (patch) => set((s) => ({ run: { ...s.run, ...patch } })),
-  keepRecording: (recording) => set({ recording }),
+  keepRecording: (recording) => set((s) => ({ recording: { ...s.recording, ...recording } })),
 }))
 
 // From its first opening on, the browser keeps what is chosen here.

@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -363,6 +363,19 @@ export function viewActions(
       if (does === undefined && only.length === 0 && !options.all) usage(`"view flow" needs one of ${FLOW_VERBS.join(', ')}, or --only <shape>, or --all.`)
       return [{ type: 'flow', ...(does === undefined ? {} : { do: does }), ...(only.length > 0 ? { only: [...only] } : options.all ? { only: [] } : {}) }]
     }
+    case 'phase': {
+      const [phase, ...more] = rest
+      if (phase === undefined || phase.trim() === '' || more.length > 0) return usage(`"view phase" takes one phase after it, by its name or its id, or none for every phase: not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`)
+      return [{ type: 'view', phase: phaseFromOutside(phase) }]
+    }
+    case 'pose': {
+      const written = rest.length === 1 ? rest[0] : ''
+      try {
+        return [{ type: 'view', pose: JSON.parse(written) }]
+      } catch {
+        return usage(`"view pose" takes the whole camera after it as one JSON text, as "camera" of the view says it: '${POSE_LIKE}'.`)
+      }
+    }
     case 'record': {
       const [word, ...more] = rest
       const does = RECORD_VERBS.find((one) => one === word)
@@ -393,7 +406,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
 present, which slide is up).
@@ -436,6 +449,12 @@ dropped whole and says so.
                              start a take of what happens on the canvas, stop it, play the take that is
                              held, or discard it; needs a tab that a person has open in Basic; the answer
                              says how the take stands; the person saves it as a film with Save beside Play
+  phase <phase|none>         put a phase of the drawing in hand on the canvas, by its name or id, as a
+                             press on the phase bar: the canvas shows the drawing as of that phase; none
+                             puts every phase back; the tab stays where it is
+  pose '<json>'              lay the whole camera in one step, written as "camera" of the view says it
+                             (position, target, projection, zoom): the camera flies there as to a saved
+                             view, in the 2D or the 3D view that the pose is of
   breakpoint <set|clear> <shape>
   breakpoint <clear-all|put-back|next|back>
                              what the person does with a breakpoint, by their own commands: set one on
@@ -520,6 +539,8 @@ Examples
   ${NAME.command} view bike-share flow play --only "Rider [Person]"
   ${NAME.command} view bike-share flow --all
   ${NAME.command} view bike-share record start
+  ${NAME.command} view bike-share phase Pilot
+  ${NAME.command} view bike-share pose '${POSE_LIKE}'
   ${NAME.command} view ticket-line breakpoint set "Review agent"
   ${NAME.command} view ticket-line breakpoint next
   ${NAME.command} view bike-share present

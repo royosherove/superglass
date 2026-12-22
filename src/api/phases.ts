@@ -45,6 +45,12 @@ export const ADD_A_PHASE = 'To add one, apply the operation setPhase with a "nam
 /** What is said of a word that is no operation and no field, and by which the phases were meant: the operation that makes them. */
 export const PHASES_BY_SET_PHASE = 'A phase is made, renamed and moved by the operation setPhase, as in { "op": "setPhase", "name": "Pilot" }; a shape or a connector says its own in "phase" and "until".'
 
+/** The word by which a door puts every phase back, as it takes a what-if off; the action itself says null. */
+export const EVERY_PHASE = 'none'
+
+/** The `phase` of a `view` action as a door heard it: null for the word that means every phase, else the name or the id as written. */
+export const phaseFromOutside = (word: string): string | null => (word.trim().toLowerCase() === EVERY_PHASE ? null : word)
+
 /** A phase's name as an answer says it: whole, on one line, between curly marks that it cannot close. */
 const nameSaid = nameInMarksWhole
 
@@ -58,7 +64,9 @@ const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POS
  */
 export function noPhaseSays(doc: Pick<ArchDocument, 'phases'>, word: string): string {
   const phases = phasesOf(doc)
-  const near = word.length > LONGEST_SHOWN ? '' : didYouMean(word, phases.flatMap((phase) => [phase.name, phase.id]))
+  // A name that a door of the view reads as every phase names no phase there: no near word offers it, and its phase is offered by its id.
+  const offered = phases.flatMap((phase) => (phaseFromOutside(phase.name) === null ? [phase.id] : [phase.name, phase.id]))
+  const near = word.length > LONGEST_SHOWN ? '' : didYouMean(word, offered)
   return `${textSaid(noSuchPhase(doc, insideCurlyMarks(showBare(word))))}${near}${phases.length === 0 ? ` ${ADD_A_PHASE}` : ''}`
 }
 

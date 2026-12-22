@@ -2,8 +2,8 @@ import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS } from './take'
-import type { At, Take, TakeLook } from './take'
+import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
+import type { At, PointerPlace, Take, TakeLook } from './take'
 import { hearFlow } from './takeFlow'
 import { headOf, restOf } from './takeLooking'
 
@@ -13,8 +13,9 @@ import { headOf, restOf } from './takeLooking'
  * batch of an agent all leave another object there), the camera as its pose, and the way of looking as flat or
  * 3D with the projection, the phase in hand, show only and the layers in focus. The theme and whether names are
  * readable are noted once, at the press. Of the data flow the run at the press is noted and then what is asked
- * of it: Play, Pause, Stop, a burst (./takeFlow.ts). Nothing else is copied. Nothing listens before the press or
- * after Stop.
+ * of it: Play, Pause, Stop, a burst (./takeFlow.ts). Of the pointer it notes where a hand moved it over the
+ * canvas since the press and whether a button was down, never where it rested and nothing while it is over a
+ * bar or a window. Nothing else is copied. Nothing listens before the press or after Stop.
  */
 
 /** The way of looking that the stage has now. */
@@ -26,6 +27,71 @@ export function lookNow(): TakeLook {
 /** Whether a track may take another entry at `ms`: its last one is a whole gap old. */
 function due<T>(track: ReadonlyArray<At<T>>, ms: number): boolean {
   return track.length === 0 || ms - track[track.length - 1].ms >= TAKE_GAP_MS
+}
+
+/** A share of the box of the stage is kept to this many steps: a fifth of a pixel of a stage 2,000 wide. */
+const PLACE_STEPS = 10_000
+
+/** A length along the box of the stage as a share of it, or null where it is outside the box. */
+function shareOf(length: number, whole: number): number | null {
+  const share = length / whole
+  return share >= 0 && share <= 1 ? Math.round(share * PLACE_STEPS) / PLACE_STEPS : null
+}
+
+/** What the canvas says of a button: a press, a letting go, and the buttons that are down as the pointer comes onto it. */
+const BUTTON_EVENTS = ['pointerdown', 'pointerup', 'pointercancel', 'pointerenter'] as const
+
+interface Hand {
+  /**
+   * Where the pointer is over the canvas, with a button down where one is, or was pressed since the last place
+   * that was `noted`. Null where the pointer is elsewhere, and until a hand has moved it since the press.
+   */
+  now: () => PointerPlace | null
+  /** The place was noted: a press that was let go already is spent. */
+  noted: () => void
+  stop: () => void
+}
+
+/**
+ * The hand over the canvas, from the press on Record. The stage says where the pointer is and whether it is over
+ * the canvas (`bridge.pointer`); the canvas itself is heard for its buttons, and nothing else of the page is.
+ * The box of the stage is read only when the pointer or a button has moved.
+ */
+function hearHand(): Hand {
+  const canvas = bridge.root?.gl.domElement ?? null
+  const rested = { ...bridge.pointer }
+  let moved = false
+  let down = false
+  let pressed = false
+  const heard = (event: PointerEvent): void => {
+    moved = true
+    down = event.buttons !== 0
+    if (event.type === 'pointerdown') pressed = true
+  }
+  for (const kind of BUTTON_EVENTS) canvas?.addEventListener(kind, heard, { passive: true })
+  let last: { clientX: number; clientY: number; held: boolean; place: PointerPlace | null } | null = null
+  return {
+    now() {
+      const { clientX, clientY, overStage } = bridge.pointer
+      moved ||= clientX !== rested.clientX || clientY !== rested.clientY
+      if (!canvas || !overStage || !moved) return null
+      const held = down || pressed
+      if (last?.clientX === clientX && last.clientY === clientY && last.held === held) return last.place
+      const box = canvas.getBoundingClientRect()
+      const x = shareOf(clientX - box.left, box.width)
+      const y = shareOf(clientY - box.top, box.height)
+      last = { clientX, clientY, held, place: x === null || y === null ? null : { x, y, down: held } }
+      return last.place
+    },
+    noted: () => void (pressed = false),
+    stop() {
+      for (const kind of BUTTON_EVENTS) canvas?.removeEventListener(kind, heard)
+    },
+  }
+}
+
+function samePlace(a: PointerPlace | null, b: PointerPlace | null): boolean {
+  return a === b || (a !== null && b !== null && a.x === b.x && a.y === b.y && a.down === b.down)
 }
 
 export interface Taking {
@@ -47,6 +113,11 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   const states: Array<At<ArchDocument>> = []
   const poses: Array<At<CameraPose>> = []
   const looks: Array<At<TakeLook>> = []
+  const pointer: Array<At<PointerPlace | null>> = []
+  const hand = hearHand()
+  /** The last place of the pointer that was noted, and when: the track holds whole milliseconds, and its pace is held by the clock. */
+  let pointed: PointerPlace | null = null
+  let pointedAt = -TAKE_GAP_MS
   let state = drawing
   let posed = pose
   let looked = look
@@ -72,6 +143,13 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       poses.push({ ms, is: at })
       posed = at
     }
+    const place = hand.now()
+    if (!samePlace(place, pointed) && ms - pointedAt >= TAKE_GAP_MS && pointer.length < TAKE_POINTER_MOST) {
+      pointer.push({ ms: Math.floor(ms), is: place })
+      pointed = place
+      pointedAt = ms
+      hand.noted()
+    }
   }
   return {
     look: () => {
@@ -84,7 +162,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       const length = elapsed()
       note(length, true, withDrawing)
       flow.stop()
-      return { head, drawing, pose, look, states, poses, looks, flow: flow.flow, length, full: length >= TAKE_MOST_MS }
+      hand.stop()
+      return { head, drawing, pose, look, states, poses, looks, flow: flow.flow, ...(pointer.length > 0 && { pointer }), length, full: length >= TAKE_MOST_MS }
     },
   }
 }

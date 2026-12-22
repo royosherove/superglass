@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A saved recording can show the mouse pointer. In the Export window, on The recording, turn on
+  Pointer. The video then shows an arrow where the pointer was over the canvas, and a ring at each
+  press. Pointer is off until you turn it on, and the browser remembers your choice. It shows only
+  for a recording in which you moved the pointer over the canvas. We tried it in Chrome only.
+- One request of an agent moves your camera to four places at the most, and before each move it
+  looks whether your hand is busy: while you drag a shape, type or play a recording, the camera
+  stays where it is. A recording that you begin while such a request is on its way stays yours:
+  the tab stays in Basic and the agent is told why. In the chat, the phase that an agent showed
+  stands in quotation marks.
+- An agent can now show your drawing as of one phase on the canvas, and move your camera to a chosen
+  position in one step, in the tab where you are. Ask it in the chat, or use the tool `set_view`
+  with `phase` or `pose`, or the commands `superglass view <diagram> phase <name>` and
+  `superglass view <diagram> pose '<json>'`. A recording that runs keeps both, so a film that an
+  agent records can change the phase and the camera like one that you record by hand.
 - The viewer of embedded diagrams is published. A page with a block, and a page saved with "Save
   as an HTML page", now shows its diagram: the viewer is served at
   `royosherove.github.io/superglass/v1/viewer.min.js`. We checked that the address answers with

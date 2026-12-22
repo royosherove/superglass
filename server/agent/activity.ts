@@ -3,7 +3,7 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, presentsAlone, readSlide, RECORD_VERBS, slideAsked } from '../../src/api/view'
+import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, presentsAlone, readSlide, RECORD_VERBS, slideAsked } from '../../src/api/view'
 import type { UiBreakpointVerb, UiRecordVerb } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
@@ -414,6 +414,8 @@ function viewLine(input: Input): string {
   else if (mode === '3d') parts.push('switched to the 3D view')
   if (typeof camera === 'string') parts.push(`looked from ${brief(camera, 24)}`)
   if (frame !== undefined) parts.push(frame === 'selection' ? 'framed the selection' : Array.isArray(frame) || isRecord(frame) ? 'framed some shapes' : 'framed everything')
+  if (isRecord(input.pose)) parts.push('moved the camera to a given position')
+  if (said(input.phase)) parts.push(phaseFromOutside(input.phase) === null ? 'showed every phase' : `showed the phase ${showWhole(brief(input.phase, 60))}`)
   if (parts.length === 0) return 'Changed the view'
   const line = listed(parts)
   return line[0].toUpperCase() + line.slice(1)

@@ -1,5 +1,6 @@
 import { hearEnds, onItsDrawing, play } from '../record/player'
 import type { Replay } from '../record/player'
+import { drawMark, holdsPointer, markAt } from '../record/pointerMark'
 import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
 import { bridge } from '../scene/bridge'
@@ -17,7 +18,12 @@ import type { VideoFormat, VideoPlan } from './video'
  * (`stateAt`), the player of takes lays it on the stage on its loan of the drawing (../record/player.ts), and
  * the stage draws it with its frame loop stopped, as it draws every clip. So the same take gives the same
  * pictures every time, at any speed of the machine (the encoder may write them as other bytes), and the film
- * holds what a picture of the stage holds: no grid, no handle, no bar and no pointer.
+ * holds what a picture of the stage holds: no grid, no handle and no bar.
+ *
+ * THE POINTER IS DRAWN ON A COPY. Where it is asked for and the take holds where a hand moved the pointer, each
+ * picture is copied to a canvas of the film's own, the arrow of the take at that millisecond is drawn on the
+ * copy (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow is as
+ * large beside the drawing as a pointer was on the screen, in every size of the film.
  *
  * THE DATA FLOW IS THE TAKE'S. With each picture the player asks of the flow what the take was asked by that
  * millisecond, and the time of the picture then steps it, the frame loop stopped: every film of a take holds
@@ -47,10 +53,11 @@ export const TAKE_KINDS = ['mp4', 'gif', 'webm'] as const satisfies readonly Vid
 export const TAKE_SIZES = ['recorded', 'fullHd'] as const
 export type TakeFilmSize = (typeof TAKE_SIZES)[number]
 
-/** What a person chooses of a film: its kind of file and its size. */
+/** What a person chooses of a film: its kind of file, its size, and whether it shows the pointer; where that is not said it does not. */
 export interface TakeFilmChoice {
   readonly kind: VideoFormat
   readonly size: TakeFilmSize
+  readonly pointer?: boolean
 }
 
 /** The film until something else is chosen. */
@@ -117,6 +124,44 @@ export function learnMs(length: number, index: number, count: number): number {
   return count > 1 ? (length * index) / (count - 1) : 0
 }
 
+/**
+ * How a film of this size holds the stage, both in pixels: how many pixels of the film one pixel of the screen
+ * is, and where the corner of the box of the stage lies in the film. All that the stage showed is inside the
+ * film, in its middle, as the capture lays it (`containScale` of ./capture).
+ */
+export function stageInFilm(film: PixelSize, stage: PixelSize): { scale: number; left: number; top: number } {
+  const scale = Math.min(film.width / stage.width, film.height / stage.height)
+  return { scale, left: (film.width - stage.width * scale) / 2, top: (film.height - stage.height * scale) / 2 }
+}
+
+/** Said where this browser gives no canvas to copy the pictures of a film to. */
+export const NO_COPY_FOR_POINTER = 'This browser cannot draw the pointer into a film. Turn off Pointer and save again.'
+
+/**
+ * The pictures of a film with the pointer of the take on them: a canvas of the size of the film, which the sink
+ * reads in place of the stage's. `copy` lays on it the picture that the stage's canvas holds, whole, and over
+ * it the mark of the take at `ms`. `stage`: the size of the stage on the screen.
+ */
+function picturesWithPointer(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize): { canvas: HTMLCanvasElement; copy: (ms: number) => void } {
+  const canvas = document.createElement('canvas')
+  canvas.width = film.width
+  canvas.height = film.height
+  const pen = canvas.getContext('2d')
+  if (!pen) throw new Error(NO_COPY_FOR_POINTER)
+  const { scale, left, top } = stageInFilm(film, stage)
+  return {
+    canvas,
+    copy(ms) {
+      // The picture takes the place of the last one, its clear pixels too; the mark is laid over it.
+      pen.globalCompositeOperation = 'copy'
+      pen.drawImage(drawn, 0, 0, film.width, film.height)
+      pen.globalCompositeOperation = 'source-over'
+      const mark = markAt(take, ms)
+      if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
+    },
+  }
+}
+
 export interface FilmHears extends Partial<TakeFilmChoice> {
   /** Told how far the film is, from 0 to 1. */
   progress?: (fraction: number) => void
@@ -140,13 +185,14 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
 
 /**
  * Makes the film of `take` in the kind and size asked for (an MP4 as recorded where nothing is said): one video
- * track and no sound, or a GIF that loops. Rejects with a sentence where the take is no film of that kind, where
+ * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
+ * a ring at a press; a take that holds no pointer gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
  * drawing, its steps of Undo, its mark, the view and the selection are the person's again in every case.
  */
-export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, progress, signal }: FilmHears = {}): Promise<Blob> {
+export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw new Error(refused)
   const over = new AbortController()
@@ -168,7 +214,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       if (!root || !pixels) throw new Error(STAGE_IS_HELD)
       const plan = planTakeFilm(take.length, pixels, { kind, size })
       // Made first: a browser that cannot encode this size says so before the stage is touched.
-      const canvas = root.gl.domElement
+      const marked = pointer && holdsPointer(take) ? picturesWithPointer(take, root.gl.domElement, plan, root.size) : null
+      const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
       let session: CaptureSession | null = null
       let replay: Replay | null = null
@@ -224,11 +271,15 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             stage.render(0)
           }
           for (let moment = 0; moment < sink.samples; moment++) {
-            await draw(learnMs(take.length, moment, sink.samples), 0)
+            const ms = learnMs(take.length, moment, sink.samples)
+            await draw(ms, 0)
+            marked?.copy(ms)
             sink.learn()
           }
           for (let index = 0; index < plan.frames; index++) {
-            await draw(frameMs(plan, index), 1 / plan.fps, index === 0 && sink.samples > 0)
+            const ms = frameMs(plan, index)
+            await draw(ms, 1 / plan.fps, index === 0 && sink.samples > 0)
+            marked?.copy(ms)
             await sink.add(index)
             progress?.(((index + 1) / plan.frames) * 0.96)
           }

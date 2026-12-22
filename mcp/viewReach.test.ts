@@ -117,6 +117,7 @@ beforeAll(async () => {
         { op: 'addShape', concept: 'ephemeral-agent', label: 'Coder', layer: 'Agents' },
         { op: 'addShape', concept: 'database', label: 'Orders DB' },
         { op: 'saveView', name: 'Overview', look: 'top' },
+        { op: 'setPhase', name: 'Pilot' },
       ],
     },
   })
@@ -130,6 +131,9 @@ afterAll(async () => {
   await backend.close()
   await rm(dir, { recursive: true, force: true })
 })
+
+/** A camera that looks at the middle of the drawing from the side, as a saved view of the file writes its own. */
+const POSE = { position: [300, 400, 500], target: [0, 0, 0], projection: 'perspective', zoom: 1 }
 
 describe('one request, three doors: the page is relayed the same actions, and each door says what the person now sees', () => {
   const rows: Array<{ name: string; api: Record<string, unknown>; cli: string[]; mcp: { tool: string; args: Record<string, unknown> }; relayed: unknown[]; says?: string }> = [
@@ -149,6 +153,9 @@ describe('one request, three doors: the page is relayed the same actions, and ea
     },
     { name: 'a shape framed at a percent', api: { type: 'view', fit: ['Coder'], zoom: 100 }, cli: ['frame', 'Coder', '--zoom', '100'], mcp: { tool: 'set_view', args: { frame: ['Coder'], zoom: 100 } }, relayed: [{ type: 'view', fit: ['n2'], zoom: 100 }], says: 'The view is now: framing 1 shape, zoomed to 100 %.' },
     { name: 'a saved view', api: { type: 'view', saved: 'Overview' }, cli: ['frame', '--saved', 'Overview'], mcp: { tool: 'set_view', args: { saved: 'Overview' } }, relayed: [{ type: 'view', saved: 'v1' }], says: 'The view is now: the saved view "Overview".' },
+    { name: 'a phase in hand on the canvas', api: { type: 'view', phase: 'Pilot' }, cli: ['phase', 'Pilot'], mcp: { tool: 'set_view', args: { phase: 'Pilot' } }, relayed: [{ type: 'view', phase: 'p1' }], says: 'The view is now: the phase "Pilot" in hand.' },
+    { name: 'every phase again', api: { type: 'view', phase: null }, cli: ['phase', 'none'], mcp: { tool: 'set_view', args: { phase: 'none' } }, relayed: [{ type: 'view', phase: null }], says: 'The view is now: every phase.' },
+    { name: 'a whole pose of the camera', api: { type: 'view', pose: POSE }, cli: ['pose', JSON.stringify(POSE)], mcp: { tool: 'set_view', args: { pose: POSE } }, relayed: [{ type: 'view', pose: POSE }], says: 'The view is now: the camera at the pose that was given.' },
     { name: 'a layer hidden with nothing saved', api: { type: 'focusLayers', hide: ['Agents'] }, cli: ['hide', 'Agents'], mcp: { tool: 'focus_layers', args: { hide: ['Agents'] } }, relayed: [{ type: 'focusLayers', hide: ['l2'] }] },
     { name: 'a layer brought back and the others left hidden', api: { type: 'focusLayers', show: ['Agents'] }, cli: ['show', 'Agents'], mcp: { tool: 'focus_layers', args: { show: ['Agents'] } }, relayed: [{ type: 'focusLayers', show: ['l2'] }] },
     { name: 'a plain show-all', api: { type: 'showAll' }, cli: ['show-all'], mcp: { tool: 'show_all', args: {} }, relayed: [{ type: 'showAll' }] },
@@ -488,7 +495,7 @@ describe('the surface stays what it was', () => {
     expect(tools).toHaveLength(36)
     expect(UI_ACTION_TYPES).toHaveLength(14)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'record', 'diagram', 'drawing'])
+    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'flow', 'flowOnly', 'record', 'diagram', 'drawing'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
   })

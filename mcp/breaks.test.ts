@@ -627,6 +627,9 @@ describe('what set_view says the view is now (held pure: no page is asked)', () 
       [{ orbit: 'left' }, ['one step round to the left']],
       [{ projection: 'orthographic' }, ['without perspective']],
       [{ projection: 'perspective' }, ['with perspective']],
+      [{ pose: { position: [0, 900, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 2 } }, ['the camera at the pose that was given']],
+      [{ phase: 'Pilot' }, ['the phase "Pilot" in hand']],
+      [{ phase: 'None' }, ['every phase']],
       [
         { projection: 'perspective', orbit: 'right', pan: 'right', zoom: 'in', saved: 'Overview', keepZoom: true, layers: ['Data'], frame: 'all', viewpoint: 'iso', mode: '3d' },
         ['the 3D view', 'from iso', 'framing everything', 'at the layer Data', 'with the zoom kept', 'the saved view "Overview"', 'one step closer', 'one step to the right', 'one step round to the right', 'with perspective'],

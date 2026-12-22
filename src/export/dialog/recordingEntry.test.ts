@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
+import { stillTake } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
 import { TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, kindInHand, kindsRefused, NO_KIND, openOnRecording, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
 import { useExportRun } from './run'
+import { useExportSettings } from './settings'
 
 const NO_MP4 = 'This browser cannot encode MP4. Choose WebM or GIF instead.'
 const NO_WEBM = 'This browser cannot encode WebM. Choose MP4 or GIF instead.'
@@ -187,5 +190,90 @@ describe('Export on The recording', () => {
     useExportRun.getState().start('pdf')
     await saveRecording({ kind: 'mp4', size: 'recorded' })
     expect([asked.length, run().phase, run().format]).toEqual([0, 'running', 'pdf'])
+  })
+})
+
+describe('the tick Pointer', () => {
+  /** A film maker that says at once that the file was handed over, and what it was asked. */
+  function saves(): unknown[] {
+    const asked: unknown[] = []
+    vi.spyOn(takeSession, 'saveTake').mockImplementation(async (choice) => (asked.push(choice), 'saved'))
+    return asked
+  }
+  const inHand = (take: Take): void => takeSession.useTake.setState({ phase: 'taken', take })
+  const POINTED: Take = { ...stillTake(), pointer: [{ ms: 100, is: { x: 0.5, y: 0.5, down: false } }] }
+
+  afterEach(() => {
+    takeSession.useTake.setState({ phase: 'idle', take: null })
+    useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+    useExportRun.getState().finish()
+    vi.restoreAllMocks()
+  })
+
+  it('is named Pointer and says what it draws', () => {
+    expect([POINTER_TICK, POINTER_SHOWS]).toEqual(['Pointer', 'Draws an arrow where the pointer was, with a ring at each press.'])
+  })
+
+  it('is off until a person turns it, then as the last film was saved, and as ticked in the window over both', () => {
+    expect([pointerShown(null, undefined), pointerShown(null, true), pointerShown(null, false), pointerShown(false, true), pointerShown(true, false)]).toEqual([false, true, false, false, true])
+  })
+
+  it('is held by the window until it closes', () => {
+    useRecordingEntry.getState().setPointer(true)
+    expect(useRecordingEntry.getState().pointer).toBe(true)
+    useRecordingEntry.getState().rest()
+    expect(useRecordingEntry.getState().pointer).toBeNull()
+  })
+
+  it('goes into the film of a take that holds a pointer, on or off, and the browser keeps it with the kind and the size', async () => {
+    const asked = saves()
+    inHand(POINTED)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setPointer(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded', pointer: false },
+      { kind: 'gif', size: 'fullHd', pointer: true },
+    ])
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'gif', size: 'fullHd', pointer: true })
+    // The next window is on the tick as it was saved.
+    useRecordingEntry.getState().rest()
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(asked[2]).toEqual({ kind: 'mp4', size: 'recorded', pointer: true })
+  })
+
+  it('keeps a tick that is off by leaving it out: a saving with the tick as it first stands writes nothing new, and a tick turned off again is gone from what is kept', async () => {
+    saves()
+    inHand(POINTED)
+    const first = JSON.stringify(useExportSettings.getState().recording)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(useExportSettings.getState().recording)).toBe(first)
+    useRecordingEntry.getState().setPointer(true)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    useRecordingEntry.getState().setPointer(false)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(useExportSettings.getState().recording)).toBe(first)
+  })
+
+  it('is no part of the film of a take that holds no pointer, and what the browser kept of it stays', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
+    useRecordingEntry.getState().setPointer(false)
+    for (const take of [stillTake(), { ...stillTake(), pointer: [] }]) {
+      inHand(take)
+      await saveRecording({ kind: 'webm', size: 'recorded' })
+    }
+    expect(asked).toEqual([
+      { kind: 'webm', size: 'recorded' },
+      { kind: 'webm', size: 'recorded' },
+    ])
+    // The saving keeps nothing of the pointer here: what stood stays.
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'gif', size: 'fullHd', pointer: true })
+  })
+
+  it('stays as it was kept when the window keeps a kind and a size alone', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
+    useExportSettings.getState().keepRecording({ kind: 'mp4', size: 'recorded' })
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'mp4', size: 'recorded', pointer: true })
   })
 })

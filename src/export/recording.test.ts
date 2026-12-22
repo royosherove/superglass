@@ -16,7 +16,7 @@ import { useUI } from '../store/uiStore'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
 import { STORY_LIMITS } from './filmLimits'
-import { filmTake, frameMs, learnMs, planTakeFilm, saveTakeFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import { filmTake, frameMs, learnMs, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 
 /** The stand-ins of the encoder and of the capture, and what they were asked. */
@@ -39,6 +39,8 @@ const made = vi.hoisted(() => ({
   failsAt: -1,
   captureFails: false,
   sinks: [] as Array<{ width: number; height: number; fps: number; frames: number; format: string }>,
+  /** The canvas that each sink was told to read. */
+  sources: [] as unknown[],
   captures: [] as Array<Record<string, unknown>>,
   /** The drawing on the stage, as its text, at each frame that was kept. */
   kept: [] as string[],
@@ -69,8 +71,8 @@ vi.mock('./video', () => {
     canRecord: async (format: string) => !made.cannot.includes(format),
     cannotRecordMessage: (format: string) => `No ${format} is written here`,
     breathe: async () => made.between?.(made.kept.length),
-    createVideoSink: async (_canvas: unknown, plan: Parameters<typeof sink>[0], format: string) => sink(plan, format, 0),
-    createGifSink: async (_canvas: unknown, plan: Parameters<typeof sink>[0] & { orbit: number }) => sink(plan, 'gif', plan.orbit === 0 ? 1 : made.gifLearns),
+    createVideoSink: async (canvas: unknown, plan: Parameters<typeof sink>[0], format: string) => (made.sources.push(canvas), sink(plan, format, 0)),
+    createGifSink: async (canvas: unknown, plan: Parameters<typeof sink>[0] & { orbit: number }) => (made.sources.push(canvas), sink(plan, 'gif', plan.orbit === 0 ? 1 : made.gifLearns)),
   }
 })
 
@@ -106,7 +108,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -469,5 +471,90 @@ describe.each(
     useDoc.getState().cancel()
     await expect(filmTake({ ...take, length: 0 }, choice)).rejects.toThrow(NOTHING_RECORDED)
     expect(made.sinks.length).toBe(1)
+  })
+})
+
+describe('the pointer in the film of a take', () => {
+  /** The canvas of the stage, and what was asked of the canvas that the film copies its pictures to. */
+  const stage = document.createElement('canvas')
+  let asked: string[] = []
+  /** The canvases that were asked for a pen. */
+  let penOf: HTMLCanvasElement[] = []
+  /** A hand comes onto the canvas at a tenth of a second, presses at 150 milliseconds and leaves at a quarter of a second. */
+  const HAND = [
+    { ms: 100, is: { x: 0.5, y: 0.25, down: false } },
+    { ms: 150, is: { x: 0.5, y: 0.25, down: true } },
+    { ms: 250, is: null },
+  ]
+  const handOnStage = (): Take => ({ ...personOnStage('changed'), pointer: HAND })
+  /** The words of what was asked that begin so. */
+  const askedOf = (word: string): string[] => asked.filter((line) => line.startsWith(word))
+
+  beforeEach(() => {
+    asked = []
+    penOf = []
+    const root = bridge.root
+    bridge.store = { getState: () => ({ ...root, gl: { domElement: stage } }) } as never
+    const say =
+      (word: string) =>
+      (...told: unknown[]) =>
+        void asked.push(`${word} ${told.map((one) => (one === stage ? 'the stage' : typeof one === 'number' ? Math.round(one * 100) / 100 : '?')).join(' ')}`)
+    const pen = { drawImage: say('picture'), beginPath: say('begin'), moveTo: say('tip'), lineTo: () => undefined, closePath: () => undefined, arc: say('ring'), fill: () => undefined, stroke: () => undefined }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      penOf.push(this)
+      return pen as never
+    })
+  })
+
+  it.each<[string, { width: number; height: number }, { width: number; height: number }, { scale: number; left: number; top: number }]>([
+    ['as recorded, one pixel for one', { width: 1280, height: 720 }, { width: 1280, height: 720 }, { scale: 1, left: 0, top: 0 }],
+    ['in Full HD, half as large again', { width: 1920, height: 1080 }, { width: 1280, height: 720 }, { scale: 1.5, left: 0, top: 0 }],
+    ['of a square stage in Full HD, in the middle with room at both sides', { width: 1920, height: 1080 }, { width: 1000, height: 1000 }, { scale: 1.08, left: 420, top: 0 }],
+    ['of a wide stage in Full HD, in the middle with room above and below', { width: 1920, height: 1080 }, { width: 2400, height: 600 }, { scale: 0.8, left: 0, top: 300 }],
+    ['of a stage wider than a film may be, smaller', { width: 1920, height: 480 }, { width: 2560, height: 640 }, { scale: 0.75, left: 0, top: 0 }],
+  ])('a film holds the stage %s', (_, film, shown, held) => {
+    expect(stageInFilm(film, shown)).toEqual(held)
+  })
+
+  it.each([
+    ['mp4', 'recorded', 0, ['tip 640 180'], ['ring 640 180 6.78 0 6.28', 'ring 640 180 8.33 0 6.28', 'ring 640 180 9.89 0 6.28']],
+    ['webm', 'fullHd', 0, ['tip 960 270'], ['ring 960 270 10.17 0 6.28', 'ring 960 270 12.5 0 6.28', 'ring 960 270 14.83 0 6.28']],
+    // A GIF has half the pictures, and the moments that it learnt its colours from come first.
+    ['gif', 'recorded', 8, ['tip 640 180'], ['ring 640 180 7 0 6.28', 'ring 640 180 9 0 6.28', 'ring 640 180 8.33 0 6.28']],
+  ] as const)('with Pointer, a film as %s, %s, reads copies of its pictures, with the arrow where the pointer was and a ring from the press', async (kind, size, learns, tips, rings) => {
+    const take = handOnStage()
+    const before = person()
+    await filmTake(take, { kind, size, pointer: true })
+    const plan = planTakeFilm(take.length, CANVAS, { kind, size })
+    const copy = made.sources[0] as HTMLCanvasElement
+    expect([made.sources.length, copy === stage, copy.width, copy.height]).toEqual([1, false, plan.width, plan.height])
+    // Every picture of the film, and every moment that a GIF learnt its colours from, was copied whole from the stage.
+    expect(askedOf('picture')).toEqual(Array.from({ length: plan.frames + learns }, () => `picture the stage 0 0 ${plan.width} ${plan.height}`))
+    // The arrow stands in the pictures from a tenth of a second to a quarter, always at the same place; the ring grows from the press, a dark line and a white one each time.
+    const shown = Array.from({ length: plan.frames }, (_, index) => frameMs(plan, index)).filter((ms) => ms >= 100 && ms < 250).length
+    expect([...new Set(askedOf('tip'))]).toEqual(tips)
+    expect(askedOf('tip').length).toBeGreaterThanOrEqual(shown)
+    expect([...new Set(askedOf('ring'))]).toEqual(rings)
+    // The stage's own canvas was never asked for a pen: nothing is drawn on it.
+    expect(penOf).toEqual([copy])
+    expectSame(before, person())
+  })
+
+  it.each([
+    ['Pointer is not asked for', (): Take => handOnStage(), {}],
+    ['Pointer is off', (): Take => handOnStage(), { pointer: false }],
+    ['the take holds no pointer, as a take of before it was noted or one that no hand touched', (): Take => personOnStage('changed'), { pointer: true }],
+  ])('reads the stage itself and makes no copy where %s', async (_, taken, hears) => {
+    await filmTake(taken(), hears)
+    expect([made.sources.length, made.sources[0] === stage, asked]).toEqual([1, true, []])
+  })
+
+  it('says so, and touches nothing, where the browser gives no canvas to copy to', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+    const take = handOnStage()
+    const before = person()
+    await expect(filmTake(take, { pointer: true })).rejects.toThrow(NO_COPY_FOR_POINTER)
+    expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
+    expectSame(before, person())
   })
 })

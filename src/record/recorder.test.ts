@@ -229,3 +229,138 @@ describe('recording from the press to Stop', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('the pointer in a take', () => {
+  /** The canvas of the stage: its box begins 100 from the left and 50 from the top of the window and is 800 by 400. */
+  let canvas: HTMLCanvasElement
+  let clock = 0
+  const BOX = { left: 100, top: 50, width: 800, height: 400 }
+
+  /** The stage says where the pointer is, as its own handler writes it. */
+  const pointerAt = (clientX: number, clientY: number, overStage = true): void => void Object.assign(bridge.pointer, { clientX, clientY, overStage })
+  /** The canvas hears a button, with the buttons that are down after it. */
+  const button = (kind: 'pointerdown' | 'pointerup' | 'pointercancel' | 'pointerenter', buttons: number): void => void canvas.dispatchEvent(new MouseEvent(kind, { buttons }))
+  /** A look of the recorder a twentieth of a second later. */
+  const look = (taking: ReturnType<typeof beginTake>): void => {
+    clock += 50
+    taking.look()
+  }
+
+  beforeEach(() => {
+    clock = 0
+    canvas = document.createElement('canvas')
+    canvas.getBoundingClientRect = () => ({ ...BOX, right: BOX.left + BOX.width, bottom: BOX.top + BOX.height, x: BOX.left, y: BOX.top, toJSON: () => BOX })
+    bridge.store = { getState: () => ({ gl: { domElement: canvas } }) } as unknown as typeof bridge.store
+    pointerAt(0, 0, false)
+  })
+
+  afterEach(() => {
+    bridge.store = null
+    pointerAt(0, 0, false)
+  })
+
+  it('notes where a hand moved the pointer over the canvas, as shares of the box of the stage with whole milliseconds, and a button that is down', () => {
+    const taking = beginTake(() => clock)
+    pointerAt(300, 150)
+    look(taking)
+    pointerAt(500, 350)
+    button('pointerdown', 1)
+    look(taking)
+    button('pointerup', 0)
+    look(taking)
+    expect(taking.end().pointer).toEqual([
+      { ms: 50, is: { x: 0.25, y: 0.25, down: false } },
+      { ms: 100, is: { x: 0.5, y: 0.75, down: true } },
+      { ms: 150, is: { x: 0.5, y: 0.75, down: false } },
+    ])
+  })
+
+  it('notes thirty places a second at the most: a place that is not due waits for the look that is', () => {
+    const taking = beginTake(() => clock)
+    for (let step = 1; step <= 100; step += 1) {
+      clock = step * 10
+      pointerAt(100 + step * 8, 250)
+      taking.look()
+    }
+    const track = taking.end().pointer ?? []
+    // A look every hundredth of a second: every fourth is due.
+    expect(track.map((entry) => entry.ms)).toEqual(Array.from({ length: 25 }, (_, at) => 10 + at * 40))
+    expect(track.every((entry, at) => at === 0 || entry.ms - track[at - 1].ms >= TAKE_GAP_MS)).toBe(true)
+    expect(track[24].is).toEqual({ x: 0.97, y: 0.5, down: false })
+  })
+
+  it('notes nothing while the pointer rests where it was at the press, and nothing of a pointer that is off the canvas, over a tool or outside the box', () => {
+    pointerAt(300, 150)
+    const taking = beginTake(() => clock)
+    look(taking)
+    pointerAt(900, 20, false)
+    look(taking)
+    pointerAt(950, 150)
+    look(taking)
+    expect('pointer' in taking.end()).toBe(false)
+  })
+
+  it('notes once that the pointer left the canvas, and its place again when it is back', () => {
+    const taking = beginTake(() => clock)
+    pointerAt(500, 250)
+    look(taking)
+    pointerAt(520, 250, false)
+    look(taking)
+    pointerAt(540, 250, false)
+    look(taking)
+    pointerAt(500, 250)
+    look(taking)
+    expect(taking.end().pointer).toEqual([
+      { ms: 50, is: { x: 0.5, y: 0.5, down: false } },
+      { ms: 100, is: null },
+      { ms: 200, is: { x: 0.5, y: 0.5, down: false } },
+    ])
+  })
+
+  it('holds a press that was let go between two looks: the button is down in one entry and up in the next', () => {
+    const taking = beginTake(() => clock)
+    pointerAt(500, 250)
+    look(taking)
+    button('pointerdown', 1)
+    button('pointerup', 0)
+    look(taking)
+    look(taking)
+    expect(taking.end().pointer?.map((entry) => entry.is?.down)).toEqual([false, true, false])
+  })
+
+  it('knows the buttons of a pointer that comes back onto the canvas, and that a press that was cancelled is over', () => {
+    const taking = beginTake(() => clock)
+    pointerAt(500, 250)
+    button('pointerenter', 1)
+    look(taking)
+    button('pointercancel', 0)
+    look(taking)
+    expect(taking.end().pointer?.map((entry) => entry.is?.down)).toEqual([true, false])
+  })
+
+  it('holds no track in a take on a tab that no hand touches, as a take that a program records there', () => {
+    pointerAt(300, 150)
+    const taking = beginTake(() => clock)
+    useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3))
+    look(taking)
+    pose = poseAt(4)
+    look(taking)
+    const take = taking.end()
+    expect([take.states.length, take.poses.length, 'pointer' in take]).toEqual([1, 1, false])
+  })
+
+  it('hears the canvas alone, from the press to Stop: no listener of the window is added, and none is left on the canvas', () => {
+    const live = new Set<string>()
+    const add = canvas.addEventListener.bind(canvas)
+    const remove = canvas.removeEventListener.bind(canvas)
+    canvas.addEventListener = ((kind: string, heard: EventListener, how?: AddEventListenerOptions) => (live.add(kind), add(kind, heard, how))) as typeof canvas.addEventListener
+    canvas.removeEventListener = ((kind: string, heard: EventListener) => (live.delete(kind), remove(kind, heard))) as typeof canvas.removeEventListener
+    const ofWindow = vi.spyOn(window, 'addEventListener')
+    const taking = beginTake(() => clock)
+    expect([...live].sort()).toEqual(['pointercancel', 'pointerdown', 'pointerenter', 'pointerup'])
+    taking.end()
+    expect([live.size, ofWindow.mock.calls.length]).toEqual([0, 0])
+    button('pointerdown', 1)
+    ofWindow.mockRestore()
+  })
+})

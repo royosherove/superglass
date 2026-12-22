@@ -483,4 +483,16 @@ describe('the run reads a phase’s word as the operations do', () => {
     expect(refused(phasesFixture(), 'Zebra crossing')).toBe('No phase “Zebra crossing”. The phases are “Today”, “Pilot”, “Scale”.')
     expect(refused(createDocument(), 'Pilot')).toBe(`No phase “Pilot”. This drawing has no phases. ${ADD_A_PHASE}`)
   })
+
+  it('offers no phase by a name that a door of the view reads as every phase: the phase is said in the list, and no near word offers its name', () => {
+    const named = (name: string): ArchDocument => applyOps(phasesFixture(), [{ op: 'setPhase', name }]).doc
+    for (const name of ['none', 'None', ' NONE ']) {
+      const said = refused(named(name), 'Nope')
+      expect(said, name).toContain('“Scale”, “')
+      expect(said, name).not.toMatch(/Did you mean/)
+    }
+    expect(refused(named('none'), 'Pilto')).toMatch(/Did you mean "Pilot"\?$/)
+    // A name that is only near the word is a name like any other.
+    expect(refused(named('nine'), 'nin')).toMatch(/Did you mean "nine"\?$/)
+  })
 })

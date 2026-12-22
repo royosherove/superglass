@@ -11,7 +11,8 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
  * with fifteen pictures a second, as long as the take; a WebM as recorded has the shape of the canvas. The kind
  * and the size of a saving are lit in the next window. A take of more than a minute is refused as a GIF in a
  * sentence that names MP4, and MP4 stays lit. Cancel of the window, and the window closed in the middle, end a
- * film of each kind with no file and the drawing as before.
+ * film of each kind with no file and the drawing as before. With the tick Pointer a film holds a drawn arrow
+ * where the pointer was over the canvas, read here from the pictures of two GIFs of one take.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -270,3 +271,102 @@ for (const format of ['gif', 'webm'] as const) {
     expect(errors).toEqual([])
   })
 }
+
+/**
+ * Where the picture `index` of two GIFs of one take differ strongly, as the box of those pixels in the picture;
+ * null where they do not. The browser decodes both.
+ */
+function differAt(page: Page, one: Buffer, other: Buffer, index: number): Promise<{ left: number; top: number; right: number; bottom: number } | null> {
+  return page.evaluate(
+    async ([first, second, at]) => {
+      /** The decoder of pictures that this browser has, as far as the case asks it. */
+      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
+      const picture = async (text: string): Promise<ImageData> => {
+        const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
+        const { image } = await decoder.decode({ frameIndex: at })
+        const pen = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d')!
+        pen.drawImage(image, 0, 0)
+        image.close()
+        return pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
+      }
+      const [a, b] = [await picture(first), await picture(second)]
+      let box: { left: number; top: number; right: number; bottom: number } | null = null
+      for (let y = 0; y < a.height; y += 1) {
+        for (let x = 0; x < a.width; x += 1) {
+          const from = (y * a.width + x) * 4
+          if ([0, 1, 2].every((channel) => Math.abs(a.data[from + channel] - b.data[from + channel]) < 96)) continue
+          box = box ? { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) } : { left: x, top: y, right: x, bottom: y }
+        }
+      }
+      return box
+    },
+    [one.toString('base64'), other.toString('base64'), index] as const,
+  )
+}
+
+test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds the drawn arrow where the pointer rested on the canvas, a GIF saved without it holds none, and the next window is on the tick as it was saved', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  // A take in which the pointer comes onto the canvas, presses once and rests.
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  const canvas = (await page.locator('[data-testid="stage"] canvas').boundingBox())!
+  const rests = { x: 0.3, y: 0.85 }
+  const [x, y] = [canvas.x + canvas.width * rests.x, canvas.y + canvas.height * rests.y]
+  expect(await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.tagName, [x, y])).toBe('CANVAS')
+  await page.waitForTimeout(300)
+  await page.mouse.move(x - 200, y - 100)
+  await page.mouse.move(x, y, { steps: 6 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.waitForTimeout(900)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await viewAtRest(page)
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
+  /** The GIF of the take as the window stands, and the path of its file. */
+  const saved = async (): Promise<{ bytes: Buffer; path: string }> => {
+    const coming = page.waitForEvent('download')
+    await exportButton(page).click()
+    const path = await (await coming).path()
+    await expect(exportWindow(page)).toBeHidden()
+    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    return { bytes: readFileSync(path), path }
+  }
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws an arrow where the pointer was, with a ring at each press.')).toBeVisible()
+  const without = await saved()
+  await openOnTake(page)
+  await expect(tick).not.toBeChecked()
+  // By the keyboard: the tick is reached with Tab and turned with Space.
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const marked = await saved()
+
+  // One take, two films of the same pictures: they differ where the arrow is drawn and nowhere else.
+  const said = gifSaid(marked.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  expect(await differAt(page, without.bytes, marked.bytes, 0)).toBeNull()
+  const arrow = await differAt(page, without.bytes, marked.bytes, said.pictures - 5)
+  const tip = { x: rests.x * said.width, y: rests.y * said.height }
+  expect(arrow).not.toBeNull()
+  // What differs strongly is the dark edge of the arrow (its points are too fine to): it lies inside the box of an
+  // arrow 24 pixels high and three fifths as wide whose tip is where the pointer rested, begins at the tip and
+  // fills most of that box.
+  const { left, top, right, bottom } = arrow!
+  expect([left >= tip.x - 2, top >= tip.y - 2, right <= tip.x + 0.6 * 24 + 2, bottom <= tip.y + 24 + 2]).toEqual([true, true, true, true])
+  expect([left - tip.x <= 4, top - tip.y <= 4, right - left >= 8, bottom - top >= 16]).toEqual([true, true, true, true])
+  keepForALook(without.path, 'pointer-off.gif', said)
+  keepForALook(marked.path, 'pointer-on.gif', { ...said, tip, arrow })
+
+  // The browser keeps the tick with the kind and the size: the next window is on it.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', pointer: true })
+  expect(errors).toEqual([])
+})

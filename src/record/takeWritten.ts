@@ -8,8 +8,8 @@ import { sameContent } from '../persistence/wholeDocument'
 import { openAlong } from '../remote/glide'
 import type { FlowSnapshot } from '../sim/engine'
 import { buildTopology, FLOW_LIMITS } from '../sim/topology'
-import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, timeSaid } from './take'
-import type { At, FlowControl, Take, TakeFlow, TakeLook } from './take'
+import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, TAKE_POINTER_MOST, timeSaid } from './take'
+import type { At, FlowControl, PointerPlace, Take, TakeFlow, TakeLook } from './take'
 import type { LookRest, TakeHead } from './takeLooking'
 
 /**
@@ -33,14 +33,20 @@ import type { LookRest, TakeHead } from './takeLooking'
  * holds none, is written without any of this and is read as a take with no flow.
  * A whole drawing is the text that the writer of a drawing file writes (`serializeDocument`), laid in as it is.
  * A file never says which diagram is open, so the way stands beside it: the shapes gone through, the main
- * diagram's first. Nothing but these is written, whatever else the take in memory carries.
+ * diagram's first.
+ * Where a hand moved the pointer over the canvas, its track stands after the events as `pointer`, a list of its
+ * own with a count of its own: a row `[ms, x, y, down]` for a place (two shares of the box of the stage from 0
+ * to 1, and 1 where a button was down, else 0) and `[ms]` where the pointer left the canvas. A take with no
+ * track is written without the key, as before there was one.
+ * Nothing but these is written, whatever else the take in memory carries.
  *
  * THE READER takes a text from anybody. What is no text is refused first, and a text past `TAKE_MOST_BYTES`
  * before it is parsed. Every
  * whole drawing is an object, as the writer lays it, and goes through the reader of a drawing file
  * (`parseDocument`): what that mends is mended, and what it refuses refuses the take. Each kind of work is
  * counted against a bound before it is done; times and numbers are bounded; an event of a kind that this
- * version does not know is passed over; a newer version is refused. The answer is a take of plain data or one
+ * version does not know is passed over, and so is what a row of the pointer holds after its four numbers; the
+ * rows of the pointer are in the order of their times and inside the take; a newer version is refused. The answer is a take of plain data or one
  * sentence, never a throw.
  *
  * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
@@ -117,8 +123,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -132,6 +138,7 @@ const SAYS = {
   tooManyDiagrams: (does: Does) => `This recording goes in and out of the diagrams of a large drawing more often than ${NAME.display} ${does}.`,
   tooManyParts: (does: Does) => `This recording changes a large drawing more often than ${NAME.display} ${does}.`,
   tooManyControls: (does: Does) => `This recording plays, pauses, stops and bursts its data flow more often than ${NAME.display} ${does}.`,
+  tooManyPointerPlaces: (does: Does) => `This recording holds more places of the pointer than ${NAME.display} ${does}.`,
   tooMuchFlow: (does: Does) => `This recording holds more of a data flow than ${NAME.display} ${does}.`,
   tooLong: `This recording is longer than ${TAKE_MOST_MS / 60_000} minutes.`,
   notJson: 'This is not a recording: it is not valid JSON.',
@@ -147,6 +154,8 @@ const SAYS = {
 const HEAD = 'its head'
 const START = 'its start'
 const eventSaid = (at: number): string => `its event ${count(at + 1)}`
+const POINTER = 'its track of the pointer'
+const placeSaid = (at: number): string => `the place ${count(at + 1)} of its pointer`
 
 /** A take, or a text, that is refused: thrown inside this file and answered as a sentence at its two doors. */
 class Refusal extends Error {}
@@ -482,6 +491,44 @@ function controlOn(control: FlowControl, onStage: ArchDocument): FlowControl {
   return control.kind === 'burst' ? { ...control, from: control.from.filter((shape) => Object.hasOwn(onStage.nodes, shape)) } : control
 }
 
+/* ------------------------------------------------------------------ the pointer */
+
+/** The numbers of a row of the pointer over the canvas: its time, two shares of the box of the stage, and whether a button was down. */
+const PLACE_ROW = 4
+const buttonDown = wholeFrom(0, 1)
+
+/** An entry of the pointer as its row: its time alone where the pointer left the canvas. */
+function placeWritten({ ms, is }: At<PointerPlace | null>): number[] {
+  return is === null ? [ms] : [ms, is.x, is.y, is.down ? 1 : 0]
+}
+
+/**
+ * The entry of a row of the pointer. Its time is not before the row before it and not after the end of the
+ * take; its shares are from 0 to 1. What a row holds after its four numbers is passed over.
+ */
+function placeRead(row: unknown, last: number, length: number, at: number): At<PointerPlace | null> {
+  const part = placeSaid(at)
+  if (!Array.isArray(row) || (row.length !== 1 && row.length < PLACE_ROW)) throw new Refusal(SAYS.damaged(part))
+  const [time, x, y, down] = row as unknown[]
+  const ms = need(within(0, length)(time), part)
+  if (ms < last) throw new Refusal(SAYS.goesBack(part))
+  if (row.length === 1) return { ms, is: null }
+  return { ms, is: { x: need(share(x), part), y: need(share(y), part), down: need(buttonDown(down), part) === 1 } }
+}
+
+/** The track of the pointer of a text: a list of no more rows than a take of ten minutes holds, each read as `placeRead` reads it. */
+function pointerRead(value: unknown, length: number, counted?: Counted): Array<At<PointerPlace | null>> {
+  if (!Array.isArray(value)) throw new Refusal(SAYS.damaged(POINTER))
+  if (value.length > TAKE_POINTER_MOST) throw new Refusal(SAYS.tooManyPointerPlaces('reads'))
+  let last = 0
+  return value.map((row: unknown, at) => {
+    counted?.('pointer', 1)
+    const entry = placeRead(row, last, length, at)
+    last = entry.ms
+    return entry
+  })
+}
+
 /** The time of an event: a number that is not before the event before it and not past the longest take. */
 function timeOf(value: unknown, last: number, at: number): number {
   const ms = need(notBelowZero(value), at)
@@ -640,6 +687,8 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
     if (controls.length > TAKE_CONTROLS_MOST) throw new Refusal(SAYS.tooManyControls('keeps'))
     const events = take.states.length + take.poses.length + take.looks.length + controls.length
     if (events > TAKE_MOST_EVENTS) throw new Refusal(SAYS.tooManyEvents(events, 'keeps'))
+    const pointer = take.pointer ?? []
+    if (pointer.length > TAKE_POINTER_MOST) throw new Refusal(SAYS.tooManyPointerPlaces('keeps'))
     const flowOf = flowReaders('keeps')
     const { noted: notedAtPress, ...head } = headOf({ made: beside.made, length: take.length, full: take.full, look: take.look, stage: beside.stage, ...take.head })
     const out = laidOut()
@@ -673,7 +722,14 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       out.lay(`${written === 0 ? '' : ','}{"ms":${text(last)},${bodies[track](at, last)}}`)
       written += 1
     }
-    out.lay(']}')
+    out.lay(']')
+    let pointed = 0
+    pointer.forEach((entry, at) => {
+      const row = placeWritten(entry)
+      pointed = placeRead(row, pointed, head.length, at).ms
+      out.lay(`${at === 0 ? ',"pointer":[' : ','}${text(row)}`)
+    })
+    out.lay(pointer.length > 0 ? ']}' : '}')
     return { ok: true, text: out.text() }
   }, SAYS.notKept)
 }
@@ -766,9 +822,11 @@ function read(written: string, counted?: Counted): TakeRead {
       states.push({ ms, is: next })
     }
   })
+  const track = own(raw, 'pointer')
+  const pointer = track === undefined ? [] : pointerRead(track, length, counted)
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

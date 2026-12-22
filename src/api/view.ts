@@ -9,17 +9,18 @@ import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/fa
 import { homeLoopsOf } from '../model/homeLoop'
 import { diagramIn } from '../model/ownEntry'
 import { PROJECTIONS } from '../model/choices'
-import type { ArchDocument, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
+import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
 import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
 import { nameKey, shapeTest } from '../model/shapeFilter'
-import { isUsableId } from '../model/validate'
+import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, WORLD } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
+import { phaseMeant } from './phases'
 
 /**
  * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
@@ -161,8 +162,11 @@ export type UiAction =
    * too), which the person's camera flies to, in the 2D or the 3D view it was saved in. Then `zoom` (one step in or out, as the person's key, or a percent as the
    * status bar shows it) and `pan` (one step sideways, as the person's arrow key). In the 3D view alone: `orbit`
    * (one step round, as the person's key) and `projection` (with or without perspective, as the person's switch).
+   * `pose`: the whole camera at once, written as the `pose` of a saved view; the camera flies there as to a saved
+   * view, with nothing else of the camera beside it. `phase`: the phase in hand on the canvas (by id; from outside
+   * by its name too; null: every phase again), as a press on the phase bar: the tab stays where it is.
    */
-  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection } & EvenPresenting)
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | null } & EvenPresenting)
   /**
    * Opens the diagram inside a shape (the shape must have one). `tab`: one page alone obeys, the one whose view
    * the server holds, and gives that diagram a tab of its own on its strip of open diagrams as well.
@@ -387,6 +391,15 @@ export const HELD_PRESENTING = `${DID.held}: ${HELD_FOR_TALK_SAID}`
 export const MAX_UI_ACTIONS = 50
 /** Most steps round the 3D view ("orbit") one request may carry: what a person turns with four presses of the key. A far turn is a viewpoint or a saved view. */
 export const MAX_ORBIT_STEPS = 4
+/** Most flights of the camera one request may carry, a whole pose ("pose") and a saved view ("saved") counted together: each is waited for, and the person has their view to themselves again after a few. */
+export const MAX_CAMERA_FLIGHTS = 4
+/** What a request with one flight more is refused with, by the server and by the page. */
+export const TOO_MANY_CAMERA_FLIGHTS = `One request flies the camera to ${MAX_CAMERA_FLIGHTS} places at the most, a "pose" and a "saved" view counted together, so nothing was changed. Send the others in a next request, after this one is answered.`
+
+/** True for an action that flies the camera somewhere and is waited for: a view action with a whole pose or a saved view. */
+export function fliesCamera(action: unknown): boolean {
+  return isRecord(action) && action.type === 'view' && (action.saved !== undefined || action.pose !== undefined)
+}
 
 /** The longest word of a page for one action that is passed on, in UTF-16 units, before the mark of a cut. A refusal that names a dozen long names with their marks written out is under 6,000. */
 export const LONGEST_DID = 8000
@@ -573,6 +586,50 @@ export interface ViewCamera {
   zoom: number
 }
 
+export { EVERY_PHASE, phaseFromOutside } from './phases'
+
+/** A whole pose as a door shows how to write one. */
+export const POSE_LIKE = '{ "position": [300, 400, 500], "target": [0, 0, 0], "projection": "perspective", "zoom": 1 }'
+
+/** The fields of a pose, as a saved view of the file has them. */
+const POSE_FIELDS: readonly string[] = ['position', 'target', 'projection', 'zoom'] satisfies ReadonlyArray<keyof CameraPose>
+
+/** The projections as a sentence names them. */
+const PROJECTIONS_SAID = PROJECTIONS.map((one) => `"${one}"`).join(' or ')
+
+/** What goes beside a `pose` in one `view` action: the camera is whole in it. */
+const BESIDE_A_POSE: readonly string[] = ['type', 'pose', 'phase', 'evenPresenting']
+
+/**
+ * The `pose` of a `view` action as it was written, or the one sentence that refuses it: every number finite and
+ * inside what the file keeps of a saved view's camera (`CAMERA`, `CAMERA_LEAST_ZOOM`, `WORLD`), a projection of
+ * the closed list, a target that is not the position, and no field more. The server and the page both ask here.
+ */
+export function poseAsked(raw: unknown): CameraPose | string {
+  if (!isRecord(raw)) return `"pose" is the whole camera, as "camera" of the view says it: { "position": [x, y, z], "target": [x, y, z], "projection": ${PROJECTIONS_SAID}, "zoom": a number }, not ${show(raw)}.`
+  const extra = Object.keys(raw).find((key) => !POSE_FIELDS.includes(key))
+  if (extra !== undefined) return `a pose has no field ${show(extra)}. Its fields: ${POSE_FIELDS.map((key) => `"${key}"`).join(', ')}.`
+  const usable = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= CAMERA
+  const point = (key: 'position' | 'target'): [number, number, number] | string => {
+    const value: unknown = raw[key]
+    const form = `"pose.${key}" must be [x, y, z], three numbers from ${-CAMERA} to ${CAMERA} (y is up)`
+    if (!Array.isArray(value)) return `${form}, not ${show(value)}.`
+    if (value.length !== 3) return `${form}: the list has ${value.length} ${value.length === 1 ? 'entry' : 'entries'}.`
+    const [x, y, z]: unknown[] = value
+    return usable(x) && usable(y) && usable(z) ? [x, y, z] : `${form}: one of them is ${show(value.find((n) => !usable(n)))}.`
+  }
+  const position = point('position')
+  if (typeof position === 'string') return position
+  const target = point('target')
+  if (typeof target === 'string') return target
+  if (position.every((n, i) => n === target[i])) return '"pose.position" and "pose.target" are the same point: a camera needs something else to look at.'
+  const projection = PROJECTIONS.find((one) => one === raw.projection)
+  if (!projection) return `"pose.projection" must be ${PROJECTIONS_SAID}, not ${show(raw.projection)}.`
+  const { zoom } = raw
+  if (typeof zoom !== 'number' || !(zoom >= CAMERA_LEAST_ZOOM && zoom <= WORLD)) return `"pose.zoom" must be a number from ${CAMERA_LEAST_ZOOM} to ${WORLD} (1 where the view has perspective), not ${show(zoom)}.`
+  return { position, target, projection, zoom }
+}
+
 /** A page names the shapes in its window while they are this many or fewer. */
 export const NAMED_IN_WINDOW = 12
 
@@ -734,6 +791,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
   const reported = typeof options.scenario === 'string' ? scenarioIdFromOutside(options.scenario) : null
   let inHand: Scenario | undefined = everyScenario.find((s) => s.id === reported) ?? everyScenario[0]
   let orbitSteps = 0
+  let cameraFlights = 0
   /** Every diagram of the document with its shapes, the main one first: where `pick` looks for a shape that is not on the stage. */
   const everyDiagram: Array<{ id: ID | null; where: string; nodes: Record<ID, NodeItem> }> = [
     { id: null, where: 'the main diagram', nodes: doc.nodes },
@@ -898,7 +956,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { type: 'focusLayers', ...focus, ...(hide ? { hide } : {}), ...(back ? { show: back } : {}), ...even() }
       }
       case 'view': {
-        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'evenPresenting'])
+        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'evenPresenting'])
         const action: Extract<UiAction, { type: 'view' }> = { type: 'view' }
         if (raw.mode !== undefined) {
           if (raw.mode !== '2d' && raw.mode !== '3d') return fail(`"mode" must be "2d" (flat, from above) or "3d", not ${show(raw.mode)}.`)
@@ -938,12 +996,19 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         const of3d = OF_3D_VIEW.find((word) => action[word] !== undefined)
         if (of3d && action.mode === '2d') return fail(`"${of3d}" is of the 3D view: send "mode": "3d" with it, not "2d".`)
+        if (fliesCamera(raw) && ++cameraFlights > MAX_CAMERA_FLIGHTS) return fail(TOO_MANY_CAMERA_FLIGHTS)
         if (raw.saved !== undefined) {
           const written = raw.saved
           const view = typeof written === 'string' ? (content.views.find((one) => one.id === written) ?? content.views.find((one) => normal(one.name) === normal(written))) : undefined
           if (!view) return fail(`"saved": ${show(written)} is not the name or the id of a saved view in ${where}. ${content.views.length > 0 ? `Saved views there: ${content.views.map((one) => `${show(one.name)} (${one.id})`).join(', ')}.` : 'It has no saved views: the operation saveView makes one.'}`)
           if (Object.keys(action).length > 1) return fail('"saved" goes to a saved view as it was saved, in its own 2D or 3D view: give it alone, or with "zoom" or "pan".')
           action.saved = view.id
+        }
+        if (raw.pose !== undefined) {
+          if (Object.keys(raw).some((key) => !BESIDE_A_POSE.includes(key))) return fail('"pose" is the whole camera: give it alone, or with "phase".')
+          const pose = poseAsked(raw.pose)
+          if (typeof pose === 'string') return fail(pose)
+          action.pose = pose
         }
         if (raw.zoom !== undefined) {
           const { least, most } = ZOOM_PERCENT
@@ -956,7 +1021,11 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           if (!pan) return fail(`"pan" (one step sideways, as the person's arrow key) must be one of ${WAYS_SAID}, not ${show(raw.pan)}.`)
           action.pan = pan
         }
-        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom", "pan", "orbit" and "projection".')
+        if (raw.phase !== undefined) {
+          if (raw.phase !== null && (typeof raw.phase !== 'string' || raw.phase.trim() === '')) return fail(`"phase" must be the id or the name of a phase, or null for every phase, not ${show(raw.phase)}.`)
+          action.phase = raw.phase === null ? null : phaseMeant(doc, raw.phase, fail).id
+        }
+        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "pose", "zoom", "pan", "orbit", "projection" and "phase".')
         return { ...action, ...even() }
       }
       case 'openDiagram': {

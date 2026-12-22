@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, phaseFromOutside, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -41,15 +41,17 @@ interface ViewAsked {
   layers?: string[]
   keepZoom?: boolean
   saved?: string
+  pose?: Record<string, unknown>
   zoom?: 'in' | 'out' | number
   pan?: (typeof PAN_WAYS)[number]
   orbit?: (typeof PAN_WAYS)[number]
   projection?: Projection
+  phase?: string
 }
 
 /** What set_view says the view is now: a part for each thing that was asked of it, none for what was left out. */
 export function viewWords(asked: ViewAsked): string[] {
-  const { mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection } = asked
+  const { mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase } = asked
   return [
     // A viewpoint is looked from in 3D: asked together with "2d" the page ends in 3D, and the first line says no other.
     mode ? `the ${mode === '2d' && !viewpoint ? '2D' : '3D'} view${mode === '2d' && viewpoint ? ' (a viewpoint is of the 3D view, so not 2D)' : ''}` : '',
@@ -58,10 +60,12 @@ export function viewWords(asked: ViewAsked): string[] {
     layers ? `at ${layers.length === 1 ? 'the layer' : 'the layers'} ${layers.map((layer) => showBare(layer)).join(', ')}` : '',
     keepZoom ? 'with the zoom kept' : '',
     saved ? `the saved view ${show(saved)}` : '',
+    pose ? 'the camera at the pose that was given' : '',
     zoom === undefined ? '' : typeof zoom === 'number' ? `zoomed to ${zoom} %` : `one step ${zoom === 'in' ? 'closer' : 'further out'}`,
     pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
     orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
     projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
+    phase === undefined ? '' : phaseFromOutside(phase) === null ? 'every phase' : `the phase ${show(phase)} in hand`,
   ].filter(Boolean)
 }
 
@@ -276,7 +280,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
+        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -285,6 +289,11 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         layers: z.array(z.string().min(1)).min(1).optional().describe('Layers to go to, by name ("Data") or id: their shapes are framed, with the shapes of "frame" when both are given.'),
         keepZoom: z.boolean().optional().describe('true, with a list in "frame" or with "layers": the least move that brings them into the window, at the zoom the person has. Nothing moves when they are in sight.'),
         saved: z.string().min(1).optional().describe('A saved view of the diagram, by its name ("Overview") or id: the person\'s camera goes there, as their own press on it does. Alone, or with "zoom" or "pan". The operation saveView makes one (get_view gives the camera to keep).'),
+        // Any object is taken here: the server refuses what is no pose, with the sentence the other doors give.
+        pose: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(`The whole camera in one step, written as "camera" of get_view and as a saved view: ${POSE_LIKE}. "position" is where it stands and "target" what it looks at, each [x, y, z] with y up; "zoom" counts without perspective. The person's camera flies there as to a saved view, and the page turns to the flat view for a camera that looks straight down without perspective, else to 3D. Alone, or with "phase".`),
         zoom: z
           // Any number is taken here: one outside the range is refused by the server, with the sentence the other two doors give.
           .union([z.enum(['in', 'out']), z.number()])
@@ -293,6 +302,12 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         pan: z.enum(PAN_WAYS).optional().describe('One step sideways, as the person\'s arrow key.'),
         orbit: z.enum(PAN_WAYS).optional().describe('One step round the diagram in the 3D view, as the person\'s key: "left" and "right" go round it, "up" looks more from above, "down" more from the side.'),
         projection: z.enum(PROJECTIONS_ASKED).optional().describe('3D only: "orthographic" shows the 3D view without perspective (parallel lines stay parallel), "perspective" with it.'),
+        phase: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(`Put a phase of the drawing in hand on the canvas, by its name ("Pilot") or id, as the person's press on the phase bar: the canvas shows the drawing as of that phase. "${EVERY_PHASE}" puts every phase back. The tab stays where it is and nothing presents.`),
         flow: z.enum(FLOW_VERBS).optional().describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. get_view says whether it is playing, paused or stopped.'),
         flowOnly: z
           .array(z.string().min(1).max(LONGEST_FLOW_NAME))
@@ -310,9 +325,9 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (asked) => {
-      const { id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, record, diagram, drawing } = asked
+      const { id, mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing } = asked
       if (record !== undefined) {
-        if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing].some((other) => other !== undefined)) {
+        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, diagram, drawing].some((other) => other !== undefined)) {
           throw new Error('"record" goes alone: it starts, stops, plays or discards a take. Send what changes the view in a call of its own.')
         }
         return onDiagram(id, async (client, name) => {
@@ -323,7 +338,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         })
       }
       if (drawing !== undefined) {
-        if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram].some((other) => other !== undefined)) {
+        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, diagram].some((other) => other !== undefined)) {
           throw new Error('"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.')
         }
         // What became of it is the page's to say: the tab that came to the front, a new tab, or why none.
@@ -336,12 +351,14 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
       if (layers !== undefined) action.layers = layers
       if (keepZoom !== undefined) action.keepZoom = keepZoom
       if (saved !== undefined) action.saved = saved
+      if (pose !== undefined) action.pose = pose
       if (zoom !== undefined) action.zoom = zoom
       if (pan !== undefined) action.pan = pan
       if (orbit !== undefined) action.orbit = orbit
       if (projection !== undefined) action.projection = projection
+      if (phase !== undefined) action.phase = phaseFromOutside(phase)
       const said = viewWords(asked)
-      const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom, pan, orbit or projection)'}.`
+      const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, pose, zoom, pan, orbit, projection or phase)'}.`
       if (flow === undefined && flowOnly === undefined) return sendView(id, [action], diagram, viewSaid)
       if (flow === 'stop' && flowOnly !== undefined && flowOnly.length > 0) throw new Error('"flow": "stop" shows every colour again: send "flowOnly" empty or leave it out.')
       // The data flow has an action of its own: sent alone where nothing of the view was asked, else after the view.

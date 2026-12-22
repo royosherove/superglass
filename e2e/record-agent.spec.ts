@@ -17,6 +17,8 @@ import { openApp, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const BASIC = 'app=basic&sample=tiny&mode=2d&shell=lean'
+/** What a program is told of an action that would take the tab out of Basic under a take that the person began. */
+const LEAVING_REFUSED = 'refused: The person began a take on that tab, and leaving the Basic interface would forget it, so nothing was changed. Send the command again without the interface, or after the person has saved or discarded the take.'
 const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, exact: true })
 /** The corner as it stands in the page, under the Export window too. */
 const cornerInPage = (page: Page) => page.locator('.record-corner')
@@ -194,7 +196,6 @@ test('a take that the person began is theirs to forget: a program’s discard an
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   const theirs = 'The person discards it with Discard beside Play, after Save if they want its film.'
-  const leaving = 'refused: The person began a take on that tab, and leaving the Basic interface would forget it, so nothing was changed. Send the command again without the interface, or after the person has saved or discarded the take.'
   const leaveAndComeBack = [
     { type: 'factory', mode: 'factory' },
     { type: 'factory', mode: 'basic' },
@@ -203,7 +204,7 @@ test('a take that the person began is theirs to forget: a program’s discard an
   // The person records by their own presses.
   await tab(page, RECORD).click()
   await corner(page).getByRole('button', { name: RECORD }).click()
-  expect(await agentSendsList(page, leaveAndComeBack)).toEqual([leaving, leaving])
+  expect(await agentSendsList(page, leaveAndComeBack)).toEqual([LEAVING_REFUSED, LEAVING_REFUSED])
   await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
   await page.waitForTimeout(2500)
   await corner(page).getByRole('button', { name: STOP }).click()
@@ -212,7 +213,7 @@ test('a take that the person began is theirs to forget: a program’s discard an
 
   expect(await agentSends(page, 'discard')).toBe(`refused: The person began this take, so a program does not discard it. ${theirs}`)
   expect(await agentSends(page, 'start')).toMatch(new RegExp(`^refused: A take of \\d+(\\.\\d)? s that the person began is held, and a start would throw it away\\. ${theirs.replaceAll('.', '\\.')}$`))
-  expect(await agentSendsList(page, leaveAndComeBack)).toEqual([leaving, leaving])
+  expect(await agentSendsList(page, leaveAndComeBack)).toEqual([LEAVING_REFUSED, LEAVING_REFUSED])
   await expect(tab(page, RECORD)).toHaveAttribute('aria-selected', 'true')
   expect((await take(page))?.state).toBe('held')
   expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
@@ -230,5 +231,89 @@ test('a take that the person began is theirs to forget: a program’s discard an
   await tab(page, 'Basic').click()
   await expect(corner(page)).toHaveCount(0)
   expect(await take(page)).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('a program shows one phase and lays the camera at a whole pose while it records: the tab stays in Basic, and the replay shows both at their moments', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = await openApp(page, 'app=basic&sample=ticket-in-three-phases&mode=2d&shell=lean')
+  await viewAtRest(page)
+  const looks = () =>
+    page.evaluate(() => {
+      const ui = window.__app.useUI.getState()
+      return { phase: ui.phaseAt as string | null, mode: ui.viewMode as string, interface: ui.appMode as string, presenting: ui.presenting as boolean }
+    })
+  const camera = () => page.evaluate(() => window.__app.bridge.camera.getPose() as { position: number[]; target: number[]; projection: string; zoom: number })
+  const [, second] = await page.evaluate(() => (window.__app.useDoc.getState().doc.phases as Array<{ id: string }>).map((phase) => phase.id))
+  // A pose that the app itself stands at in 3D, read as an agent reads it, and the flat view again before the take.
+  expect(await agentSendsList(page, [{ type: 'view', mode: '3d', preset: 'iso' }])).toEqual(['done'])
+  await viewAtRest(page)
+  const pose = await camera()
+  expect(await agentSendsList(page, [{ type: 'view', mode: '2d' }])).toEqual(['done'])
+  await viewAtRest(page)
+  const flat = await camera()
+  const before = await drawing(page)
+  expect(await looks()).toEqual({ phase: null, mode: '2d', interface: 'basic', presenting: false })
+
+  expect(await agentSends(page, 'start')).toBe('Recording. Send "stop" to end the take.')
+  await page.waitForTimeout(600)
+  expect(await agentSendsList(page, [{ type: 'view', phase: second }])).toEqual(['done'])
+  expect(await looks()).toEqual({ phase: second, mode: '2d', interface: 'basic', presenting: false })
+  await page.waitForTimeout(600)
+  expect(await agentSendsList(page, [{ type: 'view', pose }])).toEqual(['done'])
+  await viewAtRest(page)
+  const laid = await camera()
+  for (const at of [0, 1, 2]) expect(Math.abs(laid.position[at] - pose.position[at])).toBeLessThan(1)
+  expect(await looks()).toEqual({ phase: second, mode: '3d', interface: 'basic', presenting: false })
+  await page.screenshot({ path: test.info().outputPath('agent-phase-and-pose.png') })
+
+  // A pose with a number past what a camera keeps, and a phase that is not there: each is dropped whole and nothing moves.
+  expect((await agentSendsList(page, [{ type: 'view', pose: { ...pose, zoom: 1e9 } }]))[0]).toMatch(/^dropped: "pose\.zoom" must be a number from /)
+  expect(await agentSendsList(page, [{ type: 'view', phase: 'p_none_such' }])).toEqual(['dropped: the phase "p_none_such" is not there'])
+  expect((await camera()).position).toEqual(laid.position)
+  await page.waitForTimeout(600)
+  expect(await agentSends(page, 'stop')).toMatch(/^Stopped: a take of /)
+  await expect(tab(page, RECORD)).toHaveAttribute('aria-selected', 'true')
+
+  // Every phase and the flat view again, under the held take; then the replay shows the phase and the pose as they came.
+  expect(await agentSendsList(page, [{ type: 'view', phase: null }, { type: 'view', pose: flat }])).toEqual(['done', 'done'])
+  await viewAtRest(page)
+  expect(await looks()).toEqual({ phase: null, mode: '2d', interface: 'basic', presenting: false })
+  expect(await agentSends(page, 'play')).toMatch(/^Playing the take of/)
+  await page.waitForFunction((id) => window.__app.useUI.getState().phaseAt === id && window.__app.useUI.getState().viewMode === '2d', second, { timeout: 10_000 })
+  await page.waitForFunction((id) => window.__app.useUI.getState().phaseAt === id && window.__app.useUI.getState().viewMode === '3d', second, { timeout: 10_000 })
+  await expect.poll(async () => (await take(page))?.state, { timeout: 15_000 }).toBe('held')
+  expect(await looks()).toEqual({ phase: null, mode: '2d', interface: 'basic', presenting: false })
+  expect(await drawing(page)).toEqual(before)
+  expect(errors).toEqual([])
+})
+
+test('a take that the person begins by their own presses while a list of poses is on its way is held: the poses are done, and the list’s last action, leaving Basic, is refused', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  const poses = [0, 1, 2, 3].map((step) => ({ type: 'view', pose: { position: [20 * step, 500, 10 * step], target: [20 * step, 0, 10 * step], projection: 'orthographic', zoom: 1 + step * 0.2 } }))
+  const listSaid = () => page.evaluate(() => (window as unknown as { listSaid?: string[] }).listSaid ?? null)
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).waitFor()
+
+  // The list is taken up while no take is in hand, and is on its way while the person presses Record and Stop.
+  await page.evaluate(
+    (list) => {
+      const kept = window as unknown as { listSaid?: string[] }
+      void window.__app.remote.applyAndTell(list).then((said: Array<{ did: string }>) => (kept.listSaid = said.map((one) => one.did)))
+    },
+    [...poses, { type: 'factory', mode: 'factory' }],
+  )
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await page.waitForTimeout(500)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  expect(await listSaid()).toBeNull()
+
+  await expect.poll(listSaid, { timeout: 20_000 }).toEqual(['done', 'done', 'done', 'done', LEAVING_REFUSED])
+  await expect(tab(page, RECORD)).toHaveAttribute('aria-selected', 'true')
+  expect((await take(page))?.state).toBe('held')
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await page.screenshot({ path: test.info().outputPath('take-in-mid-list-kept.png') })
   expect(errors).toEqual([])
 })

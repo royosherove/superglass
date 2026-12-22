@@ -1,6 +1,6 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
+import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -36,7 +36,8 @@ import { recordedInHand } from './recordedInHand'
 import { LOOP_NOT_PICKED } from '../api/homeLoopSaid'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
 import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, orbitView, panView, setLayersAside, shapesNotAside, shapesOfArea, stepsBegin, viewSeen, withWindowKept, zoomView } from './viewReach'
-import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { phasesOf } from '../model/phases'
+import type { ArchDocument, ID, NodeItem, SavedView } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { askedByAgent, breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
@@ -47,6 +48,7 @@ import type { InnerTabLanding } from '../ui/docTabs/agentTab'
 import type { TabLanding } from '../ui/docTabs/linked'
 import { goToView } from '../ui/inspector/views'
 import { presentingKeys } from '../ui/modes/words'
+import { showPhase } from '../ui/phases/actions'
 import { saidAsOfPhase } from '../ui/phases/words'
 
 /**
@@ -660,7 +662,7 @@ function told(result: boolean | string, waited: boolean): Applied {
 function stateNow(): string {
   const ui = useUI.getState()
   const run = useRun.getState()
-  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords(), ui.pickedHomeLoopId])
+  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords(), ui.pickedHomeLoopId, ui.phaseAt])
 }
 
 /** True for an action that moves the camera or says something: it is done whatever the stores hold afterwards. */
@@ -668,7 +670,7 @@ function alwaysDoes(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return false
   const a = action as Record<string, unknown>
   if (a.type === 'toast' || a.type === 'playback') return true
-  return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
+  return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
 }
 
 /** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, and a playback that names no shape and no piece of work to go to. */
@@ -708,16 +710,24 @@ export function stageHeldForTalk(diagram: ID | null, actions: readonly unknown[]
   return !actions.some((action) => typeof action === 'object' && action !== null && (action as { evenPresenting?: unknown }).evenPresenting === true)
 }
 
+/** What is said of an action that was dropped because the person's hand stayed busy through the wait. */
+const droppedByHand = (hand: HandAnswer): Applied => ({ understood: true, did: `${DID.busy}. ${handBusySaid(hand.was)}` })
+
+/** What is said of an action that would forget a take that the person began. */
+const FORGETS_TAKE: Applied = { understood: true, did: refusedBecause(WOULD_FORGET_PERSONS_TAKE) }
+
 /**
  * Applies the actions of one request and says what became of each. `hand`: what ./hand.ts answered where the
  * list was first taken up; a caller that did not ask has it asked here. A list that waited for the person's hand
  * and found it busy still is dropped whole: nothing is changed, and each action says so.
  */
 export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswer): Promise<Applied[]> {
+  // Each flight of the camera is waited for: a list that asks for more than a few is refused whole before anything moves.
+  if (actions.filter(fliesCamera).length > MAX_CAMERA_FLIGHTS) return actions.map(() => ({ understood: true, did: refusedBecause(TOO_MANY_CAMERA_FLIGHTS) }))
   const held = hand ?? (waitsForHand(actions) ? await whenHandFree() : FREE_HAND)
-  if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
+  if (!held.free) return actions.map(() => droppedByHand(held))
   // A take that the person began is theirs to forget: a list that would leave Record under it is dropped whole too.
-  if (wouldForgetPersonsTake(actions)) return actions.map(() => ({ understood: true, did: refusedBecause(WOULD_FORGET_PERSONS_TAKE) }))
+  if (wouldForgetPersonsTake(actions)) return actions.map(() => FORGETS_TAKE)
   // An action that asks something of the window: whatever was kept of it, the reports say the window as it is from here.
   if (!actions.every(leavesWindow)) letWindowGo()
   stepsBegin()
@@ -731,11 +741,22 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
         applied.push({ understood: true, did: HELD_PRESENTING })
         continue
       }
+      // The person may begin a take while the list is on its way: an action that would forget it is refused where it comes, and the others are judged each by itself.
+      if (wouldForgetPersonsTake([action])) {
+        applied.push(FORGETS_TAKE)
+        continue
+      }
+      // The person may take the stage while a flight is waited for: the hand is asked again before each, and a flight that finds it busy still is dropped by itself.
+      const again = fliesCamera(action) ? await whenHandFree() : FREE_HAND
+      if (!again.free) {
+        applied.push(droppedByHand(again))
+        continue
+      }
       const was = stateNow()
       const result = await applyOne(action)
       // A slide that turned is the presentation's own move, as after the person's key: where it shows the scenario of another phase, that is not said as opened by the agent.
       if (turnsASlideAlone(action)) before = openedNow()
-      applied.push(result === true && !alwaysDoes(action) && stateNow() === was ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free'))
+      applied.push(result === true && !alwaysDoes(action) && stateNow() === was ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free' || again.was !== 'free'))
     }
   } finally {
     // Also when an action could not be applied: what the ones before it opened is open.
@@ -802,7 +823,7 @@ function backSaid(names: readonly string[]): string[] {
   return layersSaid(names, 'is back: the person had hidden it', 'are back: the person had hidden them')
 }
 
-/** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom, a pan, a step round and the projection, in that order. */
+/** Takes the camera of this tab where a `view` action says: the phase in hand, the 2D or the 3D view, a saved view or a whole pose, a viewpoint, a framing, a zoom, a pan, a step round and the projection, in that order. */
 async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
   // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
   // What was sent as "saved" is said as every text that was sent (`show`); a view that is there, by its own id.
@@ -812,6 +833,13 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   if (saved !== undefined && !view) return `dropped: the saved view ${show(saved)} is not there`
   // A view that would empty the person's stage is not gone to: the camera stays, and the answer says why.
   if (view && !stageShowsFrom(view.pose)) return `dropped: the saved view ${saved} would show nothing of this diagram`
+  // A whole pose is judged by the reader that the server judged it by, and is held to the same: it empties no stage.
+  const pose = a.pose === undefined ? undefined : poseAsked(a.pose)
+  if (typeof pose === 'string') return `dropped: ${pose}`
+  if (pose && !stageShowsFrom(pose)) return 'dropped: the pose would show nothing of this diagram'
+  // The phase in hand, by its id: null is every phase again.
+  const phase = a.phase === null ? null : phasesOf(doc).find((one) => one.id === a.phase)?.id
+  if (a.phase !== undefined && phase === undefined) return `dropped: the phase ${show(a.phase)} is not there`
   // A step round and the projection are of the 3D view, as the person's own commands: in the flat view nothing is taken.
   const of3d = OF_3D_VIEW.find((word) => a[word] !== undefined)
   if (of3d && (a.mode ?? ui.viewMode) !== '3d') return flatViewSaid(of3d)
@@ -821,6 +849,8 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   const projection = a.projection === 'perspective' || a.projection === 'orthographic' ? a.projection : undefined
   if (a.projection !== undefined && !projection) return refusedBecause(projectionNoneSaid(a.projection))
   const preset = a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso' ? a.preset : undefined
+  // As a press on the phase bar: the tab, the interface and a presentation are left as they are.
+  if (phase !== undefined) showPhase(phase)
   let switched = false
   if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
     ui.setViewMode(a.mode)
@@ -830,9 +860,11 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
     if (['preset', 'fit', 'layers', 'zoom', 'pan', 'orbit'].some((field) => a[field] !== undefined)) await frames(3)
   }
   // A saved view, as the person's own press on it goes there: in the view it was saved in, and landed before a zoom or a step.
-  if (view) await goToView(view)
+  // A whole pose is gone to as a saved view that was never kept: it has no id and no name.
+  const flown: SavedView | undefined = view ?? (pose ? { id: '', name: '', pose } : undefined)
+  if (flown) await goToView(flown)
   // A step round after another camera took over, or after the camera was sent somewhere, is counted from there: from the viewpoint that this action names, else from where the camera stands.
-  if (view || preset || switched) stepsBegin(preset)
+  if (flown || preset || switched) stepsBegin(preset)
   // A zoom to a percent is measured from where the framing ends: the framing before it is not animated.
   const toPercent = typeof a.zoom === 'number'
   const animate = !toPercent

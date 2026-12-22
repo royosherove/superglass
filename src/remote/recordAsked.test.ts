@@ -401,6 +401,34 @@ describe('a list of a program that would leave Record under a take that the pers
     expect([useUI.getState().appMode, useUI.getState().record, phase()]).toEqual(['basic', true, 'recording'])
   })
 
+  /** The person presses Record, and with `stops` Stop, the moment the first action of a list has landed. */
+  function personRecordsInMidList(stops: boolean): void {
+    const landed = useUI.subscribe((ui, was) => {
+      if (ui.selection === was.selection) return
+      landed()
+      if (stops) return personsHeld()
+      useUI.setState({ record: true })
+      startTake()
+    })
+  }
+  const select = { type: 'select', shapes: ['crane'] }
+  const done = { understood: true, did: DID.done }
+
+  it('is asked before each action: a take that the person began and stopped in mid list is held, what came before the leaving is done, and what comes after it is judged by itself', async () => {
+    useUI.getState().select({ nodeIds: [], edgeIds: [] })
+    personRecordsInMidList(true)
+    expect(await applyAndTell([select, leaves, { type: 'view', mode: '3d' }, leaves])).toEqual([done, said, done, said])
+    expect([useUI.getState().appMode, useUI.getState().record, phase(), useTake.getState().take?.length]).toEqual(['basic', true, 'taken', 700])
+    expect([useUI.getState().selection.nodeIds, useUI.getState().viewMode]).toEqual([['crane'], '3d'])
+  })
+
+  it('a take that is being recorded when the leaving comes runs on: the smallest list, one action and the leaving', async () => {
+    useUI.getState().select({ nodeIds: [], edgeIds: [] })
+    personRecordsInMidList(false)
+    expect(await applyAndTell([select, leaves])).toEqual([done, said])
+    expect([useUI.getState().appMode, useUI.getState().record, phase()]).toEqual(['basic', true, 'recording'])
+  })
+
   it('is done where a program began the take, and where no take is in hand: the tab leaves Basic as before', async () => {
     await held()
     expect((await applyAndTell([leaves]))[0].did).toBe(DID.done)

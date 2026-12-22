@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { factoryDoc } from '../factory/engine/testkit'
 import { lineWithReviewer } from '../factory/engine/testcases'
 import type { ArchDocument } from '../model/types'
-import { describeView, MAX_ORBIT_STEPS, PAN_WAYS, DID, didSomething, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, refusedBecause, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
+import { describeView, MAX_CAMERA_FLIGHTS, MAX_ORBIT_STEPS, TOO_MANY_CAMERA_FLIGHTS, PAN_WAYS, DID, didSomething, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, refusedBecause, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
 
 /**
  * The fields an agent zooms, steps sideways, goes to a layer and hides a layer with (of the actions `view` and
@@ -84,6 +84,18 @@ describe('view: zoom, a step sideways, a layer as an area, the zoom kept', () =>
     expect(() => resolveUiActions(reference(), [{ type: 'view', pan: 'left' }, ...steps(5)])).toThrow(/^actions\[5\] \(view\): "orbit" is one step round/)
   })
 
+  it('takes four flights of the camera in one request, a pose and a saved view counted together, and refuses the fifth before any is sent on', () => {
+    const pose = { position: [0, 900, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 1 }
+    const doc: ArchDocument = { ...reference(), views: [{ id: 'v_1', name: 'Overview', pose: { position: [0, 10, 10], target: [0, 0, 0], projection: 'perspective', zoom: 1 } }] }
+    const flights = (count: number): unknown[] => Array.from({ length: count }, (_, at) => (at % 2 === 0 ? { type: 'view', pose } : { type: 'view', saved: 'v_1' }))
+    expect(MAX_CAMERA_FLIGHTS).toBe(4)
+    expect(resolveUiActions(doc, flights(MAX_CAMERA_FLIGHTS))).toHaveLength(MAX_CAMERA_FLIGHTS)
+    // Other actions between the flights do not count.
+    expect(resolveUiActions(doc, [{ type: 'view', zoom: 'in' }, ...flights(4), { type: 'view', pan: 'left' }])).toHaveLength(6)
+    expect(() => resolveUiActions(doc, flights(5))).toThrow(new UiActionError(4, `actions[4] (view): ${TOO_MANY_CAMERA_FLIGHTS}`))
+    expect(TOO_MANY_CAMERA_FLIGHTS).toBe('One request flies the camera to 4 places at the most, a "pose" and a "saved" view counted together, so nothing was changed. Send the others in a next request, after this one is answered.')
+  })
+
   it('names a field that an action does not take as every text that was sent: cut, on one line, in letters alone', () => {
     const marks = [0x202e, 0x9b, 0x0a, 0x200b].map((code) => String.fromCodePoint(code))
     for (const type of ['view', 'select', 'toast']) {
@@ -127,8 +139,8 @@ describe('view: zoom, a step sideways, a layer as an area, the zoom kept', () =>
   })
 
   it('names every field in its refusal of an unknown one, and of an action with none', () => {
-    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "orbit", "projection", "evenPresenting".')
-    expect(refused({ type: 'view' })).toContain('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom", "pan", "orbit" and "projection".')
+    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "pose", "zoom", "pan", "orbit", "projection", "phase", "evenPresenting".')
+    expect(refused({ type: 'view' })).toContain('give at least one of "mode", "preset", "fit", "layers", "saved", "pose", "zoom", "pan", "orbit", "projection" and "phase".')
   })
 })
 

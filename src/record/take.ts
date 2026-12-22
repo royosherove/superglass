@@ -12,6 +12,9 @@ import type { LookRest, TakeHead } from './takeLooking'
  * copied and nothing is worked out again when a take is played. No key, no text of a field, no element of the
  * page and no sound are in it.
  *
+ * Of the pointer a take holds where a hand moved it over the canvas and whether a button was down: what a film
+ * may show as a drawn arrow (./pointerMark.ts). Nothing of it changes what the stage shows.
+ *
  * Of the data flow a take holds what drives it and no packet of its time: the run as it stood at the press,
  * whether it played, and what was asked of it since. The simulation gives the same packets for the same run
  * and the same asks (../sim/engine.ts), so a replay and every film show them as they flowed.
@@ -55,6 +58,19 @@ export interface TakeFlow {
   readonly controls: ReadonlyArray<At<FlowControl>>
 }
 
+/**
+ * Where the pointer was over the canvas: two shares of the box of the stage, from its left edge and from its
+ * top, each from 0 to 1, and whether a button was down.
+ */
+export interface PointerPlace {
+  readonly x: number
+  readonly y: number
+  readonly down: boolean
+}
+
+/** At the most this many entries of the pointer are in one take: `TAKE_RATE` a second, and one at the press. */
+export const TAKE_POINTER_MOST = (TAKE_MOST_MS / 1000) * TAKE_RATE + 1
+
 /** The flow of a take that holds none: nothing flows. */
 export const STILL_FLOW: TakeFlow = { run: null, playing: false, controls: [] }
 
@@ -79,6 +95,12 @@ export interface Take {
   readonly looks: ReadonlyArray<At<TakeLook>>
   /** What drove the data flow. None in a take that was made before it was noted: its flow stands still. */
   readonly flow?: TakeFlow
+  /**
+   * Where a hand moved the pointer over the canvas, in the order of its time, in whole milliseconds; null from
+   * where it left the canvas. None in a take in which no hand moved over the canvas, and in one that was made
+   * before the pointer was noted.
+   */
+  readonly pointer?: ReadonlyArray<At<PointerPlace | null>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */
@@ -103,7 +125,7 @@ export interface FlowMoment {
  * How many entries of a track stood at `ms`, found by halving: the count of entries read grows with the
  * logarithm of the track's length. `looked` is told of every entry that is read.
  */
-function countAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void): number {
+export function countAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void): number {
   let low = 0
   let high = track.length
   while (low < high) {
