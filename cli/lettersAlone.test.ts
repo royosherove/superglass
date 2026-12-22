@@ -113,6 +113,7 @@ const WALKED: Record<string, ReadonlyArray<readonly string[]>> = {
   outline: [['<file>']],
   check: [['<file>']],
   threats: [['<file>']],
+  embed: [['<file>']],
   undo: [['<file>']],
   delete: [['walked', '--dir', '<folder>']],
   open: [['<file>', '--print']],

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { sameLook, samePose, stateAt, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_RATE, timeSaid } from './take'
-import type { At, Take, TakeLook } from './take'
+import type { At, FlowControl, Take, TakeFlow, TakeLook } from './take'
 
 const FLAT: TakeLook = { flat: true, projection: 'perspective' }
 const SOLID: TakeLook = { flat: false, projection: 'perspective' }
@@ -27,7 +27,7 @@ describe('what a take shows at a time', () => {
   )
 
   it('is what stood at the press before the first change, the earlier of two between them, and the last after the last', () => {
-    expect(stateAt(one, 0)).toEqual({ state: one.drawing, pose: one.pose, look: FLAT })
+    expect(stateAt(one, 0)).toEqual({ state: one.drawing, pose: one.pose, look: FLAT, flow: { playing: false, given: 0 } })
     expect(stateAt(one, 99).state).toBe(one.drawing)
     expect(stateAt(one, 100).state).toBe(first)
     expect(stateAt(one, 299).state).toBe(first)
@@ -47,6 +47,32 @@ describe('what a take shows at a time', () => {
     expect([stateAt(one, 0).look.rest, stateAt(one, 250).look.rest]).toEqual([undefined, undefined])
     // Two looks are one where the rest of looking holds the same under other objects, and two where one of its fields differs.
     expect([sameLook({ ...FLAT, rest: phase }, { ...FLAT, rest: structuredClone(phase) }), sameLook({ ...FLAT, rest: phase }, { ...FLAT, rest: focus }), sameLook(FLAT, { ...FLAT, rest: none })]).toEqual([true, false, false])
+  })
+
+  it('answers the data flow at any millisecond, twice the same: whether it plays and how many of its controls it was given; a take that holds none says a flow that stands', () => {
+    const burst = (alone: boolean): FlowControl => ({ kind: 'burst', from: ['mill'], alone })
+    const controls: Array<At<FlowControl>> = [
+      { ms: 100, is: { kind: 'pause' } },
+      { ms: 150, is: burst(true) },
+      { ms: 400, is: { kind: 'play' } },
+      { ms: 400, is: burst(false) },
+      { ms: 900, is: { kind: 'stop' } },
+    ]
+    const flow: TakeFlow = { run: null, playing: true, controls }
+    const flowing: Take = { ...take([], []), flow }
+    // Milliseconds from a seed, so the row asks the same odd places at every run.
+    let seed = 20_261_222
+    const anywhere = Array.from({ length: 200 }, () => (seed = (seed * 48_271) % 2_147_483_647) % 1_200)
+    const said = (ms: number): [boolean, number] => (ms < 100 ? [true, 0] : ms < 150 ? [false, 1] : ms < 400 ? [false, 2] : ms < 900 ? [true, 4] : [false, 5])
+    for (const ms of [0, 99, 100, 149, 150, 399, 400, 899, 900, ...anywhere]) {
+      const moment = stateAt(flowing, ms).flow
+      expect([moment.playing, moment.given], `at ${ms}`).toEqual(said(ms))
+      expect(stateAt(flowing, ms).flow).toEqual(moment)
+    }
+    // A flow that stood at the press and was only sent bursts stands; nothing of the take was written in.
+    expect(stateAt({ ...flowing, flow: { ...flow, playing: false, controls: [controls[1]] } }, 500).flow).toEqual({ playing: false, given: 1 })
+    expect([flow.controls, flow.controls.length]).toEqual([controls, 5])
+    expect([stateAt(one, 0).flow, stateAt(one, 9_000).flow]).toEqual([{ playing: false, given: 0 }, { playing: false, given: 0 }])
   })
 
   it('is the press itself at a time before it, and in a take with no change at every time', () => {

@@ -80,6 +80,7 @@ import { THREAT_PARTS, threatModelCut } from '../src/threats/told'
 import { fileNameAsOf, folded } from './fileOfPhase'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
+import { registerEmbedTool } from './embedTool'
 import { registerExtensionTools } from './extend'
 import { registerSkillPages } from './skillPages'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
@@ -111,7 +112,7 @@ const FACTORY_LENSES = [...FACTORY_LENS_IDS] as [UiFactoryLens, ...UiFactoryLens
 const workRef = z.union([z.enum(['lead', 'slowest', 'costliest', 'failed', 'first']), z.number().int().min(0)], {
   error: (issue) => `Expected "lead", "slowest", "costliest", "failed" or the number of a piece of work (1 is the first that entered), not ${show(issue.input)}`,
 })
-/** Text exports up to this size are returned in the answer as well as written to the file. */
+/** Text exports up to this size are returned in the answer as well as written to the file, and embed_diagram hands out a block up to it. */
 const INLINE_TEXT_LIMIT = 40_000
 /** The size of the app's stage, and of the command line's screenshots: the same picture whichever way it is asked for. */
 const SCREENSHOT = PICTURE_SIZE
@@ -307,7 +308,7 @@ How to draw one:
 4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
 5. layout_diagram. It answers with what is still wrong, in words: a connector through a shape, two connectors on one line, a label on a shape. Fix those: move a shape (apply_ops updateShape position), give a connector sides (updateConnector fromSide / toSide) or waypoints, or change what is on which layer.
 6. screenshot_diagram, in "2d" and in "3d", and look. For a large diagram look layer by layer ("layer") or close in on shapes ("shapes"). check_diagram repeats the list of what is wrong at any time.
-7. Give the user the address from open_in_browser, and export_diagram when they want a file.
+7. Give the user the address from open_in_browser, export_diagram when they want a file, and embed_diagram when they want the diagram live in a web page.
 
 What makes a diagram lay out well: layers are tiers or concerns, not steps of a sequence; shapes that feed the same shape sit on one layer; connectors join neighbouring layers (one that skips a layer runs across the layer in between); a long chain goes on one layer, and detail goes into a sub-diagram (createSubDiagram).
 layout_diagram leaves a diagram alone when the check finds nothing wrong with it, so that an arrangement made by hand is not thrown away; its answer says so. For a first draft whose shapes were placed for you over several calls, pass "force": true (or "layout": true on connect_shapes). undo_change takes back any change.
@@ -1293,6 +1294,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         return text === undefined ? say(said) : say(said, text)
       }),
   )
+
+  registerEmbedTool(server, { onDiagram, say, diagramId, mostLetters: INLINE_TEXT_LIMIT })
 
   server.registerTool(
     'screenshot_diagram',

@@ -301,6 +301,23 @@ describe('what the 3D view says of the way to another layer, to a selected zone 
   })
 })
 
+describe('what the 3D view says at rest of a drag onto the sheet of the layer beside', () => {
+  it('reads in the simple UI as it is written, to the letter, on the tool line and on the foot line, for one plain shape, a zone and several shapes', () => {
+    const selections = [
+      { nodes: 1, edges: 0, onlyKind: 'box', besideTakes: true },
+      { nodes: 1, edges: 0, onlyKind: 'zone', besideTakes: true },
+      { nodes: 3, edges: 1, besideTakes: true },
+    ] as const
+    for (const isMac of [true, false]) {
+      for (const selection of selections) {
+        const says = contextHint({ tool: 'select', gesture: null, viewMode: '3d', editing: false, placing: null, selection, empty: false, keys: keyNames(isMac) })
+        expect(says).toContain('the sheet beside')
+        expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
+      }
+    }
+  })
+})
+
 describe('the foot line’s sentence of the two drags, by a person’s own arrangement of the pointer', () => {
   /** Every arrangement that the pointer’s own table accepts (src/pointer/gestures.ts): what is kept and read back as itself. */
   const ARRANGEMENTS: Gestures[] = offered('pan')

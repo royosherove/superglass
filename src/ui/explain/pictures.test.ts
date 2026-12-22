@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { encode, TOO_MANY_PIXELS } from '../../commands/images'
-import { pastedPictures, pastedWithWords, pictureFromFile } from './pictures'
+import { droppedWithWords, pastedPictures, pastedWithWords, pictureFromFile } from './pictures'
 
 vi.mock('../../commands/images', async (original) => ({ ...(await original<typeof import('../../commands/images')>()), encode: vi.fn() }))
 
@@ -81,5 +81,35 @@ describe('what a paste brings into a box that takes pictures AND words', () => {
 
   it('with no file among its files, the files of its items are read', () => {
     expect(pastedWithWords(asItems([SHOT, PDF], 'image.png'))).toEqual({ pictures: [SHOT], others: [PDF], ownWords: false })
+  })
+})
+
+describe('what a drop of files brings', () => {
+  const KILN = { name: 'kiln.png', type: 'image/png' }
+  const TARIFF = { name: 'tariff.pdf', type: 'application/pdf' }
+  const ON_A_PAGE = 'https://pictures.example/kiln.png'
+  /** The markup that a browser lays beside a picture dragged out of a page, its first sign written by its number. */
+  const MARKUP = `${String.fromCodePoint(0x3c)}img src="${ON_A_PAGE}">`
+  /** A drop as a browser hands it over: its files, its words as plain text and, out of a web page, its markup. */
+  const drop = (files: Array<{ name: string; type: string }>, words = '', markup = ''): DataTransfer =>
+    ({ files, getData: (kind: string) => (kind === 'text/plain' ? words : kind === 'text/html' ? markup : '') }) as unknown as DataTransfer
+
+  it.each<[string, DataTransfer, { files: unknown[]; ownWords: boolean }]>([
+    ['one picture file and no words', drop([KILN]), { files: [KILN], ownWords: false }],
+    ['a file with its own name as the words', drop([KILN], 'kiln.png'), { files: [KILN], ownWords: false }],
+    ['a file with its path as the words', drop([KILN], '/srv/photos/kiln.png'), { files: [KILN], ownWords: false }],
+    ['a file that is no picture with its path as the words', drop([TARIFF], '/opt/papers/tariff.pdf'), { files: [TARIFF], ownWords: false }],
+    ['a picture and a file that is none, with both paths as the words', drop([KILN, TARIFF], '/srv/photos/kiln.png\n/opt/papers/tariff.pdf'), { files: [KILN, TARIFF], ownWords: false }],
+    ['a picture dragged out of a web page: a file, its address alone as the words, markup beside it', drop([KILN], ON_A_PAGE, MARKUP), { files: [KILN], ownWords: false }],
+    ['a picture of a web page that comes with no file', drop([], ON_A_PAGE, MARKUP), { files: [], ownWords: false }],
+    ['a sentence of the person beside a file', drop([KILN], 'Fire the kiln at six'), { files: [KILN], ownWords: true }],
+    ['a path beside a sentence of the person', drop([TARIFF], '/opt/papers/tariff.pdf\nRead it before Monday'), { files: [TARIFF], ownWords: true }],
+  ])('%s', (_name, data, brings) => {
+    expect(droppedWithWords(data)).toEqual(brings)
+  })
+
+  it('a transfer with no list of files carries none, and nothing is thrown', () => {
+    const wordsAlone = { getData: (kind: string) => (kind === 'text/plain' ? 'Soon.' : '') } as unknown as DataTransfer
+    expect(droppedWithWords(wordsAlone)).toEqual({ files: [], ownWords: true })
   })
 })

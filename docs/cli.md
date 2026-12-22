@@ -485,6 +485,7 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass screenshot <diagram> --movie <name> --second <s> --out <file.png>` | ONE frame of that movie's film at that second, as the film's file has it (`--second` is needed: there is no default): look at what you authored (`superglass factory <diagram> --only movies` says each camera mark's second) |
 | `superglass screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>] [--layer <layer>] [--shapes a,b] [--only a,b] [--phase <name>] [--labels billboard\|flat\|document]` | a 1600 x 1000 picture to look at: the whole diagram, one layer alone, or a close-up of some shapes. `--only a,b` shows those shapes alone, each where it stands in the picture of the whole diagram. `--labels flat` (and `document` on a diagram whose labels are flat) lays every shape name and zone title as the diagram has it, with no readable copy facing the screen; with `billboard` (the default) the name under a picture shape still lies on its layer, and one too small to read there is drawn again facing the screen; a connector's label always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up |
 | `superglass screenshot <diagram> --scenario <name> [--part lead\|load] [--what-if <name>] [--lens <lens>] [--work <which>] [--beat <n> \| --time <s>] --out <file.png>` | the AI factory's stage with that scenario's run on it: the work at a step (1 is the first, and the default) or at a moment, a what-if, a lens with its legend, a piece of work followed. Add `--shapes` to close in on a step: the picture shows those shapes with the step lit. `superglass export` takes the same flags for a picture or a video |
+| `superglass embed <diagram> [--head \| --body] [--view 2d\|3d] [--height <pixels>] [-o <file.html>]` | the block of HTML that shows the diagram live in a page of your own: the element that holds the diagram, then the script line. A diagram file alone is enough: no server and no browser. See [A diagram in a page of your own](#a-diagram-in-a-page-of-your-own-superglass-embed) |
 | `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
 
 `--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
@@ -524,6 +525,33 @@ superglass export ticket-line --what trace --part load --work slowest --format m
 superglass export ticket-line --what factory --format md --out factory.md
 superglass export ticket-line --what bottleneck --scenario "A busy day" --format md --out bottleneck.md
 ```
+
+#### A diagram in a page of your own: `superglass embed`
+
+`superglass embed` prints a block of HTML that shows a diagram live in your own page. It needs the diagram
+and nothing else: no server, no browser, no network. It writes nothing unless you give `-o`.
+
+```bash
+superglass embed checkout >> report.html          # the whole block, added to a page
+superglass embed --head >> report.html            # several diagrams in one page: the script line once,
+superglass embed checkout --body >> report.html   # then the element of each diagram
+superglass embed checkout -o look.html            # one small page to look at
+```
+
+The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
+kept runs): whoever can read the page can read all of it.
+
+`--view` and `--height` set the view that the diagram opens in and how tall it stands;
+`superglass embed --help` says what each takes. A diagram that makes a block of more than 2.1 MB is refused: a
+picture of it is lighter. `-o` never replaces the diagram file that is read: a page under that file's name is
+refused.
+
+A page with the block loads the viewer over the network when it is opened, a page that the command wrote and a
+page of your own alike, unless the browser has kept the viewer.
+
+A picture whose bytes a workspace stores outside the diagram is not in the block, and neither is a 3D model
+that a shape stands by. A note on standard error says how many of each there are: the embedded diagram shows
+the places of such pictures without the pictures, and the shapes of such models without the models.
 
 ### Reference
 
@@ -1111,6 +1139,7 @@ $ superglass apply checkout ops.json --json
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
 | `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
+| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `note`, `picturesOutside`, `modelsOutside` and `out` only where there is one. With `--head`: `{ contract, script, head }` |
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
 | `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |

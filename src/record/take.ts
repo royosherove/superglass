@@ -1,4 +1,5 @@
-import type { ArchDocument, CameraPose, Projection } from '../model/types'
+import type { ArchDocument, CameraPose, ID, Projection } from '../model/types'
+import type { FlowSnapshot } from '../sim/engine'
 import { sameRest } from './takeLooking'
 import type { LookRest, TakeHead } from './takeLooking'
 
@@ -10,6 +11,10 @@ import type { LookRest, TakeHead } from './takeLooking'
  * themselves as they stood on the stage (with the diagram that was open and the way into it), so nothing is
  * copied and nothing is worked out again when a take is played. No key, no text of a field, no element of the
  * page and no sound are in it.
+ *
+ * Of the data flow a take holds what drives it and no packet of its time: the run as it stood at the press,
+ * whether it played, and what was asked of it since. The simulation gives the same packets for the same run
+ * and the same asks (../sim/engine.ts), so a replay and every film show them as they flowed.
  *
  * Pure: `stateAt` is the one place that says what a take shows at a time.
  */
@@ -31,6 +36,28 @@ export interface TakeLook {
   readonly rest?: LookRest
 }
 
+/** At the most this many controls of the data flow are in one take: ten for each second of the longest take. */
+export const TAKE_CONTROLS_MOST = (TAKE_MOST_MS / 1000) * 10
+
+/**
+ * One thing that was asked of the data flow: Play, Pause, Stop, or a burst. A burst names the shapes it was
+ * sent from (none: every shape that sends) and whether it was sent while the flow stood, to travel alone.
+ */
+export type FlowControl = { readonly kind: 'play' | 'pause' | 'stop' } | { readonly kind: 'burst'; readonly from: readonly ID[]; readonly alone: boolean }
+
+/** What drives the data flow of a take. The speed of the flow is a setting of the drawing: the states hold it. */
+export interface TakeFlow {
+  /** The run as the simulation handed it out at the press; null where nothing had flowed yet. */
+  readonly run: FlowSnapshot | null
+  /** Whether the flow played at the press. */
+  readonly playing: boolean
+  /** In the order of their time. */
+  readonly controls: ReadonlyArray<At<FlowControl>>
+}
+
+/** The flow of a take that holds none: nothing flows. */
+export const STILL_FLOW: TakeFlow = { run: null, playing: false, controls: [] }
+
 /** What stood from `ms` after the press. */
 export interface At<T> {
   readonly ms: number
@@ -50,6 +77,8 @@ export interface Take {
   readonly states: ReadonlyArray<At<ArchDocument>>
   readonly poses: ReadonlyArray<At<CameraPose>>
   readonly looks: ReadonlyArray<At<TakeLook>>
+  /** What drove the data flow. None in a take that was made before it was noted: its flow stands still. */
+  readonly flow?: TakeFlow
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */
@@ -61,13 +90,20 @@ export interface TakeMoment {
   readonly state: ArchDocument
   readonly pose: CameraPose | null
   readonly look: TakeLook
+  readonly flow: FlowMoment
+}
+
+/** The data flow of a take at one time: whether it plays, and how many of the take's controls it was given by then. */
+export interface FlowMoment {
+  readonly playing: boolean
+  readonly given: number
 }
 
 /**
- * The last of a track that stood at `ms`, found by halving: the count of entries read grows with the logarithm
- * of the track's length. `looked` is told of every entry that is read.
+ * How many entries of a track stood at `ms`, found by halving: the count of entries read grows with the
+ * logarithm of the track's length. `looked` is told of every entry that is read.
  */
-function lastAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void): T | undefined {
+function countAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void): number {
   let low = 0
   let high = track.length
   while (low < high) {
@@ -76,7 +112,24 @@ function lastAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void)
     if (track[middle].ms <= ms) low = middle + 1
     else high = middle
   }
-  return low === 0 ? undefined : track[low - 1].is
+  return low
+}
+
+/** The last of a track that stood at `ms`. */
+function lastAt<T>(track: ReadonlyArray<At<T>>, ms: number, looked?: () => void): T | undefined {
+  const count = countAt(track, ms, looked)
+  return count === 0 ? undefined : track[count - 1].is
+}
+
+/** Whether the flow plays after a control. A burst leaves it as it found it: playing, unless the burst travelled alone. */
+export function playsAfter(control: FlowControl): boolean {
+  return control.kind === 'burst' ? !control.alone : control.kind === 'play'
+}
+
+/** The flow `ms` after the press: its last control says whether it plays, and before the first the press does. */
+function flowAt(flow: TakeFlow, ms: number, looked?: () => void): FlowMoment {
+  const given = countAt(flow.controls, ms, looked)
+  return { playing: given === 0 ? flow.playing : playsAfter(flow.controls[given - 1].is), given }
 }
 
 /**
@@ -88,6 +141,7 @@ export function stateAt(take: Take, ms: number, looked?: () => void): TakeMoment
     state: lastAt(take.states, ms, looked) ?? take.drawing,
     pose: lastAt(take.poses, ms, looked) ?? take.pose,
     look: lastAt(take.looks, ms, looked) ?? take.look,
+    flow: flowAt(take.flow ?? STILL_FLOW, ms, looked),
   }
 }
 

@@ -12,13 +12,13 @@ import { VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
-import { EMBED_WORDS } from '../src/export/dialog/embed/embedWords.ts'
+import { EMBED_STACK, EMBED_WORDS } from '../src/export/dialog/embed/embedWords.ts'
 import { openApp } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
-// The row Embed in HTML of the Export window, as a person uses it: the block of a made-up drawing is copied by
-// each of the three buttons, and the copied block, not a letter of it changed, shows the drawing in a page of
-// this file's own. That page meets a stand-in of the viewer: the loader of the tree with a stand-in for the
+// The row Embed in HTML of the Export window, as a person uses it: the block of a made-up drawing and its two
+// parts stand as a stack, each copied by its own button, and the copied block, not a letter of it changed, shows
+// the drawing in a page of this file's own; so does the whole page that the panel saves, by its file address. That page meets a stand-in of the viewer: the loader of the tree with a stand-in for the
 // stage. The address of the viewer is answered by this file, and nothing is asked of any other host.
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -133,7 +133,7 @@ test('the block of a drawing is copied whole and in its two parts, and the copie
   await expect(dialog.getByRole('button', { name: /^Export/ })).toHaveCount(0)
   await expect(dialog.getByText(words.close, { exact: true })).toBeVisible()
   const copied: Record<string, string> = {}
-  for (const [button, part] of [[words.copyBlock, made.block], [words.copyScriptLine, made.scriptLine], [words.copyDiv, made.div]] as const) {
+  for (const [button, part] of EMBED_STACK.map((card) => [card.copy, made[card.part]] as const)) {
     await dialog.getByRole('button', { name: button, exact: true }).click()
     await expect.poll(() => clipboard(page)).toBe(part)
     copied[button] = await clipboard(page)
@@ -186,6 +186,69 @@ test('the block of a drawing is copied whole and in its two parts, and the copie
     stopped,
   }
   writeFileSync(test.info().outputPath('said.json'), JSON.stringify(said, null, 2))
+})
+
+test('the stack stands in the order of a page, each button copies its own part, and the saved page is a whole page that shows the drawing by its file address', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  const { dialog, copyBlock } = await rowInHand(page, NAME)
+  const block = await copyBlock()
+  const [div, scriptLine] = block.split('\n')
+  const parts = { block, div, scriptLine }
+
+  // The cards from the top: the whole block, then part 1 and part 2, each with its name, where it goes, its field and its button.
+  const cards = dialog.locator('.xd__embed-card')
+  await expect(cards).toHaveCount(EMBED_STACK.length)
+  let above = Number.NEGATIVE_INFINITY
+  for (const [index, card] of EMBED_STACK.entries()) {
+    const drawn = cards.nth(index)
+    await expect(drawn).toHaveAccessibleName(card.name)
+    await expect(drawn.getByText(card.goes, { exact: true })).toBeVisible()
+    expect(await drawn.getByRole('textbox', { name: card.field }).innerText()).toBe(parts[card.part])
+    const box = (await drawn.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(above)
+    above = box.y + box.height
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await drawn.getByRole('button', { name: card.copy, exact: true }).click()
+    await expect.poll(() => clipboard(page)).toBe(parts[card.part])
+  }
+  // The drawn page beside the stack marks the two numbered places, the first above the second.
+  const places = dialog.locator('.xd__embed-sheet .xd__embed-number')
+  await expect(places).toHaveText(['1', '2'])
+  expect((await places.nth(0).boundingBox())!.y).toBeLessThan((await places.nth(1).boundingBox())!.y)
+  await page.screenshot({ path: test.info().outputPath('stack.png') })
+
+  // The page that is saved: named after the drawing, a whole page from its first line, with the block to the letter.
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: words.savePage, exact: true }).click()])
+  expect(download.suggestedFilename()).toBe(`${NAME}.html`)
+  const file = test.info().outputPath(download.suggestedFilename())
+  await download.saveAs(file)
+  const text = readFileSync(file, 'utf8')
+  expect(text.startsWith('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n')).toBe(true)
+  expect(text).toContain(`<title>${NAME}</title>`)
+  expect(text.endsWith(`<h1>${NAME}</h1>\n${block}\n</body>\n</html>\n`)).toBe(true)
+  expect(errors).toEqual([])
+
+  // The saved file opened by its file address. The address of its script line is answered here, by the stand-in;
+  // any other address outside this machine is stopped.
+  const viewer = await standInViewer(test.info().outputPath('stand-in'))
+  const saved = await context.newPage()
+  const stopped: string[] = []
+  await saved.route('**/*', (route) => {
+    const address = route.request().url()
+    if (address === VIEWER_ADDRESS) return route.fulfill({ contentType: 'text/javascript', body: viewer })
+    if (address.startsWith('file:')) return route.continue()
+    stopped.push(address)
+    return route.abort()
+  })
+  await saved.goto(pathToFileURL(file).href)
+  await expect(saved).toHaveTitle(NAME)
+  await expect(saved.getByRole('heading', { level: 1 })).toHaveText(NAME)
+  const shown = saved.locator(`div.${BLOCK_CLASS.written}`)
+  await expect(shown).toHaveAttribute(STATE_ATTRIBUTE, 'shown')
+  await expect(shown.frameLocator('iframe').locator('body')).toHaveText(`${DREW}${NAME}`)
+  expect(stopped).toEqual([])
+  await saved.screenshot({ path: test.info().outputPath('saved-page.png') })
 })
 
 test('the two fields write the view and the height into the copied block, and a height outside its bounds is said and not written', async ({ page, context }) => {
@@ -348,8 +411,9 @@ for (const { width, height, text } of SHORT_OF_ROOM) {
     const boxes = await wordBoxes(choices)
     expect.soft([apart(boxes[0], boxes[1]), apart(boxes[1], boxes[2]), apart(boxes[0], boxes[2])]).toEqual([true, true, true])
 
-    // The names of the three buttons.
-    for (const name of [words.copyBlock, words.copyScriptLine, words.copyDiv]) {
+    // The names of the cards and of the buttons, down to the one that saves a page.
+    expect.soft(await textsWhole(panel.locator('.xd__embed-name'))).toEqual(EMBED_STACK.map(() => true))
+    for (const name of [...EMBED_STACK.map((card) => card.copy), words.savePage]) {
       const button = dialog.getByRole('button', { name, exact: true })
       await button.scrollIntoViewIfNeeded()
       expect.soft(await textsWhole(button), name).toEqual([true])

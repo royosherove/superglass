@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { applyOps } from '../api/ops'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
+import { advanceFlow, flowEngine, snapshotFlow, useSim } from '../sim/simStore'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { Take } from './take'
@@ -15,11 +16,12 @@ export const HOME = poseAt(70)
 export const said = (doc: ArchDocument): string => JSON.stringify(doc)
 export const onStage = (): ArchDocument => useDoc.getState().doc
 
-/** A drawing at the press, and two states that it came to: a shape moved, then a shape more. */
+/** A drawing at the press, in which the crane sends to the dock, and two states that it came to: a shape moved, then a shape more. */
 function states(): { press: ArchDocument; moved: ArchDocument; more: ArchDocument } {
   const press = applyOps(createDocument('Depot'), [
-    { op: 'addShape', id: 'crane', kind: 'box', label: 'Crane' },
-    { op: 'addShape', id: 'dock', kind: 'box', label: 'Dock' },
+    { op: 'addShape', id: 'crane', kind: 'box', label: 'Crane', flow: { role: 'source', rate: 6 } },
+    { op: 'addShape', id: 'dock', kind: 'box', label: 'Dock', position: { x: 300, z: 0 } },
+    { op: 'connect', from: 'Crane', to: 'Dock' },
   ]).doc
   const moved = applyOps(press, [{ op: 'updateShape', shape: 'crane', position: { x: 12, z: 3 } }]).doc
   const more = applyOps(moved, [{ op: 'addShape', id: 'gate', kind: 'box', label: 'Gate' }]).doc
@@ -60,12 +62,17 @@ function takeOf({ press, moved, more }: ReturnType<typeof states>): Take {
   }
 }
 
-/** Everything of a person in the two stores that a replay must leave as it was. */
+/** The data flow of the person: whether it plays, and its run as the simulation hands it out (the connectors apart: they are read anew from the drawing). */
+export function flowNow() {
+  return { playing: useSim.getState().playing, run: { ...snapshotFlow(), topology: null } }
+}
+
+/** Everything of a person in the stores that a replay must leave as it was. */
 export function personNow() {
   const { doc, past, future, dirty } = useDoc.getState()
   const ui = useUI.getState()
   const { viewMode, projection, selection, exporting } = ui
-  return { doc, steps: past.length, top: past[past.length - 1], redo: future.length, dirty, viewMode, projection, selection, exporting, looking: lookingOf(ui) }
+  return { doc, steps: past.length, top: past[past.length - 1], redo: future.length, dirty, viewMode, projection, selection, exporting, looking: lookingOf(ui), flow: flowNow() }
 }
 
 /** `now` is as `before`, held to the very objects; a row may have read more of the person into both. */
@@ -77,7 +84,21 @@ export function expectSame<Person extends ReturnType<typeof personNow>>(before: 
   for (const [field, value] of Object.entries(before.looking)) expect(now.looking[field as keyof typeof now.looking], field).toBe(value)
 }
 
-/** The drawing of a person on the stage: after two steps of theirs, so with unsaved changes, or just opened. The take is of that drawing. */
+/** A frame of the stage's clock of the flow, in seconds. */
+export const FLOW_FRAME = 0.05
+
+/** The flow of the person plays and has packets on its way: a run of their own, which no replay may spend. */
+function personFlows(): void {
+  useSim.getState().stop()
+  useSim.getState().play()
+  for (let frame = 0; frame < 30; frame += 1) advanceFlow(FLOW_FRAME, true)
+  if (flowEngine.inFlight === 0) throw new Error('the flow of the person holds no packet')
+}
+
+/**
+ * The drawing of a person on the stage: after two steps of theirs, so with unsaved changes, or just opened. Their
+ * data flow plays, with packets on the way. The take is of that drawing and holds nothing of the flow.
+ */
 export function personOnStage(work: 'changed' | 'just opened'): Take {
   const all = states()
   useDoc.getState().setDocument(all.more)
@@ -86,5 +107,6 @@ export function personOnStage(work: 'changed' | 'just opened'): Take {
     useDoc.getState().apply((draft) => void (draft.nodes.dock.position.z += 5))
   }
   useUI.setState({ ...PERSON, focusLayerIds: [...PERSON.focusLayerIds], selection: { nodeIds: ['gate'], edgeIds: [] } })
+  personFlows()
   return takeOf(all)
 }

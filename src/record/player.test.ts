@@ -10,7 +10,7 @@ import type { DocState } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { play } from './player'
 import type { Replay } from './player'
-import { expectSame, HOME, onStage, personNow, personOnStage, poseAt, said, SEEN } from './replayTestkit'
+import { expectSame, flowNow, HOME, onStage, personNow, personOnStage, poseAt, said, SEEN } from './replayTestkit'
 import type { Take, TakeLook } from './take'
 import { lookingOf, restOf } from './takeLooking'
 
@@ -258,6 +258,8 @@ describe.each(['changed', 'just opened'] as const)('a replay on a drawing that t
     store.enterDiagram('gate')
     store.exitDiagram()
     const left = said(onStage())
+    /** The flow of the diagram outside: it is set aside while the person stands in the gate. */
+    const outside = flowNow()
     store.enterDiagram('gate')
     const before = person()
     begin(take)
@@ -266,7 +268,9 @@ describe.each(['changed', 'just opened'] as const)('a replay on a drawing that t
     const after = person()
     expect([said(after.doc), ended, poses[poses.length - 1]]).toEqual([left, 1, HOME])
     expect(after.top).toBe(before.top)
-    expect({ ...after, doc: 0, top: 0 }).toEqual({ ...before, doc: 0, top: 0 })
+    expect({ ...after, doc: 0, top: 0, flow: 0 }).toEqual({ ...before, doc: 0, top: 0, flow: 0 })
+    // The run that was set aside for the diagram outside went through the replay: it flows there again.
+    expect([after.flow, before.flow.run.flights.length]).toEqual([outside, 0])
   })
 
   const closings: Array<[string, () => void]> = [

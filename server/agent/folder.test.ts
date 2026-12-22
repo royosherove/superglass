@@ -509,7 +509,7 @@ describe('the built-in recipes in a folder, read as data', () => {
   const DENIED_IN_A_FOLDER = ['Agent', 'Agent(isolation:worktree)', 'EnterWorktree', 'Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell', 'Monitor', 'REPL', 'Workflow', 'WebFetch', 'WebSearch']
   const SETTINGS = `{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":[${DENIED_IN_A_FOLDER.map((rule) => `"${rule}"`).join(',')}]},"includeGitInstructions":false,"disableAllHooks":true}`
   const TOOLS_ALLOWED = CHAT_TOOLS.map((tool) => `mcp__superglass__${tool}`)
-  const TOOLS_DENIED = ['mcp__superglass__export_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events']
+  const TOOLS_DENIED = ['mcp__superglass__export_diagram', 'mcp__superglass__embed_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events']
   const ASKS_NOTHING = ['--permission-prompts', 'none', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--setting-sources', 'user']
   const HEAD = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', '/work/mcp.json', '--strict-mcp-config']
   const claude = builtin('claude')

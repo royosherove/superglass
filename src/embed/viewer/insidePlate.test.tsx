@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installScreenStandIn } from '../../commands/screenStandIn'
 import { INSIDE, OUT } from '../../factory/words/leanLines'
 import type { ArchDocument } from '../../model/types'
+import { createLayer } from '../../model/defaults'
 import { LIMITS } from '../../model/validate'
 import { whenDiagramSteady } from '../../scene/diagramTransition'
 import { holdReadOnly, useDoc } from '../../store/docStore'
@@ -14,6 +15,7 @@ import { InsidePlate, LINE_STANDS } from './insidePlate'
 import { drawingOfTwoLevels, IN_THE_MILL, IN_THE_SIEVE, MILL, SIEVE } from './insideTestkit'
 import { INSIDE_WORDS } from './insideWords'
 import { outKeyShown, turnScreen } from './readerBarActs'
+import { roomOfTheBar } from './readerBarShows'
 import { takeBack, useWayInside } from './wayInside'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -180,6 +182,45 @@ describe('the line of a press that opened nothing', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('the place of the plate beside the bar of the reader', () => {
+  const screen = installScreenStandIn()
+  beforeEach(() => screen.reset())
+
+  /** Where the place stands and how wide it may be, as its style says them once the page has reckoned what it can. */
+  const place = () => [plate()?.parentElement?.style.top, plate()?.parentElement?.style.maxWidth]
+  /** The place beside a bar that takes this much room: under the bar in a frame narrower than `under`, and `half` from the middle beside it. */
+  const beside = ({ half, under }: { half: number; under: number }) => [`clamp(8px, ${under * 99}px - 9900vw, 56px)`, `min(20em, max(50% - ${half}px, min(clamp(0px, ${under * 99}px - 9900vw, 1000px), 100% - 16px)))`]
+  /** The drawing of two levels with one layer more in the diagram of the mill: two layers show there. */
+  function withTwoLayersInTheMill(): ArchDocument {
+    const doc = drawingOfTwoLevels()
+    const mill = doc.diagrams![IN_THE_MILL]
+    return { ...doc, diagrams: { ...doc.diagrams, [IN_THE_MILL]: { ...mill, layers: [...mill.layers, createLayer('Loft', 1, 'l_loft')] } } }
+  }
+
+  it('in the small frame it reckons the bar without a word: under the bar in a frame below 610 px, and 155 px from the middle beside it', () => {
+    drawnOver(withTwoLayersInTheMill())
+    goesIn(MILL)
+    expect(place()).toEqual(beside({ half: 155, under: 610 }))
+  })
+
+  it('on the whole screen inside a diagram that shows two layers it reckons the bar with its word, and without it again once the frame has left the screen', async () => {
+    drawnOver(withTwoLayersInTheMill())
+    goesIn(MILL)
+    await act(() => turnScreen())
+    const onTheScreen = place()
+    await act(() => turnScreen())
+    expect([onTheScreen, place()]).toEqual([beside(roomOfTheBar(true)), beside(roomOfTheBar(false))])
+    expect(roomOfTheBar(true)).not.toEqual(roomOfTheBar(false))
+  })
+
+  it('on the whole screen inside a diagram that shows one layer the bar has no word, and the place is as in the small frame', async () => {
+    drawnOver(drawingOfTwoLevels())
+    goesIn(MILL)
+    await act(() => turnScreen())
+    expect(place()).toEqual(beside(roomOfTheBar(false)))
   })
 })
 

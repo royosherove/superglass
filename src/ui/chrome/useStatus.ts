@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isHoldingSelection, onHoldChanged } from '../../commands/hold'
 import { shapeToJoin } from '../../commands/place'
@@ -17,6 +17,7 @@ import { BAND_BOW, bandStopSaid, useBandBowInHand, useBandDotInSight } from '../
 import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { acrossBarSentence, useAcrossSays } from '../../scene/layerAcross/acrossSays'
+import { besideTakes } from '../../scene/layerAcross/besideAtRest'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
 import { useSideBeyond } from '../../scene/layerSize/sideBeyond'
@@ -31,6 +32,7 @@ import { playheadWords } from '../factory/readout'
 import { isFileShape } from '../fileShape/fileShape'
 import { useGestures } from '../settings/choices'
 import { useScroll } from '../settings/scrollChoices'
+import { useSheetFit } from '../settings/sheetFitChoices'
 import { factoryViewParts, onFactoryViewsChanged } from '../factory/slots'
 import { useGroupHeld } from '../groups/heldNow'
 import { useBendsAsideVoice } from '../connectors/handling/shownBends'
@@ -72,6 +74,27 @@ function size(record: Record<string, unknown>): number {
  */
 function allLocked(doc: ArchDocument, nodeIds: readonly ID[]): boolean {
   return nodeIds.length > 0 && nodeIds.every((id) => doc.nodes[id]?.locked === true)
+}
+
+/**
+ * Whether the selected shapes are told that a drag onto the sheet beside takes them to that layer: `besideTakes`,
+ * which asks what the drag asks as it begins. Only for a selection at rest (`atRest`): a held move changes the
+ * drawing at every step and has a sentence of its own. The drag reads more than the drawing, so the answer is of
+ * the drawing, the phase in hand, the layers in focus, the ghosts of the dive, what show only left on the stage and
+ * what a sheet fits: it is asked once for those and again when one of them is another.
+ */
+function useBesideTakes(nodeIds: readonly ID[], atRest: boolean): boolean {
+  const focus = useUI((s) => s.focusLayerIds)
+  const ghosts = useUI((s) => s.ghostLayerIds)
+  const shown = useUI((s) => s.shownNodeIds)
+  const fit = useSheetFit()
+  const asked = useRef<{ of: readonly unknown[]; answer: boolean } | null>(null)
+  return useDoc((s) => {
+    if (!atRest || nodeIds.length === 0) return false
+    const of = [s.doc, s.phaseForNew, nodeIds, focus, ghosts, shown, fit]
+    if (!asked.current || of.some((part, nth) => part !== asked.current?.of[nth])) asked.current = { of, answer: besideTakes(s.doc, nodeIds) }
+    return asked.current.answer
+  })
 }
 
 /** The names of the two shapes of the picked loop, or null where no loop of the open diagram is picked. */
@@ -251,6 +274,9 @@ function useHintContext(): HintContext {
   const only = nodes === 1 && edges === 0 ? selection.nodeIds[0] : null
   const onlyKind = useDoc((s) => (only ? s.doc.nodes[only]?.kind : undefined))
   const locked = useDoc((s) => allLocked(s.doc, selection.nodeIds))
+  // A shape's own handle sets no gesture: while one is pressed the selection is not at rest either.
+  const handleHeld = useHandleState((s) => s.pressed !== null)
+  const takenBeside = useBesideTakes(selection.nodeIds, viewMode === '3d' && gesture === null && !handleHeld)
   const group = useGroupHeld()
   const hasDiagram = useDoc((s) => only !== null && canEnter(s.doc, only))
   const givesFile = useDoc((s) => {
@@ -277,7 +303,7 @@ function useHintContext(): HintContext {
     // Asked at each render: the interaction module marks the spec as the store takes it, before this runs.
     staysArmed: staysArmed(placing),
     joinsAfter,
-    selection: { nodes, edges, onlyKind, locked, hasDiagram, givesFile, stickyNote, group },
+    selection: { nodes, edges, onlyKind, locked, besideTakes: takenBeside, hasDiagram, givesFile, stickyNote, group },
     empty: total === 0,
     inside,
     showing: shown === null ? null : { shown, total: there ?? total },

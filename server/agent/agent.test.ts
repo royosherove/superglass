@@ -1841,7 +1841,7 @@ describe('recipes', () => {
     const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'))
     expect(allowed).toEqual([...CHAT_TOOLS.map((tool) => `mcp__superglass__${tool}`), 'Task'])
     const denied = args.slice(args.indexOf('--disallowedTools') + 1, args.indexOf('--permission-prompts'))
-    expect(denied).toEqual(['mcp__superglass__export_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events'])
+    expect(denied).toEqual(['mcp__superglass__export_diagram', 'mcp__superglass__embed_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events'])
     expect(CHAT_TOOLS.some((tool) => DENIED_TOOLS.includes(tool))).toBe(false)
     expect(args).toEqual(expect.arrayContaining(['--strict-mcp-config', '--permission-prompts', 'none', '--disable-slash-commands']))
     // The permission mode is the recipe's, not the one of the person's settings: what is not allowed by name is denied.

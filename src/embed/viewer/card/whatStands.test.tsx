@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installScreenStandIn } from '../../../commands/screenStandIn'
 import { storeys } from '../../../model/testing/drawing'
 import { useDoc } from '../../../store/docStore'
 import { InsidePlate } from '../insidePlate'
@@ -38,6 +39,23 @@ describe('what stands over the stage of an embedded diagram', () => {
     expect(boxesThatStand(document).map((box) => box.right)).toEqual(['toolbar'.length])
     act(() => useDoc.getState().setDocument(storeys(true)))
     expect(boxesThatStand(document).map((box) => box.right)).toEqual(['toolbar'.length, 'group'.length])
+  })
+
+  it('is also the list that the bar has open on the whole screen, for as long as it is open', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { left: 0, top: 8, right: (this.getAttribute('role') ?? (this.hasAttribute('data-open-list') ? 'list' : '')).length, bottom: 48 } as DOMRect
+    })
+    const screen = installScreenStandIn()
+    useDoc.getState().setDocument(storeys())
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+    act(() => root.render(<ReaderBar />))
+    act(() => screen.change(document.documentElement))
+    const word = document.querySelector<HTMLElement>('[data-control="layers"]')
+    act(() => word?.click())
+    const open = boxesThatStand(document).map((box) => box.right)
+    act(() => word?.click())
+    expect([open, boxesThatStand(document).map((box) => box.right)]).toEqual([['toolbar'.length, 'list'.length], ['toolbar'.length]])
+    act(() => screen.change(null))
   })
 
   it('is also the line that tells a reader why a press opened nothing, while it is told and no longer', () => {

@@ -105,7 +105,7 @@ what the last three rows say it may not. What the app tells that chat by itself,
 | is told what changed since its last turn | read the outline again before a change: `get_diagram` / `superglass outline <id>` |
 | works on a diagram that lives only in the browser: the app saves it first | the person presses "Save to the workspace" in "Connect your own agent" |
 | its words and each of its tool calls are shown beside the diagram | `say`, in one short sentence |
-| may not export a file, delete a diagram or open a browser window | `export_diagram`, `delete_diagram`, `open_in_browser` / `superglass export`, `superglass delete`, `superglass open`: when asked |
+| may not export a file, get the block that embeds a diagram in a web page, delete a diagram or open a browser window | `export_diagram`, `embed_diagram`, `delete_diagram`, `open_in_browser` / `superglass export`, `superglass delete`, `superglass open`: when asked |
 | may not send live events: what a system outside is doing, lit on the shapes it names for a moment, nothing saved | `send_live_events {id, events}` / one JSON event a line piped into `superglass live <id>`: `{"from":"A","to":"B"}` or `{"node":"A"}`, by the names written on the shapes; the command sends when its input ends, so run it once for each handful of events |
 | cannot start or stop the server | `superglass serve --background`, `superglass stop`; the MCP tools start one when none runs |
 

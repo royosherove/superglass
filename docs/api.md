@@ -1052,8 +1052,9 @@ off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `co
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
-A sticky note can hold up to four pictures. A person adds them in the note's editor, by a paste or with
-"Add a picture"; the app draws each picture again and keeps it in the drawing. Each has a line of its own in
+A sticky note can hold up to four pictures. A person adds them in the note's editor: by a paste, by dropping
+a picture file on the editor or with "Add a picture". The app draws each picture again and keeps it in the
+drawing. Each has a line of its own in
 the label: an exclamation mark, what the picture shows in square brackets, then `(picture 1)` for the first.
 An operation cannot add or remove a picture: `pictures` is refused, a new `label` must keep the line of every
 picture and add no line for a picture that is gone, and such a note cannot be made plain or turned into

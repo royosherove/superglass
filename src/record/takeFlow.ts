@@ -1,0 +1,140 @@
+import type { ID } from '../model/types'
+import { flowEngine, forgetParkedRuns, swapParkedRuns, syncFlowTopology, wakeScene } from '../sim/runtime'
+import { restoreFlow, snapshotFlow, useSim } from '../sim/simStore'
+import type { FlowSnapshot, SimState } from '../sim/simStore'
+import { playsAfter, TAKE_CONTROLS_MOST } from './take'
+import type { At, FlowControl, FlowMoment, TakeFlow } from './take'
+
+/**
+ * The data flow of a take, on the stage: how it is heard while a take is recorded, and how it is shown again.
+ *
+ * HEARD AT THE STORE OF THE FLOW. Play, Pause, Stop and a burst are asked of that store by every button, key,
+ * command and script. For the time of a take the recorder stands in front of those four: each does what it did
+ * and is noted with its time where it changed something. The speed is a setting of the drawing, which the
+ * states of the take hold. Packets that a live feed or a script hands to the simulation past the store are not
+ * in a take.
+ *
+ * SHOWN ON A LOAN. A replay and a film show the flow of the take on the one simulation of the stage, which is
+ * the person's: their run, the runs that are set aside for their other diagrams and whether their flow played
+ * are held from the loan to its end and are theirs again after it, as a run that compares equal (the simulation
+ * copies a run that it takes back). The take's run at the press goes on the stage, and what was asked of the
+ * flow is asked of the simulation itself at its time: the store's own Stop and burst speak to the person and
+ * let go of what is set aside. Time is not moved here: the stage's one clock of the flow steps the flow of the
+ * take as it steps any, by the frames of a replay and by the pictures of a film.
+ */
+
+type Heard = Pick<SimState, 'play' | 'pause' | 'stop' | 'burst'>
+
+export interface FlowHearing {
+  /** What the take holds of the flow: it grows until `stop`. */
+  readonly flow: TakeFlow
+  /** True once the take holds as many controls as it may. */
+  full: () => boolean
+  /** The store has its own four again. Nothing where it has them already. */
+  stop: () => void
+}
+
+/** Hears what is asked of the flow from now on. `ms` says the time of the take. */
+export function hearFlow(ms: () => number): FlowHearing {
+  const { play, pause, stop, burst, playing } = useSim.getState()
+  const controls: Array<At<FlowControl>> = []
+  const note = (is: FlowControl): void => {
+    if (controls.length < TAKE_CONTROLS_MOST) controls.push({ ms: ms(), is })
+  }
+  const plays = (): boolean => useSim.getState().playing
+  const heard: Heard = {
+    play: () => {
+      const played = plays()
+      play()
+      if (!played && plays()) note({ kind: 'play' })
+    },
+    pause: () => {
+      const played = plays()
+      pause()
+      if (played) note({ kind: 'pause' })
+    },
+    stop: () => {
+      const stood = !plays() && flowEngine.pristine
+      stop()
+      if (!stood) note({ kind: 'stop' })
+    },
+    burst: (nodeIds) => {
+      const alone = !plays()
+      burst(nodeIds)
+      note({ kind: 'burst', from: nodeIds ?? [], alone })
+    },
+  }
+  useSim.setState(heard)
+  return {
+    flow: { run: flowEngine.pristine ? null : snapshotFlow(), playing, controls },
+    full: () => controls.length >= TAKE_CONTROLS_MOST,
+    stop: () => {
+      const now = useSim.getState()
+      const found: Heard = { play, pause, stop, burst }
+      const names = Object.keys(found) as Array<keyof Heard>
+      // Only what is still the recorder's own goes back: whoever stood in front of it since stays.
+      useSim.setState(Object.fromEntries(names.filter((name) => now[name] === heard[name]).map((name) => [name, found[name]])) as Partial<Heard>)
+    },
+  }
+}
+
+/** Sends a burst as the store of the flow sends one: from the shapes named, and from every shape that sends where none of them sent. */
+function sendBurst(from: readonly ID[], alone: boolean): void {
+  const topology = syncFlowTopology()
+  const how = { free: alone }
+  let sent = 0
+  for (const id of from) sent += flowEngine.inject(id, 1, how)
+  if (sent > 0) return
+  for (const node of topology.nodes.values()) if (node.role === 'source' && node.out.length > 0) flowEngine.inject(node.id, 1, how)
+}
+
+export interface FlowLoan {
+  /** The flow of the stage is the take's at this moment of it. An earlier moment than the last starts the flow of the take again at the press. */
+  lay: (moment: FlowMoment) => void
+  /** The flow is the person's again. With `theirs` false another drawing has come: its flow is left as it stands. */
+  giveBack: (theirs: boolean) => void
+}
+
+/** Takes the flow of the stage on a loan for `flow`. The person's flow stands from here until it is given back. */
+export function lendFlow(flow: TakeFlow): FlowLoan {
+  const person = { run: snapshotFlow(), playing: useSim.getState().playing, parked: swapParkedRuns(new Map<ID, FlowSnapshot>()) }
+  /** How many controls of the take the flow of the stage was given; below nought before the press was laid. */
+  let given = -1
+  const turn = (playing: boolean): void => {
+    if (useSim.getState().playing !== playing) useSim.setState({ playing })
+    wakeScene()
+  }
+  const fromPress = (): void => {
+    forgetParkedRuns()
+    if (flow.run) restoreFlow(flow.run)
+    else {
+      syncFlowTopology()
+      flowEngine.reset()
+    }
+    given = 0
+    turn(flow.playing)
+  }
+  const give = (control: FlowControl): void => {
+    if (control.kind === 'burst') sendBurst(control.from, control.alone)
+    else if (control.kind === 'stop') {
+      syncFlowTopology()
+      flowEngine.reset()
+      forgetParkedRuns()
+    } else if (control.kind === 'play' && flowEngine.pristine) flowEngine.reset()
+    // The stage is turned at a control alone: a flow that stopped at a shape in between stands until the take plays it on.
+    turn(playsAfter(control))
+  }
+  turn(false)
+  return {
+    lay: (moment) => {
+      if (given < 0 || moment.given < given) fromPress()
+      for (; given < moment.given; given += 1) give(flow.controls[given].is)
+    },
+    giveBack: (theirs) => {
+      if (!theirs) return
+      restoreFlow(person.run)
+      swapParkedRuns(person.parked)
+      turn(person.playing)
+    },
+  }
+}

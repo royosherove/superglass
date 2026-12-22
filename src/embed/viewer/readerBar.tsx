@@ -5,17 +5,20 @@ import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/sc
 import { useUI } from '../../store/uiStore'
 import { hearTheFrame } from './frameHearing'
 import { beAGoodGuest } from './guestManners'
+import { useLayerTicks } from './layerTicks'
 import { PLATE } from './plateLook'
 import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
-import { BAR_NAME, BAR_WORDS, SCREEN_WORDS } from './readerBarWords'
+import { BAR_NAME, BAR_WORDS, LAYER_WORDS, SCREEN_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 
 /**
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
  * 3D, fits the drawing and zooms it, and whose last control shows the diagram on the whole screen and brings
- * the reader back, where the browser could give the whole screen to this frame. The bar is drawn only while the pointer is over the frame, while one of its
- * controls has the keyboard, and for a while after a touch (./readerBarShows.ts); the touch that brings it
+ * the reader back, where the browser could give the whole screen to this frame. While the frame has the whole
+ * screen the bar is longer by a word that the drawing has something for: "Layers", with a list under it
+ * (./layerTicks.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
+ * the keyboard, while its list is open, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
  * the keyboard (./readerBarActs.ts).
  *
@@ -37,6 +40,8 @@ const IN_USE: CSSProperties = { color: 'HighlightText', background: 'Highlight' 
 const SIGN: CSSProperties = { fontSize: '18px' }
 const RULE: CSSProperties = { alignSelf: 'stretch', width: '1px', margin: '4px 2px', background: 'GrayText' }
 const PICTURE: CSSProperties = { display: 'block', width: '18px', height: '18px', margin: '0 auto' }
+/** A word of the bar with its list, which hangs under it. */
+const WITH_A_LIST: CSSProperties = { position: 'relative', display: 'flex' }
 
 /** A control as the bar draws it. One without keys is reached by Tab and Enter, and its hint names none. */
 interface Drawn {
@@ -45,6 +50,8 @@ interface Drawn {
   does: string
   keys?: { said: string; shown: string }
   inUse?: boolean
+  /** Whether the list of the control is open, for a control that has one. */
+  open?: boolean
   sign?: boolean
   run: () => void
 }
@@ -91,16 +98,20 @@ export function ReaderBar() {
   const [screenOffered, offerScreen] = useState(screenCouldBeGiven)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
   const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
+  const layers = useLayerTicks(hasScreen)
+  const listed = layers.list !== null
+  useEffect(() => hear(listed ? 'list opened' : 'list closed'), [listed])
 
-  const drawn = ({ name, shows, does, keys, inUse, sign, run }: Drawn) => (
+  const drawn = ({ name, shows, does, keys, inUse, open, sign, run }: Drawn) => (
     <button
       type="button"
       data-control={name}
       aria-label={does}
       aria-pressed={inUse}
+      aria-expanded={open}
       aria-keyshortcuts={keys?.said}
       title={keys ? `${does} (${keys.shown})` : does}
-      style={{ ...CONTROL, ...(inUse ? IN_USE : undefined), ...(sign ? SIGN : undefined) }}
+      style={{ ...CONTROL, ...(inUse || open ? IN_USE : undefined), ...(sign ? SIGN : undefined) }}
       onClick={run}
     >
       {shows}
@@ -118,6 +129,13 @@ export function ReaderBar() {
         <span style={RULE} />
         {control('zoomOut', { sign: true })}
         {control('zoomIn', { sign: true })}
+        {layers.offered && <span style={RULE} />}
+        {layers.offered && (
+          <span style={WITH_A_LIST}>
+            {drawn({ name: 'layers', ...LAYER_WORDS, open: listed, run: layers.turn })}
+            {layers.list}
+          </span>
+        )}
         {screenOffered && <span style={RULE} />}
         {screenOffered &&
           drawn({ name: 'screen', shows: hasScreen ? <Shrink style={PICTURE} /> : <Expand style={PICTURE} />, does: hasScreen ? SCREEN_WORDS.leave : SCREEN_WORDS.ask, inUse: hasScreen, run: pressScreen })}

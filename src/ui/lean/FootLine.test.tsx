@@ -20,6 +20,7 @@ import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { contextHint } from '../chrome/hints'
 import { keeping } from '../chrome/keeping'
 import type { BrowserCopy, Keeping, KeepingFacts, WorkspaceState } from '../chrome/keeping'
 import { keyNames } from '../chrome/keyNames'
@@ -494,6 +495,20 @@ describe('the foot line of the simple UI', () => {
     status.hint = 'Drag to move the layer. Shift raises it. Esc puts it back.'
     draw()
     expect([sentence().className, sentence().firstElementChild?.children.length, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 0, 'Drag to move the layer.…'])
+  })
+
+  it('claims the sentence of a drag onto the sheet of the layer beside whole, to its full stop, with the mark of the cut, for one plain shape, a zone and several shapes', () => {
+    const selections = [
+      { nodes: 1, edges: 0, onlyKind: 'box', besideTakes: true },
+      { nodes: 1, edges: 0, onlyKind: 'zone', besideTakes: true },
+      { nodes: 3, edges: 0, besideTakes: true },
+    ] as const
+    const claims = selections.map((selection) => {
+      status.hint = contextHint({ tool: 'select', gesture: null, viewMode: '3d', editing: false, placing: null, selection, empty: false, keys: keyNames(IS_MAC) })
+      draw()
+      return foot().querySelector<HTMLElement>('.chrome-status__hint')!.getAttribute('data-claim')
+    })
+    expect(claims).toEqual(['Drag it onto the sheet beside to move it to that layer.…', 'Drag it onto the sheet beside and its shapes go with it.…', 'Drag them to the sheet beside to move them to that layer.…'])
   })
 
   it('keeps the first clause of its sentence where the line is short of room: the sentence’s words stand in a part of their own and the sentence carries its claim, that clause to its semicolon with the mark of the cut; a sentence of one clause claims nothing; and the line is laid in the form that the measured fit names, the layer’s word alone before the figure after “Fit” leaves', async () => {

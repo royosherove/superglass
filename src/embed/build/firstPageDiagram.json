@@ -16,6 +16,7 @@
     "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
   },
   "layers": [
+    { "id": "l_sales", "name": "Sales", "visible": true, "locked": false, "color": "#2fc55e" },
     { "id": "l_bakehouse", "name": "Bakehouse", "visible": true, "locked": false, "color": "#5b8cff" }
   ],
   "groundLayerId": "l_bakehouse",
@@ -124,7 +125,7 @@
     },
     "n_counter": {
       "id": "n_counter",
-      "layerId": "l_bakehouse",
+      "layerId": "l_sales",
       "kind": "roundedBox",
       "label": "Shop counter",
       "position": { "x": 260, "z": 140 },
@@ -144,7 +145,7 @@
     },
     "n_van": {
       "id": "n_van",
-      "layerId": "l_bakehouse",
+      "layerId": "l_sales",
       "kind": "diamond",
       "label": "Delivery van",
       "position": { "x": 520, "z": 140 },
@@ -164,7 +165,7 @@
     },
     "n_cafe": {
       "id": "n_cafe",
-      "layerId": "l_bakehouse",
+      "layerId": "l_sales",
       "kind": "cloud",
       "label": "Corner cafes",
       "position": { "x": 0, "z": 140 },

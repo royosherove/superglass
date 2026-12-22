@@ -6,7 +6,7 @@ import { AS_NOTE } from '../../../model/explanationRead'
 import { headingSize } from '../../../model/noteDoc'
 import type { ExplanationBlock, HeadingDepth } from '../../../model/types'
 import { Explanation } from '../../explain/Explanation'
-import { pastedPictures } from '../../explain/pictures'
+import { droppedWithWords, pastedPictures } from '../../explain/pictures'
 import { TOOLS } from '../../explain/words'
 import { Button, isImeKey, Toolbar } from '../../kit'
 import { TEXT_CUT } from '../noteDocBound'
@@ -28,8 +28,9 @@ import { AT_THE_CARET, besideAPicture, composed, deletesFrom, inputStep, lineEnd
  * THE LOOK OF A STICKY NOTE THAT IS TYPED INTO. The note is drawn by the one renderer of blocks and the page
  * never changes but by a step (./noteDocSteps.ts): every change that a browser is about to make is cancelled,
  * and what it meant (a letter, a line break, a deletion, a mark) is done on the blocks, written as Markdown and
- * drawn again. A paste and a drop are cancelled and read as their plain text alone. So no text of a stranger
- * reaches the page but as the words of a text node that the renderer made.
+ * drawn again. A paste and a drop are cancelled and read as their plain text alone; where one carries files and
+ * no words of the person's own, its files are handed to whoever holds the note and no word of it is laid. So no
+ * text of a stranger reaches the page but as the words of a text node that the renderer made.
  *
  * WHAT CANNOT BE CANCELLED is what an input method writes while it composes. When it ends, the words of the line
  * it wrote into are read back from the text nodes of the elements that the renderer draws (./noteLooksPlaces.ts),
@@ -50,7 +51,10 @@ export interface NoteLooksSurfaceProps {
   blocks: readonly ExplanationBlock[]
   /** The pictures that the Markdown names by their place, where the note has any: a step writes each by its place there. */
   pictures?: PicturesInHand
-  /** A paste carried pictures and no words of its own: they are whoever holds the note's to bring in. Left out: a paste is its words. */
+  /**
+   * A paste carried pictures, or a drop files of any kind, and no words of the person's own: they are whoever
+   * holds the note's to bring in, or to say why not. Left out: a paste and a drop are their words.
+   */
   onPictures?: (files: File[]) => void
   /** Buttons of the dialog's own, after those of the marks. */
   children?: ReactNode
@@ -430,16 +434,26 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     step(deleted(blocks, at, 'back'))
   }
 
-  /** The place of the note under a point of the window, where the browser can say it. */
-  const under = (x: number, y: number): Caret | Words | null => {
+  /** The point of the page under a point of the window, where the browser can say it and it is a place of the note. */
+  const pointUnder = (x: number, y: number): { node: Node; offset: number; stand: Stand | 'open' } | null => {
     const position = typeof document.caretPositionFromPoint === 'function' ? document.caretPositionFromPoint(x, y) : null
     const stand = position && standAt(position.offsetNode, position.offset)
-    return stand ? selected(blocks, caret, stand, stand) : null
+    return position && stand ? { node: position.offsetNode, offset: position.offset, stand } : null
   }
 
+  /**
+   * Files that were let go go where a pasted picture goes, each after the line under the point where the browser
+   * can say it, else after the line of the caret. Any other drop is its plain text alone, laid under the point.
+   */
   const onDrop = (event: DragEvent): void => {
     event.preventDefault()
-    lay(event.dataTransfer.getData('text/plain'), under(event.clientX, event.clientY) ?? standing())
+    const point = pointUnder(event.clientX, event.clientY)
+    const { files, ownWords } = onPictures ? droppedWithWords(event.dataTransfer) : { files: [], ownWords: true }
+    if (files.length > 0 && !ownWords) {
+      // The caret of the page goes under the point: a picture is laid after the line of the caret.
+      if (point) window.getSelection()?.collapse(point.node, point.offset)
+      onPictures?.(files)
+    } else lay(event.dataTransfer.getData('text/plain'), (point && selected(blocks, caret, point.stand, point.stand)) ?? standing())
   }
 
   const onDragOver = (event: DragEvent): void => {

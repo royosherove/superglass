@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ClipboardEvent as ReactClipboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pickFiles } from '../../commands/images'
+import { carriesFiles } from '../../drop/carried'
 import { blocksOfMarks, pictureMark } from '../../model/explanationMarks'
 import { AS_NOTE } from '../../model/explanationRead'
 import { noteDocBlocks, picturesInHand } from '../../model/noteDocBlocks'
@@ -13,7 +14,7 @@ import { Explanation } from '../explain/Explanation'
 import { MarksField } from '../explain/MarksField'
 import type { MarksFieldHandle } from '../explain/MarksField'
 import { newLinks } from '../explain/meanwhile'
-import { pastedPictures, pictureFromFile } from '../explain/pictures'
+import { droppedWithWords, pastedPictures, pictureFromFile } from '../explain/pictures'
 import { linkWaits, ownLine } from '../explain/tools'
 import { ADD_PICTURE, DONE, KEEP_MINE, KEEP_THERE, LINK_HELP, LOOK_EMPTY, MEANWHILE, MEANWHILE_AGAIN, nowGone, ONE_STAYS, PICTURE_HELP, PICTURE_SHOWS, THERE_NOW } from '../explain/words'
 import { Button, Dialog, Segmented, useModEnter } from '../kit'
@@ -63,12 +64,16 @@ import './noteDoc.css'
  * The dialog opens the way the switch was last pressed in this browser (./noteDocLastMode.ts), with the keyboard
  * where a person types; a note that cannot be typed as it looks opens under Markdown that once.
  *
- * A PICTURE comes in by the button "Add a picture" or by a paste that carries one, under either way of typing,
- * through the app's one door for pictures (../explain/pictures.ts): it is drawn again before it is kept, and a
- * pasted text never makes one. Its megabytes never stand in the field: the dialog keeps its pictures in its hand
- * (./noteDocHand.ts) and the note gets a line that names one by its place there. A picture that is none of the
- * four kinds a note keeps, one that is too large as the door wrote it, and one for which the note or the
- * drawing has no room add nothing, and the dialog says which.
+ * A PICTURE comes in by the button "Add a picture", by a paste that carries one or as a file that is let go on
+ * the editor (the field, the look beside it, the look that is typed into), under either way of typing, through
+ * the app's one door for pictures (../explain/pictures.ts): it is drawn again before it is kept, and a pasted or
+ * dropped text never makes one. Its megabytes never stand in the field: the dialog keeps its pictures in its hand
+ * (./noteDocHand.ts) and the note gets a line that names one by its place there. A file that is none of the
+ * four kinds a note keeps, a picture that is too large as the door wrote it, and one for which the note or the
+ * drawing has no room add nothing, and the dialog says which. The door is handed no file once the note has no
+ * place for a picture. Of files that are let go nothing but the pictures comes in: no name, no path, no word;
+ * where words of the person's own came with them, a drop is its words, as a paste is. A look that cannot be
+ * typed into takes no file.
  *
  * A STEP BACK OR AHEAD, of the look or of the field, brings each text with the pictures it had: the hands that
  * stood are kept beside the texts (./noteDocHandSteps.ts) until the dialog closes, their pictures within a
@@ -176,6 +181,8 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
     if (met && (met.times === 1 || noneLeft)) firstOfTwo.current?.focus()
   }, [met, noneLeft])
 
+  /** The place that one more picture would take in the hand this moment, by the text as it was last typed; null where the note has none. */
+  const placeNow = (): number | null => placeForPicture(text.current, hand.current)
   const take = (at: number, picture: string): void => {
     hand.current = [...hand.current.slice(0, at), picture, ...hand.current.slice(at + 1)]
     setPictures(hand.current)
@@ -186,7 +193,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
    */
   const layPicture = (picture: string): void => {
     const field = marksField.current?.field
-    const at = placeForPicture(field?.value ?? text.current, hand.current)
+    const at = placeNow()
     if (at === null) return setTrouble(NOTE_HAS_AS_MANY)
     if (picture.length > roomForPicture(useDoc.getState().doc, id, hand.current, at)) return setTrouble(DRAWING_IS_FULL)
     if (!field) {
@@ -207,6 +214,8 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
         setTrouble(NOT_OF_FOUR_KINDS)
         continue
       }
+      // Hundreds of files may be let go at once: none is drawn for a note that has no place for it.
+      if (placeNow() === null) return setTrouble(NOTE_HAS_AS_MANY)
       const arrived = await pictureFromFile(file)
       if ('trouble' in arrived) setTrouble(PICTURE_TROUBLES[arrived.trouble])
       else layPicture(arrived.picture)
@@ -218,6 +227,22 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
     if (files.length === 0) return
     e.preventDefault()
     void addPictures(files)
+  }
+  /**
+   * Under "Markdown" the field and the look beside it take a held drag that carries files: the pointer says copy,
+   * and the browser is kept from opening a file that is let go. A drag of words alone is the browser's, as ever.
+   */
+  const onFilesOver = (e: ReactDragEvent): void => {
+    if (!carriesFiles(e.nativeEvent)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  /** Files let go there are handed on as the pictures of a paste are; where words of the person's own came with them nothing is laid. */
+  const onFilesDrop = (e: ReactDragEvent): void => {
+    if (!carriesFiles(e.nativeEvent)) return
+    e.preventDefault()
+    const { files, ownWords } = droppedWithWords(e.dataTransfer)
+    if (!ownWords) void addPictures(files)
   }
   // Mod+Enter is Done.
   useModEnter(root, () => keep(true))
@@ -293,7 +318,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
         )}
         {mode === 'markdown' && (
           <>
-            <div className="note-doc__write" onInputCapture={(event) => (fieldWay.current = wayOfInput(event.nativeEvent))}>
+            <div className="note-doc__write" onDragOver={onFilesOver} onDrop={onFilesDrop} onInputCapture={(event) => (fieldWay.current = wayOfInput(event.nativeEvent))}>
               <MarksField ref={marksField} label={FIELD} rows={12} maxRows={18} value={typed.text} onChange={typeMarkdown} atMost={LIMITS.label} onRefused={() => setNoRoom(true)} onPaste={onFieldPaste}>
                 {addPicture}
               </MarksField>
@@ -316,7 +341,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
                 </p>
               ))}
             </div>
-            <div className="note-doc__see">
+            <div className="note-doc__see" onDragOver={onFilesOver} onDrop={onFilesDrop}>
               <p id={lookLabel} className="note-doc__label">
                 {LOOK}
               </p>

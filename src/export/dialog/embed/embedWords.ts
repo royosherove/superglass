@@ -6,6 +6,17 @@ import { NAME } from '../../../name.mjs'
  * the address alone, so that whatever quotes a word of the panel reads it here.
  */
 
+/**
+ * The stack of the panel: the whole block first, then its two parts in the order in which a block holds them,
+ * which is the order in which they stand in a page. `part` names the text of the maker that the card shows and
+ * copies; `goes` says where it is pasted.
+ */
+export const EMBED_STACK = [
+  { part: 'block', number: null, name: 'The whole block', goes: 'Paste it where the diagram should show: it is parts 1 and 2 together.', field: 'The block to paste', copy: 'Copy the block' },
+  { part: 'div', number: 1, name: 'The diagram', goes: 'Paste it where the diagram should show; a page can hold several diagrams.', field: 'Part 1 to paste', copy: 'Copy part 1' },
+  { part: 'scriptLine', number: 2, name: 'The viewer', goes: 'Paste it once, after the last diagram: one line shows every diagram of the page.', field: 'Part 2 to paste', copy: 'Copy part 2' },
+] as const
+
 /** The words of the row and of its panel. The name of the product and the host of the viewer are read where they are typed once. */
 export const EMBED_WORDS = {
   group: 'Web page',
@@ -17,9 +28,10 @@ export const EMBED_WORDS = {
   opensIn: 'Opens in',
   height: 'Height',
   pastViewer: 'This diagram is too large for the embedded viewer: a page with this block shows a sentence in place of the diagram.',
-  field: 'The block to paste',
-  copyBlock: 'Copy the block',
-  copyScriptLine: 'Copy the script line',
-  copyDiv: 'Copy the div',
+  field: EMBED_STACK[0].field,
+  copyBlock: EMBED_STACK[0].copy,
+  sheet: 'Your page',
+  savePage: 'Save as an HTML page',
+  pageIs: 'A complete page that already holds this diagram: like the block, it needs the internet to show it.',
   close: 'Close',
 } as const

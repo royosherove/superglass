@@ -522,24 +522,79 @@
 
 /* ------------------------------------------------------------------ embed in HTML */
 
-.xd__embed-says {
+.xd__embed-says,
+.xd__embed-goes {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
 
-/* The two fields are never squeezed: what stands under one keeps its room, and the block yields. One that is
+/* The two fields are never squeezed: what stands under one keeps its room. One that is
    scrolled into sight stands clear of the 28px over which the head and the foot of the panel fade (xd-cut). */
 .xd__embed-ask {
   flex: none;
   scroll-margin-block: 28px;
 }
 
-/* The block to paste: it takes the room that the panel has left, and scrolls. */
+/* The stack: the whole block, then its two parts in the order of a page, and a small drawn page beside them.
+   Nothing of it is squeezed: where the panel is short of room, the panel scrolls. */
+.xd__embed-where {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  container-type: inline-size;
+}
+
+.xd__embed-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.xd__embed-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.xd__embed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.xd__embed-name {
+  flex: 1;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/* The number of a part: the same mark on its card and on its place in the drawn page. */
+.xd__embed-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The text of a card: three lines of it at the most, and it scrolls inside itself. */
 .xd__embed-field {
-  flex: 1 1 72px;
-  min-height: 72px;
+  max-height: calc(3 * 1.45em + 2 * var(--sp-2));
   padding: var(--sp-2) var(--sp-3);
   overflow-y: auto;
   border: 1px solid var(--line);
@@ -573,21 +628,80 @@
   -webkit-user-select: none;
 }
 
-.xd__embed-buttons {
+/* The drawn page: grey lines of text, and the places of the two numbered parts. It stays in sight beside the
+   cards while the panel scrolls, clear of the 28px over which the head of the panel fades (xd-cut). */
+.xd__embed-sheet {
+  position: sticky;
+  top: 28px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 112px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.xd__embed-sheet-caption {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+
+.xd__embed-sheet-line {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.xd__embed-sheet-line--short {
+  width: 62%;
+}
+
+.xd__embed-sheet-place {
+  display: grid;
+  place-items: center;
+  min-height: 26px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+.xd__embed-sheet-place--div {
+  min-height: 64px;
+}
+
+/* A narrow panel gives the room of the drawn page to the stack: the cards say the same in words. */
+@container (max-width: 420px) {
+  .xd__embed-sheet {
+    display: none;
+  }
+}
+
+/* The button that saves a page, and what the file is beside it; under it where the row has no room. */
+.xd__embed-page {
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: var(--sp-2);
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.xd__embed-page .xd__embed-says {
+  flex: 1 1 220px;
 }
 
 /* A name that has no room on one line goes onto a second: it is never cut. */
-.xd__embed-buttons .k-btn {
+.xd__embed-head .k-btn,
+.xd__embed-page .k-btn {
   height: auto;
   min-height: var(--control-h);
   padding-block: 3px;
 }
 
-.xd__embed-buttons .k-btn__label {
+.xd__embed-head .k-btn__label,
+.xd__embed-page .k-btn__label {
   overflow: visible;
   white-space: normal;
 }

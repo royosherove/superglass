@@ -2,8 +2,9 @@ import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { beforeGesture, keptNow, previewHeld, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { samePose, stateAt } from './take'
+import { samePose, stateAt, STILL_FLOW } from './take'
 import type { Take, TakeLook } from './take'
+import { lendFlow } from './takeFlow'
 import { lookingOf, notYet, shownOfHead } from './takeLooking'
 import type { Looking } from './takeLooking'
 
@@ -25,6 +26,11 @@ import type { Looking } from './takeLooking'
  * may write what the browser keeps for the person; a replay writes nothing there. What the store's own keepers
  * turn while a state of a take stands on the stage goes back with them, after the drawing and before the flag
  * of a capture goes off.
+ *
+ * THE DATA FLOW IS ON THE LOAN TOO. The stage shows the flow of the take, as it flowed at each moment of it,
+ * and never the flow of the person (./takeFlow.ts): their run stands from the first frame, and after the drawing
+ * and show only are back it is theirs again, playing or not as it was, with its packets where they were. A take that holds
+ * nothing of the flow shows none.
  *
  * WHAT ENDS IT IS SPENT ON ENDING IT. A key, a chord, a paste or a cut ends the replay and reaches nobody else:
  * no command, no button that has the keyboard. The next one is the person's again. A press of the pointer that
@@ -270,6 +276,8 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
       posed = moment.pose
     }
     if (again > 0) again -= 1
+    // After the state and show only: the flow runs on the connectors that the stage of the take shows now.
+    flow.lay(moment.flow)
   }
 
   const end = (): void => {
@@ -285,6 +293,8 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
       () => void (back = giveBack()),
       // Where another drawing came, what is looked at is that drawing's: readable names alone go back.
       () => layLooking(back ? looking : take.head ? shownOfHead(looking) : {}),
+      // After the drawing and show only: the run of the person goes on the connectors that their stage shows.
+      () => flow.giveBack(back),
       () => useUI.setState({ exporting: false, viewMode: view.viewMode, projection: view.projection }),
       () => bridge.camera?.setInputEnabled(true),
       // Where another drawing came, the camera is where that drawing put it.
@@ -326,6 +336,7 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
   store.begin()
   previewHeld(true)
   bridge.camera?.setInputEnabled(false)
+  const flow = lendFlow(take.flow ?? STILL_FLOW)
   const stopHearing = hearEnds(end, spares)
   /**
    * Anybody else's change of the drawing ends the replay: a state of a take is no ground for it. So does the

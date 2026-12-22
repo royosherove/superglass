@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barStands, hearing, NOTHING_HEARD } from './readerBarShows'
+import { BAR_WIDE, barStands, hearing, NOTHING_HEARD, roomOfTheBar } from './readerBarShows'
 import type { Heard } from './readerBarShows'
 
 /** Whether the bar stands after it has heard these, one after the other. */
@@ -25,6 +25,10 @@ describe('when the bar of a reader stands', () => {
     expect([standsAfter('touch'), standsAfter('touch', 'touch rested')]).toEqual([true, false])
   })
 
+  it('while a list of the bar is open, until it is closed: the rest of a touch does not take the bar away meanwhile, and a touch on it brought nothing', () => {
+    expect([standsAfter('list opened'), standsAfter('touch', 'list opened', 'touch rested'), standsAfter('list opened', 'list closed'), broughtAfter('list opened', 'touch')]).toEqual([true, true, false, false])
+  })
+
   it('for any one of the three: the pointer that leaves does not take a bar away that the keyboard holds', () => {
     expect(standsAfter('pointer over', 'focus by the keyboard', 'pointer away')).toBe(true)
   })
@@ -45,5 +49,17 @@ describe('when the bar of a reader stands', () => {
   it('answers with what it was handed where a thing heard changes nothing', () => {
     const over = hearing(NOTHING_HEARD, 'pointer over')
     expect([hearing(over, 'pointer over') === over, hearing(NOTHING_HEARD, 'pointer away') === NOTHING_HEARD]).toEqual([true, true])
+  })
+})
+
+describe('the room that the bar takes of what stands at the left of the frame', () => {
+  it('without a word: 155 px from the middle of the frame, and a frame under 610 px has no room beside the bar', () => {
+    expect(roomOfTheBar(false)).toEqual({ half: 155, under: 610 })
+  })
+
+  it('with the word Layers: more by half of what the word adds to the bar, and twice that for the frame', () => {
+    const [plain, wider] = [roomOfTheBar(false), roomOfTheBar(true)]
+    const added = BAR_WIDE.withLayers - BAR_WIDE.plain
+    expect([added > 0, wider.half - plain.half, wider.under - plain.under]).toEqual([true, added / 2, added])
   })
 })

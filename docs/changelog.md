@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+- Drop a picture file on the editor of a sticky note and it goes into the note like a pasted one.
+  The app draws the picture again and gives it a line of its own. Under "As it looks" it lands
+  after the line you drop it on. A file that is not a PNG, JPEG, GIF or WebP picture adds nothing,
+  and the editor says so.
+- The Embed in HTML panel of the Export window shows where each part goes. The whole block comes
+  first, then part 1 (the diagram) and part 2 (the viewer line), in the order they stand in a page.
+  Each has a sentence that says where to paste it and its own Copy button, and a small drawn page
+  beside them marks the two places. "Save as an HTML page" downloads a complete page with the
+  diagram already in it: open it in a browser, or send it to someone. The page needs the internet to
+  show the diagram, and it holds the whole diagram, hidden layers and notes too.
+- Your agent can put a live diagram into a web page that it writes, a report or a page of
+  documentation. Through the MCP server it calls `embed_diagram` with the id of the diagram and gets
+  the block of HTML to write into the page: the element that holds the diagram, then the script
+  line. `view` sets whether the diagram shows flat or in 3D first, and `height` how tall it stands
+  in the page, in pixels. The block holds the whole diagram, also the layers and notes that are
+  hidden at first. Nothing is written and the diagram is not changed. A block of more than 40,000
+  letters is not handed to an agent, and neither is the block of a drawing that keeps the files of
+  a factory folder: copy such a block yourself in the Export window, with "Embed in HTML" and "Copy
+  the block". The chat inside the app does not have this tool. The script line names the address of
+  the viewer, which answers only from the next release on.
+- On the whole screen an embedded diagram has one more word in its bar: Layers. Press it and a
+  small list opens with the layers of the diagram, the top one first, each with a tick. Press a
+  tick to hide that layer and press it again to show it; Show all brings them back. The drawing
+  itself does not change, and when you leave the whole screen every layer is shown again. Inside
+  a shape the list holds the layers of the diagram there. The word is there only on the whole
+  screen and only where the diagram has two layers or more. From the keyboard, Tab reaches the
+  word and each tick, and Enter or Space presses; press the word again to close the list. The
+  diagram of the first page now has a second layer, Sales, so you can try it. Layers is our
+  first guess at what helps on the whole screen: tell us what you miss there. We tried it in
+  Chrome only. The viewer file grew by 3,566 bytes (1,750 packed).
+- To show a diagram live in a page of your own, run `superglass embed <diagram> -o page.html`: it makes
+  a page that shows it. Or paste the block of HTML that `superglass embed <diagram>` prints into any
+  page. A diagram file is all the command needs: no server and no browser. `--head` and `--body` print
+  the two parts for a page with several diagrams, and `--json` gives them as data. The block holds the
+  whole diagram, also what the page does not show at first. The command says how many pictures and 3D
+  models are stored outside the diagram and are not in the block. A page with the block loads the
+  viewer over the network, and with this release the viewer is served: from this release on such a
+  page shows the diagram.
+- Select a shape, a zone or several shapes in the 3D view: where their layer has a layer beside it,
+  the status bar now begins with "Drag it onto the sheet beside to move it to that layer." So you
+  learn of that drag before you try it; before, the bar said it only while you held the thing. It
+  is said only where the drag would work: with the sheets shown, and not where the layer beside is
+  locked or hidden.
 - The card of a shape in a diagram that stands in a web page now shows the words that the author
   wrote about the shape, in a row under its state: plain text, at most 160 letters and six lines.
   A link in them reads as its words and cannot be pressed, and a picture reads as what it shows. A
@@ -44,7 +87,7 @@
   sheet of the other layer joins that layer as soon as you drag it: Undo puts it back. A drag that
   holds only some shapes of a group stays on its layer, so the group stays whole. Where Settings
   has "A layer sheet fits" on "The whole drawing", a layer with no box of its own has that one
-  sheet, so a drag does not leave it: use "Move to layer" in the menu of the shape.
+  sheet, so a drag seldom leaves it: "Move to layer" in the menu of the shape always does.
 - Record, a first step. In the simple interface, in Basic, a tab Record stands after Basic; in the
   classic top bar the switch has a third part, Record. With it on, one button stands at the top
   right of the canvas: press Record, work on the drawing, press Stop, then Play to watch the take
@@ -52,7 +95,10 @@
   ten minutes. A replay never changes your drawing: a key, a press or leaving a diagram ends it,
   and your drawing, Undo and view are as they were. Save, beside Play, downloads the take as an
   MP4 video of the canvas alone, with no grid, handles or bars in it; a key or a press ends the
-  saving as it ends a replay. The take itself is not kept: it is gone when you leave Record.
+  saving as it ends a replay. A take keeps the data flow too: Play, Pause, Stop and a burst that
+  you press while recording show in the replay and in the video as they flowed, and your own
+  data flow is as you left it afterwards. The take itself is not kept: it is gone when you leave
+  Record.
 - At the top right of the canvas the list of hidden layers and the update card now stand one under
   the other. Before, they could lie on each other, and in the flat view with the side panel hidden
   the update card could cover the button that shows the panel.

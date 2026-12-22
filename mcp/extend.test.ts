@@ -241,9 +241,9 @@ describe('no tool accepts for the person', () => {
     }
   })
 
-  it('none of the thirty-five tools takes an argument that accepts', async () => {
+  it('none of the thirty-six tools takes an argument that accepts', async () => {
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(35)
+    expect(tools).toHaveLength(36)
     expect(tools.slice(-4).map((tool) => tool.name)).toEqual([...EXTENSION_TOOLS])
     for (const tool of tools) expect(Object.keys((tool.inputSchema.properties ?? {}) as object), tool.name).not.toEqual(expect.arrayContaining(['accept']))
     for (const tool of tools) expect(Object.keys((tool.inputSchema.properties ?? {}) as object), tool.name).not.toEqual(expect.arrayContaining(['accepted']))

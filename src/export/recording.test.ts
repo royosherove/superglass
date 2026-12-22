@@ -5,8 +5,12 @@ import type { CameraPose } from '../model/types'
 import { expectSame, HOME, onStage, personNow, personOnStage, said } from '../record/replayTestkit'
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
+import type { Take } from '../record/take'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import type { FlowPacket } from '../sim/engine'
+import { advanceFlow, flowEngine } from '../sim/simStore'
+import { snapshot } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { CANNOT_WRITE_MP4, NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
@@ -32,6 +36,8 @@ const made = vi.hoisted(() => ({
   captures: [] as Array<Record<string, unknown>>,
   /** The drawing on the stage, as its text, at each frame that was kept. */
   kept: [] as string[],
+  /** The packets of the data flow on the stage at each frame that was kept. */
+  packets: [] as FlowPacket[][],
   renders: 0,
   captureEnds: 0,
   cancels: 0,
@@ -48,6 +54,7 @@ vi.mock('./video', () => ({
       add: async (index: number) => {
         if (index === made.failsAt) throw new Error('The encoder gave up')
         made.kept.push(said(onStage()))
+        made.packets.push(snapshot(flowEngine.packets))
       },
       finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: 'video/mp4' })),
       cancel: async () => void (made.cancels += 1),
@@ -69,7 +76,11 @@ vi.mock('./capture', () => ({
     let ended = false
     return {
       ...request,
-      render: () => void (made.renders += 1),
+      // As the stage of the house: a picture moves its one clock of the flow on by the time that it is asked for.
+      render: (seconds = 0) => {
+        made.renders += 1
+        advanceFlow(seconds, true)
+      },
       end: () => {
         if (ended) return
         ended = true
@@ -83,14 +94,14 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { writes: true, between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], captures: [], kept: [], renders: 0, captureEnds: 0, cancels: 0 })
+  Object.assign(made, { writes: true, between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
     setPose: (to: CameraPose) => ((pose = to), Promise.resolve()),
     setInputEnabled: () => undefined,
   } as unknown as CameraApi
-  bridge.store = { getState: () => ({ gl: { domElement: document.createElement('canvas') }, size: CANVAS, viewport: { dpr: 1 }, scene: {} }) } as never
+  bridge.store = { getState: () => ({ gl: { domElement: document.createElement('canvas') }, size: CANVAS, viewport: { dpr: 1 }, scene: {}, invalidate: () => undefined }) } as never
   useUI.setState({ appMode: 'basic', record: true, presenting: false, exporting: false, diagramTransition: null, viewMode: '2d', projection: 'perspective' })
 })
 
@@ -145,6 +156,51 @@ describe('the film of a take as a plan', () => {
 
 /** Everything of a person that a film must leave as it was, and that nothing holds the drawing. */
 const person = () => ({ ...personNow(), held: useDoc.getState().inGesture() })
+
+describe('the data flow in the film of a take', () => {
+  /** A second in which nothing of the drawing changes: the flow plays from the press, is paused, is sent a burst that travels alone, and plays on. */
+  const flowing = (): Take => ({
+    ...personOnStage('changed'),
+    states: [],
+    looks: [],
+    poses: [],
+    length: 1000,
+    flow: {
+      run: null,
+      playing: true,
+      controls: [
+        { ms: 300, is: { kind: 'pause' } },
+        { ms: 500, is: { kind: 'burst', from: ['crane'], alone: true } },
+        { ms: 700, is: { kind: 'play' } },
+      ],
+    },
+  })
+
+  it('is stepped by the time of each picture: the packets stand while the take says paused and move while it plays, two films of one take hold the same packets, and the flow of the person is theirs after each', async () => {
+    const take = flowing()
+    const before = person()
+    await filmTake(take)
+    expectSame(before, person())
+    const first = made.packets.splice(0)
+    const picture = (ms: number): FlowPacket[] => first[Math.round((ms / 1000) * TAKE_FILM.fps)]
+    expect(first.length).toBe(TAKE_FILM.fps)
+    expect(picture(200).length).toBeGreaterThan(0)
+    expect(picture(266)).not.toEqual(picture(200))
+    // Paused from 300: the traffic stands. From 500 the burst travels beside it, alone.
+    expect(picture(466)).toEqual(picture(333))
+    expect(picture(600).length).toBe(picture(466).length + 1)
+    expect(picture(600).filter((packet) => picture(466).some((stood) => stood.id === packet.id))).toEqual(picture(466))
+    expect(picture(933)).not.toEqual(picture(800))
+
+    // The person's flow is another by the second film: the film is the same.
+    advanceFlow(0.05, true)
+    advanceFlow(0.05, true)
+    const then = person()
+    await filmTake(take)
+    expect(made.packets).toEqual(first)
+    expectSame(then, person())
+  })
+})
 
 describe.each(['changed', 'just opened'] as const)('the film of a take on a drawing that the person has %s', (work) => {
   it('is drawn from the take, picture by picture, on a loan of the drawing: an MP4 at the plan’s size, and the person has everything back', async () => {

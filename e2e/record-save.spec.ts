@@ -174,9 +174,10 @@ test('Escape in the middle of a saving ends it: no file, the drawing is the pers
 
   await corner(page).getByRole('button', { name: SAVE }).click()
   // While the film is made the corner holds one button, Cancel, and says how far the film is. Its first
-  // pictures are kept: the take is on the stage.
+  // pictures are kept: the drawing is on its loan and the stage draws as for a picture. (Which state of the
+  // take stands there is not asked: from the end of the drag on it is the very object of the person.)
   await expect(corner(page)).toHaveText(new RegExp(`^${CANCEL}Saving [1-9]\\d*%$`))
-  expect(JSON.parse(await person(page))).toMatchObject({ itself: false, held: true })
+  expect(JSON.parse(await person(page))).toMatchObject({ held: true, look: ['2d', expect.any(String), true] })
   await page.keyboard.press('Escape')
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
   expect(await person(page)).toBe(before)

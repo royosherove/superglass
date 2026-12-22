@@ -35,6 +35,8 @@ export interface SelectionSummary {
   onlyKind?: ShapeKind
   /** True when every selected shape is locked (Edit > Lock), so dragging it does nothing. */
   locked?: boolean
+  /** True when the selected shapes are at rest and a drag onto the sheet of a layer beside theirs would take them all to that layer (scene/layerAcross/besideAtRest.ts). */
+  besideTakes?: boolean
   /** True when exactly one shape is selected and it has a diagram inside that can be opened from here. */
   hasDiagram?: boolean
   /** True when exactly one shape is selected and a double click on it gives its file back: a file shape that holds no diagram inside. */
@@ -496,9 +498,21 @@ function toAnotherLayerSays(what: 'it' | 'them', shift: string): string {
   return `Hold ${shift} and drag up or down to move ${what} to another layer.`
 }
 
+/**
+ * That a drag onto the sheet of the layer beside takes what is selected to that layer: the first sentence of the
+ * line at rest in the 3D view, where the drag would (`SelectionSummary.besideTakes`). A plain drag: it names no
+ * key. It is short and stands first because the foot line of the simple interface, where it is short of room,
+ * keeps the first sentence of its words.
+ */
+function ontoTheSheetBesideSays(what: 'shape' | 'zone' | 'shapes'): string {
+  if (what === 'zone') return 'Drag it onto the sheet beside and its shapes go with it.'
+  return what === 'shape' ? 'Drag it onto the sheet beside to move it to that layer.' : 'Drag them to the sheet beside to move them to that layer.'
+}
+
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
   const { nodes, edges, onlyKind, locked, group } = ctx.selection
   const in3d = ctx.viewMode === '3d'
+  const beside = in3d && ctx.selection.besideTakes === true
   const pickedLoop = pickedLoopHint(ctx)
   if (pickedLoop !== null) return pickedLoop
 
@@ -515,11 +529,13 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
     if (onlyKind === 'zone') {
       // In the 3D view the way to another layer is said where the flat view says the key that leaves the shapes behind: that key speaks as the drag begins, and the line has room for one of the two.
       const then = in3d ? toAnotherLayerSays('them', keys.shift) : `Hold ${keys.alt} while dragging to move the zone alone.`
-      return `Drag to move the zone and the shapes inside it. ${then}`
+      return `${beside ? ontoTheSheetBesideSays('zone') : 'Drag to move the zone and the shapes inside it.'} ${then}`
     }
     if (ctx.selection.hasDiagram) return holdsDiagram(ctx.commandKeys?.open).join(' ')
     // One shape of a group: that it is one of several, and how the whole group is selected again, is the thing to know, where the line would teach a plain shape.
     if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
+    // The line has room for two sentences beside the way to the layer beside: the upright arrow is on the stage and Enter answers as everywhere.
+    if (beside) return `${ontoTheSheetBesideSays('shape')} ${toAnotherLayerSays('it', keys.shift)}`
     if (in3d) {
       return `Drag to move it on its layer. ${toAnotherLayerSays('it', keys.shift)} Drag the upright arrow to lift it. Press Enter for its options.`
     }
@@ -544,7 +560,7 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   if (nodes === 0) return 'Restyle them together from the toolbar. Press Delete to remove them.'
   if (locked) return 'These shapes are locked. Unlock them from the Edit menu to change them.'
   if (group?.kind === 'whole') return wholeGroupSays(group.shapes, group.notSelected)
-  return `Drag to move them together. ${in3d ? toAnotherLayerSays('them', keys.shift) : 'Use the Arrange menu to line them up or space them evenly.'}`
+  return `${beside ? ontoTheSheetBesideSays('shapes') : 'Drag to move them together.'} ${in3d ? toAnotherLayerSays('them', keys.shift) : 'Use the Arrange menu to line them up or space them evenly.'}`
 }
 
 /**

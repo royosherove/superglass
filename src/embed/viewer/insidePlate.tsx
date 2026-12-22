@@ -8,8 +8,11 @@ import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
+import { layersOffered, layersToTick } from './layerTicks'
 import { PLATE as LOOK } from './plateLook'
 import { isTheWayOut, OUT_KEY, outKeyShown } from './readerBarActs'
+import { roomOfTheBar } from './readerBarShows'
+import type { RoomOfTheBar } from './readerBarShows'
 import { goOut, takeBack, useWayInside } from './wayInside'
 
 /**
@@ -44,22 +47,27 @@ function heldByThePlate(inside: string | undefined): string | undefined {
   return inside === undefined || inside.length <= LIMITS.name ? inside : `${cutTo(inside, LIMITS.name - 1)}…`
 }
 
-/** The top left of the frame: the plate, and under it the line. No press meets the place itself. */
-const PLACE: CSSProperties = {
+/**
+ * The top left of the frame: the plate, and under it the line. No press meets the place itself. It stands
+ * beside the bar of the reader where the bar leaves it room, and under the bar in a narrower frame
+ * (`roomOfTheBar`, ./readerBarShows.ts).
+ */
+const placeBeside = ({ half, under }: RoomOfTheBar): CSSProperties => ({
   position: 'absolute',
   // The place measures in the letters of the plate: twenty of them are 280 px.
   font: LOOK.font,
-  // The bar of the reader is 277 px wide with its full screen button: 155 px is half of it and the room on both sides of the plate; in a frame under 610 px that leaves the plate less than 150 px beside the bar, and it stands under the bar.
-  top: 'clamp(8px, (610px - 100vw) * 99, 56px)',
+  top: `clamp(8px, (${under}px - 100vw) * 99, 56px)`,
   left: '8px',
-  // Beside the bar: what the bar leaves on its left (half the frame less 155 px). Under the bar (a frame under 610 px): the frame less 8 px on each side. 20em at the most either way.
-  maxWidth: 'min(20em, max(50% - 155px, min(clamp(0px, (610px - 100vw) * 99, 1000px), 100% - 16px)))',
+  // Beside the bar: what the bar leaves on its left. Under the bar: the frame less 8 px on each side. 20em at the most either way.
+  maxWidth: `min(20em, max(50% - ${half}px, min(clamp(0px, (${under}px - 100vw) * 99, 1000px), 100% - 16px)))`,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',
   gap: '4px',
   pointerEvents: 'none',
-}
+})
+/** The place beside the bar as it is in the small frame, and beside the bar that has its word "Layers". */
+const PLACE = { plain: placeBeside(roomOfTheBar(false)), withLayers: placeBeside(roomOfTheBar(true)) }
 const PLATE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 2px 2px 10px' }
 /** A name is one line, cut where the plate has no more room for it. */
 const NAME: CSSProperties = { flex: '0 1 auto', minWidth: 0, padding: '4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
@@ -80,6 +88,7 @@ export function InsidePlate(): ReactElement {
   const stands = inside !== undefined
   const unopened = useWayInside((way) => way.unopened)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
+  const barHasLayers = useDoc((s) => layersOffered(hasScreen, layersToTick(s.doc.layers)))
   useLayoutEffect(() => (stands ? hearTheFrame(window, { key: outByTheKey }) : undefined), [stands])
   useEffect(() => {
     if (!unopened) return
@@ -91,7 +100,7 @@ export function InsidePlate(): ReactElement {
     }
   }, [unopened])
   return (
-    <div style={PLACE}>
+    <div style={barHasLayers ? PLACE.withLayers : PLACE.plain}>
       {stands && (
         <div role="group" aria-label={inside} style={PLATE}>
           <span title={inside} style={NAME}>

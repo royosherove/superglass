@@ -171,3 +171,51 @@ test('while the zone is held over the sheet of the layer beside the bar says whi
   await expect(bar).not.toContainText('“Services 2”')
   expect(errors).toEqual([])
 })
+
+test('a selected shape at rest is told first that a drag onto the sheet beside moves it there; the simple interface shows that sentence whole; with the layer beside locked the line is the one of before', async ({ page }) => {
+  const TOLD = 'Drag it onto the sheet beside to move it to that layer.'
+  const TO_A_FLOOR = 'Hold Shift and drag up or down to move it to another layer.'
+  /** Splits the layer and selects one of the two shapes in the zone alone: a plain shape. Answers the layer beside. */
+  const splitAndPick = async (): Promise<string> => {
+    const made = await splitWithAZone(page)
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), made.inside[0])
+    await settled(page)
+    return made.beside
+  }
+
+  // The classic interface, in Basic: the bar says the whole line.
+  const errors = await openApp(page, `${EXAMPLE}&app=basic`)
+  const beside = await splitAndPick()
+  const bar = page.locator('.chrome-status__hint')
+  await expect(bar).toHaveText(`${TOLD} ${TO_A_FLOOR}`)
+  await page.evaluate((id) => window.__app.useDoc.getState().updateLayer(id, { locked: true }), beside)
+  await expect(bar).toHaveText(`Drag to move it on its layer. ${TO_A_FLOOR} Drag the upright arrow to lift it. Press Enter for its options.`)
+
+  // The simple interface, in Basic too: the foot line keeps the first sentence whole, with room for the mark of a cut after it.
+  const errorsSimple = await openApp(page, `${EXAMPLE}&app=basic&shell=lean`)
+  await splitAndPick()
+  const words = page.locator('[data-testid="lean-foot"] .lean-foot__words')
+  await expect(words).toHaveText(`${TOLD} ${TO_A_FLOOR}`)
+  const room = await words.evaluate((el, letters) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let left = letters
+    let node = walker.nextNode()
+    while (node && (node.textContent ?? '').length < left) {
+      left -= (node.textContent ?? '').length
+      node = walker.nextNode()
+    }
+    const range = document.createRange()
+    range.setStart(el, 0)
+    range.setEnd(node!, left)
+    const pen = document.createElement('canvas').getContext('2d')!
+    pen.font = getComputedStyle(el).font
+    // The words are a box that takes no width from its letters: whether they are cut is asked of the letters.
+    const all = document.createRange()
+    all.selectNodeContents(el)
+    const box = el.getBoundingClientRect()
+    const cut = all.getBoundingClientRect().right <= box.right + 0.5 ? 0 : pen.measureText('…').width
+    return box.right - cut - range.getBoundingClientRect().right
+  }, TOLD.length)
+  expect(room).toBeGreaterThanOrEqual(-0.5)
+  expect([...errors, ...errorsSimple]).toEqual([])
+})

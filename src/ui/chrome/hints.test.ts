@@ -606,6 +606,53 @@ describe('contextHint', () => {
     })
   })
 
+  describe('a drag onto the sheet of the layer beside, told at rest in the 3D view to a selection that it would take there', () => {
+    const SHAPE = 'Drag it onto the sheet beside to move it to that layer. Hold Shift and drag up or down to move it to another layer.'
+    const ZONE = 'Drag it onto the sheet beside and its shapes go with it. Hold Shift and drag up or down to move them to another layer.'
+    const SEVERAL = 'Drag them to the sheet beside to move them to that layer. Hold Shift and drag up or down to move them to another layer.'
+    const shape = { nodes: 1, edges: 0, onlyKind: 'box', besideTakes: true } as const
+    const zone = { nodes: 1, edges: 0, onlyKind: 'zone', besideTakes: true } as const
+    const several = [
+      { nodes: 2, edges: 0, besideTakes: true },
+      { nodes: 3, edges: 2, besideTakes: true },
+      { nodes: 1, edges: 1, besideTakes: true },
+    ]
+    const in3d = (selection: HintContext['selection'], patch: Partial<HintContext> = {}): string => contextHint(ctx({ viewMode: '3d', selection, ...patch }))
+
+    it('is the first sentence for one plain shape, for a zone and for several shapes, on both keyboards, and the way to another floor follows it', () => {
+      for (const isMac of [false, true]) {
+        const keys = keyNames(isMac)
+        expect([in3d(shape, { keys }), in3d(zone, { keys }), ...several.map((selection) => in3d(selection, { keys }))]).toEqual([SHAPE, ZONE, SEVERAL, SEVERAL, SEVERAL])
+      }
+    })
+
+    it('is 60 letters at the most and names no key of the keyboard’s table; each line is 120 letters at the most', () => {
+      const first = (line: string): string => line.slice(0, line.indexOf('.') + 1)
+      expect([SHAPE, ZONE, SEVERAL].map((line) => first(line).length)).toEqual([55, 56, 57])
+      expect([SHAPE.length, ZONE.length, SEVERAL.length]).toEqual([115, 118, 119])
+      const keys = { ...keyNames(true), shift: 'Maj' }
+      expect([shape, zone, several[0]].map((selection) => in3d(selection, { keys }))).toEqual([SHAPE, ZONE, SEVERAL].map((line) => `${first(line)} ${line.slice(first(line).length + 1).replace('Shift', 'Maj')}`))
+    })
+
+    it('is not said in the flat view: the lines there are what they are without it', () => {
+      for (const selection of [shape, zone, ...several]) {
+        const { besideTakes: _told, ...plain } = selection
+        expect(contextHint(ctx({ selection }))).toBe(contextHint(ctx({ selection: plain })))
+      }
+    })
+
+    it('lets a locked shape, locked shapes, a whole group, one shape of a group and a shape with a diagram inside say their own lines', () => {
+      const speakFirst: Array<HintContext['selection']> = [
+        { nodes: 1, edges: 0, onlyKind: 'box', locked: true },
+        { nodes: 3, edges: 0, locked: true },
+        { nodes: 3, edges: 0, group: { kind: 'whole', shapes: 3, notSelected: 0 } },
+        { nodes: 1, edges: 0, onlyKind: 'box', group: { kind: 'one', shapes: 3 } },
+        { nodes: 1, edges: 0, onlyKind: 'box', hasDiagram: true },
+      ]
+      for (const selection of speakFirst) expect(in3d({ ...selection, besideTakes: true })).toBe(in3d(selection))
+    })
+  })
+
   it('explains why a locked selection will not move', () => {
     expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', locked: true } }))).toBe(
       // Its text can still be edited (section 4.2), so "to change it" would promise too little.

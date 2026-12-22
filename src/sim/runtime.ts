@@ -154,6 +154,17 @@ export function restoreFlowRun(run: FlowSnapshot): FlowTopology {
   return topology
 }
 
+/**
+ * Sets `runs` aside in place of the runs that are set aside, and hands those out: for whoever shows another flow
+ * on the stage for a while (the replay of a take) and gives the runs back by the same call.
+ */
+export function swapParkedRuns(runs: ReadonlyMap<ID, FlowSnapshot>): Map<ID, FlowSnapshot> {
+  const were = new Map(parked)
+  parked.clear()
+  for (const [diagram, run] of runs) parked.set(diagram, run)
+  return were
+}
+
 /** Lets go of the runs set aside for diagrams that are not on the stage (Stop, another document). */
 export function forgetParkedRuns(): void {
   parked.clear()

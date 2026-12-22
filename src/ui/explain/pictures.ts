@@ -27,8 +27,9 @@ export async function pictureFromFile(file: Blob): Promise<Arrived> {
 const ADDRESS_ALONE = /^(https?|blob|data|file):\S+$/i
 
 /**
- * THE ONE RULE OF WHICH WORDS OF A PASTE ARE THE PERSON'S OWN: true where a line of its words neither names one
- * of `files` (a file that was copied carries its own name or path as its words) nor is an address alone.
+ * THE ONE RULE OF WHICH WORDS OF A PASTE OR OF A DROP ARE THE PERSON'S OWN: true where a line of its words neither
+ * names one of `files` (a file that was copied or dragged carries its own name or path as its words) nor is an
+ * address alone.
  */
 function hasOwnWords(data: DataTransfer, files: readonly File[]): boolean {
   const lines = data.getData('text/plain').split('\n').map((line) => line.trim()).filter((line) => line !== '')
@@ -46,6 +47,17 @@ function hasOwnWords(data: DataTransfer, files: readonly File[]): boolean {
 export function pastedPictures(data: DataTransfer): File[] {
   const pictures = [...data.files].filter((file) => file.type.startsWith('image/'))
   return hasOwnWords(data, pictures) ? [] : pictures
+}
+
+/**
+ * What a drop of files brings: EVERY file that it carries, a picture or not (the place that they are let go on
+ * says which of them it takes), and whether words of the person's own came with them. The rule of a paste is
+ * asked with all of the files, so the path that a file manager lays beside a file of any kind is no word of
+ * the person's. A drag that carries no list of files brings none.
+ */
+export function droppedWithWords(data: DataTransfer): { files: File[]; ownWords: boolean } {
+  const files = [...(data.files ?? [])]
+  return { files, ownWords: hasOwnWords(data, files) }
 }
 
 /**

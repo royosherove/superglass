@@ -908,8 +908,9 @@ How each is held to the Superglass tools:
   leaves its sub-agent tool as the only built-in one (no Bash, no file tools, and no tool of the web unless the
   turn is given some: [The web](#the-web); in a folder you set it is
   given three that read: see below); `--allowedTools` names the
-  chat's Superglass tools and `Task`; `--disallowedTools` takes away `export_diagram`, `delete_diagram` and
-  `open_in_browser`; `--permission-prompts none` refuses anything that would ask, and `--permission-mode
+  chat's Superglass tools and `Task`; `--disallowedTools` takes away `export_diagram`, `embed_diagram`,
+  `delete_diagram`, `open_in_browser` and `send_live_events`; `--permission-prompts none` refuses anything that would
+  ask, and `--permission-mode
   dontAsk` gives the chat's agent a permission mode of its own (what is not allowed by name is denied) in
   place of the default mode your own Claude Code settings may name, so that the allow-list does not depend
   on how you have set Claude Code up for yourself (on 2.1.330 the option wins over a default

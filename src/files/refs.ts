@@ -89,7 +89,7 @@ export function readShapeFile(value: unknown, files: FileTable | undefined, kind
 }
 
 /** Every diagram of a document: the one on the stage, those inside shapes, and those under an open one. */
-function everyDiagram(doc: ArchDocument): DiagramContent[] {
+export function everyDiagram(doc: ArchDocument): DiagramContent[] {
   return [doc, ...Object.values(doc.diagrams ?? {}), ...(doc.trail ?? [])]
 }
 

@@ -66,8 +66,8 @@ describe('the words of the row and of its panel', () => {
   })
 
   it('are sentences that end, and names of rows and buttons that do not', () => {
-    const { lead, loads, holds, pastViewer, ...names } = EMBED_WORDS
-    for (const sentence of [lead, loads, holds, pastViewer]) expect(sentence).toMatch(/^[A-Z].*\.$/)
+    const { lead, loads, holds, pastViewer, pageIs, ...names } = EMBED_WORDS
+    for (const sentence of [lead, loads, holds, pastViewer, pageIs]) expect(sentence).toMatch(/^[A-Z].*\.$/)
     for (const name of Object.values(names)) expect(name).toMatch(/^[A-Z][A-Za-z ]+$/)
   })
 })
@@ -78,6 +78,7 @@ describe('the block in hand', () => {
     const said = made(doc)
     const maker = ofTheMaker(doc)
     expect([said.block, said.div, said.scriptLine, said.length]).toEqual([maker.block, maker.div, maker.scriptLine, maker.length])
+    expect(said.name).toBe(doc.name)
     expect(said.block).toBe(`${said.div}\n${said.scriptLine}`)
     expect(said.lines).toEqual([])
   })
@@ -282,13 +283,13 @@ describe('what the field draws of a block', () => {
     const div = `${'h'.repeat(FIELD_SHOWS / 2)}${'m'.repeat(1234)}${'f'.repeat(FIELD_SHOWS / 2)}`
     expect(fieldOf(div)).toEqual({
       head: 'h'.repeat(FIELD_SHOWS / 2),
-      between: '1,234 letters in the middle are not shown here. The buttons copy the whole block.',
+      between: '1,234 letters in the middle are not shown here. The button copies all of it.',
       foot: 'f'.repeat(FIELD_SHOWS / 2),
     })
   })
 
   it('says one letter in the singular', () => {
     const cut = fieldOf('d'.repeat(FIELD_SHOWS + 1))
-    expect('between' in cut && cut.between).toBe('1 letter in the middle is not shown here. The buttons copy the whole block.')
+    expect('between' in cut && cut.between).toBe('1 letter in the middle is not shown here. The button copies all of it.')
   })
 })

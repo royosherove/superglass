@@ -20,8 +20,8 @@ import { PICTURE_TYPES } from './noteDocHand'
 import { DRAWING_IS_FULL, MODES, NOT_OF_FOUR_KINDS } from './noteDocWords'
 
 /*
- * How a picture comes into the dialog of a sticky note, in a DOM without layout: by the button and by a paste,
- * under "Markdown" and under "As it looks", through the app's one door for pictures (`encode`, which draws on a
+ * How a picture comes into the dialog of a sticky note, in a DOM without layout: by the button, by a paste and
+ * as a file that is let go on the editor, under "Markdown" and under "As it looks", through the app's one door for pictures (`encode`, which draws on a
  * canvas: a stand-in here). What the field holds, what the look shows, what is said of a picture that did not
  * come in, and what a way out writes. The real door and a real clipboard are tried in the running app
  * (e2e/note-doc.spec.ts).
@@ -89,6 +89,41 @@ async function paste(into: HTMLElement, files: File[], words = ''): Promise<bool
 }
 const key = (init: KeyboardEventInit) => act(() => void dialog().querySelector('.note-doc')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })))
 const done = () => key({ key: 'Enter', ctrlKey: true })
+/** The caret of the page at a place of a line of the look, or a selection from there to a second place. */
+function stand(at: number, offset: number, toLine = at, toOffset = offset): void {
+  const [start, end] = [pointOf(looks(), { line: at, offset })!, pointOf(looks(), { line: toLine, offset: toOffset })!]
+  act(() => window.getSelection()!.setBaseAndExtent(start[0], start[1], end[0], end[1]))
+}
+/** So many steps of the look back, or `forward` again. */
+const retake = (times: number, forward = false): void => {
+  for (let n = 0; n < times; n += 1) act(() => void looks().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: forward ? 'y' : 'z', ctrlKey: true })))
+}
+/**
+ * A drag that is held over `on`, or let go there: it carries these files and these words, and words alone where
+ * it has no file. Answers whether the dialog cancelled it and what the pointer then says.
+ */
+async function carried(type: 'dragover' | 'drop', on: HTMLElement, files: File[], words = ''): Promise<{ cancelled: boolean; effect: string }> {
+  const types = [...(files.length > 0 ? ['Files'] : []), ...(words === '' ? [] : ['text/plain'])]
+  const data = { files, types, getData: (kind: string) => (kind === 'text/plain' ? words : ''), dropEffect: 'none' }
+  const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer: data, clientX: 0, clientY: 0 })
+  act(() => void on.dispatchEvent(event))
+  await arrived()
+  return { cancelled: event.defaultPrevented, effect: data.dropEffect }
+}
+/** Files, and the words that came with them, let go on `on`: true where the dialog cancelled the drop. */
+const letGo = async (on: HTMLElement, files: File[], words = ''): Promise<boolean> => (await carried('drop', on, files, words)).cancelled
+/**
+ * A door that holds every file until the row lets the next one through, as the real one draws while the page
+ * goes on: the page is drawn again between two pictures.
+ */
+function heldDoor(): (dataUrl?: string) => Promise<void> {
+  const held: Array<(drawn: ReturnType<typeof from>) => void> = []
+  vi.mocked(encode).mockImplementation(() => new Promise((drawn) => held.push(drawn)))
+  return (dataUrl = PNG) => {
+    held.shift()?.(from(dataUrl))
+    return arrived()
+  }
+}
 
 async function open(doc: ArchDocument = drawing()): Promise<void> {
   act(() => {
@@ -248,17 +283,8 @@ describe('a step back in the dialog of a sticky note brings its pictures back wi
     vi.mocked(encode).mockResolvedValue(from(FOURTH))
     if (asItLooks) act(() => button(MODES[0].label).click())
   }
-  /** The caret of the page at a place of a line of the look, or a selection from there to a second place. */
-  function stand(at: number, offset: number, toLine = at, toOffset = offset): void {
-    const [start, end] = [pointOf(looks(), { line: at, offset })!, pointOf(looks(), { line: toLine, offset: toOffset })!]
-    act(() => window.getSelection()!.setBaseAndExtent(start[0], start[1], end[0], end[1]))
-  }
   /** A change that a browser is about to make in the look. */
   const about = (inputType: string, data: string | null = null) => act(() => void looks().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data })))
-  /** So many steps of the look back, or `forward` again. */
-  const retake = (times: number, forward = false): void => {
-    for (let n = 0; n < times; n += 1) act(() => void looks().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: forward ? 'y' : 'z', ctrlKey: true })))
-  }
   /** Two letters, then Backspace right after the second picture and a paste of another: four steps of the look. */
   const takenAndPasted = async (): Promise<void> => {
     stand(0, 8)
@@ -341,5 +367,150 @@ describe('a step back in the dialog of a sticky note brings its pictures back wi
     expect([field().value, shown(look()), look().textContent?.includes(PICTURE_MISSING)]).toEqual([texts[0], [PNG, THIRD], true])
     done()
     expect([note().label, note().pictures]).toEqual([texts[0], [PNG, PICTURE_GONE, THIRD]])
+  })
+})
+
+describe('a file that is let go on the editor of a sticky note', () => {
+  const TYPED = `${line(2, 'yard')}\n\nAsk Dana\n\n${line(1, 'gate')}`
+  const DRAWN = [JPEG_ONE_PIXEL, PNG]
+  const FOUR = [1, 2, 3, 4].map((n) => line(n)).join('\n')
+  const PDF = new File(['pages'], 'tariff.pdf', { type: 'application/pdf' })
+  const SENTENCE = 'Fire the kiln at six'
+  const NOT_PICTURES: Array<[string, File, string]> = [
+    ['an SVG file', new File(['drawn'], 'ladle.svg', { type: 'image/svg+xml' }), ''],
+    ['a text file', new File(['words'], 'shift-notes.txt', { type: 'text/plain' }), ''],
+    ['a file that says no type, as a folder comes', new File([''], 'castings'), ''],
+    ['a PDF whose path came as its words', PDF, '/opt/papers/tariff.pdf'],
+  ]
+  /** The three places of the editor that take a file, each with whether its way of typing is "As it looks". */
+  const PLACES: Array<[string, boolean, () => HTMLElement]> = [
+    ['the field', false, field],
+    ['the look beside the field', false, look],
+    ['the look that is typed into', true, looks],
+  ]
+  /** The dialog over a note of two pictures and one line of words; under "As it looks" the caret stands after those words. */
+  const opens = async (asItLooks: boolean): Promise<void> => {
+    await open(drawing({ label: TYPED, labelAs: 'markdown', pictures: [PNG, JPEG_ONE_PIXEL] }))
+    if (!asItLooks) return
+    act(() => button(MODES[0].label).click())
+    stand(1, 8)
+  }
+  /** The words of the note and the pictures that are drawn, as the way of typing shows them. */
+  const stands = (asItLooks: boolean) => (asItLooks ? [looks().textContent, shown(looks())] : [field().value, shown(look())])
+
+  it('under "Markdown", a picture on the field and one on the look beside it: each drop is cancelled, the field names each on a line of its own, the look shows both, Done keeps both and one Undo takes both back', async () => {
+    await open()
+    vi.mocked(encode).mockResolvedValueOnce(from(PNG)).mockResolvedValueOnce(from(THIRD))
+    expect([await letGo(field(), [FILE]), await letGo(look(), [FILE], 'gate.png')]).toEqual([true, true])
+    expect(field().value.split('\n')).toEqual([BEGAN, line(1, PICTURE_SHOWS), line(2, PICTURE_SHOWS)])
+    expect(shown(look())).toEqual([PNG, THIRD])
+    const before = steps()
+    done()
+    expect([note().pictures, steps()]).toEqual([[PNG, THIRD], before + 1])
+    act(() => useDoc.getState().undo())
+    expect([note().label, note().pictures]).toEqual([BEGAN, undefined])
+  })
+
+  it('under "As it looks", a picture on the look: it is a line after the line of the caret, the path that came with it is no word of the note, and a step back takes it out', async () => {
+    await opens(true)
+    vi.mocked(encode).mockResolvedValue(from(THIRD))
+    expect(await letGo(looks(), [FILE], '/srv/photos/gate.png')).toBe(true)
+    expect(stands(true)).toEqual(['Ask Dana', [JPEG_ONE_PIXEL, THIRD, PNG]])
+    retake(1)
+    expect(stands(true)).toEqual(['Ask Dana', DRAWN])
+  })
+
+  it.each(NOT_PICTURES.flatMap(([what, file, words]) => PLACES.map(([where, asItLooks, on]) => [what, where, file, words, asItLooks, on] as const)))(
+    '%s on %s: the drop is cancelled, nothing is added, no word is laid, the door is not asked, and the dialog says which pictures a note takes',
+    async (_what, _where, file, words, asItLooks, on) => {
+      await opens(asItLooks)
+      const before = stands(asItLooks)
+      expect(await letGo(on(), [file], words)).toBe(true)
+      expect([stands(asItLooks), said().includes(NOT_OF_FOUR_KINDS)]).toEqual([before, true])
+      expect(vi.mocked(encode)).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(PLACES)('a picture and a PDF in one drop on %s: the picture stands, and the dialog says which pictures a note takes for the other', async (_where, asItLooks, on) => {
+    await opens(asItLooks)
+    vi.mocked(encode).mockResolvedValue(from(THIRD))
+    expect(await letGo(on(), [FILE, PDF], '/srv/photos/gate.png\n/opt/papers/tariff.pdf')).toBe(true)
+    expect([[...stands(asItLooks)[1]!].sort(), said().includes(NOT_OF_FOUR_KINDS), vi.mocked(encode).mock.calls.length]).toEqual([[...DRAWN, THIRD].sort(), true, 1])
+  })
+
+  it('a sentence of the person beside a file is what was let go: under "As it looks" the sentence is laid and no file is taken; under "Markdown" the drop is cancelled, nothing is laid and nothing is said', async () => {
+    await opens(true)
+    expect(await letGo(looks(), [FILE], SENTENCE)).toBe(true)
+    expect(stands(true)).toEqual([`Ask Dana${SENTENCE}`, DRAWN])
+    act(() => button(MODES[1].label).click())
+    const before = [field().value, said()]
+    expect(await letGo(field(), [FILE], SENTENCE)).toBe(true)
+    expect([field().value, said()]).toEqual(before)
+    expect(vi.mocked(encode)).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a file that cannot be read as a picture', () => vi.mocked(encode).mockRejectedValue(new Error('The picture could not be decoded')), PICTURE_TROUBLES.unreadable],
+    ['a picture that is too large for a note even as the door wrote it', () => vi.mocked(encode).mockResolvedValue(from(large(1_500_001))), PICTURE_TROUBLES['too large']],
+    ['a picture of more pixels than the door draws', () => vi.mocked(encode).mockRejectedValue(new Error('too many', { cause: TOO_MANY_PIXELS })), PICTURE_TROUBLES['too heavy']],
+  ])('%s: nothing is added, and the sentence of a pasted one says why', async (_what, door, sentence) => {
+    door()
+    await open()
+    expect(await letGo(field(), [FILE])).toBe(true)
+    expect([field().value, shown(look()), said().includes(sentence)]).toEqual([BEGAN, [], true])
+  })
+
+  it.each([
+    ['the field', false],
+    ['the look that is typed into', true],
+  ])('500 picture files on %s of a note with no picture: the door is asked for four and never again, and the dialog says once how many a note holds', async (_where, asItLooks) => {
+    await open()
+    if (asItLooks) act(() => button(MODES[0].label).click())
+    const next = heldDoor()
+    expect(await letGo(asItLooks ? looks() : field(), Array.from({ length: 500 }, () => FILE))).toBe(true)
+    for (let n = 0; n < 8; n += 1) await next(large(HEAD.length + 4, String.fromCharCode(68 + n)))
+    expect(vi.mocked(encode)).toHaveBeenCalledTimes(EXPLAIN_LIMITS.pictures)
+    expect([shown(asItLooks ? looks() : look()).length, said().filter((one) => one === NOTE_HAS_AS_MANY).length]).toEqual([EXPLAIN_LIMITS.pictures, 1])
+  })
+
+  it.each([
+    ['a drop of 500 picture files', (): Promise<boolean> => letGo(field(), Array.from({ length: 500 }, () => FILE))],
+    ['a paste of a picture', (): Promise<boolean> => paste(field(), [FILE])],
+    ['"Add a picture"', (): Promise<void> => press(ADD_PICTURE)],
+  ])('%s into a note that has as many pictures as it keeps: the door is not asked at all, nothing is added and the dialog says so once', async (_what, comes) => {
+    await open(drawing({ label: FOUR, labelAs: 'markdown', pictures: [PNG, JPEG_ONE_PIXEL, PNG, JPEG_ONE_PIXEL] }))
+    await comes()
+    expect(vi.mocked(encode)).not.toHaveBeenCalled()
+    expect([field().value, said().filter((one) => one === NOTE_HAS_AS_MANY).length]).toEqual([FOUR, 1])
+  })
+
+  it('a second drop while the first is still at the door: each picture stands once, at a place of its own', async () => {
+    await open()
+    const next = heldDoor()
+    await letGo(field(), [FILE])
+    await letGo(look(), [FILE])
+    expect(vi.mocked(encode)).toHaveBeenCalledTimes(2)
+    await next(PNG)
+    await next(THIRD)
+    expect([field().value.split('\n'), shown(look())]).toEqual([[BEGAN, line(1, PICTURE_SHOWS), line(2, PICTURE_SHOWS)], [PNG, THIRD]])
+    done()
+    expect(note().pictures).toEqual([PNG, THIRD])
+  })
+
+  it('a drag of words alone over the field, and its drop, are the browser\'s as ever; a drag that carries files is cancelled over the field and over the look beside it, and the pointer says copy', async () => {
+    await open()
+    const left = { cancelled: false, effect: 'none' }
+    expect([await carried('dragover', field(), [], SENTENCE), await carried('drop', field(), [], SENTENCE)]).toEqual([left, left])
+    for (const on of [field(), look()]) expect(await carried('dragover', on, [FILE])).toEqual({ cancelled: true, effect: 'copy' })
+    expect(field().value).toBe(BEGAN)
+  })
+
+  it('files over a look that cannot be typed into, and let go there, are not the dialog\'s: nothing takes a picture there', async () => {
+    await open()
+    type(Array.from({ length: 201 }, (_, n) => `Row ${n + 1}`).join('\n\n'))
+    act(() => button(MODES[0].label).click())
+    const left = { cancelled: false, effect: 'none' }
+    expect([dialog().querySelector('[data-testid="note-looks"]'), await carried('dragover', look(), [FILE]), await carried('drop', look(), [FILE])]).toEqual([null, left, left])
+    expect(vi.mocked(encode)).not.toHaveBeenCalled()
   })
 })

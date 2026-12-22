@@ -105,8 +105,9 @@ arguments are the server's own.
   sites that it keeps. With any of the web, a fetch of this computer's own names (`localhost`, `127.0.0.1`,
   `[::1]`) is denied. [docs/agent.md](docs/agent.md) says under "The web" what a page from the web can then
   do. These flags are not tried with a whole message.
-- The chat's Superglass tools are allowed by name. Four are denied: `export_diagram`, `delete_diagram`,
-  `open_in_browser` and `send_live_events`. Two of the allowed read a file at a path that the agent names,
+- The chat's Superglass tools are allowed by name. Five are denied: `export_diagram`, `embed_diagram`,
+  `delete_diagram`, `open_in_browser` and `send_live_events`. Two of the allowed read a file at a path
+  that the agent names,
   anywhere on this computer that you can read. `run_scenario` reads only a file whose name ends in `.json`,
   `.jsonl` or `.ndjson`, and of one that is no trace it says that it is none, and no character of it.
   `create_diagram` reads only a file whose name ends in `.drawio`, `.dio` or `.xml`, and of one that is no

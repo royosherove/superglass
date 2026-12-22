@@ -135,7 +135,7 @@ describe('what the agent is told', () => {
     expect(at).toBeLessThan(lines.indexOf('Drawing well'))
     for (const tool of EXTENSION_TOOLS) expect(CHAT_TOOLS).toContain(tool)
     expect(CHAT_TOOLS).toHaveLength(33)
-    expect(DENIED_TOOLS).toEqual(['export_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events'])
+    expect(DENIED_TOOLS).toEqual(['export_diagram', 'embed_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events'])
   })
 
   it('with each message: what is added and what is offered, in one line', async () => {

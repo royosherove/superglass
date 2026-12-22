@@ -20,5 +20,12 @@ export const BAR_WORDS = {
  */
 export const SCREEN_WORDS = { ask: MODES.fullScreen.title, leave: LEAVE_FULL_SCREEN } as const
 
+/**
+ * The words of the layers, which the bar offers while the diagram has the whole screen (./layerTicks.tsx): what
+ * the control shows and does, the foot of its list, and what a layer whose name shows nothing is called, before
+ * its number from the top.
+ */
+export const LAYER_WORDS = { shows: 'Layers', does: 'Show or hide layers', showAll: 'Show all', unnamed: 'Layer' } as const
+
 /** A control of the bar, by its name in the table of words. */
 export type BarControl = keyof typeof BAR_WORDS

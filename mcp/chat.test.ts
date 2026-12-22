@@ -75,8 +75,8 @@ const descriptionOf = (tools: Tools, name: string): string => tools.find((tool) 
 const written = (text: string): number => JSON.stringify(text).length - 2
 
 describe('without --chat', () => {
-  it('the server is what it was: 35 tools and its instructions', () => {
-    expect(all).toHaveLength(35)
+  it('the server is what it was: 36 tools and its instructions', () => {
+    expect(all).toHaveLength(36)
     expect(outside.getInstructions()).toBe(INSTRUCTIONS)
   })
 
@@ -147,9 +147,10 @@ describe('with --chat, the names of CHAT_TOOLS and the id of a chat', () => {
     expect(offered.map((tool) => tool.name).filter((name) => DENIED_TOOLS.includes(name))).toEqual([])
     const { id } = await backend.call((client) => client.create({ name: 'Kept', document: aiSoftwareFactory() }))
     const file = path.join(dir, 'kept.svg')
-    /** What each would do for an agent outside: write the file, remove the drawing, open a window, pass an event on. */
+    /** What each would do for an agent outside: write the file, hand out the block, remove the drawing, open a window, pass an event on. */
     const calls: Record<string, Record<string, unknown>> = {
       export_diagram: { id, format: 'svg', path: file },
+      embed_diagram: { id },
       delete_diagram: { id },
       open_in_browser: { id },
       send_live_events: { id, events: [] },

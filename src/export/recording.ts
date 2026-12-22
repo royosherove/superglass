@@ -18,6 +18,10 @@ import type { VideoPlan } from './video'
  * pictures every time, at any speed of the machine (the encoder may write them as other bytes), and the film
  * holds what a picture of the stage holds: no grid, no handle, no bar and no pointer.
  *
+ * THE DATA FLOW IS THE TAKE'S. With each picture the player asks of the flow what the take was asked by that
+ * millisecond, and the time of the picture then steps it, the frame loop stopped: every film of a take holds
+ * the same packets, as they flowed, and the flow of the person is theirs again with the drawing.
+ *
  * THE DRAWING IS THE PLAYER'S LOAN. Everything that ends a replay ends the film: its end, `signal`, a key or a
  * press anywhere on the page, a move between diagrams, another drawing that comes, an error. Whichever it is, the capture
  * ends, the drawing is the person's again as the player gives it back, and no file is made of a film that was
@@ -140,6 +144,7 @@ export async function filmTake(take: Take, { progress, signal }: FilmHears = {})
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()
             over.signal.throwIfAborted()
+            // The one step of the data flow for this picture; the pictures below that wait for names step nothing.
             session.render(1 / plan.fps)
             if (came) {
               // A state or a way of looking came with this picture: the camera follows a way of looking a frame
