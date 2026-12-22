@@ -1,6 +1,4 @@
-import { randomBytes } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import type { Stats } from 'node:fs'
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { picturesRead } from '../../src/api/chatPictures.mjs'
 import { CHAT_ID, CHAT_ID_SAID } from '../../src/api/atWork'
@@ -9,6 +7,7 @@ import type { PictureCard } from '../../src/api/chatPictures.mjs'
 import { isRecord } from '../../src/api/fields'
 import { markKey, markWritten } from '../../src/model/formatMarks'
 import { NAME } from '../../src/name.mjs'
+import { layFile, lookAt } from '../keptFolder'
 import type { ActivityKind } from './activity'
 
 /**
@@ -22,8 +21,8 @@ import type { ActivityKind } from './activity'
  *   id or anything of the chat's working folder. A chat about a tutorial is never handed over.
  * - THE FILE: its first line is the chat's head, which is all a list reads; then one line a turn, oldest
  *   first, without `text` and `activity`, which `items` holds already (`saidAgain` makes the two again). It is
- *   written whole through a temporary file and a rename, and its name is made from the chat's id alone
- *   (`fileOf`).
+ *   written whole through a temporary file and a rename (`layFile` of ../keptFolder.ts), and its name is
+ *   made from the chat's id alone (`fileOf`).
  * - THE FOLDER is this user's alone (0700, each file 0600) and keeps itself out of git: the keeper writes
  *   `.gitignore` when it makes the folder and never again, so a person who wants the chats in git removes it.
  * - A KEPT FILE IS NEVER TRUSTED: a workspace folder may come from somebody else. A file that is no chat under
@@ -445,15 +444,6 @@ function beginningOf(file: string, most: number): { text: string; time: number }
   }
 }
 
-/** What lies at a path, a link taken for itself and never followed; nothing where nothing lies there, or where it cannot be looked at. */
-function lookAt(file: string): Stats | undefined {
-  try {
-    return lstatSync(file, { throwIfNoEntry: false })
-  } catch {
-    return undefined
-  }
-}
-
 /** When a chat was last touched, to put the chats in order. */
 const touched = (facts: ChatFacts): number => Date.parse(facts.endedAt ?? facts.startedAt)
 
@@ -522,18 +512,6 @@ export function createKeeper(dir: string, working: (chatId: string) => boolean):
     } else if (!there.isDirectory()) throw new Error('a file or a link stands in its place')
   }
 
-  /** Writes a chat's file whole: a temporary file of this user's alone, then a rename, so that no reader sees half of it. */
-  const lay = (name: string, text: string): void => {
-    const temporary = `.${name}.${randomBytes(6).toString('hex')}.tmp`
-    try {
-      writeFileSync(path.join(folder, temporary), text, { mode: 0o600, flag: 'wx' })
-      renameSync(path.join(folder, temporary), path.join(folder, name))
-    } catch (error) {
-      rmSync(path.join(folder, temporary), { force: true })
-      throw error
-    }
-  }
-
   /** Holds the folder to `KEPT_CHATS`: the chats touched longest ago go, never the one just written and never one an agent is working in. */
   const makeRoom = (written: string): void => {
     const all = kept()
@@ -561,7 +539,7 @@ export function createKeeper(dir: string, working: (chatId: string) => boolean):
       const earlier = found(name)
       if (earlier === 'other') return notWritten(chat, `A file in “${CHATS_FOLDER}” that ${NAME.display} did not write stands where a chat would be kept: ${name}.`)
       const over = chat.turns.filter((turn) => turn.done)
-      lay(name, chatText(factsOf(chat, over, earlier === 'none' ? null : earlier), over))
+      layFile(folder, name, chatText(factsOf(chat, over, earlier === 'none' ? null : earlier), over))
       unwritten.delete(chat.chatId)
       if (unwritten.size === 0) problem = null
       if (earlier === 'none') makeRoom(name)

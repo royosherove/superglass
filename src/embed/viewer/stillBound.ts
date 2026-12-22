@@ -16,7 +16,8 @@
  * after the first of a connector far less (4,000 on twenty connectors added 0.4); 400 loops, each with six
  * bends a side and two labels, added 0.7; labels of 1,650 letters on every shape added from 0.9 to 1.7. A
  * drawing that fills the budget with bend points, with loops or with long labels held the page for less than
- * the plain one does.
+ * the plain one does. On 21 December 2026 the drawing of 750 with 1,000 held the page from 0.37 to 0.54
+ * seconds longer where all its connectors were curved (0.59 in the slowest run): 60 more for a curved one.
  *
  * The weights know nothing of where the shapes stand: where they stand so close that connectors find no lane
  * between them, the router searches longer for a way round each. So the routes have a bound of their own,
@@ -29,6 +30,11 @@
 export const WEIGHTS = {
   shape: 84,
   connector: 80,
+  /**
+   * More for a connector whose routing is curved, 140 in all: its path is a curve of many short pieces. One with
+   * bend points weighs this and what a bent one weighs: that sum is not measured and may go down on a measure.
+   */
+  curvedConnector: 60,
   /** More for a connector that has bend points: its path is laid by hand. */
   bentConnector: 110,
   bendPoint: 10,
@@ -44,10 +50,13 @@ export const CONNECTORS_BOUND = 1000
 /** The most search steps that the routes of a diagram may take (`searchSteps` of the router's paths). */
 export const ROUTE_STEPS_BOUND = 20_000_000
 
-/** What the bound reads of a diagram: its shapes and its connectors, with their labels and the bend points of the connectors. */
+/**
+ * What the bound reads of a diagram: its shapes and its connectors, with their labels, and of a connector its
+ * routing (a word of the model's `EdgeRouting`) and its bend points.
+ */
 interface Counted {
   nodes: Readonly<Record<string, { label?: string }>>
-  edges: Readonly<Record<string, { label?: string; waypoints?: readonly unknown[] }>>
+  edges: Readonly<Record<string, { label?: string; routing?: string; waypoints?: readonly unknown[] }>>
 }
 
 const lettersCost = (label: string | undefined) => Math.floor((label?.length ?? 0) / 10) * WEIGHTS.tenLetters
@@ -59,9 +68,11 @@ const lettersCost = (label: string | undefined) => Math.floor((label?.length ?? 
 export function costOf(diagram: Counted, loops: number): number {
   let cost = loops * WEIGHTS.loop
   for (const { label } of Object.values(diagram.nodes)) cost += WEIGHTS.shape + lettersCost(label)
-  for (const { label, waypoints } of Object.values(diagram.edges)) {
+  for (const { label, routing, waypoints } of Object.values(diagram.edges)) {
     const bendPoints = waypoints?.length ?? 0
-    cost += WEIGHTS.connector + lettersCost(label) + (bendPoints > 0 ? WEIGHTS.bentConnector + bendPoints * WEIGHTS.bendPoint : 0)
+    const curved = routing === 'curved' ? WEIGHTS.curvedConnector : 0
+    const bent = bendPoints > 0 ? WEIGHTS.bentConnector + bendPoints * WEIGHTS.bendPoint : 0
+    cost += WEIGHTS.connector + lettersCost(label) + curved + bent
   }
   return cost
 }

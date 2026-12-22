@@ -4,7 +4,7 @@ import { loadSample, SAMPLES } from '../../samples/index'
 import { TURNS_OR_BREAKS } from '../../testing/strangersName'
 import { VIEWER_ADDRESS } from './blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from './blockForm'
-import { blockOf, bodyOf, diagramWith, HOSTILE, marks, WRITTEN_AS_TEXT } from './blockTestkit'
+import { AS_ATTRIBUTES, blockOf, bodyOf, diagramWith, EQUALS, HOSTILE, marks, WRITTEN_AS_TEXT } from './blockTestkit'
 import { readBlock } from './readBlock'
 
 /** What a page says of a block between two paragraphs of its own: the tags of its body, the element of the block and what the element's attribute holds. */
@@ -67,6 +67,34 @@ describe('a block in a page, as a real parser of HTML reads it', () => {
     const { tags, held } = inPage(`<div class="${BLOCK_CLASS.written}" ${BLOCK_ATTRIBUTE.written}="${written}"></div>`)
     expect(tags).toEqual(['P', 'DIV', 'P'])
     expect(readBlock(held)).toEqual({ diagram, view: '2d' })
+  })
+})
+
+describe('a block as the value of an attribute of a tag of the page', () => {
+  /** A tag of a page with one attribute in single quotation marks: the name of the attribute, the tag up to its value and what follows the value. */
+  const HOLDERS: readonly (readonly [attribute: string, opens: string, closes: string])[] = [
+    ['srcdoc', "<iframe srcdoc='", "'></iframe>"],
+    ['value', "<input value='", "'>"],
+    ['title', "<p title='", "'>A paragraph.</p>"],
+  ]
+
+  it.each(HOLDERS)('laid inside single quotation marks as the %s of a tag, the block gives that tag no attribute with a value from a label', (attribute, opens, closes) => {
+    const tag = bodyOf(`${opens}${blockOf(diagramWith(AS_ATTRIBUTES), { view: '3d' }).block}${closes}`).children[0]
+    const names = tag.getAttributeNames()
+    // The block's own single mark ends the attribute of the page: what follows it is read as names of attributes.
+    expect(names.length).toBeGreaterThan(1)
+    expect(names.filter((name) => name !== attribute && tag.getAttribute(name) !== '')).toEqual([])
+  })
+})
+
+describe('a block that was made before the equals sign was written by its number', () => {
+  it('opens to the same drawing as the block made anew', () => {
+    const diagram = { format: 'made-up', name: `Stock ${EQUALS} counted`, nodes: [{ id: 'n1', label: `in ${EQUALS} out`, note: `a${EQUALS}b` }] }
+    const { block } = blockOf(diagram, { height: 480 })
+    const before = block.replaceAll('\\u003d', EQUALS)
+    expect(before).not.toBe(block)
+    expect(readBlock(inPage(before).held)).toEqual(readBlock(inPage(block).held))
+    expect(readBlock(inPage(before).held)).toEqual({ diagram, height: 480 })
   })
 })
 

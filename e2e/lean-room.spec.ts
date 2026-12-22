@@ -70,9 +70,8 @@ const VIEWS_WITH_COMMANDS = ['build.', 'story.', 'simulate.', 'observe.', 'bottl
  * Every view has said what it puts in its places. The views' files arrive after the page has started, and a
  * panel under the drawing gets its start as its view's file arrives, so a key of a panel does nothing before
  * that and the record of panels is not yet what the page settles on. Looked at in the page: the five views that
- * have commands of their own have theirs, Movie has put its handle on the page, in the classic UI Phases' panel
- * stands as it starts (open: no case of this file chooses for it), and the record of panels has stood for
- * twelve frames.
+ * have commands of their own have theirs, in the classic UI Phases' panel stands as it starts (open: no case
+ * of this file chooses for it), and the record of panels has stood for twelve frames.
  */
 const viewsHaveSaid = (page: Page) =>
   page.evaluate(
@@ -81,7 +80,7 @@ const viewsHaveSaid = (page: Page) =>
         const said = (): string | null => {
           const app = window.__app
           const ids = (app.allCommands() as Array<{ id: string }>).map((command) => command.id)
-          if (!views.every((view) => ids.some((id) => id.startsWith(view))) || app.movie === undefined) return null
+          if (!views.every((view) => ids.some((id) => id.startsWith(view)))) return null
           const { dock } = app.useUI.getState()
           if (!document.querySelector('.app')?.classList.contains('app--lean') && !dock.phases.open) return null
           return JSON.stringify(dock)

@@ -1,12 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto'
-import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import type { Stats } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { accessSync, constants, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { isHash } from '../src/files/sha256'
 import { readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
 import { DocumentError, parseDocument, serializeDocument } from '../src/model/validate'
 import type { DocumentErrorKind } from '../src/model/validate'
+import { countOf, folderMade, isOwnFolder, layFile, lookAt, namesOf, ownFolderAt, seenAt, temporaryFor, textOf } from './keptFolder'
+import type { FolderCount, FolderNames } from './keptFolder'
 import { MOST_BYTES, validatorsOf } from './outside'
 import type { Validators } from './outside'
 
@@ -36,7 +37,7 @@ import type { Validators } from './outside'
  * there itself: one that came with the folder, or that an earlier run left, is as if none lay there, so that no
  * press takes a file from somebody else for the person's own.
  *
- * The folder is kept as the folder of the chats is (server/agent/kept.ts): a folder of its own and never a
+ * The folder is kept by what ./keptFolder.ts has for every kept folder: a folder of its own and never a
  * link, for this user alone and out of git where the server made it; each file written to a temporary name and
  * then renamed; each file
  * read without following a link, to a bound. It is no part of the workspace's diagrams: its name begins with
@@ -167,107 +168,6 @@ export function asDiagram(text: string): Pick<KeptCopy, 'name' | 'written'> | { 
   }
 }
 
-/** What lies at a path, a link taken for itself and never followed; nothing where nothing lies there, and `unseen` where the path cannot be looked at. */
-function seenAt(file: string): Stats | undefined | 'unseen' {
-  try {
-    return lstatSync(file, { throwIfNoEntry: false })
-  } catch {
-    return 'unseen'
-  }
-}
-
-/** What lies at a path; nothing where nothing lies there or it cannot be looked at. */
-function lookAt(file: string): Stats | undefined {
-  const seen = seenAt(file)
-  return seen === 'unseen' ? undefined : seen
-}
-
-/** True where the folder is there as a folder of its own: nothing is read or written through a link to another place. */
-const isOwnFolder = (folder: string): boolean => lookAt(folder)?.isDirectory() === true
-
-/** True for a plain file that bears one name: under a second name the folder would hold a file of another place. */
-const isOwnFile = (seen: Stats | undefined): boolean => seen?.isFile() === true && seen.nlink <= 1
-
-/**
- * Which folder of its own lies at a path, by its device and its inode number, both exact: two looks that
- * answer the same saw the same folder. Null where no folder lies there, a link does, or it cannot be looked at.
- */
-function ownFolderAt(folder: string): string | null {
-  try {
-    const seen = lstatSync(folder, { bigint: true, throwIfNoEntry: false })
-    return seen?.isDirectory() === true ? `${seen.dev}:${seen.ino}` : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * A whole file as text; null where it is no plain file of UTF-8 that bears one name and weighs `most` bytes at
- * the most. Never through a link (what lies outside the folder is not read), and never waiting for what is no
- * file. It is looked at first: not every system can refuse a link or a pipe at the open, and none refuses a
- * second name there.
- */
-function textOf(file: string, most: number): string | null {
-  if (!isOwnFile(lookAt(file))) return null
-  let handle: number | null = null
-  try {
-    handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
-    const stat = fstatSync(handle)
-    if (!isOwnFile(stat) || stat.size > most) return null
-    const buffer = Buffer.alloc(stat.size)
-    if (readSync(handle, buffer, 0, buffer.length, 0) !== buffer.length) return null
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-  } catch {
-    return null
-  } finally {
-    if (handle !== null) closeSync(handle)
-  }
-}
-
-/**
- * The names of a folder, sorted, as far as `MOST_NAMES` and one more: no more of the folder is read than that.
- * Where the folder holds more, which of its names these are is the disk's choice. Throws where it cannot be read.
- */
-function namesOf(folder: string): string[] {
-  const opened = opendirSync(folder)
-  try {
-    const names: string[] = []
-    for (let entry = opened.readSync(); entry !== null; entry = opened.readSync()) {
-      if (names.push(entry.name) > MOST_NAMES) break
-    }
-    return names.sort()
-  } finally {
-    opened.closeSync()
-  }
-}
-
-/** Makes the folder, for this user alone and out of git, where it is not there. False where it cannot be this server's. */
-function folderMade(folder: string): boolean {
-  try {
-    if (lookAt(folder) !== undefined) return isOwnFolder(folder)
-    mkdirSync(folder, { mode: 0o700 })
-    writeFileSync(path.join(folder, '.gitignore'), '*\n', { mode: 0o600, flag: 'wx' })
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** A name of the server's own beside a file of the folder, for as long as a step lasts. */
-const temporaryFor = (folder: string, name: string): string => path.join(folder, `.${name}.${randomBytes(6).toString('hex')}.tmp`)
-
-/** Writes a file of the folder whole: a temporary file of this user's alone, then a rename, so that no reader sees half of it. */
-function lay(folder: string, name: string, text: string): void {
-  const temporary = temporaryFor(folder, name)
-  try {
-    writeFileSync(temporary, text, { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, path.join(folder, name))
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
-  }
-}
-
 /** Gives a file of the folder another name, and with it what the server remembers of having written it. */
 function move(from: string, to: string): void {
   renameSync(from, to)
@@ -367,7 +267,7 @@ function smallOf(place: Place, host: string): Small | null {
   if (!isOwnFolder(place.folder)) return null
   let kept: unknown
   try {
-    kept = JSON.parse(textOf(at(place, SMALL), SMALL_BYTES) ?? '')
+    kept = JSON.parse(textOf(place.folder, nameOf(place, SMALL), SMALL_BYTES) ?? '')
   } catch {
     return null
   }
@@ -389,12 +289,12 @@ const withoutNext = ({ copy, previous }: Small): Small => ({ copy, previous })
 /** Lays the small file of an address. */
 function laySmall(place: Place, host: string, { copy, next, previous }: Small): void {
   const flat = ({ facts, written }: Kept): Record<string, unknown> => ({ ...facts, written })
-  lay(place.folder, nameOf(place, SMALL), `${JSON.stringify({ version: VERSION, host, ...flat(copy), next: next && flat(next), previous: previous && flat(previous) })}\n`)
+  layFile(place.folder, nameOf(place, SMALL), `${JSON.stringify({ version: VERSION, host, ...flat(copy), next: next && flat(next), previous: previous && flat(previous) })}\n`)
 }
 
 /** The text of a diagram of the folder; null where the file does not read as the small file names it. */
 function textAt(file: string, kept: Kept): string | null {
-  const text = textOf(file, MOST_BYTES)
+  const text = textOf(path.dirname(file), path.basename(file), MOST_BYTES)
   return text !== null && sha256Of(text) === kept.written ? text : null
 }
 
@@ -458,10 +358,10 @@ export function keptCopy(dir: string, target: LinkAddress): KeptCopy | null {
 export function noRoomFor(dir: string, target: LinkAddress): 'full' | 'cannot-keep' | null {
   const place = placeOf(dir, target)
   if (!folderMade(place.folder)) return 'cannot-keep'
-  let names: string[]
+  let held: FolderCount
   try {
     accessSync(place.folder, constants.W_OK)
-    names = namesOf(place.folder)
+    held = countOf(place.folder, MOST_NAMES)
   } catch {
     return 'cannot-keep'
   }
@@ -470,11 +370,10 @@ export function noRoomFor(dir: string, target: LinkAddress): 'full' | 'cannot-ke
     return there !== undefined && !there.isFile()
   }
   if ([COPY, SMALL, NEXT, PREVIOUS].some(inTheWay)) return 'cannot-keep'
-  if (names.length > MOST_NAMES) return 'full'
-  const addresses = names.filter((name) => SMALL_FILE.test(name))
+  if (held.more) return 'full'
+  const addresses = held.names.filter((name) => SMALL_FILE.test(name))
   if (addresses.length >= MOST_ADDRESSES && !addresses.includes(nameOf(place, SMALL))) return 'full'
-  const weight = names.reduce((sum, name) => sum + (lookAt(path.join(place.folder, name))?.size ?? 0), 0)
-  return weight + MOST_BYTES > MOST_FOLDER_BYTES ? 'full' : null
+  return held.bytes + MOST_BYTES > MOST_FOLDER_BYTES ? 'full' : null
 }
 
 /**
@@ -490,7 +389,7 @@ export function keepCopy(dir: string, target: LinkAddress, written: string, fact
   movedHere.delete(at(place, PREVIOUS))
   try {
     if (!folderMade(place.folder)) return false
-    lay(place.folder, nameOf(place, COPY), written)
+    layFile(place.folder, nameOf(place, COPY), written)
     laySmall(place, target.host, { copy })
   } catch {
     return false
@@ -512,7 +411,7 @@ export function keepNext(dir: string, target: LinkAddress, written: string, fact
   const next: Kept = { facts, written: sha256Of(written) }
   try {
     if (small.next) laySmall(place, target.host, withoutNext(small))
-    lay(place.folder, nameOf(place, NEXT), written)
+    layFile(place.folder, nameOf(place, NEXT), written)
     laySmall(place, target.host, { ...small, next })
   } catch {
     return false
@@ -628,7 +527,7 @@ export interface ListedCopy {
 function listedAt(place: Place): ListedCopy | null {
   let said: unknown
   try {
-    said = JSON.parse(textOf(at(place, SMALL), SMALL_BYTES) ?? '')
+    said = JSON.parse(textOf(place.folder, nameOf(place, SMALL), SMALL_BYTES) ?? '')
   } catch {
     return null
   }
@@ -659,20 +558,20 @@ export function listCopies(dir: string): { copies: ListedCopy[]; more: boolean }
   const seenFirst = ownFolderAt(folder)
   if (seenFirst === null) return nothing()
   const standsYet = (): boolean => ownFolderAt(folder) === seenFirst
-  let names: string[]
+  let held: FolderNames
   try {
-    names = namesOf(folder)
+    held = namesOf(folder, MOST_NAMES)
   } catch {
     // A folder that cannot be read lists nothing.
     return nothing()
   }
   if (!standsYet()) return nothing()
-  const smallFiles = names.slice(0, MOST_NAMES).filter((name) => SMALL_FILE.test(name))
+  const smallFiles = held.names.filter((name) => SMALL_FILE.test(name))
   const copies: ListedCopy[] = []
   for (const name of smallFiles.slice(0, MOST_ADDRESSES)) {
     const listed = listedAt({ folder, hash: name.slice(0, name.indexOf('.')) })
     if (!standsYet()) return nothing()
     if (listed !== null) copies.push(listed)
   }
-  return { copies, more: names.length > MOST_NAMES || smallFiles.length > MOST_ADDRESSES }
+  return { copies, more: held.more || smallFiles.length > MOST_ADDRESSES }
 }

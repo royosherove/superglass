@@ -10,11 +10,12 @@ import { cutTo, insideCurlyMarks, oneLine } from '../../model/line'
 const TEXT_OF_JSON = /"[^"\\]*(?:\\.[^"\\]*)*"/g
 
 /**
- * Inside a text of JSON, what is not written as itself: what is no plain character of ASCII, the four that HTML
- * reads as more than a letter, and the five that a shell, a template or a site generator reads as more than one
- * (the dollar sign, the backtick, the two curly brackets and the percent sign).
+ * Inside a text of JSON, what is not written as itself: what is no plain character of ASCII, the five that HTML
+ * reads as more than a letter (the ampersand, the single quotation mark, the two angle brackets and the equals
+ * sign), and the five that a shell, a template or a site generator reads as more than one (the dollar sign, the
+ * backtick, the two curly brackets and the percent sign).
  */
-const NOT_PLAIN = /[^ -~]|[&'<>$`{}%]/g
+const NOT_PLAIN = /[^ -~]|[&'<>=$`{}%]/g
 
 /** A unit of a text as JSON escapes it by its number. */
 const jsonEscape = (unit: string): string => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`
@@ -23,8 +24,9 @@ const jsonEscape = (unit: string): string => `\\u${unit.charCodeAt(0).toString(1
  * A value as JSON in plain ASCII. Inside its texts every character outside ASCII and every mark that a page, a
  * shell, a template or a site generator reads as more than a letter is written as the escape of JSON for it:
  * the same JSON to every reader of JSON. So HTML reads every character of it inside single quotation marks as
- * itself, and it holds no dollar sign, no backtick and no percent sign at all. The curly brackets that stay
- * are those of the JSON's own objects: after an opening one stands a quotation mark or a closing one.
+ * itself, and it holds no equals sign, no dollar sign, no backtick and no percent sign at all. The curly
+ * brackets that stay are those of the JSON's own objects: after an opening one stands a quotation mark or a
+ * closing one.
  */
 export function asciiJson(value: unknown): string {
   return JSON.stringify(value).replace(TEXT_OF_JSON, (text) => text.replace(NOT_PLAIN, jsonEscape))

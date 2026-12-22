@@ -4,7 +4,7 @@ import { everyCodePoint } from '../../testing/marks'
 import { VIEWER_ADDRESS } from './blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from './blockForm'
 import type { BlockOptions } from './blockOptions'
-import { blockOf, diagramWith, HOSTILE, marks, WRITTEN_AS_TEXT } from './blockTestkit'
+import { blockOf, diagramWith, EQUALS, HOSTILE, marks, WRITTEN_AS_TEXT } from './blockTestkit'
 import { asciiJson, htmlText } from './blockText'
 import { makeBlock, SCRIPT_LINE } from './makeBlock'
 
@@ -19,8 +19,14 @@ const attributeOf = (diagram: object, options?: BlockOptions): string => {
   return div.slice(OPENS.length, OPENS.length + length)
 }
 
-/** What no text of the attribute writes as itself: the four marks that HTML reads as more than a letter, then the dollar sign, the backtick and the percent sign. */
-const READ_AS_MORE = new RegExp(`[${marks(0x26, 0x27, 0x3c, 0x3e, 0x24, 0x60, 0x25)}]`)
+/** What no text of the attribute writes as itself: the five marks that HTML reads as more than a letter, then the dollar sign, the backtick and the percent sign. */
+const READ_AS_MORE = new RegExp(`[${marks(0x26, 0x27, 0x3c, 0x3e, 0x3d, 0x24, 0x60, 0x25)}]`)
+
+/** A made-up drawing whose name, label, note and explanation each hold a word or a mark. */
+const drawingWith = (word: string) => ({ format: 'made-up', name: `Stock ${word} counted`, nodes: [{ id: 'n1', label: `in ${word} out`, note: `a${word}b`, explanation: `${word}${word} twice` }], edges: [{ id: 'e1', label: `${word}3` }] })
+
+/** How many equals signs a text holds. */
+const equalsIn = (text: string): number => text.split(EQUALS).length - 1
 
 const [OPEN, CLOSE] = [marks(0x7b), marks(0x7d)]
 
@@ -71,6 +77,20 @@ describe('the block of a diagram', () => {
     expect(/^[ -~]*$/.test(written) && !READ_AS_MORE.test(written) && curlyOfObjectsAlone(written)).toBe(true)
     const [[key, value]] = Object.entries(JSON.parse(written) as Record<string, string>)
     expect(key === all && value === all).toBe(true)
+  })
+
+  it('writes the equals sign of a text by its number, as a key and as a value, and the text reads back to the letter', () => {
+    const text = `a${EQUALS}b ${EQUALS}${EQUALS} c${EQUALS}`
+    const written = asciiJson({ [text]: [text] })
+    expect(equalsIn(written)).toBe(0)
+    expect(written.split('\\u003d').length - 1).toBe(2 * equalsIn(text))
+    expect(JSON.parse(written)).toEqual({ [text]: [text] })
+  })
+
+  it('holds an equals sign only where the block itself writes one, whatever the names, labels, notes and explanations of the drawing hold', () => {
+    const own = equalsIn(blockOf(drawingWith('is'), { view: '3d', height: 480 }).block)
+    expect(own).toBeGreaterThan(0)
+    expect(equalsIn(blockOf(drawingWith(EQUALS), { view: '3d', height: 480 }).block)).toBe(own)
   })
 
   it('keeps the curly brackets of the JSON itself and writes those of a text by number, as a key and as a value, however the objects nest', () => {

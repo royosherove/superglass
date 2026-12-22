@@ -42,13 +42,15 @@ import {
   withCaptureLock,
 } from './capture'
 import type { CaptureBackground, PixelSize, TurnFraming } from './capture'
-import { filmOf, filmParts, filmRefusal, FORMAT_NAME, nothingToFilm, STORY_LIMITS, storyLimit, storyTooLong } from './movie'
+import { FORMAT_NAME, STORY_LIMITS, storyLimit, storyTooLong } from './filmLimits'
+import { filmOf, filmParts, filmRefusal, nothingToFilm } from './movie'
 import type { Film } from './movie'
 import { stageInTurn } from './story/capture'
 import { filmPace } from './timeLeft'
 
-/** The limits of a story's clip and the words of one that is too long stand with the film of a movie, which the server reads with no window: every reader of them here reads on. */
-export { filmTooLong, STORY_LIMITS, storyLimit, storyTooLong } from './movie'
+/** The limits of a story's clip and the words of one that is too long stand in a file with no window, which the server reads too: every reader of them here reads on. */
+export { STORY_LIMITS, storyLimit, storyTooLong } from './filmLimits'
+export { filmTooLong } from './movie'
 
 /**
  * Video and GIF export.

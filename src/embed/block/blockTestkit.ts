@@ -27,6 +27,12 @@ export const HOSTILE: readonly (readonly [what: string, text: string])[] = [
   ['the brackets that a template and a site generator read', `${OPEN}${OPEN} a ${CLOSE}${CLOSE} ${OPEN}${PERCENT} a ${PERCENT}${CLOSE} ${OPEN}${CLOSE}${OPEN}${DOUBLE}${CLOSE}`],
 ]
 
+/** The equals sign. */
+export const EQUALS = marks(0x3d)
+
+/** A text whose words a tag reads as attributes with values, after a mark that ends an attribute in single quotation marks. */
+export const AS_ATTRIBUTES = `${SINGLE} src${EQUALS}x onerror${EQUALS}alert(1) onload${EQUALS}alert(2) autofocus onfocus${EQUALS}alert(3) `
+
 /** The text of a page as a block writes it, as the source of a pattern: a letter of ASCII, a digit or a blank as itself, any other character by its number. */
 export const WRITTEN_AS_TEXT = '(?:[A-Za-z0-9 ]|&#x[0-9a-f]+;)*'
 

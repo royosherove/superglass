@@ -350,9 +350,8 @@ const NAMES: Record<PlaceId, string> = { build: 'Build', observe: 'Observe', sto
 /** Every view has said what it puts in its places: the views' files arrive after the page has started. */
 const viewsHaveSaid = (page: Page) =>
   page.waitForFunction(() => {
-    const app = window.__app
-    const ids = (app.allCommands() as Array<{ id: string }>).map((command) => command.id)
-    return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view))) && app.movie !== undefined
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
 
 async function opened(page: Page, query: string): Promise<string[]> {

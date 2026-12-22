@@ -1,20 +1,17 @@
-import { rowName } from '../../drop/words'
 import { explanationOf } from '../../model/explanation'
 import { decidedAbout } from '../decisions/card'
 import { connectorIn, joinedBy, shapeIn } from '../../model/neighbours'
-import { labelWords } from '../../model/noteDocPlain'
-import { fromLibrary, kindName, kindSentence, namesItsKind } from '../../model/shapeWords'
-import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
+import type { ArchDocument, ID } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
 import { modelInHand } from '../../scene/miniature/state'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { diagramInside } from '../inspector/diagramLinks'
-import { firstLine } from '../inspector/summary'
 import { inFloatingLayer } from '../kit/focus'
 import { hasMap } from '../neighbours/hasMap'
 import { inBreakMarkReach } from '../runWatch/follow'
 import { shapeName } from '../wrap/words'
+import { connectorName } from './called'
 import { handsNow } from './hands'
 import { useOpenCard } from './open'
 import type { WhatIsFacts, WhatIsItem } from './when'
@@ -23,6 +20,9 @@ import type { WhatIsFacts, WhatIsItem } from './when'
  * What the card reads of the drawing and of the moment: for the card itself (./WhatIsCard.tsx), for the card
  * that is open (./OpenCard.tsx) and for the command that opens it (./commands.ts).
  */
+
+/* How a shape is headed and what a connector is called stand in ./called.ts, which loads no store: handed on here, where the card and the folders beside it ask them. */
+export { connectorName, headOf } from './called'
 
 /** The id of the explanation a shape or a connector of a drawing names, if it names one. */
 const explainedBy = (doc: ArchDocument, item: WhatIsItem): ID | undefined =>
@@ -61,31 +61,6 @@ export function factsNow(): WhatIsFacts {
     hasMap: (node) => hasMap(doc, node),
     shape: (id) => shapeIn(doc.nodes, id),
   }
-}
-
-/**
- * How the card of a shape is headed, in both interfaces: by the shape's own name as a row says a name (on one
- * line, cut where it is long: ../../drop/words.ts), or by the name of its kind where it has no name. A shape made
- * from a shape of the Library says the name of its kind under its own, unless its name says that kind already,
- * and then the kind's one sentence. A plain outline says its name alone: neither the word of an outline nor what
- * an outline is for tells what a person drew. '' for a part that the head does not have. A named product says
- * its two sentences in the place of that one sentence (./ProductSays.tsx).
- */
-export function headOf(shape: NodeItem): { name: string; kind: string; sentence: string } {
-  const kind = kindName(shape)
-  const name = rowName(labelWords(shape), kind)
-  const made = fromLibrary(shape)
-  return { name, kind: made && !namesItsKind(name, shape) ? kind : '', sentence: made ? kindSentence(shape) : '' }
-}
-
-/**
- * What a connector is called: the first line of its own text, else the two shapes it joins, each by its name
- * WHOLE as a tile of the card says it ("Wait for documents to Classify documents": a name of two lines on one);
- * '' where a shape at one of its ends is gone.
- */
-export function connectorName(doc: ArchDocument, edge: EdgeItem): string {
-  const joins = joinedBy(doc, edge.id)
-  return firstLine(edge.label) ?? (joins ? `${shapeName(joins.from)} to ${shapeName(joins.to)}` : '')
 }
 
 /** What an item of a drawing is called: a shape by its name, a connector as `connectorName` says; undefined where the drawing has no such item. */
