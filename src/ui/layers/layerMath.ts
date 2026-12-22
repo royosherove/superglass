@@ -135,17 +135,18 @@ export function shownCounts(nodes: Readonly<Record<ID, NodeItem>>, shownIds: rea
 }
 
 /**
- * The selected shapes that "Move selection here" would move to `layerId`: everything selected that is not
- * already there, leaving out shapes that are locked or sit on a locked layer (those must not move).
+ * Which of these shapes "Move selection here" would move to `layerId`: every one that is not already there,
+ * leaving out shapes that are locked or sit on a locked layer (those must not move). The row of the menu asks
+ * it of the selection; the move asks it of the selection with what stands in its zones (layerOps.ts).
  */
 export function movableToLayer(
   nodes: Readonly<Record<ID, NodeItem>>,
   layers: readonly Layer[],
-  selectedIds: readonly ID[],
+  ids: readonly ID[],
   layerId: ID,
 ): ID[] {
   const lockedLayers = new Set(layers.filter((l) => l.locked).map((l) => l.id))
-  return selectedIds.filter((id) => {
+  return ids.filter((id) => {
     const node = nodes[id]
     return !!node && node.layerId !== layerId && !node.locked && !lockedLayers.has(node.layerId)
   })

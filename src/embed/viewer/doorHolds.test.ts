@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
+import { serializeDocument } from '../../model/validate'
 import { holdReadOnly, useDoc } from '../../store/docStore'
+import { drawingOfTwoLevels, IN_THE_MILL, IN_THE_SIEVE, MILL, SACKS, SIEVE } from './insideTestkit'
 
 /**
  * Every way a change enters the document store, each as one call. With the drawing held read only none of them
  * moves the revision, the document, the history or the mark of unsaved changes; let go, each of them moves the
  * revision, which is what makes it a way in.
+ *
+ * The drawing does not change; the place in it may. Going into the diagram inside a shape and out of it are
+ * no ways in: they pass while the drawing is held, the file of the drawing is the same after any number of
+ * them, and at every place each way in is refused as at the top.
  */
 const WAYS_IN: Record<string, () => void> = {
   'a step': () => useDoc.getState().apply((d) => void (d.name = 'Another name')),
@@ -42,17 +49,19 @@ const held = () => {
   return { doc, revision, past, future, dirty }
 }
 
+/** Lays a drawing with a step to take back, a step to take again and room under its upper layer, so that every way moves something. */
+function laidWithSteps(doc: ArchDocument): void {
+  const store = useDoc.getState()
+  store.setDocument(doc)
+  store.addLayer()
+  store.renameDocument('First name')
+  store.renameDocument('Second name')
+  store.undo()
+  store.setLayerGap(upperLayer(), 20)
+}
+
 describe('the drawing held read only', () => {
-  beforeEach(() => {
-    // A drawing with a step to take back, a step to take again and room under its upper layer, so that every way moves something.
-    const store = useDoc.getState()
-    store.setDocument(createDocument('A drawing'))
-    store.addLayer()
-    store.renameDocument('First name')
-    store.renameDocument('Second name')
-    store.undo()
-    store.setLayerGap(upperLayer(), 20)
-  })
+  beforeEach(() => laidWithSteps(createDocument('A drawing')))
   afterEach(() => holdReadOnly(false))
 
   it.each(Object.keys(WAYS_IN))('lets nothing in by %s', (way) => {
@@ -79,5 +88,92 @@ describe('the drawing held read only', () => {
     holdReadOnly(false)
     useDoc.getState().renameDocument('Taken')
     expect(useDoc.getState().doc.name).toBe('Taken')
+  })
+})
+
+/** Where a reader stands in the made-up drawing of two levels, each with the moves that bring them there from the top. */
+const PLACES: Record<string, () => void> = {
+  'at the top': () => {},
+  'inside a shape': () => void useDoc.getState().enterDiagram(MILL),
+  'two levels in': () => {
+    useDoc.getState().enterDiagram(MILL)
+    useDoc.getState().enterDiagram(SIEVE)
+  },
+  'back at the top': () => {
+    useDoc.getState().enterDiagram(MILL)
+    useDoc.getState().exitDiagram()
+  },
+}
+
+const openDiagram = () => useDoc.getState().doc.openDiagramId ?? null
+/** The file of the drawing, as it would be written now. */
+const file = () => serializeDocument(useDoc.getState().doc)
+
+describe('the place in a drawing held read only', () => {
+  beforeEach(() => {
+    laidWithSteps(drawingOfTwoLevels())
+    holdReadOnly(true)
+  })
+  afterEach(() => holdReadOnly(false))
+
+  it('moves into the diagram inside a shape, one level a move, and out again', () => {
+    const store = useDoc.getState()
+    expect(store.enterDiagram(MILL)).toBe(true)
+    expect(openDiagram()).toBe(IN_THE_MILL)
+    expect(store.enterDiagram(SIEVE)).toBe(true)
+    expect(openDiagram()).toBe(IN_THE_SIEVE)
+    expect(store.exitDiagram()).toBe(SIEVE)
+    expect(openDiagram()).toBe(IN_THE_MILL)
+    expect(store.exitDiagram()).toBe(MILL)
+    expect(openDiagram()).toBe(null)
+  })
+
+  it('writes the same file, to the byte, at every place and after ten moves in and out', () => {
+    const store = useDoc.getState()
+    const before = file()
+    for (let round = 0; round < 5; round++) {
+      for (const shape of [MILL, SIEVE]) {
+        expect(store.enterDiagram(shape)).toBe(true)
+        expect(file()).toBe(before)
+      }
+      for (let level = 0; level < 2; level++) {
+        expect(store.exitDiagram()).not.toBe(null)
+        expect(file()).toBe(before)
+      }
+    }
+    expect(openDiagram()).toBe(null)
+  })
+
+  it('keeps the history and the mark of unsaved changes through the moves', () => {
+    const { past, future, dirty } = held()
+    PLACES['two levels in']()
+    PLACES['back at the top']()
+    expect(held()).toMatchObject({ past, future, dirty })
+  })
+
+  it('makes no diagram inside a shape that holds none', () => {
+    const before = held()
+    expect(useDoc.getState().createSubDiagram(SACKS)).toBe(null)
+    expect(useDoc.getState().enterDiagram(SACKS)).toBe(false)
+    expect(held()).toEqual(before)
+  })
+
+  it('takes nothing that a listener of the store brings while the place moves', () => {
+    const before = file()
+    const stop = useDoc.subscribe(() => useDoc.getState().renameDocument('Brought in answer'))
+    PLACES['two levels in']()
+    stop()
+    expect(openDiagram()).toBe(IN_THE_SIEVE)
+    expect(file()).toBe(before)
+  })
+
+  describe.each(Object.keys(PLACES))('%s', (place) => {
+    it.each(Object.keys(WAYS_IN))('lets nothing in by %s', (way) => {
+      PLACES[place]()
+      const before = held()
+      WAYS_IN[way]()
+      expect(held()).toEqual(before)
+      expect(held().doc).toBe(before.doc)
+    })
   })
 })

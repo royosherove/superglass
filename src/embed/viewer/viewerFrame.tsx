@@ -8,10 +8,12 @@ import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
 import { GRAPHICS_LOST, STAGE_MOUNTED } from '../loader/loaderStates.ts'
 import type { Unshown } from '../loader/loaderStates.ts'
+import { ShapeCard } from './card/shapeCard'
 import { takeTheBlock } from './frameHandover.ts'
 import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
+import { InsidePlate } from './insidePlate'
 import { ReaderBar } from './readerBar'
 import { SentenceInPlace } from './sentenceInPlace'
 import { StageBoundary } from './stageBoundary'
@@ -19,6 +21,7 @@ import { overTheBound } from './stillBound'
 import { routesPastTheBound } from './stillRoutes'
 import { StillStage } from './StillStage'
 import type { StillStageTells } from './StillStage'
+import { readerGoesInside } from './wayInside'
 
 /**
  * Where the frame of an embedded diagram begins: the one script of the frame's page. The page that holds the
@@ -87,6 +90,7 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
     // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
     if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
     holdStill(doc, read.view)
+    readerGoesInside(read.view)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
     if (await routesPastTheBound(useDoc.getState().doc)) return 'too long'
   } catch (thrown) {
@@ -96,6 +100,8 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
     <StageBoundary why={stageThrew} failed={failed}>
       <StillStage {...tells} />
       <ReaderBar />
+      <ShapeCard />
+      <InsidePlate />
     </StageBoundary>,
   )
   oneFingerScrollsThePage(document)

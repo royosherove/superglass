@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- In a diagram that stands in a web page you can now go into the diagram inside a shape. A shape
+  with a diagram inside it shows a small mark in its corner: click the mark, and the diagram inside
+  is shown. A small plate at the top left then says "Inside" with the name of the shape and has an
+  Out button that brings you back, one level a press; Tab and Enter reach it. Nothing in the
+  drawing changes. A diagram inside that is too heavy for the viewer does not open. Esc does not
+  go out yet, and the keyboard alone cannot go in. To try it on this computer, build the viewer as
+  the entry below on a diagram that grows with its box says, open `dist-first-page/report.html`
+  and click the mark on "Oven". The viewer file grew by 1,114 bytes packed.
+- Rest the mouse on a shape of a diagram that stands in a web page, and after a moment a small card
+  in a corner of its frame says what the shape is: its name, its kind, its state, and the diagram
+  inside it with how many shapes that holds. The card goes when you move off the shape, press, type
+  or turn the wheel, and a press never lands on it. A finger brings no card, and a frame smaller
+  than 360 by 260 pixels has none. To try it on this computer, build the viewer as the entry below
+  on a diagram that grows with its box says, and rest the mouse on a shape of the diagram in your
+  page. The viewer file grew by 3,024 bytes packed (8,768 as written).
+- A zone that you move to another layer by name takes its shapes with it. "Move to layer" in the
+  right-click menu (under More) and on the bar over a shape, "On layer" in Properties and "Move
+  selection here" in the menu of a layer now move a selected zone together with the shapes that
+  stand in it, each at its place, as a drag and Shift+] do. Before, the zone went alone. Locked
+  shapes stay where they are, the message counts everything that moved, and one Undo puts it all
+  back.
+- Copy, Cut and Duplicate of a zone take along the shapes that stand on it and the connectors
+  between them, as dragging the zone carries them. Select a zone alone by its edge or its title,
+  press Ctrl+C and Ctrl+V (Cmd+C and Cmd+V on a Mac), and the zone arrives with its shapes, each
+  where it stood on the zone. A locked shape on the zone is copied with it; on Cut it stays where
+  it is.
 - A shape that you gave a colour can have the colour of its kind back. Where you pick the fill of a
   shape (the colours chip on the bar over a selection, or Fill in the panel), the palette now begins
   with Default. Press it and each selected shape wears the colour that a new shape of its kind has

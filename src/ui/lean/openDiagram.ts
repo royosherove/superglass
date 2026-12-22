@@ -1,5 +1,5 @@
 import { INSIDE } from '../../factory/words/leanLines'
-import { isInsideSubDiagram, openDiagramName, trailOf } from '../../model/diagrams'
+import { openShapeNameAfter } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
 
 /*
@@ -14,13 +14,7 @@ import type { ArchDocument } from '../../model/types'
  * shape"), so that the word is said once. Undefined on the whole drawing.
  */
 export function openShapeName(doc: ArchDocument): string | undefined {
-  const under = trailOf(doc)
-  const above = under[under.length - 1]
-  if (!isInsideSubDiagram(doc) || above === undefined) return undefined
-  const shape = above.nodes[above.viaNodeId]?.label.replace(/\s+/g, ' ').trim()
-  if (shape) return shape
-  const own = openDiagramName(doc)
-  return own.startsWith(`${INSIDE} `) ? own.slice(INSIDE.length + 1) : own
+  return openShapeNameAfter(doc, INSIDE)
 }
 
 /** What the chip says inside a shape's diagram: the word, and that name. Undefined on the whole drawing. */

@@ -843,20 +843,47 @@ let readOnly = false
 
 /**
  * Holds the drawing read only, or lets it go. While it is held no change enters the store, whoever brings it: a
- * step, a bracket, a step back, another document, room under a layer, `useDoc.setState`. The document, its
- * history, its revision and its mark of unsaved changes stay as they stand. A page that only shows a drawing
- * puts the drawing on the stage and then holds it.
+ * step, a bracket, a step back, another document, room under a layer, `useDoc.setState`. The drawing, its
+ * history and its mark of unsaved changes stay as they stand. A page that only shows a drawing puts the
+ * drawing on the stage and then holds it.
+ *
+ * The drawing does not change; the place in it may. Going into the diagram inside a shape and coming out of it
+ * (`enterDiagram`, `exitDiagram`) pass while the drawing is held, and nothing else does: they bring another of
+ * its diagrams onto the stage, so the document of the store and its revision move with the place, and the
+ * file that would be written of it is the same to the byte at every place.
  */
 export function holdReadOnly(held: boolean): void {
   readOnly = held
 }
 
-/** The door of the store: the one `set` that every change passes hands nothing on while the drawing is held read only. */
+/** Whether the change that reaches the door next is a move of place (`movingPlace`). */
+let placeMoves = false
+
+/**
+ * Makes a move of place: the one change that `move` brings passes the door while the drawing is held read only
+ * too. The word is spent on the first change that reaches the door, so whatever a listener of the store brings
+ * in answer to the move meets the door as ever.
+ */
+function movingPlace(move: () => void): void {
+  placeMoves = true
+  try {
+    move()
+  } finally {
+    placeMoves = false
+  }
+}
+
+/**
+ * The door of the store: the one `set` that every change passes hands nothing on while the drawing is held read
+ * only, but a move of place.
+ */
 function behindTheDoor(make: StateCreator<DocState>): StateCreator<DocState> {
   return (set, get, api) => {
     const enter = set as (change: Change, replace?: boolean) => void
     const door = (change: Change, replace?: boolean): void => {
-      if (!readOnly) enter(change, replace)
+      const passes = !readOnly || placeMoves
+      placeMoves = false
+      if (passes) enter(change, replace)
     }
     return make(door as typeof set, get, api)
   }
@@ -1657,7 +1684,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const sub = subDiagramsOf(doc)[target]
     const frame: DiagramFrame = { ...contentOf(doc), diagramId: doc.openDiagramId ?? null, viaNodeId: nodeId }
     const next: ArchDocument = { ...doc, ...contentOf(sub), openDiagramId: target, trail: [...trailOf(doc), frame] }
-    set((s) => ({ doc: next, revision: s.revision + 1 }))
+    movingPlace(() => set((s) => ({ doc: next, revision: s.revision + 1 })))
     return true
   },
 
@@ -1678,7 +1705,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       openDiagramId: frame.diagramId,
       trail: trail.slice(0, -1),
     }
-    set((s) => ({ doc: next, revision: s.revision + 1 }))
+    movingPlace(() => set((s) => ({ doc: next, revision: s.revision + 1 })))
     return frame.viaNodeId
   },
 

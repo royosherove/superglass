@@ -845,6 +845,8 @@ describe('duplicate', () => {
     duplicateSelection()
     // The zone lies beside the cylinder, where its copy goes: it gives no spacing and is not in the way.
     expect(position(copyOf())).toEqual({ x: 640, z: 400 })
+    // The cylinder, its middle on the zone's edge, and its copy stand on the zone and would go with it: both leave, so that the zone is copied alone.
+    useDoc.getState().removeItems([copyOf(), 'c'], [])
     // The diamond stands in the zone's row and is not in the way of its copy; the first copy of the zone is in the way of the second, which stands under the zone.
     const copies = [1, 2].map(() => {
       select(['z'])

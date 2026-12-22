@@ -14,7 +14,7 @@ import { openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers
  * copy stands just past the nearest shape in its way: “Filter” of that example. And the view: the shape a person
  * copied stays in the window, after the press and after one Cmd+Z. And Paste by its key: with the pointer still on
  * the copied shape the copy stands where Cmd+D lays it and every paste after it on a free place; with the pointer
- * on an empty place the copy lands under it.
+ * on an empty place the copy lands under it. And a zone that is copied alone is pasted with the shapes that stand on it.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -82,9 +82,9 @@ async function queueAndAgent(page: Page): Promise<{ queue: string; agent: string
   return made
 }
 
-/** One press of the pointer on a shape, which selects it. */
-async function press(page: Page, id: string): Promise<void> {
-  const at = await shapeOnPage(page, id)
+/** One press of the pointer on a shape, which selects it: on its middle, or at the place of the page that is named. */
+async function press(page: Page, id: string, where?: { x: number; y: number }): Promise<void> {
+  const at = where ?? (await shapeOnPage(page, id))
   await page.mouse.move(at.x - 40, at.y - 30, { steps: 3 })
   await page.mouse.move(at.x, at.y, { steps: 5 })
   await page.mouse.down()
@@ -446,6 +446,49 @@ test.describe('Copy and Paste by their keys', () => {
 
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => shapes(page), { message: 'one Cmd+Z takes that copy alone: the thirteen stand where they stood' }).toEqual(thirteen)
+    expect(errors).toEqual([])
+  })
+
+  /** Where each shape stands from the corner of the one zone among `all`, by its name. */
+  function placesOnZone(all: readonly Standing[]): Array<{ label: string; x: number; z: number }> {
+    const zone = all.find((shape) => shape.zone)!
+    return all
+      .filter((shape) => !shape.zone)
+      .map((shape) => ({ label: shape.label, x: shape.minX - zone.minX, z: shape.minZ - zone.minZ }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }
+
+  test('a zone that is selected alone: Cmd+C and Cmd+V lay the zone with the shapes that stand on it, each where it stands on the zone, and the connector between them; one Cmd+Z takes them all', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    const row = await queueAndAgent(page)
+    const zone = await page.evaluate(({ queue, agent }) => {
+      const { useDoc, useUI } = window.__app
+      useDoc.getState().addEdge({ source: queue, target: agent })
+      const last = useDoc.getState().doc.nodes[agent]
+      const size = { width: last.position.x + last.size.width + 160, depth: 420 }
+      const id = useDoc.getState().addNode({ layerId: useUI.getState().activeLayerId, kind: 'zone', x: last.position.x / 2, z: 110, label: 'Night shift', size }) as string
+      window.__app.runCommand('view.fit')
+      return { id, ...size }
+    }, row)
+    await viewAtRest(page)
+    // A zone is taken by its edge, the ground inside it is the stage's: its left edge, under the row of its shapes.
+    const { at, zoom } = await drawn(page, zone.id)
+    await press(page, zone.id, { x: at[0] - ((zone.width / 2 - 5) * zoom) / 100, y: at[1] + ((zone.depth / 4) * zoom) / 100 })
+    const three = await shapes(page)
+    expect(three).toHaveLength(3)
+
+    await page.keyboard.press('ControlOrMeta+c')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect.poll(async () => (await shapes(page)).length, { message: 'the zone arrives with its two shapes' }).toBe(6)
+    const stood = new Set(three.map((shape) => shape.id))
+    const arrived = (await shapes(page)).filter((shape) => !stood.has(shape.id))
+    expect(arrived.filter((shape) => shape.zone).map((shape) => shape.label), 'one zone among them').toEqual(['Night shift'])
+    expect(placesOnZone(arrived), 'each shape stands on the copy of the zone where its original stands on the zone').toEqual(placesOnZone(three))
+    expect(await connectors(page), 'the connector between the two shapes is copied with them').toBe(2)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => shapes(page), { message: 'one Cmd+Z takes the zone and its shapes' }).toEqual(three)
+    expect(await connectors(page)).toBe(1)
     expect(errors).toEqual([])
   })
 })

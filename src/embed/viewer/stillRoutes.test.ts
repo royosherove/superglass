@@ -1,42 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { searchSteps } from '../../geometry/path'
 import { getRoutes } from '../../geometry/routing'
-import { createDocument, createEdge, createNode } from '../../model/defaults'
-import type { ArchDocument, NodeItem } from '../../model/types'
+import { createEdge } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
+import { ONE_CONNECTOR, rowsOfFifty, someTurned } from './insideTestkit'
 import { CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND } from './stillBound'
 import { routesPastTheBound, SLICE_STEPS } from './stillRoutes'
-
-/**
- * The drawing that the weights of the bound were measured with (./stillBound.ts): shapes of 160 by 100 in rows
- * of fifty, 200 apart along a row and the rows 140 apart, every seventh a cylinder, and connectors that each
- * join a shape to another far along the rows. `shape` says what each is beyond that.
- */
-function rowsOfFifty(
-  shapes: number,
-  connectors: number,
-  shape: (index: number) => Partial<Parameters<typeof createNode>[0]> = () => ({}),
-  connector: Partial<Parameters<typeof createEdge>[0]> = {},
-): ArchDocument {
-  const doc = createDocument('Made up')
-  const layerId = doc.layers[0].id
-  for (let index = 0; index < shapes; index++) {
-    const node: NodeItem = createNode({
-      id: `n${index}`,
-      layerId,
-      kind: index % 7 === 0 ? 'cylinder' : 'roundedBox',
-      x: (index % 50) * 200,
-      z: Math.floor(index / 50) * 140,
-      label: `S${index}`,
-      size: { width: 160, depth: 100, height: 28 },
-      ...shape(index),
-    })
-    doc.nodes[node.id] = node
-  }
-  for (let index = 0; index < connectors; index++) {
-    doc.edges[`e${index}`] = createEdge({ id: `e${index}`, source: `n${index % shapes}`, target: `n${(index * 7 + 1) % shapes}`, ...connector })
-  }
-  return doc
-}
 
 /**
  * Shapes strewn close by a rule with a seed, of mixed sizes, every third turned, and connectors between any
@@ -94,9 +63,6 @@ function pieces(): { handBack: () => Promise<void>; steps: () => number[] } {
 /** Every route of a drawing as text: each number of each route. */
 const written = (doc: ArchDocument): string => JSON.stringify([...getRoutes(doc).entries()])
 
-/** No connector of the rows of this file takes as many steps as this to find its sides: what their work may run past a bound by. */
-const ONE_CONNECTOR = 5_000_000
-
 describe('the routes of the still stage', () => {
   it('are worked out within the bound for the plain drawing of the budget, in no more steps than on 20 December 2026, and the stage that asks for them afterwards takes no step more', async () => {
     const plain = rowsOfFifty(SHAPES_BOUND, CONNECTORS_BOUND)
@@ -117,7 +83,7 @@ describe('the routes of the still stage', () => {
   })
 
   it.each([
-    ['some of them turned', (index: number) => (index % 7 === 3 && index < 700 ? { rotation: (index * 17) % 360 || 17 } : {})],
+    ['some of them turned', someTurned],
     ['their names under them', () => ({ kind: 'person' as const })],
   ])('are past the bound for rows whose shapes leave connectors no lane between them (%s): the work ends within the steps of one connector, and no piece of it took more than a slice and one connector', async (_what, shape) => {
     const { handBack, steps } = pieces()

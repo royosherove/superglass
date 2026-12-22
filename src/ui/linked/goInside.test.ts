@@ -86,14 +86,14 @@ function importersOf(name: string, from: string): string[] {
 describe('who hands the word that shows a diagram from its start view', () => {
   const says = (file: string, word: RegExp): boolean => word.test(readFileSync(file, 'utf8'))
 
-  it('is this door alone: of the files that name `openDiagramOf`, the word stands in the function’s own and in the door’s', () => {
+  it('is this door in the app and the way in of a reader in the embedded viewer: of the files that name `openDiagramOf`, the word stands in the function’s own and in those two', () => {
     const named = sourcesOf('src').filter((file) => says(file, /\bopenDiagramOf\b/))
     expect(named).toEqual(expect.arrayContaining(['src/remote/uiActions.ts', 'src/export/video.ts', 'src/factory/runStore.ts', 'src/scene/diagramWay.ts']))
-    expect(named.filter((file) => says(file, /\bfromStart\b/))).toEqual(['src/scene/diagramTransition.ts', 'src/ui/linked/goInside.ts'])
+    expect(named.filter((file) => says(file, /\bfromStart\b/))).toEqual(['src/embed/viewer/wayInside.ts', 'src/scene/diagramTransition.ts', 'src/ui/linked/goInside.ts'])
   })
 
-  it('is handed as true by this door and by no other file of the app, whatever it calls', () => {
-    expect(sourcesOf('src').filter((file) => says(file, /\bfromStart:\s*true\b/))).toEqual(['src/ui/linked/goInside.ts'])
+  it('is handed as true by this door, and by its name alone by the way in of a reader, where it is true unless the block asks a view: by no other file of the app, whatever it calls', () => {
+    expect(sourcesOf('src').filter((file) => says(file, /\bfromStart(:\s*true\b|\s*[,}])/))).toEqual(['src/embed/viewer/wayInside.ts', 'src/ui/linked/goInside.ts'])
   })
 })
 

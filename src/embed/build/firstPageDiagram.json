@@ -99,7 +99,8 @@
         "bold": true,
         "italic": false,
         "opacity": 1
-      }
+      },
+      "explodesTo": "g_oven"
     },
     "n_rack": {
       "id": "n_rack",
@@ -286,6 +287,146 @@
         "arrowStart": "none",
         "arrowEnd": "arrow",
         "opacity": 1
+      }
+    }
+  },
+  "diagrams": {
+    "g_oven": {
+      "id": "g_oven",
+      "name": "Inside Oven",
+      "layers": [
+        { "id": "l_oven", "name": "Oven", "visible": true, "locked": false, "color": "#e2674a" }
+      ],
+      "groundLayerId": "l_oven",
+      "views": [],
+      "nodes": {
+        "n_burner": {
+          "id": "n_burner",
+          "layerId": "l_oven",
+          "kind": "roundedBox",
+          "label": "Burner",
+          "position": { "x": -260, "z": 0 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#e2674a",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        },
+        "n_stone": {
+          "id": "n_stone",
+          "layerId": "l_oven",
+          "kind": "roundedBox",
+          "label": "Baking stone",
+          "position": { "x": 0, "z": 0 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#c9a36b",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        },
+        "n_steam": {
+          "id": "n_steam",
+          "layerId": "l_oven",
+          "kind": "roundedBox",
+          "label": "Steam valve",
+          "position": { "x": 0, "z": -200 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#45b6ff",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        },
+        "n_door": {
+          "id": "n_door",
+          "layerId": "l_oven",
+          "kind": "roundedBox",
+          "label": "Oven door",
+          "position": { "x": 260, "z": 0 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#8f9bb3",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        }
+      },
+      "edges": {
+        "e_burner_stone": {
+          "id": "e_burner_stone",
+          "source": { "nodeId": "n_burner", "side": "auto" },
+          "target": { "nodeId": "n_stone", "side": "auto" },
+          "routing": "orthogonal",
+          "label": "heat",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          }
+        },
+        "e_steam_stone": {
+          "id": "e_steam_stone",
+          "source": { "nodeId": "n_steam", "side": "auto" },
+          "target": { "nodeId": "n_stone", "side": "auto" },
+          "routing": "orthogonal",
+          "label": "steam",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          }
+        },
+        "e_stone_door": {
+          "id": "e_stone_door",
+          "source": { "nodeId": "n_stone", "side": "auto" },
+          "target": { "nodeId": "n_door", "side": "auto" },
+          "routing": "orthogonal",
+          "label": "loaves",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          }
+        }
       }
     }
   }

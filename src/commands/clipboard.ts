@@ -21,8 +21,10 @@ import { LIMITS } from '../model/validate'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
 import { bridge, stagePoint } from '../scene/bridge'
+import { zonePassengers } from '../scene/interaction/zones'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
+import { isNodeShown } from '../store/selectors'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { lineSpeaks } from '../ui/chrome/leanStands'
@@ -95,12 +97,36 @@ export function clearClipboard(): void {
 /* ------------------------------------------------------------ copy and cut */
 
 /**
- * Copies the selected shapes and the connectors between them that are drawn as of the phase in hand.
+ * These shapes with what stands on the zones among them, to any depth: what a drag of those zones carries
+ * (`zonePassengers`, of which a drag takes what is shown). So a zone is cut as it is moved.
+ */
+function withZonesCarried(doc: ArchDocument, ids: readonly ID[]): ID[] {
+  return [...ids, ...zonePassengers(doc, ids).filter(isNodeShown)]
+}
+
+/** The drawing with no shape and no layer locked. */
+function withoutLocks(doc: ArchDocument): ArchDocument {
+  const open = <T extends { locked?: boolean }>(item: T): T => (item.locked ? { ...item, locked: false } : item)
+  return { ...doc, layers: doc.layers.map(open), nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, node]) => [id, open(node)])) }
+}
+
+/**
+ * The shapes that a copy of the selection takes: the selected ones and what stands on the zones among them
+ * (`withZonesCarried`), locked or not: a lock keeps a shape where it is and as it is, and from no copy.
+ */
+function selectionWithZonesCarried(doc: ArchDocument): ID[] {
+  return withZonesCarried(withoutLocks(doc), useUI.getState().selection.nodeIds)
+}
+
+/**
+ * Copies the selected shapes, what stands on the zones among them (`selectionWithZonesCarried`) and the
+ * connectors between all of those that are drawn as of the phase in hand.
  * @returns the text for the system clipboard, or null when no shape is selected
  */
 export function copySelection(): string | null {
   const ui = useUI.getState()
-  const fragment = buildFragment(currentDoc(), ui.selection.nodeIds, ui.activeLayerId, useDoc.getState().phaseForNew)
+  const doc = currentDoc()
+  const fragment = buildFragment(doc, selectionWithZonesCarried(doc), ui.activeLayerId, useDoc.getState().phaseForNew)
   return fragment ? hold(fragment) : null
 }
 
@@ -108,15 +134,19 @@ export function copySelection(): string | null {
  * Copies the selection as Copy does, then takes its shapes out as Delete does (./takeOut.ts): with a later phase
  * in hand a shape that an earlier phase has too stays there, gone from the phase in hand, and a message says so.
  * Locked shapes are neither copied nor taken out: cutting must not leave a second copy of something that stayed,
- * nor delete something the paste cannot bring back.
+ * nor delete something the paste cannot bring back. So a zone takes along what a drag of it carries
+ * (`withZonesCarried`), and a locked shape that stands on it stays.
  * @returns the text for the system clipboard, or null when nothing could be cut
  */
 export function cutSelection(): string | null {
   const doc = currentDoc()
   const ui = useUI.getState()
-  const nodeIds = selectedNodes()
-    .filter((node) => isNodeEditable(doc, node))
-    .map((node) => node.id)
+  const nodeIds = withZonesCarried(
+    doc,
+    selectedNodes()
+      .filter((node) => isNodeEditable(doc, node))
+      .map((node) => node.id),
+  )
   const fragment = buildFragment(doc, nodeIds, ui.activeLayerId, useDoc.getState().phaseForNew)
   if (!fragment) return null
   const text = hold(fragment)
@@ -763,10 +793,11 @@ export function pasteText(text: string, picture: Blob | null = null, tagged = ''
 
 /* --------------------------------------------------------------- duplicate */
 
-/** Copies the selected shapes beside themselves (./copyBeside.ts), on their own layers: bars with the bands between them as a Sankey of their own (`layCopies` of the model), in one step. Selects the copies. */
+/** Copies the selected shapes and what stands on the zones among them (`selectionWithZonesCarried`) beside themselves (./copyBeside.ts), on their own layers: bars with the bands between them as a Sankey of their own (`layCopies` of the model), in one step. Selects the copies. */
 export function duplicateSelection(): boolean {
   const ui = useUI.getState()
-  const fragment = buildFragment(currentDoc(), ui.selection.nodeIds, ui.activeLayerId, useDoc.getState().phaseForNew)
+  const doc = currentDoc()
+  const fragment = buildFragment(doc, selectionWithZonesCarried(doc), ui.activeLayerId, useDoc.getState().phaseForNew)
   if (!fragment) return false
   const nodes = fragment.nodes.map((node) => {
     const copy = { ...node }

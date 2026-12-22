@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MORE } from '../src/scene/overlay/shapeMenuWords.ts'
-import { markerOn, openApp, ui, viewAtRest } from './helpers.ts'
+import { markerOn, onPage, openApp, ui, viewAtRest } from './helpers.ts'
 import { arrowTo, openUnder, openUnderByKeys, shapeMenu } from './shape-menu.ts'
 
 /**
@@ -368,3 +368,52 @@ for (const window of WINDOWS) {
     }
   })
 }
+
+test.describe('a zone moved to another layer by the menu', () => {
+  test.use({ viewport: WINDOWS[0] })
+
+  test('a right click on a zone, More, Move to layer, a layer: the zone and the shapes that stand in it are on that layer, each at its place, and the locked one stays', async ({ page }) => {
+    const errors = await openApp(page)
+    // South of the example's shapes and clear of each: a zone with two shapes and a locked one, and a second layer.
+    const made = await page.evaluate(() => {
+      const { useDoc, runCommand } = window.__app
+      const store = useDoc.getState()
+      const drawn = Object.values(store.doc.nodes) as Array<{ position: { x: number; z: number } }>
+      const x = drawn.reduce((sum, node) => sum + node.position.x, 0) / drawn.length
+      const z = Math.max(...drawn.map((node) => node.position.z)) + 420
+      const home = store.doc.layers[0].id as string
+      const roof = store.addLayer({ name: 'Roof' }) as string
+      store.addNode({ id: 'n_yard', kind: 'zone', layerId: home, x, z, size: { width: 640, depth: 300 }, label: 'Yard' })
+      store.addNode({ id: 'n_west', layerId: home, x: x - 200, z: z + 40, label: 'West' })
+      store.addNode({ id: 'n_east', layerId: home, x: x + 200, z: z + 40, label: 'East' })
+      store.addNode({ id: 'n_kept', layerId: home, x, z: z + 60, label: 'Kept' })
+      store.updateNode('n_kept', { locked: true })
+      runCommand('view.fit')
+      return { roof, frame: { x, z: z - 150 } }
+    })
+    await viewAtRest(page)
+    const stands = () =>
+      page.evaluate(() => {
+        const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { layerId: string; position: { x: number; z: number } }>
+        return Object.fromEntries(['n_yard', 'n_west', 'n_east', 'n_kept'].map((id) => [id, { layer: nodes[id].layerId, x: nodes[id].position.x, z: nodes[id].position.z }]))
+      })
+    const before = await stands()
+
+    // A zone answers the pointer on its frame: the middle of its north side.
+    const spot = await onPage(page, made.frame)
+    await page.mouse.click(spot.x, spot.y, { button: 'right' })
+    await expect.poll(() => selected(page)).toEqual(['n_yard'])
+    await (await openUnder(page, MORE)).getByRole('menuitem', { name: 'Move to layer', exact: true }).click()
+    await page.getByRole('menu', { name: 'Move to layer', exact: true }).locator('[role^="menuitem"]', { hasText: 'Roof' }).click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    const went = (id: string) => ({ ...before[id], layer: made.roof })
+    await expect.poll(stands).toEqual({ n_yard: went('n_yard'), n_west: went('n_west'), n_east: went('n_east'), n_kept: before.n_kept })
+    expect((await ui<Array<{ message: string }>>(page, 'toasts')).map((toast) => toast.message)).toContain('Moved 3 shapes to “Roof”.')
+
+    // One Undo puts the zone and what went with it back.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(stands).toEqual(before)
+    expect(errors).toEqual([])
+  })
+})

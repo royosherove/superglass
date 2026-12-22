@@ -1,6 +1,7 @@
 import { drawApart } from '../../art/drawn'
 import { startViewOf } from '../../model/startView'
 import type { ArchDocument } from '../../model/types'
+import { aReaderLooks } from '../../scene/readersStage'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
@@ -40,6 +41,7 @@ export function holdStill(doc: ArchDocument, asked?: ViewMode): void {
   useUI.setState({ activeLayerId: useDoc.getState().doc.layers[0]?.id ?? '' })
   ui.setShowUI(false)
   ui.setPresenting(true)
+  aReaderLooks()
   // Set before a start view is read: the reader of start views puts a stage back in the mode it found, where a view shows nothing of the drawing.
   if (asked) ui.setViewMode(asked)
   const start = startViewOf(useDoc.getState().doc.views)

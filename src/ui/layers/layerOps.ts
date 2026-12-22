@@ -4,6 +4,7 @@ import { forgetSolo } from '../../commands/solo'
 import { layerById, layerIndex, nodesOnLayer } from '../../model/layers'
 import { nameTyped } from '../../model/line'
 import type { Color, ID } from '../../model/types'
+import { moveSet } from '../../scene/interaction/zones'
 import { cutNow } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { stands } from '../../store/stands'
@@ -232,12 +233,15 @@ export function selectLayerContents(id: ID): void {
   })
 }
 
-/** Moves the selected shapes onto this layer (in one undo step) and carries on working there. */
+/**
+ * Moves the selected shapes onto this layer (in one undo step) and carries on working there. What stands in a
+ * selected zone goes with it, as Shift+] and Shift+[ take it (commands/defs/layers.ts).
+ */
 export function moveSelectionTo(id: ID): void {
   const { doc, moveNodesToLayer } = useDoc.getState()
   const layer = layerById(doc, id)
   if (!layer) return
-  const ids = movableToLayer(doc.nodes, doc.layers, useUI.getState().selection.nodeIds, id)
+  const ids = movableToLayer(doc.nodes, doc.layers, moveSet(doc, useUI.getState().selection.nodeIds, true), id)
   if (ids.length === 0) return
   moveNodesToLayer(ids, id)
   activateLayer(id)

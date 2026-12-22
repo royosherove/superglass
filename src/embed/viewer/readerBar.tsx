@@ -3,10 +3,11 @@ import { useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore 
 import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
 import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/screen'
 import { useUI } from '../../store/uiStore'
+import { hearTheFrame } from './frameHearing'
 import { beAGoodGuest } from './guestManners'
+import { PLATE } from './plateLook'
 import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
-import type { Heard } from './readerBarShows'
 import { BAR_NAME, BAR_WORDS, SCREEN_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 
@@ -25,19 +26,8 @@ import type { BarControl } from './readerBarWords'
 /** The top of the frame, from side to side: the bar in its middle. No press meets the place itself. */
 const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right: 0, display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }
 
-/** A plate of the browser's own colours, light or dark as the reader has set them, as the sentences are. */
-const BAR: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '2px',
-  padding: '2px',
-  border: '1px solid GrayText',
-  borderRadius: '8px',
-  font: '14px/1 system-ui, sans-serif',
-  colorScheme: 'light dark',
-  color: 'CanvasText',
-  background: 'Canvas',
-}
+/** The plate of the bar, with its controls in a row. */
+const BAR: CSSProperties = { display: 'flex', alignItems: 'center', gap: '2px', padding: '2px', ...PLATE }
 const STANDS: CSSProperties = { opacity: 1, pointerEvents: 'auto' }
 /** Not drawn, and no press meets it; the keyboard still finds its controls, and then it stands. */
 const AWAY: CSSProperties = { opacity: 0, pointerEvents: 'none' }
@@ -59,31 +49,12 @@ interface Drawn {
   run: () => void
 }
 
-/** Tells what the frame hears of its reader, and runs the act of a key of the bar. Answers with the way to stop. */
-function hearTheFrame(frame: Window, hear: (heard: Heard) => void): () => void {
-  const root = frame.document.documentElement
-  const byTouch = (pointer: Event): boolean => (pointer as PointerEvent).pointerType === 'touch'
-  const over = (pointer: Event): void => void (byTouch(pointer) || hear('pointer over'))
-  const away = (pointer: Event): void => void (byTouch(pointer) || hear('pointer away'))
-  const touch = (pointer: Event): void => void (byTouch(pointer) && hear('touch'))
-  const key = (pressed: KeyboardEvent): void => {
-    const control = controlOfKey(pressed)
-    if (!control) return
-    pressed.preventDefault()
-    BAR_ACTS[control].run()
-  }
-  root.addEventListener('pointerenter', over)
-  root.addEventListener('pointermove', over)
-  root.addEventListener('pointerleave', away)
-  frame.addEventListener('pointerdown', touch, true)
-  frame.addEventListener('keydown', key)
-  return () => {
-    root.removeEventListener('pointerenter', over)
-    root.removeEventListener('pointermove', over)
-    root.removeEventListener('pointerleave', away)
-    frame.removeEventListener('pointerdown', touch, true)
-    frame.removeEventListener('keydown', key)
-  }
+/** Runs the act of a key of the bar. */
+function runTheKey(pressed: KeyboardEvent): void {
+  const control = controlOfKey(pressed)
+  if (!control) return
+  pressed.preventDefault()
+  BAR_ACTS[control].run()
 }
 
 /**
@@ -109,7 +80,7 @@ export function ReaderBar() {
     hear('press let go')
   }
   useLayoutEffect(() => beAGoodGuest(window), [])
-  useLayoutEffect(() => hearTheFrame(window, hear), [])
+  useLayoutEffect(() => hearTheFrame(window, { over: () => hear('pointer over'), away: () => hear('pointer away'), touch: () => hear('touch'), key: runTheKey }), [])
   useEffect(() => {
     if (heard.touches === 0) return
     const rested = setTimeout(() => hear('touch rested'), TOUCH_STANDS)
