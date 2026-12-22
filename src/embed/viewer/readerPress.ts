@@ -1,3 +1,4 @@
+import { DEFAULT_GESTURES, leftDragOnEmpty } from '../../pointer/gestures'
 import { bridge } from '../../scene/bridge'
 import { claimPointer } from '../../scene/interaction/controller'
 
@@ -13,7 +14,13 @@ import { claimPointer } from '../../scene/interaction/controller'
  */
 export const pressIsTheReaders = (press: MouseEvent): void => claimPointer(press as PointerEvent)
 
-/** Hands the left drag of a press to the camera. An orbit asked of the flat view moves it: that view never turns. */
+/**
+ * What the left drag of a reader does to the view: what the defaults of the app give a left drag on an empty
+ * place with no key held. A reader has no arrangement of their own and draws no box, so no key is asked.
+ */
+const LEFT_DRAG = leftDragOnEmpty(DEFAULT_GESTURES, false)
+
+/** Hands the left drag of a press to the camera, wherever the press began. */
 export function leftDragIsTheCameras(press: Pick<PointerEvent, 'button'>): void {
-  if (press.button === 0) bridge.camera?.leftDragMoves?.('orbit')
+  if (press.button === 0 && LEFT_DRAG !== 'box') bridge.camera?.leftDragMoves?.(LEFT_DRAG)
 }

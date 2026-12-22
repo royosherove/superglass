@@ -261,7 +261,12 @@ earlier name, and overwrites the skill's files in it; it deletes nothing. `super
 skill the same way for an agent it finds, and only where you pick it from its list at a terminal or pass
 `--connect`. An export through the MCP server
 is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
-extension of the export's own kind. A Markdown export is not written to a path the agent names where agent
+extension of the export's own kind. `embed_diagram` writes one page there, `exports/<diagram id>-embed.html`,
+only for a block of more than 40,000 letters, and takes no path. A file that is written with no path is named
+after the diagram's id and lies in `exports`: an id that is not the plain name of one file is refused. An
+export is not written over the file of a diagram of the workspace. A file at its path that has a second name
+(a hard link) is not written into: that name is taken away and the file is made new, so the other name keeps
+what it held. A Markdown export is not written to a path the agent names where agent
 programs would read it as their instructions: a file named `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
 `AGENTS.override.md`, `AGENT.md`, `GEMINI.md`, `QWEN.md`, `CRUSH.md`, `WARP.md`, `replit.md`, `SKILL.md` or
 `copilot-instructions.md`, in any capitals, or a file in or below a folder whose name begins with a dot.

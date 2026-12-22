@@ -10,55 +10,24 @@ import { TAKE_MOST_MS } from './take'
 import type { Take } from './take'
 import { readTake, TAKE_MOST_BYTES, TAKE_MOST_EVENTS, TAKE_MOST_PARTS, TAKE_MOST_PLACES, writeTake } from './takeWritten'
 import type { TakeWork } from './takeWritten'
-import { entriesAt, filmOf, nested, placed, poseAt, REST, RICH, richTake, seededTake, stillTake, wayOf, withShapes, yard } from './takeWrittenTestkit'
+import { entriesAt, filmOf, MADE, nested, placed, poseAt, PROTO, refusal, REST, RICH, richTake, seededTake, stillTake, taken, turned, wayOf, withShapes, written, yard } from './takeWrittenTestkit'
+import type { Raw } from './takeWrittenTestkit'
 
-type Raw = Record<string, unknown>
-
-const MADE = Date.UTC(2031, 4, 17, 9, 30)
 const MARK = markWritten('recording')
-
-/** The text of a take that is written; a row that expects a refusal asks `writeTake` itself. */
-function written(take: Take, stage?: { width: number; height: number }): string {
-  const answer = writeTake(take, { made: MADE, stage })
-  if (!answer.ok) throw new Error(answer.why)
-  return answer.text
-}
-
-/** A written take with something of it turned, as a text again. */
-function turned(take: Take, turn: (raw: Raw) => void): string {
-  const raw = JSON.parse(written(take)) as Raw
-  turn(raw)
-  return JSON.stringify(raw)
-}
 
 /** A written still take with these events. */
 const withEvents = (events: unknown[]): string => turned(stillTake(), (raw) => void (raw.events = events))
 
-/** The sentence with which a text is refused. */
-function refusal(text: string): string {
-  const answer = readTake(text)
-  return answer.ok ? 'it was read' : answer.why
-}
-
-/** The take of a text that is read. */
-function taken(text: string): Take {
-  const answer = readTake(text)
-  if (!answer.ok) throw new Error(answer.why)
-  return answer.take
-}
-
 /** The work of reading a text, counted, and the sentence where it is refused. */
-function workOf(text: string): Record<TakeWork, number> & { said: string } {
+function workOf(text: string): Record<Exclude<TakeWork, 'flow'>, number> & { said: string } {
   const work = { event: 0, drawing: 0, place: 0, part: 0 }
-  const answer = readTake(text, (what, many) => void (work[what] += many))
+  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts.
+  const answer = readTake(text, (what, many) => void (what !== 'flow' && (work[what] += many)))
   return { ...work, said: answer.ok ? 'read' : answer.why }
 }
 
 /** A text of this many characters, each of them this code point. */
 const lettersOf = (many: number, codePoint: number): string => String.fromCodePoint(codePoint).repeat(many)
-
-/** The name that every object has for what it was made from, by its code points: a key that only a text can hold as its own. */
-const PROTO = String.fromCodePoint(95, 95, 112, 114, 111, 116, 111, 95, 95)
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -282,7 +251,7 @@ describe('a take read back', () => {
     expect(structuredClone(read)).toEqual(read)
     const source = readFileSync(new URL('./takeWritten.ts', import.meta.url), 'utf8')
     const brought = [...source.matchAll(/^import (type )?.* from '(.*)'$/gm)].filter((line) => line[1] === undefined).map((line) => line[2])
-    expect(brought.sort()).toEqual(['../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', './take'])
+    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take'])
   })
 })
 

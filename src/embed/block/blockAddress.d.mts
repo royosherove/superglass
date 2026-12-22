@@ -6,3 +6,5 @@ export const BLOCK_CONTRACT: string
 export const VIEWER_FILE: string
 /** The address that the script line of a block names. */
 export const VIEWER_ADDRESS: string
+/** Whether that address answers with the viewer. Nothing asks the address to find out. */
+export const VIEWER_IS_PUBLISHED: boolean

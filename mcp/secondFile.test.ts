@@ -2,12 +2,14 @@ import { readdir, readFile, rename } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { TECH } from '../src/name.mjs'
+import { exportNotOverADiagram } from './server'
 import { byMcp, closeThreeDoors, DIAGRAM, freshWorkspace } from './threeDoors'
 import type { Answered } from './threeDoors'
 
 /**
  * A workspace opens no diagram that has two files. So the tool that exports refuses a path at which its file
- * would be a diagram's second one in the workspace's folder, and writes at every other path as it is asked.
+ * would be a diagram's second one in the workspace's folder, and a path that is the file of a diagram; it
+ * writes at every other path as it is asked.
  */
 
 afterAll(closeThreeDoors)
@@ -18,7 +20,7 @@ const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
 
 /** What is said of a path at which a new file would be the second one of an id whose file `there` lies in the folder. */
 const second = (id: string, there: string): string =>
-  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`
+  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder.`
 
 /** The names of the files under a folder, each as a path from it. */
 const namesIn = async (dir: string): Promise<string[]> =>
@@ -47,13 +49,16 @@ describe('export_diagram and a path in the workspace\'s folder', () => {
     expect(await held(besideOther, other)).toEqual(renamed)
   })
 
-  it('writes over the file that a path names, lays a file of a name that has none, and writes the diagram\'s name under the other ending into a folder under the workspace\'s', async () => {
+  it('refuses the path of the diagram\'s own file, which holds what it held; lays a file of a name that has none, and writes the diagram\'s name under the other ending into a folder under the workspace\'s', async () => {
     const dir = await freshWorkspace()
-    const before = await namesIn(dir)
-    const paths = [`${DIAGRAM}${WRITTEN}`, `a-copy${OTHER}`, path.join('kept', `${DIAGRAM}${OTHER}`)]
+    const own = `${DIAGRAM}${WRITTEN}`
+    const before = await held(dir, own)
+    expect(await exported(dir, own)).toEqual({ ok: false, text: exportNotOverADiagram(DIAGRAM) })
+    expect(await held(dir, own)).toEqual(before)
+    const paths = [`a-copy${OTHER}`, path.join('kept', `${DIAGRAM}${OTHER}`)]
     for (const to of paths) expect((await exported(dir, to)).ok).toBe(true)
-    expect(await namesIn(dir)).toEqual([...new Set([...before, ...paths])].sort())
-    // Each of the three holds the export.
+    expect(await namesIn(dir)).toEqual([...before[0], ...paths].sort())
+    // Both hold the export.
     const texts = await Promise.all(paths.map((file) => readFile(path.join(dir, file), 'utf8')))
     expect(new Set(texts).size).toBe(1)
   })

@@ -1,6 +1,7 @@
 import { EXPLAIN_LIMITS } from '../../model/explanationRead'
 import { LIMITS } from '../../model/validate'
 import { pictureTroubles } from '../explain/words'
+import { TAKEN_UP_AT_MOST } from './noteDocHand'
 import { TEXT_WAS_LONGER } from './noteDocWords'
 
 /** A text as the field holds it, and whether anything was left out. */
@@ -21,6 +22,10 @@ export const NO_ROOM = `${HOLDS}: a button's marks would go past them, so nothin
 export const PICTURE_TROUBLES = pictureTroubles('a sticky note')
 /** After a picture came for which the note has no place: every picture that it keeps has its line. */
 export const NOTE_HAS_AS_MANY = `A sticky note holds ${EXPLAIN_LIMITS.pictures} pictures, so nothing was added. Take out the line of one first.`
+/** After more files came at once than the dialog takes up as pictures, while the note still has a place: the files after those are not handed to the door. */
+export const REST_NOT_TRIED = `Only the first ${TAKEN_UP_AT_MOST} picture files were tried, so the rest were not added. Add fewer at a time.`
+/** What the dialog then says: why the last of the files tried added nothing, where one added nothing, and after it that the rest were not tried. */
+export const restNotTried = (why: string | null): string => (why === null ? REST_NOT_TRIED : `${why} ${REST_NOT_TRIED}`)
 
 const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 

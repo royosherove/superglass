@@ -60,7 +60,7 @@ const model = () => {
   })
   return { ...box, drawn: holder.visible, whole: holder.userData.whole === true, turned: holder.userData.turned ?? 0 }
 }
-Object.assign(window, { __boxOf: shapeInFrame, __lit: () => useUI.getState().hoveredNodeId, __model: model, __open: () => getDoc().openDiagramId ?? null, __steps: searchSteps, __frame: () => ({ width: window.innerWidth, height: window.innerHeight }) })
+Object.assign(window, { __boxOf: shapeInFrame, __lit: () => useUI.getState().hoveredNodeId, __model: model, __open: () => getDoc().openDiagramId ?? null, __steps: searchSteps, __frame: () => ({ width: window.innerWidth, height: window.innerHeight }), __view: () => { const { camera } = bridge.store.getState(); return [camera.zoom, ...camera.position.toArray()].map((part) => Math.round(part * 100)) }, __looks: () => { const { camera } = bridge.store.getState(); return camera.getWorldDirection(camera.position.clone()).toArray().map((part) => Math.round(part * 1000)) } })
 `
 interface Box {
   left: number
@@ -78,6 +78,10 @@ interface Handle {
   /** How many search steps the router has taken since the page came. */
   __steps: () => number
   __frame: () => { width: number; height: number }
+  /** How near the camera is and where it stands, in hundredths. */
+  __view: () => number[]
+  /** Which way the camera looks, in thousandths. */
+  __looks: () => number[]
 }
 
 /** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
@@ -234,6 +238,23 @@ test('the menu of the browser does not open on the model; a press on the model t
   await expect.poll(() => handle(stage, '__model')).toBeNull()
   expect(await handle(stage, '__open')).toBeNull()
   expect(said).toEqual([])
+})
+
+test('a left drag that begins on the model takes the model away and pans the view, as a drag from anywhere else: nothing turns and no diagram is opened', async ({ page }) => {
+  const { said } = await opened(page, 'page-3d.html', pageOf(1200, 760, '3d'))
+  const stage = await shown(page)
+  await restOn(page, stage, KILN)
+  const model = await modelStands(stage)
+  const frame = (await frameIn(page).boundingBox())!
+  const on = { x: frame.x + (model.left + model.right) / 2, y: frame.y + (model.top + model.bottom) / 2 }
+  await page.mouse.move(on.x, on.y, { steps: 4 })
+  const [stood, looked] = [await handle(stage, '__view'), await handle(stage, '__looks')]
+  await page.mouse.down()
+  for (const step of [1, 2, 3, 4]) await page.mouse.move(on.x - step * 50, on.y)
+  await page.mouse.up()
+  await expect.poll(() => handle(stage, '__model')).toBeNull()
+  await expect.poll(() => handle(stage, '__view')).not.toEqual(stood)
+  expect([await handle(stage, '__looks'), await handle(stage, '__open'), said]).toEqual([looked, null, []])
 })
 
 test('the flat view brings no model: the card of the shape comes, which names the diagram inside', async ({ page }) => {

@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import { JPEG, PNG } from '../../model/testing/pictures'
 import { LIMITS } from '../../model/validate'
-import { picturesKept, placeForPicture, roomForPicture } from './noteDocHand'
+import { picturesKept, placeForPicture, roomForPicture, sameAsOne } from './noteDocHand'
 
 const line = (n: number): string => `![seen](picture ${n})`
 
@@ -38,5 +38,25 @@ describe('the room for one more picture of a note', () => {
     expect(roomForPicture(doc, 'note', [PNG, PNG], 2)).toBe(all - JPEG.length - 2 * PNG.length)
     expect(roomForPicture(doc, 'note', [PNG, PNG], 0)).toBe(all - JPEG.length - PNG.length)
     expect(roomForPicture(doc, 'nobody', [], 0)).toBe(all - JPEG.length - PNG.length)
+  })
+})
+
+describe('a file that holds the very bytes of one that came before it', () => {
+  const file = (bytes: string, name = 'ladle.png'): File => new File([bytes], name, { type: 'image/png' })
+
+  it.each([
+    ['the bytes of the second before it, under another name', [file('a gate'), file('ladle', 'copy.png')], true],
+    ['as many bytes as one before it, and one that differs', [file('ladel')], false],
+    ['none before it', [], false],
+  ])('%s', async (_what, before, same) => {
+    expect(await sameAsOne(file('ladle'), before)).toBe(same)
+  })
+
+  it('is not read where none before it is of its size, and is like none where it cannot be read', async () => {
+    const one = file('ladle')
+    const read = vi.spyOn(one, 'arrayBuffer')
+    expect([await sameAsOne(one, [file('a longer ladle')]), read.mock.calls.length]).toEqual([false, 0])
+    read.mockRejectedValue(new Error('the file is gone'))
+    expect([await sameAsOne(one, [file('ladel')]), read.mock.calls.length]).toEqual([false, 1])
   })
 })

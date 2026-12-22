@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Dropping a great many files on the editor of a sticky note no longer holds the page. The editor
+  tries the first eight picture files, says that the rest were not tried, and stops when you close
+  it.
+- In an embedded diagram the mouse now works as on the canvas of the app. Drag with the left
+  button to move the drawing, in 2D and in 3D, also when the drag starts on a shape. Turn the
+  wheel to zoom in and out where the pointer is. Drag with the right button to turn the 3D
+  view; a left drag no longer turns it. A click on the mark in the corner of a shape still
+  opens the diagram inside it. Touch and the keys work the same. We tried it in Chrome only.
+  The viewer file grew by 126 bytes (96 packed).
+- The Embed in HTML panel of the Export window says that the viewer is not published yet. Until
+  it is, a page with the block, and a page saved with "Save as an HTML page", shows no diagram.
+  You can still copy the block and save the page, to prepare a page of your own.
+- An export that your agent asks for never replaces a diagram. If `export_diagram` is given the
+  path of a diagram's file in the workspace, it writes nothing and says to give another name, or
+  no path, which puts the file in the `exports` folder. A file that has a second name (a hard
+  link) is made new, and the other name keeps what it held. Any other file at the path is
+  replaced. `export_diagram` is marked as a tool that replaces a file, so an agent program that
+  asks before such tools asks before an export.
+- Your agent now gets the embed block of a large diagram too. When the block is longer than 40,000
+  letters, `embed_diagram` writes it to a file, `exports/<diagram id>-embed.html` in the workspace
+  folder, and answers with the path. The file is a complete page with the diagram in it: open it in
+  a browser, or copy the two lines of the block out of it. A shorter block still comes in the
+  answer and writes no file. A drawing that keeps the files of a factory folder still gets no block
+  and no file.
 - On the whole screen an embedded diagram has a second word in its bar: Views. Press it and a
   small list opens with the saved views of the diagram by name; press a name and the diagram goes
   to that view. The arrow keys walk the views too: Right or Page Down goes to the next one, Left
@@ -71,10 +95,10 @@
   the block of HTML to write into the page: the element that holds the diagram, then the script
   line. `view` sets whether the diagram shows flat or in 3D first, and `height` how tall it stands
   in the page, in pixels. The block holds the whole diagram, also the layers and notes that are
-  hidden at first. Nothing is written and the diagram is not changed. A block of more than 40,000
-  letters is not handed to an agent, and neither is the block of a drawing that keeps the files of
-  a factory folder: copy such a block yourself in the Export window, with "Embed in HTML" and "Copy
-  the block". The chat inside the app does not have this tool. The script line names the address of
+  hidden at first. The diagram is not changed. A block of more than 40,000 letters is written to a
+  file in the `exports` folder of the workspace, and the answer names the file. The block of a
+  drawing that keeps the files of a factory folder is not handed to an agent: copy such a block
+  yourself in the Export window, with "Embed in HTML" and "Copy the block". The chat inside the app does not have this tool. The script line names the address of
   the viewer, which answers only from the next release on.
 - On the whole screen an embedded diagram has one more word in its bar: Layers. Press it and a
   small list opens with the layers of the diagram, the top one first, each with a tick. Press a

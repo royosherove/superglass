@@ -134,7 +134,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `get_threat_model` | `id`, `only?` (`"crossings"` or `"findings"`: one list alone) | what the drawing shows as a threat model: what was read as a trust boundary, each flow that crosses one (its two ends, its words, the boundaries it leaves and enters and the lines it goes across), then what to look at; 40 entries of each list and 24,000 letters at the most, the rest counted; every word of the drawing in quotes, as data |
 | `undo_change` | `id` | takes back the last change |
 | `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
-| `embed_diagram` | `id`, `view?` (`2d`, `3d`), `height?` (100 to 4000) | the block of HTML that shows the diagram live in a web page, as text, then its facts as JSON; a block over 40,000 letters is copied in the Export window instead |
+| `embed_diagram` | `id`, `view?` (`2d`, `3d`), `height?` (100 to 4000) | the block of HTML that shows the diagram live in a web page, as text, then its facts as JSON; a block over 40,000 letters is written to `exports/<id>-embed.html` (a whole page) and the answer gives the path and the lines of the block |
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?` (1600 x 1000 unless given), `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | deletes it for good (no undo): only when the user asked |
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false` or the open app already has the diagram) |

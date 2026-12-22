@@ -30,8 +30,9 @@ import { trackPointer } from './stillHand'
  * The still stage: the app's own stage with the parts that a drawing is made of and none that edits, plays or
  * runs (./viewerParts.ts says each part once). It shows the drawing that `holdStill` put into the store, which
  * is read only from then on. A press is the reader's and no thing of the drawing takes it (./readerPress.ts);
- * the left drag is the camera's: it moves the flat view and turns the 3D one, wherever it begins. A mouse or a
- * pen at rest on a shape with a diagram inside is answered, in the 3D view, by the small model of that diagram.
+ * the left drag is the camera's: it moves the view as on the canvas of the app, flat or 3D, wherever it begins,
+ * and the right drag turns the 3D one. A mouse or a pen at rest on a shape with a diagram inside is answered,
+ * in the 3D view, by the small model of that diagram.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */

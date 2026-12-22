@@ -15,6 +15,31 @@ import type { ArchDocument, ID } from '../../model/types'
 /** The kinds of file that the dialog hands to the door of pictures: the four that a note keeps. */
 export const PICTURE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
+/**
+ * The most files of one drop, one paste or one choice that the dialog takes up as pictures: as many as a note
+ * keeps and four more, for those that do not come in. A file of another kind is passed over and is none of them.
+ */
+export const TAKEN_UP_AT_MOST = EXPLAIN_LIMITS.pictures + 4
+
+/**
+ * True where `file` holds the very bytes of one of `before`. A file is read only beside one of its own size;
+ * one that cannot be read is like none, and the door says of it what it finds.
+ */
+export async function sameAsOne(file: Blob, before: readonly Blob[]): Promise<boolean> {
+  const ofItsSize = before.filter((one) => one.size === file.size)
+  if (ofItsSize.length === 0) return false
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    for (const one of ofItsSize) {
+      const there = new Uint8Array(await one.arrayBuffer())
+      if (bytes.every((byte, at) => byte === there[at])) return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 /** The pictures of a note as its dialog takes them in hand: none of a shape that keeps none. */
 export function handOf(doc: ArchDocument, id: ID | null): readonly string[] {
   const note = id === null ? undefined : doc.nodes[id]

@@ -8,11 +8,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { build } from 'vite'
-import { VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
+import { VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
-import { EMBED_STACK, EMBED_WORDS } from '../src/export/dialog/embed/embedWords.ts'
+import { EMBED_STACK, EMBED_WORDS, viewerSaid } from '../src/export/dialog/embed/embedWords.ts'
 import { openApp } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -303,6 +303,30 @@ test('a name with markup is drawn as text and copied to the letter, and the bloc
   })
   await expect(field).toContainText('Lighthouse')
   expect(JSON.stringify(heldBy(await copyBlock()).diagram)).toContain('Lighthouse')
+  expect(errors).toEqual([])
+})
+
+test('the panel says of the viewer what the fact beside its address says, at its head and by the button that saves a page, and both buttons work', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  const { dialog, copyBlock } = await rowInHand(page, NAME)
+  const [said, other] = [viewerSaid(VIEWER_IS_PUBLISHED), viewerSaid(!VIEWER_IS_PUBLISHED)]
+  const save = dialog.getByRole('button', { name: words.savePage, exact: true })
+
+  // The sentence at the head stands above the fields; the one of the page is the one sentence beside its button.
+  const [head, opensIn] = [dialog.getByText(said.head, { exact: true }), dialog.getByText(words.opensIn, { exact: true })]
+  await expect(head).toBeVisible()
+  const [above, under] = [(await head.boundingBox())!, (await opensIn.boundingBox())!]
+  expect(above.y + above.height).toBeLessThanOrEqual(under.y)
+  await expect(save.locator('xpath=..').locator('p')).toHaveText([said.byPage])
+  for (const sentence of [other.head, other.byPage]) await expect(dialog.getByText(sentence, { exact: true })).toHaveCount(0)
+
+  // Whatever the fact, the block is copied and the page is saved.
+  expect(await copyBlock()).toContain(VIEWER_ADDRESS)
+  await save.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: test.info().outputPath('viewer-said.png') })
+  const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
+  expect(download.suggestedFilename()).toBe(`${NAME}.html`)
   expect(errors).toEqual([])
 })
 

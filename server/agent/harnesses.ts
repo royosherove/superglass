@@ -334,7 +334,7 @@ export const CHAT_TOOLS = [
 
 /**
  * The Superglass tools a chat's agent does not get: one writes files wherever it is told (`export_diagram`), one
- * hands out a whole drawing as the block that shows it in a web page (`embed_diagram`), one cannot be undone
+ * hands out a whole drawing as the block that shows it in a web page, or writes that block to a file (`embed_diagram`), one cannot be undone
  * (`delete_diagram`), one opens windows on the person's screen (`open_in_browser`). The app has all four for
  * the person to use. And one is not the chat's to use at all (`send_live_events`): it
  * reports what a system outside the app is doing.

@@ -7,7 +7,8 @@ import { AS_IT_LOOKS, noteOpen, way } from './noteLooksKit.ts'
  * A PICTURE FILE LET GO ON THE EDITOR OF A STICKY NOTE goes into the note as a pasted one does: drawn again by the
  * app's one door, on a line of its own, kept at Done. Under "Markdown" on the field, under "As it looks" on the
  * look, where it stands after the line under the point. A file that is no picture adds nothing and the dialog
- * says which pictures a note takes. The drawing under the dialog gets nothing. At 1280 x 720; the files are made
+ * says which pictures a note takes. Of very many files only the first few are tried, and the dialog goes on taking
+ * keys meanwhile. The drawing under the dialog gets nothing. At 1280 x 720; the files are made
  * in the page and let go by a made drag, since no browser hands a script a file of the disk.
  */
 
@@ -18,6 +19,8 @@ const SECOND_LINE = 'Call the furnace desk'
 const BEGAN = `${FIRST_LINE}\n\n${SECOND_LINE}`
 /** The button that keeps the note, as a person reads it: the unit rows hold it against the words of the dialog. */
 const DONE = 'Done'
+/** What the dialog says after more files came at once than it tries and none was a picture, as a person reads it: why, then how many were tried. The unit rows hold both sentences whole. */
+const WHY_THEN_ONLY_THE_FIRST_FEW = /^That file could not be read as a picture.+ Only the first \d+ picture files were tried.+ Add fewer at a time\.$/
 /** The longest side that the door of pictures writes: a wider picture comes out of it this wide. */
 const DOOR_WRITES = 1600
 
@@ -31,13 +34,13 @@ interface Held {
 }
 
 /**
- * Holds a file over the middle of `on` and lets it go there; answers whether the editor cancelled the drag over it
- * and the drop. What the pointer says is the unit rows' to hold: a made drag keeps no effect.
+ * Holds a file over the middle of `on` and lets it go there, or so many files like it at once; answers whether the
+ * editor cancelled the drag over it and the drop. What the pointer says is the unit rows' to hold: a made drag keeps no effect.
  */
-async function letGo(on: Locator, held: Held): Promise<{ over: boolean; taken: boolean }> {
+async function letGo(on: Locator, held: Held, times = 1): Promise<{ over: boolean; taken: boolean }> {
   const box = (await on.boundingBox())!
   return on.page().evaluate(
-    async ({ held, at }) => {
+    async ({ held, times, at }) => {
       const carried = new DataTransfer()
       let body: BlobPart = 'not a picture'
       if (held.png) {
@@ -51,7 +54,7 @@ async function letGo(on: Locator, held: Held): Promise<{ over: boolean; taken: b
         pen.fillRect(canvas.width / 4, canvas.height / 4, canvas.width / 2, canvas.height / 2)
         body = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), 'image/png'))
       }
-      carried.items.add(new File([body], held.name, { type: held.type }))
+      for (let n = 0; n < times; n += 1) carried.items.add(new File([body], held.name, { type: held.type }))
       if (held.path) carried.items.add(held.path, 'text/plain')
       const under = document.elementFromPoint(at.x, at.y)!
       const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, dataTransfer: carried })
@@ -61,7 +64,7 @@ async function letGo(on: Locator, held: Held): Promise<{ over: boolean; taken: b
       under.dispatchEvent(drop)
       return { over: over.defaultPrevented, taken: drop.defaultPrevented }
     },
-    { held, at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } },
+    { held, times, at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } },
   )
 }
 
@@ -119,6 +122,20 @@ test('a PDF let go on the field of a sticky note adds nothing: the dialog says w
   await expect(field).toHaveValue(BEGAN)
   await expect(dialog.getByTestId('note-doc-look').locator('img')).toHaveCount(0)
   expect([page.url(), await drawing(page)]).toEqual([address, before])
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('2,000 files that say they are pictures and are none, let go on the field of a sticky note: a key typed right after stands in the field within a second, and the dialog says why they added nothing and that only the first few were tried', async ({ page }) => {
+  const { dialog, errors, asked } = await noteOpen(page, undefined, BEGAN)
+  const field = dialog.getByRole('textbox', { name: FIELD })
+  await page.keyboard.press('ControlOrMeta+End')
+  expect(await letGo(field, { name: 'not-a-ladle.png', type: 'image/png' }, 2_000)).toEqual({ over: true, taken: true })
+  await page.keyboard.type('!')
+  await expect(field).toHaveValue(`${BEGAN}!`, { timeout: 1_000 })
+  await expect(dialog.getByText(WHY_THEN_ONLY_THE_FIRST_FEW)).toBeVisible()
+  await expect(dialog.getByTestId('note-doc-look').locator('img')).toHaveCount(0)
+  await expect(field).toHaveValue(`${BEGAN}!`)
   expect(asked).toEqual([])
   expect(errors).toEqual([])
 })

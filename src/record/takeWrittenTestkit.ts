@@ -7,6 +7,7 @@ import { openAlong } from '../remote/glide'
 import { stateAt } from './take'
 import type { At, Take, TakeLook } from './take'
 import type { LookRest } from './takeLooking'
+import { readTake, writeTake } from './takeWritten'
 
 /** What the rows of a written take stand on: a drawing with a diagram inside a shape, takes of it, and what a take shows. */
 
@@ -185,3 +186,40 @@ export function entriesAt(take: Take, ms: number): [state: number, pose: number,
   const shown = stateAt(take, ms)
   return [take.states.findIndex((entry) => entry.is === shown.state) + 1, take.poses.findIndex((entry) => entry.is === shown.pose) + 1, take.looks.findIndex((entry) => entry.is === shown.look) + 1]
 }
+
+/* ------------------------------------------------------------------ a take as a text, and a text as a take */
+
+export type Raw = Record<string, unknown>
+
+/** When the takes of the rows were made. */
+export const MADE = Date.UTC(2031, 4, 17, 9, 30)
+
+/** The text of a take that is written; a row that expects a refusal asks `writeTake` itself. */
+export function written(take: Take, stage?: { width: number; height: number }): string {
+  const answer = writeTake(take, { made: MADE, stage })
+  if (!answer.ok) throw new Error(answer.why)
+  return answer.text
+}
+
+/** A written take with something of it turned, as a text again. */
+export function turned(take: Take, turn: (raw: Raw) => void): string {
+  const raw = JSON.parse(written(take)) as Raw
+  turn(raw)
+  return JSON.stringify(raw)
+}
+
+/** The sentence with which a text is refused. */
+export function refusal(text: string): string {
+  const answer = readTake(text)
+  return answer.ok ? 'it was read' : answer.why
+}
+
+/** The take of a text that is read. */
+export function taken(text: string): Take {
+  const answer = readTake(text)
+  if (!answer.ok) throw new Error(answer.why)
+  return answer.take
+}
+
+/** The name that every object has for what it was made from, by its code points: a key that only a text can hold as its own. */
+export const PROTO = String.fromCodePoint(95, 95, 112, 114, 111, 116, 111, 95, 95)

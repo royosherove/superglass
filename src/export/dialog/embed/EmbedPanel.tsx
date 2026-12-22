@@ -1,5 +1,6 @@
 import { Check, Copy, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef } from 'react'
+import { VIEWER_IS_PUBLISHED } from '../../../embed/block/blockAddress.mjs'
 import { blockPage } from '../../../embed/block/blockPage'
 import { useDoc } from '../../../store/docStore'
 import { Button, Field, Segmented, TextField } from '../../../ui/kit'
@@ -9,7 +10,7 @@ import { fieldsAsk, VIEW_CHOICES } from './embedFields'
 import { useEmbedRow } from './embedRow'
 import { embedSaid, fieldOf } from './embedSaid'
 import type { EmbedMade } from './embedSaid'
-import { EMBED_STACK, EMBED_WORDS } from './embedWords'
+import { EMBED_STACK, EMBED_WORDS, viewerSaid } from './embedWords'
 
 /** Marks the button that copies the whole block: the keys of the window that export elsewhere press it. */
 export const COPIES_THE_BLOCK = 'data-embed-copies-block'
@@ -99,7 +100,8 @@ function savePage(made: EmbedMade): void {
  * The block is made once for a document and its options, and anew only when the document changes under the open
  * panel or a field sets another option: a height that the block does not take is said under its field and
  * changes nothing. Where the drawing makes no block, the sentence that says why stands above the stack and
- * every button rests.
+ * every button rests. While the viewer is not published, the second sentence of the panel and the one by the
+ * button that saves a page say so, and every button works as it does with a viewer that answers.
  *
  * Where the panel is short of room it scrolls: nothing in it is squeezed, so what stands under Height is never
  * covered, and a refusal is scrolled into sight. Each field has its label above it, so a narrow panel gives its
@@ -115,6 +117,7 @@ export function EmbedPanel() {
   const made = 'refused' in said ? null : said
   const heightRow = useRef<HTMLDivElement>(null)
   const refused = asked.underHeight?.refused === true
+  const viewer = viewerSaid(VIEWER_IS_PUBLISHED)
   // Why a height is not written is brought into sight when it is said: a short panel scrolls, and it may stand under the fold.
   useEffect(() => {
     if (refused) heightRow.current?.scrollIntoView({ block: 'nearest' })
@@ -122,7 +125,7 @@ export function EmbedPanel() {
   return (
     <div className="xd__options" role="group" aria-label={EMBED_WORDS.row}>
       <p className="xd__lead">{EMBED_WORDS.lead}</p>
-      <p className="xd__embed-says">{EMBED_WORDS.loads}</p>
+      <p className="xd__embed-says">{viewer.head}</p>
       <p className="xd__embed-says">{EMBED_WORDS.holds}</p>
       <Field label={EMBED_WORDS.opensIn} className="xd__embed-ask" stack>
         <Segmented size="sm" wrap disabled={!made} value={fields.view} options={[...VIEW_CHOICES]} onChange={(chosen) => useEmbedRow.getState().fill({ view: chosen })} />
@@ -156,7 +159,7 @@ export function EmbedPanel() {
         <Button disabled={!made} onClick={() => made && savePage(made)}>
           {EMBED_WORDS.savePage}
         </Button>
-        <p className="xd__embed-says">{EMBED_WORDS.pageIs}</p>
+        <p className="xd__embed-says">{viewer.byPage}</p>
       </div>
     </div>
   )

@@ -245,7 +245,7 @@ const view = (page: Page) =>
 /** How far two points lie apart. */
 const apart = (a: number[], b: number[]) => Math.hypot(...a.map((part, axis) => part - b[axis]))
 
-test('a left drag on a shape or beside it moves the flat view and turns the 3D one', async ({ page }) => {
+test('a left drag on a shape or beside it moves the flat view and the 3D one and turns neither; a right drag turns the 3D one', async ({ page }) => {
   await open(page, '2d')
   const flat = await view(page)
   await drag(page, { x: 640, y: 360 })
@@ -256,9 +256,12 @@ test('a left drag on a shape or beside it moves the flat view and turns the 3D o
   await open(page, '3d')
   const spatial = await view(page)
   await drag(page, { x: 640, y: 360 })
+  const panned = await view(page)
+  expect(apart(panned.target, spatial.target), 'the 3D view moved').toBeGreaterThan(10)
+  expect(apart(panned.side, spatial.side), 'and did not turn').toBeLessThan(0.001)
+  await drag(page, { x: 640, y: 360 }, 'right')
   const turned = await view(page)
-  expect(apart(turned.side, spatial.side), 'the 3D view turned').toBeGreaterThan(0.05)
-  expect(apart(turned.target, spatial.target), 'about the place it looks at').toBeLessThan(1)
+  expect(apart(turned.side, panned.side), 'the right drag turned the 3D view').toBeGreaterThan(0.05)
 })
 
 /** What the stage holds as selected. */
@@ -284,7 +287,7 @@ async function onAThing(page: Page): Promise<{ x: number; y: number }> {
 }
 
 for (const mode of ['2d', '3d'] as const) {
-  test(`in the ${mode === '2d' ? 'flat' : '3D'} view a press on a thing of the drawing selects nothing, and a drag that begins on it ${mode === '2d' ? 'moves' : 'turns'} the view`, async ({ page }) => {
+  test(`in the ${mode === '2d' ? 'flat' : '3D'} view a press on a thing of the drawing selects nothing, and a drag that begins on it moves the view and turns nothing`, async ({ page }) => {
     await open(page, mode)
     const at = await onAThing(page)
     await page.mouse.down()
@@ -295,8 +298,8 @@ for (const mode of ['2d', '3d'] as const) {
     const before = await view(page)
     await drag(page, at)
     const after = await view(page)
-    if (mode === '2d') expect(apart(after.target, before.target), 'the flat view moved').toBeGreaterThan(10)
-    else expect(apart(after.side, before.side), 'the 3D view turned').toBeGreaterThan(0.05)
+    expect(apart(after.target, before.target), 'the view moved').toBeGreaterThan(10)
+    expect(apart(after.side, before.side), 'and did not turn').toBeLessThan(0.001)
     expect(await selected(page), 'after the drag').toEqual({ shapes: 0, connectors: 0 })
     expect(await held(page)).toEqual({ revision: expect.any(Number), sameDocument: true, stepsBack: 0, stepsForward: 0, dirty: false })
   })

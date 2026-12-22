@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import type { BigIntStats } from 'node:fs'
+import { lstat, mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -22,7 +23,7 @@ import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, LABEL_AS_IS, OPS_RULES, opsAsked, SHAPE_GRADIENT_IS, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
+import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
@@ -112,7 +113,7 @@ const FACTORY_LENSES = [...FACTORY_LENS_IDS] as [UiFactoryLens, ...UiFactoryLens
 const workRef = z.union([z.enum(['lead', 'slowest', 'costliest', 'failed', 'first']), z.number().int().min(0)], {
   error: (issue) => `Expected "lead", "slowest", "costliest", "failed" or the number of a piece of work (1 is the first that entered), not ${show(issue.input)}`,
 })
-/** Text exports up to this size are returned in the answer as well as written to the file, and embed_diagram hands out a block up to it. */
+/** Text exports up to this size are returned in the answer as well as written to the file, and embed_diagram hands out a block up to it in its answer. */
 const INLINE_TEXT_LIMIT = 40_000
 /** The size of the app's stage, and of the command line's screenshots: the same picture whichever way it is asked for. */
 const SCREENSHOT = PICTURE_SIZE
@@ -539,6 +540,64 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     const folder = await exportsFolderAbove(file)
     if (folder !== undefined && !(await isOwn(folder))) throw new Error(EXPORT_FOLDER_NOT_YOURS)
     return folder
+  }
+
+  /**
+   * Writes the file of an export and returns where it stands, with what was made for it: the one way in which
+   * a tool of this server writes a file under a name of its own. `make` gives the bytes; it is asked once the
+   * path was judged, and the path is judged again after it.
+   *
+   * The workspace is a path on the server's machine. Where that is not this machine, a path that is not
+   * whole is taken from the folder of this process's own, and may not lead out of it: around that folder
+   * lies the system's temporary folder, where other accounts can write. Any other path that leads into
+   * such a folder there is written only while that folder is this user's alone. The path is judged before
+   * anything is drawn, and the folder is asked for again before the file is written: a drawing can take
+   * minutes.
+   */
+  const exportWritten = async <Made extends { bytes: Uint8Array }>(connection: Connection, { filename, asked }: ExportPlace, make: () => Promise<Made>): Promise<{ target: string; made: Made }> => {
+    const wanted = asked?.path
+    // The name is written only where no path was given, and is then joined to a folder as it comes: asked before anything is judged or made.
+    if ((wanted ?? '').trim() === '' && !isOneFileName(filename)) throw new Error(EXPORT_NAME_NOT_ONE_FILE)
+    const pathIn = (folder: string): string => (asked === undefined ? inExports(folder, filename) : exportPath(folder, asked.path, filename, asked.format))
+    const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
+    const judged = async (): Promise<{ own: string | undefined; where: string }> => {
+      if (!standsIn) {
+        const where = pathIn(connection.workspace)
+        return { own: await ownAbove(where), where }
+      }
+      const own = await ownExports()
+      return { own, where: ownExportPath(own, pathIn(own)) }
+    }
+    const judgedIn = standsIn ? await ownExportsSaid() : connection.workspace
+    // By its own letters first: a path that climbs out is refused before the folder is asked for, so also where none can be made.
+    if (standsIn) ownExportPath(judgedIn, pathIn(judgedIn))
+    if (asked !== undefined) refuseAgentInstructions(judgedIn, asked.path, asked.format)
+    // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
+    // With a path the file itself is asked, for every format. A file in the folder of this server's own is made new, whatever stood at its name.
+    const refuseWhatStands = async (): Promise<void> => {
+      if (asked !== undefined) await refuseThroughALink(judgedIn, asked.path, asked.format)
+      if (standsIn) return
+      const where = pathIn(judgedIn)
+      if ((wanted ?? '').trim() !== '') {
+        if (await isALink(where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE)
+      } else if (await aLinkStandsOn(judgedIn, where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
+      if (await isNoFile(where)) throw new Error(EXPORT_ONLY_TO_A_PLAIN_FILE)
+      // A file that is there is replaced, but never a diagram of the workspace.
+      const diagram = await diagramAt(connection.workspace, where)
+      if (diagram !== undefined) throw new Error(exportNotOverADiagram(diagram))
+    }
+    await refuseWhatStands()
+    const first = await judged()
+    // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
+    if (first.own !== undefined) await refuseTooLong(first.own, first.where)
+    const made = await make()
+    const { own, where } = await judged()
+    await refuseWhatStands()
+    // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
+    refuseSecondFile(connection.workspace, where, 'agentExport')
+    if (own !== undefined) return { target: await writeAnew(own, where, made.bytes), made }
+    // A file that another name shares is not written into: the other name keeps what it held.
+    return { target: (await hasASecondName(where)) ? await madeNew(path.resolve(where), made.bytes) : await writeOutput(where, made.bytes), made }
   }
 
   server.registerTool(
@@ -1230,7 +1289,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Options of the export. Everything is optional.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ id, format, what, path: wanted, options: exportOptions }) =>
       onDiagram(id, async (client, name, connection) => {
@@ -1240,46 +1299,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Of one phase: named by the id of the phase, which the drawing says. A word that names none is refused by the server; until then it stands in the id's place.
         const word = exportOptions?.phase
         const filename = word === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, word)?.id ?? word, extension)
-        // The workspace is a path on the server's machine. Where that is not this machine, a path that is not
-        // whole is taken from the folder of this process's own, and may not lead out of it: around that folder
-        // lies the system's temporary folder, where other accounts can write. Any other path that leads into
-        // such a folder there is written only while that folder is this user's alone. The path is judged before
-        // anything is drawn, and the folder is asked for again before the file is written: a drawing can take
-        // minutes.
-        const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
-        const judged = async (): Promise<{ own: string | undefined; where: string }> => {
-          if (!standsIn) {
-            const where = exportPath(connection.workspace, wanted, filename, format)
-            return { own: await ownAbove(where), where }
-          }
-          const own = await ownExports()
-          return { own, where: ownExportPath(own, wanted, filename, format) }
-        }
-        // By its own letters first: a path that climbs out is refused before the folder is asked for, so also where none can be made.
-        if (standsIn) ownExportPath(await ownExportsSaid(), wanted, filename, format)
-        const judgedIn = standsIn ? await ownExportsSaid() : connection.workspace
-        refuseAgentInstructions(judgedIn, wanted, format)
-        // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
-        // With a path the file itself is asked, for every format. A file in the folder of this server's own is made new, whatever stood at its name.
-        const refuseALink = async (): Promise<void> => {
-          await refuseThroughALink(judgedIn, wanted, format)
-          if (standsIn) return
-          const where = exportPath(judgedIn, wanted, filename, format)
-          if ((wanted ?? '').trim() !== '') {
-            if (await isALink(where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE)
-          } else if (await aLinkStandsOn(judgedIn, where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
-          if (await isNoFile(where)) throw new Error(EXPORT_ONLY_TO_A_PLAIN_FILE)
-        }
-        await refuseALink()
-        const first = await judged()
-        // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
-        if (first.own !== undefined) await refuseTooLong(first.own, first.where)
-        const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
-        const { own, where } = await judged()
-        await refuseALink()
-        // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
-        refuseSecondFile(connection.workspace, where)
-        const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
+        const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format } }, () => client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions))
         const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
         const isText = format === 'svg' || format === 'json' || format === 'md'
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
@@ -1295,7 +1315,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
-  registerEmbedTool(server, { onDiagram, say, diagramId, mostLetters: INLINE_TEXT_LIMIT })
+  registerEmbedTool(server, { onDiagram, say, diagramId, mostLetters: INLINE_TEXT_LIMIT, written: async (connection, filename, bytes) => (await exportWritten(connection, { filename }, async () => ({ bytes }))).target })
 
   server.registerTool(
     'screenshot_diagram',
@@ -1607,6 +1627,18 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
   return [{ op: 'updateLayer', layer: 'l1', name: bottomUp[0] }, ...bottomUp.slice(1).map((name) => ({ op: 'addLayer', name }))]
 }
 
+/** Where a file is written that was given no path: the folder's `exports`. */
+const inExports = (folder: string, filename: string): string => path.join(folder, 'exports', filename)
+
+/**
+ * The file that a tool has written as an export is written: its name, and the path and the format that the tool
+ * was asked for. A tool that takes no path leaves those two out: its file goes to `exports`.
+ */
+interface ExportPlace {
+  filename: string
+  asked?: { path: string | undefined; format: ExportFormat }
+}
+
 /**
  * Where an export is written: the given path (a relative one is taken from `folder`), else the folder's
  * `exports`. `folder` is the workspace folder, or what stands in for it where the workspace is no folder on
@@ -1619,7 +1651,7 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
  * as it is.
  */
 export function exportPath(folder: string, wanted: string | undefined, filename: string, format: ExportFormat, home: string = homedir()): string {
-  if (wanted === undefined || wanted.trim() === '') return path.join(folder, 'exports', filename)
+  if (wanted === undefined || wanted.trim() === '') return inExports(folder, filename)
   const target = path.resolve(folder, expandHome(wanted.trim(), home))
   const extension = EXPORT_FORMATS[format].extension
   return endingsOf(format).some((end) => target.toLowerCase().endsWith(end)) ? target : `${target}.${extension}`
@@ -1684,6 +1716,49 @@ export const EXPORT_ONLY_TO_A_PLAIN_FILE = 'An export is written only to a plain
 /** True where something stands under this name that is no file, no link and no folder. The look opens nothing: a pipe would make the opening wait. */
 const isNoFile = (at: string): Promise<boolean> => lstat(at).then((found) => !found.isFile() && !found.isSymbolicLink() && !found.isDirectory(), () => false)
 
+/** Said of a file that would be written with no path under a name that is not the plain name of one file. */
+export const EXPORT_NAME_NOT_ONE_FILE =
+  'A file that is written with no path is named after the id of the diagram, and this id is not the plain name of one file, so the file would not lie in the exports folder of the workspace: nothing was written. export_diagram writes to a path that it is given.'
+
+/** Said of an export to a path that is the file of a diagram of the workspace. */
+export const exportNotOverADiagram = (id: string): string =>
+  `An export never replaces a diagram, and this path is the file of ${showId(id)} in the workspace: give another name, or no path, which writes the export into the exports folder.`
+
+/** The longest name of one file, in bytes, that the disks of the systems the app runs on take. */
+const LONGEST_FILE_NAME = 255
+
+/**
+ * True for the plain name of one file: no slash of either kind and no drive of Windows before it, not a name of
+ * dots that stands for a folder, no NUL, and no longer than a disk takes. Joined to a folder, such a name lies
+ * in that folder.
+ */
+const isOneFileName = (name: string): boolean =>
+  name !== '.' && name !== '..' && !name.includes('\0') && path.posix.basename(name) === name && path.win32.basename(name) === name && Buffer.byteLength(name) <= LONGEST_FILE_NAME
+
+/** The plain file that stands at a path, links followed, as the disk numbers it: nothing where none stands there. */
+const fileNumbered = (at: string): Promise<BigIntStats | undefined> => stat(at, { bigint: true }).then((found) => (found.isFile() ? found : undefined), () => undefined)
+
+/**
+ * The id of the diagram of a workspace whose file a path names: asked of the file itself and not of the letters
+ * of the path, so another spelling, a link on the way and a second name of the file are all that file. Which
+ * files of the folder are diagrams is the workspace's own rule.
+ */
+async function diagramAt(workspace: string, where: string): Promise<string | undefined> {
+  const there = await fileNumbered(where)
+  if (there === undefined) return undefined
+  const names = await readdir(workspace).catch(() => [])
+  for (const [id, files] of diagramsAmong(names)) {
+    for (const file of files) {
+      const lying = await fileNumbered(path.join(workspace, file))
+      if (lying !== undefined && lying.dev === there.dev && lying.ino === there.ino) return id
+    }
+  }
+  return undefined
+}
+
+/** True where a plain file stands at a path under more than one name: what is written into it is written into the other name too. */
+const hasASecondName = (at: string): Promise<boolean> => lstat(at).then((found) => found.isFile() && found.nlink > 1, () => false)
+
 /** True where the file at `target` is a link, or a folder that stands on the way to it is one, also a link that leads nowhere, as `refuseThroughALink` asks it. */
 async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
   const from = judgedFrom(folder, target)
@@ -1703,12 +1778,12 @@ async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
 export const EXPORT_NEEDS_WHOLE_PATH = "The workspace folder is not on this computer, so a relative path is taken from a folder of this MCP server's own and may not lead out of it: give the whole path of the file."
 
 /**
- * Where an export is written under the folder of this process's own: `exportPath` from that folder.
+ * Where an export is written under the folder of this process's own: `where` is its path as `exportPath` makes
+ * it from that folder.
  *
  * @throws Error `EXPORT_NEEDS_WHOLE_PATH` where the finished path does not lie inside that folder
  */
-function ownExportPath(own: string, wanted: string | undefined, filename: string, format: ExportFormat): string {
-  const where = exportPath(own, wanted, filename, format)
+function ownExportPath(own: string, where: string): string {
   if (!liesIn(own, where)) throw new Error(EXPORT_NEEDS_WHOLE_PATH)
   return where
 }
@@ -1771,10 +1846,8 @@ async function refuseTooLong(own: string, file: string): Promise<void> {
 /**
  * Writes exported bytes to a file inside a folder of this user's alone (`own`), and returns the path. The
  * folders between the two are made one by one and `own` itself never: where it is gone, the writing fails and
- * nothing is made at its name. What stands at the file's name is taken away, and the file is made with the flag
- * that refuses a name that stands already: an earlier export of the same name gives way, and nothing is written
- * through a link. It asks the disk nothing before it makes the first folder: it is called right after the look
- * at `own`.
+ * nothing is made at its name. The file is made new (`madeNew`): an earlier export of the same name gives way.
+ * It asks the disk nothing before it makes the first folder: it is called right after the look at `own`.
  */
 export async function writeAnew(own: string, file: string, bytes: Uint8Array): Promise<string> {
   let folder = own
@@ -1784,6 +1857,15 @@ export async function writeAnew(own: string, file: string, bytes: Uint8Array): P
       if (error.code !== 'EEXIST') throw error
     })
   }
+  return madeNew(file, bytes)
+}
+
+/**
+ * Makes a file new and returns its path: what stands at its name is taken away, and the file is made with the
+ * flag that refuses a name that stands already. So nothing is written into a file that was there, which may
+ * stand under another name too, and nothing is written through a link.
+ */
+async function madeNew(file: string, bytes: Uint8Array): Promise<string> {
   await rm(file, { force: true })
   await writeFile(file, bytes, { flag: 'wx' })
   return file

@@ -66,8 +66,8 @@ describe('the words of the row and of its panel', () => {
   })
 
   it('are sentences that end, and names of rows and buttons that do not', () => {
-    const { lead, loads, holds, pastViewer, pageIs, ...names } = EMBED_WORDS
-    for (const sentence of [lead, loads, holds, pastViewer, pageIs]) expect(sentence).toMatch(/^[A-Z].*\.$/)
+    const { lead, loads, notYet, holds, pastViewer, pageIs, pageNotYet, ...names } = EMBED_WORDS
+    for (const sentence of [lead, loads, notYet, holds, pastViewer, pageIs, pageNotYet]) expect(sentence).toMatch(/^[A-Z].*\.$/)
     for (const name of Object.values(names)) expect(name).toMatch(/^[A-Z][A-Za-z ]+$/)
   })
 })

@@ -29,8 +29,9 @@ import { createMcpServer } from './server'
 
 /*
  * embed_diagram: the block that shows a diagram in a web page, handed to an agent as text with its facts as
- * data. What it says is what the Export window says of the same drawing; it writes nothing; and it hands out
- * no block that is longer than an answer holds or that holds the files of a factory folder.
+ * data. What it says is what the Export window says of the same drawing; a block that an answer holds writes
+ * nothing; and it hands out no block that holds the files of a factory folder. The file of a longer block has
+ * its rows in embedToolFile.test.ts.
  */
 
 /** The most letters of a block that an answer hands out. */
@@ -118,12 +119,12 @@ afterAll(async () => {
 })
 
 describe('embed_diagram in the list of tools', () => {
-  it('stands after export_diagram, reads only, and takes the id and one argument for each row of the table of options', async () => {
+  it('stands after export_diagram, reaches nothing outside, and takes the id and one argument for each row of the table of options', async () => {
     const { tools } = await client.listTools()
     const names = tools.map((tool) => tool.name)
     const tool = tools[names.indexOf('embed_diagram')]
     expect(names.slice(names.indexOf('export_diagram'), names.indexOf('export_diagram') + 3)).toEqual(['export_diagram', 'embed_diagram', 'screenshot_diagram'])
-    expect(tool.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false })
+    expect(tool.annotations).toMatchObject({ openWorldHint: false })
     expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(['id', ...BLOCK_OPTIONS.map((option) => option.name)])
     expect(tool.inputSchema.required).toEqual(['id'])
   })
@@ -134,11 +135,11 @@ describe('embed_diagram in the list of tools', () => {
     for (const option of BLOCK_OPTIONS) expect(properties[option.name].description).toBe(`${option.says} Takes ${option.takes}. Left out: ${option.default}.`)
   })
 
-  it('says what the block holds and loads in the sentences of the Export window, that nothing is written, and which blocks are not handed out', async () => {
+  it('says what the block holds and loads in the sentences of the Export window, that no diagram is changed, and which block is not handed out', async () => {
     const { tools } = await client.listTools()
     const description = tools.find((tool) => tool.name === 'embed_diagram')?.description ?? ''
-    for (const sentence of [BLOCK_SAID.holds, BLOCK_SAID.loads, 'Nothing is written and the diagram is not changed.']) expect(description.split(sentence)).toHaveLength(2)
-    expect(description).toContain(`A block of more than ${MOST.toLocaleString('en-US')} letters, and the block of a drawing that keeps the files of a factory folder, is not handed out here`)
+    for (const sentence of [BLOCK_SAID.holds, BLOCK_SAID.loads, 'The diagram is not changed.']) expect(description.split(sentence)).toHaveLength(2)
+    expect(description).toContain(`The block of a drawing that keeps the files of a factory folder is not handed out and no file is written: the Export window of the app copies it (${BLOCK_SAID.row}, ${BLOCK_SAID.copyBlock}).`)
     expect(description).not.toContain(VIEWER_ADDRESS)
   })
 
@@ -199,15 +200,17 @@ describe('the bound of an answer', () => {
     expect([isError, blocks.length, blocks[1].length]).toEqual([false, 3, MOST])
   })
 
-  it('a block of one letter more is not: the answer is no error, says the length and the bound and where a person copies it, and holds no letter of the element', async () => {
+  it('a block of one letter more is not in the answer: it is no error, says the length, the bound and the file that holds the block, and holds no letter of the element', async () => {
     await laidWithBlockOf('past-the-bound', MOST + 1)
     const { isError, blocks } = await embed({ id: 'past-the-bound' })
     const { length } = await inTheWindow('past-the-bound')
+    const file = path.join(dir, 'exports', 'past-the-bound-embed.html')
     expect([isError, blocks.length]).toEqual([false, 2])
-    expect(blocks[0]).toBe(`The block that shows "past-the-bound" in a web page has 40,001 letters (5 shapes), and an answer here holds a block of 40,000 letters at the most. The Export window of the app copies it: ${BLOCK_SAID.row}, ${BLOCK_SAID.copyBlock}.`)
-    expect(JSON.parse(blocks[1])).toEqual({ contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE, bytes: length, most: BLOCK_BOUND, shapes: 5, options: {} })
+    expect(blocks[0]).toMatch(/^The block that shows "past-the-bound" in a web page has 40,001 letters \(5 shapes\), and an answer here holds a block of 40,000 letters at the most, so it is in a file\. Wrote /)
+    expect(JSON.parse(blocks[1])).toEqual({ contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE, bytes: length, most: BLOCK_BOUND, shapes: 5, options: {}, file, blockLines: [10, 11] })
     expect(blocks.join('\n').split('<div')).toHaveLength(1)
     expect(blocks.join('\n')).not.toContain('kkkk')
+    await rm(path.join(dir, 'exports'), { recursive: true })
   })
 
   it('a drawing whose block would be longer than a block may be is refused in the sentence of the Export window, and nothing is made', async () => {
@@ -247,7 +250,7 @@ describe('a value that an option does not take', () => {
 })
 
 describe('what a call changes', () => {
-  it('is nothing: after ten calls the revision of the drawing and every file of the workspace, its exports among them, are what they were', async () => {
+  it('is nothing where the block is in the answer: after ten calls the revision of the drawing and every file of the workspace, its exports among them, are what they were', async () => {
     const state = async (): Promise<{ revision: number; files: Record<string, string> }> => ({ revision: (await backend.call((app) => app.get('harbour'))).revision, files: filesUnder(dir) })
     const before = await state()
     for (let turn = 0; turn < 10; turn++) expect((await embed({ id: 'harbour', view: turn % 2 === 0 ? '2d' : '3d', height: 300 + turn })).isError).toBe(false)

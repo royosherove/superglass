@@ -1,12 +1,15 @@
+import { isHexColor } from '../model/colors'
 import { flattenToRoot, subDiagramsOf, trailOf } from '../model/diagrams'
 import { isMark, markWritten } from '../model/formatMarks'
-import type { ArchDocument, CameraPose, ID, Projection } from '../model/types'
+import type { ArchDocument, CameraPose, Color, ID, Projection } from '../model/types'
 import { CAMERA, CAMERA_LEAST_ZOOM, count, DocumentError, EXTENT, isUsableId, LIMITS, parseDocument, serializeDocument, WORLD } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { sameContent } from '../persistence/wholeDocument'
 import { openAlong } from '../remote/glide'
-import { TAKE_MOST_MS, timeSaid } from './take'
-import type { At, Take, TakeLook } from './take'
+import type { FlowSnapshot } from '../sim/engine'
+import { buildTopology, FLOW_LIMITS } from '../sim/topology'
+import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, timeSaid } from './take'
+import type { At, FlowControl, Take, TakeFlow, TakeLook } from './take'
 import type { LookRest, TakeHead } from './takeLooking'
 
 /**
@@ -15,12 +18,19 @@ import type { LookRest, TakeHead } from './takeLooking'
  * THE TEXT. A format mark and version 1; the head (the name of the drawing, when the take was made, its length,
  * the way of looking at the press, the size of the stage where one is handed in, the theme and whether names
  * were readable where the take noted them); the start (the drawing at the press, the way into the diagram that
- * was on the stage, the camera); and the events in the order of their times, each with its milliseconds:
+ * was on the stage, the camera, and the data flow where it did not stand still: whether it played and the run
+ * as the simulation handed it out); and the events in the order of their times, each with its milliseconds:
  * - `state`: a whole drawing with the way into the diagram on the stage;
  * - `moved`: shapes of the stage with their place, lift and size, where a state differs from the one before it
  *   by those alone;
  * - `diagram`: the way into another diagram of the same drawing;
- * - `pose`: the camera; `look`: the way of looking.
+ * - `pose`: the camera; `look`: the way of looking;
+ * - `flow`: what was asked of the data flow: Play, Pause, Stop, or a burst with its shapes.
+ * A run is plain data: its packets, its waits and the shapes that send, each with the fields of a closed list;
+ * every table that the simulation keeps by keys as a list of pairs; its numbers. The topology of a run is never
+ * written: the reader makes one of the settings of the drawing at the press, and the stage reads the shapes
+ * and connectors anew when the run is put back (../sim/runtime.ts). A take whose flow stood still, or that
+ * holds none, is written without any of this and is read as a take with no flow.
  * A whole drawing is the text that the writer of a drawing file writes (`serializeDocument`), laid in as it is.
  * A file never says which diagram is open, so the way stands beside it: the shapes gone through, the main
  * diagram's first. Nothing but these is written, whatever else the take in memory carries.
@@ -33,11 +43,18 @@ import type { LookRest, TakeHead } from './takeLooking'
  * version does not know is passed over; a newer version is refused. The answer is a take of plain data or one
  * sentence, never a throw.
  *
+ * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
+ * a shape or on a connector, a shape that sends, a count or a pulse of a shape that the drawing does not have
+ * is dropped, as the simulation drops it when a run is put back; so are the shapes of a burst that the drawing
+ * on the stage at that time does not have. The shapes that a packet came from and has been through and the
+ * connector of a reply are only compared by the simulation, and an honest run can name one that was removed
+ * before the press: they are held to what an id may be. A key twice in a list of pairs refuses the take.
+ *
  * THE WRITER holds the same counts, and asks the reader of a drawing file for each whole drawing that it lays:
  * what is written is read.
  *
  * THE SAME FILM. A take that is written and read back shows at every time what it showed: each drawing as the
- * file that the app writes of it with its way in, each pose and each way of looking.
+ * file that the app writes of it with its way in, each pose, each way of looking, and the packets of its flow.
  *
  * Pure: no store, no stage and no page.
  */
@@ -65,6 +82,13 @@ export const TAKE_MOST_PLACES = 5_000_000
  * it is about 300 bytes: a take of whole drawings of shapes meets the bound of bytes first.
  */
 export const TAKE_MOST_PARTS = 200_000
+/**
+ * The most entries of the data flow of a take together: the packets and the waits of the run at the press, each
+ * with the shapes that it has been through; the shapes that send; the counts and the pulses by shape; and the
+ * shapes that the bursts name. The simulation lets 20,000 packets flow at the most (`FLOW_LIMITS`), and a
+ * packet has been through a few shapes that it cannot leave.
+ */
+export const TAKE_MOST_FLOW = 1_000_000
 
 const VERSION = 1
 /** A take ends by itself at `TAKE_MOST_MS`; a second more is taken for the frame that ended it. */
@@ -93,8 +117,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -107,6 +131,8 @@ const SAYS = {
   tooManyMoves: (does: Does) => `This recording moves the shapes of a large drawing more often than ${NAME.display} ${does}.`,
   tooManyDiagrams: (does: Does) => `This recording goes in and out of the diagrams of a large drawing more often than ${NAME.display} ${does}.`,
   tooManyParts: (does: Does) => `This recording changes a large drawing more often than ${NAME.display} ${does}.`,
+  tooManyControls: (does: Does) => `This recording plays, pauses, stops and bursts its data flow more often than ${NAME.display} ${does}.`,
+  tooMuchFlow: (does: Does) => `This recording holds more of a data flow than ${NAME.display} ${does}.`,
   tooLong: `This recording is longer than ${TAKE_MOST_MS / 60_000} minutes.`,
   notJson: 'This is not a recording: it is not valid JSON.',
   noMark: `This is not a recording: it does not carry a recording's "format" marker.`,
@@ -171,9 +197,12 @@ function oneOf<Word extends string>(words: Record<Word, true>): Read<Word> {
   return (value) => (typeof value === 'string' && Object.hasOwn(words, value) ? (value as Word) : NOT)
 }
 
-function listOf<Value>(read: Read<Value>, most: number): Read<Value[]> {
+/** A list of at the most so many. `before` is told how many it holds before one of them is read: it refuses what is too many in a sentence of its own. */
+function listOf<Value>(read: Read<Value>, most: number, before?: (many: number) => void): Read<Value[]> {
   return (value) => {
-    if (!Array.isArray(value) || value.length > most) return NOT
+    if (!Array.isArray(value)) return NOT
+    before?.(value.length)
+    if (value.length > most) return NOT
     const all: Value[] = []
     for (const item of value) {
       const got = read(item)
@@ -263,6 +292,195 @@ const place = within(-WORLD, WORLD)
 const side = within(1, EXTENT)
 const move = rowOf<Move>([id, place, place, within(-EXTENT, EXTENT), side, side, within(0, EXTENT)])
 const moves = listOf(move, LIMITS.nodes)
+
+/* ------------------------------------------------------------------ what the data flow may be */
+
+/**
+ * A run as it is written: what the simulation hands out (`FlowSnapshot`, ../sim/engine.ts) but for its topology,
+ * each table by keys as a list of pairs. The simulation keeps the shapes of a packet, of a wait and of a shape
+ * that sends to itself, so their fields are listed here a second time; a row holds the lists to a run of the
+ * simulation.
+ */
+interface Carried {
+  free: boolean
+  tint: Color | null
+  fixedSize: number | null
+  mark: Color | null
+  auto: Color | null
+}
+interface FlightWritten extends Carried {
+  id: number
+  edgeId: ID
+  t: number
+  color: Color
+  size: number
+  reverse: boolean
+  progress: number
+  hops: number
+  origin: ID
+  seen: ID[]
+  terminal: boolean
+}
+interface WaitWritten extends Carried {
+  kind: number
+  remaining: number
+  nodeId: ID
+  edgeId: ID
+  packetId: number
+  hops: number
+  origin: ID
+  seen: ID[]
+  via: ID
+  reverse: boolean
+  terminal: boolean
+}
+interface EmitterWritten {
+  nodeId: ID
+  rate: number
+  untilNext: number
+}
+type RunNumbers = Record<'rng' | 'first' | 'second' | 'nextId' | 'time' | 'emitted' | 'delivered' | 'dropped' | 'looped' | 'refused', number>
+type Pairs<Key, Value> = Array<[Key, Value]>
+interface RunWritten {
+  flights: FlightWritten[]
+  waits: WaitWritten[]
+  emitters: EmitterWritten[]
+  turns: Pairs<ID, number>
+  colourTurns: Pairs<ID, number>
+  handled: Pairs<ID, number>
+  pulses: Pairs<ID, Pairs<Color | null, number>>
+  numbers: RunNumbers
+}
+interface FlowAtPress {
+  playing: boolean
+  run: RunWritten | null
+}
+
+const finite = within(-Number.MAX_VALUE, Number.MAX_VALUE)
+const share = within(0, 1)
+const wholeFrom =
+  (least: number, most = Number.MAX_SAFE_INTEGER): Read<number> =>
+  (value) =>
+    Number.isSafeInteger(value) ? within(least, most)(value) : NOT
+/** The kinds of wait, as the simulation numbers them: a packet at rest in a shape, one due to leave a shape, one due on a connector. */
+const WAITS_ON_CONNECTOR = 2
+const waitKind = wholeFrom(0, WAITS_ON_CONNECTOR)
+/** A whole number that counts. */
+const counting = wholeFrom(0)
+/** The packet of a wait: one below nought where it holds none yet, as a packet that is due to be sent. */
+const packetOfWait = wholeFrom(-1)
+const colour: Read<Color> = (value) => (isHexColor(value) ? value : NOT)
+/** The radius of a packet. */
+const radius = within(Number.MIN_VALUE, WORLD)
+/** An id, or the empty text that the simulation holds where a wait or a packet has none. */
+const idOrNone: Read<ID> = (value) => (value === '' ? '' : id(value))
+
+/** A list of pairs with no key twice: a table by keys as it is written. */
+function pairsOf<Key, Value>(key: Read<Key>, value: Read<Value>, before: (many: number) => void): Read<Pairs<Key, Value>> {
+  const all = listOf(rowOf<[Key, Value]>([key, value]), LIMITS.nodes, before)
+  return (written) => {
+    const pairs = all(written)
+    return pairs !== NOT && new Set(pairs.map(([one]) => one)).size === pairs.length ? pairs : NOT
+  }
+}
+
+const SIMPLE_CONTROLS: Record<Exclude<FlowControl['kind'], 'burst'>, true> = { play: true, pause: true, stop: true }
+
+/**
+ * The readers of the data flow of one take. Every list is counted before it is walked: against the bound of
+ * the flow of a take, and the packets and the waits of a run together against the most packets of the simulation.
+ */
+function flowReaders(does: Does, counted?: Counted): { atPress: Read<FlowAtPress>; control: Read<FlowControl> } {
+  const held = heldTo(TAKE_MOST_FLOW, 'flow', does, counted)
+  const entries = (many: number): void => held(many, SAYS.tooMuchFlow)
+  const packetsHeld = heldTo(FLOW_LIMITS.maxPackets, 'flow', does)
+  const packets = (many: number): void => {
+    packetsHeld(many, SAYS.tooMuchFlow)
+    entries(many)
+  }
+  const shapes = listOf(id, LIMITS.nodes, entries)
+  const carried = { free: flag, tint: orNull(colour), fixedSize: orNull(radius), mark: orNull(colour), auto: orNull(colour) }
+  const flight = recordOf<FlightWritten>({ id: counting, edgeId: id, t: share, color: colour, size: radius, reverse: flag, progress: share, hops: counting, origin: idOrNone, seen: shapes, terminal: flag, ...carried })
+  const wait = recordOf<WaitWritten>({ kind: waitKind, remaining: notBelowZero, nodeId: idOrNone, edgeId: idOrNone, packetId: packetOfWait, hops: counting, origin: idOrNone, seen: shapes, via: idOrNone, reverse: flag, terminal: flag, ...carried })
+  const emitter = recordOf<EmitterWritten>({ nodeId: id, rate: within(Number.MIN_VALUE, FLOW_LIMITS.maxRate), untilNext: notBelowZero })
+  const byShape = pairsOf(id, counting, entries)
+  const run = recordOf<RunWritten>({
+    flights: listOf(flight, FLOW_LIMITS.maxPackets, packets),
+    waits: listOf(wait, FLOW_LIMITS.maxPackets, packets),
+    emitters: listOf(emitter, LIMITS.nodes, entries),
+    turns: byShape,
+    colourTurns: byShape,
+    handled: byShape,
+    pulses: pairsOf(id, pairsOf(orNull(colour), share, entries), entries),
+    numbers: recordOf<RunNumbers>({ rng: finite, first: finite, second: finite, nextId: counting, time: notBelowZero, emitted: counting, delivered: counting, dropped: counting, looped: counting, refused: counting }),
+  })
+  const simple = recordOf<Extract<FlowControl, { kind: 'play' | 'pause' | 'stop' }>>({ kind: oneOf(SIMPLE_CONTROLS) })
+  const burst = recordOf<{ kind: 'burst'; from: ID[]; alone: boolean }>({ kind: oneOf<'burst'>({ burst: true }), from: shapes, alone: flag })
+  return {
+    atPress: recordOf<FlowAtPress>({ playing: flag, run: orNull(run) }),
+    control: (value) => (isRaw(value) && own(value, 'kind') === 'burst' ? burst(value) : simple(value)),
+  }
+}
+
+/** Whether nothing flows in a take with this flow: no run at the press, not playing, and nothing asked. */
+const standsStill = (flow: TakeFlow): boolean => flow.run === null && !flow.playing && flow.controls.length === 0
+
+/** The flow at the press as it is laid before the reader of the writer: each table by keys as a list of pairs, and no topology. */
+function atPressOf({ playing, run }: TakeFlow): unknown {
+  if (run === null) return { playing, run }
+  const { flights, waits, emitters, numbers } = run
+  const pulses = [...run.pulses].map(([shape, levels]) => [shape, [...levels]])
+  return { playing, run: { flights, waits, emitters, turns: [...run.turns], colourTurns: [...run.colourTurns], handled: [...run.handled], pulses, numbers } }
+}
+
+/**
+ * A run on the drawing at the press: what is placed where the drawing has no shape or connector for it is
+ * dropped. The writer and the reader both lay a run through it, so a text holds of a run what is read of it.
+ */
+function onDrawing(run: RunWritten, drawing: ArchDocument): RunWritten {
+  const shape = (one: ID): boolean => Object.hasOwn(drawing.nodes, one)
+  const connector = (one: ID): boolean => Object.hasOwn(drawing.edges, one)
+  const ofShapes = <Value>(pairs: Pairs<ID, Value>): Pairs<ID, Value> => pairs.filter(([one]) => shape(one))
+  return {
+    flights: run.flights.filter((flight) => connector(flight.edgeId)),
+    waits: run.waits.filter((wait) => (wait.kind === WAITS_ON_CONNECTOR ? connector(wait.edgeId) : shape(wait.nodeId))),
+    emitters: run.emitters.filter((emitter) => shape(emitter.nodeId)),
+    turns: ofShapes(run.turns),
+    colourTurns: ofShapes(run.colourTurns),
+    handled: ofShapes(run.handled),
+    pulses: ofShapes(run.pulses),
+    numbers: run.numbers,
+  }
+}
+
+/** The flow at the press as a text holds it: its run on the drawing at the press. */
+const pressedOn = ({ playing, run }: FlowAtPress, drawing: ArchDocument): FlowAtPress => ({ playing, run: run && onDrawing(run, drawing) })
+
+const NO_ROUTES = new Map<ID, never>()
+
+/**
+ * The run of a written take as the simulation takes one back, on the drawing at the press: the topology holds
+ * the settings of the drawing and nothing that carries.
+ */
+function runOn(run: RunWritten, drawing: ArchDocument): FlowSnapshot {
+  const { flights, waits, emitters, turns, colourTurns, handled, pulses, numbers } = onDrawing(run, drawing)
+  return {
+    topology: buildTopology(drawing, NO_ROUTES, () => false),
+    flights: flights.map((flight) => ({ ...flight, gone: false })),
+    waits: waits.map((wait) => ({ ...wait, gone: false })),
+    emitters,
+    turns: new Map(turns),
+    colourTurns: new Map(colourTurns),
+    handled: new Map(handled),
+    pulses: new Map(pulses.map(([one, levels]) => [one, new Map(levels)])),
+    numbers,
+  }
+}
+
+/** A control as the drawing on the stage takes it: a burst without the shapes that the stage does not hold. */
+function controlOn(control: FlowControl, onStage: ArchDocument): FlowControl {
+  return control.kind === 'burst' ? { ...control, from: control.from.filter((shape) => Object.hasOwn(onStage.nodes, shape)) } : control
+}
 
 /** The time of an event: a number that is not before the event before it and not past the longest take. */
 function timeOf(value: unknown, last: number, at: number): number {
@@ -396,10 +614,10 @@ function laidOut(): { lay: (part: string) => void; text: () => string } {
   }
 }
 
-/** The entries of the three tracks of a take in the order of their times: at one time a state first, then a pose, then a way of looking. */
-function* inOrder(take: Take): Generator<{ track: number; at: number; ms: number }> {
-  const tracks: ReadonlyArray<ReadonlyArray<At<unknown>>> = [take.states, take.poses, take.looks]
-  const next = [0, 0, 0]
+/** The entries of the tracks of a take in the order of their times: at one time a state first, then a pose, then a way of looking, then what was asked of the flow. */
+function* inOrder(take: Take, controls: ReadonlyArray<At<FlowControl>>): Generator<{ track: number; at: number; ms: number }> {
+  const tracks: ReadonlyArray<ReadonlyArray<At<unknown>>> = [take.states, take.poses, take.looks, controls]
+  const next = tracks.map(() => 0)
   for (;;) {
     let first = -1
     for (let track = 0; track < tracks.length; track += 1) {
@@ -417,14 +635,20 @@ function* inOrder(take: Take): Generator<{ track: number; at: number; ms: number
  */
 export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
   return answered(() => {
-    const events = take.states.length + take.poses.length + take.looks.length
+    const flow = take.flow && !standsStill(take.flow) ? take.flow : undefined
+    const controls = flow?.controls ?? []
+    if (controls.length > TAKE_CONTROLS_MOST) throw new Refusal(SAYS.tooManyControls('keeps'))
+    const events = take.states.length + take.poses.length + take.looks.length + controls.length
     if (events > TAKE_MOST_EVENTS) throw new Refusal(SAYS.tooManyEvents(events, 'keeps'))
+    const flowOf = flowReaders('keeps')
     const { noted: notedAtPress, ...head } = headOf({ made: beside.made, length: take.length, full: take.full, look: take.look, stage: beside.stage, ...take.head })
     const out = laidOut()
     const placesOf = heldTo(TAKE_MOST_PLACES, 'place', 'keeps')
     const partsHeld = heldTo(TAKE_MOST_PARTS, 'part', 'keeps')
     out.lay(`{"format":${text(markWritten('recording'))},"version":${VERSION},"head":${text({ name: take.drawing.name, ...head, ...notedAtPress })}`)
-    out.lay(`,"start":{${whole(take.drawing, 0, partsHeld)},"pose":${text(need(orNull(pose)(take.pose), START))}},"events":[`)
+    out.lay(`,"start":{${whole(take.drawing, 0, partsHeld)},"pose":${text(need(orNull(pose)(take.pose), START))}`)
+    if (flow) out.lay(`,"flow":${text(pressedOn(need(flowOf.atPress(atPressOf(flow)), START), take.drawing))}`)
+    out.lay('},"events":[')
     let last = 0
     let written = 0
     const bodies = [
@@ -442,8 +666,9 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       },
       (at: number): string => `"kind":"pose","pose":${text(need(pose(take.poses[at].is), written))}`,
       (at: number): string => `"kind":"look","look":${text(need(look(take.looks[at].is), written))}`,
+      (at: number): string => `"kind":"flow","control":${text(need(flowOf.control(controls[at].is), written))}`,
     ]
-    for (const { track, at, ms } of inOrder(take)) {
+    for (const { track, at, ms } of inOrder(take, controls)) {
       last = timeOf(ms, last, written)
       out.lay(`${written === 0 ? '' : ','}{"ms":${text(last)},${bodies[track](at, last)}}`)
       written += 1
@@ -501,10 +726,13 @@ function read(written: string, counted?: Counted): TakeRead {
   const poseAtPress = need(orNull(pose)(own(start, 'pose')), START)
   const partsHeld = heldTo(TAKE_MOST_PARTS, 'part', 'reads', counted)
   const drawing = drawingRead(own(start, 'drawing'), need(way(own(start, 'way')), START), 0, partsHeld, counted)
+  const flowOf = flowReaders('reads', counted)
+  const flowAtPress = own(start, 'flow') === undefined ? undefined : need(flowOf.atPress(own(start, 'flow')), START)
 
   const states: Array<At<ArchDocument>> = []
   const poses: Array<At<CameraPose>> = []
   const looks: Array<At<TakeLook>> = []
+  const controls: Array<At<FlowControl>> = []
   const placesOf = heldTo(TAKE_MOST_PLACES, 'place', 'reads', counted)
   let onStage = drawing
   let last = 0
@@ -528,14 +756,19 @@ function read(written: string, counted?: Counted): TakeRead {
     const kind = own(event, 'kind')
     if (kind === 'pose') poses.push({ ms, is: need(pose(own(event, 'pose')), at) })
     else if (kind === 'look') looks.push({ ms, is: need(look(own(event, 'look')), at) })
-    else {
+    else if (kind === 'flow') {
+      if (controls.length >= TAKE_CONTROLS_MOST) throw new Refusal(SAYS.tooManyControls('reads'))
+      controls.push({ ms, is: controlOn(need(flowOf.control(own(event, 'control')), at), onStage) })
+    } else {
       const next = turned(kind, event, ms, at)
       if (next === undefined) return
       onStage = next
       states.push({ ms, is: next })
     }
   })
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, length, full }
+  const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
+  const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

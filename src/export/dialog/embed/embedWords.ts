@@ -23,7 +23,9 @@ export const EMBED_WORDS = {
   row: 'Embed in HTML',
   about: 'A live diagram for your own page',
   lead: 'Paste this into a page of your own. The diagram shows there in 2D and 3D: people can look around and zoom, and cannot change it.',
+  /** Said at the head of the panel once the viewer is published; until then `notYet` stands there. */
   loads: `A page with this block needs the internet: it loads the ${NAME.display} viewer from ${new URL(VIEWER_BASE).host} when it opens.`,
+  notYet: 'The viewer that shows the diagram is not published yet. Until it is, a page with this block shows one line of text in place of the diagram.',
   holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
   opensIn: 'Opens in',
   height: 'Height',
@@ -32,6 +34,18 @@ export const EMBED_WORDS = {
   copyBlock: EMBED_STACK[0].copy,
   sheet: 'Your page',
   savePage: 'Save as an HTML page',
+  /** Said by the button that saves a page once the viewer is published; until then `pageNotYet` stands there. */
   pageIs: 'A complete page that already holds this diagram: like the block, it needs the internet to show it.',
+  pageNotYet: 'The saved page shows no diagram until the viewer is published.',
   close: 'Close',
 } as const
+
+/**
+ * What the panel says of the viewer, at its head and by the button that saves a page. While the viewer is not
+ * published a page shows no diagram, and both places say so in the place of what they say of a viewer that
+ * answers. It is a state of the product and not of the drawing: the block is copied and the page is saved all
+ * the same, for whoever prepares a page.
+ */
+export function viewerSaid(published: boolean): { head: string; byPage: string } {
+  return published ? { head: EMBED_WORDS.loads, byPage: EMBED_WORDS.pageIs } : { head: EMBED_WORDS.notYet, byPage: EMBED_WORDS.pageNotYet }
+}

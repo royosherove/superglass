@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_GESTURES, leftDragOnEmpty } from '../../pointer/gestures'
 import { loadSample } from '../../samples'
 import { bridge } from '../../scene/bridge'
 import { cancelActiveGesture, edgeDoubleClick, edgePointerDown, nodeDoubleClick, nodePointerDown } from '../../scene/interaction/controller'
@@ -68,13 +69,14 @@ describe('a press of a reader on the still stage', () => {
     expect([selected(), stopped()]).toEqual([{ shapes: 0, connectors: 0 }, false])
   })
 
-  it('hands the drag of the left button to the camera as an orbit, and no drag of another button', () => {
+  it('hands the drag of the left button to the camera as the defaults of the app have it on an empty place, a pan, and no drag of another button', () => {
     const leftDragMoves = vi.fn()
     bridge.camera = { leftDragMoves } as unknown as typeof bridge.camera
     leftDragIsTheCameras({ button: 2 })
     leftDragIsTheCameras({ button: 1 })
     expect(leftDragMoves).not.toHaveBeenCalled()
     leftDragIsTheCameras({ button: 0 })
-    expect(leftDragMoves.mock.calls).toEqual([['orbit']])
+    expect(leftDragMoves.mock.calls).toEqual([[leftDragOnEmpty(DEFAULT_GESTURES, false)]])
+    expect(leftDragMoves.mock.calls).toEqual([['pan']])
   })
 })

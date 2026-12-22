@@ -550,6 +550,9 @@ refused.
 A page with the block loads the viewer over the network when it is opened, a page that the command wrote and a
 page of your own alike, unless the browser has kept the viewer.
 
+The viewer is not published yet. Until it is, a page with the block shows one line of text in place of the
+diagram.
+
 A picture whose bytes a workspace stores outside the diagram is not in the block, and neither is a 3D model
 that a shape stands by. A note on standard error says how many of each there are: the embedded diagram shows
 the places of such pictures without the pictures, and the shapes of such models without the models.

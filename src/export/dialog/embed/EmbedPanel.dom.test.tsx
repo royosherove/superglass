@@ -20,6 +20,14 @@ import { embedSaid, FIELD_SHOWS } from './embedSaid'
 import type { EmbedMade } from './embedSaid'
 import { EMBED_STACK, EMBED_WORDS } from './embedWords'
 
+/** Whether the viewer is published, as a row sets it. The rows of the panel of a published viewer run with it true. */
+const viewer = vi.hoisted(() => ({ published: true }))
+vi.mock('../../../embed/block/blockAddress.mjs', async (original) => ({
+  ...(await original<typeof import('../../../embed/block/blockAddress.mjs')>()),
+  get VIEWER_IS_PUBLISHED() {
+    return viewer.published
+  },
+}))
 vi.mock('../../download', async (original) => ({ ...(await original<typeof import('../../download')>()), downloadBlob: vi.fn() }))
 vi.mock('../../../embed/block/makeBlock', async (original) => {
   const real = await original<typeof import('../../../embed/block/makeBlock')>()
@@ -89,6 +97,7 @@ afterEach(() => {
   host.remove()
   window.getSelection()?.removeAllRanges()
   useEmbedRow.getState().rest()
+  viewer.published = true
   vi.mocked(makeBlock).mockClear()
   vi.mocked(downloadBlob).mockClear()
 })
@@ -282,6 +291,42 @@ describe('a drawing past what the embedded viewer draws', () => {
   it('is not said of a small drawing', () => {
     draw(quay())
     expect(sentences()).not.toContain(EMBED_WORDS.pastViewer)
+  })
+})
+
+describe('the panel while the viewer is not published', () => {
+  const save = () => button(3)
+
+  beforeEach(() => {
+    viewer.published = false
+  })
+
+  it('says so at its head, in the place of the sentence that says where the viewer is loaded from', () => {
+    draw(quay())
+    expect(sentences().slice(0, 3)).toEqual([EMBED_WORDS.lead, EMBED_WORDS.notYet, EMBED_WORDS.holds])
+    expect(sentences()).not.toContain(EMBED_WORDS.loads)
+  })
+
+  it('says by the button that saves a page that the page shows no diagram, as the one sentence there and the last of the panel', () => {
+    draw(quay())
+    expect([sentences().at(-1), [...save().parentElement!.querySelectorAll('p')].map((p) => p.textContent)]).toEqual([EMBED_WORDS.pageNotYet, [EMBED_WORDS.pageNotYet]])
+    expect(sentences()).not.toContain(EMBED_WORDS.pageIs)
+  })
+
+  it('says both as the sentences that they stand for are said: no alert, no icon, no class of their own', () => {
+    draw(quay())
+    const said = [...host.querySelectorAll('p')].filter((p) => [EMBED_WORDS.notYet, EMBED_WORDS.pageNotYet].includes(p.textContent as never))
+    expect(said.map((p) => [p.className, p.children.length, p.getAttribute('role')])).toEqual(Array(2).fill(['xd__embed-says', 0, null]))
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  })
+
+  it('leaves every button live: the block is copied and the page is saved as they are', async () => {
+    const made = draw(quay())
+    expect(buttons().map((one) => one.disabled)).toEqual([false, false, false, false])
+    await press(0)
+    expect(clipboard.held).toBe(made.block)
+    act(() => save().click())
+    expect(downloadBlob).toHaveBeenCalledTimes(1)
   })
 })
 

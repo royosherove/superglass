@@ -8,12 +8,15 @@ import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../src/embed/block/bl
 import { TOUCH_STANDS } from '../src/embed/viewer/readerBarShows.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
+import { TECH } from '../src/name.mjs'
+import { CLICK_TRAVEL, DEFAULT_GESTURES, give } from '../src/pointer/gestures.ts'
 
 // A diagram as a guest in a page of a person's own: a made-up report with two diagrams, text above, between
 // and under them, opened by its file address with the viewer's file beside it. The build of this file is the
 // build of `npm run build:viewer` with one thing more: the script of its frame ends with a handle that reads
 // where the camera stands, which camera it is and the revision of the drawing, so that a case can see whether a
-// wheel or a control of the bar moved the view, and that nothing changed the drawing.
+// wheel or a control of the bar moved the view, and that nothing changed the drawing; and with it which way the
+// camera looks, where a place of the ground is drawn, which shape the pointer is on and which diagram is open.
 
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 } })
@@ -25,7 +28,36 @@ const SCRIPT_LINE = `<script async src="${VIEWER_FILE}"></script>`
 const WITH_A_HANDLE = `import ${JSON.stringify(join(ROOT, 'src/embed/viewer/viewerFrame.tsx'))}
 import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
 import { useDoc } from ${JSON.stringify(join(ROOT, 'src/store/docStore'))}
+import { useUI } from ${JSON.stringify(join(ROOT, 'src/store/uiStore'))}
+const drawnAt = (place) => {
+  const { camera, gl } = bridge.store.getState()
+  const box = gl.domElement.getBoundingClientRect()
+  place.project(camera)
+  return { x: box.left + ((place.x + 1) / 2) * box.width, y: box.top + ((1 - place.y) / 2) * box.height }
+}
 Object.assign(window, {
+  __looks: () => {
+    const { camera } = bridge.store.getState()
+    return camera.getWorldDirection(camera.position.clone()).toArray().map((part) => Math.round(part * 1000))
+  },
+  __ground: ({ x, y }) => {
+    const { camera, gl } = bridge.store.getState()
+    const box = gl.domElement.getBoundingClientRect()
+    const through = (depth) => camera.position.clone().set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2, depth).unproject(camera)
+    const [near, far] = [through(-1), through(1)]
+    const part = near.y / (near.y - far.y)
+    return { x: near.x + (far.x - near.x) * part, z: near.z + (far.z - near.z) * part }
+  },
+  __drawnAt: ({ x, z }) => drawnAt(bridge.store.getState().camera.position.clone().set(x, 0, z)),
+  __marks: () => {
+    const at = []
+    bridge.store.getState().scene.traverse((thing) => {
+      if (thing.name === 'node-badge') at.push(drawnAt(thing.getWorldPosition(thing.position.clone())))
+    })
+    return at
+  },
+  __hovered: () => useUI.getState().hoveredNodeId,
+  __open: () => useDoc.getState().doc.openDiagramId ?? null,
   __camera: () => bridge.store.getState().camera.type,
   __revision: () => useDoc.getState().revision,
   __view: () => {
@@ -195,6 +227,174 @@ test('a right press on a diagram gives the menu of the browser; after a right dr
       return canvas.dispatchEvent(new MouseEvent('contextmenu', { ...at, clientX: 200 + moved }))
     }, moved)
   expect([await menuAfter(0), await menuAfter(60), await menuAfter(1)]).toEqual([true, false, true])
+})
+
+type Point = { x: number; y: number }
+/** A place of the ground of a drawing. */
+type Place = { x: number; z: number }
+
+/** What the handle of a frame answers beside the view, the camera and the revision. */
+interface Handle {
+  /** Which way the camera looks, in thousandths. */
+  __looks: () => number[]
+  /** The place of the ground that is drawn at a point of the frame. */
+  __ground: (at: Point) => Place
+  /** Where in the frame a place of the ground is drawn. */
+  __drawnAt: (place: Place) => Point
+  /** Where in the frame the marks of the shapes with a diagram inside are drawn. */
+  __marks: () => Point[]
+  __hovered: () => string | null
+  __open: () => string | null
+}
+
+const asked = <Read extends keyof Handle>(stage: Frame, read: Read, ...told: Parameters<Handle[Read]>): Promise<ReturnType<Handle[Read]>> =>
+  stage.evaluate(([read, told]) => ((window as unknown as Handle)[read] as (...all: unknown[]) => unknown)(...told), [read, told] as const) as Promise<ReturnType<Handle[Read]>>
+
+/** The first diagram of the report in the view asked, at rest, with the way from a place of its ground to the page and back. */
+async function diagramIn(page: Page, shown: 'flat' | 'space') {
+  const { first: stage, at: middle, said } = await twoDiagrams(page)
+  const box = (await frameIn(blocks(page).nth(0)).boundingBox())!
+  if (shown === 'space') {
+    const flat = await cameraOf(stage)
+    await control(stage, 'space').click()
+    await expect.poll(() => cameraOf(stage)).not.toBe(flat)
+  }
+  await atRest(stage)
+  const drawnAt = async (place: Place): Promise<Point> => {
+    const at = await asked(stage, '__drawnAt', place)
+    return { x: box.x + at.x, y: box.y + at.y }
+  }
+  const under = (at: Point): Promise<Place> => asked(stage, '__ground', { x: at.x - box.x, y: at.y - box.y })
+  return { stage, box, middle, said, drawnAt, under }
+}
+
+/** A press that travels: a few moves of the mouse with a button down, and a key held where one is named. */
+async function dragged(page: Page, from: Point, by: Point, how: { button?: 'left' | 'right'; held?: 'Control' | 'Meta' } = {}): Promise<void> {
+  if (how.held) await page.keyboard.down(how.held)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down({ button: how.button })
+  for (const step of [1, 2, 3, 4]) await page.mouse.move(from.x + (by.x * step) / 4, from.y + (by.y * step) / 4)
+  await page.mouse.up({ button: how.button })
+  if (how.held) await page.keyboard.up(how.held)
+}
+
+/** How far a point of the page lies from another, in pixels. */
+const apart = (one: Point, other: Point): number => Math.hypot(one.x - other.x, one.y - other.y)
+
+/** How far from the pointer a place may be drawn after a drag that began on it: the first pixels of a press are no drag yet. */
+const WITH_THE_POINTER = 12
+
+test.describe('with a mouse the view moves as on the canvas of the app', () => {
+  for (const [name, shown] of [
+    ['2D', 'flat'],
+    ['3D', 'space'],
+  ] as const) {
+    test(`a left drag that begins on a shape pans the ${name} view and turns nothing, with Ctrl or Cmd held too, and the drawing stays as it was`, async ({ page }) => {
+      const { stage, drawnAt, said } = await diagramIn(page, shown)
+      const [revision, looked] = [await revisionOf(stage), await asked(stage, '__looks')]
+      const proofing = diagram.nodes.n_proof.position as Place
+      for (const [held, by] of [
+        [undefined, { x: -200, y: 40 }],
+        ['Control', { x: 200, y: -40 }],
+        ['Meta', { x: -200, y: 40 }],
+      ] as const) {
+        const from = await drawnAt(proofing)
+        await page.mouse.move(from.x, from.y)
+        await expect.poll(() => asked(stage, '__hovered'), { message: 'the press begins on the shape' }).toBe('n_proof')
+        await dragged(page, from, by, { held })
+        await atRest(stage)
+        expect(apart(await drawnAt(proofing), { x: from.x + by.x, y: from.y + by.y }), `${held ?? 'no key'}: the shape went with the pointer`).toBeLessThan(WITH_THE_POINTER)
+        expect(await asked(stage, '__looks'), `${held ?? 'no key'}: the view did not turn`).toEqual(looked)
+      }
+      expect([await revisionOf(stage), said]).toEqual([revision, []])
+    })
+
+    test(`the wheel with no key zooms the ${name} view about the pointer: far from the middle of the frame, the place under the pointer stays under it`, async ({ page }) => {
+      const { stage, box, drawnAt, under, said } = await diagramIn(page, shown)
+      const pointer = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.7 }
+      await page.mouse.move(pointer.x, pointer.y)
+      for (const turn of [-240, 480]) {
+        const [before, place] = [await atRest(stage), await under(pointer)]
+        await page.mouse.wheel(0, turn)
+        await expect.poll(() => view(stage)).not.toEqual(before)
+        await atRest(stage)
+        expect(apart(await drawnAt(place), pointer), `after a wheel of ${turn}`).toBeLessThanOrEqual(2)
+      }
+      expect([await scrolled(page), said]).toEqual([0, []])
+    })
+  }
+
+  test('a right drag moves the flat view, which never turns, and turns the 3D view', async ({ page }) => {
+    const { stage, middle, drawnAt, said } = await diagramIn(page, 'flat')
+    const proofing = diagram.nodes.n_proof.position as Place
+    const [looked, from] = [await asked(stage, '__looks'), await drawnAt(proofing)]
+    await dragged(page, middle, { x: -120, y: 0 }, { button: 'right' })
+    await atRest(stage)
+    expect(apart(await drawnAt(proofing), { x: from.x - 120, y: from.y })).toBeLessThan(WITH_THE_POINTER)
+    expect(await asked(stage, '__looks')).toEqual(looked)
+    await control(stage, 'space').click()
+    await expect.poll(() => cameraOf(stage)).not.toBe('OrthographicCamera')
+    await atRest(stage)
+    const inSpace = await asked(stage, '__looks')
+    await dragged(page, middle, { x: -120, y: 0 }, { button: 'right' })
+    await expect.poll(() => asked(stage, '__looks')).not.toEqual(inSpace)
+    expect(said).toEqual([])
+  })
+
+  test('an arrangement of the gestures and a choice of scrolling that the browser keeps for the page change nothing in a diagram', async ({ page }) => {
+    const arranged = JSON.stringify(give(DEFAULT_GESTURES, 'orbit', 'drag').gestures)
+    const kept = Object.fromEntries(
+      TECH.browserPrefix.read.flatMap((prefix: string) => [
+        [`${prefix}pointer`, arranged],
+        [`${prefix}scroll`, 'pan'],
+      ]),
+    )
+    // Runs in the page and in every frame before its own script. A frame that has no storage keeps nothing.
+    await page.addInitScript((kept) => {
+      try {
+        for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value)
+      } catch {
+        // Nothing to keep in.
+      }
+    }, kept)
+    const { stage, box, middle, drawnAt, under, said } = await diagramIn(page, 'space')
+    expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(kept)
+    const looked = await asked(stage, '__looks')
+    await dragged(page, middle, { x: -120, y: 30 })
+    await atRest(stage)
+    expect(await asked(stage, '__looks'), 'the left drag turned nothing').toEqual(looked)
+    const pointer = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.7 }
+    await page.mouse.move(pointer.x, pointer.y)
+    const [before, place] = [await atRest(stage), await under(pointer)]
+    await page.mouse.wheel(0, -240)
+    await expect.poll(() => view(stage)).not.toEqual(before)
+    await atRest(stage)
+    expect(apart(await drawnAt(place), pointer), 'the wheel zoomed about the pointer').toBeLessThanOrEqual(2)
+    await dragged(page, middle, { x: -120, y: 0 }, { button: 'right' })
+    await expect.poll(() => asked(stage, '__looks'), { message: 'the right drag turned the view' }).not.toEqual(looked)
+    expect(said).toEqual([])
+  })
+
+  test('a press on the mark of a shape that travels is a drag and opens nothing; a click on the mark still goes into its diagram', async ({ page }) => {
+    const { stage, box, said } = await diagramIn(page, 'flat')
+    const mark = async (): Promise<Point> => {
+      const marks = await asked(stage, '__marks')
+      expect(marks).toHaveLength(1)
+      return { x: box.x + marks[0].x, y: box.y + marks[0].y }
+    }
+    for (const travel of [CLICK_TRAVEL + 2, 200]) {
+      const from = await mark()
+      await dragged(page, from, { x: -travel, y: 0 })
+      await atRest(stage)
+      // A press that opens a diagram would have begun to by now.
+      await page.waitForTimeout(A_MOVE)
+      expect(await asked(stage, '__open'), `after a press that travelled ${travel} pixels`).toBeNull()
+    }
+    const now = await mark()
+    await page.mouse.click(now.x, now.y)
+    await expect.poll(() => asked(stage, '__open')).toBe(diagram.nodes.n_oven.explodesTo)
+    expect(said).toEqual([])
+  })
 })
 
 test.describe('the bar of a reader', () => {

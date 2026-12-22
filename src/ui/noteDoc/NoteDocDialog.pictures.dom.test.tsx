@@ -13,7 +13,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { ADD_PICTURE, PICTURE_HELP, PICTURE_MISSING, PICTURE_SHOWS } from '../explain/words'
 import { pointOf } from './asLooks/noteLooksPlaces'
-import { NOTE_HAS_AS_MANY, PICTURE_TROUBLES } from './noteDocBound'
+import { NOTE_HAS_AS_MANY, PICTURE_TROUBLES, REST_NOT_TRIED } from './noteDocBound'
 import { NOTE_DOC } from './noteDocCommands'
 import { NoteDocDialog } from './NoteDocDialog'
 import { PICTURE_TYPES } from './noteDocHand'
@@ -395,6 +395,17 @@ describe('a file that is let go on the editor of a sticky note', () => {
     act(() => button(MODES[0].label).click())
     stand(1, 8)
   }
+  /** The two places that are typed into, each with whether its way of typing is "As it looks". */
+  const TYPED_INTO: Array<[string, boolean]> = [
+    ['the field', false],
+    ['the look that is typed into', true],
+  ]
+  /** So many files that say they are PNG pictures, no two of the same size: or as `of` makes each. */
+  const many = (count: number, of = (n: number): File => new File(['c'.repeat(n + 1)], `casting-${n}.png`, { type: 'image/png' })): File[] => Array.from({ length: count }, (_, n) => of(n))
+  /** Every file of a drop of thousands has been through, where each is handed on: a row counts what the door was asked for after it. */
+  const allThrough = async (): Promise<void> => {
+    for (let round = 0; round < 1_500; round += 1) await arrived()
+  }
   /** The words of the note and the pictures that are drawn, as the way of typing shows them. */
   const stands = (asItLooks: boolean) => (asItLooks ? [looks().textContent, shown(looks())] : [field().value, shown(look())])
 
@@ -460,17 +471,74 @@ describe('a file that is let go on the editor of a sticky note', () => {
     expect([field().value, shown(look()), said().includes(sentence)]).toEqual([BEGAN, [], true])
   })
 
-  it.each([
-    ['the field', false],
-    ['the look that is typed into', true],
-  ])('500 picture files on %s of a note with no picture: the door is asked for four and never again, and the dialog says once how many a note holds', async (_where, asItLooks) => {
+  it.each(TYPED_INTO)('500 picture files on %s of a note with no picture: the door is asked for four and never again, and the dialog says once how many a note holds', async (_where, asItLooks) => {
     await open()
     if (asItLooks) act(() => button(MODES[0].label).click())
     const next = heldDoor()
-    expect(await letGo(asItLooks ? looks() : field(), Array.from({ length: 500 }, () => FILE))).toBe(true)
+    expect(await letGo(asItLooks ? looks() : field(), many(500))).toBe(true)
     for (let n = 0; n < 8; n += 1) await next(large(HEAD.length + 4, String.fromCharCode(68 + n)))
     expect(vi.mocked(encode)).toHaveBeenCalledTimes(EXPLAIN_LIMITS.pictures)
     expect([shown(asItLooks ? looks() : look()).length, said().filter((one) => one === NOTE_HAS_AS_MANY).length]).toEqual([EXPLAIN_LIMITS.pictures, 1])
+  })
+
+  it.each(TYPED_INTO)('5,000 files on %s that say they are pictures and cannot be read as one: the door is asked for as many as a note keeps and four more, and the dialog says once why the last one added nothing and then that the rest were not tried', async (_where, asItLooks) => {
+    await open()
+    if (asItLooks) act(() => button(MODES[0].label).click())
+    vi.mocked(encode).mockRejectedValue(new Error('The picture could not be decoded'))
+    expect(await letGo(asItLooks ? looks() : field(), many(5_000))).toBe(true)
+    await allThrough()
+    expect(vi.mocked(encode)).toHaveBeenCalledTimes(EXPLAIN_LIMITS.pictures + 4)
+    expect([shown(asItLooks ? looks() : look()), said().filter((one) => one.includes(REST_NOT_TRIED))]).toEqual([[], [`${PICTURE_TROUBLES.unreadable} ${REST_NOT_TRIED}`]])
+  })
+
+  it('500 files of the same bytes on the look that is typed into: the door is asked for one, the look shows it once, and the dialog says that the rest were not tried', async () => {
+    await open()
+    act(() => button(MODES[0].label).click())
+    vi.mocked(encode).mockResolvedValue(from(THIRD))
+    expect(await letGo(looks(), many(500, (n) => new File(['one casting'], `copy-${n}.png`, { type: 'image/png' })))).toBe(true)
+    await allThrough()
+    expect(vi.mocked(encode)).toHaveBeenCalledTimes(1)
+    expect([shown(looks()), said().filter((one) => one === REST_NOT_TRIED).length]).toEqual([[THIRD], 1])
+  })
+
+  it('a file of another kind and then 500 files of the same bytes on the look that is typed into: the dialog says which pictures a note takes and then that the rest were not tried', async () => {
+    await open()
+    act(() => button(MODES[0].label).click())
+    vi.mocked(encode).mockResolvedValue(from(THIRD))
+    const files = [new File(['words'], 'shift.txt', { type: 'text/plain' }), ...many(500, (n) => new File(['one casting'], `copy-${n}.png`, { type: 'image/png' }))]
+    expect(await letGo(looks(), files)).toBe(true)
+    await allThrough()
+    expect([shown(looks()), said().filter((one) => one.includes(REST_NOT_TRIED))]).toEqual([[THIRD], [`${NOT_OF_FOUR_KINDS} ${REST_NOT_TRIED}`]])
+  })
+
+  it('four files of the same bytes on the field: each takes a place of the note, as four pictures that differ do', async () => {
+    await open()
+    const next = heldDoor()
+    expect(await letGo(field(), many(4, () => FILE))).toBe(true)
+    for (let n = 0; n < 4; n += 1) await next(PNG)
+    expect([vi.mocked(encode).mock.calls.length, shown(look())]).toEqual([4, [PNG, PNG, PNG, PNG]])
+  })
+
+  it('files of another kind are none of the few: after 5,000 text files, the four pictures of the same drop all come in', async () => {
+    await open()
+    const next = heldDoor()
+    await letGo(field(), [...many(5_000, (n) => new File(['words'], `shift-${n}.txt`, { type: 'text/plain' })), ...many(4)])
+    for (let n = 0; n < 4; n += 1) await next(large(HEAD.length + 4, String.fromCharCode(68 + n)))
+    expect([vi.mocked(encode).mock.calls.length, shown(look()).length, said().includes(REST_NOT_TRIED)]).toEqual([4, 4, false])
+  })
+
+  it('the dialog is closed while the first picture of a drop is at the door: no file after it is handed to the door, the note keeps no picture, and the dialog opened again shows none', async () => {
+    await open()
+    const next = heldDoor()
+    await letGo(field(), many(3))
+    key({ key: 'Escape' })
+    await next(THIRD)
+    await allThrough()
+    expect([vi.mocked(encode).mock.calls.length, note().pictures]).toEqual([1, undefined])
+    await open()
+    await next(THIRD)
+    await allThrough()
+    expect([vi.mocked(encode).mock.calls.length, field().value, shown(look())]).toEqual([1, BEGAN, []])
   })
 
   it.each([

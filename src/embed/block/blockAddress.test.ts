@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_BASE, VIEWER_FILE } from './blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_BASE, VIEWER_FILE, VIEWER_IS_PUBLISHED } from './blockAddress.mjs'
 
 const ROOT = resolve(__dirname, '../../..')
 const read = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8')
@@ -36,5 +36,9 @@ describe('the address of the viewer of an embedded diagram', () => {
     const host = new URL(VIEWER_BASE).host
     const typed = ['src', 'cli', 'server', 'mcp', 'scripts'].flatMap(codeOf).filter((file) => read(file).includes(host))
     expect(typed.sort()).toEqual(['scripts/name-guard.mjs', 'src/embed/block/blockAddress.mjs'])
+  })
+
+  it('is said not to answer yet by the page of the commands for as long as the viewer is not published: whoever turns the fact takes the sentence out', () => {
+    expect(read('docs/cli.md').replace(/\s+/g, ' ').includes('The viewer is not published yet.')).toBe(!VIEWER_IS_PUBLISHED)
   })
 })

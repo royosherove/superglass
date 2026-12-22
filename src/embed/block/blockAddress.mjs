@@ -22,3 +22,6 @@ export const VIEWER_FILE = 'viewer.min.js'
 
 /** The address that the script line of a block names. */
 export const VIEWER_ADDRESS = `${VIEWER_BASE}/${BLOCK_CONTRACT}/${VIEWER_FILE}`
+
+/** Whether that address answers with the viewer: it is turned to true in the change that follows the first time the viewer is published. */
+export const VIEWER_IS_PUBLISHED = false

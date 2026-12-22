@@ -241,16 +241,23 @@ export function refuseLyingTwice(dir: string, id: string): void {
   if (lying.length > 1) throw new WorkspaceError('unreadable', liesTwice(id, lying))
 }
 
-/** The two ways on of each door that writes where its caller says, in the words of that door: of an export, of a new diagram, and of a copy. */
+/** Said after a way on that names the file that is there. */
+const REPLACES = ', which replaces what that file holds'
+
+/**
+ * The ways on of each door that writes where its caller says, in the words of that door: of an export, of a new
+ * diagram, of a copy, and of an export that an agent asks for, which never replaces the file of a diagram.
+ */
 const WAYS_ON = {
-  export: (there: string): string => `export to another name or folder, or to ${there}`,
-  new: (there: string): string => `write the new diagram to a file of another name or in another folder, or to ${there} with --force`,
-  copy: (there: string): string => `write the copy to another name or folder, or to ${there}`,
+  export: (there: string): string => `export to another name or folder, or to ${there}${REPLACES}`,
+  new: (there: string): string => `write the new diagram to a file of another name or in another folder, or to ${there} with --force${REPLACES}`,
+  copy: (there: string): string => `write the copy to another name or folder, or to ${there}${REPLACES}`,
+  agentExport: (): string => 'export to another name or folder',
 }
 
-/** What is said of a path at which a new file would be an id's second one: the file that is there, and the two ways on of the door that asks. */
+/** What is said of a path at which a new file would be an id's second one: the file that is there, and the ways on of the door that asks. */
 const secondFile = (id: string, there: string, waysOn: (there: string) => string): string =>
-  `${showId(id)} already has a file in the workspace, ${fileSaid(id, there)}, and the workspace opens no diagram that has two files: ${waysOn(fileSaid(id, there))}, which replaces what that file holds.`
+  `${showId(id)} already has a file in the workspace, ${fileSaid(id, there)}, and the workspace opens no diagram that has two files: ${waysOn(fileSaid(id, there))}.`
 
 /**
  * Refuses a path at which a new file would be an id's second one in a workspace's folder: for a door that writes

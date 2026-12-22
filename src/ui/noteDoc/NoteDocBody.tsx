@@ -22,9 +22,9 @@ import { keepsWhatIsRead } from './asLooks/noteDocSteps'
 import { NoteLooksSurface } from './asLooks/NoteLooksSurface'
 import type { NoteLooksHandle } from './asLooks/NoteLooksSurface'
 import { noSteps } from './asLooks/noteLooksTyping'
-import { CUT, NO_ROOM, NOTE_HAS_AS_MANY, PICTURE_TROUBLES, withinBound } from './noteDocBound'
+import { CUT, NO_ROOM, NOTE_HAS_AS_MANY, PICTURE_TROUBLES, restNotTried, withinBound } from './noteDocBound'
 import { noteInHand } from './noteDocCommands'
-import { handOf, PICTURE_TYPES, placeForPicture, roomForPicture } from './noteDocHand'
+import { handOf, PICTURE_TYPES, placeForPicture, roomForPicture, sameAsOne, TAKEN_UP_AT_MOST } from './noteDocHand'
 import { handWithin } from './noteDocHandLetters'
 import { handSteps, wayOfInput } from './noteDocHandSteps'
 import type { Way } from './noteDocHandSteps'
@@ -71,7 +71,10 @@ import './noteDoc.css'
  * (./noteDocHand.ts) and the note gets a line that names one by its place there. A file that is none of the
  * four kinds a note keeps, a picture that is too large as the door wrote it, and one for which the note or the
  * drawing has no room add nothing, and the dialog says which. The door is handed no file once the note has no
- * place for a picture. Of files that are let go nothing but the pictures comes in: no name, no path, no word;
+ * place for a picture, and of the files that come at once no more than a few (`TAKEN_UP_AT_MOST`): the dialog
+ * says why the last of them added nothing, where one added nothing, and that the rest were not tried. Under "As it looks" a file that holds the bytes of one that came with it is
+ * not drawn a second time. Once the dialog is closed no file is taken up and none that is on its way is laid.
+ * Of files that are let go nothing but the pictures comes in: no name, no path, no word;
  * where words of the person's own came with them, a drop is its words, as a paste is. A look that cannot be
  * typed into takes no file.
  *
@@ -126,6 +129,14 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   const firstOfTwo = useRef<HTMLButtonElement>(null)
   const lookLabel = useId()
   const thereLabel = useId()
+  /** True while this dialog stands: the files that came at once are taken up one after another, and it may close before the last. */
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
 
   const type = (next: string, way: Way = 'new'): void => {
     const held = withinBound(next)
@@ -190,35 +201,57 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   /**
    * Takes a picture into the hand, where the note and the drawing have room for it, and names it on a line of
    * its own: in the field with what it shows selected to be typed over, in the look after the line of the caret.
+   * Answers why not, where the note or the drawing has no room for it.
    */
-  const layPicture = (picture: string): void => {
+  const layPicture = (picture: string): string | null => {
     const field = marksField.current?.field
     const at = placeNow()
-    if (at === null) return setTrouble(NOTE_HAS_AS_MANY)
-    if (picture.length > roomForPicture(useDoc.getState().doc, id, hand.current, at)) return setTrouble(DRAWING_IS_FULL)
+    if (at === null) return NOTE_HAS_AS_MANY
+    if (picture.length > roomForPicture(useDoc.getState().doc, id, hand.current, at)) return DRAWING_IS_FULL
     if (!field) {
       // The look writes a picture by its place in the hand: the picture is there, and drawn, before its line is laid.
       flushSync(() => take(at, picture))
       flushSync(() => looks.current?.layPicture(picture))
-      return
+      return null
     }
     const next = ownLine(field.value, field.selectionEnd, pictureMark(PICTURE_SHOWS, at + 1), PICTURE_SHOWS)
-    if (next.value.length > LIMITS.label) return setNoRoom(true)
+    if (next.value.length > LIMITS.label) {
+      setNoRoom(true)
+      return null
+    }
     take(at, picture)
     marksField.current?.lay(next.at, next.at, next)
+    return null
   }
   const addPictures = async (files: readonly Blob[]): Promise<void> => {
     setTrouble(null)
+    /** The files of this call that the door was handed, and how many it took up: those, and each that was found equal to one of them. */
+    const handed: Blob[] = []
+    let takenUp = 0
+    /** Why the last file of this call that added nothing did not: it stays said, first, where the files after the few are passed over. */
+    let why: string | null = null
+    const say = (sentence: string): void => {
+      why = sentence
+      setTrouble(sentence)
+    }
     for (const file of files) {
+      if (!here.current) return
       if (!PICTURE_TYPES.includes(file.type)) {
-        setTrouble(NOT_OF_FOUR_KINDS)
+        say(NOT_OF_FOUR_KINDS)
         continue
       }
-      // Hundreds of files may be let go at once: none is drawn for a note that has no place for it.
+      // Thousands of files may be let go at once: none is drawn for a note that has no place for it, and few are drawn in all.
       if (placeNow() === null) return setTrouble(NOTE_HAS_AS_MANY)
+      if (takenUp === TAKEN_UP_AT_MOST) return setTrouble(restNotTried(why))
+      takenUp += 1
+      // The look names an equal picture by the place of the first, so no place fills: such a file is not drawn again.
+      const again = !marksField.current?.field && (await sameAsOne(file, handed))
+      if (again || !here.current) continue
+      handed.push(file)
       const arrived = await pictureFromFile(file)
-      if ('trouble' in arrived) setTrouble(PICTURE_TROUBLES[arrived.trouble])
-      else layPicture(arrived.picture)
+      if (!here.current) return
+      const whyNot = 'trouble' in arrived ? PICTURE_TROUBLES[arrived.trouble] : layPicture(arrived.picture)
+      if (whyNot !== null) say(whyNot)
     }
   }
   /** A paste that carries a picture adds the picture; any other paste is the field's own, as words. */
