@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A large drawing whose shapes change size again and again, as when an agent lays it out anew,
+  no longer makes the browser tab keep more and more memory during a long sitting.
+- In Settings, Agent's style guide, when the app's server is slow to answer: a text you type after
+  pressing "Put back the app's own" stays in the field when the app's own text is put back, and is
+  saved when you close Settings or leave the field after typing more. "Keep what is there now"
+  also waits while an earlier save of that text is still on its way; rest the pointer on the
+  greyed button, or reach it with Tab, to read why it waits.
+- Draw from a file checks a Terraform file for secrets block by block. A variable, an output or a
+  local that is named like a password, a key or a token, or is marked `sensitive`, and is set to a
+  plain text is held back, wherever in its block the text stands, and so is a line of a heredoc,
+  such as a machine's start script, that sets such a name to a plain value.
+  `superglass draw-from <path>` checks the whole file, also past the part that it prints. You can
+  still send such a file: send the message again in a chat, or add `--send-anyway` to the command.
 - Threat modelling has one more shape, the STRIDE mark: a small violet plate that says which kind
   of threat is meant. A new mark shows a question mark. Type a letter over it, S, T, R, I, D or E,
   or the name of a kind: Spoofing, Tampering, Repudiation, Information disclosure, Denial of
@@ -16,8 +29,11 @@
   repeats across the top of the shape, cut to its outline, and turns with the shape. You see it
   in 3D and in the flat view, in an embedded diagram and in Present. Icons, picture shapes, text,
   figures, 3D model shapes and zones keep their colour. A shape that also has a gradient shows
-  the picture and no gradient. No menu sets a picture on a shape yet: it shows when the file
-  says it. The viewer file grew by 5,313 bytes (1,909 packed).
+  the picture and no gradient. The name of such a shape lies on a small plate in the colour of
+  the shape, so the picture does not cross the words. Pictures that cannot be drawn get one
+  message that counts them and names the first, not one message each. No menu sets a picture
+  on a shape yet: it shows when the file says it. The viewer file grew by 7,362 bytes (2,637
+  packed).
 - A recording is kept when you press Stop. With Record on, open More and choose Recordings… (or
   find it in the list of commands) to see the kept recordings: the drawing's name, the day and the
   length, each with Forget. The list says where they are kept: the folder `.recordings` of your

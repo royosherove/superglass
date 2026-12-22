@@ -25,6 +25,12 @@ export const PUT_BACK_OWN = 'Put back the app’s own'
  */
 export const STYLE_CHANGED_SINCE = 'The style guide was changed after you typed this.'
 
+/**
+ * Said of the greyed button "Keep what is there now", to a pointer that rests on it and to a screen reader: the
+ * button waits for the answer to a save that was sent before.
+ */
+export const KEEP_THERE_WAITS = 'Waits while an earlier save is still on its way.'
+
 /** The button beside the chat's line "Changed the style guide": the way back for that turn. */
 export const PUT_BACK = 'Put back'
 

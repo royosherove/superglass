@@ -264,11 +264,10 @@ describe('a caller that has the whole file in hand', () => {
   /** The function asked as a caller asks it that holds every byte of a file. */
   const askWhole = (name: string, whole: Buffer): Held => held(name, { head: whole.subarray(0, HANDED_MOST + 1), size: whole.length, whole })
 
-  /** Both searches of the whole file and then the rule for the lines that are handed, each asked by itself in that order. */
+  /** Both searches of the whole file behind the lines that are handed and then the rule for all of its text, each asked by itself in that order. */
   const eachAsked = (name: string, whole: Buffer): Seems | null => {
     const { text, cut } = cutAtBound(whole.subarray(0, HANDED_MOST + 1), whole.length)
-    const read = plainLines(text)
-    return keyFurtherOn(whole, cut) ?? stateFurtherOn(whole, read, cut) ?? seemsSecret(name, read)
+    return keyFurtherOn(whole, cut) ?? stateFurtherOn(whole, plainLines(text), cut) ?? seemsSecret(name, plainLines(whole.toString()), true, whole.length)
   }
 
   const STEPS = '      - run: make\n'.repeat(4_000)
@@ -281,7 +280,7 @@ describe('a caller that has the whole file in hand', () => {
   const STATE_WORD_BEHIND: MadeFile = { name: 'layout.json', text: lines('{', '  "lineage": "made-up",', '  "resources": [', BUILT, '  ],', '  "serial": 1,', '  "terraform_version": "1.9.0",', '  "version": 4', '}') }
   const BEHIND = [KEY_FAR_BEHIND, KEY_ACROSS_THE_BOUND, STATE_WORD_BEHIND]
 
-  it('with the whole file in hand the lines that are handed are asked of the rule, and what stands behind them is searched for a private key and a Terraform state', () => {
+  it('with the whole file in hand what stands behind the lines that are handed is searched for a private key and a Terraform state, and then all of its text is asked of the rule', () => {
     const inLengths = [...LONG_LINES, HONEST_LONG_LINE].flatMap((form) => LENGTHS.map((length) => ({ name: form.name, text: longLine(form, length) })))
     for (const { name, text } of [...HARMLESS, ...WITH_A_SECRET, ...inLengths, ...KEYS_READ_WHOLE, ...BEHIND]) {
       const whole = Buffer.from(text)
@@ -310,6 +309,24 @@ describe('a caller that has the whole file in hand', () => {
     const underTheNameOfAPicture = counting(text)
     expect(askWhole('sketch.png', underTheNameOfAPicture.whole).can).toBe('none')
     expect(underTheNameOfAPicture.asked()).toBe(0)
+  })
+
+  it('all of the file is judged, as a caller that read it up to a bound of its own is answered: a secret behind the lines that are handed is a find with its line, and the same lines are handed', () => {
+    // Made up for this row: nobody's value, and of no provider's form.
+    const MADE = 'Made7Up-depot-0042'
+    const late: MadeFile[] = [
+      { name: 'late-pass.yml', text: `${STEPS}env:\n  DEPOT_PASSWORD: ${MADE}\n` },
+      { name: 'late.tf', text: `${'# a line of a made-up file\n'.repeat(4_000)}variable "depot_pass" {\n  type = string\n  default = "${MADE}"\n}\n` },
+    ]
+    const found = [onLine(4_002, 'a password set to a plain value'), onLine(4_003, 'a password set to a plain value under its name')]
+    late.forEach(({ name, text }, at) => {
+      const whole = Buffer.from(text)
+      const answer = askWhole(name, whole)
+      expect([name, answer.seems, answer.never]).toEqual([name, found[at], undefined])
+      expect(answer.seems).toEqual(held(name, { head: whole, size: whole.length, most: whole.length }).seems)
+      expect(answer.handed).toEqual(ask(name, whole).handed)
+      expect(answer.handed?.text).not.toContain(MADE)
+    })
   })
 
   it('a private key or a Terraform state that is found behind the lines is what takes the way on away', () => {

@@ -8,8 +8,7 @@ import type { ID, ShapeKind, Size3 } from '../../model/types'
 import { useSeatPicture } from '../../remote/files'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
-import { notify } from '../overlay/notify'
-import { noRaycast } from './constants'
+import { noRaycast, ON_THE_TOP } from './constants'
 import { AN_IMAGE_SHAPE, pixelsOnCard, usePicture } from './imageTextures'
 import { paintOpacity, usePresencePaint } from './presence'
 import { holdFacePiece } from './shapeFacePiece'
@@ -28,9 +27,6 @@ export const SHAPE_FACE = 'shape-face'
  */
 const FACE_LIFT = 0.02
 
-/** The piece stays in front of the top it lies on at any distance, and behind the line of a pen, which is offset further. */
-const ON_THE_TOP = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } as const
-
 /** What a mesh draws until its piece is laid: nothing. */
 const NO_PIECE = new BufferGeometry()
 
@@ -38,13 +34,11 @@ const NO_PIECE = new BufferGeometry()
  * Holds the picture of `file` for every shape of the stage that wears it: the bytes through the door of the
  * canvas picture, proven by their first bytes before anything is drawn; the share of the stage, asked once a
  * frame for all of them; the load and the turn of a picture shape. It tells the table what the tops draw, and
- * says one sentence where they draw nothing, however many shapes wear the picture. It draws nothing itself.
+ * the sentence of its picture where they draw nothing: the table says one sentence for all the pictures of the
+ * stage (shapeFaceTable.ts). It draws nothing and says nothing itself.
  */
 function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; place: RefObject<Object3D | null> }) {
   const { src, says } = useSeatPicture(file, faceNotDrawn)
-  useEffect(() => {
-    if (says !== undefined) notify(says)
-  }, [says])
   const stands = useCallback((_holder: Object3D, camera: Camera) => faces.stands(file, camera, useUI.getState().selection.nodeIds), [faces, file])
   const { share, weighed } = useFacePictureShare(src, place, stands)
   const within = src !== undefined && share !== null && share > 0
@@ -57,9 +51,6 @@ function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; 
   const unread = within && picture.status !== 'ready' && picture.status !== 'loading'
   // A picture that the door handed over and that the stage does not draw: it gets no share of the pixels, or it cannot be read.
   const why = src === undefined ? null : share === 0 ? 'no-share' : unread ? 'unread' : null
-  useEffect(() => {
-    if (why !== null) notify(faceNotDrawn(file.name, why))
-  }, [why, file.name])
   // A picture that turns out heavier than it asked for waits until the count has answered its true weight.
   const tooHeavy = pixels !== null && share !== null && pixels > share
   const turn = useDrawingTurn(pixels !== null && !tooHeavy ? pixels : null)
@@ -70,6 +61,11 @@ function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; 
     if (drawn !== null) faces.shows(file, drawn)
     else if (none) faces.shows(file, null)
   }, [faces, file, drawn, none])
+  // The same of its sentence: a holder that still asks leaves what the table was told of the picture.
+  const undrawn = says ?? (why === null ? null : faceNotDrawn(file.name, why))
+  const rests = drawn !== null || src === undefined || why !== null
+  const byShare = why === 'no-share'
+  useEffect(() => faces.tells(file, rests ? { says: undrawn, byShare } : 'asks'), [faces, file, undrawn, rests, byShare])
   return null
 }
 

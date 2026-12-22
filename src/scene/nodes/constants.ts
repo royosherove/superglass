@@ -204,3 +204,9 @@ export function drawnAbove(object: Object3D): boolean {
   for (let o = object.parent; o; o = o.parent) if (!o.visible) return false
   return true
 }
+
+/**
+ * What lies on the top of a shape (a picture, the plate of a name) stays in front of that top at any distance
+ * and from any side; the line of a pen is offset further.
+ */
+export const ON_THE_TOP = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } as const

@@ -4,8 +4,8 @@ import { formatCount } from '../../factory/words'
 import type { AgentStyleGuide } from '../../remote/agent'
 import { mayAskServer } from '../agent/agent'
 import { KEEP_MINE, KEEP_THERE } from '../explain/words'
-import { Button, TextArea } from '../kit'
-import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } from './agentStyleWords'
+import { Button, TextArea, Tooltip } from '../kit'
+import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, KEEP_THERE_WAITS, PUT_BACK_OWN, STYLE_WHOSE } from './agentStyleWords'
 import { askedPart, openSettingsAt } from './openAt'
 import type { SettingsPart } from './part'
 import {
@@ -88,7 +88,7 @@ function goneWithSettings(): void {
  * that does not take its words, for as long as the page lives.
  */
 function AgentStylePart() {
-  const { server: held, draft, refusal, onItsWay } = useStyleHeld()
+  const { server: held, draft, refusal, onItsWay, out } = useStyleHeld()
   /** Why the server's text is not here. */
   const [unread, setUnread] = useState<string | null>(null)
   /** The server has said what it holds since the part was drawn. */
@@ -134,6 +134,7 @@ function AgentStylePart() {
   if (held === null) return <p className="settings__flag-whose">{unread ?? (mayAskServer() ? READING_STYLE : NO_SERVER_HERE)}</p>
   const atOwn = held.own && held.problem === undefined && draft === null
   const resting = keepInBound({ onItsWay })
+  const thereRests = keepThereRests({ draft, onItsWay, out })
   return (
     <>
       <p className="settings__flag-whose">{STYLE_WHOSE}</p>
@@ -147,8 +148,9 @@ function AgentStylePart() {
         invalid={marked}
         onChange={styleTyped}
         onCommit={(text) => {
-          // A text that the server refused is sent again once it is changed, never by the field left as it is.
-          if (text !== held.text && text !== refusal?.text) void keepStyle(text)
+          // A text that the server refused is sent again once it is changed, never by the field left as it is;
+          // nor is the text over which the app's own was asked back, while that keep is out.
+          if (text !== held.text && text !== refusal?.text && !ownAskedOverDraft(useStyleHeld.getState())) void keepStyle(text)
         }}
       />
       {/* A refusal is read as text, not as a note under the field. */}
@@ -162,9 +164,12 @@ function AgentStylePart() {
           <Button size="sm" aria-disabled={resting || undefined} onClick={chooseMine}>
             {KEEP_MINE}
           </Button>
-          <Button size="sm" aria-disabled={keepThereRests({ draft, onItsWay }) || undefined} onClick={chooseThere}>
-            {KEEP_THERE}
-          </Button>
+          {/* Greyed, it says why: to the pointer that rests on it, to the keyboard that comes to it, and so to a screen reader. Beside the button, where the words cover no line of the part. */}
+          <Tooltip content={thereRests ? KEEP_THERE_WAITS : null} side="right">
+            <Button size="sm" aria-disabled={thereRests || undefined} onClick={chooseThere}>
+              {KEEP_THERE}
+            </Button>
+          </Tooltip>
         </span>
       )}
       {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}

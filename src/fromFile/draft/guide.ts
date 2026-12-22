@@ -22,7 +22,7 @@ export const BRACES_MOST = 600
 export const FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW, CLOUDFORMATION, TERRAFORM]
 
 /** The most characters of one form's paragraph, and the bound that the whole guide stays under. */
-export const PARAGRAPH_MOST = 2200
+export const PARAGRAPH_MOST = 2400
 export const GUIDE_UNDER = 13_000
 
 /** The ids of a group, each with what the catalogue says it is: read from the catalogue at the call, never typed. */

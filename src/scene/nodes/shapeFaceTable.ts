@@ -3,16 +3,25 @@ import type { Camera, Object3D, Texture } from 'three'
 import type { DocFile } from '../../files/table'
 import type { ID } from '../../model/types'
 import { farOf } from '../noteDoc/farOfReader'
+import { saysNow } from '../overlay/notify'
 import { countOfStages } from '../noteDoc/noteDocShares'
 import type { PageClaim } from '../noteDoc/noteDocShares'
 import { giveBackSharedTwin, holdSharedTwin } from './imageTextures'
 import type { LoadedImage } from './imageTextures'
+import { facesNotDrawn } from './shapeFaceSays'
+import type { FaceUndrawn } from './shapeFaceSays'
 
 /*
  * The shapes of one stage that wear a picture on their tops, picture by picture. However many shapes wear one
  * picture, ONE of them holds it for all: it asks the bytes, loads them, asks the count of the stage once a frame
  * and says what is drawn; the others draw what it says. So 2,000 shapes of one picture are one texture, one
  * weight in the count and one claim a frame.
+ *
+ * The pictures that the tops do not draw are said in ONE sentence a stage, however many they are: each holder
+ * tells the table the sentence of its picture, and the table speaks once after the changes of one go, in the
+ * stead of what it said before. The sentence leaves with the last picture that it is said of. A picture that
+ * the stage gives no share is counted only once no picture of the stage asks any more: while one still asks
+ * for its share, its bytes or its turn, the shares may move, and a picture that is drawn in the end is never said.
  */
 
 /** One shape that wears a picture on its top: where it stands, and which shape of the drawing it is. */
@@ -32,11 +41,46 @@ interface Worn {
   seats: Set<FaceSeat>
   holder: FaceSeat
   twin: FaceTwin | null
+  /** The sentence of this picture where the tops do not draw it. */
+  says: string | null
+  /** Its holder still asks for its share, its bytes or its turn. */
+  asks: boolean
+  /** Its sentence is of no share, and the stage has not stood settled since it was told. */
+  waits: boolean
 }
 
-/** The tops of one stage, with none worn yet. */
-export function shapeFaces() {
+/** What a holder tells of its picture: that it still asks, or the sentence where the tops do not draw it (null: nothing to say) and whether that is for the share of the stage. */
+export type FaceTold = 'asks' | { says: string | null; byShare: boolean }
+
+/**
+ * How a table keeps its one sentence on the page: `now` in the stead of `before`, null where there is none;
+ * `more`: `now` counts a picture that `before` did not.
+ */
+export type FaceSayer = (before: string | null, now: string | null, more: boolean) => void
+
+/** The tops of one stage, with none worn yet. `sayer`: how the sentence of the pictures that are not drawn is kept on the page. */
+export function shapeFaces(sayer: FaceSayer) {
   const worn = new Map<DocFile, Worn>()
+  /** The pictures that the tops do not draw, in the order in which shapes began to wear them. */
+  const undrawn = (): (FaceUndrawn & { file: DocFile })[] => [...worn].flatMap(([file, { says, waits }]) => (says === null || waits ? [] : [{ file, name: file.name, says }]))
+  /** What the table said last, and of which pictures. */
+  let said: { sentence: string | null; of: ReadonlySet<DocFile> } = { sentence: null, of: new Set() }
+  let due = false
+  const speak = (): void => {
+    due = false
+    const pictures = [...worn.values()]
+    if (!pictures.some(({ asks }) => asks)) for (const settled of pictures) settled.waits = false
+    const now = undrawn()
+    const sentence = facesNotDrawn(now)
+    if (sentence !== said.sentence) sayer(said.sentence, sentence, now.some(({ file }) => !said.of.has(file)))
+    said = { sentence, of: new Set(now.map(({ file }) => file)) }
+  }
+  /** Speaks once after everything that changes in this go: 2,000 holders that tell in one commit are one saying. */
+  const speakSoon = (): void => {
+    if (due) return
+    due = true
+    queueMicrotask(speak)
+  }
   const watchers = new Set<() => void>()
   const tell = (): void => {
     for (const heard of [...watchers]) heard()
@@ -59,7 +103,7 @@ export function shapeFaces() {
       const known = worn.get(file)
       if (known) known.seats.add(seat)
       else {
-        worn.set(file, { seats: new Set([seat]), holder: seat, twin: null })
+        worn.set(file, { seats: new Set([seat]), holder: seat, twin: null, says: null, asks: true, waits: false })
         tell()
       }
       return () => {
@@ -68,6 +112,7 @@ export function shapeFaces() {
         if (left.seats.size === 0) {
           letGo(left.twin)
           worn.delete(file)
+          if (left.says !== null || left.asks) speakSoon()
         } else if (left.holder === seat) {
           left.holder = [...left.seats][left.seats.size - 1]
           tell()
@@ -94,6 +139,18 @@ export function shapeFaces() {
       letGo(before)
       tell()
     },
+    /** Said by the holder of the picture of `file`. While it asks, what it told before stands. */
+    tells(file: DocFile, told: FaceTold): void {
+      const known = worn.get(file)
+      if (known === undefined) return
+      const asks = told === 'asks'
+      const says = asks ? known.says : told.says
+      if (known.asks === asks && known.says === says) return
+      if (!asks && known.says !== says) known.waits = told.byShare && says !== null
+      known.asks = asks
+      known.says = says
+      speakSoon()
+    },
     /** Where the shapes of `file` stand before the count: in hand where one of them is selected, and as far as the nearest. */
     stands(file: DocFile, camera: Camera, selected: readonly ID[]): PageClaim {
       const picked = selected.length === 0 ? null : new Set(selected)
@@ -111,4 +168,4 @@ export function shapeFaces() {
 export type ShapeFaces = ReturnType<typeof shapeFaces>
 
 /** The tops of the shapes of a stage: one table a stage. */
-export const shapeFacesOn = countOfStages(shapeFaces)
+export const shapeFacesOn = countOfStages(() => shapeFaces(saysNow))

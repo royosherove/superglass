@@ -184,3 +184,59 @@ test('the shapes of one picture are one texture more on the card, and a gradient
   expect(tiled.textures - bare.textures).toBe(1)
   expect(tiled.runs).toEqual(['face-icon'])
 })
+
+/** The bytes of a text under a type that says a PNG: they prove no picture, so no shape draws them. */
+const NO_PICTURE = `data:image/png;base64,${Buffer.from('made of letters').toString('base64')}`
+
+/** The open drawing holds `count` boxes alone, each naming a picture of its own that proves no picture. */
+const layRefused = (page: Page, count: number): Promise<void> =>
+  page.evaluate(
+    ([data, most]) => {
+      type Shape = Record<string, unknown> & { position: { x: number; y: number; z: number }; style: object }
+      const { useDoc } = window.__app as unknown as { useDoc: { setState: (change: (state: { doc: { nodes: Record<string, Shape> } }) => object) => void } }
+      useDoc.setState((state) => {
+        const [like] = Object.values(state.doc.nodes)
+        const nodes: Record<string, Shape> = {}
+        const files: Record<string, object> = {}
+        for (let at = 0; at < most; at++) {
+          files[`refused-${at}`] = { name: `refused-${at}.png`, type: 'image/png', bytes: 15, hash: at.toString(16).padStart(64, 'e'), data }
+          nodes[`refused-${at}`] = {
+            ...like,
+            id: `refused-${at}`,
+            kind: 'box',
+            label: '',
+            rotation: 0,
+            size: { width: 60, depth: 40, height: 12 },
+            position: { ...like.position, x: (at % 20) * 80, z: Math.floor(at / 20) * 60 },
+            style: { ...like.style, picture: `refused-${at}` },
+          }
+        }
+        return { doc: { ...state.doc, files, nodes, edges: {} } }
+      })
+    },
+    [NO_PICTURE, count] as const,
+  )
+
+test('300 different pictures that no shape draws are one sentence, and the page reports no error', async ({ page }) => {
+  test.slow()
+  const thrown: string[] = []
+  const inRed: string[] = []
+  page.on('pageerror', (error) => thrown.push(error.stack ?? error.message))
+  page.on('console', (line) => void (line.type() === 'error' && inRed.push(line.text().slice(0, 600))))
+  await openApp(page, 'sample=tiny&mode=3d')
+  await layRefused(page, 300)
+  const sentences = page.locator('.chrome-toast__text')
+  await expect(sentences.filter({ hasText: '300 pictures are not drawn on their shapes' })).toHaveCount(1, { timeout: 90_000 })
+  await expect(sentences).toHaveCount(1)
+  await expect(sentences).toContainText('"refused-0.png"')
+
+  // The drawing is replaced while the sentence is up: its shapes wear the first picture alone, and the sentence says that one in its place.
+  await layShapes(page)
+  await expect(sentences).toHaveText(['The picture "refused-0.png" is not drawn on its shapes: its file is not a PNG, JPEG, GIF or WebP picture. The shapes keep their colour.'])
+
+  // No shape wears a picture: the sentence leaves with the last of them, and nothing was reported.
+  await page.evaluate(() => (window.__app as unknown as { useDoc: { setState: (change: (state: { doc: object }) => object) => void } }).useDoc.setState((state) => ({ doc: { ...state.doc, files: {} } })))
+  await expect(sentences).toHaveCount(0)
+  expect(thrown).toEqual([])
+  expect(inRed).toEqual([])
+})

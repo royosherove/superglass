@@ -918,6 +918,8 @@ function inkNormals(geometry: BufferGeometry | null): void {
 /* --------------------------------------------------------------------- cache */
 
 interface Entry {
+  /** The key the cache has or had these parts under: a release reads by it whether the cache still has them. */
+  key: string
   parts: NodeParts
   /** How many callers asked to keep this entry alive (see `retainNodeParts`). */
   holds: number
@@ -938,10 +940,14 @@ function trimCache(): void {
     if (cache.size <= CACHE_LIMIT) break
     if (entry.holds > 0) continue
     cache.delete(key)
-    entry.parts.fill.dispose()
-    entry.parts.rim?.dispose()
-    entry.parts.trim?.dispose()
+    disposeParts(entry.parts)
   }
+}
+
+function disposeParts(parts: NodeParts): void {
+  parts.fill.dispose()
+  parts.rim?.dispose()
+  parts.trim?.dispose()
 }
 
 /** True for kinds that have a solid body at all (free text does not). */
@@ -976,7 +982,7 @@ export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls =
   }
   const parts = buildParts(kind, rounded, stroke, walls, dash, lays)
   if (!parts) return nodeParts(kind, size, strokeWidth, walls, dash)
-  entry = { parts, holds: 0 }
+  entry = { key, parts, holds: 0 }
   entryOf.set(entry.parts, entry)
   cache.set(key, entry)
   trimCache()
@@ -998,14 +1004,21 @@ export function nodeGeometry(kind: ShapeKind, size: Size3): BufferGeometry {
  */
 export function retainNodeParts(parts: NodeParts): void {
   const entry = entryOf.get(parts)
-  if (entry) entry.holds++
+  if (!entry) return
+  entry.holds++
+  // A trim may have let the entry go between its making and this moment (many bodies are made in one render,
+  // each held only after it). Held, it is the cache's again: the next shape of its size shares it.
+  if (!cache.has(entry.key)) cache.set(entry.key, entry)
 }
 
 export function releaseNodeParts(parts: NodeParts): void {
   const entry = entryOf.get(parts)
   if (!entry) return
   entry.holds = Math.max(0, entry.holds - 1)
-  if (entry.holds === 0) trimCache()
+  if (entry.holds > 0) return
+  // An entry whose place another took while the trim had let it go is no longer the cache's: no trim would find it.
+  if (cache.get(entry.key) === entry) trimCache()
+  else disposeParts(entry.parts)
 }
 
 /* ------------------------------------------------------------------ outlines */

@@ -9,7 +9,8 @@ import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { KEEP_MINE, KEEP_THERE } from '../explain/words'
 import { CLOSE_WITHOUT } from '../shapeOptions/words'
-import { AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_CHANGED_SINCE } from './agentStyleWords'
+import { HOVER_DELAY } from '../kit/Tooltip'
+import { AGENT_STYLE_TITLE, KEEP_THERE_WAITS, PUT_BACK_OWN, STYLE_CHANGED_SINCE } from './agentStyleWords'
 import { resetGestures } from './choices'
 import { forgetAskedPart } from './openAt'
 import { SettingsDialog } from './SettingsDialog'
@@ -32,6 +33,7 @@ const OTHERS = 'Written by the evening crew.'
 const SAYS_NO = 'The stand-in has no room on its disk.'
 const SAYS_NO_LATE = 'The stand-in gave the keep up.'
 const WHOSE = `Yours, kept as the file ${FILE}.`
+const OWN_SAYS = `This is the app’s own text. Change it, and yours is kept as the file ${FILE}.`
 const CHANGED = `Not kept. ${STYLE_CHANGED_SINCE}`
 const notKept = (says: string): string => `Not kept. ${says}`
 const asFile = (text: string): AgentStyleGuide => ({ text, own: false, most: 4000, file: FILE })
@@ -95,6 +97,18 @@ const openInSight = async (): Promise<void> => {
 const byTheCommand = async (): Promise<void> => {
   act(() => useUI.getState().openDialog(null))
   await settled()
+}
+/** The field left, as a press elsewhere leaves it. */
+const fieldLeft = async (): Promise<void> => {
+  act(() => field().blur())
+  await settled()
+}
+/** What the button is described by while a pointer rests on it: the words that a hover shows. */
+const saidOnHover = (name: string): string | undefined => {
+  act(() => void button(name).dispatchEvent(new MouseEvent('pointerover', { bubbles: true })))
+  act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+  const by = button(name).getAttribute('aria-describedby')
+  return by === null ? undefined : document.getElementById(by)?.textContent
 }
 const boundPasses = async (): Promise<void> => {
   act(() => void vi.advanceTimersByTime(KEEP_BOUND_MS))
@@ -361,6 +375,112 @@ describe(`"${PUT_BACK_OWN}" taken late, after a later keep of the typed text was
     await byTheCommand()
     await openInSight()
     expect([status(), choices(), field().value, texts(), reads]).toEqual([CHANGED, BOTH, TYPED, [TYPED, null, TYPED], 3])
+  })
+})
+
+describe(`a text typed after the press on "${PUT_BACK_OWN}", while that keep is out`, () => {
+  /** A text kept as the file, the button pressed and its answer held, and more typed in the field. */
+  const typedAfterThePress = async (): Promise<Keep> => {
+    await typedFirst()
+    await fieldLeft()
+    answers = 'holds'
+    await press(PUT_BACK_OWN)
+    type(TYPED_ON)
+    return keeps[1]
+  }
+  const NOT_SENT = [TYPED, null]
+
+  it('stays in the field when that keep is taken, and Done sends it, once', async () => {
+    const own = await typedAfterThePress()
+    await own.taken()
+    expect([file.text, field().value, useStyleHeld.getState().draft, marked(), status(), texts()]).toEqual([APP_OWN.text, TYPED_ON, TYPED_ON, false, OWN_SAYS, NOT_SENT])
+    answers = 'takes'
+    await press(DONE)
+    expect([shownIn(), file.text, texts(), reads]).toEqual([null, TYPED_ON, [...NOT_SENT, TYPED_ON], 1])
+  })
+
+  it('past the bound it is said to be not kept yet; that keep taken, it stays, and the field left sends it, once', async () => {
+    const own = await typedAfterThePress()
+    await boundPasses()
+    expect([status(), marked(), field().value]).toEqual([NOT_KEPT_YET, true, TYPED_ON])
+    await own.taken()
+    expect([file.text, field().value, marked(), status(), texts()]).toEqual([APP_OWN.text, TYPED_ON, false, OWN_SAYS, NOT_SENT])
+    answers = 'takes'
+    await fieldLeft()
+    expect([file.text, field().value, status(), texts(), reads]).toEqual([TYPED_ON, TYPED_ON, WHOSE, [...NOT_SENT, TYPED_ON], 1])
+  })
+})
+
+describe(`"${PUT_BACK_OWN}" pressed again over what was typed since, while the first press is still out`, () => {
+  it('no closing sends the typed text behind it, and that keep taken late leaves the app\'s own text in the file and the field', async () => {
+    await heldInSight()
+    answers = 'holds'
+    await press(PUT_BACK_OWN)
+    type(TYPED_ON)
+    await boundPasses()
+    await fieldLeft()
+    await press(PUT_BACK_OWN)
+    await byTheCommand()
+    await openInSight()
+    await press(DONE)
+    expect([shownIn(), field().value, texts()]).toEqual(['settings', TYPED_ON, [TYPED, null]])
+    await keeps[1].taken()
+    expect([file.text, field().value, marked(), texts(), reads]).toEqual([APP_OWN.text, APP_OWN.text, false, [TYPED, null], 3])
+  })
+})
+
+describe(`"${KEEP_THERE}" after "${PUT_BACK_OWN}" was refused, while the older keep of the typed text is out`, () => {
+  /** The older keep of the typed text out over a changed file, and the app's own asked back and refused at once. */
+  const ownRefusedOverOlder = async (): Promise<Keep> => {
+    const older = await olderKeepOutOverChange()
+    answers = 'refuses'
+    await press(PUT_BACK_OWN)
+    return older
+  }
+  const BOTH_ASKED = [TYPED, null]
+
+  it('rests, greyed, and a press changes nothing; the older keep taken late, the line says that the typed text is kept as the file', async () => {
+    const older = await ownRefusedOverOlder()
+    expect([status(), choices(), greyed(KEEP_MINE), greyed(KEEP_THERE)]).toEqual([notKept(SAYS_NO), BOTH, false, true])
+    await press(KEEP_THERE)
+    expect([field().value, texts()]).toEqual([TYPED, BOTH_ASKED])
+    await older.taken()
+    expect([status(), marked(), field().value, file.text, texts(), reads]).toEqual([WHOSE, false, TYPED, TYPED, BOTH_ASKED, 2])
+  })
+
+  it('the older keep refused late: the button is live again, and the press takes the text of the file', async () => {
+    const older = await ownRefusedOverOlder()
+    await older.refused(SAYS_NO_LATE)
+    expect([choices(), greyed(KEEP_THERE)]).toEqual([BOTH, false])
+    await press(KEEP_THERE)
+    expect([field().value, marked(), file.text, texts(), reads]).toEqual([OTHERS, false, OTHERS, BOTH_ASKED, 2])
+  })
+})
+
+describe('a text taken while a refusal of an earlier text is said', () => {
+  it(`the later text kept while "${PUT_BACK_OWN}" is out: the line says whose text the file holds`, async () => {
+    await typedFirst()
+    answers = 'refuses'
+    await fieldLeft()
+    expect([status(), marked()]).toEqual([notKept(SAYS_NO), true])
+    answers = 'holds'
+    type(TYPED_ON)
+    await fieldLeft()
+    await press(PUT_BACK_OWN)
+    await keeps[1].taken()
+    expect([status(), marked(), field().value, file.text, texts()]).toEqual([WHOSE, false, TYPED_ON, TYPED_ON, [TYPED, TYPED_ON, null]])
+  })
+})
+
+describe(`"${KEEP_THERE}" says why it rests`, () => {
+  it('greyed while a keep of the typed text is out: the pointer on it shows the reason, and the button is described by it', async () => {
+    await olderKeepOutOverChange()
+    expect([greyed(KEEP_THERE), saidOnHover(KEEP_THERE)]).toEqual([true, KEEP_THERE_WAITS])
+  })
+
+  it('live: the pointer on it shows nothing', async () => {
+    await heldOverChange()
+    expect([greyed(KEEP_THERE), saidOnHover(KEEP_THERE)]).toEqual([false, undefined])
   })
 })
 

@@ -414,6 +414,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             standing={standing}
             in3d={in3d}
             billboard={billboardLabels}
+            picture={worn?.file}
             asDocument={readsAsMarkdown(node)}
             pictures={node.pictures}
             opacity={dim}

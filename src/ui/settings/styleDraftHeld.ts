@@ -33,9 +33,11 @@ export interface StyleHeld {
   /**
    * The keep that the server has not answered yet, and its text: asked for the same text, it is the same keep.
    * Past its bound it was said to be not kept, and its request may still end. `over`: the draft that stood in
-   * the field when it was sent.
+   * the field when it was asked for last.
    */
   onItsWay: { text: string | null; kept: Promise<boolean>; over: string | null; pastBound?: boolean } | null
+  /** The text of every keep that the server has not answered yet, the oldest first: one that is taken late is the file after all. */
+  out: readonly (string | null)[]
   /** How many keeps were sent: each has its number. */
   sent: number
   /** The number of the newest keep whose answer was taken. An answer older than it is not: the newer stands. */
@@ -51,7 +53,7 @@ export interface StyleHeld {
   askingOut: boolean
 }
 
-export const useStyleHeld = create<StyleHeld>(() => ({ server: null, draft: null, refusal: null, onItsWay: null, sent: 0, taken: 0, seen: false, asking: null, askingOut: false }))
+export const useStyleHeld = create<StyleHeld>(() => ({ server: null, draft: null, refusal: null, onItsWay: null, out: [], sent: 0, taken: 0, seen: false, asking: null, askingOut: false }))
 
 /** How long the server may take over a keep before the text is said to be not kept yet. */
 export const KEEP_BOUND_MS = 5_000
@@ -76,16 +78,17 @@ export function keepInBound({ onItsWay }: Pick<StyleHeld, 'onItsWay'>): boolean 
 
 /**
  * "Keep what is there now" rests as "Keep mine" does, and also while a keep of the very text of the draft is
- * still out past its bound: taken late, that keep makes the typed text the file after all.
+ * still out, the newest keep or an older one: taken late, that keep makes the typed text the file after all.
  */
-export function keepThereRests(held: Pick<StyleHeld, 'draft' | 'onItsWay'>): boolean {
-  return keepInBound(held) || (held.draft !== null && held.onItsWay?.text === held.draft)
+export function keepThereRests(held: Pick<StyleHeld, 'draft' | 'onItsWay' | 'out'>): boolean {
+  return keepInBound(held) || (held.draft !== null && held.out.includes(held.draft))
 }
 
 /**
  * The app's own text was asked back over the text that is the draft still, and that keep is out, within its
- * bound or past it: no closing sends the draft behind it. A draft that differs was typed after the press: a
- * new text, sent as any typed text is.
+ * bound or past it: nothing sends the draft behind it, and the keep taken, the draft goes. A draft that differs
+ * was typed after the last press: a new text, which stays when that keep is taken and is sent as any typed
+ * text is.
  */
 export function ownAskedOverDraft({ draft, onItsWay }: Pick<StyleHeld, 'draft' | 'onItsWay'>): boolean {
   return draft !== null && onItsWay?.text === null && onItsWay.over === draft
@@ -143,7 +146,7 @@ export function styleSeen(): void {
 
 /** Nothing is unkept and nothing on its way: nothing is held, and Settings reads the server anew when it opens. */
 export function forgetStyle(): void {
-  useStyleHeld.setState(({ sent, taken }) => ({ ...useStyleHeld.getInitialState(), sent, taken }))
+  useStyleHeld.setState(({ sent, taken, out }) => ({ ...useStyleHeld.getInitialState(), sent, taken, out }))
 }
 
 /** A person changed the field: what differs from the server's text is a draft. */
@@ -151,15 +154,25 @@ export function styleTyped(text: string): void {
   useStyleHeld.setState(({ server }) => ({ draft: text === server?.text ? null : text }))
 }
 
+/** The texts of the keeps that are out, less one keep of this text: it has its answer. */
+function oneLess(out: StyleHeld['out'], text: string | null): StyleHeld['out'] {
+  const at = out.indexOf(text)
+  return out.filter((_, each) => each !== at)
+}
+
 /**
  * Has the server make the style guide this text (null: the app's own) and answers whether it is kept. A text
  * that the server refuses, or does not answer for within the bound, stays the draft and is said to be not kept.
  * `chosen`: a person chose this text over the other one that the server holds, and does not wait for an older
- * keep of it that passed its bound: the server is asked once more.
+ * keep of it that passed its bound: the server is asked once more. The keep that is on its way, asked for
+ * again, is over the draft of this asking.
  */
 export function keepStyle(text: string | null, chosen = false): Promise<boolean> {
   const held = useStyleHeld.getState()
-  if (held.onItsWay?.text === text && (keepInBound(held) || !chosen)) return held.onItsWay.kept
+  if (held.onItsWay?.text === text && (keepInBound(held) || !chosen)) {
+    if (held.onItsWay.over !== held.draft) useStyleHeld.setState({ onItsWay: { ...held.onItsWay, over: held.draft } })
+    return held.onItsWay.kept
+  }
   const nth = held.sent + 1
   const kept = new Promise<boolean>((answer) => {
     const latest = (): boolean => useStyleHeld.getState().onItsWay?.kept === kept
@@ -177,25 +190,26 @@ export function keepStyle(text: string | null, chosen = false): Promise<boolean>
       answer(false)
     }
     const bound = setTimeout(() => {
-      if (latest()) useStyleHeld.setState({ onItsWay: { text, kept, over: held.draft, pastBound: true } })
+      useStyleHeld.setState(({ onItsWay }) => (onItsWay?.kept === kept ? { onItsWay: { ...onItsWay, pastBound: true } } : {}))
       refuse(NOT_KEPT_YET)
     }, KEEP_BOUND_MS)
     const answered = (): void => {
       clearTimeout(bound)
-      if (latest()) useStyleHeld.setState({ onItsWay: null })
+      useStyleHeld.setState(({ onItsWay, out }) => ({ onItsWay: onItsWay?.kept === kept ? null : onItsWay, out: oneLess(out, text) }))
     }
     agentApi.setStyle(text).then(
       (server) => {
         // What was typed on since the text was sent stays the draft, and what a later keep was told of another
-        // text stays said: a refusal of this very text goes, since the server holds it now. The app's own text
-        // taken drops the draft only while no keep was sent after it: a later keep of the draft has its say.
+        // text stays said: a refusal of this very text goes, since the server holds it now, and so does any
+        // refusal where no draft is left: the field then shows the text of the file. The app's own text taken
+        // drops the draft that its last press was over, and only while no keep was sent after it: a later keep
+        // of the draft has its say, and a text typed after the press was not put away by it.
         if (nth > useStyleHeld.getState().taken)
-          useStyleHeld.setState(({ draft, refusal }) => ({
-            server,
-            taken: nth,
-            draft: (text === null && latest()) || draft === text || draft === server.text ? null : draft,
-            refusal: latest() || refusal?.text === text ? null : refusal,
-          }))
+          useStyleHeld.setState((now) => {
+            const { draft, refusal } = now
+            const left = (latest() && ownAskedOverDraft(now)) || draft === text || draft === server.text ? null : draft
+            return { server, taken: nth, draft: left, refusal: latest() || refusal?.text === text || left === null ? null : refusal }
+          })
         answered()
         answer(true)
       },
@@ -205,7 +219,7 @@ export function keepStyle(text: string | null, chosen = false): Promise<boolean>
       },
     )
   })
-  useStyleHeld.setState({ onItsWay: { text, kept, over: held.draft }, sent: nth })
+  useStyleHeld.setState(({ out }) => ({ onItsWay: { text, kept, over: held.draft }, sent: nth, out: [...out, text] }))
   return kept
 }
 

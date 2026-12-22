@@ -56,6 +56,7 @@ import type { NodeStyle, ShapeKind } from '../../model/types'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { NAME_PLATE } from './NodeLabel'
 import { closeStage, frame, mount, openStage, shape, show, state } from './ringStage.testkit'
 import { SHAPE_FACE, ShapeFace } from './ShapeFace'
 import { faceNotDrawn } from './shapeFaceSays'
@@ -152,12 +153,16 @@ describe('which shape wears its picture on the stage', () => {
     expect(facesUnder(state().scene)).toEqual([])
   })
 
-  it('one mesh more where a face is drawn', async () => {
+  it('where a face is drawn: one mesh more, and under a name the plate and its edge', async () => {
     lay([{ id: 'bare', style: { picture: undefined } }, { id: 'tiled' }])
     mount(['bare', 'tiled'])
     await frames()
-    expect(meshesUnder(shape('tiled')).length).toBe(meshesUnder(shape('bare')).length + 1)
+    expect(meshesUnder(shape('tiled')).length).toBe(meshesUnder(shape('bare')).length + 3)
     expect(facesUnder(shape('tiled')).length).toBe(1)
+    // With no name there is no plate: the face alone.
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: Object.fromEntries(Object.entries(s.doc.nodes).map(([id, node]) => [id, { ...node, label: '' }])) } })))
+    await frames()
+    expect(meshesUnder(shape('tiled')).length).toBe(meshesUnder(shape('bare')).length + 1)
   })
 
   it.each(PLAIN_KINDS)('a %s mounts one face', async (kind) => {
@@ -253,7 +258,7 @@ describe('the count: many shapes of one picture', () => {
   })
 })
 
-describe('a picture that is not drawn: the fill of the shape and one sentence a picture', () => {
+describe('a picture that is not drawn: the fill of the shape and the sentence of that picture', () => {
   const fifty = Array.from({ length: 50 }, (_, at) => ({ id: `s${at}` }))
 
   it.each<[string, DocFile, string]>([
@@ -269,6 +274,138 @@ describe('a picture that is not drawn: the fill of the shape and one sentence a 
     expect(facesUnder(state().scene)).toEqual([])
     expect(loads).not.toHaveBeenCalled()
     expect(said()).toEqual([sentence])
+  })
+})
+
+describe('the pictures that no shape draws: one sentence a stage', () => {
+  const SIZE = { width: 120, depth: 80, height: 20 }
+  /** Entries that say PNG over the bytes of a page, each a file of its own. */
+  const refused = (count: number): DocFile[] => Array.from({ length: count }, (_, at) => claimed(`lies-${at}.png`, PAGE))
+  /** One shape for each of these pictures. */
+  const wearing = (files: readonly DocFile[]) => (
+    <>
+      {files.map((file) => (
+        <ShapeFace key={file.name} nodeId={file.name} kind="box" size={SIZE} file={file} tile={40} opacity={1} />
+      ))}
+    </>
+  )
+  /** What the page holds of sentences after each change of them, from now on. */
+  function heard(): string[][] {
+    const turns: string[][] = []
+    stopHearing = useUI.subscribe((now, was) => void (now.toasts !== was.toasts && turns.push(now.toasts.map((toast) => toast.message))))
+    return turns
+  }
+  let stopHearing = (): void => {}
+  afterEach(() => stopHearing())
+  const several = (count: string, first: string): string => `${count} pictures are not drawn on their shapes. The first is "${first}". The shapes keep their colour.`
+  /** What React said of a loop of updates. */
+  const loops = (errors: ReturnType<typeof vi.spyOn>): unknown[][] => errors.mock.calls.filter((call: unknown[]) => call.some((part) => String(part).includes('Maximum update depth')))
+
+  it('2,000 different pictures: one sentence with their count and the first name, said once', async () => {
+    const turns = heard()
+    show(wearing(refused(2000)))
+    await frames()
+    expect(turns).toEqual([[several('2,000', 'lies-0.png')]])
+  })
+
+  it('2,000 different pictures whose drawing is replaced at once: nothing is said and nothing loops', async () => {
+    const errors = vi.spyOn(console, 'error')
+    const turns = heard()
+    show(wearing(refused(2000)))
+    show(null)
+    await frames()
+    expect(turns).toEqual([])
+    expect(loops(errors)).toEqual([])
+  })
+
+  it('the sentence leaves with the drawing that it is said of', async () => {
+    const errors = vi.spyOn(console, 'error')
+    show(wearing(refused(2000)))
+    await frames()
+    expect(said()).toEqual([several('2,000', 'lies-0.png')])
+    show(null)
+    await frames()
+    expect(said()).toEqual([])
+    expect(loops(errors)).toEqual([])
+  })
+
+  it('says the count that stands in the stead of the sentence before it: one sentence at any time, and of one picture its own', async () => {
+    const files = refused(3)
+    show(wearing(files))
+    await frames()
+    expect(said()).toEqual([several('3', 'lies-0.png')])
+    show(wearing(files.slice(1)))
+    await frames()
+    expect(said()).toEqual([several('2', 'lies-1.png')])
+    show(wearing(files.slice(2)))
+    await frames()
+    expect(said()).toEqual([faceNotDrawn('lies-2.png', 'no-picture')])
+  })
+
+  it('a sentence that has left is not said again with fewer pictures, and is said with one more', async () => {
+    const files = refused(4)
+    show(wearing(files.slice(0, 3)))
+    await frames()
+    act(() => useUI.getState().toasts.forEach(({ id }) => useUI.getState().dismissToast(id)))
+    show(wearing(files.slice(1, 3)))
+    await frames()
+    expect(said()).toEqual([])
+    show(wearing(files.slice(1)))
+    await frames()
+    expect(said()).toEqual([several('3', 'lies-1.png')])
+  })
+
+  /** 24 pictures that each say 4,096 by a little less in their first bytes: more together than a stage holds at once, and each a file of its own. */
+  const LARGE = Array.from({ length: 24 }, (_, at) => entry(`large-${at}.png`, factsOf(pngHead(4096, 4096 - at)), { data: photoAddress(pngHead(4096, 4096 - at)) }))
+  const largeFiles = Object.fromEntries(LARGE.map((file, at) => [`f${at}`, file]))
+  const largeShapes = LARGE.map((_, at) => ({ id: `s${at}`, style: { picture: `f${at}` } }))
+
+  /** The loader answers each large picture at the size that its first bytes say. */
+  function loadLarge(): void {
+    const heights = new Map(LARGE.map((file, at) => [file.data, 4096 - at]))
+    loads.mockImplementation((address: string, loaded?: (texture: Texture<HTMLImageElement>) => void) => {
+      const texture = new THREE.Texture()
+      texture.image = { width: 4096, height: heights.get(address) }
+      queueMicrotask(() => loaded?.(texture as Texture<HTMLImageElement>))
+      return texture as Texture<HTMLImageElement>
+    })
+  }
+  const undrawnLarge = (): number[] => LARGE.flatMap((_, at) => (facesUnder(shape(`s${at}`)).length === 0 ? [at] : []))
+
+  it('24 large pictures: the 16 that are drawn have no sentence, and the 8 without a share are said once', async () => {
+    loadLarge()
+    const turns = heard()
+    lay(largeShapes, largeFiles)
+    mount(largeShapes.map(({ id }) => id))
+    await frames(80)
+    const undrawn = undrawnLarge()
+    expect(undrawn.length).toBe(8)
+    expect(turns).toEqual([[several('8', LARGE[undrawn[0]].name)]])
+  })
+
+  it('a share that moves to the picture of a shape in hand: no sentence counts a picture that is then drawn', async () => {
+    loadLarge()
+    lay(largeShapes, largeFiles)
+    mount(largeShapes.map(({ id }) => id))
+    await frames(80)
+    const [inHand] = undrawnLarge().slice(-1)
+    const turns = heard()
+    act(() => useUI.setState({ selection: { nodeIds: [`s${inHand}`], edgeIds: [] } }))
+    await frames(80)
+    const undrawn = undrawnLarge()
+    expect(undrawn.length).toBe(8)
+    expect(undrawn).not.toContain(inHand)
+    // Eight are not drawn before, meanwhile and after: no sentence says nine.
+    expect(turns.flat().filter((sentence) => !sentence.startsWith('8 pictures are not drawn'))).toEqual([])
+    expect(said()).toEqual([several('8', LARGE[undrawn[0]].name)])
+  })
+
+  it('says nothing where every picture is drawn', async () => {
+    const turns = heard()
+    show(wearing([REEDS]))
+    await frames()
+    expect(facesUnder(state().scene).length).toBe(1)
+    expect(turns).toEqual([])
   })
 })
 
@@ -289,5 +426,55 @@ describe('a shape that says a picture and a gradient', () => {
     expect([facesUnder(shape('run')).length, facesUnder(shape('both')).length, facesUnder(shape('away')).length]).toEqual([0, 1, 0])
     expect(useDoc.getState().doc).toEqual(before)
     expect(useDoc.getState().doc.nodes.both.style).toMatchObject({ picture: 'f1', fillFrom: '#fff6d8', fillTo: '#2f5d2a' })
+  })
+})
+
+describe('the name of a shape that draws a picture on its top', () => {
+  const platesUnder = (root: Object3D): Face[] => meshesUnder(root).filter((mesh): mesh is Face => mesh.name === NAME_PLATE)
+  /** How high a piece lies on the stage. */
+  const heightOf = (piece: Object3D): number => {
+    state().scene.updateMatrixWorld(true)
+    return piece.getWorldPosition(new THREE.Vector3()).y
+  }
+
+  it('lies on a plate in the colour of the shape, between the picture and the words, once the picture is drawn', async () => {
+    lay([{ id: 'tiled', style: { fill: '#3366cc' } }])
+    mount(['tiled'])
+    expect(platesUnder(shape('tiled'))).toEqual([])
+    await frames()
+    const plates = platesUnder(shape('tiled'))
+    expect(plates.length).toBe(1)
+    expect(plates[0].material.color.getHexString()).toBe('3366cc')
+    // Offset as the picture is, so that from a slant too the picture does not come before it.
+    expect([plates[0].material.polygonOffset, plates[0].material.polygonOffsetFactor]).toEqual([faceOf('tiled').material.polygonOffset, faceOf('tiled').material.polygonOffsetFactor])
+    const top = useDoc.getState().doc.nodes.tiled.size.height
+    expect(heightOf(plates[0])).toBeGreaterThan(heightOf(faceOf('tiled')))
+    expect(heightOf(plates[0])).toBeLessThan(top + 0.5)
+    // Its edge, in the colour of the border, lies under it and still above the picture.
+    const edge = plates[0].parent?.children.find((piece) => piece !== plates[0]) as Face
+    expect(heightOf(edge)).toBeGreaterThan(heightOf(faceOf('tiled')))
+    expect(heightOf(edge)).toBeLessThan(heightOf(plates[0]))
+  })
+
+  it('takes no pointer: the body under it does', async () => {
+    lay([{ id: 'tiled' }])
+    mount(['tiled'])
+    await frames()
+    const [plate] = platesUnder(shape('tiled'))
+    const hits: THREE.Intersection[] = []
+    plate.raycast(new THREE.Raycaster(new THREE.Vector3(0, 500, 2000), new THREE.Vector3(0, -1, 0)), hits)
+    expect(hits).toEqual([])
+  })
+
+  it('goes with the picture: a shape with no picture, and one whose picture is not drawn, hold what they held', async () => {
+    lay([{ id: 'plain', style: { picture: undefined } }, { id: 'away', style: { picture: 'f2' } }, { id: 'tiled' }], { f1: REEDS, f2: AWAY })
+    mount(['plain', 'away', 'tiled'])
+    await frames()
+    expect([platesUnder(shape('plain')).length, platesUnder(shape('away')).length, platesUnder(shape('tiled')).length]).toEqual([0, 0, 1])
+    expect(meshesUnder(shape('away')).length).toBe(meshesUnder(shape('plain')).length)
+    // The picture leaves the shape: its plate leaves with it.
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, tiled: { ...s.doc.nodes.tiled, style: { ...s.doc.nodes.tiled.style, picture: undefined } } } } })))
+    await frames()
+    expect(platesUnder(shape('tiled'))).toEqual([])
   })
 })

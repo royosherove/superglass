@@ -1,6 +1,9 @@
 import { FILE_LIMITS } from '../files/limits'
 import { HANDED_MOST, linesIn, plainLines } from './bounds'
 import type { Cut } from './bounds'
+import { TERRAFORM_ENDINGS } from './draft/forms/terraform'
+import { settingsAndHeredocs } from './terraformSettings'
+import type { Heredoc, Setting } from './terraformSettings'
 
 /**
  * Whether a file seems to hold a secret, by its name and by marks in its text. A help and no promise. It stops
@@ -14,6 +17,8 @@ import type { Cut } from './bounds'
  * pattern of this file can be made to read a long line again from each of its letters: every count in one is
  * bound, or its one open repeat ends the pattern (it gives no letter back), or the repeat holds no letter that
  * can begin the pattern. What is not a pattern is a walk that reads each letter of a line a fixed few times.
+ *
+ * A Terraform file, told by the ending of its name, is read block by block as well (`firstInBlocks`).
  */
 export interface Seems {
   /** The line of the text, counted from 1; null where the file's name says it. */
@@ -25,6 +30,8 @@ export interface Seems {
 }
 
 type Found = Pick<Seems, 'line' | 'looks'>
+/** A find on a line of the text. */
+type OnLine = Found & { line: number }
 
 /** A name in the table of files has 120 characters at the most, each of two units at the most: no more is read of a name's start, and no more of its end. */
 const NAME_MOST = 2 * FILE_LIMITS.name
@@ -144,11 +151,12 @@ interface Named {
  * The first name of a line that ends as a secret's does and is set speaks for the line: `password: hunter2`
  * sets one plainly, `password: ${{ secrets.DB }}` does not. Where none is set, the first that ends so names
  * one: `variable "db_password" {`. A carriage return at the line's end is white space like any other.
+ * `secret`: what a name is a secret's by.
  */
-function namedOn(line: string): Named | null {
+function namedOn(line: string, secret: (name: string) => string | undefined = secretBy): Named | null {
   let first: string | undefined
   for (const name of line.matchAll(NAME)) {
-    const looks = secretBy(name[0])
+    const looks = secret(name[0])
     if (looks === undefined) continue
     first ??= looks
     const value = setTo(line.slice(name.index + name[0].length))
@@ -175,6 +183,9 @@ function setsPlainValue(line: string): boolean {
   return false
 }
 
+/** What a value under a secret's name looks like, on a line of its own under the name or further down its block. */
+const underName = (looks: string): string => `${looks} set to a plain value under its name`
+
 /** How much is read of what follows a command's option. */
 const OPTION_WORD_MOST = 200
 
@@ -200,7 +211,7 @@ function handsPassword(line: string): boolean {
 }
 
 /** What in the lines seems a secret, by the first line that holds one. */
-function firstInText(lines: readonly string[], valueUnderName: boolean): (Found & { line: number }) | null {
+function firstInText(lines: readonly string[], valueUnderName: boolean): OnLine | null {
   let named: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
@@ -209,12 +220,59 @@ function firstInText(lines: readonly string[], valueUnderName: boolean): (Found 
     const looks =
       mark ??
       (on?.plain ? `${on.looks} set to a plain value` : undefined) ??
-      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? `${named.looks} set to a plain value under its name` : undefined) ??
+      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? underName(named.looks) : undefined) ??
       (handsPassword(line) ? 'a password handed to a command' : undefined)
     if (looks !== undefined) return { line: i + 1, looks }
     if (on) named = { at: i, looks: on.looks }
   }
   return null
+}
+
+/** Whether one of the spellings of a name ends as a Terraform file's does, in any capitals. */
+const isTerraform = (called: readonly string[]): boolean => called.some((spelling) => TERRAFORM_ENDINGS.some((ending) => spelling.toLowerCase().endsWith(ending)))
+
+/** The short forms of "password" that name a variable, an output or a local of a Terraform file, and a setting on a line of its heredocs: the whole name, or its end after an underscore or a hyphen. */
+const SHORT_FORMS: readonly string[] = ['pass', 'pw']
+const SHORT_MOST = Math.max(...SHORT_FORMS.map((form) => form.length)) + 1
+
+function shortFormBy(name: string): string | undefined {
+  const lower = name.toLowerCase()
+  const last = lower.slice(-SHORT_MOST)
+  return SHORT_FORMS.some((form) => lower === form || last.endsWith(`_${form}`) || last.endsWith(`-${form}`)) ? 'a password' : undefined
+}
+
+/** What a name of a Terraform file is a secret's by: its ending as on any line, or a short form. */
+const secretInTerraform = (name: string): string | undefined => secretBy(name) ?? shortFormBy(name)
+
+/** A variable, an output or a local whose name is a secret's or whose block says sensitive, set to a text that is plain and points at no other value anywhere in it (`${`). */
+function inSetting({ name, sensitive, texts }: Setting): OnLine | null {
+  const looks = secretInTerraform(name) ?? (sensitive ? 'a sensitive value' : undefined)
+  const plain = looks === undefined ? undefined : texts.find(({ text }) => isPlain(text) && !text.includes('${'))
+  return looks === undefined || plain === undefined ? null : { line: plain.line, looks: underName(looks) }
+}
+
+/** The first line of a heredoc that sets a name that is a secret's to a plain value, as a script and a settings text set one: `export DEPOT_PASS=…`, `depot_pw: …`. */
+function inHeredoc({ heredoc }: Heredoc): OnLine | null {
+  for (const { line, text } of heredoc) {
+    const on = namedOn(text, secretInTerraform)
+    if (on?.plain) return { line, looks: underName(on.looks) }
+  }
+  return null
+}
+
+/**
+ * What in a Terraform text seems a secret by its blocks, by the earliest line: a setting of its own wherever
+ * in its block the text stands (`inSetting`), and a line of a heredoc in whatever block (`inHeredoc`). The
+ * walk is bound by counts (`settingsAndHeredocs`); the patterns of a name and of a plain value are asked of
+ * the beginning of a few texts of each block and of the lines that the walk hands of a heredoc.
+ */
+function firstInBlocks(read: string): OnLine | null {
+  let first: OnLine | null = null
+  for (const one of settingsAndHeredocs(read)) {
+    const found = 'heredoc' in one ? inHeredoc(one) : inSetting(one)
+    if (found !== null && (first === null || found.line < first.line)) first = found
+  }
+  return first
 }
 
 /**
@@ -289,9 +347,9 @@ export function keyFurtherOn(whole: Whole, cut: Cut | null): Seems | null {
 
 /**
  * What in `text` seems a secret: a private key on any line; else the first line that holds one; else that it is
- * a Terraform state by its form; else what the name says; else null. The text is read as far as its caller says (`most`, in units of the text; left out:
+ * a Terraform state by its form; else what the name says; else null. The first line of a Terraform file is the earlier of that line and of the first find in its blocks. The text is read as far as its caller says (`most`, in units of the text; left out:
  * as much as an agent is handed), and no more of the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
- * line above counts; a caller whose files list the names of secrets above other values asks without it.
+ * line above counts, and with it a value in the block of a Terraform file; a caller whose files list the names of secrets above other values asks without it.
  */
 export function seemsSecret(name: string, text: string, valueUnderName = true, most = HANDED_MOST): Seems | null {
   const read = text.slice(0, most)
@@ -303,7 +361,9 @@ export function seemsSecret(name: string, text: string, valueUnderName = true, m
     const known = NAMES.find((one) => called.some((spelling) => one.name.test(spelling)))
     return known ? { line: null, looks: known.looks } : null
   }
-  const first = firstInText(lines, valueUnderName)
+  const inText = firstInText(lines, valueUnderName)
+  const inBlocks = valueUnderName && isTerraform(called) ? firstInBlocks(read) : null
+  const first = inBlocks !== null && (inText === null || inBlocks.line < inText.line) ? inBlocks : inText
   const key = first === null || first.looks === PRIVATE_KEY ? first : keyUnder(lines, first.line)
   const found = key ?? first ?? byForm ?? byName()
   if (found === null) return null

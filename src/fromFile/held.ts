@@ -11,9 +11,10 @@ import type { Seems, Whole } from './secrets'
  * THE ONE ANSWER to "may this file be handed to an agent". It reads no file and never throws: it asks the one
  * teller, the bound and the rule for a secret in one order, and has no pattern, list or bound of its own.
  *
- * A caller that has the whole file in hand gives it (the command line), and what stands behind the lines that
- * are handed is searched for a private key and a Terraform state. A caller that read the file up to a bound of
- * its own (the server) says that bound and is answered by the bytes it read.
+ * A caller that has the whole file in hand gives it (the command line) and is answered by all of it: what
+ * stands behind the lines that are handed is searched for a private key and a Terraform state, and is then
+ * judged with them. A caller that read the file up to a bound of its own (the server) says that bound and is
+ * answered by the bytes it read. Both are judged by the same lines of this file.
  *
  * The text of a file that is stopped stands in the answer for the command line alone, which prints that same
  * text where a way on exists and a person takes it. The server never keeps that text and never hands it on.
@@ -25,7 +26,7 @@ export interface Held {
   never?: Seems
   /** Whether it can be handed as text (`offer`), else what it is: `empty`, `notText`, `none`. Null where a name alone was asked. */
   can: Readable | 'empty' | null
-  /** The text as it is handed over, with its cut. Where it was cut at a line's end, the beginning of the next line is not in it: it was judged with the text, or searched with the rest of the file where a caller gave the whole file. Null where the file cannot be handed as text. */
+  /** The text as it is handed over, with its cut. Where it was cut at a line's end, the beginning of the next line is not in it: it was judged with the text. Null where the file cannot be handed as text. */
   handed: Handed | null
 }
 
@@ -74,9 +75,10 @@ function furtherOn(head: Uint8Array, cut: Cut | null, handedAsText: boolean, mos
  * what is handed.
  *
  * `file.whole`: every byte of the file, from a caller that has them. For a file that can be handed as text the
- * rule is then asked of the lines that are handed, and before it the whole file is searched behind them for the
- * first line of a private key, then for the word of a Terraform state: such a find is the answer, and `never`
- * says the same. A file that cannot be handed as text is not searched.
+ * whole file is first searched behind the lines that are handed for the first line of a private key, then for
+ * the word of a Terraform state: such a find is the answer, and `never` says the same. Then the rule is asked
+ * of all its text, as of a caller whose bound is the file's size. A file that cannot be handed as text is not
+ * searched.
  */
 export function held(name: string, file?: { head: Uint8Array; size: number; whole?: Whole; most?: number }): Held {
   if (file === undefined) return { seems: seemsSecret(name, ''), can: null, handed: null }
@@ -89,8 +91,10 @@ export function held(name: string, file?: { head: Uint8Array; size: number; whol
   const whole = can === 'offer' ? file.whole : undefined
   const behind = whole === undefined ? null : (keyFurtherOn(whole, cut) ?? stateFurtherOn(whole, lines, cut))
   if (behind !== null) return { seems: behind, never: behind, can, handed }
-  const judged = `${lines}${whole === undefined && asText ? furtherOn(file.head, cut, can === 'offer', file.most) : ''}`
-  const seems = seemsSecret(name, judged, true, file.most)
-  const never = seems !== null && seems.line !== null && !seems.mayBeSent ? neverSent(name, judged, file.most) : null
+  // How far the file is judged: all of a file that its caller holds whole, else as far as the caller read.
+  const [bytes, most] = whole === undefined ? [file.head, file.most] : [whole, whole.length]
+  const judged = `${lines}${asText ? furtherOn(bytes, cut, can === 'offer', most) : ''}`
+  const seems = seemsSecret(name, judged, true, most)
+  const never = seems !== null && seems.line !== null && !seems.mayBeSent ? neverSent(name, judged, most) : null
   return { seems, ...(never === null ? {} : { never }), can, handed }
 }

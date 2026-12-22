@@ -8,7 +8,7 @@ import { FACTORY_LIMITS } from '../../model/validate'
 import { COULD_NOT_TELL, LEFT_OUT } from '../note'
 import { JUDGED, MADE_FROM, NOT_KNOWN } from './facts'
 import { CLOUDFORMATION } from './forms/cloudformation'
-import { NOT_DRAWN_TYPE_ENDINGS, TERRAFORM } from './forms/terraform'
+import { ADDRESS_MOST, NOT_DRAWN_TYPE_ENDINGS, TERRAFORM } from './forms/terraform'
 import { guide, GUIDE_UNDER, PARAGRAPH_MOST } from './guide'
 import type { Handed } from './tail'
 import { DEPLOY, draftFixture, drawn, recording } from './testing'
@@ -56,7 +56,7 @@ describe('the guide’s paragraph for a Terraform file', () => {
     expect(guide().slice(at - 1, at + TERRAFORM.length + 1)).toEqual([CLOUDFORMATION.at(-1), ...TERRAFORM, heads[3]])
   })
 
-  it('holds 2,200 characters at the most, in a guide that stays under its bound', () => {
+  it('holds 2,400 characters at the most, in a guide that stays under its bound', () => {
     expect(paragraph.length).toBeLessThanOrEqual(PARAGRAPH_MOST)
     expect(guide().join('\n').length).toBeLessThan(GUIDE_UNDER)
   })
@@ -70,7 +70,14 @@ describe('the guide’s paragraph for a Terraform file', () => {
   it('leaves undrawn four endings of a type, whatever the type begins with', () => {
     expect(NOT_DRAWN_TYPE_ENDINGS).toHaveLength(4)
     for (const ending of NOT_DRAWN_TYPE_ENDINGS) expect(TERRAFORM[5]).toMatch(new RegExp(`[ ,]${ending}[, ]`))
-    expect(TERRAFORM[5]).toMatch(/, whatever it begins with\.$/)
+    expect(TERRAFORM[5]).toMatch(/, whatever it begins with\. /)
+  })
+
+  it('bounds the three texts that go from a file into a drawing by their signs and by 120 characters: an address, a type in a count and the name of a module', () => {
+    expect(ADDRESS_MOST).toBe(120)
+    expect(TERRAFORM[2]).toContain('where both are simple (letters, digits, underscores and hyphens alone)')
+    for (const line of [TERRAFORM[2], TERRAFORM[5], TERRAFORM[7]]) expect(line).toMatch(new RegExp(`\\bsimple\\b.* ${ADDRESS_MOST} characters`))
+    expect(TERRAFORM.filter((line) => line.includes('simple'))).toHaveLength(3)
   })
 
   it('says the two lists of the note and the fact of a place by the words of the tail and of the general points', () => {

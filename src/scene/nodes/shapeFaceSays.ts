@@ -1,4 +1,4 @@
-import { nameOnOneLine } from '../../drop/words'
+import { cutName, nameOnOneLine } from '../../drop/words'
 
 /** Why a picture that shapes wear on their tops is not drawn, as the end of the sentence that says so. */
 const FACE_NOT_DRAWN = {
@@ -17,4 +17,22 @@ const named = (name: string): string => `"${(nameOnOneLine(name) || 'file').repl
  */
 export function faceNotDrawn(name: string, why: keyof typeof FACE_NOT_DRAWN): string {
   return `The picture ${named(name)} is not drawn on its shapes: ${FACE_NOT_DRAWN[why]}. The shapes keep their colour.`
+}
+
+/** A picture that the tops of shapes do not draw: the name of its file, and the sentence that says so of it alone. */
+export interface FaceUndrawn {
+  name: string
+  says: string
+}
+
+/**
+ * What the page says of all the pictures that the shapes of one stage do not draw, in one sentence: of one
+ * picture its own sentence; of several how many they are and the name of the first, cut where it is long; of
+ * none nothing.
+ */
+export function facesNotDrawn(undrawn: readonly FaceUndrawn[]): string | null {
+  if (undrawn.length === 0) return null
+  const [first] = undrawn
+  if (undrawn.length === 1) return first.says
+  return `${undrawn.length.toLocaleString('en-US')} pictures are not drawn on their shapes. The first is ${named(cutName(nameOnOneLine(first.name)))}. The shapes keep their colour.`
 }

@@ -4,6 +4,7 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three'
+import type { DocFile } from '../../files/table'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import type { LabelPlacement } from '../../model/defaults'
 import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
@@ -17,7 +18,7 @@ import { seenAcross } from '../names/nameRules'
 import { tagWords } from '../noteDoc/noteDocCut'
 import { firstLineOf } from '../noteDoc/noteDocRows'
 import { NoteDocPage, useNoteDocRows } from '../noteDoc/NoteDocPage'
-import { noRaycast } from './constants'
+import { noRaycast, ON_THE_TOP } from './constants'
 import {
   CAPTION_GAP,
   captionWidth,
@@ -41,6 +42,7 @@ import { litNameClear } from './ring'
 import { SystemText } from './systemText'
 import { drawsFrames, fitScale, fontVariant, layoutText, lineHeightOf, MIN_FIT } from './textFit'
 import { WordsWhenRead } from './WordsWhenRead'
+import { useFaceDrawn } from './wornPicture'
 
 export interface NodeLabelProps {
   kind: ShapeKind
@@ -90,6 +92,8 @@ export interface NodeLabelProps {
   asDocument?: boolean
   /** The pictures that such a note holds: a line of its text that names one by its number is that picture. */
   pictures?: readonly string[]
+  /** The picture that the shape wears on its top, where it wears one: while the stage draws it, a name that lies on the top lies on a plate. */
+  picture?: DocFile
 }
 
 /** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
@@ -306,7 +310,7 @@ function turnOf({ in3d }: NodeLabelProps): number | null {
 
 /** Lying on the top face (or, for free text, on the sheet), centred, shrunk if it would not fit. */
 function FaceLabel(props: NodeLabelProps) {
-  const { kind, label, size, style, color, opacity, face } = props
+  const { kind, label, size, style, color, opacity, face, picture } = props
   const variant = fontVariant(style.bold, style.italic)
   const { maxWidth, maxHeight } = face ?? faceLabelBox(kind, size, style.fontSize)
   const estimate = useMemo(
@@ -324,10 +328,8 @@ function FaceLabel(props: NodeLabelProps) {
     const height = bounds[3] - bounds[1]
     if (height > maxHeight + 0.5) setMeasured({ key, scale: Math.max(MIN_FIT, scale * Math.min(0.96, maxHeight / height)) })
   }
-  return handedOver(
-    props,
-    style.fontSize * scale,
-    true,
+  const at: [number, number, number] = face ? [face.x, face.y + LABEL_LIFT, face.z] : [0, (kind === 'text' ? 0 : size.height) + LABEL_LIFT, 0]
+  const words = (
     <FlatText
       text={label}
       style={style}
@@ -337,11 +339,24 @@ function FaceLabel(props: NodeLabelProps) {
       maxWidth={maxWidth}
       anchorX="center"
       anchorY="middle"
-      position={face ? [face.x, face.y + LABEL_LIFT, face.z] : [0, (kind === 'text' ? 0 : size.height) + LABEL_LIFT, 0]}
+      position={at}
       turn={turnOf(props)}
       pickable={false}
       onSync={onSync}
-    />,
+    />
+  )
+  return handedOver(
+    props,
+    style.fontSize * scale,
+    true,
+    picture === undefined ? (
+      words
+    ) : (
+      <>
+        <PlateOnPicture {...props} picture={picture} at={at} fontSize={style.fontSize * scale} maxWidth={maxWidth} />
+        {words}
+      </>
+    ),
   )
 }
 
@@ -355,6 +370,97 @@ function plateGeometry(width: number, height: number, radius: number): ShapeGeom
   shape.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false)
   shape.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false)
   return new ShapeGeometry(shape, 5)
+}
+
+/** The name of the plate that a name stands or lies on. */
+export const NAME_PLATE = 'name-plate'
+
+/** How far the tag of a floating name stands behind its words. */
+const TAG_BEHIND = 0.3
+
+/** How far a plate lies under the words on a top that draws a picture: twice this under the words its edge is still above the picture. */
+const PLATE_UNDER = 0.15
+
+interface NamePlateProps {
+  /** The block of words that the plate is under. */
+  block: { width: number; height: number }
+  /** The size the words are drawn at: the padding and the corners of the plate follow it. */
+  fontSize: number
+  /** How wide the border of the shape is: the plate has an edge where the shape has a border. */
+  strokeWidth: number
+  fill: Color
+  stroke: Color
+  opacity: number
+  /** How far the middle of the block is above the anchor of the words. */
+  middle: number
+  /** How far the plate is behind the words; its edge is as far again behind the plate. */
+  behind: number
+  /** The plate lies on the top of a body: it leaves the pointer to the body, and stays in front of the top and of a picture on it as they do of the body. */
+  onTop: boolean
+}
+
+/**
+ * The plate of a name: rounded, in the colour of the shape, with an edge in the colour of its border, as large
+ * as the words on it and a little padding. Words on it are read against the shape's own colour whatever is behind.
+ */
+function NamePlate({ block, fontSize, strokeWidth, fill, stroke, opacity, middle, behind, onTop }: NamePlateProps) {
+  const border = tagBorder(strokeWidth)
+  const width = block.width + fontSize * TAG_PAD_X * 2
+  const height = block.height + fontSize * TAG_PAD_Y * 2
+  const radius = fontSize * TAG_RADIUS
+  const plate = useMemo(() => plateGeometry(width, height, radius), [width, height, radius])
+  const edge = useMemo(
+    () => (border > 0 ? plateGeometry(width + border * 2, height + border * 2, radius + border) : null),
+    [width, height, radius, border],
+  )
+  useEffect(() => () => plate.dispose(), [plate])
+  useEffect(() => () => edge?.dispose(), [edge])
+  const plateMaterial = useRef<MeshBasicMaterial>(null)
+  const edgeMaterial = useRef<MeshBasicMaterial>(null)
+  usePresencePaint((presence) => {
+    paintOpacity(plateMaterial.current, opacity * presence)
+    paintOpacity(edgeMaterial.current, opacity * presence)
+  })
+  const pointer = onTop ? { raycast: noRaycast } : null
+  const depth = onTop ? ON_THE_TOP : null
+  return (
+    <>
+      {edge && (
+        <mesh geometry={edge} position={[0, middle, -behind * 2]} {...pointer}>
+          <meshBasicMaterial ref={edgeMaterial} color={stroke} {...depth} />
+        </mesh>
+      )}
+      <mesh name={NAME_PLATE} geometry={plate} position={[0, middle, -behind]} {...pointer}>
+        <meshBasicMaterial ref={plateMaterial} color={fill} {...depth} />
+      </mesh>
+    </>
+  )
+}
+
+interface PlateOnPictureProps extends NodeLabelProps {
+  picture: DocFile
+  /** Where the middle of the words lies. */
+  at: [number, number, number]
+  /** The size the words are drawn at, and the width they wrap at. */
+  fontSize: number
+  maxWidth: number
+}
+
+/**
+ * The plate under a name that lies on a top which draws a picture, so that the lines of the picture do not
+ * cross the words: the plate of a floating name, lying flat between the picture and the words. It comes with
+ * the picture and goes with it: a top that draws no picture has none.
+ */
+function PlateOnPicture({ picture, at, label, fontSize, maxWidth, style, fill, stroke, opacity }: PlateOnPictureProps) {
+  const drawn = useFaceDrawn(picture)
+  const variant = fontVariant(style.bold, style.italic)
+  const block = useMemo(() => layoutText(label, fontSize, maxWidth, variant, style.font), [label, fontSize, maxWidth, variant, style.font])
+  if (!drawn) return null
+  return (
+    <group position={at} rotation={FLAT}>
+      <NamePlate block={block} fontSize={fontSize} strokeWidth={style.strokeWidth} fill={fill} stroke={stroke} opacity={opacity} middle={0} behind={PLATE_UNDER} onTop />
+    </group>
+  )
 }
 
 /** How wide the words on this shape's tag may run. */
@@ -392,38 +498,12 @@ function FloatingLabel(props: NodeLabelProps) {
     [key],
   )
   const block = tagBlock(estimate, painted && measured?.key === key ? measured : null)
-  const padX = style.fontSize * TAG_PAD_X
-  const padY = style.fontSize * TAG_PAD_Y
-  const border = tagBorder(style.strokeWidth)
-  const width = block.width + padX * 2
-  const height = block.height + padY * 2
-  const radius = style.fontSize * TAG_RADIUS
-  const plate = useMemo(() => plateGeometry(width, height, radius), [width, height, radius])
-  const edge = useMemo(
-    () => (border > 0 ? plateGeometry(width + border * 2, height + border * 2, radius + border) : null),
-    [width, height, radius, border],
-  )
-  useEffect(() => () => plate.dispose(), [plate])
-  useEffect(() => () => edge?.dispose(), [edge])
-  const plateMaterial = useRef<MeshBasicMaterial>(null)
-  const edgeMaterial = useRef<MeshBasicMaterial>(null)
-  usePresencePaint((presence) => {
-    paintOpacity(plateMaterial.current, opacity * presence)
-    paintOpacity(edgeMaterial.current, opacity * presence)
-  })
   return handedOver(
     props,
     style.fontSize,
     false,
     <Billboard position={[face?.x ?? 0, standing + FLOAT_GAP, face?.z ?? 0]}>
-      {edge && (
-        <mesh geometry={edge} position={[0, block.height / 2, -0.6]}>
-          <meshBasicMaterial ref={edgeMaterial} color={stroke} />
-        </mesh>
-      )}
-      <mesh geometry={plate} position={[0, block.height / 2, -0.3]}>
-        <meshBasicMaterial ref={plateMaterial} color={fill} />
-      </mesh>
+      <NamePlate block={block} fontSize={style.fontSize} strokeWidth={style.strokeWidth} fill={fill} stroke={stroke} opacity={opacity} middle={block.height / 2} behind={TAG_BEHIND} onTop={false} />
       <LabelText
         text={label}
         style={style}

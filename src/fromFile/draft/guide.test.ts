@@ -27,8 +27,8 @@ describe('the guide an agent is handed with a file', () => {
     expect(text.length).toBeLessThan(GUIDE_UNDER)
   })
 
-  it('gives the paragraph of each form 2,200 characters at the most', () => {
-    expect(PARAGRAPH_MOST).toBe(2200)
+  it('gives the paragraph of each form 2,400 characters at the most', () => {
+    expect(PARAGRAPH_MOST).toBe(2400)
     expect(FORMS.length).toBeGreaterThanOrEqual(2)
     expect(FORMS.filter((paragraph) => paragraph.join('\n').length > PARAGRAPH_MOST)).toEqual([])
   })

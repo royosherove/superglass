@@ -10,6 +10,7 @@ import { filled, recording } from '../../src/fromFile/draft/testing'
 import { NOT_KEPT } from '../../src/fromFile/note'
 import { DRAW_MESSAGE } from '../../src/fromFile/words'
 import { parseDocument } from '../../src/model/validate'
+import { fileJudged } from '../../server/agent/fileSecret'
 import { STAND_INS_ALONE } from '../../server/agent/fromFile/testing'
 import { startServer } from '../../server/app'
 import type { RunningServer } from '../../server/app'
@@ -408,5 +409,66 @@ describe('superglass draw-from', () => {
     const kinds = /\(a CI workflow[^)]*\)/.exec(row ?? '')?.[0]
     expect(kinds).toContain('a CloudFormation template')
     expect(drawFromCommand.help.replace(/\s+/g, ' ')).toContain(kinds)
+  })
+})
+
+describe('superglass draw-from and a Terraform file that seems to hold a secret', () => {
+  // Made up for these rows: nobody's value, and of no provider's form.
+  const VALUE = 'Made7Up-depot-0042'
+  const UNDER_NAME = 'set to a plain value under its name'
+  const USUAL = ['  description = "Set by the platform team"', '  type        = string', '  sensitive   = true', '  nullable    = false']
+  const variable = (name: string, ...inside: string[]): string => [`variable "${name}" {`, ...inside, '}', ''].join('\n')
+  const FILLER = '# a line of a made-up file\n'.repeat(4_000)
+  /** A machine whose start script is a heredoc: the script's first line is line 4 of the file. */
+  const machine = (...script: string[]): string => ['resource "aws_instance" "depot" {', '  ami = "ami-made-up"', '  user_data = <<-EOT', ...script.map((line) => `    ${line}`), '  EOT', '}', ''].join('\n')
+
+  it.each<[name: string, text: string, line: string, looks: string]>([
+    ['variables.tf', variable('depot_password', ...USUAL, `  default     = "${VALUE}"`), '6', `a password ${UNDER_NAME}`],
+    ['short.tf', variable('depot_pass', '  type = string', `  default = "${VALUE}"`), '3', `a password ${UNDER_NAME}`],
+    ['outputs.tofu', `output "pw" {\n  description = "For the operator"\n  value = "${VALUE}"\n}\n`, '3', `a password ${UNDER_NAME}`],
+    ['marked.tf', variable('gate', ...USUAL, `  default = "${VALUE}"`), '6', `a sensitive value ${UNDER_NAME}`],
+    ['heredoc.tf', `locals {\n  depot_pass = <<EOT\n${VALUE}\nEOT\n}\n`, '3', `a password ${UNDER_NAME}`],
+    ['main.tf.json', `${JSON.stringify({ variable: { depot_password: { type: 'string', default: VALUE } } })}\n`, '1', `a password ${UNDER_NAME}`],
+    ['user-data.tf', machine('#!/bin/bash', `export DEPOT_PASS=${VALUE}`, './start-depot'), '5', `a password ${UNDER_NAME}`],
+    ['listed.tf', `locals {\n  region = "eu-west-1"\n  depot_pass = ["${VALUE}"]\n}\n`, '3', `a password ${UNDER_NAME}`],
+    ['late.tf', `${FILLER}${variable('depot_pass', `  default = "${VALUE}"`)}`, '4,002', `a password ${UNDER_NAME}`],
+    ['late.yml', `${FILLER}env:\n  DEPOT_PASSWORD: ${VALUE}\n`, '4,002', 'a password set to a plain value'],
+  ])('holds back %s: the line is said and never the value, nothing is stored, a chat stops it too, and --send-anyway is the way on', async (name, text, line, looks) => {
+    const files = await folder(`held-files-${name}`)
+    const dir = await folder(`held-${name}`)
+    await writeFile(path.join(files, name), text)
+    const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+    expect([ran.code, ran.out]).toEqual([EXIT.refused, ''])
+    expect(ran.err).toContain(`"${name}" seems to hold a secret (line ${line}: ${looks}). Nothing was sent to any agent. To print it all the same, add --send-anyway.`)
+    expect(ran.err).not.toContain(VALUE)
+    expect(await readdir(dir)).toEqual([])
+    const bytes = Buffer.from(text)
+    expect(fileJudged(name, name, { head: bytes, size: bytes.length, most: bytes.length }).stop?.seems).toEqual({ line: Number(line.replace(',', '')), looks, mayBeSent: true })
+    const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: dir })
+    expect(anyway.code).toBe(EXIT.ok)
+    expect(anyway.out).toContain(NOT_KEPT)
+    // A value behind the 60,000 bytes that are printed is not printed with the flag either.
+    expect(fenced(anyway.out).includes(VALUE)).toBe(!name.startsWith('late'))
+  })
+
+  it.each<[name: string, text: string]>([
+    ['reference.tf', variable('depot_password', ...USUAL, '  default     = var.other_password')],
+    ['empty.tf', variable('depot_password', ...USUAL, '  default     = ""')],
+    ['placeholder.tf', variable('depot_pass', ...USUAL, '  default     = "<your password>"')],
+    ['output.tf', 'output "depot_password" {\n  description = "For the operator"\n  sensitive = true\n  value = aws_db_instance.depot.password\n}\n'],
+    ['script.tf', machine('#!/bin/bash', 'export PATH=/usr/local/bin:$PATH', 'AWS_REGION=eu-west-1', 'PORT=8080', 'export DEPOT_PASS=${var.depot_pass}', 'DEPOT_PW=$(cat /run/depot/pw)', './start-depot')],
+    ['policy.tf', machine('{', '  "Version": "2012-10-17",', '  "Statement": [{ "Effect": "Allow", "Action": "s3:GetObject", "Resource": "*" }]', '}')],
+    ['list.tf', 'locals {\n  depot_pass = [var.first_pass, "<your password>"]\n  depot_hosts = ["db.example.com"]\n}\n'],
+  ])('prints %s, which holds no value of its own', async (name, text) => {
+    const files = await folder(`goes-files-${name}`)
+    await writeFile(path.join(files, name), text)
+    const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: await folder(`goes-${name}`) })
+    expect([name, ran.code, ran.err.includes('seems to hold')]).toEqual([name, EXIT.ok, false])
+    expect(fenced(ran.out)).toBe(text.trimEnd())
+  })
+
+  it('prints the Terraform file that the guide is tried on', async () => {
+    const ran = await arch3d(['draw-from', path.join(FIXTURES, 'draft/fixtures/parcel-depot.tf')], { cwd: await folder('goes-parcel-depot') })
+    expect([ran.code, ran.err.includes('seems to hold')]).toEqual([EXIT.ok, false])
   })
 })

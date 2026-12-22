@@ -3805,9 +3805,16 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
     says (`holdSharedTwin` of `imageTextures.ts`). 2,000 shapes of one picture are one texture, one weight
     in the count and one claim a frame. When the holder goes, another shape holds the picture and what was
     drawn stays meanwhile.
-  - Where the picture is not drawn (its file is not here, its bytes prove no picture, it breaks a bound, it
-    cannot be read, the stage gives it no share) the shapes show their colour and the page says one sentence
-    a picture, however many shapes wear it (`shapeFaceSays.ts`).
+  - Where a picture is not drawn (its file is not here, its bytes prove no picture, it breaks a bound, it
+    cannot be read, the stage gives it no share) the shapes show their colour. Its holder tells the table
+    the sentence of that picture, and the table says one sentence a stage, once after a commit: of one
+    picture its own sentence, of several their count and the name of the first (`facesNotDrawn` of
+    `shapeFaceSays.ts`). `saysNow` of `src/scene/overlay/notify.ts` says a new count in the stead of the
+    sentence before it, and the sentence leaves with the last picture that it counts. A picture without a
+    share is counted only once no picture of the stage still asks for its share, its bytes or its turn.
+  - A name that lies on a top which draws a picture lies on a plate in the colour of the shape, so the
+    picture does not cross the words (`PlateOnPicture` of `NodeLabel.tsx`: the plate of a floating name,
+    lying flat between the picture and the words). It comes with the picture and goes with it.
   - A shape that says a picture and a gradient draws the picture alone: `NodeMesh.tsx` hands its body no
     run, whether the bytes have come or not, and the file keeps both words.
   - The embedded viewer and Present mount the same shapes, so they draw the face too. Tests:

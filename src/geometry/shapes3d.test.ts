@@ -323,6 +323,103 @@ describe('nodeGeometry', () => {
   })
 })
 
+describe('bodies that many shapes ask for at once', () => {
+  /** More bodies than the cache keeps: what one change of a large drawing asks for before any body is held. */
+  const MORE_THAN_THE_CACHE_KEEPS = 600
+  /** Widths that no other row asks for: the cache is the module's, so every row here takes sizes of its own. */
+  let nextWidth = 3000
+  const newSize = (): Size3 => ({ width: nextWidth++, depth: 61, height: 7 })
+  const body = (size: Size3) => nodeParts('box', size, 2)
+
+  function turnTheCacheOver(): void {
+    for (let n = 0; n < MORE_THAN_THE_CACHE_KEEPS; n++) body(newSize())
+  }
+
+  /** How often a geometry was given back since now, as a renderer that drew it hears it. */
+  function givenBack(geometry: BufferGeometry): () => number {
+    let times = 0
+    geometry.addEventListener('dispose', () => times++)
+    return () => times
+  }
+
+  /** A body that the cache let go before anything held it, as in a change that makes many bodies at once. */
+  function letGoBeforeHeld(): { size: Size3; parts: ReturnType<typeof nodeParts> } {
+    const size = newSize()
+    const parts = body(size)
+    turnTheCacheOver()
+    return { size, parts }
+  }
+
+  it('gives a body back once, after its last holder let it go, though the cache had let it go before it was held', () => {
+    const { parts } = letGoBeforeHeld()
+    retainNodeParts(parts)
+    const fill = givenBack(parts.fill)
+    const rim = givenBack(parts.rim as BufferGeometry)
+    releaseNodeParts(parts)
+    turnTheCacheOver()
+    expect([fill(), rim()]).toEqual([1, 1])
+  })
+
+  it('gives all of them back where a whole drawing changes its sizes at once', () => {
+    const shapes = 200
+    const standing = Array.from({ length: shapes }, () => body(newSize()))
+    standing.forEach(retainNodeParts)
+    const changed = Array.from({ length: shapes }, () => body(newSize()))
+    changed.forEach(retainNodeParts)
+    standing.forEach(releaseNodeParts)
+    const counts = changed.map((parts) => givenBack(parts.fill))
+    changed.forEach(releaseNodeParts)
+    turnTheCacheOver()
+    expect(counts.filter((count) => count() === 1)).toHaveLength(shapes)
+  })
+
+  it('shares a held body with the next shape of its size', () => {
+    const { size, parts } = letGoBeforeHeld()
+    retainNodeParts(parts)
+    expect(body(size)).toBe(parts)
+    releaseNodeParts(parts)
+  })
+
+  it('gives a body back the moment its last holder lets go, where another body took its place in the cache', () => {
+    const { size, parts } = letGoBeforeHeld()
+    const twin = body(size)
+    expect(twin).not.toBe(parts)
+    retainNodeParts(parts)
+    retainNodeParts(parts)
+    const first = givenBack(parts.fill)
+    const second = givenBack(twin.fill)
+    releaseNodeParts(parts)
+    expect(first()).toBe(0)
+    releaseNodeParts(parts)
+    expect([first(), second()]).toEqual([1, 0])
+    expect(body(size)).toBe(twin)
+  })
+
+  it('never gives back a body that something still holds', () => {
+    const { size, parts } = letGoBeforeHeld()
+    retainNodeParts(parts)
+    retainNodeParts(parts)
+    const fill = givenBack(parts.fill)
+    releaseNodeParts(parts)
+    turnTheCacheOver()
+    expect(fill()).toBe(0)
+    expect(body(size)).toBe(parts)
+    releaseNodeParts(parts)
+    turnTheCacheOver()
+    expect(fill()).toBe(1)
+  })
+
+  it('gives a body that the cache kept back once: not when it is let go, only when the cache lets it go', () => {
+    const parts = body(newSize())
+    retainNodeParts(parts)
+    const fill = givenBack(parts.fill)
+    releaseNodeParts(parts)
+    expect(fill()).toBe(0)
+    turnTheCacheOver()
+    expect(fill()).toBe(1)
+  })
+})
+
 describe('nodeParts', () => {
   it.each(CLOSED_KINDS)('%s: fill, rim and trim tile the body without gaps or overlaps', (kind) => {
     const size = KINDS[kind].size
