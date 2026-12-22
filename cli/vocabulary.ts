@@ -146,9 +146,9 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'moveToLayer',
-    does: 'move shapes to another layer, keeping their positions',
-    fields: ['shape', 'shapes', 'layer'],
-    signature: 'shape or shapes [..], layer!',
+    does: 'move shapes to another layer, keeping their positions; with contents a zone takes the shapes that stand in it along',
+    fields: ['shape', 'shapes', 'layer', 'contents'],
+    signature: 'shape or shapes [..], layer!, contents (true: each zone among the shapes goes with the shapes that stand in it, and say tells you how many came and which locked ones stayed; default: the named shapes alone, and say tells you how many shapes stand in a moved zone and stayed)',
     example: { op: 'moveToLayer', shapes: ['Orders DB', 'Sessions'], layer: 'Data' },
   },
   {
@@ -288,9 +288,9 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'copyShapes',
-    does: 'copy shapes with the connectors between them: each copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram of the document; the result lists the new shapes in the order they were named and the new connectors, and says what was copied',
-    fields: ['shapes', 'into', 'layer', 'position'],
-    signature: 'shapes! [..] (one or more, by id or label), into (the diagram the copies go to: a sub-diagram id or name, or root; default: the diagram the shapes are in), layer (every copy stands on this layer of the diagram they go to; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), position {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram; at the middle of the originals the copies lie exactly on them, and say tells you so)',
+    does: 'copy shapes with the connectors between them: each copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram of the document; the result lists the new shapes in the order they were named, then with contents the copies of what stands in a named zone, and the new connectors, and says what was copied',
+    fields: ['shapes', 'into', 'layer', 'position', 'contents'],
+    signature: 'shapes! [..] (one or more, by id or label), into (the diagram the copies go to: a sub-diagram id or name, or root; default: the diagram the shapes are in), layer (every copy stands on this layer of the diagram they go to; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), position {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram; at the middle of the originals the copies lie exactly on them, and say tells you so), contents (true: each zone among the shapes is copied with the shapes that stand in it, locked ones too, and the connectors among them; default: the named shapes alone, and say tells you how many shapes stand in a copied zone and were not copied)',
     example: { op: 'copyShapes', shapes: ['Orders', 'Payments'] },
   },
   {

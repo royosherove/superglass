@@ -7,6 +7,7 @@ import type { Color, ID, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { goInsideByClick } from '../clickGoesInside'
+import { stageIsAReaders } from '../readersStage'
 import { interaction } from '../interaction'
 import { forgetClick } from '../interaction/controller'
 import { BADGE_MARK, BADGE_PLATE, BADGE_TARGET } from './badgeGeometry'
@@ -229,9 +230,10 @@ export const NodeBadge = memo(function NodeBadge(props: NodeBadgeProps) {
               forgetClick()
               const goInside = (): void => void goInsideByPress(nodeId)
               // With the Select tool a held Ctrl (Cmd on a Mac) asks for a tab of the diagram as well: who gives
-              // it answers the click (../clickGoesInside.ts). Under the Hand tool a click is a click.
+              // it answers the click (../clickGoesInside.ts). Under the Hand tool a click is a click, and on the
+              // stage of a reader, whose way in is the one that answers, it is nothing.
               if (useUI.getState().tool === 'select') goInsideByClick(e.nativeEvent, nodeId, goInside)
-              else goInside()
+              else if (!stageIsAReaders()) goInside()
             },
             onDoubleClick: (e: ThreeEvent<MouseEvent>) => e.stopPropagation(),
             // The pointer is on the chip only while the chip is the first thing under it: with something in

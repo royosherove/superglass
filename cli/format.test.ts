@@ -63,6 +63,11 @@ describe('resultLine', () => {
     expect(['addLoop', 'updateLoop', 'removeLoop'].map((op) => resultLine({ op, id: 'h1' } as OpResult))).toEqual(['added loop h1', 'updated loop h1', 'removed loop h1'])
   })
 
+  it('a move to a layer says its sentence after the ids, where the operation brought one', () => {
+    expect(resultLine({ op: 'moveToLayer', ids: ['z1', 'n1'], id: 'l2', say: '1 shape came with zone "Dock" (z1).' })).toBe('moved z1, n1 to layer l2; 1 shape came with zone "Dock" (z1)')
+    expect(resultLine({ op: 'moveToLayer', ids: ['n1'], id: 'l2' })).toBe('moved n1 to layer l2')
+  })
+
   it('a layout counts the connectors that went back to automatic sides beside those it chose sides for', () => {
     const arranged: OpResult = { op: 'layout', ids: ['n1', 'n2', 'n3'], layers: ['l1', 'l2'], findings: 0, rerouted: ['e2'] }
     expect(resultLine({ ...arranged, sidesReset: ['e4', 'e7', 'e9'], sidesResetCount: 3 })).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector, 3 connectors back on automatic sides)')

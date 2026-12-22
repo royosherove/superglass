@@ -10,6 +10,7 @@ import { phasesOf } from '../model/phases'
 import { STEP_NO_RUN_READS, stepWithout, type StepNoRunReads } from '../model/stepFields'
 import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, Phase, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
 import { bridge } from '../scene/bridge'
+import { stageIsAReaders } from '../scene/readersStage'
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
 import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
@@ -3366,6 +3367,8 @@ export function showDiagram(scope: StationId): void {
 }
 
 async function travelTo(scope: StationId): Promise<void> {
+  // The stage of a reader has one way into a diagram, which holds it to the bounds of that stage: no run moves it.
+  if (stageIsAReaders()) return
   const { closeTo, openDiagramOf } = await import('../scene/diagramTransition')
   const want = scope === '' ? [] : scope.split('/')
   const here = stageScope()

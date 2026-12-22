@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { viewCommands, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
-import { isFunctionKey } from '../../commands/registry'
+import { formatChord, isFunctionKey } from '../../commands/registry'
 import { onScreen } from '../../commands/screen'
 import { installScreenStandIn } from '../../commands/screenStandIn'
 import { createDocument } from '../../model/defaults'
@@ -9,7 +9,7 @@ import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { BAR_ACTS, controlOfKey, keyShown, turnScreen, ZOOM_STEP } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, isTheWayOut, keyShown, OUT_KEY, outKeyShown, turnScreen, ZOOM_STEP } from './readerBarActs'
 import type { BarControl } from './readerBarWords'
 
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
@@ -170,5 +170,24 @@ describe('the whole screen, turned by the last control of the bar', () => {
   it('has no key: a key of the bar finds one of its five controls or nothing', () => {
     expect(Object.keys(BAR_ACTS)).toEqual(['flat', 'space', 'fit', 'zoomOut', 'zoomIn'])
     expect(Object.values(BAR_ACTS).map((act) => act.run)).not.toContain(turnScreen)
+  })
+
+  describe('and the key that brings a reader out of a diagram inside', () => {
+    it('is Escape, shown as the registry of the app writes it, and no function key', () => {
+      expect([OUT_KEY, outKeyShown(), isFunctionKey(OUT_KEY)]).toEqual(['Escape', formatChord('Escape'), false])
+    })
+
+    it('is taken once a press: not at a repeat of a key held down, not with Shift, Ctrl, Cmd or Alt, and no other key is', () => {
+      expect(isTheWayOut(key('Escape', 'Escape'))).toBe(true)
+      const others = [key('Escape', 'Escape', { repeat: true }), key('Escape', 'Escape', { shiftKey: true }), key('Escape', 'Escape', { ctrlKey: true }), key('Escape', 'Escape', { metaKey: true }), key('Escape', 'Escape', { altKey: true }), key('Enter', 'Enter'), key('1', 'Digit1')]
+      expect(others.map(isTheWayOut)).toEqual(others.map(() => false))
+    })
+
+    it('is the browser’s own way back to the page while the frame has the whole screen, and is not taken there', async () => {
+      await turnScreen()
+      expect([onScreen(), isTheWayOut(key('Escape', 'Escape'))]).toEqual([true, false])
+      await turnScreen()
+      expect([onScreen(), isTheWayOut(key('Escape', 'Escape'))]).toEqual([false, true])
+    })
   })
 })

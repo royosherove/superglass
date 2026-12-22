@@ -1,18 +1,34 @@
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
+import { onScreen, onScreenChanged } from '../../commands/screen'
 import { openShapeNameAfter } from '../../model/diagrams'
 import { cutTo } from '../../model/line'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
+import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
-import { goOut } from './wayInside'
+import { PLATE as LOOK } from './plateLook'
+import { isTheWayOut, OUT_KEY, outKeyShown } from './readerBarActs'
+import { goOut, takeBack, useWayInside } from './wayInside'
 
 /**
  * The plate of a reader who is inside a shape: at the top left of the frame it says where they are, "Inside"
  * and the name of the shape, and its one button brings them out, one level a press (./wayInside.ts). It
  * stands for as long as a diagram inside is open, since it says a state, and is not there at the top diagram.
- * It is drawn in the colours of the browser, which follow the page that holds the frame.
+ * It wears the look of what stands over an embedded diagram (./plateLook.ts): the colours of the browser,
+ * light or dark as the reader has set them.
+ *
+ * While it stands, Escape brings the reader out as the button does (`isTheWayOut`, ./readerBarActs.ts), and
+ * the hint of the button names the key; at the top diagram the key is not heard at all.
+ *
+ * Under it is the place of one line: why a press on a shape opened nothing (./wayInside.ts). The place is in
+ * the frame from the start and empty, so that a screen reader is told the line politely when it comes, as it
+ * is told the card of a shape. The line goes at the next press, touch or key in the frame, and by itself after `LINE_STANDS`.
  */
+
+/** How long the line of a press that opened nothing stands where nothing more is pressed, in milliseconds. */
+export const LINE_STANDS = 6000
 
 /** Where the reader is: the word, and the name of the shape whose diagram is open. Undefined at the top diagram. */
 function insideWhat(doc: ArchDocument): string | undefined {
@@ -28,38 +44,64 @@ function heldByThePlate(inside: string | undefined): string | undefined {
   return inside === undefined || inside.length <= LIMITS.name ? inside : `${cutTo(inside, LIMITS.name - 1)}…`
 }
 
-const PLATE: CSSProperties = {
+/** The top left of the frame: the plate, and under it the line. No press meets the place itself. */
+const PLACE: CSSProperties = {
   position: 'absolute',
   top: '8px',
   left: '8px',
-  boxSizing: 'border-box',
   // A third of the frame at the most: the bar of the reader stands in the middle of the same edge.
   maxWidth: 'min(20em, 34%)',
   display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  padding: '2px 2px 2px 10px',
-  border: '1px solid GrayText',
-  borderRadius: '8px',
-  font: '14px/1 system-ui, sans-serif',
-  color: 'CanvasText',
-  background: 'Canvas',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '4px',
+  pointerEvents: 'none',
 }
+const PLATE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 2px 2px 10px' }
 /** A name is one line, cut where the plate has no more room for it. */
 const NAME: CSSProperties = { flex: '0 1 auto', minWidth: 0, padding: '4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
 const BUTTON: CSSProperties = { flex: 'none', height: '34px', margin: 0, padding: '0 12px', border: '1px solid GrayText', borderRadius: '6px', font: 'inherit', color: 'ButtonText', background: 'ButtonFace', cursor: 'pointer' }
 
-export function InsidePlate(): ReactElement | null {
+/** A line of a few words, on as many lines of the place as it needs. */
+const LINE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%', padding: '8px 10px', lineHeight: 1.3 }
+
+/** Goes out one level where the key that came down is the way out; the press then goes no further. */
+function outByTheKey(pressed: KeyboardEvent): void {
+  if (!isTheWayOut(pressed)) return
+  pressed.preventDefault()
+  void goOut()
+}
+
+export function InsidePlate(): ReactElement {
   const inside = useDoc((s) => heldByThePlate(insideWhat(s.doc)))
-  if (inside === undefined) return null
+  const stands = inside !== undefined
+  const unopened = useWayInside((way) => way.unopened)
+  const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
+  useLayoutEffect(() => (stands ? hearTheFrame(window, { key: outByTheKey }) : undefined), [stands])
+  useEffect(() => {
+    if (!unopened) return
+    const heard = hearTheFrame(window, { press: takeBack, touch: takeBack, key: takeBack })
+    const stood = setTimeout(takeBack, LINE_STANDS)
+    return () => {
+      heard()
+      clearTimeout(stood)
+    }
+  }, [unopened])
   return (
-    <div role="group" aria-label={inside} style={PLATE}>
-      <span title={inside} style={NAME}>
-        {inside}
-      </span>
-      <button type="button" style={BUTTON} onClick={() => void goOut()}>
-        {INSIDE_WORDS.out}
-      </button>
+    <div style={PLACE}>
+      {stands && (
+        <div role="group" aria-label={inside} style={PLATE}>
+          <span title={inside} style={NAME}>
+            {inside}
+          </span>
+          <button type="button" style={BUTTON} title={hasScreen ? undefined : `${INSIDE_WORDS.out} (${outKeyShown()})`} aria-keyshortcuts={hasScreen ? undefined : OUT_KEY} onClick={() => void goOut()}>
+            {INSIDE_WORDS.out}
+          </button>
+        </div>
+      )}
+      <div aria-live="polite" style={unopened && LINE}>
+        {unopened?.line}
+      </div>
     </div>
   )
 }

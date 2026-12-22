@@ -71,7 +71,7 @@ import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
 import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
-import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy } from '../model/lineUp'
+import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy, zoneContents } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
@@ -601,6 +601,11 @@ export interface MoveToLayerOp extends Targeted {
   shape?: ShapeRef
   shapes?: ShapeRef[]
   layer: LayerRef
+  /**
+   * True: each zone among the shapes goes with the shapes that stand in it, to any depth, as when a person moves
+   * the zone; a shape that may not move stays. Default: the named shapes alone.
+   */
+  contents?: boolean
 }
 
 export interface ConnectOp extends Targeted {
@@ -954,6 +959,11 @@ export interface CopyShapesOp extends Targeted {
   layer?: LayerRef
   /** Where the middle of the copies together lands. Default: beside the originals. */
   position?: Vec2
+  /**
+   * True: each zone among the shapes is copied with the shapes that stand in it, to any depth, locked ones too,
+   * and with the connectors among all that is copied. Default: the named shapes alone.
+   */
+  contents?: boolean
 }
 
 /** Makes a group of shapes of one layer, as Group does in the app: a person then picks and moves them as one. */
@@ -1435,7 +1445,7 @@ export interface OpResult {
   sidesReset?: ID[]
   /** layout: how many such connectors there are in all. */
   sidesResetCount?: number
-  /** copyShapes: the new connectors, between the new shapes (`ids`: those, in the order their originals were named). */
+  /** copyShapes: the new connectors, between the new shapes (`ids`: those, in the order their originals were named, then with "contents" the copies of what came with a zone). */
   connectors?: ID[]
   /** updateWhere: how many shapes or connectors the rule matched (they are listed in `ids`). */
   matched?: number
@@ -1469,7 +1479,9 @@ export interface OpResult {
    * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); addShape also where a
    * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts). addLoop, updateLoop
    * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). copyShapes: always, how many shapes
-   * and connectors were copied, where to, and the first of their new ids. setPhase and removePhase: always,
+   * and connectors were copied, where to, and the first of their new ids; for a named zone also how many shapes
+   * came with it ("contents") or stand in it and were not copied. moveToLayer: only where something stands in a
+   * named zone: how many shapes came with it ("contents") and which stayed, or how many stayed on their layer. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
    * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
@@ -1839,6 +1851,8 @@ interface Context {
   written: { explanations: number }
   /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
+  /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
+  zonesCounted: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
   loopsFound: LoopsKept['found']
   /** Where a hand began: the drawing at the start of the batch, then as the last look that the batch laid left it. What the batch wrote since is a hand's (src/look/hand.ts). */
@@ -1965,6 +1979,9 @@ function listed(names: readonly string[], limit = MOST_IDS_SHOWN, of = names.len
   const shown = names.slice(0, limit).join(', ')
   return of > limit ? `${shown} and ${of - limit} more` : shown
 }
+
+/** Shapes named in a sentence, `limit` at the most and the rest counted: a name is made only for a shape that is named. */
+const listedShapes = (nodes: readonly NodeItem[], limit = MOST_IDS_SHOWN): string => listed(nodes.slice(0, limit).map(nameShape), limit, nodes.length)
 
 function rootScope(doc: ArchDocument): Scope {
   return { content: doc, diagramId: null, where: 'the diagram' }
@@ -4083,12 +4100,105 @@ const removeShape: Handler = (c, f, scope) => {
   return { op: 'removeShape', ids, ...dropShapes(c, scope, new Set(ids)), ...letGoOfWays(c.doc) }
 }
 
+/** Shapes that stand in named zones, each with the named zone that it was reached through. */
+type InZones = ReadonlyMap<NodeItem, NodeItem>
+
+const IN_NO_ZONE: InZones = new Map()
+
+/**
+ * What stands in the zones among the shapes named, to any depth, by the model's rule of what a zone holds
+ * (`zoneContents`): each shape once and none that is named itself. `comes` says whether a shape goes along: one
+ * that does not is `left`, and a zone that is left brings nothing. `room` is asked for each zone the moment it
+ * joins the zones to ask, before any is asked: where it says no the walk ends with no answer.
+ */
+function standingInZones(content: DiagramContent, named: readonly NodeItem[], room: () => boolean, comes: (node: NodeItem) => boolean = () => true): { came: InZones; left: InZones } | null {
+  const came = new Map<NodeItem, NodeItem>()
+  const left = new Map<NodeItem, NodeItem>()
+  const seen = new Set(named)
+  const zones: Array<{ zone: NodeItem; through: NodeItem }> = []
+  const joins = (zone: NodeItem, through: NodeItem): boolean => room() && zones.push({ zone, through }) > 0
+  for (const node of named) if (node.kind === 'zone' && !joins(node, node)) return null
+  for (let at = 0; at < zones.length; at++) {
+    const { zone, through } = zones[at]
+    for (const inside of zoneContents(content, zone)) {
+      if (seen.has(inside)) continue
+      seen.add(inside)
+      if (!comes(inside)) left.set(inside, through)
+      else {
+        came.set(inside, through)
+        if (inside.kind === 'zone' && !joins(inside, through)) return null
+      }
+    }
+  }
+  return { came, left }
+}
+
+/** Said by an operation alone in its batch that takes zones with what stands in them past the budget of arranging of a batch. */
+export const TOO_MANY_ZONES_TAKEN = 'this one operation takes more zones with the shapes inside them than one batch may do. Name fewer zones, or leave "contents" out. Nothing is changed.'
+
+/** What a batch spends at the most on counting, for its answers, the shapes that stand in a named zone and are not taken: a zone asked tells the shapes of its diagram. */
+const ZONE_COUNT_WORK_AT_MOST = 2_000_000
+
+/**
+ * What goes with the named zones under "contents": each zone to ask tells the budget of arranging of the batch
+ * the shapes of its diagram, as a zone that moves tells it (`planMoves`), and the operation is refused where
+ * that budget is passed.
+ */
+function takenWithZones(c: Context, content: DiagramContent, named: readonly NodeItem[], comes?: (node: NodeItem) => boolean): { came: InZones; left: InZones } {
+  const all = Object.keys(content.nodes).length
+  const told = lineUpBudget(c, () => TOO_MANY_ZONES_TAKEN)
+  const tell = (): boolean => {
+    told(all)
+    return true
+  }
+  return standingInZones(content, named, tell, comes) ?? { came: IN_NO_ZONE, left: IN_NO_ZONE }
+}
+
+/**
+ * What stands in the named zones and is not taken, for the sentence of an answer. The count has a bound of its
+ * own for a batch and refuses nothing: past it the answer says no count. Where no zone is named there is nothing
+ * to count, and the shapes of the diagram are not counted either.
+ */
+function notTakenWithZones(c: Context, content: DiagramContent, named: readonly NodeItem[]): InZones {
+  if (!named.some((node) => node.kind === 'zone')) return IN_NO_ZONE
+  const all = Object.keys(content.nodes).length
+  return standingInZones(content, named, () => (c.zonesCounted.work += all) <= ZONE_COUNT_WORK_AT_MOST)?.came ?? IN_NO_ZONE
+}
+
+/** The named zones that the shapes of such a table were reached through, as a sentence names them. */
+function zonesOf(table: InZones): string {
+  const zones = [...new Set(table.values())]
+  return zones.length === 1 ? `zone ${nameShape(zones[0])}` : `the zones ${listedShapes(zones, 3)}`
+}
+
+const shapeCount = (count: number): string => `${count} ${count === 1 ? 'shape' : 'shapes'}`
+
+/** What an answer says of the shapes that stand in named zones and were not taken, with the word that takes them. */
+const notTakenSays = (left: InZones, were: string, to: string): string =>
+  `${shapeCount(left.size)} ${left.size === 1 ? 'stands' : 'stand'} in ${zonesOf(left)} and ${were}: send "contents": true with this operation to ${to} ${left.size === 1 ? 'it' : 'them'} along.`
+
+/** What an answer of moveToLayer says of the shapes that stand in a moved zone and may not move, with the way to move them. */
+function heldInZonesSays(left: InZones): string {
+  const one = left.size === 1
+  const them = one ? 'it' : 'them'
+  return `${shapeCount(left.size)} that ${one ? 'stands' : 'stand'} in ${zonesOf(left)} stayed, since ${one ? 'it' : 'they'} may not move (locked, or on a locked or hidden layer): ${listedShapes([...left.keys()])}. Name ${them} in "shapes" to move ${them} too.`
+}
+
 const moveToLayer: Handler = (c, f, scope) => {
-  const nodes = shapesOf(c, f, scope)
+  const named = shapesOf(c, f, scope)
   const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
+  const contents = f.boolean('contents') === true
   f.finish()
+  // Asked before anything moves, of the zones that go: the model finds what stands in a zone on the zone's own layer.
+  const going = named.filter((node) => node.layerId !== layer.id)
+  const { came, left } = contents ? takenWithZones(c, scope.content, going, (node) => isNodeEditable(scope.content, node)) : { came: IN_NO_ZONE, left: notTakenWithZones(c, scope.content, going) }
+  const nodes = [...named, ...came.keys()]
   for (const node of nodes) node.layerId = layer.id
-  return { op: 'moveToLayer', ids: nodes.map((n) => n.id), id: layer.id }
+  const said = [
+    ...(came.size > 0 ? [`${shapeCount(came.size)} came with ${zonesOf(came)}.`] : []),
+    ...(left.size === 0 ? [] : [contents ? heldInZonesSays(left) : notTakenSays(left, `stayed on ${left.size === 1 ? 'its' : 'their'} layer`, 'move')]),
+  ]
+  return { op: 'moveToLayer', ids: nodes.map((n) => n.id), id: layer.id, ...(said.length > 0 ? { say: said.join(' ') } : {}) }
 }
 
 /**
@@ -6569,14 +6679,18 @@ const copyShapes: Handler = (c, f, scope) => {
   const onto = layerReference === undefined ? undefined : resolveLayer(c, target, layerReference, 'layer')
   const placing = f.peek('position')
   const position = placing === undefined ? undefined : readPoint(c, placing, 'position')
+  const contents = f.boolean('contents') === true
   f.finish()
+  // A lock keeps a shape from being moved, not from being copied: all that stands in a named zone comes.
+  const came = contents ? takenWithZones(c, scope.content, [...named]).came : IN_NO_ZONE
+  const notTaken = contents ? IN_NO_ZONE : notTakenWithZones(c, scope.content, [...named])
   // In the order of the drawing, so that the copies stack as their originals do.
-  const originals = Object.values(scope.content.nodes).filter((node) => named.has(node))
+  const originals = Object.values(scope.content.nodes).filter((node) => named.has(node) || came.has(node))
   const among = new Set(originals.map((node) => node.id))
   const between = Object.values(scope.content.edges).filter((edge) => among.has(edge.source.nodeId) && among.has(edge.target.nodeId))
   const held = heldInAll(c.doc)
   const kept = (count: number, things: string, most: number): void => {
-    if (count > most) c.fail(`that would make ${counted(count)} ${things} in the document, and a document keeps ${counted(most)} at the most.`)
+    if (count > most) c.fail(`that would make ${counted(count)} ${things} in the document, and a document keeps ${counted(most)} at the most.${came.size > 0 ? ` ${came.size} of the copies would come with ${zonesOf(came)}: leave "contents" out to copy the named shapes alone.` : ''}`)
   }
   kept(held.shapes + originals.length, 'shapes', LIMITS.nodes)
   kept(held.connectors + between.length, 'connectors', LIMITS.edges)
@@ -6598,8 +6712,13 @@ const copyShapes: Handler = (c, f, scope) => {
     offset = copyOffsetAmong(asItStands(scope.content), originals, inSight)
   }
   const lands = [...originals.map((node) => node.position), ...between.flatMap((edge) => edge.waypoints ?? [])].map((at) => ({ x: at.x + offset.x, z: at.z + offset.z }))
-  const outside = lands.find((at) => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD)
-  if (outside) c.fail(`a copy would land at x ${outside.x}, z ${outside.z}, which is outside what a position may be (${-WORLD} to ${WORLD}). Give a "position" nearer the middle.`)
+  const far = lands.findIndex((at) => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD)
+  if (far >= 0) {
+    const outside = lands[far]
+    const through = far < originals.length ? came.get(originals[far]) : undefined
+    const whose = through ? `: it is the copy of ${nameShape(originals[far])}, which came with zone ${nameShape(through)}` : ''
+    c.fail(`a copy would land at x ${outside.x}, z ${outside.z}, which is outside what a position may be (${-WORLD} to ${WORLD})${whose}. Give a "position" nearer the middle.`)
+  }
 
   const shapes = originals.map((node) => {
     const { locked: _locked, ...copy } = node
@@ -6611,7 +6730,7 @@ const copyShapes: Handler = (c, f, scope) => {
   // An agent has no phase in hand: each copy keeps what its original says of phases.
   const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between, sankeyRecords: sankeysCopied(scope.content, originals, between) }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix), sankeyId: () => c.ids.make('sk') })
   const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
-  const ids = [...named].flatMap((node) => copyOf.get(node) ?? [])
+  const ids = [...named, ...came.keys()].flatMap((node) => copyOf.get(node) ?? [])
   // The copies that the position laid exactly on their originals, each original beside its copy: asked of the copy as laid, since a shift too small to move a place leaves a copy there too.
   const onOriginals = position && !elsewhere ? originals.flatMap((node, at): [ID, ID][] => (liesOn(target.content.nodes[made.nodeIds[at]], node) ? [[node.id, made.nodeIds[at]]] : [])) : []
 
@@ -6623,6 +6742,8 @@ const copyShapes: Handler = (c, f, scope) => {
   const are = (count: number, one: string): string => `the new ${one}${count === 1 ? ' is' : 's are'}`
   const news = `${are(ids.length, 'shape')} ${listed(ids)}${made.edgeIds.length > 0 ? ` and ${are(made.edgeIds.length, 'connector')} ${listed(made.edgeIds)}` : ''}`
   const lines = [`Copied ${some(ids.length, 'shape')}${made.edgeIds.length > 0 ? ` and ${some(made.edgeIds.length, 'connector')}` : ''} ${where}: ${news}.`]
+  if (came.size > 0) lines.push(`${came.size} of the shapes came with ${zonesOf(came)}.`)
+  else if (notTaken.size > 0) lines.push(notTakenSays(notTaken, `${notTaken.size === 1 ? 'was' : 'were'} not copied`, 'copy'))
   // Copied bars with the bands between them are a Sankey of their own, never bands of the Sankey of their originals.
   if (made.sankeyIds.length > 0) lines.push(`The copied bands are ${made.sankeyIds.length === 1 ? 'a Sankey' : 'Sankeys'} of their own, ${listed(made.sankeyIds)}.`)
   if (made.full) {
@@ -8768,6 +8889,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
   const arranging = { work: 0 }
+  const zonesCounted = { work: 0 }
   const loopsFound: LoopsKept['found'] = new Map()
   const laidOnOriginals: Context['laidOnOriginals'] = new Map()
   const hand = batchHand(start)
@@ -8806,7 +8928,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
     const restyle = restylesAConnector(name, raw as Record<string, unknown>)
     if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
     // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
     for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

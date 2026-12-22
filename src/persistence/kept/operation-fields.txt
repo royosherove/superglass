@@ -164,6 +164,7 @@ connect waypoints: refused
 connect waypoints[] (a name): refused
 connect waypoints[].x: refused
 connect waypoints[].z: refused
+copyShapes contents: refused
 copyShapes diagram: refused
 copyShapes into: refused
 copyShapes layer: refused
@@ -202,6 +203,7 @@ mergeLayers diagram: refused
 mergeLayers into: refused
 mergeLayers layers[]: refused
 mergeLayers op: refused
+moveToLayer contents: refused
 moveToLayer diagram: refused
 moveToLayer layer: refused
 moveToLayer op: refused

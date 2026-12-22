@@ -6,6 +6,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
 import { CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
 
 // A reader of a page of a person's own goes into the diagram inside a shape and comes out again: a made-up
@@ -85,7 +86,7 @@ interface Handle {
 }
 
 /** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
-let blockOf: (diagram: object) => { div: string }
+let blockOf: (diagram: object, options?: { height: number }) => { div: string }
 let diagram: Drawing
 
 test.beforeAll(async () => {
@@ -99,10 +100,10 @@ test.beforeAll(async () => {
   diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
 })
 
-/** The made-up note about a drawing, opened by its file address, with what it asked for and what it complained of. */
-async function opened(page: Page, shown: Drawing = diagram): Promise<{ stage: Frame; frame: Locator; asked: () => string[]; may: string[]; said: string[] }> {
+/** The made-up note about a drawing, opened by its file address, with what it asked for and what it complained of. `asks` is the height that its block asks, where it asks one. */
+async function opened(page: Page, shown: Drawing = diagram, asks?: { height: number }): Promise<{ stage: Frame; frame: Locator; asked: () => string[]; may: string[]; said: string[] }> {
   const name = `page-${test.info().testId}.html`
-  const text = `<!doctype html><meta charset="utf-8"><title>The oven, taken apart</title><body style="margin: 0"><h1>The oven, taken apart</h1><p>Press the mark in the corner of the oven to see what is in it.</p>${blockOf(shown).div}<p>The stone was changed in March.</p><script async src="${VIEWER_FILE}"></script>`
+  const text = `<!doctype html><meta charset="utf-8"><title>The oven, taken apart</title><body style="margin: 0"><h1>The oven, taken apart</h1><p>Press the mark in the corner of the oven to see what is in it.</p>${blockOf(shown, asks).div}<p>The stone was changed in March.</p><script async src="${VIEWER_FILE}"></script>`
   writeFileSync(join(FOLDER, name), text)
   const base = pathToFileURL(`${FOLDER}/`).href
   const asked: string[] = []
@@ -122,6 +123,19 @@ const handle = <Read extends keyof Handle>(stage: Frame, read: Read): Promise<Re
   stage.evaluate((name) => (window as unknown as Record<string, () => unknown>)[name](), read) as Promise<ReturnType<Handle[Read]>>
 const plate = (stage: Frame): Locator => stage.getByRole('group', { name: /^Inside / })
 const out = (stage: Frame): Locator => stage.getByRole('button', { name: 'Out', exact: true })
+/** The line that says that a diagram is too large to be opened, where the frame says it. */
+const line = (stage: Frame): Locator => stage.locator('[aria-live="polite"]', { hasText: SENTENCES['too long'] })
+
+/** Has the frame keep each key that comes down in it from here on, with whether somebody took the press. */
+async function hearTheKeys(stage: Frame): Promise<void> {
+  await stage.evaluate(() => {
+    const heard: Array<[string, boolean]> = []
+    // Read once the press has gone its whole way, so that whoever takes it has done so.
+    addEventListener('keydown', (pressed) => void setTimeout(() => heard.push([pressed.key, pressed.defaultPrevented])), { capture: true })
+    Object.assign(window, { __keys: () => heard })
+  })
+}
+const keysHeard = (stage: Frame): Promise<Array<[string, boolean]>> => stage.evaluate(() => (window as unknown as { __keys: () => Array<[string, boolean]> }).__keys())
 
 /** The view of a stage once no diagram opens or closes any more and its camera has come to rest: two readings a moment apart that agree. */
 async function atRest(stage: Frame): Promise<number[]> {
@@ -144,6 +158,15 @@ async function pressTheMark(page: Page, stage: Frame, frame: Locator): Promise<v
   expect(marks).toHaveLength(1)
   const box = (await frame.boundingBox())!
   await page.mouse.click(box.x + marks[0].x, box.y + marks[0].y)
+}
+
+/** Where in the page the mark of a shape of the open diagram is drawn, the shape said by its name: of the marks the one nearest to it. */
+async function markOf(stage: Frame, frame: Locator, label: string): Promise<{ x: number; y: number }> {
+  await atRest(stage)
+  const shape = (await handle(stage, '__shapes'))[label]
+  const [mark] = (await handle(stage, '__marks')).sort((one, other) => Math.hypot(one.x - shape.x, one.y - shape.y) - Math.hypot(other.x - shape.x, other.y - shape.y))
+  const box = (await frame.boundingBox())!
+  return { x: box.x + mark.x, y: box.y + mark.y }
 }
 
 /** Goes into the oven by its mark and waits until its diagram stands. */
@@ -210,20 +233,106 @@ test('after ten moves in and out the drawing is the same to the byte, the page a
   expect(said).toEqual([])
 })
 
-test('a press on the mark of a shape whose diagram holds more than the still stage is given does nothing: no move, no plate, no word', async ({ page }) => {
-  const oven = diagram.nodes.n_oven.explodesTo!
-  const inside = diagram.diagrams[oven]
+/** The diagram inside the oven with more shapes than the still stage is given. */
+function withTooManyCrumbs(inside: Inside): Inside {
   const [burner] = Object.values(inside.nodes)
   const crumbs = Object.fromEntries(Array.from({ length: SHAPES_BOUND }, (_, index) => [`n_crumb_${index}`, { ...burner, id: `n_crumb_${index}` }]))
-  const { stage, frame, said } = await opened(page, { ...diagram, diagrams: { [oven]: { ...inside, nodes: { ...inside.nodes, ...crumbs } } } })
+  return { ...inside, nodes: { ...inside.nodes, ...crumbs } }
+}
+
+test('a press on the mark of a shape whose diagram holds more than the still stage is given says in one line that it is too large: no move, no plate, and the line goes at the next press', async ({ page }) => {
+  const oven = diagram.nodes.n_oven.explodesTo!
+  const { stage, frame, said } = await opened(page, { ...diagram, diagrams: { [oven]: withTooManyCrumbs(diagram.diagrams[oven]) } })
   const before = { view: await atRest(stage), held: await handle(stage, '__held') }
+  await expect(line(stage)).toHaveCount(0)
   await pressTheMark(page, stage, frame)
-  // Longer than a move takes to begin: a diagram that opened would stand by now.
-  await page.waitForTimeout(1000)
+  await expect(line(stage)).toHaveCount(1)
   expect(await atRest(stage)).toEqual(before.view)
   expect(await handle(stage, '__held')).toEqual(before.held)
   await expect(plate(stage)).toHaveCount(0)
-  await expect(stage.locator('[role="status"]')).toHaveCount(0)
+  // A press on another shape, which holds no diagram.
+  const [rack, box] = [(await handle(stage, '__shapes'))[diagram.nodes.n_rack.label], (await frame.boundingBox())!]
+  await page.mouse.click(box.x + rack.x, box.y + rack.y)
+  await expect(line(stage)).toHaveCount(0)
+  expect(await handle(stage, '__held')).toEqual(before.held)
+  expect(said).toEqual([])
+})
+
+test('inside a shape, a press on the mark of a shape whose diagram is too large says so under the plate, the reader stays, and Escape still brings them out', async ({ page }) => {
+  const oven = diagram.nodes.n_oven.explodesTo!
+  const inside = diagram.diagrams[oven]
+  const [burner] = Object.values(inside.nodes)
+  const inTheBurner = 'g_made_up_burner'
+  const shown = { ...diagram, diagrams: { [oven]: { ...inside, nodes: { ...inside.nodes, [burner.id]: { ...burner, explodesTo: inTheBurner } } }, [inTheBurner]: { ...withTooManyCrumbs(inside), id: inTheBurner, name: 'Inside the burner' } } }
+  // A narrow frame, as in a column of text: 760 by 480.
+  await page.setViewportSize({ width: 760, height: 720 })
+  const { stage, frame, said } = await opened(page, shown, { height: 480 })
+  await intoTheOven(page, stage, frame)
+  const held = await handle(stage, '__held')
+  await pressTheMark(page, stage, frame)
+  await expect(line(stage)).toHaveCount(1)
+  await expect(plate(stage)).toHaveText(`Inside ${diagram.nodes.n_oven.label}Out`)
+  expect(await handle(stage, '__held')).toEqual(held)
+  // The line stands under the plate and inside the frame, and covers nothing of the plate.
+  const [plateBox, lineBox, box] = [(await plate(stage).boundingBox())!, (await line(stage).boundingBox())!, (await frame.boundingBox())!]
+  expect([lineBox.y >= plateBox.y + plateBox.height, lineBox.x >= box.x, lineBox.x + lineBox.width <= box.x + box.width]).toEqual([true, true, true])
+  // A press more says the line anew. The plate and the line wear the colours that the reader has set, light or dark, both the same.
+  const ground = (part: Locator): Promise<string> => part.evaluate((drawn) => getComputedStyle(drawn).backgroundColor)
+  const grounds: string[] = []
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await pressTheMark(page, stage, frame)
+    await expect(line(stage)).toHaveCount(1)
+    expect(await ground(plate(stage))).toBe(await ground(line(stage)))
+    grounds.push(await ground(line(stage)))
+    await frame.screenshot({ path: join(FOLDER, `the-line-${scheme}.png`) })
+  }
+  expect(grounds[0]).not.toBe(grounds[1])
+  await page.keyboard.press('Escape')
+  await expect(plate(stage)).toHaveCount(0)
+  await expect(line(stage)).toHaveCount(0)
+  expect((await handle(stage, '__held')).open).toBe(null)
+  expect(said).toEqual([])
+})
+
+test('Escape brings the reader out of the diagram inside, as Out does, and the hint of Out names the key; at the top diagram the key is left to the page as it came', async ({ page }) => {
+  const { stage, frame, said } = await opened(page)
+  const top = { view: await atRest(stage), held: await handle(stage, '__held') }
+  await hearTheKeys(stage)
+  await intoTheOven(page, stage, frame)
+  await expect(out(stage)).toHaveAttribute('title', /^Out \(\S+\)$/)
+  await page.keyboard.press('Escape')
+  await expect(plate(stage)).toHaveCount(0)
+  expect(await atRest(stage)).toEqual(top.view)
+  expect(await handle(stage, '__held')).toEqual(top.held)
+  // At the top diagram nobody takes the key: it goes on as the browser has it.
+  await page.keyboard.press('Escape')
+  await expect.poll(() => keysHeard(stage)).toEqual([
+    ['Escape', true],
+    ['Escape', false],
+  ])
+  expect(await handle(stage, '__held')).toEqual(top.held)
+  expect(said).toEqual([])
+})
+
+test('while the frame has the whole screen Escape is the browser’s: the reader stays inside and the hint of Out names no key; back in the page the key brings them out', async ({ page }) => {
+  const { stage, frame, said } = await opened(page)
+  await intoTheOven(page, stage, frame)
+  await hearTheKeys(stage)
+  const onTheScreen = (): Promise<string | null> => page.evaluate(() => document.fullscreenElement?.tagName ?? null)
+  const screen = stage.locator('[data-control="screen"]')
+  await screen.click()
+  await expect.poll(onTheScreen).toBe('IFRAME')
+  await expect.poll(() => out(stage).getAttribute('title')).toBe(null)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => keysHeard(stage)).toEqual([['Escape', false]])
+  expect([await onTheScreen(), (await handle(stage, '__held')).open]).toEqual(['IFRAME', diagram.nodes.n_oven.explodesTo])
+  await expect(plate(stage)).toHaveCount(1)
+  await screen.click()
+  await expect.poll(onTheScreen).toBe(null)
+  await expect(out(stage)).toHaveAttribute('title', /^Out \(\S+\)$/)
+  await page.keyboard.press('Escape')
+  await expect(plate(stage)).toHaveCount(0)
   expect(said).toEqual([])
 })
 
@@ -258,13 +367,20 @@ function withRowsOfFifty(inside: Inside): Inside {
 /** The most that the page may stand between two turns of its own timer while the routes are asked, in ms: some slices of the work on a machine that is busy. A page that the routes hold in one piece stands a minute. */
 const PAGE_STANDS_AT_MOST = 2000
 
-test('a press on the mark of a shape whose diagram has routes past the bound of the still stage does nothing, and the frame and its page go on answering while the routes are asked', async ({ page }) => {
+test('a press on the mark of a shape whose diagram has routes past the bound of the still stage is told that it is too large; the frame and its page go on answering while the routes are asked, and a press on another mark meanwhile is kept and answered', async ({ page }) => {
   test.setTimeout(240_000)
   const oven = diagram.nodes.n_oven.explodesTo!
-  const { stage, frame, said } = await opened(page, { ...diagram, diagrams: { [oven]: withRowsOfFifty(diagram.diagrams[oven]) } })
+  // The rack holds a small diagram of its own here: what the oven holds on the first page.
+  const inTheRack = 'g_made_up_rack'
+  const shown = {
+    ...diagram,
+    nodes: { ...diagram.nodes, n_rack: { ...diagram.nodes.n_rack, explodesTo: inTheRack } },
+    diagrams: { [oven]: withRowsOfFifty(diagram.diagrams[oven]), [inTheRack]: { ...diagram.diagrams[oven], id: inTheRack, name: 'Inside the rack' } },
+  }
+  const { stage, frame, said } = await opened(page, shown)
   const before = { view: await atRest(stage), held: await handle(stage, '__held'), steps: await handle(stage, '__steps') }
-  const rack = (await handle(stage, '__shapes'))[diagram.nodes.n_rack.label]
-  const box = (await frame.boundingBox())!
+  const [ovensMark, racksMark] = [await markOf(stage, frame, diagram.nodes.n_oven.label), await markOf(stage, frame, diagram.nodes.n_rack.label)]
+  expect(ovensMark).not.toEqual(racksMark)
   // A timer of the page that holds the frame: the longest that the page stood between two of its turns.
   await page.evaluate(() => {
     const stood = { longest: 0, last: performance.now() }
@@ -281,36 +397,35 @@ test('a press on the mark of a shape whose diagram has routes past the bound of 
     Object.assign(window, { __heard: () => heard })
   })
 
-  await pressTheMark(page, stage, frame)
-  // A second press, on another shape, while the routes of the oven's diagram are asked.
+  await page.mouse.click(ovensMark.x, ovensMark.y)
+  // A second press, on the mark of the rack, while the routes of the oven's diagram are asked.
   const sent = Date.now()
-  await page.mouse.click(box.x + rack.x, box.y + rack.y)
+  await page.mouse.click(racksMark.x, racksMark.y)
   const heard = await stage.evaluate(() => (window as unknown as { __heard: () => number[] }).__heard())
   const meanwhile = (await handle(stage, '__steps')) - before.steps
   expect(heard).toHaveLength(2)
   expect(heard[1] - sent).toBeLessThan(1000)
 
-  // The routes are asked until they are past the bound, and then no more: the count of steps stands still.
-  let earlier = -1
-  await expect
-    .poll(
-      async () => {
-        const [was, now] = [earlier, await handle(stage, '__steps')]
-        earlier = now
-        return was === now
-      },
-      { timeout: 120_000 },
-    )
-    .toBe(true)
-  const took = earlier - before.steps
+  // The press that was kept is answered when the routes of the oven's diagram have been asked: the rack's
+  // diagram opens, and nothing is said of the press before it.
+  await expect.poll(async () => (await handle(stage, '__held')).open, { timeout: 120_000 }).toBe(inTheRack)
+  await expect(plate(stage)).toHaveText(`Inside ${diagram.nodes.n_rack.label}Out`)
+  await expect(line(stage)).toHaveCount(0)
+  await atRest(stage)
+  const took = (await handle(stage, '__steps')) - before.steps
   const stood = await page.evaluate(() => (window as unknown as { __stood: () => number }).__stood())
   writeFileSync(join(FOLDER, 'routes-past-the-bound.txt'), `the routes took ${took} steps, ${meanwhile} of them when the second press was heard, ${heard[1] - sent} ms after it was sent; the page stood ${Math.round(stood)} ms at the longest\n`)
   expect([took > ROUTE_STEPS_BOUND, meanwhile < took], `${took} steps, ${meanwhile} when the second press was heard`).toEqual([true, true])
   expect(stood, `the page stood ${Math.round(stood)} ms at the longest`).toBeLessThan(PAGE_STANDS_AT_MOST)
 
+  await out(stage).click()
+  await expect(plate(stage)).toHaveCount(0)
   expect(await atRest(stage)).toEqual(before.view)
   expect(await handle(stage, '__held')).toEqual(before.held)
+  // A press on the mark of the oven alone: its routes are past the bound, the reader is told and stays.
+  await page.mouse.click(ovensMark.x, ovensMark.y)
+  await expect(line(stage)).toHaveCount(1, { timeout: 120_000 })
+  expect(await handle(stage, '__held')).toEqual(before.held)
   await expect(plate(stage)).toHaveCount(0)
-  await expect(stage.locator('[role="status"]')).toHaveCount(0)
   expect(said).toEqual([])
 })

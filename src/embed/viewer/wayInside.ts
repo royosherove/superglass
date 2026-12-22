@@ -1,11 +1,14 @@
+import { create } from 'zustand'
 import { canEnter, contentOf, subDiagramsOf } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
-import type { ID, SubDiagram } from '../../model/types'
+import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { clicksInsideAreAnsweredBy } from '../../scene/clickGoesInside'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
+import { SENTENCES } from '../loader/viewerSentences.ts'
+import { INSIDE_WORDS } from './insideWords'
 import { overTheBound } from './stillBound'
 import { routesPastTheBound } from './stillRoutes'
 
@@ -18,9 +21,28 @@ import { routesPastTheBound } from './stillRoutes'
  * carry, are passed by, and nothing is asked of anybody. A diagram inside is held to the bounds of the still
  * stage as the top diagram is, before the move: to its counts (./stillBound.ts), then to the search steps of
  * its routes, which are worked out in slices that hand the thread back to the page (./stillRoutes.ts). Past a
- * bound nothing happens. The routes of one diagram are asked at a time: a press that comes meanwhile is passed
- * by. The moves are the app's own (src/scene/diagramTransition.ts).
+ * bound nothing moves, and the reader is told why in one line (`useWayInside`), which the plate shows
+ * (./insidePlate.tsx). The routes of one diagram are asked at a time: of the presses that come meanwhile the
+ * last is kept and answered when that check has ended, and the press before it then makes no move. The moves
+ * are the app's own (src/scene/diagramTransition.ts).
  */
+
+/** Why a press opened nothing, as the reader is told it. Each saying is a new one, the same line said again too. */
+interface Unopened {
+  line: string
+}
+
+/** What the reader is told of the last press that opened nothing, until it is taken back. */
+export const useWayInside = create<{ unopened?: Unopened }>(() => ({}))
+
+/** Takes back the line of a press that opened nothing. */
+export const takeBack = (): void => useWayInside.setState({ unopened: undefined })
+
+/** Tells the reader why their press opened nothing. Answers that the stage does not show the diagram. */
+function unopenedBecause(line: string): false {
+  useWayInside.setState({ unopened: { line } })
+  return false
+}
 
 /**
  * Whether a diagram inside is shown from its start view, as to a person who goes inside on the canvas of the
@@ -38,35 +60,46 @@ export function readerGoesInside(asked?: ViewMode): void {
   clicksInsideAreAnsweredBy((_click, nodeId) => void goInside(nodeId))
 }
 
-/** Whether the routes of a diagram inside are being asked. */
-let asking = false
+/** How many presses have come, and the answer to the last of them that had its turn: the next has its turn after it. */
+let presses = 0
+let turn: Promise<boolean> = Promise.resolve(false)
 
 /** The diagrams inside whose routes were found past the bound: a press more on their shape is answered from here. */
 const pastTheBound = new WeakSet<SubDiagram>()
 
 /**
- * Goes into the diagram inside a shape of the open diagram. Answers whether the stage now shows it.
+ * Goes into the diagram inside a shape of the open diagram. Answers whether the stage now shows it, and never
+ * throws: where the routes of the diagram cannot be worked out the reader stays and is told, as at the top
+ * diagram, that it cannot be shown.
  *
- * The routes are asked of the diagram as the store will hold it once it is open, with the same shapes and
- * connectors: the stage that draws it then finds them made. The move is made only where the reader still is
- * where they pressed: one who went out while the routes were asked stays where they went.
+ * A press has its turn when the press before it is answered, and stands only while it is the last press and
+ * the reader still is where they pressed: one who pressed again, or went out while the routes were asked,
+ * stays where that took them and is told nothing of the press that stands no more.
  */
-export async function goInside(nodeId: ID): Promise<boolean> {
+export function goInside(nodeId: ID): Promise<boolean> {
+  const press = ++presses
   const { doc } = useDoc.getState()
-  if (asking || !canEnter(doc, nodeId)) return false
-  const inside = subDiagramsOf(doc)[doc.nodes[nodeId].explodesTo as ID]
-  if (pastTheBound.has(inside) || overTheBound(inside, homeLoopsOf(inside).length)) return false
-  asking = true
-  try {
-    if (await routesPastTheBound({ ...doc, ...contentOf(inside) })) {
-      pastTheBound.add(inside)
-      return false
-    }
-  } finally {
-    asking = false
-  }
-  if (useDoc.getState().doc !== doc) return false
-  return openDiagramOf(nodeId, { create: false, fromStart })
+  const stands = (): boolean => press === presses && useDoc.getState().doc === doc
+  takeBack()
+  turn = turn.then(() => stands() && answerTo(doc, nodeId, stands)).catch(() => stands() && unopenedBecause(SENTENCES['no diagram']))
+  return turn
+}
+
+/**
+ * The answer to a press on a shape of `doc`, the open diagram. The routes are asked of the diagram as the
+ * store will hold it once it is open, with the same shapes and connectors: the stage that draws it then finds
+ * them made.
+ */
+async function answerTo(doc: ArchDocument, nodeId: ID, stands: () => boolean): Promise<boolean> {
+  const held = doc.nodes[nodeId]?.explodesTo
+  const inside = held === undefined ? undefined : subDiagramsOf(doc)[held]
+  if (!inside) return false
+  if (!canEnter(doc, nodeId)) return unopenedBecause(INSIDE_WORDS.here)
+  if (pastTheBound.has(inside) || overTheBound(inside, homeLoopsOf(inside).length)) return unopenedBecause(SENTENCES['too long'])
+  const past = await routesPastTheBound({ ...doc, ...contentOf(inside) })
+  if (past) pastTheBound.add(inside)
+  if (!stands()) return false
+  return past ? unopenedBecause(SENTENCES['too long']) : openDiagramOf(nodeId, { create: false, fromStart })
 }
 
 /**
@@ -74,6 +107,7 @@ export async function goInside(nodeId: ID): Promise<boolean> {
  * nothing, so the selection is as it was before they went in: none. Answers false at the top diagram.
  */
 export async function goOut(): Promise<boolean> {
+  takeBack()
   const out = await closeDiagram()
   if (out) useUI.getState().clearSelection()
   return out

@@ -137,7 +137,7 @@ export function resultLine(result: OpResult): string {
     case 'removeShape':
       return `removed ${ids(result.ids)}${wentWith(result)}${said(result) ? `; ${said(result)}` : ''}`
     case 'moveToLayer':
-      return `moved ${ids(result.ids)} to layer ${result.id}`
+      return `moved ${ids(result.ids)} to layer ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     // A connector says what it did in a sentence only where an end says a shape inside, or no longer does.
     case 'connect':
       return `${said(result) ?? `added connector ${result.id}`}${labelPlace(result)}`

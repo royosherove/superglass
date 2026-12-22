@@ -45,6 +45,22 @@ export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
   return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
 }
 
+/** The key that brings a reader out of a diagram inside, one level a press, as the registry of the app writes it. */
+export const OUT_KEY = 'Escape'
+
+/** The key of the way out as the keyboard at hand shows it. */
+export const outKeyShown = (): string => formatChord(OUT_KEY)
+
+/**
+ * Whether a key that came down is the reader's way out of a diagram inside. It is asked only while one is open
+ * (./insidePlate.tsx): at the top diagram the key is left to the page. A key held down is one press. With
+ * another key held it is the browser's. While the frame has the whole screen the key is the browser's own way
+ * back to the page, and is not taken.
+ */
+export function isTheWayOut(pressed: KeyboardEvent): boolean {
+  return pressed.key === OUT_KEY && !pressed.repeat && !(pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) && !onScreen()
+}
+
 /**
  * Turns the whole screen: leaves it where the frame has it, and asks the browser for it where it has not. The
  * ask is made before this returns, since a browser gives the whole screen only inside the press that asks for

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Your agent or a script can move or copy a zone with the shapes in it. Send `"contents": true` with
+  `moveToLayer` or `copyShapes` and each zone that you name takes the shapes that stand in it
+  along, and the shapes of a zone inside it. A locked shape stays where it is when its zone moves to
+  another layer, and it is copied when its zone is copied. Without `contents` only the shapes you
+  name go, and the answer says how many shapes stand in the zone and were left.
 - Drag a shape, a zone or a group onto the layer beside it. In the 3D view with the sheets shown,
   layers that stand side by side each have a sheet. Drag a thing until its middle is over the sheet
   of the other layer and it joins that layer while you still hold it, with the shapes that stand in
@@ -25,11 +30,14 @@
 - In a diagram that stands in a web page you can now go into the diagram inside a shape. A shape
   with a diagram inside it shows a small mark in its corner: click the mark, and the diagram inside
   is shown. A small plate at the top left then says "Inside" with the name of the shape and has an
-  Out button that brings you back, one level a press; Tab and Enter reach it. Nothing in the
-  drawing changes. A diagram inside that is too heavy for the viewer does not open. Esc does not
-  go out yet, and the keyboard alone cannot go in. To try it on this computer, build the viewer as
-  the entry below on a diagram that grows with its box says, open `dist-first-page/report.html`
-  and click the mark on "Oven". The viewer file grew by 1,114 bytes packed.
+  Out button that brings you back, one level a press; Tab and Enter reach it, and Esc does the
+  same. On the whole screen Esc stays the browser's way back to the page, so use Out there.
+  Nothing in the drawing changes. A diagram inside that is too heavy for the viewer does not
+  open: a line at the top left says for a few seconds that it is too large to show in a page.
+  The keyboard alone cannot go in. To try it on this computer, build the viewer as the entry
+  below on a diagram that grows with its box says, open `dist-first-page/report.html` and click
+  the mark on "Oven". The viewer file grew by 1,114 bytes packed, and by 718 more with Esc and
+  the line.
 - Rest the mouse on a shape of a diagram that stands in a web page, and after a moment a small card
   in a corner of its frame says what the shape is: its name, its kind, its state, and the diagram
   inside it with how many shapes that holds. The card goes when you move off the shape, press, type

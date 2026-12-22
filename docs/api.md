@@ -1179,8 +1179,22 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 
 `shape` or `shapes`, and `layer`. Positions are kept.
 
+Optional: `contents`. With `"contents": true` each zone among the shapes takes the shapes that stand in it
+along, and the shapes in a zone inside it, as when you move the zone in the app. A shape that is locked, or
+on a locked or hidden layer, stays unless you name it. A locked zone inside the zone stays too, with the
+shapes that stand only in it; an unlocked shape that stands in both zones still moves. Without `contents`
+only the shapes you name move.
+
+The result has `ids`, the shapes you named and then the shapes that came with a zone. Where a shape stands in
+a zone that moved, `say` tells you how many shapes came with the zone and which stayed, or, without
+`contents`, how many stayed on their layer.
+
 ```json
 { "op": "moveToLayer", "shapes": ["Orders DB", "Sessions"], "layer": "Data" }
+```
+
+```json
+{ "op": "moveToLayer", "shape": "Storage", "layer": "Data", "contents": true }
 ```
 
 ### connect
@@ -1718,14 +1732,19 @@ diagram; default: each copy on the layer of its original) and `position` (`{ "x"
 the copies lands; default: beside the originals, or with `layer` or `into` at the places of the originals; at
 the middle of the originals the copies lie exactly on them, and `say` tells you so).
 
+Optional: `contents`. With `"contents": true` each zone among the shapes is copied with the shapes that stand
+in it, and the shapes in a zone inside it, locked ones too, and with the connectors among all of them.
+Without it only the shapes you name are copied, and `say` tells you how many shapes stand in a copied zone
+and were not copied.
+
 Copies that go into another diagram keep their storeys: the lowest layer the shapes stand on lands on the
 ground layer of that diagram and the others as many layers above it. A layer that is missing there is added,
 with the name and colour of the layer the shapes came from, and `say` names it. To move shapes into another
 diagram, copy them there and remove the originals in the same batch. A shape copied into the diagram it opens
 is copied, with a warning.
 
-The result has `ids`, the new shapes in the order you named their originals, `connectors`, the new
-connectors, and `say`. Later operations of the same batch can use the new ids: rename a copy, recolour it,
+The result has `ids`, the new shapes in the order you named their originals and then the copies of what came
+with a zone, `connectors`, the new connectors, and `say`. Later operations of the same batch can use the new ids: rename a copy, recolour it,
 connect it. For three copies, send the operation three times. Refused with one sentence and nothing changed:
 a name that fits no shape or several, a diagram that is not in the document, a layer that is hidden or
 locked, more shapes than a document keeps, more layers than a diagram keeps. On the example "AI software

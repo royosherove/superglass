@@ -2,15 +2,19 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installScreenStandIn } from '../../commands/screenStandIn'
 import { INSIDE, OUT } from '../../factory/words/leanLines'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { whenDiagramSteady } from '../../scene/diagramTransition'
 import { holdReadOnly, useDoc } from '../../store/docStore'
-import { InsidePlate } from './insidePlate'
-import { drawingOfTwoLevels, MILL, SIEVE } from './insideTestkit'
+import { InsideRow } from '../../ui/whatIs/InsideRow'
+import { InsidePlate, LINE_STANDS } from './insidePlate'
+import { drawingOfTwoLevels, IN_THE_MILL, IN_THE_SIEVE, MILL, SIEVE } from './insideTestkit'
 import { INSIDE_WORDS } from './insideWords'
+import { outKeyShown, turnScreen } from './readerBarActs'
+import { takeBack, useWayInside } from './wayInside'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -19,6 +23,19 @@ let root: Root
 const plate = () => document.querySelector<HTMLElement>('[role="group"]')
 const out = () => document.querySelector<HTMLButtonElement>('[role="group"] button')
 const goesIn = (shape: string) => act(() => void useDoc.getState().enterDiagram(shape))
+/** The place of the line that says why a press opened nothing. */
+const line = () => document.querySelector<HTMLElement>('[aria-live]')
+/** The reader is told a line, as the way inside tells it. */
+const told = (words: string) => act(() => useWayInside.setState({ unopened: { line: words } }))
+/** A key that comes down in the frame, and the move that it may start through to its end. Answers the press. */
+async function keyDown(typed: string, more: KeyboardEventInit = {}): Promise<KeyboardEvent> {
+  const pressed = new KeyboardEvent('keydown', { key: typed, code: typed, cancelable: true, ...more })
+  await act(async () => {
+    window.dispatchEvent(pressed)
+    await whenDiagramSteady()
+  })
+  return pressed
+}
 /** A press on Out, and the move that it starts through to its end. */
 const pressesOut = () =>
   act(async () => {
@@ -40,6 +57,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => root.unmount())
+  takeBack()
   holdReadOnly(false)
   document.body.replaceChildren()
 })
@@ -52,7 +70,20 @@ describe('the plate of a reader who is inside a shape', () => {
   })
 
   it('says the two words that the simple interface says on its place line', () => {
-    expect(INSIDE_WORDS).toEqual({ inside: INSIDE, out: OUT })
+    expect([INSIDE_WORDS.inside, INSIDE_WORDS.out]).toEqual([INSIDE, OUT])
+  })
+
+  it('says of a shape that holds the diagram the reader is in what the card of the app says of it', () => {
+    const doc = drawingOfTwoLevels()
+    doc.diagrams![IN_THE_SIEVE].nodes.n_mesh.explodesTo = IN_THE_MILL
+    drawnOver(doc)
+    goesIn(MILL)
+    goesIn(SIEVE)
+    const card = createRoot(document.body.appendChild(document.createElement('div')))
+    act(() => card.render(<InsideRow shape={useDoc.getState().doc.nodes.n_mesh} by="pointer" picture={false} />))
+    const saidByTheCard = document.querySelector('.whatis__inside')?.textContent
+    act(() => card.unmount())
+    expect(INSIDE_WORDS.here).toBe(saidByTheCard)
   })
 
   it('says Inside and the name of the shape, and is named so for speech', () => {
@@ -104,5 +135,103 @@ describe('the plate of a reader who is inside a shape', () => {
     const name = plate()!.firstElementChild as HTMLElement
     const held = `Inside ${'m'.repeat(LIMITS.name - 'Inside …'.length)}…`
     expect([name.textContent, name.title, plate()!.getAttribute('aria-label')]).toEqual([held, held, held])
+  })
+})
+
+describe('the line of a press that opened nothing', () => {
+  it('has its place in the frame from the start, empty, where a screen reader is told a change politely: at the top diagram too', () => {
+    drawnOver(drawingOfTwoLevels())
+    expect([line()?.textContent, line()?.getAttribute('aria-live'), line()?.getAttribute('role')]).toEqual(['', 'polite', null])
+    goesIn(MILL)
+    expect(line()?.textContent).toBe('')
+  })
+
+  it('is said as text: alone at the top diagram, and with the plate inside a shape', () => {
+    drawnOver(drawingOfTwoLevels())
+    told('A made-up line')
+    expect([line()?.textContent, plate()]).toEqual(['A made-up line', null])
+    goesIn(MILL)
+    expect([line()?.textContent, plate()?.textContent]).toEqual(['A made-up line', 'Inside MillOut'])
+  })
+
+  it.each([
+    ['press', () => new MouseEvent('pointerdown')],
+    ['touch', () => Object.assign(new MouseEvent('pointerdown'), { pointerType: 'touch' })],
+    ['key', () => new KeyboardEvent('keydown', { key: '2', code: 'Digit2' })],
+  ])('goes at the next %s in the frame', (_what, heard) => {
+    drawnOver(drawingOfTwoLevels())
+    told('A made-up line')
+    act(() => void window.dispatchEvent(heard()))
+    expect(line()?.textContent).toBe('')
+  })
+
+  it('goes by itself after a few seconds, counted anew where a line is said again', () => {
+    vi.useFakeTimers()
+    try {
+      drawnOver(drawingOfTwoLevels())
+      told('A made-up line')
+      act(() => void vi.advanceTimersByTime(LINE_STANDS - 1))
+      told('A made-up line')
+      act(() => void vi.advanceTimersByTime(LINE_STANDS - 1))
+      expect(line()?.textContent).toBe('A made-up line')
+      act(() => void vi.advanceTimersByTime(1))
+      expect(line()?.textContent).toBe('')
+      expect([LINE_STANDS >= 3000, LINE_STANDS <= 10_000]).toEqual([true, true])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Escape, for a reader who is inside a shape', () => {
+  const screen = installScreenStandIn()
+  beforeEach(() => screen.reset())
+
+  it('goes out one level a press of the key, as Out does, and the press goes no further', async () => {
+    drawnOver(drawingOfTwoLevels())
+    goesIn(MILL)
+    goesIn(SIEVE)
+    const first = await keyDown('Escape')
+    expect([plate()?.getAttribute('aria-label'), first.defaultPrevented]).toEqual(['Inside Mill', true])
+    await keyDown('Escape')
+    expect(plate()).toBeNull()
+  })
+
+  it('held down goes out one level, not one at every repeat of the key', async () => {
+    drawnOver(drawingOfTwoLevels())
+    goesIn(MILL)
+    goesIn(SIEVE)
+    await keyDown('Escape')
+    const again = await keyDown('Escape', { repeat: true })
+    expect([plate()?.getAttribute('aria-label'), again.defaultPrevented]).toEqual(['Inside Mill', false])
+  })
+
+  it('is left to the page at the top diagram: the press is not taken', async () => {
+    drawnOver(drawingOfTwoLevels())
+    const atTheTop = await keyDown('Escape')
+    goesIn(MILL)
+    await keyDown('Escape')
+    const back = await keyDown('Escape')
+    expect([atTheTop.defaultPrevented, back.defaultPrevented, plate()]).toEqual([false, false, null])
+  })
+
+  it('is left to the browser while the frame has the whole screen: the reader stays inside, and the hint of Out names no key then', async () => {
+    drawnOver(drawingOfTwoLevels())
+    goesIn(MILL)
+    expect([out()?.title, out()?.getAttribute('aria-keyshortcuts')]).toEqual([`Out (${outKeyShown()})`, 'Escape'])
+    await act(() => turnScreen())
+    const pressed = await keyDown('Escape')
+    expect([plate()?.getAttribute('aria-label'), pressed.defaultPrevented]).toEqual(['Inside Mill', false])
+    expect([out()?.title, out()?.getAttribute('aria-keyshortcuts')]).toEqual(['', null])
+    await act(() => turnScreen())
+    await keyDown('Escape')
+    expect(plate()).toBeNull()
+  })
+
+  it('takes a key that is not Escape, and Escape held with another key, for nothing', async () => {
+    drawnOver(drawingOfTwoLevels())
+    goesIn(MILL)
+    const others = [await keyDown('Enter'), await keyDown('Escape', { shiftKey: true }), await keyDown('Escape', { ctrlKey: true }), await keyDown('Escape', { metaKey: true }), await keyDown('Escape', { altKey: true })]
+    expect([plate()?.getAttribute('aria-label'), others.map((pressed) => pressed.defaultPrevented)]).toEqual(['Inside Mill', [false, false, false, false, false]])
   })
 })
