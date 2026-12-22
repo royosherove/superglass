@@ -3,8 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createNode } from '../../../model/defaults'
-import { drawing, storeys } from '../../../model/testing/drawing'
+import { createLayer, createNode } from '../../../model/defaults'
+import { drawing, storeys, wire } from '../../../model/testing/drawing'
 import type { ArchDocument, ID } from '../../../model/types'
 import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
@@ -13,7 +13,7 @@ import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { FROM_EDGE, UNDER_THE_BAR } from './cardPlace'
 import { cardSays } from './cardSays'
-import { HOLDS, ShapeCard } from './shapeCard'
+import { CUT_SHORT, HOLDS, ShapeCard } from './shapeCard'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -28,6 +28,38 @@ vi.mock('@react-three/fiber', () => ({
 }))
 
 let root: Root
+
+/** Something that stands over the stage in this box of the frame, as the bar of the reader and the plate do, by its role. */
+function standsAt(role: string, box: ScreenRect): void {
+  // A card has a size only where a page is laid out: here it is said to be 240 by 120.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(240)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+  const stood = document.body.appendChild(document.createElement('div'))
+  stood.setAttribute('role', role)
+  stood.getBoundingClientRect = () => box as DOMRect
+}
+
+/** A kiln that is planned, so that it has a card, and these shapes beside it; no connector. */
+function kilnAnd(...others: ID[]): ArchDocument {
+  const doc = drawing(['kiln', ...others], [])
+  doc.nodes.kiln = { ...doc.nodes.kiln, state: 'planned' }
+  return doc
+}
+/** What the card of that kiln says. */
+const KILN = ['kiln', 'State: planned']
+
+/** A kiln that two shapes lead to and that leads to three; of the five connectors three say what they carry. */
+const kilnOfFive = (): ArchDocument =>
+  drawing(['clay', 'wood', 'kiln', 'glaze', 'shop', 'yard'], [wire('w1', 'clay', 'kiln', 'wet clay'), wire('w2', 'wood', 'kiln'), wire('w3', 'kiln', 'glaze', 'pots'), wire('w4', 'kiln', 'shop'), wire('w5', 'kiln', 'yard', 'ash')])
+
+/** A kiln that is planned, with twelve carts that lead to it and twelve racks that it leads to: a card of twelve rows. */
+function kilnOfMany(): ArchDocument {
+  const names = (word: string): ID[] => Array.from({ length: 12 }, (_, at) => `${word} ${String(at + 1).padStart(2, '0')}`)
+  const [carts, racks] = [names('cart'), names('rack')]
+  const doc = drawing(['kiln', ...carts, ...racks], [...carts.map((cart, at) => wire(`in${at}`, cart, 'kiln')), ...racks.map((rack, at) => wire(`out${at}`, 'kiln', rack))])
+  doc.nodes.kiln = { ...doc.nodes.kiln, state: 'planned' }
+  return doc
+}
 
 /** The card over a frame of this size, with this drawing on its stage. */
 function mounted(doc: ArchDocument, frame = { width: 760, height: 480 }): void {
@@ -48,7 +80,8 @@ function restsOn(shape: ID): void {
   waits(HOVER_DELAY)
 }
 
-const region = () => document.querySelector<HTMLElement>('[aria-live]')
+/** The line that a screen reader is told. */
+const spoken = () => document.querySelector<HTMLElement>('[aria-live]')
 const card = () => document.querySelector<HTMLElement>('[data-card="shape"]')
 /** The texts of the card, each as its element holds it. */
 const lines = () => [...(card()?.children ?? [])].map((line) => line.textContent)
@@ -61,26 +94,27 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => root.unmount())
+  vi.restoreAllMocks()
   vi.useRealTimers()
   document.body.replaceChildren()
 })
 
 describe('the card of a shape of an embedded diagram', () => {
   it('is not there on a stage that is not a reader’s', () => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     restsOn('kiln')
-    expect([region(), card()]).toEqual([null, null])
+    expect([spoken(), card()]).toEqual([null, null])
     aReaderLooks()
   })
 
   it('comes once a mouse has rested on a shape for the wait of the app, and not a moment before', () => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     mouseMoves()
     stageLights('kiln')
     waits(HOVER_DELAY - 1)
     const before = card()
     waits(1)
-    expect([before, lines()]).toEqual([null, ['kiln']])
+    expect([before, lines()]).toEqual([null, KILN])
   })
 
   it('says what the function of the card answers, to the letter: the name, the kind and its sentence, the state, and the diagram inside with its count', () => {
@@ -99,28 +133,30 @@ describe('the card of a shape of an embedded diagram', () => {
   it('writes the name of a stranger as text and as the function cuts it: no markup is made of it, no mark turns it, 10,000 letters are few', () => {
     const [less, more, turn] = [0x3c, 0x3e, 0x202e].map((mark) => String.fromCodePoint(mark))
     const hostile = `${less}img src=x onerror=alert(1)${more}${less}b${more}bold${turn}`
-    const doc = drawing(['kiln', 'long'], [])
+    const doc = kilnAnd('long')
     doc.nodes.kiln = { ...doc.nodes.kiln, label: hostile }
-    doc.nodes.long = { ...doc.nodes.long, label: 'k'.repeat(10_000) }
+    doc.nodes.long = { ...doc.nodes.long, label: 'k'.repeat(10_000), state: 'planned' }
     mounted(doc)
     restsOn('kiln')
-    expect(lines()).toEqual([cardSays(doc, 'kiln')?.name])
+    expect(lines()).toEqual([cardSays(doc, 'kiln')?.name, KILN[1]])
     expect([card()?.querySelector('img, b'), card()?.textContent?.includes(turn), card()?.textContent?.includes(`${less}b${more}`)]).toEqual([null, false, true])
     stageLights('long')
     waits(HOVER_DELAY)
-    expect(lines()).toEqual([cardSays(doc, 'long')?.name])
+    expect(lines()).toEqual([cardSays(doc, 'long')?.name, KILN[1]])
     expect(card()?.textContent?.length).toBeLessThan(200)
   })
 
   it('goes when the pointer leaves the shape, and comes for the next shape after a rest of its own', () => {
-    mounted(drawing(['kiln', 'glaze'], []))
+    const doc = kilnAnd('glaze')
+    doc.nodes.glaze = { ...doc.nodes.glaze, state: 'built' }
+    mounted(doc)
     restsOn('kiln')
     stageLights(null)
     const left = card()
     stageLights('glaze')
     const atOnce = card()
     waits(HOVER_DELAY)
-    expect([left, atOnce, lines()]).toEqual([null, null, ['glaze']])
+    expect([left, atOnce, lines()]).toEqual([null, null, ['glaze', 'State: built']])
   })
 
   it.each([
@@ -128,7 +164,7 @@ describe('the card of a shape of an embedded diagram', () => {
     ['a button is pressed', () => happens('pointerdown', { pointerType: 'mouse' }, document.body)],
     ['a key is pressed', () => happens('keydown', {}, window)],
   ])('goes when %s, and stays away until the mouse moves again with no button held', (_, goes) => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     restsOn('kiln')
     goes()
     const gone = card()
@@ -139,11 +175,11 @@ describe('the card of a shape of an embedded diagram', () => {
     const whileHeld = card()
     mouseMoves()
     waits(HOVER_DELAY)
-    expect([gone, stillGone, whileHeld, lines()]).toEqual([null, null, null, ['kiln']])
+    expect([gone, stillGone, whileHeld, lines()]).toEqual([null, null, null, KILN])
   })
 
   it('goes at a turn of the wheel and at a move of the view, and comes again after a new rest where the shape is still pointed at', () => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     restsOn('kiln')
     happens('wheel', {}, document.body)
     const afterWheel = card()
@@ -153,18 +189,18 @@ describe('the card of a shape of an embedded diagram', () => {
     act(() => stage.afterPicture.forEach((run) => run()))
     const afterMove = card()
     waits(HOVER_DELAY)
-    expect([afterWheel, again, afterMove, lines()]).toEqual([null, ['kiln'], null, ['kiln']])
+    expect([afterWheel, again, afterMove, lines()]).toEqual([null, KILN, null, KILN])
   })
 
   it('stays where a picture is drawn and the shape has not moved', () => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     restsOn('kiln')
     act(() => stage.afterPicture.forEach((run) => run()))
-    expect(lines()).toEqual(['kiln'])
+    expect(lines()).toEqual(KILN)
   })
 
   it('never comes for a finger: a touch lights a shape and no card follows, however long it rests', () => {
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     happens('pointermove', { pointerType: 'touch', buttons: 0 })
     happens('pointerdown', { pointerType: 'touch' }, document.body)
     stageLights('kiln')
@@ -176,29 +212,160 @@ describe('the card of a shape of an embedded diagram', () => {
   })
 
   it('is not there in a frame too small for it, nor for a shape that the camera does not see', () => {
-    mounted(drawing(['kiln'], []), { width: 320, height: 240 })
+    mounted(kilnAnd(), { width: 320, height: 240 })
     restsOn('kiln')
     expect(card()).toBeNull()
     act(() => root.unmount())
     stage.box = null
-    mounted(drawing(['kiln'], []))
+    mounted(kilnAnd())
     restsOn('kiln')
     expect(card()?.style.visibility).toBe('hidden')
   })
 
-  it('stands in the corner nearest to its shape, under the bar, and is drawn only there', () => {
-    mounted(drawing(['kiln'], []))
-    stage.box = { left: 500, top: 70, right: 580, bottom: 130 }
+  it('stands in the corner nearest to its shape and is drawn only there: at the edge of the frame where nothing stands, under the bar and the plate where they do', () => {
+    stage.box = { left: 400, top: 70, right: 480, bottom: 130 }
+    mounted(kilnAnd())
     restsOn('kiln')
     const { top, right, left, bottom, visibility } = card()?.style ?? {}
-    expect([top, right, left, bottom, visibility]).toEqual([`${UNDER_THE_BAR}px`, `${FROM_EDGE}px`, '', '', ''])
+    expect([top, right, left, bottom, visibility]).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, '', '', ''])
+    act(() => root.unmount())
+    standsAt('toolbar', { left: 241, top: 8, right: 519, bottom: 48 })
+    standsAt('group', { left: 8, top: 8, right: 158, bottom: 48 })
+    mounted(kilnAnd())
+    restsOn('kiln')
+    expect([card()?.style.top, card()?.style.right]).toEqual([`${UNDER_THE_BAR}px`, `${FROM_EDGE}px`])
+    stage.box = { left: 200, top: 70, right: 280, bottom: 130 }
+    stageLights(null)
+    restsOn('kiln')
+    expect([card()?.style.bottom, card()?.style.left, card()?.style.top]).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
   })
 
-  it('takes no pointer and no keyboard, and tells a screen reader what it says without haste', () => {
-    mounted(drawing(['kiln'], []))
+  it('is not drawn where what stands leaves no corner with room for it', () => {
+    standsAt('group', { left: 0, top: 0, right: 760, bottom: 480 })
+    mounted(kilnAnd())
     restsOn('kiln')
-    expect([region()?.style.pointerEvents, region()?.getAttribute('aria-live'), card()?.style.pointerEvents]).toEqual(['none', 'polite', ''])
-    expect(region()?.querySelector('a, button, input, select, textarea, [tabindex], [href], [contenteditable]')).toBeNull()
-    expect(region()?.contains(card())).toBe(true)
+    expect(card()?.style.visibility).toBe('hidden')
+  })
+
+  it('takes no pointer and no keyboard', () => {
+    mounted(kilnOfFive())
+    restsOn('kiln')
+    const over = card()?.parentElement
+    expect([over?.style.pointerEvents, card()?.style.pointerEvents]).toEqual(['none', ''])
+    expect(over?.querySelector('a, button, input, select, textarea, [tabindex], [href], [contenteditable]')).toBeNull()
+  })
+
+  it('has no card for a plain lone shape, whose name the shape shows itself, and tells a screen reader nothing of it', () => {
+    mounted(drawing(['kiln', 'glaze'], []))
+    restsOn('kiln')
+    expect([card(), spoken()?.textContent]).toEqual([null, ''])
+  })
+
+  it('shows the small map to the letter: what comes in and what goes out, a row for each neighbour with its name and what the line between them says', () => {
+    mounted(kilnOfFive())
+    restsOn('kiln')
+    expect(lines()).toEqual(['kiln', 'Comes in · 2', 'clay wet clay', 'wood', 'Goes out · 3', 'glaze pots', 'shop', 'yard ash'])
+    stageLights('clay')
+    waits(HOVER_DELAY)
+    expect(lines()).toEqual(['clay', 'Nothing comes in', 'Goes out · 1', 'kiln wet clay'])
+  })
+
+  it('lists a side as the function of the card answers it: three of twelve neighbours and a row for the nine behind them', () => {
+    mounted(kilnOfMany())
+    restsOn('kiln')
+    const carts = ['Comes in · 12', 'cart 01', 'cart 02', 'cart 03', 'and 9 more']
+    expect(lines()).toEqual([...KILN, ...carts, 'Goes out · 12', 'rack 01', 'rack 02', 'rack 03', 'and 9 more'])
+  })
+
+  it('draws a neighbour as a small box in its colour, and one that is not shown as an empty box with where it is', () => {
+    const doc = drawing(['kiln', 'glaze'], [wire('w1', 'kiln', 'glaze'), wire('w2', 'kiln', 'store')])
+    doc.nodes.glaze.style = { ...doc.nodes.glaze.style, fill: '#336699' }
+    doc.layers.push({ ...createLayer('Cellar', 1, 'cellar'), visible: false })
+    doc.nodes.store = createNode({ id: 'store', layerId: 'cellar', kind: 'box', label: 'store' })
+    mounted(doc)
+    restsOn('kiln')
+    const boxes = [...(card()?.querySelectorAll<HTMLElement>('[data-tile] > span:first-child') ?? [])]
+    expect(lines().slice(3)).toEqual(['store On a hidden layer', 'glaze'])
+    expect(boxes.map((box) => [box.style.backgroundColor, box.style.borderStyle])).toEqual([
+      ['', 'dashed'],
+      ['rgb(51, 102, 153)', 'solid'],
+    ])
+    expect(card()?.querySelector('img, svg, canvas, [style*="url"]')).toBeNull()
+  })
+
+  it('keeps each text of a stranger and each count of the app in an element of its own that is isolated for direction', () => {
+    const doc = storeys()
+    doc.edges.w = wire('w', 'a', 'b', 'crates')
+    mounted(doc)
+    restsOn('b')
+    const isolated = (row: string | null | undefined): (string | null)[] => [...(card()?.children ?? [])].filter((line) => line.textContent === row).flatMap((line) => [...line.querySelectorAll('bdi')].map((part) => part.textContent))
+    expect(lines()).toEqual(['Box', 'Comes in · 1', 'Box crates', 'Nothing goes out', `${HOLDS}: Inside b · 1 shape`])
+    expect([isolated('Box crates'), isolated(`${HOLDS}: Inside b · 1 shape`)]).toEqual([
+      ['Box', 'crates'],
+      ['Inside b', '1 shape'],
+    ])
+  })
+
+  it('is cut at a whole row in a frame too low for all of it, with a last row that says more is there', () => {
+    // Rows of 19 px that stand 4 px apart under a padding of 8, in a card whose two edges take 2 px.
+    const rowsAbove = (row: HTMLElement): number => [...(row.parentElement?.children ?? [])].indexOf(row)
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return 8 + rowsAbove(this) * 23
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.card ? 300 : 19
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(298)
+    const all = [...KILN, 'Comes in · 12', 'cart 01', 'cart 02', 'cart 03', 'and 9 more', 'Goes out · 12', 'rack 01', 'rack 02', 'rack 03', 'and 9 more']
+    // A frame of 300: 236 for the card, 226 under its upper edge for rows. Eight rows end at 188; a ninth would end at 211 and leave no room for the last row.
+    mounted(kilnOfMany(), { width: 500, height: 300 })
+    restsOn('kiln')
+    expect(lines()).toEqual([...all.slice(0, 8), CUT_SHORT])
+    act(() => root.unmount())
+    // A frame of 480 has room for the twelve rows, which end at 280.
+    mounted(kilnOfMany())
+    restsOn('kiln')
+    expect(lines()).toEqual(all)
+  })
+
+  it('tells a screen reader the head of the card alone, without haste and by no role: the name and the kind, and nothing once the card has gone', () => {
+    const doc = kilnOfFive()
+    doc.nodes.door = createNode({ id: 'door', layerId: doc.layers[0].id, concept: 'gateway', label: 'Loading door' })
+    mounted(doc)
+    const before = spoken()
+    const quiet = before?.textContent
+    restsOn('kiln')
+    expect([quiet, spoken()?.textContent, spoken() === before, spoken()?.getAttribute('aria-live')]).toEqual(['', 'kiln', true, 'polite'])
+    expect([spoken()?.contains(card()), card()?.closest('[aria-live]'), document.querySelector('[role]')]).toEqual([false, null, null])
+    stageLights('door')
+    waits(HOVER_DELAY)
+    expect(spoken()?.textContent).toBe(`Loading door, ${cardSays(doc, 'door')?.kind}`)
+    stageLights(null)
+    expect(spoken()?.textContent).toBe('')
+  })
+
+  it('goes when the page moves the frame in its window, and stays away until the mouse moves again', () => {
+    const watched: (() => void)[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(told: () => void) {
+          watched.push(told)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    )
+    mounted(kilnAnd())
+    restsOn('kiln')
+    const up = lines()
+    act(() => watched.forEach((told) => told()))
+    const gone = card()
+    waits(HOVER_DELAY * 4)
+    const stillGone = card()
+    mouseMoves()
+    waits(HOVER_DELAY)
+    expect([up, gone, stillGone, lines()]).toEqual([KILN, null, null, KILN])
+    vi.unstubAllGlobals()
   })
 })

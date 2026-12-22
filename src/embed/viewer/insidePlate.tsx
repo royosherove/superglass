@@ -47,10 +47,13 @@ function heldByThePlate(inside: string | undefined): string | undefined {
 /** The top left of the frame: the plate, and under it the line. No press meets the place itself. */
 const PLACE: CSSProperties = {
   position: 'absolute',
-  top: '8px',
+  // The place measures in the letters of the plate: twenty of them are 280 px.
+  font: LOOK.font,
+  // The bar of the reader is 277 px wide with its full screen button: 155 px is half of it and the room on both sides of the plate; in a frame under 610 px that leaves the plate less than 150 px beside the bar, and it stands under the bar.
+  top: 'clamp(8px, (610px - 100vw) * 99, 56px)',
   left: '8px',
-  // A third of the frame at the most: the bar of the reader stands in the middle of the same edge.
-  maxWidth: 'min(20em, 34%)',
+  // Beside the bar: what the bar leaves on its left (half the frame less 155 px). Under the bar (a frame under 610 px): the frame less 8 px on each side. 20em at the most either way.
+  maxWidth: 'min(20em, max(50% - 155px, min(clamp(0px, (610px - 100vw) * 99, 1000px), 100% - 16px)))',
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',
@@ -99,7 +102,7 @@ export function InsidePlate(): ReactElement {
           </button>
         </div>
       )}
-      <div aria-live="polite" style={unopened && LINE}>
+      <div aria-live="polite" data-unopened={unopened ? '' : undefined} style={unopened && LINE}>
         {unopened?.line}
       </div>
     </div>

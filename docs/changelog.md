@@ -39,12 +39,19 @@
   the mark on "Oven". The viewer file grew by 1,114 bytes packed, and by 718 more with Esc and
   the line.
 - Rest the mouse on a shape of a diagram that stands in a web page, and after a moment a small card
-  in a corner of its frame says what the shape is: its name, its kind, its state, and the diagram
-  inside it with how many shapes that holds. The card goes when you move off the shape, press, type
-  or turn the wheel, and a press never lands on it. A finger brings no card, and a frame smaller
-  than 360 by 260 pixels has none. To try it on this computer, build the viewer as the entry below
-  on a diagram that grows with its box says, and rest the mouse on a shape of the diagram in your
-  page. The viewer file grew by 3,024 bytes packed (8,768 as written).
+  in a corner of its frame says what the shape is: its name, its kind, its state, a small map of
+  what comes in and what goes out, and the diagram inside it with how many shapes that holds. The
+  map has a row for each neighbour: a small box in its colour, its name and what the connector
+  between the two says. A side with more than four neighbours shows three and says how many more
+  there are. A shape that has only a name and that nothing joins has no card. The card stands
+  clear of the bar, of the plate that says where you are and of its own shape, and in a low frame
+  it ends at a whole row with "… and more". It goes when you move off the shape, press, type, turn
+  the wheel or scroll the frame out of the window, and a press never lands on it. A finger brings
+  no card, and a frame smaller than 360 by 260 pixels has none. In a frame narrower than 610
+  pixels the plate that says where you are stands under the bar. To try it on this computer,
+  build the viewer as the entry below on a diagram that grows with its box says, and rest the
+  mouse on a shape of the diagram in your page. The card and its map added 4,753 bytes packed to
+  the viewer file (12,124 as written).
 - A zone that you move to another layer by name takes its shapes with it. "Move to layer" in the
   right-click menu (under More) and on the bar over a shape, "On layer" in Properties and "Move
   selection here" in the menu of a layer now move a selected zone together with the shapes that

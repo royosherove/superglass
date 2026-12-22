@@ -1,6 +1,6 @@
 import { addAfterEffect } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 import type { ID } from '../../../model/types'
 import { stageIsAReaders } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
@@ -8,26 +8,43 @@ import { useUI } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import { hearTheFrame } from '../frameHearing'
 import { PLATE } from '../plateLook'
+import { SIDES } from '../../../ui/neighbours/map'
 import { CARD_WIDTH, cornerFor, FROM_EDGE, roomForACard, UNDER_THE_BAR } from './cardPlace'
 import type { CardPlace, Size } from './cardPlace'
+import { GAP, mapRows, UNDER_A_RULE } from './cardMap'
 import { cardSays } from './cardSays'
+import type { CardSays } from './cardSays'
 import { shapeInFrame } from './shapeInFrame'
+import { boxesThatStand } from './whatStands'
+import { rowsThatFit } from './wholeRows'
+import { hasNeighbours, worthACard } from './worthACard'
 
 /**
  * The card of a shape of an embedded diagram: what the shape is, for a reader whose pointer rests on it. It
  * says what `cardSays` answers (./cardSays.ts) as text and nothing else: the name, the kind and its sentence,
- * the state, and a row for the diagram inside the shape. It stands in a corner of the frame (./cardPlace.ts).
+ * the state, the small map of what comes in and what goes out (./cardMap.tsx), and a row for the diagram
+ * inside the shape. A shape of which there is no more to say than its name has no card (./worthACard.ts). It
+ * stands in a corner of the frame, clear of the bar of the reader and of the plate that says where the reader is
+ * (./cardPlace.ts, ./whatStands.ts). In a frame too low for all of it, it is cut at a whole row
+ * and its last row says that more is there (./wholeRows.ts).
  *
  * It comes for the shape that the stage lights under the pointer, once the pointer has rested there for as
  * long as a tooltip of the app waits. It goes when the pointer leaves the shape or the frame, at a press, at a
- * key and at a touch, and stays away until a mouse or a pen moves again with no button held: a finger brings no
- * card. At a turn of the wheel and at any move of the view it goes and the rest begins anew, as on the canvas.
- * It comes and goes at once, with no move. Nothing of it takes a pointer or the keyboard; a screen reader is
- * told what it says, without haste.
+ * key, at a touch and when the page moves the frame in its window, and stays away until a mouse or a pen moves
+ * again with no button held: a finger brings no card. At a turn of the wheel and at any move of the view it
+ * goes and the rest begins anew, as on the canvas. It comes and goes at once, with no move. Nothing of it takes
+ * a pointer or the keyboard. A screen reader is told the head of the card, its name and its kind, without
+ * haste, by a line of its own: the card itself is in no region that is spoken.
  */
 
-/** The whole frame, over the stage: no press meets it or what stands in it. What comes to stand in it is told to a screen reader when it has nothing else to say. */
+/** The whole frame, over the stage: no press meets it or what stands in it. */
 const OVER_THE_STAGE: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }
+/** What a screen reader is told when it has nothing else to say: in the page, and not drawn. */
+const SPOKEN: CSSProperties = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }
+
+/** The room between the edge of the card and its rows and the height of a row of one line, in px. */
+const PAD = 8
+const ROW = 19
 
 const CARD: CSSProperties = {
   ...PLATE,
@@ -36,51 +53,80 @@ const CARD: CSSProperties = {
   width: `${CARD_WIDTH}px`,
   maxHeight: `calc(100% - ${UNDER_THE_BAR + FROM_EDGE}px)`,
   overflow: 'hidden',
-  padding: '8px 10px',
+  padding: `${PAD}px 10px`,
   display: 'flex',
   flexDirection: 'column',
-  gap: '4px',
-  lineHeight: 1.35,
+  gap: `${GAP}px`,
+  lineHeight: `${ROW}px`,
   overflowWrap: 'anywhere',
 }
-/** Laid out to be measured, and not drawn until its corner is known. */
+/** Laid out to be measured, and not drawn until its corner is known; never drawn where no corner has room for it. */
 const NOT_PLACED: CSSProperties = { top: 0, left: 0, visibility: 'hidden' }
 const NAME: CSSProperties = { fontSize: '15px', fontWeight: 600 }
 const KIND: CSSProperties = { color: 'GrayText' }
-const INSIDE: CSSProperties = { paddingTop: '4px', borderTop: '1px solid GrayText' }
 
 /** What stands before the name of the diagram inside a shape. */
 export const HOLDS = 'Diagram inside'
+/** The last row of a card that the frame is too low for. */
+export const CUT_SHORT = '… and more'
 
 const frameNow = (): Size => ({ width: window.innerWidth, height: window.innerHeight })
 /** A box of the frame as one word: two are the same where the shape has not moved. */
 const placeWord = (shape: ID): string => JSON.stringify(shapeInFrame(shape))
 
-function CardOf({ shape }: { shape: ID }) {
-  const doc = useDoc((s) => s.doc)
-  const says = useMemo(() => cardSays(doc, shape), [doc, shape])
+/** The rows of the card, in the order read; each is a child of the card. */
+function rowsOf(says: CardSays): ReactElement[] {
+  return [
+    <span key="name" style={NAME}>
+      {says.name}
+    </span>,
+    ...(says.kind ? [<span key="kind" style={KIND}>{says.kind}</span>] : []),
+    ...(says.sentence ? [<span key="sentence">{says.sentence}</span>] : []),
+    ...(says.state ? [<span key="state">{says.state}</span>] : []),
+    ...(hasNeighbours(says) ? mapRows(says.map) : []),
+    ...(says.inside
+      ? [
+          <span key="inside" style={UNDER_A_RULE}>
+            {HOLDS}: <bdi>{says.inside.name}</bdi> · <bdi>{says.inside.shapes}</bdi>
+          </span>,
+        ]
+      : []),
+  ]
+}
+
+/** How tall a card may be in a frame: from under the bar of the reader to the lower edge. */
+const tallAtMost = (frame: Size): number => frame.height - UNDER_THE_BAR - FROM_EDGE
+
+function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
+  const rows = useMemo(() => rowsOf(says), [says])
   const card = useRef<HTMLDivElement>(null)
+  /** How many rows are drawn, once all of them are laid out and measured. */
+  const [whole, setWhole] = useState<{ of: CardSays; rows: number } | null>(null)
   const [place, setPlace] = useState<CardPlace | null>(null)
+  const drawn = whole?.of === says ? whole.rows : null
+  useLayoutEffect(() => {
+    const laid = card.current
+    if (!laid || drawn !== null) return
+    const bottoms = [...laid.children].map((row) => (row as HTMLElement).offsetTop + (row as HTMLElement).offsetHeight)
+    setWhole({ of: says, rows: rowsThatFit(bottoms, tallAtMost(frameNow()) - (laid.offsetHeight - laid.clientHeight) - PAD, GAP + ROW) })
+  }, [says, drawn])
   useLayoutEffect(() => {
     const box = shapeInFrame(shape)
     const laid = card.current
-    setPlace(box && laid ? cornerFor(frameNow(), box, { width: laid.offsetWidth, height: laid.offsetHeight }) : null)
-  }, [shape, says])
-  if (!says) return null
+    if (drawn === null || !box || !laid) return setPlace(null)
+    const neighbours = SIDES.flatMap((side) => says.map[side].tiles).flatMap(({ id }) => shapeInFrame(id) ?? [])
+    setPlace(cornerFor(frameNow(), { width: laid.offsetWidth, height: laid.offsetHeight }, { shape: box, stands: boxesThatStand(document), neighbours }))
+  }, [shape, says, drawn])
   return (
     <div ref={card} data-card="shape" style={{ ...CARD, ...(place ?? NOT_PLACED) }}>
-      <span style={NAME}>{says.name}</span>
-      {says.kind && <span style={KIND}>{says.kind}</span>}
-      {says.sentence && <span>{says.sentence}</span>}
-      {says.state && <span>{says.state}</span>}
-      {says.inside && (
-        <span style={INSIDE}>
-          {HOLDS}: {says.inside.name} · {says.inside.shapes}
-        </span>
-      )}
+      {drawn === null ? rows : rows.slice(0, drawn)}
+      {drawn !== null && drawn < rows.length && <span style={KIND}>{CUT_SHORT}</span>}
     </div>
   )
 }
+
+/** What a screen reader is told of a card: its head. */
+const spokenOf = ({ name, kind }: CardSays): string => (kind ? `${name}, ${kind}` : name)
 
 export function ShapeCard() {
   const pointed = useUI((ui) => ui.hoveredNodeId)
@@ -95,7 +141,7 @@ export function ShapeCard() {
     const over = (pointer: PointerEvent): void => {
       if (pointer.buttons === 0) setAway(false)
     }
-    return hearTheFrame(window, { over, away: goes, touch: goes, press: goes, key: goes, wheel: moved })
+    return hearTheFrame(window, { over, away: goes, touch: goes, press: goes, key: goes, wheel: moved, shifted: goes })
   }, [])
   useEffect(() => {
     if (pointed === null || away) return
@@ -112,10 +158,18 @@ export function ShapeCard() {
       if (placeWord(rested) !== stoodAt) setMoves((count) => count + 1)
     })
   }, [rested])
+  const doc = useDoc((s) => s.doc)
+  const says = useMemo(() => {
+    const answered = rested !== null && roomForACard(frameNow()) ? cardSays(doc, rested) : undefined
+    return answered && worthACard(answered) ? answered : undefined
+  }, [doc, rested])
   if (!stageIsAReaders()) return null
   return (
-    <div aria-live="polite" style={OVER_THE_STAGE}>
-      {rested !== null && roomForACard(frameNow()) && <CardOf key={rested} shape={rested} />}
+    <div style={OVER_THE_STAGE}>
+      {rested !== null && says && <CardOf key={rested} shape={rested} says={says} />}
+      <div aria-live="polite" style={SPOKEN}>
+        {says ? spokenOf(says) : ''}
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { cutName, nameOnOneLine, rowName } from '../../../drop/words'
+import { isHexColor } from '../../../model/colors'
 import { isInsideSubDiagram, openDiagramName } from '../../../model/diagrams'
 import { explanationOf, wordsOf } from '../../../model/explanation'
 import { layerById } from '../../../model/layers'
@@ -25,7 +26,11 @@ import { stateSaid } from '../../../ui/whatIs/stateWords'
 
 /** A neighbour on a side of the map. */
 export interface TileSays {
+  /** Which shape of the drawing the neighbour is: for whoever asks where it stands. It is not text to show. */
+  id: ID
   name: string
+  /** The colour of the neighbour as the drawing says it, "#" and three or six hex digits; '' where it says anything else. */
+  colour: string
   /** What its connectors say, at most two things; where it is not shown, where it is instead. */
   says: string[]
   /** False for a neighbour on a layer whose eye is closed: the drawing does not show it. */
@@ -68,10 +73,10 @@ const notDrawn =
     layerById(doc, shape.layerId)?.visible === false ? 'hidden' : null
 
 function tileSays(doc: ArchDocument, { other, joined, barred }: Tile): TileSays {
-  const name = headOf(other).name
-  if (barred !== null) return { name, says: [outOfReach(barred, '', '').row], shown: false }
+  const tile = { id: other.id, name: headOf(other).name, colour: isHexColor(other.style.fill) ? other.style.fill.trim() : '' }
+  if (barred !== null) return { ...tile, says: [outOfReach(barred, '', '').row], shown: false }
   const says = lineSays(doc, joined).map(({ words }) => plain(words))
-  return { name, says: says.filter((words) => words !== ''), shown: true }
+  return { ...tile, says: says.filter((words) => words !== ''), shown: true }
 }
 
 /** The two sides of the map, each with as many rows as the map of the app lists at the most. */

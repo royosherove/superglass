@@ -32,6 +32,8 @@ const MARKUP = `${String.fromCodePoint(0x3c)}img onerror=x${String.fromCodePoint
 const hostile = (word: string): string => `${TURN}${MARKUP}${TAG_LETTER}${word}${String.fromCodePoint(0x2028)}${'z'.repeat(10_000)}`
 const MARKS = new RegExp(`${TURNS_OR_BREAKS.source}|[\\u0000-\\u001f\\u007f]|[\\u{e0000}-\\u{e007f}]`, 'u')
 const ADDRESS = ['https:', '', 'books.example', 'glazing'].join('/')
+/** The colour of a box that a drawing of these rows makes. */
+const BOX = drawing(['box'], []).nodes.box.style.fill
 
 describe('what the card of an embedded diagram says of a shape', () => {
   it('says a box by its name alone, with the two sides of its map: what goes out has a tile, and a plain connector says nothing on it', () => {
@@ -42,7 +44,7 @@ describe('what the card of an embedded diagram says of a shape', () => {
       state: '',
       words: '',
       inside: null,
-      map: { in: { head: 'Nothing comes in', tiles: [], more: '' }, out: { head: 'Goes out · 1', tiles: [{ name: 'glaze', says: [], shown: true }], more: '' } },
+      map: { in: { head: 'Nothing comes in', tiles: [], more: '' }, out: { head: 'Goes out · 1', tiles: [{ id: 'glaze', name: 'glaze', colour: BOX, says: [], shown: true }], more: '' } },
     })
   })
 
@@ -67,7 +69,7 @@ describe('what the card of an embedded diagram says of a shape', () => {
     const { map } = said(twelveCarts(), 'kiln')
     expect(map.in).toEqual({
       head: 'Comes in · 12',
-      tiles: [1, 2, 3].map((cart) => ({ name: `cart 0${cart}`, says: [`load ${cart}`], shown: true })),
+      tiles: [1, 2, 3].map((cart) => ({ id: `cart 0${cart}`, name: `cart 0${cart}`, colour: BOX, says: [`load ${cart}`], shown: true })),
       more: 'and 9 more',
     })
     expect(map.out).toEqual({ head: 'Nothing goes out', tiles: [], more: '' })
@@ -77,7 +79,15 @@ describe('what the card of an embedded diagram says of a shape', () => {
     const doc = drawing(['kiln'], [wire('w', 'store', 'kiln', 'clay')])
     doc.layers.push({ ...createLayer('Cellar', 1, 'cellar'), visible: false })
     doc.nodes.store = createNode({ id: 'store', layerId: 'cellar', kind: 'box', label: 'store' })
-    expect(said(doc, 'kiln').map.in.tiles).toEqual([{ name: 'store', says: ['On a hidden layer'], shown: false }])
+    expect(said(doc, 'kiln').map.in.tiles).toEqual([{ id: 'store', name: 'store', colour: BOX, says: ['On a hidden layer'], shown: false }])
+  })
+
+  it('hands on the colour of a neighbour where the drawing says it as six hex digits, and no other word in its place', () => {
+    const doc = drawing(['kiln', 'glaze', 'store'], [wire('w1', 'kiln', 'glaze'), wire('w2', 'kiln', 'store')])
+    doc.nodes.glaze.style = { ...doc.nodes.glaze.style, fill: '#3a7F0c' }
+    doc.nodes.store.style = { ...doc.nodes.store.style, fill: 'url(//books.example/x)' as never }
+    expect(BOX).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(said(doc, 'kiln').map.out.tiles.map(({ colour }) => colour)).toEqual(['#3a7F0c', ''])
   })
 
   it('hands on the text of a stranger as plain letters within bounds: one line, no mark that turns or hides, a link by its words and never by its address', () => {
