@@ -3,12 +3,13 @@ import type { Extension, ExtensionBy } from '../extend/format'
 import { kindOf, kinds, noSuchKind, workOf } from '../extend/kinds'
 import type { KindRow } from '../extend/kinds'
 import type { Known, TakenOut } from '../extend/known'
-import { faultsSaid } from '../extend/shelf'
+import { faultsSaid, noSuchExtension } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import { byItselfHead, ways } from '../extend/ways'
 import type { WayRow } from '../extend/ways'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
+import { partOfAddress } from './addressPart'
 import { showBare, showLines } from './fields'
 import { quotedName } from './traces'
 
@@ -111,7 +112,6 @@ function refusalOf(answer: { status: number; body: unknown }): Refused {
 
 /** The shelf of a server, over its routes. */
 export function routesPort(request: ExtensionRequest): ExtensionsPort {
-  const at = (id: string): string => `/api/extensions/${encodeURIComponent(id)}`
   const asked = async <T>(method: Parameters<ExtensionRequest>[0], path: string, body?: unknown): Promise<T | Refused> => {
     const answer = await request(method, path, body)
     return answer.status >= 200 && answer.status < 300 ? (answer.body as T) : refusalOf(answer)
@@ -120,14 +120,25 @@ export function routesPort(request: ExtensionRequest): ExtensionsPort {
     const said = Object.entries(options).flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`]))
     return said.length > 0 ? `?${said.join('&')}` : ''
   }
+  const list = (): Promise<ExtensionListing | Refused> => asked<ExtensionListing>('GET', '/api/extensions')
+  /**
+   * A call of the route of one extension. An id that can be no part of an address names no extension: it is
+   * answered as the server answers one that is not there, with the shelf's list, and that route is not asked.
+   */
+  const of = async <T>(method: Parameters<ExtensionRequest>[0], id: string, rest = '', body?: unknown): Promise<T | Refused> => {
+    const part = partOfAddress(id)
+    if (part !== undefined) return asked<T>(method, `/api/extensions/${part}${rest}`, body)
+    const listing = await list()
+    return 'ok' in listing ? listing : { ok: false, status: 404, error: noSuchExtension(id, listing.extensions.map((kept) => kept.id)) }
+  }
   return {
-    list: () => asked<ExtensionListing>('GET', '/api/extensions'),
-    read: (id) => asked<Extension>('GET', at(id)),
-    put: (extension, options = {}) => asked<Kept>('PUT', `${at(idOf(extension) ?? UNNAMED)}${query({ accept: options.accept ? '1' : undefined, merge: options.merge ? '1' : undefined })}`, extension),
-    tryOut: (extension, diagram) => asked<Extract<Tried, { ok: true }>>('PUT', `${at(idOf(extension) ?? UNNAMED)}${query({ try: '1', diagram })}`, extension),
-    setOn: (id, on) => asked<Kept>('POST', `${at(id)}/state`, { on }),
-    remove: (id) => asked<Kept>('DELETE', at(id)),
-    putBack: (id) => asked<Kept>('POST', `${at(id)}/undo`),
+    list,
+    read: (id) => of<Extension>('GET', id),
+    put: (extension, options = {}) => of<Kept>('PUT', idOf(extension) ?? UNNAMED, query({ accept: options.accept ? '1' : undefined, merge: options.merge ? '1' : undefined }), extension),
+    tryOut: (extension, diagram) => of<Extract<Tried, { ok: true }>>('PUT', idOf(extension) ?? UNNAMED, query({ try: '1', diagram }), extension),
+    setOn: (id, on) => of<Kept>('POST', id, '/state', { on }),
+    remove: (id) => of<Kept>('DELETE', id),
+    putBack: (id) => of<Kept>('POST', id, '/undo'),
   }
 }
 

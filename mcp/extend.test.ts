@@ -341,3 +341,18 @@ describe('show_scenario takes a tab to a view that was added, and the server jud
     for (const view of ['build', 'story', 'simulate', 'observe', 'bottleneck']) expect((await show(view)).failed, view).toBe(false)
   })
 })
+
+describe('the id of an extension that is dots alone', () => {
+  it('is answered by every tool as the server answers an id that is not there, and the shelf stays as it was', async () => {
+    const before = (await call('get_extensions', {})).text
+    const notThere = await call('get_extensions', { id: 'x-none' })
+    expect(notThere).toEqual({ failed: true, text: expect.stringContaining('There is no extension "x-none". Extensions: ') })
+    for (const id of ['.', '..', '...']) {
+      const said = { failed: true, text: notThere.text.replace('"x-none"', `"${id}"`) }
+      expect(await call('get_extensions', { id }), id).toEqual(said)
+      expect(await call('set_extension', { id, on: false }), id).toEqual(said)
+      expect(await call('remove_extension', { id }), id).toEqual(said)
+    }
+    expect((await call('get_extensions', {})).text).toBe(before)
+  })
+})

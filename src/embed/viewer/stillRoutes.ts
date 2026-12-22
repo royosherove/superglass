@@ -3,8 +3,11 @@ import { getRoutes } from '../../geometry/routing'
 import type { ArchDocument } from '../../model/types'
 import { ROUTE_STEPS_BOUND } from './stillBound'
 
-/** About how many search steps the work takes before it hands the thread back: a slice ends with the connector that passes them. */
-export const SLICE_STEPS = 500_000
+/**
+ * About how many search steps the work takes before it hands the thread back: a slice ends with the connector
+ * that passes them. A slice of so many steps holds the thread of a page for about 50 ms.
+ */
+export const SLICE_STEPS = 100_000
 
 /** What ends the routing of a diagram that is past the bound: thrown here and caught here alone. */
 const PAST_THE_BOUND = new Error('The routes of the diagram take more search steps than the still stage is given.')
@@ -14,7 +17,7 @@ const PAST_THE_BOUND = new Error('The routes of the diagram take more search ste
  * first. The task is a message over a channel of its own and not a timer: a browser holds the timers of a
  * page that is not in front back, and the work would stand with them.
  */
-const byATask = (): Promise<void> =>
+export const byATask = (): Promise<void> =>
   new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel()
     port1.onmessage = () => {

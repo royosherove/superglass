@@ -9,7 +9,8 @@ const OUT: Carried = 'not in the viewer'
  * (./StillStage.tsx mounts it) or not. A part that the app's stage gains stands in no line here until somebody
  * says which it is, and a row fails with its name (./viewerParts.test.ts).
  *
- * In the viewer: what a drawing is made of. Not in the viewer: what edits (the interaction layer and what is
+ * In the viewer: what a drawing is made of, and the small model of the diagram inside a shape, which answers a
+ * pointer at rest and edits nothing. Not in the viewer: what edits (the interaction layer and what is
  * drawn over the canvas for it), what plays or runs, what marks a place for a person at work, what leads into
  * a diagram inside a shape, and what speaks of saving and reloading.
  */
@@ -29,6 +30,8 @@ export const STAGE_PARTS: Record<string, Carried> = {
   NodesView: IN,
   StartEndFlags: IN,
   DecisionMarks: IN,
+  // What a pointer at rest is shown: the small model of the diagram inside a shape.
+  Miniature: IN,
 
   // Editing by the pointer, and what it draws over the canvas.
   InteractionLayer: OUT,
@@ -47,7 +50,6 @@ export const STAGE_PARTS: Record<string, Carried> = {
   ChangeFlags: OUT,
   BoundSign: OUT,
   AwsLiveMarks: OUT,
-  Miniature: OUT,
   // The way into a diagram inside a shape: its marks, the scale and the curtain of the move.
   InsideLayer: OUT,
   StageContent: OUT,

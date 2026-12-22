@@ -3,6 +3,7 @@ import type { BufferGeometry, Material, Object3D, WebGLRenderer } from 'three'
 import type { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as glb from '../../export/glb'
+import { searchSteps } from '../../geometry/path'
 import { getRoutes } from '../../geometry/routing'
 import { hoverColor } from '../../model/colors'
 import { diagramAsDocument } from '../../model/diagrams'
@@ -11,6 +12,7 @@ import { visibleEdges } from '../../model/layers'
 import * as themes from '../../art/registry'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { loadSample } from '../../samples'
+import * as readersStage from '../readersStage'
 import { createModelMaker } from './make'
 import type { Model } from './make'
 import { LINE_PX, MOST_SHAPES_KEPT, SEE_THROUGH_ORDER, SOLID_ORDER, TRAY_ORDER } from './measures'
@@ -303,5 +305,183 @@ describe('the small model of a diagram inside a shape', () => {
     expect(freed).toEqual([])
     await maker.make(many, copies[10])
     expect(freed).toEqual(['copy-0'])
+  })
+})
+
+describe('the maker of a stage that is asked whether it would show the diagram inside a shape', () => {
+  /** The shape of the example that holds the diagram "Inside an agent". */
+  const holderIn = (drawing: ArchDocument): ID => Object.values(drawing.nodes).find((shape) => shape.explodesTo === AGENT)?.id as ID
+  /** A maker of blocks that asks `answer` first, and counts the models it made and the times the code of the export was asked for. */
+  function askingMaker(answer?: (drawing: ArchDocument, holder: ID, waits: () => boolean) => Promise<boolean>) {
+    const count = { models: 0, loads: 0 }
+    const block = () => {
+      count.models++
+      const root = new Group()
+      root.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()))
+      return { root, lineTriangles: 0, dispose: () => {} }
+    }
+    const maker = createModelMaker(async () => {
+      count.loads++
+      return { buildModel: block, GLB_SCALE: glb.GLB_SCALE }
+    }, answer)
+    return { count, maker }
+  }
+
+  it('where the answer is no: no model, no code of the export asked for, no route worked out, and nothing said; the next rest asks anew', async () => {
+    const fresh = loadSample('ai-software-factory') as ArchDocument
+    const answer = vi.fn(async () => false)
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { count, maker } = askingMaker(answer)
+    const steps = searchSteps()
+    expect(await maker.make(fresh, AGENT, holderIn(fresh))).toBeNull()
+    expect(await maker.make(fresh, AGENT, holderIn(fresh))).toBeNull()
+    expect([count.models, count.loads, searchSteps() - steps, maker.broken()]).toEqual([0, 0, 0, false])
+    expect(answer.mock.calls).toEqual([
+      [fresh, holderIn(fresh), expect.any(Function)],
+      [fresh, holderIn(fresh), expect.any(Function)],
+    ])
+    expect(said).not.toHaveBeenCalled()
+  })
+
+  it('where the answer is yes: one model, with the routes of the diagram, and a kept model is handed out without a question more', async () => {
+    const fresh = loadSample('ai-software-factory') as ArchDocument
+    const answer = vi.fn(async () => true)
+    const { count, maker } = askingMaker(answer)
+    const steps = searchSteps()
+    const model = await maker.make(fresh, AGENT, holderIn(fresh))
+    expect(model).not.toBeNull()
+    expect(searchSteps() - steps).toBeGreaterThan(0)
+    expect(await maker.make(fresh, AGENT, holderIn(fresh))).toBe(model)
+    expect([count.models, answer.mock.calls.length]).toEqual([1, 1])
+  })
+
+  it('a question that fails is a no: no model, nothing said, and the maker makes the next model', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const answer = vi.fn(async () => true).mockRejectedValueOnce(new Error('made up: no answer'))
+    const { count, maker } = askingMaker(answer)
+    expect(await maker.make(doc, AGENT, holderIn(doc))).toBeNull()
+    expect([count.models, maker.broken()]).toEqual([0, false])
+    expect(await maker.make(doc, AGENT, holderIn(doc))).not.toBeNull()
+    expect(said).not.toHaveBeenCalled()
+  })
+
+  it('kept models that are dropped while the question is asked leave no model of the stage that has gone', async () => {
+    let answers = (_yes: boolean): void => {}
+    const { count, maker } = askingMaker(() => new Promise((answer) => (answers = answer)))
+    const asked = maker.make(doc, AGENT, holderIn(doc))
+    maker.drop()
+    answers(true)
+    expect(await asked).toBeNull()
+    expect(count.models).toBe(0)
+  })
+
+  it('hands the question the word of the rest that asks: a question that fails for a rest that is over leaves no model and says nothing, and the next rest gets its model', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const answer = async (_drawing: ArchDocument, _holder: ID, waits: () => boolean): Promise<boolean> => waits() || Promise.reject(new Error('made up: nobody waits'))
+    const { count, maker } = askingMaker(answer)
+    expect(await maker.make(doc, AGENT, holderIn(doc), () => false)).toBeNull()
+    expect(await maker.make(doc, AGENT, holderIn(doc), () => true)).not.toBeNull()
+    expect([count.models, maker.broken(), said.mock.calls.length]).toEqual([1, false, 0])
+  })
+
+  /** A maker whose question waits until the row answers it, and the word that the question was handed. */
+  function heldQuestion() {
+    const question = { waits: (): boolean => false, answers: (_yes: boolean): void => {} }
+    const asking = askingMaker((_drawing, _holder, waits) => {
+      question.waits = waits
+      return new Promise((answer) => (question.answers = answer))
+    })
+    return { ...asking, question }
+  }
+
+  it('a second rest on the diagram while the question is asked: the question goes on by the word of the rest that came last, and both get the one model', async () => {
+    const { count, maker, question } = heldQuestion()
+    const first = maker.make(doc, AGENT, holderIn(doc), () => false)
+    expect(question.waits()).toBe(false)
+    const second = maker.make(doc, AGENT, holderIn(doc), () => true)
+    expect(question.waits()).toBe(true)
+    question.answers(true)
+    const [one, other] = await Promise.all([first, second])
+    expect([one !== null, other === one, count.models]).toEqual([true, true, 1])
+  })
+
+  it('the word says no once the kept models were dropped, and yes for a rest that says nothing of itself', async () => {
+    const { maker, question } = heldQuestion()
+    const asked = maker.make(doc, AGENT, holderIn(doc))
+    expect(question.waits()).toBe(true)
+    maker.drop()
+    expect(question.waits()).toBe(false)
+    question.answers(false)
+    expect(await asked).toBeNull()
+  })
+
+  it('where nobody is asked, the stage of the app, a model is made as it always was', async () => {
+    const { count, maker } = askingMaker()
+    expect(await maker.make(doc, AGENT, holderIn(doc))).not.toBeNull()
+    expect(await askingMaker(vi.fn(async () => false)).maker.make(doc, AGENT)).not.toBeNull()
+    expect(count.models).toBe(1)
+  })
+})
+
+describe('the small model of a diagram inside that a stranger made', () => {
+  const diagrams = doc.diagrams ?? {}
+  const agent = diagrams[AGENT]
+  const [first] = Object.values(agent.nodes)
+  /** A maker with the real export that counts the models it built. */
+  function counting() {
+    const buildModel = vi.fn(glb.buildModel)
+    return { buildModel, maker: createModelMaker(async () => ({ buildModel, GLB_SCALE: glb.GLB_SCALE })) }
+  }
+
+  it('a shape of the diagram inside with a name of 10,000 letters gets its model', async () => {
+    const long = String.fromCharCode(0x6d).repeat(10_000)
+    const { buildModel, maker } = counting()
+    const model = await maker.make(withInside({ nodes: { ...agent.nodes, [first.id]: { ...first, label: long } } }), AGENT)
+    expect([model?.shapes, buildModel.mock.calls.length, maker.broken()]).toEqual([Object.keys(agent.nodes).length, 1, false])
+  })
+
+  it('a diagram inside that holds itself two levels down is made once, with its own shapes alone', async () => {
+    const again = 'g_again'
+    const loops: ArchDocument = {
+      ...doc,
+      diagrams: {
+        ...diagrams,
+        [AGENT]: { ...agent, nodes: { ...agent.nodes, [first.id]: { ...first, explodesTo: again } } },
+        [again]: { ...agent, id: again, name: 'Inside again', nodes: { ...agent.nodes, [first.id]: { ...first, explodesTo: AGENT } } },
+      },
+    }
+    const { buildModel, maker } = counting()
+    const model = await maker.make(loops, AGENT)
+    expect([model?.shapes, buildModel.mock.calls.length, maker.broken()]).toEqual([Object.keys(agent.nodes).length, 1, false])
+  })
+
+  it('a diagram inside that is named by a word that every object knows gets no model, and nothing is said', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { buildModel, maker } = counting()
+    expect(await maker.make(doc, '__proto__')).toBeNull()
+    expect(await maker.make(doc, 'constructor')).toBeNull()
+    expect([buildModel.mock.calls.length, maker.broken(), said.mock.calls.length]).toEqual([0, false, 0])
+  })
+
+  it('where the export refuses the diagram, the page is told one fixed sentence with the error of the export, and no model comes from then on', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refusal = new Error('made up: refused')
+    const maker = createModelMaker(async () => ({ buildModel: () => { throw refusal }, GLB_SCALE: glb.GLB_SCALE }))
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(said.mock.calls).toEqual([['The small model of the diagram inside a shape could not be made.', refusal]])
+    expect(maker.broken()).toBe(true)
+  })
+
+  it('on the stage of a reader, where the export refuses a diagram: no model for that shape, nothing is written to the console of the page, and the next diagram gets its model', async () => {
+    vi.spyOn(readersStage, 'stageIsAReaders').mockReturnValue(true)
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const buildModel = vi.fn(glb.buildModel).mockImplementationOnce(() => {
+      throw new Error('made up: refused')
+    })
+    const maker = createModelMaker(async () => ({ buildModel, GLB_SCALE: glb.GLB_SCALE }))
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(await maker.make(doc, diagramOf('Inside CI'))).not.toBeNull()
+    expect([said.mock.calls.length, maker.broken()]).toEqual([0, false])
   })
 })

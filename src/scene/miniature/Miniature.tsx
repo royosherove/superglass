@@ -11,6 +11,7 @@ import { refreshHoverSoon } from '../handles/hover'
 import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { personZooms, viewMovedSinceHand, viewOnlyZoomedSinceHand } from '../interaction/viewAtHand'
+import { handedToTheStage, stageIsAReaders } from '../readersStage'
 import { pageIsFilm } from '../stage/cubeShown'
 import { diagramAsDrawn } from '../stage/drawn'
 import { askHand } from '../stage/handCursor'
@@ -123,6 +124,7 @@ function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Fac
     film: pageIsFilm(ui),
     pointer,
     presenting: ui.presenting,
+    readers: stageIsAReaders(),
     exporting: ui.exporting,
     swapping: ui.diagramTransition !== null,
     gesture: ui.gesture !== null,
@@ -144,6 +146,8 @@ function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Fac
  * when something else takes the stage (`answers`, ./when.ts): it is hidden in that very moment, so it is in no
  * picture, and comes back only when the hand has moved and rested anew. Through a zoom of the person it stays
  * beside its shape, as large against it as it was, and turns on; a zoom brings no model.
+ * On the stage of a reader (../readersStage.ts) no model is made of a diagram that the stage would not show, and
+ * the model goes at once when the pointer leaves the page, as the stage tells it.
  * Nothing of it is on the stage, and none of the 3D export's code is asked for, until a pointer comes onto a shape
  * that may get a model.
  */
@@ -172,7 +176,8 @@ export function Miniature() {
 
   useEffect(() => {
     const canvas = gl.domElement
-    const maker = createModelMaker()
+    // The stage of a reader has a question about the diagram inside a shape; on the canvas of the app nobody is asked.
+    const maker = createModelMaker(undefined, (doc, holder, waits) => handedToTheStage().showsInside?.(doc, holder, waits) ?? Promise.resolve(true))
     const rest = createRest()
     let keep = createKeep()
     let press: ModelPress | null = null
@@ -199,6 +204,10 @@ export function Miniature() {
     let compiledFor = -1
     let timer = 0
     let leaving = 0
+    /** How often the pointer has left the page of the stage. */
+    let leaves = 0
+    /** How often a press or a key has come: the question that a rest asked before it is waited for no more. */
+    let acts = 0
     let alive = true
 
     /** The model is in hand from the moment the pointer is on it until the pointer is outside the box of the grown model. */
@@ -343,16 +352,33 @@ export function Miniature() {
       const doc = diagramAsDrawn()
       const diagramId = doc.nodes[nodeId]?.explodesTo
       if (!diagramId) return
+      const leavesBefore = leaves
+      /** The pointer is still on the page where it rested: a model made for a hand that has left stands nowhere. */
+      const here = () => alive && leaves === leavesBefore
+      const actsBefore = acts
+      /** The rest that asks still stands: the pointer is on the shape, and no press and no key has come since. */
+      const rests = () => here() && acts === actsBefore && useUI.getState().hoveredNodeId === nodeId
       tellMaker(doc)
-      const model = await maker.make(doc, diagramId)
-      if (!model || !alive) return
+      const model = await maker.make(doc, diagramId, nodeId, rests)
+      if (!model || !here()) return
       // The first model's shaders, and the first after the graphics came back, are made ready before it is shown:
       // the frame that shows it does not wait for them.
       const graphics = graphicsEpoch()
       if (compiledFor !== graphics) await gl.compileAsync(model.group, get().camera, get().scene)
       compiledFor = graphics
       // A diagram that changed meanwhile, and a model that was dropped meanwhile, get their model at the next rest.
-      if (alive && maker.good(model, diagramAsDrawn(), diagramId) && mayCome(nodeId)) stand({ nodeId, model })
+      if (here() && maker.good(model, diagramAsDrawn(), diagramId) && mayCome(nodeId)) stand({ nodeId, model })
+    }
+    /**
+     * The pointer has left the page of the stage, which hears no move of it from then on: the model goes at once
+     * and does not shrink away, the rest is broken and what waited for it is dropped, and a model that is being
+     * made does not stand. None comes until the hand has moved on the page and rested anew.
+     */
+    const leftThePage = () => {
+      leaves++
+      rest.breaks()
+      window.clearTimeout(timer)
+      if (over !== null || going !== null) stand(null)
     }
 
     const look = () => {
@@ -399,6 +425,7 @@ export function Miniature() {
       // Another button on the model is swallowed here, before the stage hears of it: no menu opens, the view
       // does not turn, and the model stays.
       if (over !== null && pointerOnModel() && !isPrimaryPress(event)) return event.stopPropagation()
+      acts++
       rest.breaks()
     }
     /** Heard after the scene: the model's own box has said by now whether the press is the model's. */
@@ -422,7 +449,9 @@ export function Miniature() {
       event.stopPropagation()
     }
     const typed = (event: KeyboardEvent) => {
-      if ((over === null && going === null) || GOES_WITH_ANOTHER.has(event.key)) return
+      if (GOES_WITH_ANOTHER.has(event.key)) return
+      acts++
+      if (over === null && going === null) return
       // A key is no pointing: the model does not come back before the hand moves.
       rest.breaks()
       if (over === null) return stand(null)
@@ -460,6 +489,7 @@ export function Miniature() {
       if (!document.hidden && over !== null) invalidate()
     }
     document.addEventListener('visibilitychange', shown)
+    const stopLeaves = handedToTheStage().pointerLeaves?.(leftThePage)
     const heard = { capture: true, passive: true }
     window.addEventListener('pointermove', moved, heard)
     window.addEventListener('pointerdown', pressed, heard)
@@ -476,6 +506,7 @@ export function Miniature() {
       stopBegin()
       stopEnd()
       document.removeEventListener('visibilitychange', shown)
+      stopLeaves?.()
       window.removeEventListener('pointermove', moved, heard)
       window.removeEventListener('pointerdown', pressed, heard)
       window.removeEventListener('pointerdown', landed)

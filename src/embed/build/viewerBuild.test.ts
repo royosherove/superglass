@@ -26,6 +26,11 @@ describe('what the build of the viewer cuts', () => {
     expect(latePart('src/persistence/files.ts', '../drawio/more')).toBeUndefined()
   })
 
+  it('keeps the 3D export that the small model of a diagram inside a shape asks for, and cuts the writer of a model file that the export asks for', () => {
+    expect(latePart('src/scene/miniature/make.ts', '../../export/glb')).toBe('kept')
+    expect(latePart('src/export/glb.ts', 'three/examples/jsm/exporters/GLTFExporter.js')).toBe('cut')
+  })
+
   it('names for every late part a file that stands and asks for it', () => {
     for (const named of Object.keys(LATE_PARTS)) {
       const [asks, part] = named.split(' -> ')

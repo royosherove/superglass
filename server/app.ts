@@ -47,6 +47,7 @@ import { documentAnswered } from '../src/model/validate'
 import { MAX_TABS } from '../src/docTabs/tabs'
 import { NAME } from '../src/name.mjs'
 import { threatModelTold } from '../src/threats/told'
+import { partsWithDotsAsWritten } from './addressWritten'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
@@ -64,6 +65,7 @@ import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { holdPackSetsOf, makePacksFolder, packRoute } from './packs'
+import { recordingsRoute } from './recordingsRoute'
 import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
@@ -620,6 +622,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'extensions') return extensionRoute(req, res, parts.slice(1), query, clientOf(req))
     if (first === 'packs') return packRoute({ req, res, parts: parts.slice(1), query, dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'linked') return linkedRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
+    if (first === 'recordings') return recordingsRoute({ req, res, parts: parts.slice(1), query, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send })
     if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })
@@ -999,7 +1002,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       let parts: string[]
       try {
-        parts = target.pathname.split('/').filter(Boolean).slice(1).map(decodeURIComponent)
+        // A part of dots is read as it was written and never folded away: the route that stands before it then refuses it as the name that it is.
+        parts = (partsWithDotsAsWritten(req.url ?? '') ?? target.pathname.split('/')).filter(Boolean).slice(1).map(decodeURIComponent)
       } catch {
         throw new HttpError(400, 'The address is not valid: it has a broken % escape.')
       }

@@ -2,10 +2,12 @@ import { Vector3 } from 'three'
 import type { Mesh, Object3D } from 'three'
 import type { ID } from '../../model/types'
 import { useUI } from '../../store/uiStore'
+import { bridge } from '../bridge'
 import { shownNameBox } from '../breakpoints/nameOf'
 import { stageBars, textBoxesOf } from '../factory/stageText'
 import { smallName } from '../names'
 import { ownName } from '../nodes/ownName'
+import { handedToTheStage } from '../readersStage'
 import { cubeCornerOf } from '../stage/freeNow'
 import type { Room, ScreenBox, Sight } from './place'
 
@@ -51,18 +53,32 @@ function nameSeen(scene: Object3D, id: ID, draws: Sight['draws']): ScreenBox | n
 }
 
 /**
+ * What stands over the stage of a reader, in the pixels of the canvas: the bar and the plate of an embedded
+ * diagram, which are no bars of the page of the app and are handed to the stage by whoever shows the drawing
+ * (../readersStage.ts). Nothing on the canvas of the app, where nothing is handed in.
+ */
+function standsOver(): ScreenBox[] {
+  const stands = handedToTheStage().stands?.() ?? []
+  if (stands.length === 0) return []
+  const canvas = bridge.root?.gl.domElement.getBoundingClientRect()
+  const [fromLeft, fromTop] = [canvas?.left ?? 0, canvas?.top ?? 0]
+  return stands.map(({ left, top, right, bottom }) => ({ x: left - fromLeft, y: top - fromTop, width: right - left, height: bottom - top }))
+}
+
+/**
  * The canvas as the small model of a shape finds it: what floats on it that the model keeps off, read from the
  * page and from what the stage drew, whether the shape wears the handles of a selection, and where its name is.
  *
  * The bars are those of the page, the bar over a selection among them. The view cube is drawn after the stage
  * and over it: a model in its corner would stand under it. The marker of a selection and the name are where the
  * frame before drew them; a model stands only while the view rests, so that is where this frame draws them.
+ * On the stage of a reader what stands over it is taken too (`standsOver`).
  */
 export function roomOf(stage: { width: number; height: number }, nodeId: ID, scene: Object3D, draws: Sight['draws']): Room {
   const cube = cubeCornerOf(stage)
   return {
     ...stage,
-    taken: [...stageBars(), ...(cube ? [cube] : []), ...textBoxesOf('here')],
+    taken: [...stageBars(), ...(cube ? [cube] : []), ...textBoxesOf('here'), ...standsOver()],
     handles: useUI.getState().selection.nodeIds.includes(nodeId),
     name: nameSeen(scene, nodeId, draws),
   }

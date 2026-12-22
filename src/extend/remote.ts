@@ -1,9 +1,10 @@
+import { partOfAddress } from '../api/addressPart'
 import { AGENT_LABEL } from '../api/agentLabel.mjs'
 import { headersSaying } from '../api/wire.mjs'
 import { isRecord, parseExtension } from './format'
 import type { Extension, ParsedExtension } from './format'
 import type { Known, TakenOut } from './known'
-import { refusedAtTheDoor } from './shelf'
+import { noSuchExtension, refusedAtTheDoor } from './shelf'
 import type { Asker, News, ShelfAnswer, StreamNews } from './shelf'
 import { SHELF_ADDRESS } from './workspace'
 
@@ -134,28 +135,34 @@ export class WorkspaceShelf {
     // The tab's own door first: what it refuses needs no request, and what is sent is what the check made of it.
     const sent = parseExtension(input)
     if (!sent.ok) return refusedAtTheDoor(sent)
-    const answer = await this.change('PUT', `${this.at(sent.extension.id)}${opts.accept ? '?accept=1' : ''}`, sent.extension, by)
+    const answer = await this.changeOf('PUT', sent.extension.id, opts.accept ? '?accept=1' : '', sent.extension, by)
     return answer.ok ? { ...answer, notes: sent.notes } : answer
   }
 
   setState(id: string, change: { on?: boolean; accepted?: boolean }, by: Asker): Promise<ShelfAnswer> {
-    return this.change('POST', `${this.at(id)}/state`, change, by)
+    return this.changeOf('POST', id, '/state', change, by)
   }
 
   remove(id: string, by: Asker): Promise<ShelfAnswer> {
-    return this.change('DELETE', this.at(id), undefined, by)
+    return this.changeOf('DELETE', id, '', undefined, by)
   }
 
   putBack(id: string, by: Asker = 'person'): Promise<ShelfAnswer> {
-    return this.change('POST', `${this.at(id)}/undo`, undefined, by)
+    return this.changeOf('POST', id, '/undo', undefined, by)
   }
 
   putNewer(id: string, by: Asker = 'person'): Promise<ShelfAnswer> {
-    return this.change('POST', `${this.at(id)}/redo`, undefined, by)
+    return this.changeOf('POST', id, '/redo', undefined, by)
   }
 
-  private at(id: string): string {
-    return `${SHELF_ADDRESS}/${encodeURIComponent(id)}`
+  /**
+   * One change asked of the route of one extension. An id that can be no part of an address names no
+   * extension: it is answered as the server answers one that is not there, and nothing is asked.
+   */
+  private async changeOf(method: string, id: string, rest: string, body: unknown, by: Asker): Promise<ShelfAnswer> {
+    const part = partOfAddress(id)
+    if (part === undefined) return { ok: false, status: 404, error: noSuchExtension(id, this.entries.map((entry) => entry.id)) }
+    return this.change(method, `${SHELF_ADDRESS}/${part}${rest}`, body, by)
   }
 
   /** The list with the states of `ids` as they are kept, in one answer; null where the server does not answer. */

@@ -82,6 +82,12 @@ describe('the routes of the still stage', () => {
     expect([taken.length >= 20, Math.max(...taken) <= SLICE_STEPS + 100_000, last <= 2_000_000], `${taken.length} slices, the longest of ${Math.max(...taken)} steps, the last piece of ${last}`).toEqual([true, true, true])
   })
 
+  it('a slice is short: the plain drawing of the budget is worked out in more than a hundred of them', async () => {
+    const { handBack, steps } = pieces()
+    await routesPastTheBound(rowsOfFifty(SHAPES_BOUND, CONNECTORS_BOUND), ROUTE_STEPS_BOUND, handBack)
+    expect(steps().length).toBeGreaterThan(100)
+  })
+
   it.each([
     ['some of them turned', someTurned],
     ['their names under them', () => ({ kind: 'person' as const })],

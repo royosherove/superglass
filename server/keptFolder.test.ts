@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { countOf, folderMade, isOwnFolder, layFile, namesAFile, namesOf, ownFolderAt, temporaryFor, textOf } from './keptFolder'
+import { bytesOf, countOf, folderMade, inFolderHeld, isOwnFolder, layFile, namesAFile, namesOf, ownFolderAt, temporaryFor, textOf } from './keptFolder'
 
 /**
  * The four small things of a kept folder (keptFolder.ts), on a throwaway workspace for each case: the folder
@@ -22,6 +22,8 @@ const disk = vi.hoisted(() => ({
   /** Where it is a number, an opened folder says so many names of its own making and none of the disk's. */
   holds: null as number | null,
   nameFails: false,
+  /** True where the modes of nothing can be changed. */
+  modeFails: false,
   /** True where a temporary name ends in the same twelve letters every time, so that a case knows it beforehand. */
   sameEnding: false,
   read: [] as number[],
@@ -41,6 +43,10 @@ vi.mock('node:fs', async (importOriginal) => {
     renameSync: (from: string, to: string): void => {
       disk.renaming(from, to)
       real.renameSync(from, to)
+    },
+    chmodSync: (file: string, mode: number): void => {
+      if (disk.modeFails) throw new Error('The modes could not be changed, as the case said.')
+      real.chmodSync(file, mode)
     },
     fstatSync: (handle: number) => {
       const stat = real.fstatSync(handle)
@@ -88,7 +94,7 @@ const allUnder = (top: string): string[] => (readdirSync(top, { recursive: true 
 const modeOf = (file: string): number => lstatSync(file).mode & 0o777
 
 beforeEach(() => {
-  Object.assign(disk, { renaming: () => {}, sized: () => {}, holds: null, nameFails: false, sameEnding: false, read: [], asked: 0, folders: { opened: 0, closed: 0 } })
+  Object.assign(disk, { renaming: () => {}, sized: () => {}, holds: null, nameFails: false, modeFails: false, sameEnding: false, read: [], asked: 0, folders: { opened: 0, closed: 0 } })
   dir = mkdtempSync(path.join(root, 'workspace-'))
   folder = path.join(dir, '.takes')
   elsewhere = mkdtempSync(path.join(root, 'elsewhere-'))
@@ -108,11 +114,59 @@ describe('the folder as it is made', () => {
     expect(allUnder(dir)).toEqual(['.takes', path.join('.takes', '.gitignore')])
   })
 
-  it('is left as it stands where it is there already', () => {
+  /** A folder as it can come with a workspace: open to every user, with one file and nothing that keeps it out of git. */
+  const cameWithTheWorkspace = (): void => {
     mkdirSync(folder)
+    chmodSync(folder, 0o777)
     writeFileSync(path.join(folder, 'take.json'), 'kept')
+  }
+
+  const ignoreFile = (): string => path.join(folder, '.gitignore')
+
+  it('that came with the workspace keeps its files, and is made this user\'s alone and out of git', () => {
+    cameWithTheWorkspace()
     expect(folderMade(folder)).toBe(true)
-    expect(allUnder(folder)).toEqual(['take.json'])
+    expect(modeOf(folder)).toBe(0o700)
+    expect(readFileSync(ignoreFile(), 'utf8')).toBe('*\n')
+    expect(modeOf(ignoreFile())).toBe(0o600)
+    expect(allUnder(folder)).toEqual(['.gitignore', 'take.json'])
+    expect(readFileSync(path.join(folder, 'take.json'), 'utf8')).toBe('kept')
+  })
+
+  it.each([
+    ['says something else', (): void => writeFileSync(ignoreFile(), '!take.json\n')],
+    ['is a link to a file of another place', (): void => symlinkSync(path.join(elsewhere, 'ignored'), ignoreFile())],
+  ])('lays its own file that keeps it out of git where the one that came with it %s', (_what, lay) => {
+    cameWithTheWorkspace()
+    writeFileSync(path.join(elsewhere, 'ignored'), '!take.json\n')
+    lay()
+    expect(folderMade(folder)).toBe(true)
+    expect(lstatSync(ignoreFile()).isFile()).toBe(true)
+    expect(readFileSync(ignoreFile(), 'utf8')).toBe('*\n')
+    expect(readFileSync(path.join(elsewhere, 'ignored'), 'utf8')).toBe('!take.json\n')
+  })
+
+  it('is not this server\'s where it is open to other users and cannot be made this user\'s alone', () => {
+    cameWithTheWorkspace()
+    disk.modeFails = true
+    expect(folderMade(folder)).toBe(false)
+  })
+
+  it('is not this server\'s where a folder lies in the place of the file that keeps it out of git', () => {
+    cameWithTheWorkspace()
+    mkdirSync(ignoreFile())
+    expect(folderMade(folder)).toBe(false)
+  })
+
+  it('is written to no more once it is this user\'s alone and out of git', () => {
+    expect(folderMade(folder)).toBe(true)
+    let written = 0
+    disk.renaming = () => {
+      written += 1
+    }
+    disk.modeFails = true
+    expect(folderMade(folder)).toBe(true)
+    expect(written).toBe(0)
   })
 
   it.each([
@@ -154,6 +208,64 @@ describe('the folder as it is made', () => {
     expect(ownFolderAt(path.join(dir, 'moved-away'))).toBe(made)
     expect(ownFolderAt(folder)).not.toBeNull()
     expect(ownFolderAt(folder)).not.toBe(made)
+  })
+})
+
+describe('the folder as it is held for a step', () => {
+  /** Puts the folder aside and lays a link to the other place under its name. */
+  const traded = (): string => {
+    const aside = `${folder}-aside`
+    renameSync(folder, aside)
+    symlinkSync(elsewhere, folder)
+    return aside
+  }
+
+  it('stands until something else takes its place', () => {
+    expect(folderMade(folder)).toBe(true)
+    const stood = inFolderHeld(folder, (_at, stands) => {
+      const before = stands()
+      traded()
+      return [before, stands()]
+    })
+    expect(stood).toEqual([true, false])
+  })
+
+  it.each([
+    ['a link to a folder of another place', (): void => symlinkSync(elsewhere, folder)],
+    ['a file', (): void => writeFileSync(folder, 'no folder')],
+    ['nothing', (): void => {}],
+  ])('runs no step where %s stands in its place', (_what, stand) => {
+    stand()
+    let ran = false
+    expect(() => inFolderHeld(folder, () => void (ran = true))).toThrow()
+    expect(ran).toBe(false)
+  })
+
+  it('is not written to, read or counted through a link that stands in its place', () => {
+    writeFileSync(path.join(elsewhere, 'take.json'), 'of another place')
+    symlinkSync(elsewhere, folder)
+    expect(() => layFile(folder, 'new.json', 'new')).toThrow()
+    expect(bytesOf(folder, 'take.json', 100)).toBeNull()
+    expect(textOf(folder, 'take.json', 100)).toBeNull()
+    expect(() => namesOf(folder, 10)).toThrow()
+    expect(() => countOf(folder, 10)).toThrow()
+    expect(allUnder(elsewhere)).toEqual(['take.json'])
+  })
+
+  // Where the system names the files of an opened folder; elsewhere the files of a step are named by the folder's path.
+  it.skipIf(!existsSync('/proc/self/fd'))('is written, read and counted where it was opened, whatever takes its place in the middle of the step', () => {
+    expect(folderMade(folder)).toBe(true)
+    layFile(folder, 'take.json', 'kept')
+    writeFileSync(path.join(elsewhere, 'take.json'), 'of another place')
+    let aside = ''
+    const seen = inFolderHeld(folder, (at) => {
+      aside = traded()
+      layFile(at, 'second.json', 'second')
+      return { text: textOf(at, 'take.json', 100), names: namesOf(at, 10).names, bytes: countOf(at, 10).bytes }
+    })
+    expect(seen).toEqual({ text: 'kept', names: ['.gitignore', 'second.json', 'take.json'], bytes: 2 + 6 + 4 })
+    expect(allUnder(aside)).toEqual(['.gitignore', 'second.json', 'take.json'])
+    expect(allUnder(elsewhere)).toEqual(['take.json'])
   })
 })
 
@@ -200,6 +312,14 @@ describe('a file as it is written', () => {
     expect(allUnder(folder)).toEqual(['.gitignore', 'take.json'])
   })
 
+  it('lies byte for byte where bytes are handed over, whether they are text or not', () => {
+    const bytes = Buffer.from([0x61, 0xff, 0x00, 0xfe, 0x62])
+    layFile(folder, 'take.bytes', bytes)
+    expect(readFileSync(path.join(folder, 'take.bytes')).equals(bytes)).toBe(true)
+    expect(modeOf(path.join(folder, 'take.bytes'))).toBe(0o600)
+    expect(allUnder(folder)).toEqual(['.gitignore', 'take.bytes'])
+  })
+
   it('takes the place of an earlier file of that name, and a reader meets the earlier one whole until then', () => {
     layFile(folder, 'take.json', 'the first take')
     let met: string | null = null
@@ -212,14 +332,15 @@ describe('a file as it is written', () => {
   })
 
   it('is written under a temporary name of the same folder that begins with a dot and ends in twelve letters', () => {
-    const seen: string[] = []
-    disk.renaming = (from) => {
-      seen.push(from)
+    const seen: { from: string; to: string }[] = []
+    disk.renaming = (from, to) => {
+      seen.push({ from, to })
     }
     layFile(folder, 'take.json', 'a take')
     expect(seen).toHaveLength(1)
-    expect(path.dirname(seen[0])).toBe(folder)
-    expect(path.basename(seen[0])).toMatch(/^\.take\.json\.[0-9a-f]{12}\.tmp$/)
+    expect(path.dirname(seen[0].from)).toBe(path.dirname(seen[0].to))
+    expect(path.basename(seen[0].from)).toMatch(/^\.take\.json\.[0-9a-f]{12}\.tmp$/)
+    expect(path.basename(seen[0].to)).toBe('take.json')
     expect(path.basename(temporaryFor(folder, 'take.json'))).toMatch(/^\.take\.json\.[0-9a-f]{12}\.tmp$/)
   })
 
@@ -312,6 +433,23 @@ describe('a file as it is read', () => {
   it('is not read where its bytes are no text', () => {
     writeFileSync(file, Buffer.from([0x61, 0xff, 0xfe, 0x62]))
     expect(textOf(folder, 'take.json', 100)).toBeNull()
+  })
+
+  it('is read as its bytes, whether they are text or not, and its size is all that is asked of the disk', () => {
+    const bytes = Buffer.from([0x61, 0xff, 0x00, 0xfe, 0x62])
+    writeFileSync(file, bytes)
+    expect(bytesOf(folder, 'take.json', bytes.length)?.equals(bytes)).toBe(true)
+    expect(disk.read).toEqual([bytes.length])
+  })
+
+  it('is not read as bytes past the bound, through a link, under a second name or by a path', () => {
+    expect(bytesOf(folder, 'take.json', TAKE.length - 1)).toBeNull()
+    expect(bytesOf(folder, '../take.json', 100)).toBeNull()
+    symlinkSync(file, path.join(folder, 'link.json'))
+    expect(bytesOf(folder, 'link.json', 100)).toBeNull()
+    linkSync(file, path.join(elsewhere, 'second-name.json'))
+    expect(bytesOf(folder, 'take.json', 100)).toBeNull()
+    expect(disk.read).toEqual([])
   })
 
   it('is read as far as it weighed when its size was asked where it grows meanwhile, and never past the bound', () => {

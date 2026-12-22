@@ -429,6 +429,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | inside | `src/model/insideEnds.ts`, `src/scene/inside/*`, `src/ui/inside/*` | the ways in and out of a diagram inside a shape: the shape inside that an end of a connector says (`EdgeEnd.inside`) and the place on that shape's outline where its arrow stands when a person put it there (`EdgeEnd.insideAt`), the end marks and the rim arrows the stage draws of it, and the lists that set it |
 | diagrams in tabs | `src/docTabs/*`, `src/ui/docTabs/*` | several diagrams open at once, each in a tab: the pure rules of the strip, of where an opening lands and of what is remembered beyond the page; the strip, its commands and the keeper of what a tab holds while it is not in front (§4.7) |
 | a linked diagram | `src/model/linkedDiagram.ts`, `src/model/linkAddress.ts`, `src/scene/linkFollower.ts`, `src/ui/docTabs/linked.ts`, `src/ui/linkedDiagram/*`, `src/ui/linked/*`, `src/remote/linked.ts`, `server/linked.ts`, `server/outside.ts` | the Diagram shape, which links to another diagram by a path in the workspace or by an https address: the one reader of a link, who follows it, the question a person is asked before an address is downloaded, and the server's one way out to an address that a request names (§4.10) |
+| kept recordings | `server/recordings.ts`, `server/recordingsRoute.ts`, `server/keptFolder.ts` | the folder `.recordings` of a workspace, where the server keeps recordings of the canvas: each as the bytes that came, under a name that the server makes, with a small head beside it (the drawing's name, when it was made, its length, and the weight as the server counted it); 100 recordings, 50 MB each and 500 MB together, and nothing is removed until one is forgotten; the four addresses `POST /api/recordings/keep`, `list`, `read` and `forget`, which answer only the app's own page (`pressRefusal` of `server/ownPage.ts`); the server counts the bytes of a recording as they arrive and never reads what it holds; `server/keptFolder.ts` has what every folder that the server keeps in a workspace needs: made for this user alone and out of git, each file written through a temporary name, read to a bound and never through a link, and counted |
 | packs | `builtin/*`, `src/packs/*`, `src/art/shippedSets.ts`, `src/model/runRow.ts`, `src/model/simRow.ts`, `src/model/kept/*`, `src/art/kept/*`, `scripts/shape-files.mjs`, `src/extend/packs/*`, `server/packs.ts` | folders that bring shapes and icon sets: the packs that come with the app, which hold every shape of the catalogue and every icon set; their one loader and the one reader of a shape's file; the kept lists that hold the catalogue as it is; and a pack a person copies into a workspace, read by the server (§4.21, "Packs") |
 | wrap | `src/model/wrap.ts`, `src/model/unwrap.ts`, `src/ui/wrap/*` | "Wrap the selection in a new shape" and "Unwrap this shape": a plan first, so that a dialog can say beforehand what would be done, then the edit; the dialog and the two commands |
 | connectors | `src/ui/connectors/*` | connectors in a person's hand: "Tidy the connectors" and "Arrange the shapes" (`arrange/`), the commands of a connector's bend points and the rule that no gesture leaves a right-angled connector looping back on itself (`handling/`), the look that follows what a connector is in a run, a bar as an end and where a label stands along its line (`look/`) |
@@ -1471,7 +1472,8 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   `make.ts` makes it with the 3D export's `buildModel`; that code is loaded at the first shape that may get
   a model, never with the page. `answers` (`when.ts`) is the one rule for when a model may be there: the 3D
   view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
-  presents, a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
+  presents (the stage of a reader presents for good and is answered all the same: `src/scene/readersStage.ts`),
+  a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
   menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
   only after the pointer moves and rests again. A zoom of the person keeps the standing model beside its shape,
   as large against it as it was or as large as there is room for beside the shape, and every other move of the view takes it away: the rig says which frames are
@@ -1485,6 +1487,13 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   another drawing or another diagram is opened, when the graphics come back after a loss and when the stage
   goes; a model on the stage is freed only after it is hidden. Held by the tests of that folder and
   `e2e/miniature.spec.ts`.
+  The embedded viewer mounts the model on its still stage (`src/embed/viewer/StillStage.tsx`), and hands the
+  stage three things through `handToTheStage` (`src/scene/readersStage.ts`), since the model imports no file of
+  the viewer: the one question whether the viewer would show a diagram inside (`insideWouldShow`,
+  `src/embed/viewer/wayInside.ts`), which the maker asks before it makes anything, so no model is made of a
+  diagram past the bound of the viewer; the leave of the frame, at which the model goes at once; and the
+  boxes of the reader's bar and plate, which the model's room takes (`room.ts`). A click on the model opens
+  nothing there. Held by `e2e/embed-model.spec.ts`.
 - Applying one diagram to many shapes: `diagram.applySimilar.type|shape|text|colour` and the inspector's
   "Diagram inside" section link every similar shape of the open diagram to the selected shape's diagram.
   `diagram.remove` unlinks.

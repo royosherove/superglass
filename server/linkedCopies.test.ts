@@ -130,7 +130,7 @@ describe('a copy of a linked diagram that the server keeps', () => {
   it('leaves no half-written file behind where a file cannot be laid', () => {
     mkdirSync(path.join(copy, 'in the way'), { recursive: true })
     expect(keepCopy(dir, FLOW, WRITTEN, FACTS)).toBe(false)
-    expect(readdirSync(folder)).toEqual([`${HASH}.json`])
+    expect(readdirSync(folder).sort()).toEqual(['.gitignore', `${HASH}.json`])
   })
 
   it('is no copy of another address', () => {
@@ -426,7 +426,7 @@ describe('a changed file that a check found', () => {
   it('never lies under what the small file said of an earlier one: a newer one that cannot be told of is not offered', () => {
     keepNext(dir, FLOW, CHANGED, LATER)
     // The small file cannot be laid once the newer file lies there.
-    disk.stops = (step, to) => step === 'rename' && to === small && readFileSync(next, 'utf8') === AGAIN
+    disk.stops = (step, to) => step === 'rename' && path.basename(to) === path.basename(small) && readFileSync(next, 'utf8') === AGAIN
     expect(keepNext(dir, FLOW, AGAIN, LATEST)).toBe(false)
     disk.stops = () => false
     expect(smallSays()).toEqual({ version: 1, host: 'diagrams.example', ...FACTS, written: sha256Of(WRITTEN) })
@@ -735,7 +735,8 @@ describe('the room of the folder', () => {
 
   it('is none in a folder of more names than the server ever lays there: they are not looked at one by one', () => {
     mkdirSync(folder)
-    for (let nth = 1; nth <= 10 * MOST_ADDRESSES; nth += 1) writeFileSync(path.join(folder, `name ${nth}`), '')
+    // One name of the folder is the file that keeps it out of git: the server lays it where it is not there.
+    for (let nth = 1; nth < 10 * MOST_ADDRESSES; nth += 1) writeFileSync(path.join(folder, `name ${nth}`), '')
     expect(noRoomFor(dir, FLOW)).toBeNull()
     writeFileSync(path.join(folder, 'one name more'), '')
     expect(noRoomFor(dir, FLOW)).toBe('full')
@@ -755,9 +756,11 @@ describe('the room of the folder', () => {
   it('ends where one more file of the greatest weight would take the folder past its bound, whatever lies in it', () => {
     mkdirSync(folder)
     const something = path.join(folder, 'something else')
-    truncateSync(writeAndName(something), MOST_FOLDER_BYTES - MOST_BYTES)
+    // The file that keeps the folder out of git weighs in it: the server lays it where it is not there.
+    const ignoreFile = Buffer.byteLength('*\n')
+    truncateSync(writeAndName(something), MOST_FOLDER_BYTES - MOST_BYTES - ignoreFile)
     expect(noRoomFor(dir, FLOW)).toBeNull()
-    truncateSync(something, MOST_FOLDER_BYTES - MOST_BYTES + 1)
+    truncateSync(something, MOST_FOLDER_BYTES - MOST_BYTES - ignoreFile + 1)
     expect(noRoomFor(dir, FLOW)).toBe('full')
   })
 })

@@ -4,13 +4,16 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { clicksInsideAreAnsweredBy } from '../../scene/clickGoesInside'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
+import { handToTheStage } from '../../scene/readersStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
 import { SENTENCES } from '../loader/viewerSentences.ts'
+import { boxesThatStand } from './card/whatStands'
+import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
-import { overTheBound } from './stillBound'
-import { routesPastTheBound } from './stillRoutes'
+import { overTheBound, ROUTE_STEPS_BOUND } from './stillBound'
+import { byATask, routesPastTheBound } from './stillRoutes'
 
 /**
  * The way of a reader into the diagram inside a shape, and out of it: the one place of the still stage that
@@ -25,6 +28,15 @@ import { routesPastTheBound } from './stillRoutes'
  * (./insidePlate.tsx). The routes of one diagram are asked at a time: of the presses that come meanwhile the
  * last is kept and answered when that check has ended, and the press before it then makes no move. The moves
  * are the app's own (src/scene/diagramTransition.ts).
+ *
+ * Whether a diagram inside would be shown is one question (`insideWouldShow`). The way in asks it before its
+ * move. The stage asks it before it makes the small model of a diagram inside for a pointer at rest
+ * (src/scene/miniature): it is handed to the stage with the leave of the frame and with the boxes of what
+ * stands over the stage, which the model keeps clear of (`readerGoesInside`), since the parts of the stage
+ * import no file of the viewer. The stage says with its question whether the rest that asked still stands:
+ * the work for a rest that is over stops where it next hands the thread back. A press always gets its answer,
+ * and before any rest: of the rests the last alone waits, and the one that is worked on leaves its turn to a
+ * press where it next hands the thread back.
  */
 
 /** Why a press opened nothing, as the reader is told it. Each saying is a new one, the same line said again too. */
@@ -58,14 +70,109 @@ let fromStart = true
 export function readerGoesInside(asked?: ViewMode): void {
   fromStart = asked === undefined
   clicksInsideAreAnsweredBy((_click, nodeId) => void goInside(nodeId))
+  handToTheStage({
+    showsInside: async (doc, nodeId, waits) => (await insideWouldShow(doc, nodeId, waits)) === 'shown',
+    pointerLeaves: (left) => hearTheFrame(window, { away: left }),
+    stands: () => boxesThatStand(document),
+  })
 }
 
 /** How many presses have come, and the answer to the last of them that had its turn: the next has its turn after it. */
 let presses = 0
 let turn: Promise<boolean> = Promise.resolve(false)
 
-/** The diagrams inside whose routes were found past the bound: a press more on their shape is answered from here. */
+/** The diagrams inside whose routes were found past the bound: a question more about them is answered from here. */
 const pastTheBound = new WeakSet<SubDiagram>()
+
+/** What the still stage answers of the diagram inside a shape: it would show it, the shape holds none, the diagram is one that the reader is in already, or it is past a bound. */
+export type Inside = 'shown' | 'none' | 'open' | 'too large'
+
+/** A question in the line. `waits` is the word of a rest; a question with none is a press's, or asked as a press asks. */
+interface Asked {
+  doc: ArchDocument
+  nodeId: ID
+  waits?: () => boolean
+  answer: (inside: Inside) => void
+  fail: (why: unknown) => void
+}
+
+/** The line: the questions of presses in the order they came, the question of the last rest, and whether one has its turn now. */
+const pressed: Asked[] = []
+let rested: Asked | null = null
+let atWork = false
+
+/** What a question fails with once nobody waits for its answer. It has answered nothing; the router keeps what was worked out. */
+const NOBODY_WAITS = new Error('Nobody waits any more for the answer about the diagram inside the shape.')
+
+/** What takes the question of a rest off its turn: a press waits. The question then waits again, and is asked anew. */
+const A_PRESS_WAITS = new Error('A press has its turn before the question of a rest.')
+
+/**
+ * Hands the thread back as the routes do. The work for a rest then stops where nobody waits for it any more,
+ * and leaves its turn where a press waits; the work for a press goes on.
+ */
+const handBackFor = (waits?: () => boolean) => async (): Promise<void> => {
+  await byATask()
+  if (!waits) return
+  if (!waits()) throw NOBODY_WAITS
+  if (pressed.length > 0) throw A_PRESS_WAITS
+}
+
+/** Answers the questions of the line one at a time until none waits: every press before the rest. */
+async function answerInTurn(): Promise<void> {
+  atWork = true
+  for (let next = pressed.shift() ?? rested; next; next = pressed.shift() ?? rested) {
+    if (next === rested) rested = null
+    try {
+      next.answer(await answerAbout(next))
+    } catch (why) {
+      // The rest that left its turn to a press waits again, unless a later rest waits by now.
+      if (why === A_PRESS_WAITS && !rested) rested = next
+      else next.fail(why === A_PRESS_WAITS ? NOBODY_WAITS : why)
+    }
+  }
+  atWork = false
+}
+
+/**
+ * Whether the still stage would show the diagram inside a shape of `doc`, the open diagram. It answers and
+ * tells the reader nothing. One question has its turn at a time, so the routes of a diagram are never worked
+ * out twice side by side: a question that comes while another is answered finds, in its turn, the route of
+ * every connector that the first worked out.
+ *
+ * `waits` is the word of a rest: it says whether whoever asked still waits for the answer. Where it says no
+ * when the question has its turn, or after a slice of the routes, the question fails and no route more is
+ * worked out: asked again, it takes the steps that were left. Of such questions the last alone waits: the one
+ * that waited before it fails at once. A question with no such word is a press's: it is always waited for,
+ * and has its turn before every rest.
+ */
+export function insideWouldShow(doc: ArchDocument, nodeId: ID, waits?: () => boolean): Promise<Inside> {
+  return new Promise((answer, fail) => {
+    const asked = { doc, nodeId, waits, answer, fail }
+    if (waits) {
+      rested?.fail(NOBODY_WAITS)
+      rested = asked
+    } else pressed.push(asked)
+    if (!atWork) void answerInTurn()
+  })
+}
+
+/**
+ * The routes are asked of the diagram as the store will hold it once it is open, with the same shapes and
+ * connectors: the stage that draws it then finds them made, and so does the small model of it.
+ */
+async function answerAbout({ doc, nodeId, waits }: Asked): Promise<Inside> {
+  if (waits && !waits()) throw NOBODY_WAITS
+  // An id may be any word: the drawing's own entries alone are asked.
+  const held = Object.hasOwn(doc.nodes, nodeId) ? doc.nodes[nodeId].explodesTo : undefined
+  const inside = held !== undefined && Object.hasOwn(subDiagramsOf(doc), held) ? subDiagramsOf(doc)[held] : undefined
+  if (!inside) return 'none'
+  if (!canEnter(doc, nodeId)) return 'open'
+  if (pastTheBound.has(inside) || overTheBound(inside, homeLoopsOf(inside).length)) return 'too large'
+  if (!(await routesPastTheBound({ ...doc, ...contentOf(inside) }, ROUTE_STEPS_BOUND, handBackFor(waits)))) return 'shown'
+  pastTheBound.add(inside)
+  return 'too large'
+}
 
 /**
  * Goes into the diagram inside a shape of the open diagram. Answers whether the stage now shows it, and never
@@ -85,21 +192,12 @@ export function goInside(nodeId: ID): Promise<boolean> {
   return turn
 }
 
-/**
- * The answer to a press on a shape of `doc`, the open diagram. The routes are asked of the diagram as the
- * store will hold it once it is open, with the same shapes and connectors: the stage that draws it then finds
- * them made.
- */
+/** The answer to a press on a shape of `doc`, the open diagram: the move, or the line that says why there is none. */
 async function answerTo(doc: ArchDocument, nodeId: ID, stands: () => boolean): Promise<boolean> {
-  const held = doc.nodes[nodeId]?.explodesTo
-  const inside = held === undefined ? undefined : subDiagramsOf(doc)[held]
-  if (!inside) return false
-  if (!canEnter(doc, nodeId)) return unopenedBecause(INSIDE_WORDS.here)
-  if (pastTheBound.has(inside) || overTheBound(inside, homeLoopsOf(inside).length)) return unopenedBecause(SENTENCES['too long'])
-  const past = await routesPastTheBound({ ...doc, ...contentOf(inside) })
-  if (past) pastTheBound.add(inside)
-  if (!stands()) return false
-  return past ? unopenedBecause(SENTENCES['too long']) : openDiagramOf(nodeId, { create: false, fromStart })
+  const inside = await insideWouldShow(doc, nodeId)
+  if (inside === 'none' || !stands()) return false
+  if (inside === 'open') return unopenedBecause(INSIDE_WORDS.here)
+  return inside === 'too large' ? unopenedBecause(SENTENCES['too long']) : openDiagramOf(nodeId, { create: false, fromStart })
 }
 
 /**

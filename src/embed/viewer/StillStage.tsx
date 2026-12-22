@@ -4,7 +4,7 @@ import '@fontsource/barlow-semi-condensed/600.css'
 import '@fontsource/barlow-semi-condensed/700.css'
 import { Canvas, useStore } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, PointerEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { bridge } from '../../scene/bridge'
 import { CornerMarks } from '../../scene/cornerMarks/CornerMarks'
 import { DecisionMarks } from '../../scene/decisions/DecisionMarks'
@@ -13,8 +13,8 @@ import { HooksKeepTheirPlace } from '../../scene/frameHooks'
 import { HomeLoopsView } from '../../scene/homeLoops/HomeLoopsView'
 import { Lanes } from '../../scene/lanes/Lanes'
 import { LayerSheets } from '../../scene/LayerSheets'
+import { Miniature } from '../../scene/miniature/Miniature'
 import { NodesView } from '../../scene/NodesView'
-import { pointerIsOverStage } from '../../scene/pointerOver'
 import { SankeyView } from '../../scene/sankey/SankeyView'
 import { Stage } from '../../scene/Stage'
 import { StageFrameReader } from '../../scene/StageFrameReader'
@@ -24,12 +24,14 @@ import { stageName, stagePixelRatio } from '../../scene/stageSurface'
 import { useDoc } from '../../store/docStore'
 import { tellWhenGraphicsGo } from './graphicsTold'
 import { leftDragIsTheCameras, pressIsTheReaders } from './readerPress'
+import { trackPointer } from './stillHand'
 
 /**
  * The still stage: the app's own stage with the parts that a drawing is made of and none that edits, plays or
  * runs (./viewerParts.ts says each part once). It shows the drawing that `holdStill` put into the store, which
  * is read only from then on. A press is the reader's and no thing of the drawing takes it (./readerPress.ts);
- * the left drag is the camera's: it moves the flat view and turns the 3D one, wherever it begins.
+ * the left drag is the camera's: it moves the flat view and turns the 3D one, wherever it begins. A mouse or a
+ * pen at rest on a shape with a diagram inside is answered, in the 3D view, by the small model of that diagram.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */
@@ -59,13 +61,6 @@ function usePixelRatio(stage: { current: HTMLDivElement | null }): number {
     return () => resizes.disconnect()
   }, [stage])
   return ratio
-}
-
-/** Tells the stage where the pointer is, and whether it is over the drawing: the wheel zooms about that place. */
-function trackPointer(e: PointerEvent<HTMLDivElement>, overStage: boolean): void {
-  bridge.pointer.clientX = e.clientX
-  bridge.pointer.clientY = e.clientY
-  pointerIsOverStage(overStage)
 }
 
 // The same drawing surface and the same first camera as the app's stage (scene/SceneCanvas.tsx; held by a row).
@@ -107,6 +102,7 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
         </CornerMarks>
         <StartEndFlags />
         <DecisionMarks />
+        <Miniature />
       </>
     ),
     [],

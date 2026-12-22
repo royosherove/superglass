@@ -55,6 +55,11 @@ describe('the road of the viewer through the sources', () => {
     expect(road.filter((file) => file.startsWith('src/samples/'))).toEqual([])
   })
 
+  it('takes the small model of a diagram inside a shape with the 3D export that makes it, and no file of the writer of a model file', () => {
+    expect(road).toEqual(expect.arrayContaining(['src/scene/miniature/Miniature.tsx', 'src/scene/miniature/make.ts', 'src/export/glb.ts']))
+    expect(road.filter((file) => file.includes('GLTFExporter'))).toEqual([])
+  })
+
   it('leaves out a late part that the build cuts and every file that a stand-in stands for', () => {
     expect(road.filter((file) => file.startsWith('src/tutorials/lessons/') || Object.hasOwn(SWAPPED_OUT, file))).toEqual([])
   })

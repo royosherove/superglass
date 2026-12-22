@@ -3,19 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchSteps } from '../../geometry/path'
 import { getRoutes } from '../../geometry/routing'
 import { createNode } from '../../model/defaults'
+import { diagramAsDocument } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
 import { serializeDocument } from '../../model/validate'
 import { goInsideByClick } from '../../scene/clickGoesInside'
 import { openDiagramOf, whenDiagramSteady } from '../../scene/diagramTransition'
 import { addressesAreAskedBy, linksAreFollowedBy } from '../../scene/linkFollower'
+import { handedToTheStage } from '../../scene/readersStage'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { SENTENCES } from '../loader/viewerSentences.ts'
 import { INSIDE_WORDS } from './insideWords'
 import { drawingOfTwoLevels, ELSEWHERE, IN_THE_MILL, IN_THE_SIEVE, laidInside, MILL, ONE_CONNECTOR, rowsOfFifty, SACKS, SIEVE, someTurned } from './insideTestkit'
-import { CONNECTORS_BOUND, SHAPES_BOUND } from './stillBound'
+import { BUDGET, CONNECTORS_BOUND, costOf, SHAPES_BOUND } from './stillBound'
 import { routesPastTheBound, SLICE_STEPS } from './stillRoutes'
-import { goInside, goOut, readerGoesInside, takeBack, useWayInside } from './wayInside'
+import { goInside, goOut, insideWouldShow, readerGoesInside, takeBack, useWayInside } from './wayInside'
 
 vi.mock('../../scene/diagramTransition', async (theApps) => {
   const moves = await theApps<typeof import('../../scene/diagramTransition')>()
@@ -329,5 +331,227 @@ describe('the routes of a diagram inside, asked before the reader goes in', () =
     expect(useDoc.getState().doc).toBe(atTheTop)
     expect(openDiagram()).toBe(null)
     expect(openDiagramOf).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the one question about the diagram inside a shape: whether the still stage would show it', () => {
+  const now = () => useDoc.getState().doc
+  /** A name of 1,650 letters, made of one letter. */
+  const longName = String.fromCharCode(0x6d).repeat(1650)
+
+  it.each([
+    ['751 shapes', () => rowsOfFifty(SHAPES_BOUND + 1, 10)],
+    ['1,001 connectors', () => rowsOfFifty(100, CONNECTORS_BOUND + 1)],
+    ['a cost past the budget, within both counts', () => rowsOfFifty(SHAPES_BOUND - 50, CONNECTORS_BOUND - 100, () => ({ label: longName }))],
+  ])('a diagram inside of %s is not shown: no route is asked, no search step is taken and the reader is told nothing', async (_what, inside) => {
+    held(laidInside(drawingOfTwoLevels(), SACKS, IN_THE_SACKS, inside()))
+    const laid = now().diagrams![IN_THE_SACKS]
+    expect([Object.keys(laid.nodes).length > SHAPES_BOUND, Object.keys(laid.edges).length > CONNECTORS_BOUND, costOf(laid, 0) > BUDGET].filter(Boolean)).toHaveLength(1)
+    const steps = searchSteps()
+    expect(await insideWouldShow(now(), SACKS)).toBe('too large')
+    expect(searchSteps() - steps).toBe(0)
+    expect(routesPastTheBound).not.toHaveBeenCalled()
+    expect(said()).toBeUndefined()
+    expect(openDiagramOf).not.toHaveBeenCalled()
+  })
+
+  it('a diagram at the bound is shown, and its small model then finds the route of every connector made; a press after it takes no search step more', async () => {
+    held(withRowsInTheSacks())
+    expect(await insideWouldShow(now(), SACKS)).toBe('shown')
+    expect(said()).toBeUndefined()
+    const steps = searchSteps()
+    getRoutes(diagramAsDocument(now(), IN_THE_SACKS) as ArchDocument)
+    expect(searchSteps() - steps).toBe(0)
+    expect(await goInside(SACKS)).toBe(true)
+    expect(searchSteps() - steps).toBe(0)
+  })
+
+  it('a diagram whose routes were found past the bound is answered from what is known: no search step more, and nothing said', async () => {
+    held(withRowsInTheSacks(someTurned))
+    expect(await insideWouldShow(now(), SACKS)).toBe('too large')
+    const steps = searchSteps()
+    expect(await insideWouldShow(now(), SACKS)).toBe('too large')
+    expect(searchSteps() - steps).toBe(0)
+    expect(routesPastTheBound).toHaveBeenCalledTimes(1)
+    expect(said()).toBeUndefined()
+  })
+
+  it('is answered one at a time: a question and a press on one shape do not ask its routes side by side', async () => {
+    let checked = (_past: boolean): void => {}
+    vi.mocked(routesPastTheBound).mockImplementationOnce(() => new Promise((answer) => (checked = answer)))
+    const rest = insideWouldShow(now(), MILL)
+    const press = goInside(MILL)
+    await vi.waitFor(() => expect(routesPastTheBound).toHaveBeenCalledTimes(1))
+    await new Promise((later) => setTimeout(later, 0))
+    expect(routesPastTheBound).toHaveBeenCalledTimes(1)
+    checked(false)
+    expect([await rest, await press]).toEqual(['shown', true])
+    expect(routesPastTheBound).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers of a shape that holds no diagram, of one that links elsewhere, of a shape that is not there and of the diagram that the reader came through', async () => {
+    expect(await Promise.all([SACKS, ELSEWHERE, 'n_nowhere', '__proto__', 'constructor'].map((shape) => insideWouldShow(now(), shape)))).toEqual(['none', 'none', 'none', 'none', 'none'])
+    held(withTheMillInTheMesh())
+    await goInside(MILL)
+    await goInside(SIEVE)
+    expect(await insideWouldShow(now(), 'n_mesh')).toBe('open')
+    expect(said()).toBeUndefined()
+  })
+
+  it('a shape that names a diagram by a word that every object knows holds none', async () => {
+    for (const word of ['__proto__', 'constructor']) {
+      const doc = drawingOfTwoLevels()
+      doc.nodes[SACKS].explodesTo = word
+      held(doc)
+      expect(await insideWouldShow(now(), SACKS)).toBe('none')
+    }
+  })
+
+  it('is handed to the stage of a reader, which asks it before a small model is made: yes for a diagram that would be shown, no for one that would not', async () => {
+    const asks = handedToTheStage().showsInside
+    expect(await asks?.(now(), MILL, () => true)).toBe(true)
+    held(withTooMuchInTheMill())
+    expect(await asks?.(now(), MILL, () => true)).toBe(false)
+    expect(said()).toBeUndefined()
+  })
+
+  /** The routes of the diagram inside "Sacks" as the stage finds them, connector by connector. */
+  const routesInTheSacks = () => [...getRoutes(diagramAsDocument(now(), IN_THE_SACKS) as ArchDocument)].map(([connector, route]) => [connector, route.samples])
+
+  it('stops where it next hands the thread back once nobody waits for it: it answers nothing and says nothing, and asked anew it takes the steps that were left and finds the routes of one piece', async () => {
+    held(withRowsInTheSacks())
+    const began = searchSteps()
+    expect(await insideWouldShow(now(), SACKS)).toBe('shown')
+    const inOnePiece = searchSteps() - began
+    const routes = routesInTheSacks()
+    // The same drawing made anew: the router has kept nothing about its shapes and connectors.
+    held(withRowsInTheSacks())
+    let asked = 0
+    const anew = searchSteps()
+    await expect(insideWouldShow(now(), SACKS, () => ++asked <= 3)).rejects.toThrow('Nobody waits')
+    const stopped = searchSteps() - anew
+    expect([stopped > 0, stopped < inOnePiece / 2], `${stopped} of ${inOnePiece} steps`).toEqual([true, true])
+    expect(said()).toBeUndefined()
+    expect(await insideWouldShow(now(), SACKS)).toBe('shown')
+    expect(searchSteps() - anew).toBe(inOnePiece)
+    expect(routesInTheSacks()).toEqual(routes)
+  })
+
+  it('works nothing out where nobody waits for it when its turn comes', async () => {
+    held(withRowsInTheSacks())
+    const steps = searchSteps()
+    await expect(insideWouldShow(now(), SACKS, () => false)).rejects.toThrow('Nobody waits')
+    expect([searchSteps() - steps, vi.mocked(routesPastTheBound).mock.calls.length]).toEqual([0, 0])
+  })
+
+  it('a press is answered whatever a rest says: the question of a rest that is over fails, and the press behind it goes in', async () => {
+    const rest = insideWouldShow(now(), MILL, () => false)
+    const press = goInside(MILL)
+    await expect(rest).rejects.toThrow('Nobody waits')
+    expect(await press).toBe(true)
+    expect(said()).toBeUndefined()
+  })
+
+  it('the stage of a reader hands its word on: the question of a rest that is over fails for it', async () => {
+    await expect(handedToTheStage().showsInside?.(now(), MILL, () => false)).rejects.toThrow('Nobody waits')
+  })
+
+  it('the stage is handed the leave of the frame and the boxes of what stands over it with the question', () => {
+    expect(Object.keys(handedToTheStage()).sort()).toEqual(['pointerLeaves', 'showsInside', 'stands'])
+  })
+})
+
+describe('the line of the questions: a press goes first, and of the rests the last alone waits', () => {
+  const now = () => useDoc.getState().doc
+  /** How many search steps a question takes at the most before it has handed the thread back once. */
+  const ONE_SLICE = SLICE_STEPS + ONE_CONNECTOR
+
+  /** The made-up drawing with that many more shapes at the top, each with the rows of fifty of the bound inside, and their ids. */
+  function withFullBarns(count: number): { doc: ArchDocument; barns: string[] } {
+    const doc = drawingOfTwoLevels()
+    const barns = Array.from({ length: count }, (_, index) => `n_barn_${index}`)
+    for (const barn of barns) {
+      doc.nodes[barn] = createNode({ id: barn, layerId: doc.layers[0].id, label: barn })
+      laidInside(doc, barn, `g_${barn}`, rowsOfFifty(SHAPES_BOUND, CONNECTORS_BOUND))
+    }
+    return { doc, barns }
+  }
+
+  /** The search steps that a question about that shape of a drawing made anew takes, asked alone. */
+  async function stepsAlone(drawing: ArchDocument, shape: string): Promise<number> {
+    held(drawing)
+    const began = searchSteps()
+    expect(await insideWouldShow(now(), shape)).toBe('shown')
+    return searchSteps() - began
+  }
+
+  /** Whether each question was answered, and how. */
+  const answersOf = async (questions: Promise<unknown>[]) => (await Promise.allSettled(questions)).map((question) => (question.status === 'fulfilled' ? question.value : 'no answer'))
+
+  it('a press behind the rest that is worked on and the rest that waits goes in after the slice in hand; then the rest that waits is answered, and the one that left its turn is not', async () => {
+    const alone = await stepsAlone(drawingOfTwoLevels(), MILL)
+    const { doc, barns } = withFullBarns(2)
+    held(doc)
+    const began = searchSteps()
+    const rests = answersOf(barns.map((barn) => insideWouldShow(now(), barn, () => true)))
+    expect(await goInside(MILL)).toBe(true)
+    const waited = searchSteps() - began
+    expect(waited, `${waited} steps before the press was answered, ${alone} alone`).toBeLessThanOrEqual(alone + ONE_SLICE)
+    expect(await rests).toEqual(['no answer', 'shown'])
+  })
+
+  it('a rest that left its turn to a press is asked anew after it: it is answered, and no step is taken twice', async () => {
+    const alone = await stepsAlone(drawingOfTwoLevels(), MILL)
+    const inOnePiece = await stepsAlone(withRowsInTheSacks(), SACKS)
+    held(withRowsInTheSacks())
+    const began = searchSteps()
+    const rest = insideWouldShow(now(), SACKS, () => true)
+    expect(await insideWouldShow(now(), MILL)).toBe('shown')
+    expect(searchSteps() - began).toBeLessThanOrEqual(alone + ONE_SLICE)
+    expect(await rest).toBe('shown')
+    expect(searchSteps() - began).toBe(alone + inOnePiece)
+  })
+
+  it('a rest that waits gives way at once to the rest that comes after it', async () => {
+    held(laidInside(drawingOfTwoLevels(), SACKS, IN_THE_SACKS, rowsOfFifty(2, 1)))
+    let checked = (_past: boolean): void => {}
+    vi.mocked(routesPastTheBound).mockImplementationOnce(() => new Promise((answer) => (checked = answer)))
+    const worked = insideWouldShow(now(), MILL)
+    const earlier = insideWouldShow(now(), MILL, () => true)
+    const later = insideWouldShow(now(), SACKS, () => true)
+    await expect(earlier).rejects.toThrow('Nobody waits')
+    expect(routesPastTheBound).toHaveBeenCalledTimes(1)
+    checked(false)
+    expect(await answersOf([worked, later])).toEqual(['shown', 'shown'])
+    expect(routesPastTheBound).toHaveBeenCalledTimes(2)
+  })
+
+  it('nine rests one after the other, the pointer still on the last: the work is that of the last and of the slice in hand', async () => {
+    const { doc, barns } = withFullBarns(10)
+    const inOnePiece = await stepsAlone(doc, barns[9])
+    let under: string | null = null
+    const restOn = (barn: string): Promise<unknown> => {
+      under = barn
+      return insideWouldShow(now(), barn, () => under === barn)
+    }
+    const began = searchSteps()
+    const rests = barns.slice(0, 9).map(restOn)
+    expect(await answersOf(rests)).toEqual([...Array.from({ length: 8 }, () => 'no answer'), 'shown'])
+    const taken = searchSteps() - began
+    expect(taken, `${taken} steps, ${inOnePiece} for one`).toBeLessThanOrEqual(inOnePiece + ONE_SLICE)
+  })
+
+  it('nine rests and a leave: the slice in hand is the last of the work', async () => {
+    const { doc, barns } = withFullBarns(9)
+    held(doc)
+    let under: string | null = null
+    const began = searchSteps()
+    const rests = barns.map((barn) => {
+      under = barn
+      return insideWouldShow(now(), barn, () => under === barn)
+    })
+    under = null
+    expect(await answersOf(rests)).toEqual(Array.from({ length: 9 }, () => 'no answer'))
+    expect(searchSteps() - began).toBeLessThanOrEqual(ONE_SLICE)
   })
 })

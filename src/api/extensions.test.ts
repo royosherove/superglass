@@ -72,6 +72,22 @@ describe('the calls go to the routes of /api/extensions', () => {
   const port = routesPort(request)
   const last = () => asked[asked.length - 1]
 
+  it.each([['.'], ['..'], ['...'], ['']])('an id that can be no part of an address (%j) is answered as an extension that is not there, and its own route is not asked', async (id) => {
+    const routes: string[] = []
+    const shelfOfTwo = routesPort(async (method, path) => {
+      routes.push(`${method} ${path}`)
+      return { status: 200, body: { kinds: [], builtIn: [], extensions: [{ id: 'x-costs' }, { id: 'x-tides' }], takenOut: [] } }
+    })
+    const notThere = { ok: false, status: 404, error: noSuchExtension(id, ['x-costs', 'x-tides']) }
+    expect([await shelfOfTwo.read(id), await shelfOfTwo.setOn(id, false), await shelfOfTwo.remove(id), await shelfOfTwo.putBack(id)]).toEqual([notThere, notThere, notThere, notThere])
+    expect(routes).toEqual(['GET /api/extensions', 'GET /api/extensions', 'GET /api/extensions', 'GET /api/extensions'])
+  })
+
+  it('a refusal of the list is passed on for such an id', async () => {
+    const silent = routesPort(async () => ({ status: 502, body: null }))
+    expect(await silent.remove('.')).toEqual({ ok: false, status: 502, error: 'The server answered 502.' })
+  })
+
   it('asks each route as the table has it', async () => {
     await port.list()
     expect(last()).toEqual({ method: 'GET', path: '/api/extensions', body: undefined })

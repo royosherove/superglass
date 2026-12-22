@@ -1,16 +1,18 @@
 import { randomBytes } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 
 /**
  * A folder that the server keeps in a workspace for files of its own making, and the four small things that
  * every such folder needs:
- * - `folderMade` makes it, for this user alone and out of git, and never takes a link or a file for it;
+ * - `folderMade` makes it, for this user alone and out of git, and never takes a link or a file for it. A
+ *   folder that came with the workspace is made so too, or is not taken for the server's;
  * - `layFile` writes a file whole: to a temporary name of the same folder and then a rename, so that a reader
  *   meets the earlier file or the new one and never half of one;
- * - `textOf` reads a file to a bound: a plain file that bears one name, never through a link, never waiting
- *   for what is no file; its size is asked before a byte of it is read, and no more than the bound is read;
+ * - `bytesOf` reads a file to a bound: a plain file that bears one name, never through a link, never waiting
+ *   for what is no file; its size is asked before a byte of it is read, and no more than the bound is read.
+ *   `textOf` is the same for a file of text;
  * - `countOf` counts it to a bound: its names, whether more lie there than were looked at, and what the
  *   names weigh. `namesOf` is the same without the weight.
  *
@@ -20,9 +22,17 @@ import path from 'node:path'
  * A file is named by ONE NAME (`namesAFile`), never by a path: a name that would lead out of the folder, or
  * further into it, is refused before any path is made of it.
  *
- * THE FOLDER ITSELF IS THE CALLER'S TO LOOK AT. `folderMade` and `isOwnFolder` say what stands there at one
- * moment. `layFile`, `textOf`, `namesOf` and `countOf` do not look again: a caller that reads several files
- * asks `ownFolderAt` before and after, and takes nothing for read where the two answers differ.
+ * THE FOLDER IS HELD WHILE IT IS USED (`inFolderHeld`). `folderMade`, `layFile`, `bytesOf`, `textOf`, `namesOf` and `countOf`
+ * open the folder itself, never through a link, and name each file beneath the opened folder: what comes to
+ * stand under the folder's name meanwhile is not written to, read or counted. A caller whose step is several
+ * files holds the folder for the whole step and asks `stands` at its end.
+ *
+ * HOW FAR THAT HOLDS. Where the system names the files of an opened folder (Linux: `/proc/self/fd`), the
+ * whole step goes to the folder that was opened. Elsewhere the open still refuses a link that stands under
+ * the name, and the files are then named by the folder's path: a link laid under the name in the middle of a
+ * step is followed there, and `stands` tells it only while the link is still there. On Windows the folder is
+ * looked at and not opened. A whole folder of another place moved under the name is a folder of the
+ * workspace from then on.
  */
 
 /** What lies at a path, a link taken for itself and never followed; nothing where nothing lies there, and `unseen` where the path cannot be looked at. */
@@ -44,7 +54,7 @@ export function lookAt(file: string): Stats | undefined {
 export const isOwnFolder = (folder: string): boolean => lookAt(folder)?.isDirectory() === true
 
 /** True for a plain file that bears one name: under a second name the folder would hold a file of another place. */
-const isOwnFile = (seen: Stats | undefined): boolean => seen?.isFile() === true && seen.nlink <= 1
+export const isOwnFile = (seen: Stats | undefined): seen is Stats => seen?.isFile() === true && seen.nlink <= 1
 
 /**
  * Which folder of its own lies at a path, by its device and its inode number, both exact: two looks that
@@ -59,6 +69,38 @@ export function ownFolderAt(folder: string): string | null {
   }
 }
 
+/** True where this system opens a folder itself and refuses a link in its place. */
+const OPENS_FOLDERS = constants.O_DIRECTORY !== undefined && constants.O_NOFOLLOW !== undefined
+
+/** The paths that lead to a folder held open, for as long as its step lasts. */
+const HELD = new Set<string>()
+
+/**
+ * Runs a step on a folder that is held open for as long as the step lasts. The step names the files of the
+ * folder beneath `at`, and `stands` says whether the folder's name still leads to the folder that is held. A
+ * step inside a step on the same `at` is part of the same hold. Throws where no folder of its own stands
+ * there: a link in its place is not followed.
+ */
+export function inFolderHeld<T>(folder: string, step: (at: string, stands: () => boolean) => T): T {
+  if (HELD.has(folder)) return step(folder, () => true)
+  const handle = OPENS_FOLDERS ? openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW) : null
+  try {
+    const beneath = handle === null ? null : `/proc/self/fd/${handle}`
+    const opened = beneath === null ? null : ownFolderAt(`${beneath}/.`)
+    const at = beneath !== null && opened !== null ? beneath : folder
+    const held = opened ?? ownFolderAt(folder)
+    if (held === null) throw new Error('No folder of its own stands there.')
+    HELD.add(at)
+    try {
+      return step(at, () => ownFolderAt(folder) === held)
+    } finally {
+      HELD.delete(at)
+    }
+  } finally {
+    if (handle !== null) closeSync(handle)
+  }
+}
+
 /** True for a name that a file of the folder can bear: one part of a path, and neither the folder itself nor the one above it. */
 export const namesAFile = (name: string): boolean => name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name)
 
@@ -68,13 +110,24 @@ function oneName(name: string): string {
   return name
 }
 
-/** Makes the folder, for this user alone and out of git, where it is not there. False where it cannot be this server's. */
+/** The file that keeps a kept folder out of git, and what it says: every file of the folder is ignored. */
+const IGNORE_FILE = '.gitignore'
+const IGNORES_ALL = '*\n'
+
+/**
+ * Makes the folder where it is not there, and sees that it is this user's alone and out of git: one that came
+ * with the workspace open to other users is closed to them, and the file that keeps it out of git is laid
+ * where it does not lie there as the server writes it. Nothing is written where both are so already. False
+ * where it cannot be this server's: something else stands in its place, or it cannot be made so.
+ */
 export function folderMade(folder: string): boolean {
   try {
-    if (lookAt(folder) !== undefined) return isOwnFolder(folder)
-    mkdirSync(folder, { mode: 0o700 })
-    writeFileSync(path.join(folder, '.gitignore'), '*\n', { mode: 0o600, flag: 'wx' })
-    return true
+    if (lookAt(folder) === undefined) mkdirSync(folder, { mode: 0o700 })
+    return inFolderHeld(folder, (at) => {
+      if ((statSync(at).mode & 0o077) !== 0) chmodSync(at, 0o700)
+      if (textOf(at, IGNORE_FILE, IGNORES_ALL.length) !== IGNORES_ALL) layFile(at, IGNORE_FILE, IGNORES_ALL)
+      return true
+    })
   } catch {
     return false
   }
@@ -84,31 +137,40 @@ export function folderMade(folder: string): boolean {
 export const temporaryFor = (folder: string, name: string): string => path.join(folder, `.${oneName(name)}.${randomBytes(6).toString('hex')}.tmp`)
 
 /**
- * Writes a file of the folder whole: a temporary file of this user's alone, then a rename, so that no reader
- * sees half of it. Throws where `name` is not one name, and where the disk does not let it be written: the
- * temporary file is then taken away, and what lay under the name before lies there still.
+ * Writes a file of the folder whole, text or bytes: a temporary file of this user's alone, then a rename, so
+ * that no reader sees half of it. Throws where `name` is not one name, and where the disk does not let it be
+ * written: the temporary file is then taken away, and what lay under the name before lies there still.
  */
-export function layFile(folder: string, name: string, text: string): void {
-  const temporary = temporaryFor(folder, name)
-  try {
-    writeFileSync(temporary, text, { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, path.join(folder, name))
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
-  }
+export function layFile(folder: string, name: string, written: string | Uint8Array): void {
+  inFolderHeld(folder, (at) => {
+    const temporary = temporaryFor(at, name)
+    try {
+      writeFileSync(temporary, written, { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, path.join(at, name))
+    } catch (error) {
+      rmSync(temporary, { force: true })
+      throw error
+    }
+  })
 }
 
 /**
- * A whole file of the folder as text; null where `name` is not one name, or the file is no plain file of UTF-8
- * that bears one name and weighs `most` bytes at the most. Never through a link (what lies outside the folder
+ * A whole file of the folder as its bytes; null where `name` is not one name, no folder of its own stands
+ * there, or the file is no plain file that bears one name and weighs `most` bytes at the most. Never through a link (what lies outside the folder
  * is not read), and never waiting for what is no file. It is looked at first: not every system can refuse a
  * link or a pipe at the open, and none refuses a second name there. Its size is asked of the open file before
  * a byte is read, and so many bytes are read and no more: of a file that grows meanwhile, what it held then.
  */
-export function textOf(folder: string, name: string, most: number): string | null {
+export function bytesOf(folder: string, name: string, most: number): Buffer | null {
   if (!namesAFile(name)) return null
-  const file = path.join(folder, name)
+  try {
+    return inFolderHeld(folder, (at) => fileBytes(path.join(at, name), most))
+  } catch {
+    return null
+  }
+}
+
+function fileBytes(file: string, most: number): Buffer | null {
   if (!isOwnFile(lookAt(file))) return null
   let handle: number | null = null
   try {
@@ -117,12 +179,22 @@ export function textOf(folder: string, name: string, most: number): string | nul
     // Held so that a bound that is no number reads nothing.
     if (!isOwnFile(stat) || !(stat.size <= most)) return null
     const buffer = Buffer.alloc(stat.size)
-    if (readSync(handle, buffer, 0, buffer.length, 0) !== buffer.length) return null
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+    return readSync(handle, buffer, 0, buffer.length, 0) === buffer.length ? buffer : null
   } catch {
     return null
   } finally {
     if (handle !== null) closeSync(handle)
+  }
+}
+
+/** A whole file of the folder as text, read as `bytesOf` reads it; null also where its bytes are no UTF-8. */
+export function textOf(folder: string, name: string, most: number): string | null {
+  const bytes = bytesOf(folder, name, most)
+  if (bytes === null) return null
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
   }
 }
 
@@ -140,16 +212,18 @@ export interface FolderNames {
  * these are is the disk's choice. Throws where it cannot be read.
  */
 export function namesOf(folder: string, most: number): FolderNames {
-  const opened = opendirSync(folder)
-  try {
-    const names: string[] = []
-    for (let entry = opened.readSync(); entry !== null; entry = opened.readSync()) {
-      if (names.push(entry.name) > most) break
+  return inFolderHeld(folder, (at) => {
+    const opened = opendirSync(at)
+    try {
+      const names: string[] = []
+      for (let entry = opened.readSync(); entry !== null; entry = opened.readSync()) {
+        if (names.push(entry.name) > most) break
+      }
+      return { names: names.sort().slice(0, most), more: names.length > most }
+    } finally {
+      opened.closeSync()
     }
-    return { names: names.sort().slice(0, most), more: names.length > most }
-  } finally {
-    opened.closeSync()
-  }
+  })
 }
 
 /** A folder as it was counted: its names, and what they weigh. */
@@ -163,6 +237,8 @@ export interface FolderCount extends FolderNames {
  * is looked at and none is opened. Throws where the folder cannot be read.
  */
 export function countOf(folder: string, most: number): FolderCount {
-  const { names, more } = namesOf(folder, most)
-  return { names, more, bytes: names.reduce((sum, name) => sum + (lookAt(path.join(folder, name))?.size ?? 0), 0) }
+  return inFolderHeld(folder, (at) => {
+    const { names, more } = namesOf(at, most)
+    return { names, more, bytes: names.reduce((sum, name) => sum + (lookAt(path.join(at, name))?.size ?? 0), 0) }
+  })
 }

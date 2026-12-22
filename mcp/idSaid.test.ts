@@ -1,7 +1,7 @@
 import { copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { notAnIdSaid } from '../cli/where'
+import { notAnIdSaid } from '../cli/idCanBe'
 import { byMcp, byMcpInTurn, DIAGRAM, freshWorkspace, resourcesOfMcp, SCENARIO, toolsOfMcp } from './threeDoors'
 
 /**

@@ -6,7 +6,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { notAnIdSaid } from '../cli/where'
+import { notAnIdSaid } from '../cli/idCanBe'
+import { slugify } from '../server'
 import { LONGEST_FOUND_ID } from '../src/api/fields'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
@@ -51,6 +52,12 @@ const NO_IDS: Record<string, string> = {
   'a name with half a pair': `My shop ${HALF_PAIR}`,
 }
 
+/** Texts of dots alone, each by what it is: a part of an address that is only dots is read as a place, never as a name. */
+const DOTS_ALONE: Record<string, string> = { 'one dot': '.', 'two dots': '..', 'three dots': '...' }
+
+/** Texts with a dot that are names all the same, each by what it is: `%2e` and `%2f` are a dot and a slash as an address codes them. */
+const NAMES_WITH_A_DOT: Record<string, string> = { 'a dot and a space': '. ', 'a dot between spaces': ' . ', 'a coded dot': '%2e', 'a coded slash': '%2f', 'two coded dots': '%2e%2e' }
+
 /** What a tool that takes the id of a diagram needs beside it for a call that its schema takes. */
 const BESIDE_THE_ID: Record<string, Record<string, unknown>> = {
   apply_ops: { ops: [{ op: 'addShape', label: 'Till' }] },
@@ -92,8 +99,14 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
+/** The tools that take the id of a diagram that stands. */
+async function toolsThatTakeADiagram(): Promise<Array<{ name: string }>> {
+  const { tools } = await client.listTools()
+  return tools.filter((tool) => Object.hasOwn(tool.inputSchema.properties ?? {}, 'id') && !ID_OF_SOMETHING_ELSE.includes(tool.name))
+}
+
 describe('a text that can be the id of no diagram', () => {
-  for (const [what, id] of Object.entries(NO_IDS)) {
+  for (const [what, id] of Object.entries({ ...NO_IDS, ...DOTS_ALONE })) {
     it.each(THREE)(`${what}: %s says so in one sentence and asks the server nothing`, async (tool) => {
       let answer = { isError: false, text: '' }
       const asked = await asksDuring(async () => {
@@ -116,16 +129,34 @@ describe('a text that can be the id of no diagram', () => {
     expect((await call('get_diagram', { id })).text).toBe(`There is no diagram called "${'a'.repeat(60)}…" in the workspace.`)
   })
 
-  it('every tool that takes the id of a diagram says the same sentence and asks the server nothing', async () => {
-    const { tools } = await client.listTools()
-    const taking = tools.filter((tool) => Object.hasOwn(tool.inputSchema.properties ?? {}, 'id') && !ID_OF_SOMETHING_ELSE.includes(tool.name))
+  it.each(Object.entries({ '70,000 letters': NO_IDS['70,000 letters'], ...DOTS_ALONE }))('%s: every tool that takes the id of a diagram says the same sentence and asks the server nothing', async (_what, id) => {
+    const taking = await toolsThatTakeADiagram()
     expect(taking.length).toBeGreaterThanOrEqual(29)
-    const id = NO_IDS['70,000 letters']
     const said: Record<string, string> = {}
     const asked = await asksDuring(async () => {
       for (const tool of taking) said[tool.name] = (await call(tool.name, { id, ...BESIDE_THE_ID[tool.name] })).text
     })
     expect(said).toEqual(Object.fromEntries(taking.map((tool) => [tool.name, notAnIdSaid(id)])))
+    expect(asked).toBe(0)
+  })
+
+  it.each(Object.entries(NAMES_WITH_A_DOT))('%s is a name: every tool asks about a diagram of that name and about nothing else', async (_what, id) => {
+    const send = vi.spyOn(ArchClient.prototype as unknown as { send: (method: string, pathname: string) => unknown }, 'send')
+    for (const tool of await toolsThatTakeADiagram()) expect((await call(tool.name, { id, ...BESIDE_THE_ID[tool.name] })).isError, tool.name).toBe(true)
+    const names = /[a-z0-9]/i.test(id) ? [id, slugify(id)] : [id]
+    const own = names.flatMap((name) => [`/api/diagrams/${encodeURIComponent(name)}`, `/api/catalogue?diagram=${encodeURIComponent(name)}`])
+    const elsewhere = send.mock.calls.map(([, pathname]) => pathname).filter((pathname) => !own.some((start) => pathname === start || pathname.startsWith(`${start}/`) || pathname.startsWith(`${start}?`)))
+    expect(send.mock.calls.length).toBeGreaterThanOrEqual(29)
+    expect(elsewhere).toEqual([])
+  })
+
+  it('one dot beside a diagram that bears the word of a route: get_diagram says the sentence and asks the server nothing', async () => {
+    await backend.call((app) => app.create({ id: 'outline', name: 'Outline' }))
+    let answer = { isError: false, text: '' }
+    const asked = await asksDuring(async () => {
+      answer = await call('get_diagram', { id: '.' })
+    })
+    expect(answer).toEqual({ isError: true, text: notAnIdSaid('.') })
     expect(asked).toBe(0)
   })
 

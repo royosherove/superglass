@@ -13,6 +13,7 @@ import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { edgeLook } from '../edges/look'
 import { segmentsOf } from '../interaction/view/lineSegments'
 import { noRaycast } from '../nodes/constants'
+import { stageIsAReaders } from '../readersStage'
 import { LINE_PX, MOST_SHAPES_KEPT, RIM_OF_BASE, SEE_THROUGH_ORDER, SOLID_ORDER, TRAY_ORDER } from './measures'
 
 /** The part of the 3D export that the model is made with. */
@@ -119,17 +120,30 @@ function shownBy(doc: ArchDocument, diagramId: ID): readonly unknown[] {
   return [diagram?.nodes, diagram?.edges, diagram?.layers, diagram?.groundLayerId, doc.settings, shapeThemesVersion()]
 }
 
+/** Whoever asked for a model last, by the word that says whether they still wait for it. */
+interface Asker {
+  waits: () => boolean
+}
+
+const always = (): boolean => true
+
 const sameThings = (one: readonly unknown[], other: readonly unknown[]): boolean => one.every((thing, at) => thing === other[at])
 
 /** Makes the models and keeps the last ones for a next rest. */
 export interface ModelMaker {
   /** Asks for the 3D export's code, once: it comes with the first shape that holds a diagram, never with the page. */
   ask: () => void
-  /** The model of that diagram of the drawing; null where it is unknown or empty, or where making a model has failed. */
-  make: (doc: ArchDocument, diagramId: ID) => Promise<Model | null>
+  /**
+   * The model of that diagram of the drawing; null where it is unknown or empty, or where making a model has
+   * failed. `holder` is the shape that the pointer rests on: where the stage has a question about the diagram
+   * inside a shape (`shows`), it is asked of that shape before anything is made, and a no leaves no model.
+   * `waits` says whether the rest that asks still stands: the question is told, and leaves no model once
+   * nobody waits for it.
+   */
+  make: (doc: ArchDocument, diagramId: ID, holder?: ID, waits?: () => boolean) => Promise<Model | null>
   /** Whether that model is the kept one of that diagram and shows the drawing as it is now. */
   good: (model: Model, doc: ArchDocument, diagramId: ID) => boolean
-  /** Whether making a model has failed: none is made from then on. */
+  /** Whether making a model has failed: none is made from then on. On the stage of a reader a failure is that of its shape alone. */
   broken: () => boolean
   /** Says which drawing is on the stage and how often the graphics have come back: at another drawing, another open diagram or new graphics every kept model is freed. */
   shows: (doc: ArchDocument, graphics: number) => void
@@ -139,14 +153,19 @@ export interface ModelMaker {
   drop: () => void
 }
 
-/** `load` brings the 3D export's code. */
-export function createModelMaker(load: () => Promise<Export> = () => import('../../export/glb')): ModelMaker {
+/**
+ * `load` brings the 3D export's code. `shows` is asked, where it is given, whether the stage would show the
+ * diagram inside a shape: the stage of a reader makes no model of a diagram that it would not open
+ * (../readersStage.ts). A kept model was asked about when it was made. The question is handed a word that
+ * says whether its answer is still waited for: by the stage that asked, and by the rest that came last.
+ */
+export function createModelMaker(load: () => Promise<Export> = () => import('../../export/glb'), shows?: (doc: ArchDocument, holder: ID, waits: () => boolean) => Promise<boolean>): ModelMaker {
   let asked: Promise<Export> | null = null
   let broken = false
   /** The kept models by their diagram, the oldest first, each with what it shows of the drawing. */
   const kept = new Map<ID, { of: readonly unknown[]; model: Model }>()
-  /** The models being made, by their diagram. */
-  const making = new Map<ID, { of: readonly unknown[]; model: Promise<Model | null> }>()
+  /** The models being made, by their diagram, each with the rest that asked for it last. */
+  const making = new Map<ID, { of: readonly unknown[]; model: Promise<Model | null>; asker: Asker }>()
   /** What `shows` was told last. */
   let stage: string | null = null
   /** How often the kept models were dropped. */
@@ -181,7 +200,7 @@ export function createModelMaker(load: () => Promise<Export> = () => import('../
     }
   }
 
-  const made = async (doc: ArchDocument, diagramId: ID, of: readonly unknown[]): Promise<Model | null> => {
+  const made = async (doc: ArchDocument, diagramId: ID, of: readonly unknown[], holder: ID | undefined, asker: Asker): Promise<Model | null> => {
     if (broken) return null
     const before = kept.get(diagramId)
     if (before) {
@@ -192,9 +211,13 @@ export function createModelMaker(load: () => Promise<Export> = () => import('../
       }
       free(before.model)
     }
+    const dropsBefore = drops
+    // Asked before the document of the diagram is made and before any route of it: a question that fails is a no.
+    const waitedFor = (): boolean => drops === dropsBefore && asker.waits()
+    if (shows && holder !== undefined && !(await shows(doc, holder, waitedFor).catch(() => false))) return null
+    if (drops !== dropsBefore) return null
     const inside = diagramAsDocument(doc, diagramId)
     if (!inside || Object.keys(inside.nodes).length === 0) return null
-    const dropsBefore = drops
     try {
       const model = assemble(inside, await ask())
       // The kept models were dropped while the export's code came: this one is of a stage that has gone.
@@ -205,6 +228,8 @@ export function createModelMaker(load: () => Promise<Export> = () => import('../
       keep(diagramId, of, model)
       return model
     } catch (error) {
+      // The page of a reader is somebody else's: nothing is written to its console, and the next shape gets its model.
+      if (stageIsAReaders()) return null
       if (!broken) console.error('The small model of the diagram inside a shape could not be made.', error)
       broken = true
       return null
@@ -216,15 +241,20 @@ export function createModelMaker(load: () => Promise<Export> = () => import('../
       // A failure is said where the model is asked for.
       if (!broken) ask().catch(() => {})
     },
-    make(doc, diagramId) {
+    make(doc, diagramId, holder, waits = always) {
       const of = shownBy(doc, diagramId)
-      // A second rest while the model is being made, on another shape of the same diagram, waits for that one.
+      // A second rest while the model is being made, on another shape of the same diagram, waits for that one,
+      // and the question that is asked for it goes on for as long as the rest that came last stands.
       const now = making.get(diagramId)
-      if (now && sameThings(now.of, of)) return now.model
-      const model = made(doc, diagramId, of).finally(() => {
+      if (now && sameThings(now.of, of)) {
+        now.asker.waits = waits
+        return now.model
+      }
+      const asker = { waits }
+      const model = made(doc, diagramId, of, holder, asker).finally(() => {
         if (making.get(diagramId)?.model === model) making.delete(diagramId)
       })
-      making.set(diagramId, { of, model })
+      making.set(diagramId, { of, model, asker })
       return model
     },
     good(model, doc, diagramId) {

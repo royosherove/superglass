@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- In a diagram that stands in a web page, the small 3D model of a diagram inside a shape is worked
+  out only while the pointer rests on that shape. Move on, leave the frame, click or press a key
+  and the work stops, so the page stays smooth when the pointer crosses many such shapes; rest on
+  the shape again and the work goes on where it stopped. A click on the mark in the corner of a
+  shape goes inside at once and does not wait for a model that is being worked out. The card of
+  the shape takes a corner clear of the model; in a frame too small for both, the model stands
+  alone.
+- In a diagram that stands in a web page, rest the mouse or a pen on a shape with a diagram inside
+  and a small 3D model of that diagram comes beside the shape and turns slowly, as in the app. It
+  comes in the 3D view only (press 3D in the bar), not in the flat view and not for a finger. It
+  goes when the pointer leaves the shape and the model, at a press, at a key, and at once when the
+  pointer leaves the frame. It keeps clear of the bar and of the plate that says where you are. A
+  click on the model does not go inside: click the mark in the corner of the shape for that. The
+  browser's menu does not open on the model. A frame with no room for the model shows none: the
+  card in its corner still names the diagram inside and says how many shapes it holds. A diagram
+  inside that is too heavy for the viewer gets no model. To try it on this computer, build the
+  viewer as the entry below on a diagram that grows with its box says, open
+  `dist-first-page/report.html`, press 3D and rest the mouse on "Oven". The viewer file grew by
+  30,668 bytes packed (81,383 as written).
 - Under the icon set Hand-drawn, a round shape in the 3D view (a database, a rounded box, an
   ellipse or a cloud) has a pen line down each of its two sides, from its top to its foot, where
   you see its edge. Turn the view and the two lines go round the shape with you.

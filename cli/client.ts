@@ -14,6 +14,7 @@ import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
 import type { ListedCopy } from '../server/linkedCopies'
 import { commandName } from './host/installed'
+import { idAsPart } from './idCanBe'
 
 /**
  * The local Superglass server, as functions: one per endpoint of docs/api.md. Used by the CLI when a server is
@@ -439,8 +440,13 @@ export class ArchClient {
     return revision === undefined ? {} : { 'If-Match': `"${revision}"` }
   }
 
+  /**
+   * The address of a diagram's own route.
+   *
+   * @throws CliError `notAnIdSaid` for a text of dots alone and for no text at all
+   */
   private static at(id: string): string {
-    return `/api/diagrams/${encodeURIComponent(id)}`
+    return `/api/diagrams/${idAsPart(id)}`
   }
 
   /**
@@ -498,11 +504,11 @@ export class ArchClient {
     return this.json<CreatedDiagram>('POST', '/api/diagrams', { body: input })
   }
 
-  get(id: string): Promise<FetchedDiagram> {
+  async get(id: string): Promise<FetchedDiagram> {
     return this.json<FetchedDiagram>('GET', ArchClient.at(id))
   }
 
-  outline(id: string): Promise<DiagramOutline> {
+  async outline(id: string): Promise<DiagramOutline> {
     return this.json<DiagramOutline>('GET', `${ArchClient.at(id)}/outline?format=json`)
   }
 
@@ -513,7 +519,7 @@ export class ArchClient {
   }
 
   /** What the check finds, in every diagram or in the one asked for: overlaps, connectors through shapes, along each other or round on themselves, hidden labels, empty zones. */
-  check(id: string, asked: CheckAsked = {}): Promise<CheckedDiagram> {
+  async check(id: string, asked: CheckAsked = {}): Promise<CheckedDiagram> {
     return this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${asked.diagram === undefined ? '' : `?diagram=${encodeURIComponent(asked.diagram)}`}`)
   }
 
@@ -521,7 +527,7 @@ export class ArchClient {
    * What a person is looking at in the app: selection, what is shown, the open inner diagram, the view.
    * `within`: the request is ended after that many ms, whatever has come of the answer by then.
    */
-  view(id: string, within?: number): Promise<DiagramView> {
+  async view(id: string, within?: number): Promise<DiagramView> {
     return this.json<DiagramView>('GET', `${ArchClient.at(id)}/ui`, within === undefined ? {} : { signal: AbortSignal.timeout(within) })
   }
 
@@ -533,7 +539,7 @@ export class ArchClient {
    * `chat`: the chat whose agent asks, named by the tool of the app's own agent alone: the server starts a
    * presentation for it only in a turn that the person typed.
    */
-  sendUi(id: string, actions: readonly unknown[], diagram?: string, report = false, chat?: string): Promise<SentActions & ViewReport> {
+  async sendUi(id: string, actions: readonly unknown[], diagram?: string, report = false, chat?: string): Promise<SentActions & ViewReport> {
     return this.json<SentActions & ViewReport>('POST', `${ArchClient.at(id)}/ui`, { body: { actions, ...(diagram === undefined ? {} : { diagram }), ...(report ? { report: true } : {}), ...(chat === undefined ? {} : { chat }) } })
   }
 
@@ -541,7 +547,7 @@ export class ArchClient {
    * Passes live events on to the tabs that have the diagram open (docs/live-feed.md): the shapes they name light
    * up or packets travel, for a moment. The diagram is not changed, nothing is saved and there is nothing to undo.
    */
-  sendLive(id: string, events: readonly unknown[]): Promise<LivePassed> {
+  async sendLive(id: string, events: readonly unknown[]): Promise<LivePassed> {
     return this.json<LivePassed>('POST', `${ArchClient.at(id)}/live`, { body: events })
   }
 
@@ -549,18 +555,18 @@ export class ArchClient {
   factory(id: string): Promise<DiagramFactory>
   /** With `asked`: the findings or the scenarios alone ("only"), one scenario told whole ("scenario"). */
   factory(id: string, asked: FactoryAsked): Promise<DiagramFactoryPart>
-  factory(id: string, asked: FactoryAsked = {}): Promise<DiagramFactoryPart> {
+  async factory(id: string, asked: FactoryAsked = {}): Promise<DiagramFactoryPart> {
     const query = new URLSearchParams(Object.entries(asked).filter((word): word is [string, string] => word[1] !== undefined))
     return this.json<DiagramFactoryPart>('GET', `${ArchClient.at(id)}/factory${query.size > 0 ? `?${query}` : ''}`)
   }
 
   /** The scenarios of a diagram, its own first, then the built-in ones. */
-  scenarios(id: string): Promise<DiagramScenarios> {
+  async scenarios(id: string): Promise<DiagramScenarios> {
     return this.json<DiagramScenarios>('GET', `${ArchClient.at(id)}/scenarios`)
   }
 
   /** What a diagram shows as a threat model: what was read as a trust boundary, the flows that cross one and what to look at. */
-  threatModel(id: string): Promise<DiagramThreatModel> {
+  async threatModel(id: string): Promise<DiagramThreatModel> {
     return this.json<DiagramThreatModel>('GET', `${ArchClient.at(id)}/threat-model`)
   }
 
@@ -570,7 +576,7 @@ export class ArchClient {
    * may give up; the request is then closed and ends as called off (an `AbortError`), and the server calls off
    * a count over many lucks ("lucks") that nobody waits for.
    */
-  run(id: string, request: RunRequest | Record<string, unknown> = {}, signal?: AbortSignal): Promise<DiagramRun> {
+  async run(id: string, request: RunRequest | Record<string, unknown> = {}, signal?: AbortSignal): Promise<DiagramRun> {
     return this.json<DiagramRun>('POST', `${ArchClient.at(id)}/runs`, { body: request, signal })
   }
 
@@ -581,15 +587,15 @@ export class ArchClient {
   }
 
   /** Takes back the last change; again for the one before. */
-  undo(id: string): Promise<UndoneDiagram> {
+  async undo(id: string): Promise<UndoneDiagram> {
     return this.json<UndoneDiagram>('POST', `${ArchClient.at(id)}/undo`)
   }
 
-  replace(id: string, document: unknown, ifRevision?: number): Promise<{ id: string; revision: number; created: boolean; changed: boolean; warnings: string[] }> {
+  async replace(id: string, document: unknown, ifRevision?: number): Promise<{ id: string; revision: number; created: boolean; changed: boolean; warnings: string[] }> {
     return this.json('PUT', ArchClient.at(id), { body: { document }, headers: ArchClient.ifMatch(ifRevision) })
   }
 
-  remove(id: string, ifRevision?: number): Promise<{ id: string; revision: number; deleted: true }> {
+  async remove(id: string, ifRevision?: number): Promise<{ id: string; revision: number; deleted: true }> {
     return this.json('DELETE', ArchClient.at(id), { headers: ArchClient.ifMatch(ifRevision) })
   }
 

@@ -17,6 +17,8 @@ export const LATE_PARTS: Readonly<Record<string, LatePart>> = {
   'src/art/official/loader.ts -> ./rest': 'kept',
   'src/scene/nodes/stageModels.ts -> ./modelsHeld': 'kept',
   'src/factory/runStore.ts -> ../scene/diagramTransition': 'kept',
+  'src/scene/miniature/make.ts -> ../../export/glb': 'kept',
+  'src/export/glb.ts -> three/examples/jsm/exporters/GLTFExporter.js': 'cut',
   'src/persistence/files.ts -> ../drawio': 'cut',
   'src/persistence/pictureDrawing.ts -> ../drawio': 'cut',
   'src/scene/interaction/controller.ts -> ../../ui/fileShape/download': 'cut',

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLayer, createNode } from '../../../model/defaults'
 import { drawing, storeys, wire } from '../../../model/testing/drawing'
 import type { ArchDocument, ExplanationBlock, ID } from '../../../model/types'
+import { sayOfModel } from '../../../scene/miniature/state'
 import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -20,6 +21,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 /** Where the shapes stand in the frame, for want of a stage, what runs after each picture of it, and of how many rows each measuring of a card was. */
 const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>(), measured: [] as number[] }))
 vi.mock('./shapeInFrame', () => ({ shapeInFrame: () => stage.box }))
+// The stage fills the frame: a point of it is that point of the frame.
+vi.mock('../../../scene/bridge', () => ({ stageOnPage: () => ({ width: window.innerWidth, height: window.innerHeight, toPage: (x: number, y: number) => ({ x, y }) }) }))
 vi.mock('@react-three/fiber', () => ({
   addAfterEffect: (run: () => void) => {
     stage.afterPicture.add(run)
@@ -125,6 +128,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => root.unmount())
+  sayOfModel({ keeps: [] })
   vi.restoreAllMocks()
   vi.useRealTimers()
   document.body.replaceChildren()
@@ -269,6 +273,28 @@ describe('the card of a shape of an embedded diagram', () => {
     stageLights(null)
     restsOn('kiln')
     expect([card()?.style.bottom, card()?.style.left, card()?.style.top]).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
+  })
+
+  it('stands clear of what the small model of the diagram inside keeps of the stage, from the picture that shows the model: under it in its corner, at the edge again once the model has gone, and not drawn where the model leaves no corner', () => {
+    stage.box = { left: 400, top: 70, right: 480, bottom: 130 }
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(240)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+    mounted(kilnAnd())
+    restsOn('kiln')
+    const place = () => [card()?.style.top, card()?.style.right, card()?.style.visibility]
+    /** The model says what it keeps, and the stage draws its picture. */
+    const modelKeeps = (...boxes: { x: number; y: number; width: number; height: number }[]): void =>
+      act(() => {
+        sayOfModel({ keeps: boxes })
+        stage.afterPicture.forEach((run) => run())
+      })
+    expect(place()).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
+    modelKeeps({ x: 500, y: 0, width: 200, height: 150 })
+    expect(place()).toEqual([`${150 + FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
+    modelKeeps()
+    expect(place()).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
+    modelKeeps({ x: 0, y: 0, width: 760, height: 480 })
+    expect(place()[2]).toBe('hidden')
   })
 
   it('is not drawn where what stands leaves no corner with room for it', () => {

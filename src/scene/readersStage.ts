@@ -1,3 +1,5 @@
+import type { ArchDocument, ID } from '../model/types'
+
 /**
  * Whether the stage is a reader's: it presents a drawing that nobody edits, and it answers a pointer at rest
  * with what the drawing says there. The still stage of an embedded diagram says so once, before it is drawn
@@ -10,3 +12,38 @@ export function aReaderLooks(): void {
 }
 
 export const stageIsAReaders = (): boolean => readers
+
+/**
+ * What whoever shows a drawing to a reader hands to the stage, each thing said once and asked for here: a part
+ * of the stage that the app loads too imports no file of the embedded viewer. While nothing is handed in, as
+ * on the canvas of the app, each part does what it does there.
+ */
+export interface HandedToTheStage {
+  /**
+   * Whether the stage of the reader would show the diagram inside that shape of the drawing. Nothing is made
+   * of a diagram that it would not show. The answer is for whoever asks: the reader is told nothing. `waits`
+   * says whether whoever asked still waits for the answer: once it says no, the work on the answer stops where
+   * it next hands the thread back, and the promise fails.
+   */
+  showsInside?: (doc: ArchDocument, nodeId: ID, waits: () => boolean) => Promise<boolean>
+  /**
+   * Tells `left` each time the pointer leaves the page of the stage, which hears no move of it from then on.
+   * Answers with the way to stop.
+   */
+  pointerLeaves?: (left: () => void) => () => void
+  /**
+   * The boxes of what stands over the stage and yields to nothing that comes for a pointer at rest (a bar, a
+   * plate), in the pixels of the window of the stage.
+   */
+  stands?: () => readonly { left: number; top: number; right: number; bottom: number }[]
+}
+
+let handed: HandedToTheStage = {}
+
+/** Hands things to the stage of a reader. What was handed before, and is not handed anew, stands. */
+export function handToTheStage(more: HandedToTheStage): void {
+  handed = { ...handed, ...more }
+}
+
+/** What was handed to the stage: nothing on the canvas of the app. */
+export const handedToTheStage = (): Readonly<HandedToTheStage> => handed

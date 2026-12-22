@@ -2,9 +2,12 @@ import { addAfterEffect } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import type { ID } from '../../../model/types'
+import { stageOnPage } from '../../../scene/bridge'
+import { modelKeeps } from '../../../scene/miniature/state'
 import { stageIsAReaders } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import { hearTheFrame } from '../frameHearing'
 import { PLATE } from '../plateLook'
@@ -27,7 +30,8 @@ import { hasNeighbours, worthACard } from './worthACard'
  * text under a rule, six lines at the most: a link in them reads as its words and is nothing to press, and a
  * picture reads as what it shows. A shape of which there is no more to say than its name has no card (./worthACard.ts). It
  * stands in a corner of the frame, clear of the bar of the reader and of the plate that says where the reader is
- * (./cardPlace.ts, ./whatStands.ts). In a frame too low for all of it, it is cut at a whole row
+ * (./cardPlace.ts, ./whatStands.ts), and clear of what the small model of the diagram inside keeps of the stage
+ * once that has come (src/scene/miniature/state.ts). In a frame too low for all of it, it is cut at a whole row
  * and its last row says that more is there (./wholeRows.ts).
  *
  * It comes for the shape that the stage lights under the pointer, once the pointer has rested there for as
@@ -109,6 +113,16 @@ function rowsOf(says: CardSays): ReactElement[] {
   ]
 }
 
+/** What the small model keeps of the stage, as boxes in the frame. */
+function inTheFrame(kept: ReturnType<typeof modelKeeps>): ScreenRect[] {
+  const stage = stageOnPage()
+  if (!stage) return []
+  return kept.map(({ x, y, width, height }) => {
+    const from = stage.toPage(x, y)
+    return { left: from.x, top: from.y, right: from.x + width, bottom: from.y + height }
+  })
+}
+
 /** How tall a card may be in a frame: from under the bar of the reader to the lower edge. */
 const tallAtMost = (frame: Size): number => frame.height - UNDER_THE_BAR - FROM_EDGE
 
@@ -119,6 +133,9 @@ function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
   const [whole, setWhole] = useState<{ of: CardSays; rows: number } | null>(null)
   const [place, setPlace] = useState<CardPlace | null>(null)
   const drawn = whole?.of === says ? whole.rows : null
+  /** What the small model keeps, as the last picture of the stage left it: the model comes after the card, which then stands clear of it. */
+  const [model, setModel] = useState(modelKeeps)
+  useEffect(() => addAfterEffect(() => setModel(modelKeeps())), [])
   useLayoutEffect(() => {
     const laid = card.current
     if (!laid || drawn !== null) return
@@ -130,8 +147,8 @@ function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
     const laid = card.current
     if (drawn === null || !box || !laid) return setPlace(null)
     const neighbours = SIDES.flatMap((side) => says.map[side].tiles).flatMap(({ id }) => shapeInFrame(id) ?? [])
-    setPlace(cornerFor(frameNow(), { width: laid.offsetWidth, height: laid.offsetHeight }, { shape: box, stands: boxesThatStand(document), neighbours }))
-  }, [shape, says, drawn])
+    setPlace(cornerFor(frameNow(), { width: laid.offsetWidth, height: laid.offsetHeight }, { shape: box, stands: [...boxesThatStand(document), ...inTheFrame(model)], neighbours }))
+  }, [shape, says, drawn, model])
   return (
     <div ref={card} data-card="shape" style={{ ...CARD, ...(place ?? NOT_PLACED) }}>
       {drawn === null ? rows : rows.slice(0, drawn)}

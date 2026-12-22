@@ -3,6 +3,8 @@ import { BoxGeometry, Group, Mesh, Raycaster, Vector3 } from 'three'
 import type { Intersection } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const stage = vi.hoisted(() => ({ readers: false }))
+vi.mock('../readersStage', () => ({ stageIsAReaders: () => stage.readers }))
 vi.mock('../interaction', () => ({ interaction: { takePress: vi.fn(), nodePointerEnter: vi.fn(), nodePointerLeave: vi.fn() } }))
 vi.mock('../../ui/linked/goInside', () => ({ goInsideByPress: vi.fn(() => Promise.resolve(true)) }))
 
@@ -31,6 +33,7 @@ const press = () => createModelPress('agent', (on) => said.push(on))
 
 beforeEach(() => {
   said = []
+  stage.readers = false
   vi.clearAllMocks()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -43,6 +46,16 @@ describe('a press on the small model', () => {
     model.handlers.onPointerDown(event)
     expect(goInsideByPress).toHaveBeenCalledExactlyOnceWith('agent', { create: false })
     expect(model.owns(event.nativeEvent)).toBe(true)
+  })
+
+  it('on the stage of a reader a click on the model opens nothing; on the stage of the app it opens the diagram once', () => {
+    stageTakes(true)
+    stage.readers = true
+    press().handlers.onPointerDown(onBox(down()))
+    expect(goInsideByPress).toHaveBeenCalledTimes(0)
+    stage.readers = false
+    press().handlers.onPointerDown(onBox(down()))
+    expect(goInsideByPress).toHaveBeenCalledTimes(1)
   })
 
   it('a press that travels opens nothing', () => {
