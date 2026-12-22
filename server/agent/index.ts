@@ -13,6 +13,7 @@ import type { PictureCard, ServedPictures } from '../../src/api/chatPictures.mjs
 import { variableSet } from '../../src/api/variables.mjs'
 import { sentHeader } from '../../src/api/wire.mjs'
 import type { ArchDocument } from '../../src/model/types'
+import { noRouteSaid } from '../addressWritten'
 import { fromOwnPage } from '../ownPage'
 import type { ChangeEvent, Workspace } from '../workspace'
 import { answeredWithoutLooking, brief, lookedAtPictures, lookedElsewhere } from './activity'
@@ -1580,7 +1581,7 @@ export function createAgentService(context: AgentContext): AgentService {
         }
       }
 
-      refuse(404, `There is no ${method} /api/agent/${parts.join('/')}. See docs/agent.md for the endpoints.`)
+      refuse(404, noRouteSaid(method, `/api/agent/${parts.join('/')}`, 'See docs/agent.md for the endpoints.'))
     },
 
     async close() {

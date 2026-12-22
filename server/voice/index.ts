@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { sentHeader } from '../../src/api/wire.mjs'
 import { NAME } from '../../src/name.mjs'
+import { noRouteSaid } from '../addressWritten'
 import { fromOwnPage } from '../ownPage'
 import type { SpeechProvider } from './aloud/provider'
 import { aloudRoutes } from './aloud/routes'
@@ -94,7 +95,7 @@ export function createVoiceService({ loopbackOnly, send, fail, providers = [], a
       if (parts.length === 1 && parts[0] === 'hear' && method === 'POST') return hear(req, res)
       if (parts.length === 1 && parts[0] === 'voices' && method === 'GET') return aloud.voices(res, query)
       if (parts.length === 1 && parts[0] === 'aloud' && method === 'POST') return aloud.aloud(req, res)
-      fail(404, `There is no ${method} /api/voice/${parts.join('/')}. See docs/api.md for the endpoints.`)
+      fail(404, noRouteSaid(method, `/api/voice/${parts.join('/')}`))
     },
   }
 }

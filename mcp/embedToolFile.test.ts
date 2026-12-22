@@ -37,6 +37,13 @@ interface Answered {
   blocks: string[]
 }
 
+/** These rows hold the answer of a published viewer: what the tool says while it is not has its rows in embedTool.test.ts. */
+vi.mock('./embedTool', async (original) => {
+  const real = await original<typeof import('./embedTool')>()
+  const registerEmbedTool: typeof real.registerEmbedTool = (server, given) => real.registerEmbedTool(server, given, true)
+  return { ...real, registerEmbedTool }
+})
+
 /** A workspace folder of a row's own with the app's server and an MCP client on it. */
 interface Workspace {
   dir: string

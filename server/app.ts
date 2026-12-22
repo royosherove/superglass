@@ -47,7 +47,7 @@ import { documentAnswered } from '../src/model/validate'
 import { MAX_TABS } from '../src/docTabs/tabs'
 import { NAME } from '../src/name.mjs'
 import { threatModelTold } from '../src/threats/told'
-import { partsWithDotsAsWritten } from './addressWritten'
+import { leadsNowhereSaid, noRouteSaid, whereAddressLeads } from './addressWritten'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
@@ -662,7 +662,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       tab.behind = await tabsBehindSaid(req)
       return send(res, 200, { ok: true })
     }
-    if (first !== 'diagrams' || parts.length > 3) throw new HttpError(404, `There is no ${method} /api/${parts.join('/')}. See docs/api.md for the endpoints.`)
+    if (first !== 'diagrams' || parts.length > 3) throw new HttpError(404, noRouteSaid(method, `/api/${parts.join('/')}`))
 
     if (id === undefined) {
       allow('GET', 'POST')
@@ -964,7 +964,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // Live events (./live.ts): passed on to whoever follows the diagram; nothing of them is read or kept here.
     if (action === 'live') return passLiveMessage({ req, res, id, by: clientOf(req), allow, send, fail: (status, message) => { throw new HttpError(status, message) }, workspace, followers, tabsOn })
 
-    throw new HttpError(404, `There is no ${method} /api/${parts.join('/')}. See docs/api.md for the endpoints.`)
+    throw new HttpError(404, noRouteSaid(method, `/api/${parts.join('/')}`))
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -981,8 +981,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       } catch {
         throw new HttpError(400, 'The address is not valid: it cannot be read.')
       }
-      const isApi = target.pathname === '/api' || target.pathname.startsWith('/api/')
-      if (!isApi) return await serveStatic(req, res, appDir, target.pathname)
+      // A part of dots is read as it was written and never folded away: the route that stands before it then refuses it as the name that it is.
+      const leads = whereAddressLeads(req.url ?? '', target.pathname)
+      if (leads.to === 'page') return await serveStatic(req, res, appDir, target.pathname)
 
       const page = origin ?? pageThatLoads(req)
       if (page !== undefined && !LOCAL_ORIGIN.test(page)) throw new HttpError(403, `Requests from ${page} are not allowed: this API is for pages and programs on this machine.`)
@@ -1000,10 +1001,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         res.end()
         return
       }
+      if (leads.to === 'nowhere') throw new HttpError(404, leadsNowhereSaid(req.method ?? 'GET', req.url ?? ''))
       let parts: string[]
       try {
-        // A part of dots is read as it was written and never folded away: the route that stands before it then refuses it as the name that it is.
-        parts = (partsWithDotsAsWritten(req.url ?? '') ?? target.pathname.split('/')).filter(Boolean).slice(1).map(decodeURIComponent)
+        parts = leads.parts.map(decodeURIComponent)
       } catch {
         throw new HttpError(400, 'The address is not valid: it has a broken % escape.')
       }

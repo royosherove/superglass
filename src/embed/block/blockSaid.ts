@@ -12,6 +12,7 @@ import { VIEWER_BASE } from './blockAddress.mjs'
 import { BLOCK_BOUND } from './blockForm'
 import type { BlockOptions } from './blockOptions'
 import { makeBlock } from './makeBlock'
+import { VIEWER_NOT_YET } from './viewerNotYet'
 
 /**
  * What is said of the block that shows a diagram in a page of a person's own, by whoever hands the block out:
@@ -22,16 +23,27 @@ import { makeBlock } from './makeBlock'
 
 /**
  * The words on a block that stand whatever the drawing, as the Export window shows them: what a page with it
- * loads, what it holds, what a page shows where the diagram is past what the viewer draws, and the names of the
- * row and of the button there that copy a block, for whoever sends a person to them.
+ * loads, what it shows until the viewer is published, what it holds, what a page shows where the diagram is past
+ * what the viewer draws, and the names of the row and of the button there that copy a block, for whoever sends
+ * a person to them.
  */
 export const BLOCK_SAID = {
   row: 'Embed in HTML',
   copyBlock: 'Copy the block',
   loads: `A page with this block needs the internet: it loads the ${NAME.display} viewer from ${new URL(VIEWER_BASE).host} when it opens.`,
+  notYet: VIEWER_NOT_YET,
   holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
   pastViewer: 'This diagram is too large for the embedded viewer: a page with this block shows a sentence in place of the diagram.',
 } as const
+
+/**
+ * What whoever hands a block out says of a viewer that is not published: the sentence, and nothing once it is.
+ * It is a state of the product and not of the drawing, so it is no line of `embedSaid`: the Export window says
+ * it at the head of its panel, the command line in a note and the tool of an agent in its answer.
+ */
+export function notYetSaid(published: boolean): string | undefined {
+  return published ? undefined : BLOCK_SAID.notYet
+}
 
 /** The length of a block from which a line says that a page with it opens slower: 256 KB. */
 export const HEAVY_FROM = 256 * 1024

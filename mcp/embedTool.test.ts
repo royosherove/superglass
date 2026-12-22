@@ -11,7 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
 import { show } from '../src/api/fields'
-import { BLOCK_CONTRACT, VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_BOUND } from '../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../src/embed/block/blockOptions'
 import type { BlockOptions } from '../src/embed/block/blockOptions'
@@ -34,6 +34,19 @@ import { createMcpServer } from './server'
  * its rows in embedToolFile.test.ts.
  */
 
+/**
+ * Whether the viewer is published, as a row says it when it makes a server: the tool of that server then answers
+ * as in that state. Every row but those of the state asks a server of a published viewer. Left unsaid, the tool
+ * is registered as the server registers it, and reads the fact where it is typed.
+ */
+const viewer = vi.hoisted(() => ({ published: true as boolean | undefined }))
+
+vi.mock('./embedTool', async (original) => {
+  const real = await original<typeof import('./embedTool')>()
+  const registerEmbedTool: typeof real.registerEmbedTool = (server, given) => real.registerEmbedTool(server, given, viewer.published)
+  return { ...real, registerEmbedTool }
+})
+
 /** The most letters of a block that an answer hands out. */
 const MOST = 40_000
 
@@ -47,8 +60,8 @@ interface Answered {
   blocks: string[]
 }
 
-async function embed(args: Record<string, unknown>): Promise<Answered> {
-  const result = (await client.callTool({ name: 'embed_diagram', arguments: args })) as { isError?: boolean; content: Array<{ text?: string }> }
+async function embed(args: Record<string, unknown>, asked: Client = client): Promise<Answered> {
+  const result = (await asked.callTool({ name: 'embed_diagram', arguments: args })) as { isError?: boolean; content: Array<{ text?: string }> }
   return { isError: result.isError === true, blocks: result.content.map((block) => block.text ?? '') }
 }
 
@@ -190,6 +203,53 @@ describe('the answer for a drawing', () => {
     expect([isError, blocks[1]]).toEqual([false, block])
     expect(blocks[0]).toBe(`The block that shows "${id}" in a web page: ${block.length.toLocaleString('en-US')} letters, 3 shapes. Its first line is the element (one for each diagram), its second the script line (once a page).`)
     expect(JSON.parse(blocks[2])).toEqual({ contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE, bytes: length, most: BLOCK_BOUND, shapes: 3, options: {} })
+  })
+})
+
+describe('while the viewer is not published', () => {
+  const closing: Array<() => Promise<void>> = []
+
+  /** A client of a second server on the same workspace, whose tool answers as in a state of the viewer. */
+  async function askedWhile(published: boolean | undefined): Promise<Client> {
+    viewer.published = published
+    const second = createMcpServer(backend, { launch: () => true })
+    viewer.published = true
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    const asked = new Client({ name: 'embed-tool-state-test', version: '1.0.0' })
+    await Promise.all([second.connect(serverSide), asked.connect(clientSide)])
+    closing.push(async () => {
+      await asked.close()
+      await second.close()
+    })
+    return asked
+  }
+
+  afterAll(async () => {
+    for (const close of closing) await close()
+  })
+
+  it('the first block of the answer ends with the sentence at the head of the panel, on a line of its own; the block and the facts are as of a published viewer', async () => {
+    const published = await embed({ id: 'harbour' })
+    const answer = await embed({ id: 'harbour' }, await askedWhile(false))
+    expect(answer).toEqual({ isError: false, blocks: [`${published.blocks[0]}\n${BLOCK_SAID.notYet}`, ...published.blocks.slice(1)] })
+    expect(published.blocks[0]).not.toContain('published')
+  })
+
+  it('a block that is written to a file is the file of a published viewer to the byte, and the answer ends with the sentence', async () => {
+    await laidWithBlockOf('long-quay', MOST + 1)
+    const exports = path.join(dir, 'exports')
+    const published = await embed({ id: 'long-quay' })
+    const before = filesUnder(exports)
+    await rm(exports, { recursive: true })
+    const answer = await embed({ id: 'long-quay' }, await askedWhile(false))
+    expect(answer).toEqual({ isError: false, blocks: [`${published.blocks[0]}\n${BLOCK_SAID.notYet}`, published.blocks[1]] })
+    expect([Object.keys(before), filesUnder(exports)]).toEqual([['long-quay-embed.html'], before])
+    await rm(exports, { recursive: true })
+  })
+
+  it('the tool as the server registers it reads the fact where it is typed', async () => {
+    const { blocks } = await embed({ id: 'harbour' }, await askedWhile(undefined))
+    expect(blocks[0].endsWith(`\n${BLOCK_SAID.notYet}`)).toBe(!VIEWER_IS_PUBLISHED)
   })
 })
 

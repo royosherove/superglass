@@ -38,7 +38,7 @@ describe('the address of the viewer of an embedded diagram', () => {
     expect(typed.sort()).toEqual(['scripts/name-guard.mjs', 'src/embed/block/blockAddress.mjs'])
   })
 
-  it('is said not to answer yet by the page of the commands for as long as the viewer is not published: whoever turns the fact takes the sentence out', () => {
-    expect(read('docs/cli.md').replace(/\s+/g, ' ').includes('The viewer is not published yet.')).toBe(!VIEWER_IS_PUBLISHED)
+  it.each(['docs/cli.md', 'docs/mcp.md', 'skills/superglass/reference.md'])('is said not to answer yet by %s for as long as the viewer is not published: whoever turns the fact takes the sentence out', (page) => {
+    expect(read(page).replace(/\s+/g, ' ').includes('The viewer is not published yet')).toBe(!VIEWER_IS_PUBLISHED)
   })
 })

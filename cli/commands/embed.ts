@@ -3,10 +3,11 @@ import path from 'node:path'
 import type { ParseArgsOptionsConfig } from 'node:util'
 import { show } from '../../src/api/fields'
 import { summarize } from '../../src/api/outline'
-import { BLOCK_CONTRACT, VIEWER_ADDRESS } from '../../src/embed/block/blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../../src/embed/block/blockAddress.mjs'
 import { BLOCK_BOUND } from '../../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../../src/embed/block/blockOptions'
 import type { BlockOption, BlockOptions } from '../../src/embed/block/blockOptions'
+import { notYetSaid } from '../../src/embed/block/blockSaid'
 import { htmlText } from '../../src/embed/block/blockText'
 import { makeBlock, SCRIPT_LINE } from '../../src/embed/block/makeBlock'
 import { isPicture } from '../../src/files/kinds'
@@ -235,7 +236,7 @@ function headSaid(): Outcome {
   return { json: { contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE }, text: SCRIPT_LINE }
 }
 
-async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, bodyAlone: boolean): Promise<Outcome> {
+async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, bodyAlone: boolean, published: boolean): Promise<Outcome> {
   const out = text(args, 'out')
   const page = out === undefined ? undefined : pageAt(out, ctx)
   const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
@@ -251,9 +252,11 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   if ('refused' in made) throw tooHeavy(document.name, args.positionals[0], { bytes: made.length })
   const note = made.length >= NOTE_FROM ? `this block is ${bytes(made.length)}: a page with it opens slower.` : undefined
   const lacked = lackedBy(document)
+  const notYet = notYetSaid(published)
   // Standard output is the block alone: the notes go beside it, and as JSON each is a key of the answer.
   if (note !== undefined && !ctx.json) ctx.io.err(`Note: ${note}`)
   if (lacked.length > 0 && !ctx.json) ctx.io.err(`Note: ${outsideSaid(lacked)}`)
+  if (notYet !== undefined && !ctx.json) ctx.io.err(`Note: ${notYet}`)
   const wrote = page === undefined ? undefined : await pageWritten(page.at, pageOf(document.name, made.block))
   return {
     json: {
@@ -269,6 +272,7 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
       ...(note === undefined ? {} : { note }),
       ...Object.fromEntries(lacked.map(([{ key }, count]) => [key, count])),
       ...(wrote === undefined ? {} : { out: wrote.at }),
+      ...(notYet === undefined ? {} : { notPublished: notYet }),
       ...identity(handle),
       warnings,
       ...read.kept,
@@ -279,12 +283,13 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   }
 }
 
-export const embedCommand: Command = {
-  name: NAME,
-  group: 'Output',
-  summary: 'print the block of HTML that shows a diagram live in a page of your own',
-  usage: `${PRODUCT_NAME.command} ${NAME} <diagram> [--head | --body] [options]`,
-  help: `Prints the block of HTML that shows a diagram live in a page of your own: the element that holds the
+/** What the help says of the note of a viewer that is not published, for as long as it is not. */
+const NOT_YET_HELP = `
+The viewer is not published yet, and a note on standard error says so. Until it is, a page with the block
+shows one line of text in place of the diagram.
+`
+
+const helpWhile = (published: boolean): string => `Prints the block of HTML that shows a diagram live in a page of your own: the element that holds the
 diagram, on one line, then the script line that loads the viewer. Nothing else goes to standard output, so the
 answer can be appended to a page as it comes. A page with several diagrams takes the script line once
 (--head) and one element for each diagram (--body).
@@ -295,7 +300,7 @@ kept runs): whoever can read the page can read all of it.
 A diagram file alone is enough: no server, no built app and no browser. The command writes nothing unless -o is
 given, and asks no network. A page with the block loads the viewer over the network when it is opened, a page
 that the command wrote and a page of your own alike, unless the browser has kept the viewer.
-
+${published ? '' : NOT_YET_HELP}
 A block holds ${bytes(BLOCK_BOUND)} at the most. A diagram that makes a longer one is refused (exit 4) and nothing
 is printed; a picture of it is lighter. From ${bytes(NOTE_FROM)} a note on standard error says that a page with the
 block opens slower.
@@ -318,21 +323,22 @@ ${BLOCK_OPTIONS.map(optionHelp).join('\n')}
 
 ${GLOBAL_HELP}
                          (with --json: { contract, script, head, body, block, bytes, most, shapes, options,
-                         note, picturesOutside, modelsOutside, out, id, warnings, keptProperties,
-                         keptPropertiesCount }: block is body, a line break, head; bytes is the length that
-                         most is held against; picturesOutside and modelsOutside are how many pictures and
-                         3D models are not in the block; note, picturesOutside, modelsOutside and out only
-                         where there is one; with --head: { contract, script, head })
+                         note, picturesOutside, modelsOutside, out, notPublished, id, warnings,
+                         keptProperties, keptPropertiesCount }: block is body, a line break, head; bytes is
+                         the length that most is held against; picturesOutside and modelsOutside are how
+                         many pictures and 3D models are not in the block; notPublished is the sentence of a
+                         viewer that is not published yet; note, picturesOutside, modelsOutside, out and
+                         notPublished only where there is one; with --head: { contract, script, head })
 
 Examples
   ${PRODUCT_NAME.command} ${NAME} checkout >> report.html
   ${PRODUCT_NAME.command} ${NAME} --head
   ${PRODUCT_NAME.command} ${NAME} ./checkout${TECH.drawing.written} --body --view 3d --height 480
-  ${PRODUCT_NAME.command} ${NAME} checkout -o look.html`,
-  options: { head: { type: 'boolean' }, body: { type: 'boolean' }, ...BLOCK_FLAGS, out: { type: 'string', short: 'o' } },
-  positionals: [1, 1],
-  fewerWith: ['head'],
-  run: async (ctx, args) => {
+  ${PRODUCT_NAME.command} ${NAME} checkout -o look.html`
+
+const runWhile =
+  (published: boolean): Command['run'] =>
+  async (ctx, args) => {
     const head = flag(args, 'head') === true
     const body = flag(args, 'body') === true
     if (head && body) throw new UsageError('Give --head or --body, not both: with neither, the whole block is printed.', NAME)
@@ -340,6 +346,26 @@ Examples
     const options = optionsTyped(args)
     const [set] = Object.keys(options)
     if (head && set !== undefined) throw new UsageError(`--${set} is an option of the element, and --head prints the script line, which holds none: give --${set} where the element is printed.`, NAME)
-    return head ? headSaid() : blockSaid(ctx, args, options, body)
-  },
+    return head ? headSaid() : blockSaid(ctx, args, options, body, published)
+  }
+
+/** The command of the list: it reads whether the viewer is published where the fact is typed. */
+export const embedCommand: Command = {
+  name: NAME,
+  group: 'Output',
+  summary: 'print the block of HTML that shows a diagram live in a page of your own',
+  usage: `${PRODUCT_NAME.command} ${NAME} <diagram> [--head | --body] [options]`,
+  help: helpWhile(VIEWER_IS_PUBLISHED),
+  options: { head: { type: 'boolean' }, body: { type: 'boolean' }, ...BLOCK_FLAGS, out: { type: 'string', short: 'o' } },
+  positionals: [1, 1],
+  fewerWith: ['head'],
+  run: runWhile(VIEWER_IS_PUBLISHED),
+}
+
+/**
+ * The command as it answers in a state of the viewer that is handed in. While the viewer is not published one
+ * more note says so, and the help says the note; the block, the element and a page of -o are the same in both.
+ */
+export function embedCommandWhile(published: boolean): Command {
+  return { ...embedCommand, help: helpWhile(published), run: runWhile(published) }
 }

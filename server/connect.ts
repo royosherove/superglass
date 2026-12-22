@@ -10,6 +10,7 @@ import { AGENT_KINDS, MCP_FILES, mcpEntry, reachOf, SKILL_AGENTS } from '../src/
 import type { ConnectFacts, FoundByKind, McpFileAgent } from '../src/api/connect'
 import { NAME, TECH } from '../src/name.mjs'
 import { fromOwnPage } from './ownPage'
+import { noRouteSaid } from './addressWritten'
 import type { Workspace } from './workspace'
 
 /**
@@ -149,7 +150,7 @@ export async function connectRoutes(req: IncomingMessage, res: ServerResponse, p
   }
 
   const text = first === 'skill' ? await skillFile(host, rest.join('/')) : null
-  if (text === null) return host.send(res, 404, { error: `There is no GET ${where}. GET /api/skill lists the files of the skill.` })
+  if (text === null) return host.send(res, 404, { error: noRouteSaid('GET', where, 'GET /api/skill lists the files of the skill.') })
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
   res.end(text)
 }

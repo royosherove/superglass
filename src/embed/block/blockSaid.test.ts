@@ -5,7 +5,7 @@ import type { DocFile } from '../../files/table'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { loadedWith } from '../../testing/imports'
-import { BLOCK_SAID, embedSaid, HEAVY_FROM } from './blockSaid'
+import { BLOCK_SAID, embedSaid, HEAVY_FROM, notYetSaid } from './blockSaid'
 import type { EmbedMade } from './blockSaid'
 
 /** What is said of a block in the one place that the Export window and a tool of an agent both read. */
@@ -38,6 +38,11 @@ const made = (doc: ArchDocument): EmbedMade => {
 describe('the words on a block that stand whatever the drawing', () => {
   it.each(Object.keys(BLOCK_SAID) as (keyof typeof BLOCK_SAID)[])('"%s" is to the letter what the Export window shows', (key) => {
     expect(BLOCK_SAID[key]).toBe(EMBED_WORDS[key])
+  })
+
+  it('of a viewer that is not published there is one sentence, the one at the head of the panel, and of a published one none', () => {
+    expect([notYetSaid(false), notYetSaid(true)]).toEqual([EMBED_WORDS.notYet, undefined])
+    expect(BLOCK_SAID.notYet).toBe(EMBED_WORDS.notYet)
   })
 })
 

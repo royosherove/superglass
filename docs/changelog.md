@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The viewer of embedded diagrams is published. A page with a block, and a page saved with "Save
+  as an HTML page", now shows its diagram: the viewer is served at
+  `royosherove.github.io/superglass/v1/viewer.min.js`. We checked that the address answers with
+  the file that was built, and that a saved page shows its diagram. The Export window,
+  `superglass embed` and the `embed_diagram` tool no longer say that the viewer is not published.
+
 ## 0.10.0
 
 - The workflow that publishes the viewer of embedded diagrams can be started on main between

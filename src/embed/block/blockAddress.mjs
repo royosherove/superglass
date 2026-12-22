@@ -23,5 +23,5 @@ export const VIEWER_FILE = 'viewer.min.js'
 /** The address that the script line of a block names. */
 export const VIEWER_ADDRESS = `${VIEWER_BASE}/${BLOCK_CONTRACT}/${VIEWER_FILE}`
 
-/** Whether that address answers with the viewer: it is turned to true in the change that follows the first time the viewer is published. */
-export const VIEWER_IS_PUBLISHED = false
+/** Whether that address answers with the viewer. It does since 22 December 2026: the Pages workflow of the repository published it from main. Nothing asks the address to find out. */
+export const VIEWER_IS_PUBLISHED = true

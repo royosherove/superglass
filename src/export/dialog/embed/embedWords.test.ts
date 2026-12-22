@@ -43,9 +43,9 @@ describe('what the panel says of the viewer, at its head and by the button that 
     expect(byPage).toMatch(/^The saved page shows no diagram until the viewer is published\.$/)
   })
 
-  it('reads a fact that is a boolean beside the address, and its words of the viewer that is not published are typed in one file', () => {
+  it('reads a fact that is a boolean beside the address, and each sentence of the viewer that is not published is typed in one file: that of the head where the command line and the tool of an agent read it too', () => {
     expect(typeof VIEWER_IS_PUBLISHED).toBe('boolean')
-    const typed = sourcesOf('src').filter((file) => [EMBED_WORDS.notYet, EMBED_WORDS.pageNotYet].some((sentence) => read(file).includes(sentence)))
-    expect(typed).toEqual(['src/export/dialog/embed/embedWords.ts'])
+    const typedIn = (sentence: string): string[] => sourcesOf('src').filter((file) => read(file).includes(sentence))
+    expect([EMBED_WORDS.notYet, EMBED_WORDS.pageNotYet].map(typedIn)).toEqual([['src/embed/block/viewerNotYet.ts'], ['src/export/dialog/embed/embedWords.ts']])
   })
 })

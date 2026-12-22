@@ -3,6 +3,7 @@ import { describe } from '../../src/extend/format'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
+import { noRouteSaid } from '../addressWritten'
 import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from '../linked'
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
@@ -272,7 +273,7 @@ export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir,
   const notPressed = pressRefusal(req, thisComputerOnly)
   if (notPressed) return tell(told(403, `pack-install-${notPressed}`, NEEDS[notPressed]))
   const method = req.method ?? 'GET'
-  if (parts.length > 0) return fail(404, `There is no ${method} ${ROUTE}/${parts.join('/')}. See docs/api.md for the endpoints.`)
+  if (parts.length > 0) return fail(404, noRouteSaid(method, `${ROUTE}/${parts.join('/')}`))
   if (method !== 'POST') return fail(405, `${method} is not supported here. Use POST.`, { allow: ['POST'] })
   if (!saysJson(req)) return tell(told(415, 'needs-json', NEEDS_JSON))
 

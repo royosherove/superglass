@@ -1,9 +1,11 @@
 import { VIEWER_BASE } from '../../../embed/block/blockAddress.mjs'
+import { VIEWER_NOT_YET } from '../../../embed/block/viewerNotYet.ts'
 import { NAME } from '../../../name.mjs'
 
 /**
- * What the Export window says of the row Embed in HTML and of its panel, always. This file imports the name and
- * the address alone, so that whatever quotes a word of the panel reads it here.
+ * What the Export window says of the row Embed in HTML and of its panel, always. This file imports the name, the
+ * address and the sentence of a viewer that is not published, which the command line and the tool of an agent
+ * say too, and nothing else, so that whatever quotes a word of the panel reads it here.
  */
 
 /**
@@ -25,7 +27,7 @@ export const EMBED_WORDS = {
   lead: 'Paste this into a page of your own. The diagram shows there in 2D and 3D: people can look around and zoom, and cannot change it.',
   /** Said at the head of the panel once the viewer is published; until then `notYet` stands there. */
   loads: `A page with this block needs the internet: it loads the ${NAME.display} viewer from ${new URL(VIEWER_BASE).host} when it opens.`,
-  notYet: 'The viewer that shows the diagram is not published yet. Until it is, a page with this block shows one line of text in place of the diagram.',
+  notYet: VIEWER_NOT_YET,
   holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
   opensIn: 'Opens in',
   height: 'Height',

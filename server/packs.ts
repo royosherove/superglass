@@ -27,6 +27,7 @@ import { jsonOf } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
+import { noRouteSaid } from './addressWritten'
 import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
 import { EXTENSIONS_FOLDER, shelfHoldsAs } from './shelfFiles'
@@ -1006,7 +1007,7 @@ export function packRoute(ask: PackRouteAsk): void {
   const method = req.method ?? 'GET'
   const [id, what] = parts
   const there = parts.length === 0 || (parts.length === 2 && (what === ICONS || what === SHAPES || what === ICON_SET || what === PAGE))
-  if (!there) return fail(404, `There is no ${method} /api/packs/${parts.join('/')}. See docs/api.md for the endpoints.`)
+  if (!there) return fail(404, noRouteSaid(method, `/api/packs/${parts.join('/')}`))
   if (method !== 'GET') return fail(405, `${method} is not supported here. Use GET.`, { allow: ['GET'] })
   if (parts.length === 0) return send(res, 200, listPacks(dir))
 

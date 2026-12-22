@@ -4,12 +4,12 @@ import { bytes as sizeOf, plural } from '../cli/format'
 import { isPath, pathSaid } from '../cli/pathSaid'
 import { show, showId } from '../src/api/fields'
 import { summarize } from '../src/api/outline'
-import { BLOCK_CONTRACT, VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_BOUND } from '../src/embed/block/blockForm'
 import { blockPage } from '../src/embed/block/blockPage'
 import { BLOCK_OPTIONS } from '../src/embed/block/blockOptions'
 import type { BlockOption, BlockOptions } from '../src/embed/block/blockOptions'
-import { BLOCK_SAID, embedSaid } from '../src/embed/block/blockSaid'
+import { BLOCK_SAID, embedSaid, notYetSaid } from '../src/embed/block/blockSaid'
 import { asciiWhole } from '../src/embed/build/stageText'
 import { keptListed } from '../src/model/factoryFolder'
 import type { ArchDocument } from '../src/model/types'
@@ -88,9 +88,14 @@ const COPIED_IN_THE_APP = `The Export window of the app copies it: ${BLOCK_SAID.
 /** Said after the path of a written file that the sentence cannot say whole. */
 const PATH_IS_IN_THE_FACTS = ' Its path is not said whole here: the facts below name the file.'
 
-/** Registers embed_diagram. */
-export function registerEmbedTool(server: McpServer, given: EmbedToolGiven): void {
+/**
+ * Registers embed_diagram. While the viewer is not published its answer says so in one more line of what is to
+ * know of the block; the block and a file that is written are the same in both states. `published` is the fact
+ * as it is typed unless a caller hands in another.
+ */
+export function registerEmbedTool(server: McpServer, given: EmbedToolGiven, published: boolean = VIEWER_IS_PUBLISHED): void {
   const { onDiagram, say, diagramId, mostLetters, written } = given
+  const notYet = notYetSaid(published)
 
   server.registerTool(
     'embed_diagram',
@@ -133,7 +138,7 @@ export function registerEmbedTool(server: McpServer, given: EmbedToolGiven): voi
           ...(kept > 0 ? { keptFiles: kept } : {}),
         }
         const [long, drawn] = [letters(said.block.length), plural(shapes, 'shape')]
-        const holds = [...said.lines, ...(said.pastViewer ? [BLOCK_SAID.pastViewer] : [])]
+        const holds = [...said.lines, ...(said.pastViewer ? [BLOCK_SAID.pastViewer] : []), ...(notYet === undefined ? [] : [notYet])]
         const about = (first: string): string => [first, ...holds].join('\n')
         // What a kept file says is the words of somebody else, and a block holds it: such a block is the person's to copy.
         if (kept > 0) return say(about(`${showId(name)} keeps ${plural(kept, 'file')} of a factory folder. Its block (${long}, ${drawn}) holds what they say, so it is not handed to an agent. ${COPIED_IN_THE_APP}`), JSON.stringify(facts))

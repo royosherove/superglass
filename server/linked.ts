@@ -3,6 +3,7 @@ import { LINK_ADDRESS_SAYS, readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
 import type { DocumentErrorKind } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
+import { noRouteSaid } from './addressWritten'
 import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, listCopies, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts, KeptCopy, NotBrought } from './linkedCopies'
 import { LIST_COMMAND, copiesSaid } from './linkedList'
@@ -502,7 +503,7 @@ export interface LinkedRequest {
 
 export async function linkedRoute({ req, res, parts, thisComputerOnly, dir, send, fail }: LinkedRequest): Promise<void> {
   const method = req.method ?? 'GET'
-  if (parts.length > 0) return fail(404, `There is no ${method} /api/linked/${parts.join('/')}. See docs/api.md for the endpoints.`)
+  if (parts.length > 0) return fail(404, noRouteSaid(method, `/api/linked/${parts.join('/')}`))
   const tell = ({ status, body }: Told): void => send(res, status, body)
   const lists = method === 'GET'
   const notPressed = pressRefusal(req, thisComputerOnly)

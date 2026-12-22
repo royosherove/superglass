@@ -550,9 +550,6 @@ refused.
 A page with the block loads the viewer over the network when it is opened, a page that the command wrote and a
 page of your own alike, unless the browser has kept the viewer.
 
-The viewer is not published yet. Until it is, a page with the block shows one line of text in place of the
-diagram.
-
 The viewer is published by hand, by the Pages workflow of the repository: on the tag of a release, or on main
 between releases. A start by hand is a dry run unless its box is cleared: it builds and checks the viewer and
 publishes nothing. The `github-pages` environment of the repository decides which branches and tags may
@@ -1149,7 +1146,7 @@ $ superglass apply checkout ops.json --json
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
 | `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
-| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `note`, `picturesOutside`, `modelsOutside` and `out` only where there is one. With `--head`: `{ contract, script, head }` |
+| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, notPublished, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `notPublished` is the sentence of a viewer that is not published yet; `note`, `picturesOutside`, `modelsOutside`, `out` and `notPublished` only where there is one. With `--head`: `{ contract, script, head }` |
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
 | `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |

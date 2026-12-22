@@ -19,6 +19,7 @@ import type { Asker, Pile, ShelfAnswer, ShelfKeeper, ShelfOptions, StreamNews } 
 import { settle } from '../src/extend/taking'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument } from '../src/model/types'
+import { noRouteSaid } from './addressWritten'
 import { HISTORY_FOLDER } from './history'
 import { packWithSet } from './packs'
 import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileText } from './shelfFiles'
@@ -480,6 +481,6 @@ export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage,
       return answered(res, told(() => (action === 'undo' ? shelf.putBack(id, by) : shelf.putNewer(id, by))))
     }
 
-    return fail(404, `There is no ${method} /api/extensions/${parts.join('/')}. See docs/api.md for the endpoints.`)
+    return fail(404, noRouteSaid(method, `/api/extensions/${parts.join('/')}`))
   }
 }

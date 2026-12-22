@@ -7,10 +7,11 @@ import path from 'node:path'
 import { JSDOM } from 'jsdom'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { variableWritten } from '../../src/api/variables.mjs'
-import { BLOCK_CONTRACT, VIEWER_ADDRESS } from '../../src/embed/block/blockAddress.mjs'
+import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS } from '../../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../../src/embed/block/blockOptions'
 import type { BlockOptions } from '../../src/embed/block/blockOptions'
+import { BLOCK_SAID } from '../../src/embed/block/blockSaid'
 import { blockOf, bodyOf, HOSTILE } from '../../src/embed/block/blockTestkit'
 import { makeBlock, SCRIPT_LINE } from '../../src/embed/block/makeBlock'
 import { readBlock } from '../../src/embed/block/readBlock'
@@ -24,11 +25,13 @@ import { NAME, TECH } from '../../src/name.mjs'
 import { LEGO_PERSON } from '../../src/solid/testing/figures'
 import { partsOf } from '../../src/solid/testing/partsOf'
 import { importsOf } from '../../src/testing/imports'
+import type { Command } from '../command'
 import { EXIT } from '../errors'
 import { bytes, keptAnswered } from '../format'
 import type { Io } from '../io'
 import { commandHelp, COMMANDS, run } from '../run'
 import type { DiagramHandle } from '../where'
+import { embedCommandWhile } from './embed'
 
 /** `superglass embed`: the block that shows a diagram in a page of a person's own, printed from a drawing file alone. */
 
@@ -47,6 +50,20 @@ vi.mock('../where', async (original) => {
   })
   const openDiagram: typeof real.openDiagram = (...args) => (server.answers === undefined ? real.openDiagram(...args) : Promise.resolve(answering() as DiagramHandle))
   return { ...real, openDiagram }
+})
+
+/**
+ * Whether the viewer is published, as a row says it: the command of the list is then the command of that state.
+ * Every row but those of the state holds the command of a published viewer. Left unsaid, it is the command as
+ * the list holds it, which reads the fact where it is typed.
+ */
+const viewer = vi.hoisted(() => ({ published: true as boolean | undefined }))
+
+vi.mock('./embed', async (original) => {
+  const real = await original<typeof import('./embed')>()
+  const ofTheRow = (): Command => (viewer.published === undefined ? real.embedCommand : real.embedCommandWhile(viewer.published))
+  const embedCommand: Command = { ...real.embedCommandWhile(true), run: (ctx, args) => ofTheRow().run(ctx, args) }
+  return { ...real, embedCommand }
 })
 
 /** The maker as it is, with its calls counted: a row can hold that no block was made. */
@@ -468,6 +485,73 @@ describe('the note of a heavy block', () => {
     expect(Object.keys(answer).slice(8, 10)).toEqual(['options', 'note'])
     expect(answer.note).toBe('this block is 262.1 kB: a page with it opens slower.')
     expect('note' in JSON.parse((await line(folder, 'embed', file, '--json', '--head')).out)).toBe(false)
+  })
+})
+
+describe('while the viewer is not published', () => {
+  const NOTE = `Note: ${BLOCK_SAID.notYet}`
+
+  /** One command line as the command of a state answers it; the rows after it hold a published viewer again. */
+  async function lineWhile(published: boolean | undefined, folder: string, ...args: string[]): Promise<Ran> {
+    viewer.published = published
+    try {
+      return await line(folder, ...args)
+    } finally {
+      viewer.published = true
+    }
+  }
+
+  it.each([
+    ['the block', []],
+    ['the element alone', ['--body']],
+  ] as const)('one note on standard error says so, and standard output is %s, to the byte as of a published viewer', async (_what, flags) => {
+    const { folder, file } = await laid(orchard())
+    const published = await line(folder, 'embed', file, ...flags)
+    expect(await lineWhile(false, folder, 'embed', file, ...flags)).toEqual({ ...published, err: NOTE })
+    expect(published.err).toBe('')
+  })
+
+  it('the note is the last one: the notes of a published viewer stand before it as they are', async () => {
+    const { folder, file } = await laid(drawingOfLength(262_144))
+    const published = await line(folder, 'embed', file)
+    expect(published.err).toMatch(/^Note: this block is /)
+    expect((await lineWhile(false, folder, 'embed', file)).err).toBe(`${published.err}\n${NOTE}`)
+  })
+
+  it('a page of -o is written to the byte as of a published viewer, and the note stands beside the line that says where', async () => {
+    const { folder, file } = await laid(orchard())
+    const published = await line(folder, 'embed', file, '-o', 'before.html')
+    const ran = await lineWhile(false, folder, 'embed', file, '-o', 'after.html')
+    expect(ran).toEqual({ code: EXIT.ok, out: published.out.replace('before.html', 'after.html'), err: NOTE })
+    expect(await readFile(path.join(folder, 'after.html'))).toEqual(await readFile(path.join(folder, 'before.html')))
+  })
+
+  it('with --json it is the key notPublished, which holds the sentence, and no line: every other key is as of a published viewer', async () => {
+    const { folder, file } = await laid(orchard())
+    const ran = await lineWhile(false, folder, 'embed', file, '--json')
+    const answer = JSON.parse(ran.out) as Record<string, unknown>
+    expect(ran.err).toBe('')
+    expect(Object.keys(answer).slice(8, 11)).toEqual(['options', 'notPublished', 'file'])
+    expect(answer).toEqual({ ...(JSON.parse((await line(folder, 'embed', file, '--json')).out) as object), notPublished: BLOCK_SAID.notYet })
+  })
+
+  it('--head says nothing of it: it prints no block', async () => {
+    const folder = await ownFolder()
+    expect(await lineWhile(false, folder, 'embed', '--head')).toEqual({ code: EXIT.ok, out: SCRIPT_LINE, err: '' })
+    expect(JSON.parse((await lineWhile(false, folder, 'embed', '--head', '--json')).out)).toEqual({ contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE })
+  })
+
+  it('the help says the note for as long as the viewer is not published, and names the key in both states', () => {
+    const [notYet, published] = [false, true].map((state) => commandHelp(embedCommandWhile(state)).replace(/\s+/g, ' '))
+    const SAID = 'The viewer is not published yet, and a note on standard error says so. Until it is, a page with the block shows one line of text in place of the diagram.'
+    expect(notYet.split(` ${SAID}`).join('')).toBe(published)
+    expect(published).not.toContain('not published yet,')
+    expect(published).toMatch(/modelsOutside, out, notPublished, id, .*; notPublished is the sentence of a viewer that is not published yet; note, picturesOutside, modelsOutside, out and notPublished only where there is one/)
+  })
+
+  it('the command of the list reads the fact where it is typed', async () => {
+    const { folder, file } = await laid(orchard())
+    expect((await lineWhile(undefined, folder, 'embed', file)).err).toBe(VIEWER_IS_PUBLISHED ? '' : NOTE)
   })
 })
 
