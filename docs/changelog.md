@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - The workflow that publishes the viewer of embedded diagrams can be started on main between
   releases, not only on the tag of a release. A start by hand is a dry run unless its box is
