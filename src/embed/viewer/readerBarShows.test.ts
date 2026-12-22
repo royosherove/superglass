@@ -67,9 +67,15 @@ describe('the room that the bar takes of what stands at the left of the frame', 
     expect([wordsOfTheBar(false, false), wordsOfTheBar(true, false), wordsOfTheBar(false, true), wordsOfTheBar(true, true)]).toEqual(['plain', 'withLayers', 'withViews', 'withBoth'])
   })
 
-  it('with the word Views, and with both words: more by half of what the words add to the bar, and the two words add what each adds alone', () => {
-    const [plain, views, both] = [roomOfTheBar(false), roomOfTheBar(false, true), roomOfTheBar(true, true)]
-    const added = BAR_WIDE.withViews - BAR_WIDE.plain
-    expect([added > 0, views.half - plain.half, views.under - plain.under, both.half - plain.half, BAR_WIDE.withBoth - BAR_WIDE.withLayers]).toEqual([true, added / 2, added, (BAR_WIDE.withBoth - BAR_WIDE.plain) / 2, added])
+  it('on the whole screen the bar has Find, alone where it has neither Layers nor Views: wider than the bar of the small frame, and it takes more room by half of that', () => {
+    const [plain, find] = [roomOfTheBar(false), roomOfTheBar(false, false, true)]
+    const added = BAR_WIDE.withFind - BAR_WIDE.plain
+    expect([wordsOfTheBar(false, false, true), wordsOfTheBar(true, false, true), wordsOfTheBar(false, true, true), added > 0, find.half - plain.half, find.under - plain.under]).toEqual(['withFind', 'withLayers', 'withViews', true, added / 2, added])
+  })
+
+  it('with the word Views, and with both words: more than the bar of the whole screen by half of what the words add to it, and the two words add what each adds alone', () => {
+    const [find, views, both] = [roomOfTheBar(false, false, true), roomOfTheBar(false, true), roomOfTheBar(true, true)]
+    const added = BAR_WIDE.withViews - BAR_WIDE.withFind
+    expect([added > 0, views.half - find.half, views.under - find.under, both.half - find.half, BAR_WIDE.withBoth - BAR_WIDE.withLayers]).toEqual([true, added / 2, added, (BAR_WIDE.withBoth - BAR_WIDE.withFind) / 2, added])
   })
 })

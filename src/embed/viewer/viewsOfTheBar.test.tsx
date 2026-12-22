@@ -123,12 +123,12 @@ describe('the saved views in the bar of a reader', () => {
     const three = [names(), word()?.textContent, word()?.getAttribute('aria-label'), word()?.getAttribute('aria-expanded'), word()?.parentElement?.previousElementSibling?.tagName, word()?.getAttribute('aria-keyshortcuts')]
     act(() => useDoc.getState().setDocument(withViews([OVENS])))
     expect([three, names()]).toEqual([
-      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'views', 'screen'], VIEW_WORDS.shows, VIEW_WORDS.does, 'false', 'SPAN', null],
-      ['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'screen'],
+      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'views', 'find', 'screen'], VIEW_WORDS.shows, VIEW_WORDS.does, 'false', 'SPAN', null],
+      ['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'find', 'screen'],
     ])
   })
 
-  it('the bar that has the word may fold onto a second row and its place keeps no room at the sides; a bar without the word stays on one row, on the whole screen and in the small frame', () => {
+  it('the bar of the whole screen may fold onto a second row and its place keeps no room at the sides, with the word and without it; the bar of the small frame stays on one row', () => {
     const folds = () => [bar().style.flexWrap, bar().parentElement?.style.padding]
     drawn()
     const small = folds()
@@ -138,7 +138,7 @@ describe('the saved views in the bar of a reader', () => {
     expect([small, withTheWord, folds()]).toEqual([
       ['', '0px 12px'],
       ['wrap', '0px'],
-      ['', '0px 12px'],
+      ['wrap', '0px'],
     ])
   })
 

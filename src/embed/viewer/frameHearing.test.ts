@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hearTheFrame } from './frameHearing'
+import { hearTheFrame, tellFound } from './frameHearing'
 import type { FrameHears } from './frameHearing'
 
 let stop: () => void = () => {}
@@ -91,5 +91,14 @@ describe('what the frame of an embedded diagram hears of its reader', () => {
     stop = hearTheFrame(window, {})
     for (const kind of ['pointerenter', 'pointerleave', 'pointerdown', 'keydown', 'wheel']) happens(kind)
     expect(heard).toEqual([])
+  })
+
+  it('tells whoever asks that the reader went to a shape by Find, each in the order of asking, and nobody once the last one has stopped', () => {
+    const told: string[] = []
+    const stops = [hearTheFrame(window, { found: (shape) => void told.push(`first ${shape}`) }), hearTheFrame(window, { key: () => {} }), hearTheFrame(window, { found: (shape) => void told.push(`third ${shape}`) })]
+    tellFound(window, 'kiln')
+    stops.forEach((stop) => stop())
+    tellFound(window, 'oven')
+    expect(told).toEqual(['first kiln', 'third kiln'])
   })
 })

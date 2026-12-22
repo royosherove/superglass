@@ -11,6 +11,7 @@ import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import { hearTheFrame } from '../frameHearing'
 import { PLATE } from '../plateLook'
+import { typedIntoAField } from '../readerBarActs'
 import { SIDES } from '../../../ui/neighbours/map'
 import { CARD_WIDTH, cornerFor, FROM_EDGE, roomForACard, UNDER_THE_BAR } from './cardPlace'
 import type { CardPlace, Size } from './cardPlace'
@@ -38,7 +39,9 @@ import { hasNeighbours, worthACard } from './worthACard'
  * long as a tooltip of the app waits. It goes when the pointer leaves the shape or the frame, at a press, at a
  * key, at a touch and when the page moves the frame in its window, and stays away until a mouse or a pen moves
  * again with no button held: a finger brings no card. At a turn of the wheel and at any move of the view it
- * goes and the rest begins anew, as on the canvas. It comes and goes at once, with no move. Nothing of it takes
+ * goes and the rest begins anew, as on the canvas. A shape that the reader went to by "Find" counts as pointed
+ * at though no mouse points, until a press, a touch, a key or another shape that the stage lights; a key that
+ * is typed into a field is the field's and takes no card away. It comes and goes at once, with no move. Nothing of it takes
  * a pointer or the keyboard. A screen reader is told the head of the card, its name and its kind, without
  * haste, by a line of its own: the card itself is in no region that is spoken, so the words of a person are
  * not read aloud.
@@ -167,22 +170,28 @@ export function ShapeCard() {
   /** The turns of the wheel and the moves of the view so far: at each the rest begins anew. */
   const [moves, setMoves] = useState(0)
   const [rested, setRested] = useState<ID | null>(null)
+  /** The shape that the reader went to by "Find", which lit it: it counts as pointed at while the stage lights it. */
+  const [found, setFound] = useState<ID | null>(null)
+  if (found !== null && pointed !== found) setFound(null)
   useLayoutEffect(() => {
-    const goes = (): void => setAway(true)
+    const goes = (): void => {
+      setAway(true)
+      setFound(null)
+    }
     const moved = (): void => setMoves((count) => count + 1)
     const over = (pointer: PointerEvent): void => {
       if (pointer.buttons === 0) setAway(false)
     }
-    return hearTheFrame(window, { over, away: goes, touch: goes, press: goes, key: goes, wheel: moved, shifted: goes })
+    return hearTheFrame(window, { over, away: goes, touch: goes, press: goes, key: (pressed) => void (typedIntoAField(pressed) || goes()), wheel: moved, shifted: goes, found: setFound })
   }, [])
   useEffect(() => {
-    if (pointed === null || away) return
+    if (pointed === null || (away && pointed !== found)) return
     const rest = window.setTimeout(() => setRested(pointed), HOVER_DELAY)
     return () => {
       window.clearTimeout(rest)
       setRested(null)
     }
-  }, [pointed, away, moves])
+  }, [pointed, away, moves, found])
   useEffect(() => {
     if (rested === null) return
     const stoodAt = placeWord(rested)

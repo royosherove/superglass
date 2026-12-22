@@ -68,10 +68,11 @@ const placeBeside = ({ half, under }: RoomOfTheBar, folds?: number): CSSProperti
   gap: '4px',
   pointerEvents: 'none',
 })
-/** The place beside the bar as it is in the small frame, and beside the bar that has its word "Layers", its word "Views" or both. */
+/** The place beside the bar as it is in the small frame, and beside the bar of the whole screen, which may fold: with "Find" alone, and with its word "Layers", its word "Views" or both. */
 const PLACE: Record<WordsOfTheBar, CSSProperties> = {
   plain: placeBeside(roomOfTheBar(false)),
-  withLayers: placeBeside(roomOfTheBar(true)),
+  withFind: placeBeside(roomOfTheBar(false, false, true), BAR_WIDE.withFind),
+  withLayers: placeBeside(roomOfTheBar(true), BAR_WIDE.withLayers),
   withViews: placeBeside(roomOfTheBar(false, true), BAR_WIDE.withViews),
   withBoth: placeBeside(roomOfTheBar(true, true), BAR_WIDE.withBoth),
 }
@@ -95,7 +96,7 @@ export function InsidePlate(): ReactElement {
   const stands = inside !== undefined
   const unopened = useWayInside((way) => way.unopened)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
-  const barHas = useDoc((s) => wordsOfTheBar(layersOffered(hasScreen, layersToTick(s.doc.layers)), viewsOffered(hasScreen, s.doc.views)))
+  const barHas = useDoc((s) => wordsOfTheBar(layersOffered(hasScreen, layersToTick(s.doc.layers)), viewsOffered(hasScreen, s.doc.views), hasScreen))
   useLayoutEffect(() => (stands ? hearTheFrame(window, { key: outByTheKey }) : undefined), [stands])
   useEffect(() => {
     if (!unopened) return

@@ -29,6 +29,16 @@ export const BAR_ACTS: Readonly<Record<BarControl, BarAct>> = {
   zoomIn: { keys: ['=', 'Shift+='], again: true, run: () => bridge.camera?.zoomBy(ZOOM_STEP) },
 }
 
+/**
+ * Whether a key came down in a field that its reader types into (the field of "Find", ./nameFinder.tsx). Such a
+ * key is the field's alone, whatever it is: an arrow, a Page key, Home, Backspace, a digit, a letter. Every
+ * table of keys of the viewer asks this before it answers a key (`controlOfKey`, `keyOfTheScreen`, `isTheWayOut`).
+ */
+export function typedIntoAField(pressed: KeyboardEvent): boolean {
+  const into = pressed.target as Partial<Element> | null
+  return into?.matches?.('input, textarea, [contenteditable]') === true
+}
+
 /** The key of a control as the keyboard at hand shows it. */
 export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[control].keys[0])
 
@@ -36,10 +46,10 @@ export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[co
  * The control whose key was pressed, or nothing. A key held with Ctrl, Cmd or Alt is the browser's. So is a key
  * that says a name and types no letter, wherever it stands: an arrow, End or Page Down of a number pad whose
  * Num Lock is off, a dead key, a key of an input method. So is an event that says no key at all. A key held
- * down runs only what runs again.
+ * down runs only what runs again. A key that is typed into a field is the field's.
  */
 export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
-  if (pressed.ctrlKey || pressed.metaKey || pressed.altKey || pressed.key?.length !== 1) return undefined
+  if (typedIntoAField(pressed) || pressed.ctrlKey || pressed.metaKey || pressed.altKey || pressed.key?.length !== 1) return undefined
   const chords = chordsFromEvent(pressed)
   const controls = Object.keys(BAR_ACTS) as BarControl[]
   return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
@@ -78,10 +88,10 @@ export const moveTheDrawing = ([across, down]: Way): void => bridge.camera?.panB
  * two views or more Right and Page Down walk to the next view, Left and Page Up to the one before, and Home to
  * the first: once a press, however long the key is held. With fewer the four arrows move the drawing, again
  * and again while held. A key held with Shift, Ctrl, Cmd or Alt is the browser's, and in the small frame every
- * one of these keys is the page's.
+ * one of these keys is the page's. A key that is typed into a field is the field's.
  */
 export function keyOfTheScreen(pressed: KeyboardEvent, views: number): { walk: Walk } | { move: Way } | undefined {
-  if (!onScreen() || pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) return undefined
+  if (!onScreen() || typedIntoAField(pressed) || pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) return undefined
   const [walk, move] = [WALKS.get(pressed.key), MOVES.get(pressed.key)]
   if (views < 2) return move && { move }
   return walk === undefined || pressed.repeat ? undefined : { walk }
@@ -97,10 +107,10 @@ export const outKeyShown = (): string => formatChord(OUT_KEY)
  * Whether a key that came down is the reader's way out of a diagram inside. It is asked only while one is open
  * (./insidePlate.tsx): at the top diagram the key is left to the page. A key held down is one press. With
  * another key held it is the browser's. While the frame has the whole screen the key is the browser's own way
- * back to the page, and is not taken.
+ * back to the page, and is not taken. Nor is it taken while it is typed into a field.
  */
 export function isTheWayOut(pressed: KeyboardEvent): boolean {
-  return pressed.key === OUT_KEY && !pressed.repeat && !(pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) && !onScreen()
+  return pressed.key === OUT_KEY && !typedIntoAField(pressed) && !pressed.repeat && !(pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) && !onScreen()
 }
 
 /**

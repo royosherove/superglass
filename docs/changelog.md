@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- On the whole screen an embedded diagram has a third word in its bar: Find. Press it and a small
+  field opens with the keyboard in it. Type a few letters and the shapes of the open diagram that
+  match are listed by name, the best match first: eight at the most, with a line that says how
+  many more there are. Down and Up walk the names. Enter, or a press on a name, moves the view to
+  that shape and lights it, and its card comes where the shape has one. A screen reader says how
+  many shapes were found, and a name once you walk to it. While you type, no key turns the view
+  or walks the saved views. Press Find again to close the field; Esc closes it too where the
+  browser passes the key on, though on the whole screen most browsers keep Esc as their way back
+  to the page. However you leave the whole screen, the field closes and the diagram in the page
+  shows what it showed there before. Inside a shape Find looks in the diagram there. It finds
+  shapes, not connectors, and a very long name by its first 200 letters. What you type stays in
+  the field: it is not sent or kept anywhere. Only one of the three lists, Layers, Views and Find,
+  is open at a time, and a list no longer runs past the left edge of a narrow screen. We tried it
+  in Chrome only. The viewer file grew by 11,576 bytes (4,110 packed).
 - In a diagram that stands in a web page, click the small 3D model beside a shape to go into the
   diagram inside it, as in the app. Before, only the mark in the corner of the shape went
   inside. A drag that starts on the model still moves the drawing, and the right button on the

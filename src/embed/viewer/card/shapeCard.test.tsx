@@ -11,6 +11,7 @@ import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
+import { tellFound } from '../frameHearing'
 import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { FROM_EDGE, UNDER_THE_BAR } from './cardPlace'
 import { cardSays, WORDS_AT_MOST } from './cardSays'
@@ -244,6 +245,40 @@ describe('the card of a shape of an embedded diagram', () => {
     restsOn('kiln')
     happens('pointerdown', { pointerType: 'touch' }, document.body)
     expect([byTouch, card()]).toEqual([null, null])
+  })
+
+  it('comes for a shape that the reader went to by Find though no mouse points, after the wait of the app; a key that is typed into a field leaves it, and it goes at a key outside a field and at a press', () => {
+    mounted(kilnAnd())
+    const found = (): void => {
+      stageLights('kiln')
+      act(() => tellFound(window, 'kiln'))
+    }
+    const field = document.body.appendChild(document.createElement('input'))
+    found()
+    waits(HOVER_DELAY - 1)
+    const before = card()
+    waits(1)
+    const came = lines()
+    happens('keydown', { key: 'Enter' }, field)
+    const typed = lines()
+    happens('keydown', { key: 'Enter' }, document.body)
+    const afterAKey = card()
+    found()
+    waits(HOVER_DELAY)
+    const again = lines()
+    happens('pointerdown', { pointerType: 'mouse' }, document.body)
+    waits(HOVER_DELAY * 4)
+    expect([before, came, typed, afterAKey, again, card()]).toEqual([null, KILN, KILN, null, KILN, null])
+  })
+
+  it('a shape that Find lit and the stage lights no more is found no longer: a finger that lights it later brings no card', () => {
+    mounted(kilnAnd('vat'))
+    stageLights('kiln')
+    act(() => tellFound(window, 'kiln'))
+    stageLights('vat')
+    stageLights('kiln')
+    waits(HOVER_DELAY * 4)
+    expect(card()).toBeNull()
   })
 
   it('is not there in a frame too small for it, nor for a shape that the camera does not see', () => {

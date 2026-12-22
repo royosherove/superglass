@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAN_STEP as PAN_OF_THE_APP, viewCommands, WAYS, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
 import { formatChord, isFunctionKey } from '../../commands/registry'
@@ -9,7 +11,7 @@ import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { BAR_ACTS, controlOfKey, isTheWayOut, keyOfTheScreen, keyShown, moveTheDrawing, OUT_KEY, outKeyShown, PAN_STEP, turnScreen, ZOOM_STEP } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, isTheWayOut, keyOfTheScreen, keyShown, moveTheDrawing, OUT_KEY, outKeyShown, PAN_STEP, turnScreen, typedIntoAField, ZOOM_STEP } from './readerBarActs'
 import type { BarControl } from './readerBarWords'
 
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
@@ -238,5 +240,50 @@ describe('the keys of a drawing whose frame has the whole screen', () => {
     bridge.camera = null
     expect([['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home'].some(isFunctionKey), () => moveTheDrawing([1, 0])]).toEqual([false, expect.any(Function)])
     expect(() => moveTheDrawing([1, 0])).not.toThrow()
+  })
+})
+
+describe('a key that is typed into a field', () => {
+  /** The key as it comes down in `tag`, heard where the frame hears its keys: at the window. */
+  function typedInto(tag: string, typed: string, held: KeyboardEventInit = {}): KeyboardEvent {
+    const into = document.body.appendChild(document.createElement(tag))
+    let heard: KeyboardEvent | undefined
+    const hear = (pressed: KeyboardEvent): void => void (heard = pressed)
+    window.addEventListener('keydown', hear)
+    into.dispatchEvent(new KeyboardEvent('keydown', { key: typed, code: typed, bubbles: true, ...held }))
+    window.removeEventListener('keydown', hear)
+    into.remove()
+    return heard!
+  }
+  /** Every key that a table of the viewer answers, and the keys of a field that no table answers yet. */
+  const KEYS = [...Object.values(BAR_ACTS).flatMap((act) => act.keys.map((chord) => chord.replace('Shift+', ''))), 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home', OUT_KEY, 'Backspace', 'a', 'l', 'v', 'Z', ' ']
+  /** What the three tables of keys answer to a key, for a drawing with `views` saved views. */
+  const answered = (pressed: KeyboardEvent, views: number) => [controlOfKey(pressed), keyOfTheScreen(pressed, views), isTheWayOut(pressed)]
+  const SOURCES = join(__dirname)
+
+  afterEach(() => screen.reset())
+
+  it('is the field’s alone: no table of keys answers it, in the small frame and on the whole screen, with saved views and without', () => {
+    const nothing = [undefined, undefined, false]
+    const inTheSmallFrame = KEYS.flatMap((typed) => [answered(typedInto('input', typed), 0), answered(typedInto('input', typed), 3)])
+    screen.change(document.documentElement)
+    const onTheScreen = KEYS.flatMap((typed) => [answered(typedInto('input', typed), 0), answered(typedInto('input', typed), 3), answered(typedInto('textarea', typed), 3)])
+    expect([inTheSmallFrame, onTheScreen]).toEqual([inTheSmallFrame.map(() => nothing), onTheScreen.map(() => nothing)])
+  })
+
+  it('the same keys are answered where they come down on a control or on the stage: a digit by the bar, an arrow by the whole screen, Escape by the way out', () => {
+    expect([controlOfKey(typedInto('button', '2')), isTheWayOut(typedInto('div', OUT_KEY)), typedIntoAField(typedInto('button', '2')), typedIntoAField(key('2', 'Digit2'))]).toEqual(['flat', true, false, false])
+    screen.change(document.documentElement)
+    expect([keyOfTheScreen(typedInto('button', 'ArrowRight'), 2), keyOfTheScreen(typedInto('div', 'ArrowLeft'), 0)]).toEqual([{ walk: 1 }, { move: [-1, 0] }])
+  })
+
+  it('every table of keys asks the one rule: each function of the acts that reads a key, and the acts are the only file of the viewer that reads which key came down', () => {
+    const acts = readFileSync(join(SOURCES, 'readerBarActs.ts'), 'utf8')
+    const tables = [...acts.matchAll(/export function (\w+)\(pressed: KeyboardEvent.*\n([\s\S]*?)\n\}/g)].filter(([, name]) => name !== 'typedIntoAField')
+    expect(tables.map(([, name]) => name)).toEqual(['controlOfKey', 'keyOfTheScreen', 'isTheWayOut'])
+    expect(tables.filter(([, , body]) => !body.includes('typedIntoAField(pressed)')).map(([, name]) => name)).toEqual([])
+    const sources = readdirSync(SOURCES, { recursive: true, encoding: 'utf8' }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    const readAKey = sources.filter((file) => /pressed\.key\b|chordsFromEvent\(/.test(readFileSync(join(SOURCES, file), 'utf8')))
+    expect(readAKey.sort()).toEqual(['nameFinder.tsx', 'readerBarActs.ts'])
   })
 })

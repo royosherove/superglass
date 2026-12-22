@@ -203,7 +203,7 @@ test('in the small frame the bar has no word for layers; on the whole screen a t
   expect(before.drawn).toEqual({ l_bakehouse: 100, l_sales: 100 })
 
   await turnTheScreen(page, stage, frame, 'IFRAME')
-  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'screen'], 'Layers', 'false', 0])
+  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'find', 'screen'], 'Layers', 'false', 0])
   await word(stage).click()
   expect([await word(stage).getAttribute('aria-expanded'), await read(stage), await showAll(stage).getAttribute('aria-disabled')]).toEqual(['true', [['Bakehouse', 'true'], ['Sales', 'true']], 'true'])
 
@@ -296,7 +296,7 @@ test('the list is of the open diagram: inside a shape it holds the layers of the
   await turnTheScreen(page, first.stage, first.frame, 'IFRAME')
   await word(first.stage).click()
   expect(await goInside(first.stage, 'n_oven')).toBe(true)
-  await expect.poll(() => controls(first.stage)).toEqual([...FIVE, 'screen'])
+  await expect.poll(() => controls(first.stage)).toEqual([...FIVE, 'find', 'screen'])
   expect(await list(first.stage).count()).toBe(0)
   await first.stage.getByRole('button', { name: 'Out', exact: true }).click()
   await expect.poll(() => read(first.stage)).toEqual([['Bakehouse', 'true'], ['Sales', 'true']])
@@ -312,7 +312,7 @@ test('a tick is of the layer of its diagram: with a layer taken off outside, the
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_bakehouse: 100, l_sales: 0 })
 
   expect(await goInside(stage, 'n_oven')).toBe(true)
-  await expect.poll(() => controls(stage)).toEqual([...FIVE, 'screen'])
+  await expect.poll(() => controls(stage)).toEqual([...FIVE, 'find', 'screen'])
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_sales: 100 })
 
   await stage.getByRole('button', { name: 'Out', exact: true }).click()
@@ -376,7 +376,7 @@ test('the bar is as wide as the table of its widths says, within a pixel: with n
   await turnTheScreen(page, stage, frame, 'IFRAME')
   await expect(word(stage)).toHaveCount(1)
   const onTheScreen = [await controls(stage), await wide()] as const
-  expect([small[0], Math.abs(small[1] - BAR_WIDE.plain) <= 1, onTheScreen[0], Math.abs(onTheScreen[1] - BAR_WIDE.withLayers) <= 1], `the bar is ${small[1]} px and ${onTheScreen[1]} px wide`).toEqual([[...FIVE, 'screen'], true, [...FIVE, 'layers', 'screen'], true])
+  expect([small[0], Math.abs(small[1] - BAR_WIDE.plain) <= 1, onTheScreen[0], Math.abs(onTheScreen[1] - BAR_WIDE.withLayers) <= 1], `the bar is ${small[1]} px and ${onTheScreen[1]} px wide`).toEqual([[...FIVE, 'screen'], true, [...FIVE, 'layers', 'find', 'screen'], true])
   expect(said).toEqual([])
 })
 
@@ -418,7 +418,7 @@ test('on the whole screen, inside a diagram that shows two layers under a shape 
     30,
     {
       620: { shared: 0, underTheBar: true, flat: 'true', inside: 1 },
-      700: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
+      700: { shared: 0, underTheBar: true, flat: 'true', inside: 1 },
       768: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
       900: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
       1000: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },

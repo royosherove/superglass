@@ -9,7 +9,7 @@ import { stageView } from '../../scene/stage/viewState'
 import { useDoc } from '../../store/docStore'
 import { goToView } from '../../ui/inspector/views'
 import { hearTheFrame } from './frameHearing'
-import { listUnder, nameInARow, ROW_LOOK } from './listOfTheBar'
+import { HEARD_ONLY, listUnder, nameInARow, ROW_LOOK } from './listOfTheBar'
 import { stageWasSent } from './openingView'
 import { keyOfTheScreen, moveTheDrawing } from './readerBarActs'
 import type { Walk } from './readerBarActs'
@@ -94,15 +94,21 @@ function keepTheSmallFrame(kept: Kept): void {
 }
 
 /**
- * Goes to a saved view of the open diagram as the app does, and keeps that the reader went to one. Answers
- * whether there was a stage to move. A view of the diagram that the small frame showed is laid back later:
- * the opening view of the drawing is told that the view on the stage is not of the reader's placing.
+ * Keeps, before a word of the bar sends the camera somewhere in the open diagram, that the reader went there.
+ * Answers whether there is a stage to move. A view of the diagram that the small frame showed is laid back
+ * later: the opening view of the drawing is told that the view on the stage is not of the reader's placing.
  */
-function goTo(view: SavedView, { views, small }: Kept): boolean {
+function keepBeforeGoing({ views, small }: Kept): boolean {
   const [camera, open] = [bridge.camera, openDiagram()]
   if (!camera) return false
   views.set(open, { ...(views.get(open) ?? showsNow(camera)), gone: true })
   if (open === small) stageWasSent(window, true)
+  return true
+}
+
+/** Goes to a saved view of the open diagram as the app does, and keeps that the reader went to one. Answers whether there was a stage to move. */
+function goTo(view: SavedView, kept: Kept): boolean {
+  if (!keepBeforeGoing(kept)) return false
   void goToView(view)
   return true
 }
@@ -135,6 +141,8 @@ interface ViewsOfTheBar {
   turn: () => void
   /** Closes the list. */
   close: () => void
+  /** For another word of the bar that sends the camera (./nameFinder.tsx), before it does: `keepBeforeGoing`. */
+  keep: () => boolean
 }
 
 /**
@@ -157,6 +165,7 @@ export function useViewsOfTheBar(hasScreen: boolean): ViewsOfTheBar {
   }
   const [kept] = useState<Kept>(() => ({ begun: false, views: new Map() }))
   const go = useCallback(({ view }: ViewRow): void => void (goTo(view, kept) && goneTo(view.id)), [kept])
+  const keep = useCallback((): boolean => keepBeforeGoing(kept), [kept])
   useEffect(() => {
     const keep = (): void => keepTheSmallFrame(kept)
     // The window has the size of the screen before the stage hears of it, and before the page is told of the screen.
@@ -211,11 +220,10 @@ export function useViewsOfTheBar(hasScreen: boolean): ViewsOfTheBar {
     ),
     turn: () => ask((was) => !was),
     close: () => ask(false),
+    keep,
   }
 }
 
-/** A line that is said and not drawn. */
-const HEARD_ONLY: CSSProperties = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }
 /** A row of the list holds its view from side to side. */
 const ITEM: CSSProperties = { flex: 'none', display: 'flex', flexDirection: 'column' }
 /** The view that was last gone to. */

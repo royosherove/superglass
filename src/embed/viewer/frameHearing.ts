@@ -1,8 +1,11 @@
+import type { ID } from '../../model/types'
+
 /**
  * What the frame of an embedded diagram hears of its reader, for whoever asks: the bar of the reader
  * (./readerBar.tsx) and the card of a shape (./card/shapeCard.tsx). A mouse or a pen is over the frame or has
  * left it; a touch is neither, and its press is a touch and no press. The frame is listened to once, however
- * many ask: each is told what it asked for, in the order of asking.
+ * many ask: each is told what it asked for, in the order of asking. One thing is told by the bar itself: that
+ * its reader went to a shape by "Find" (`tellFound`).
  */
 export interface FrameHears {
   /** A mouse or a pen came over the frame or moved there. */
@@ -18,6 +21,8 @@ export interface FrameHears {
   wheel?: () => void
   /** The page moved the frame in its window: the window shows more of the frame, or less. A frame that stays whole in the window while it moves is not told. */
   shifted?: () => void
+  /** The reader went to this shape by "Find" (./nameFinder.tsx), which lit it. */
+  found?: (shape: ID) => void
 }
 
 /** The listeners of a frame and those who are told. */
@@ -72,4 +77,9 @@ export function hearTheFrame(frame: Window, hears: FrameHears): () => void {
     hearing.stop()
     HEARINGS.delete(frame)
   }
+}
+
+/** Tells whoever hears the frame that its reader went to a shape by "Find"; nobody where nobody listens. */
+export function tellFound(frame: Window, shape: ID): void {
+  HEARINGS.get(frame)?.askers.forEach((asker) => asker.found?.(shape))
 }

@@ -1,15 +1,16 @@
 import { Expand, Shrink } from 'lucide-react'
-import { useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import type { CSSProperties, ReactNode, Ref, SyntheticEvent } from 'react'
 import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/screen'
 import { useUI } from '../../store/uiStore'
 import { hearTheFrame } from './frameHearing'
 import { beAGoodGuest } from './guestManners'
 import { useLayerTicks } from './layerTicks'
+import { useNameFinder } from './nameFinder'
 import { PLATE } from './plateLook'
 import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
-import { BAR_NAME, BAR_WORDS, LAYER_WORDS, SCREEN_WORDS, VIEW_WORDS } from './readerBarWords'
+import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 import { useViewsOfTheBar } from './viewsOfTheBar'
 
@@ -18,7 +19,7 @@ import { useViewsOfTheBar } from './viewsOfTheBar'
  * 3D, fits the drawing and zooms it, and whose last control shows the diagram on the whole screen and brings
  * the reader back, where the browser could give the whole screen to this frame. While the frame has the whole
  * screen the bar is longer by the words that the drawing has something for, each with a list under it:
- * "Layers" (./layerTicks.tsx) and "Views" (./viewsOfTheBar.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
+ * "Layers" (./layerTicks.tsx) and "Views" (./viewsOfTheBar.tsx), and by "Find" with its field (./nameFinder.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
  * the keyboard, while its list is open, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
  * the keyboard (./readerBarActs.ts).
@@ -32,7 +33,7 @@ const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right:
 
 /** The plate of the bar, with its controls in a row. */
 const BAR: CSSProperties = { display: 'flex', alignItems: 'center', gap: '2px', padding: '2px', ...PLATE }
-/** A bar that has the word "Views" folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
+/** The bar of the whole screen folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
 const FOLDS: CSSProperties = { flexWrap: 'wrap', justifyContent: 'center' }
 const TO_THE_SIDES: CSSProperties = { padding: 0 }
 const STANDS: CSSProperties = { opacity: 1, pointerEvents: 'auto' }
@@ -57,6 +58,8 @@ interface Drawn {
   /** Whether the list of the control is open, for a control that has one. */
   open?: boolean
   sign?: boolean
+  /** Where the control is held, for whoever gives it the keyboard. */
+  held?: Ref<HTMLButtonElement>
   run: () => void
 }
 
@@ -87,11 +90,13 @@ interface WithAList {
   close: () => void
 }
 
-/** The press on a word: its list opens or closes, and the list of the other word closes, so that one list is open at the most. */
-const oneList = (pressed: WithAList, other: WithAList) => (): void => {
-  other.close()
-  pressed.turn()
-}
+/** The press on a word: its list opens or closes, and the lists of the other words close, so that one list is open at the most. */
+const oneList =
+  (pressed: WithAList, ...others: WithAList[]) =>
+  (): void => {
+    others.forEach((other) => other.close())
+    pressed.turn()
+  }
 
 export function ReaderBar() {
   const in3d = useUI((ui) => ui.viewMode === '3d')
@@ -113,14 +118,21 @@ export function ReaderBar() {
   /** Asked once, before the bar is first drawn. A press that the browser refuses all the same ends the offer for the life of the frame. */
   const [screenOffered, offerScreen] = useState(screenCouldBeGiven)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
+  const bar = useRef<HTMLDivElement | null>(null)
+  /** The words of the whole screen and the field of Find go with the screen, and a control that goes with the keyboard in it tells nobody: once the screen is left, the bar asks whether a control of its own still has the keyboard. */
+  useEffect(() => {
+    if (!hasScreen && !bar.current?.contains(document.activeElement)) hear('focus gone')
+  }, [hasScreen])
   const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
   const layers = useLayerTicks(hasScreen)
   const views = useViewsOfTheBar(hasScreen)
-  const listed = layers.list !== null || views.list !== null
+  const finder = useNameFinder(hasScreen, views.keep)
+  const listed = layers.list !== null || views.list !== null || finder.list !== null
   useEffect(() => hear(listed ? 'list opened' : 'list closed'), [listed])
 
-  const drawn = ({ name, shows, does, keys, inUse, open, sign, run }: Drawn) => (
+  const drawn = ({ name, shows, does, keys, inUse, open, sign, held, run }: Drawn) => (
     <button
+      ref={held}
       type="button"
       data-control={name}
       aria-label={does}
@@ -137,8 +149,8 @@ export function ReaderBar() {
   const control = (name: BarControl, more?: { inUse?: boolean; sign?: boolean }) =>
     drawn({ name, ...BAR_WORDS[name], keys: { said: BAR_ACTS[name].keys.join(' '), shown: keyShown(name) }, run: BAR_ACTS[name].run, ...more })
   return (
-    <div style={views.offered ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
-      <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(views.offered ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
+    <div style={finder.offered ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
+      <div ref={bar} role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(finder.offered ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
         {control('flat', { inUse: !in3d })}
         {control('space', { inUse: in3d })}
         <span style={RULE} />
@@ -149,16 +161,23 @@ export function ReaderBar() {
         {layers.offered && <span style={RULE} />}
         {layers.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'layers', ...LAYER_WORDS, open: layers.list !== null, run: oneList(layers, views) })}
+            {drawn({ name: 'layers', ...LAYER_WORDS, open: layers.list !== null, run: oneList(layers, views, finder) })}
             {layers.list}
           </span>
         )}
         {views.offered && <span style={RULE} />}
         {views.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'views', ...VIEW_WORDS, open: views.list !== null, run: oneList(views, layers) })}
+            {drawn({ name: 'views', ...VIEW_WORDS, open: views.list !== null, run: oneList(views, layers, finder) })}
             {views.list}
             {views.said}
+          </span>
+        )}
+        {finder.offered && <span style={RULE} />}
+        {finder.offered && (
+          <span style={WITH_A_LIST}>
+            {drawn({ name: 'find', ...FIND_WORDS, open: finder.list !== null, held: finder.word, run: oneList(finder, layers, views) })}
+            {finder.list}
           </span>
         )}
         {screenOffered && <span style={RULE} />}

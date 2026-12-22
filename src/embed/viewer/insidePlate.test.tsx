@@ -15,7 +15,7 @@ import { InsidePlate, LINE_STANDS } from './insidePlate'
 import { drawingOfTwoLevels, IN_THE_MILL, IN_THE_SIEVE, MILL, SIEVE } from './insideTestkit'
 import { INSIDE_WORDS } from './insideWords'
 import { outKeyShown, turnScreen } from './readerBarActs'
-import { roomOfTheBar } from './readerBarShows'
+import { BAR_WIDE, roomOfTheBar, SECOND_ROW } from './readerBarShows'
 import { takeBack, useWayInside } from './wayInside'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -191,8 +191,11 @@ describe('the place of the plate beside the bar of the reader', () => {
 
   /** Where the place stands and how wide it may be, as its style says them once the page has reckoned what it can. */
   const place = () => [plate()?.parentElement?.style.top, plate()?.parentElement?.style.maxWidth]
-  /** The place beside a bar that takes this much room: under the bar in a frame narrower than `under`, and `half` from the middle beside it. */
-  const beside = ({ half, under }: { half: number; under: number }) => [`clamp(8px, ${under * 99}px - 9900vw, 56px)`, `min(20em, max(50% - ${half}px, min(clamp(0px, ${under * 99}px - 9900vw, 1000px), 100% - 16px)))`]
+  /** The place beside a bar that takes this much room: under the bar in a frame narrower than `under`, and `half` from the middle beside it; lower by a row in a frame narrower than `folds`, where the bar folds. */
+  const beside = ({ half, under }: { half: number; under: number }, folds?: number) => {
+    const top = `clamp(8px, ${under * 99}px - 9900vw, 56px)`
+    return [folds === undefined ? top : `calc(${top} + clamp(0px, ${folds * 99}px - 9900vw, ${SECOND_ROW}px))`, `min(20em, max(50% - ${half}px, min(clamp(0px, ${under * 99}px - 9900vw, 1000px), 100% - 16px)))`]
+  }
   /** The drawing of two levels with one layer more in the diagram of the mill: two layers show there. */
   function withTwoLayersInTheMill(): ArchDocument {
     const doc = drawingOfTwoLevels()
@@ -212,15 +215,16 @@ describe('the place of the plate beside the bar of the reader', () => {
     await act(() => turnScreen())
     const onTheScreen = place()
     await act(() => turnScreen())
-    expect([onTheScreen, place()]).toEqual([beside(roomOfTheBar(true)), beside(roomOfTheBar(false))])
+    expect([onTheScreen, place()]).toEqual([beside(roomOfTheBar(true), BAR_WIDE.withLayers), beside(roomOfTheBar(false))])
     expect(roomOfTheBar(true)).not.toEqual(roomOfTheBar(false))
   })
 
-  it('on the whole screen inside a diagram that shows one layer the bar has no word, and the place is as in the small frame', async () => {
+  it('on the whole screen inside a diagram that shows one layer the bar has Find alone, and the place reckons that bar and where it folds', async () => {
     drawnOver(drawingOfTwoLevels())
     goesIn(MILL)
     await act(() => turnScreen())
-    expect(place()).toEqual(beside(roomOfTheBar(false)))
+    expect(place()).toEqual(beside(roomOfTheBar(false, false, true), BAR_WIDE.withFind))
+    expect(roomOfTheBar(false, false, true)).not.toEqual(roomOfTheBar(false))
   })
 })
 

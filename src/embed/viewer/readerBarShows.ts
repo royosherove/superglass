@@ -8,19 +8,21 @@
 
 /**
  * How wide the bar is, in px, with its control of the whole screen, by the words that it has there
- * (`wordsOfTheBar`): none, "Layers" where the open diagram shows two layers or more (./layerTicks.tsx), "Views"
- * where it has two saved views or more (./viewsOfTheBar.tsx), or both. Browser cases hold each figure to the
- * bar as it is drawn (e2e/embed-layers.spec.ts, e2e/embed-views.spec.ts).
+ * (`wordsOfTheBar`): none in the small frame; on the whole screen "Find" (./nameFinder.tsx), and with it
+ * "Layers" where the open diagram shows two layers or more (./layerTicks.tsx), "Views" where it has two saved
+ * views or more (./viewsOfTheBar.tsx), or both. Browser cases hold each figure to the bar as it is drawn
+ * (e2e/embed-layers.spec.ts, e2e/embed-views.spec.ts, e2e/embed-find.spec.ts).
  */
-export const BAR_WIDE = { plain: 277, withLayers: 348, withViews: 343, withBoth: 414 } as const
+export const BAR_WIDE = { plain: 277, withFind: 331, withLayers: 402, withViews: 397, withBoth: 468 } as const
 
 /** The words that a bar has, as the table of its widths names them. */
 export type WordsOfTheBar = keyof typeof BAR_WIDE
 
-export const wordsOfTheBar = (layers: boolean, views: boolean): WordsOfTheBar => (layers ? (views ? 'withBoth' : 'withLayers') : views ? 'withViews' : 'plain')
+/** The words of a bar: "Layers" and "Views" are offered on the whole screen alone, so a bar that has one of them is on it. */
+export const wordsOfTheBar = (layers: boolean, views: boolean, onTheScreen = layers || views): WordsOfTheBar => (layers ? (views ? 'withBoth' : 'withLayers') : views ? 'withViews' : onTheScreen ? 'withFind' : 'plain')
 
 /**
- * How much taller the bar is where it folds onto a second row, in px: a bar that has the word "Views" folds in
+ * How much taller the bar is where it folds onto a second row, in px: the bar of the whole screen folds in
  * a frame narrower than itself, so that its last control, the way back from the whole screen, stays in sight.
  */
 export const SECOND_ROW = 36
@@ -38,9 +40,9 @@ export interface RoomOfTheBar {
   under: number
 }
 
-/** The room that the bar takes, for a bar that has the word "Layers", the word "Views", both or neither. */
-export function roomOfTheBar(withLayers: boolean, withViews = false): RoomOfTheBar {
-  const half = BAR_WIDE[wordsOfTheBar(withLayers, withViews)] / 2 + BESIDE
+/** The room that the bar takes, for a bar that has the word "Layers", the word "Views", both or neither, in the small frame or on the whole screen (`wordsOfTheBar`). */
+export function roomOfTheBar(withLayers: boolean, withViews = false, onTheScreen = withLayers || withViews): RoomOfTheBar {
+  const half = BAR_WIDE[wordsOfTheBar(withLayers, withViews, onTheScreen)] / 2 + BESIDE
   return { half, under: 2 * (half + LEAST_BESIDE) }
 }
 

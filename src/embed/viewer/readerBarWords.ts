@@ -34,5 +34,17 @@ export const LAYER_WORDS = { shows: 'Layers', does: 'Show or hide layers', showA
  */
 export const VIEW_WORDS = { shows: 'Views', does: 'Go to a saved view', unnamed: 'View' } as const
 
+/**
+ * The words of "Find", which the bar offers while the diagram has the whole screen (./nameFinder.tsx): what the
+ * control shows and does, and what its field says while nothing is typed.
+ */
+export const FIND_WORDS = {
+  shows: 'Find',
+  does: 'Find a shape by its name',
+  field: 'Type a name',
+  /** What a reader who hears the page is told when the list changes: how many shapes were found, listed or not. */
+  found: (count: number): string => (count === 0 ? 'No shape found' : count === 1 ? '1 shape found' : `${count} shapes found`),
+} as const
+
 /** A control of the bar, by its name in the table of words. */
 export type BarControl = keyof typeof BAR_WORDS
