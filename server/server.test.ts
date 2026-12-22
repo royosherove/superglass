@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { coloursOfEveryConnector, longIdConnectors } from '../src/api/testing/longAnswers'
 import { createDocument, createNode } from '../src/model/defaults'
 import { marksRead } from '../src/model/formatMarks'
 import type { ArchDocument } from '../src/model/types'
@@ -667,6 +668,30 @@ describe('errors and limits', () => {
   it('listens on 127.0.0.1 unless told otherwise', () => {
     expect(running.host).toBe('127.0.0.1')
     expect(running.url).toBe(`http://127.0.0.1:${running.port}`)
+  })
+
+  it('refuses a batch whose answers together would be longer than one batch may answer, in earnest and as a dry run: the file is what it was and no page is told', async () => {
+    const made = await call('POST', '/api/diagrams', { id: 'long-answers', document: longIdConnectors(2_000) })
+    expect(made.status).toBe(201)
+    const file = path.join(dir, 'long-answers.superglass.json')
+    const written = await readFile(file)
+    const stream = await listen('/api/diagrams/long-answers/events')
+    expect(await stream.next()).toEqual({ event: 'hello', data: { id: 'long-answers', revision: made.body.revision } })
+    // 602 colourings of every connector of this drawing are answered under the bound: the 603rd passes it.
+    for (const dry of ['', '?dryRun=1']) {
+      const refused = await call('POST', `/api/diagrams/long-answers/ops${dry}`, { ops: coloursOfEveryConnector(603) })
+      expect(refused.status).toBe(400)
+      expect(refused.body).toEqual({
+        error: 'ops[602] (updateWhere): the answers of this batch would be longer than one batch may answer (100,000,000 characters). Send the operations before this one as one batch, and the rest after it.',
+        opIndex: 602,
+      })
+    }
+    expect((await readFile(file)).equals(written)).toBe(true)
+    // The first thing a page hears after the two refusals is the next change, at the next revision.
+    const next = await call('POST', '/api/diagrams/long-answers/ops', { ops: coloursOfEveryConnector(1) })
+    expect(next.body.revision).toBe(made.body.revision + 1)
+    expect((await stream.next()).data).toMatchObject({ id: 'long-answers', kind: 'updated', revision: made.body.revision + 1 })
+    stream.close()
   })
 })
 

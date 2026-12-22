@@ -1,13 +1,13 @@
 import { clamp } from '../../model/geometry'
 
 /**
- * The ladder a carried shape climbs: which layer the pointer means, from how far it has travelled along the
- * stack in pixels of the screen. It is handed pixels and asks no camera, so the same rule holds at every zoom,
- * from every angle and at every Spread (at Spread 0 all sheets stand in one place, and the rungs stand
- * `RUNG_MIN_PX` apart).
+ * The ladder a carried shape climbs: which floor of the stack the pointer means, from how far it has travelled
+ * along the stack in pixels of the screen. It is handed pixels and asks no camera, so the same rule holds at every
+ * zoom, from every angle and at every Spread (at Spread 0 all sheets stand in one place, and the rungs stand
+ * `RUNG_MIN_PX` apart). Whoever asks hands in one sheet a floor: layers that stand side by side are one rung.
  *
- * A rung stands where its layer's sheet stands on the screen, however far away that is, and the pointer means
- * the rung it is nearest: on a sheet it means that sheet's layer. Three things keep that easy on the hand:
+ * A rung stands where its floor's sheets stand on the screen, however far away that is, and the pointer means
+ * the rung it is nearest: on a sheet it means that sheet's floor. Three things keep that easy on the hand:
  * - where the sheets crowd together (a squeezed or far-away stack) a rung would be too small a target, so a rung
  *   is never nearer than `RUNG_MIN_PX` to the one before it, counted outward from the shape's own layer;
  * - the first step is short however far apart the sheets stand (zoomed in, or a small drawing): the press is on

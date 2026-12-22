@@ -565,6 +565,47 @@ describe('contextHint', () => {
     )
   })
 
+  describe('the way to another layer in the 3D view, for a zone and for several shapes at rest', () => {
+    const ZONE = 'Drag to move the zone and the shapes inside it. Hold Shift and drag up or down to move them to another layer.'
+    const SEVERAL = 'Drag to move them together. Hold Shift and drag up or down to move them to another layer.'
+    const zone = { nodes: 1, edges: 0, onlyKind: 'zone' } as const
+    const several = [
+      { nodes: 2, edges: 0 },
+      { nodes: 3, edges: 2 },
+      { nodes: 1, edges: 1 },
+    ]
+    const in3d = (selection: HintContext['selection'], patch: Partial<HintContext> = {}): string => contextHint(ctx({ viewMode: '3d', selection, ...patch }))
+
+    it('tells a selected zone that Shift and a drag up or down takes it, with its shapes, to another layer', () => {
+      for (const isMac of [false, true]) expect(in3d(zone, { keys: keyNames(isMac) })).toBe(ZONE)
+    })
+
+    it('tells several selected shapes the same way, with connectors selected beside them too', () => {
+      for (const isMac of [false, true]) expect(several.map((selection) => in3d(selection, { keys: keyNames(isMac) }))).toEqual(several.map(() => SEVERAL))
+    })
+
+    it('names the key as the keyboard’s table does, in the sentence of one plain shape too', () => {
+      const keys = { ...keyNames(true), shift: 'Maj' }
+      const told = [zone, several[0], { nodes: 1, edges: 0, onlyKind: 'box' } as const].map((selection) => in3d(selection, { keys }))
+      expect(told.map((sentence) => /\. Hold Maj and drag up or down to move (it|them) to another layer\./.test(sentence))).toEqual([true, true, true])
+    })
+
+    it('is 120 letters at the most', () => {
+      expect([ZONE.length, SEVERAL.length]).toEqual([109, 89])
+    })
+
+    it('leaves the flat view what it says of a zone and of several shapes', () => {
+      expect(contextHint(ctx({ selection: zone }))).toBe('Drag to move the zone and the shapes inside it. Hold Option while dragging to move the zone alone.')
+      expect(several.map((selection) => contextHint(ctx({ selection })))).toEqual(several.map(() => 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'))
+    })
+
+    it('lets a lock speak first, and a whole group keep its own sentence', () => {
+      expect(in3d({ ...zone, locked: true })).toBe('This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.')
+      expect(in3d({ nodes: 3, edges: 0, locked: true })).toBe('These shapes are locked. Unlock them from the Edit menu to change them.')
+      expect(in3d({ nodes: 3, edges: 0, group: { kind: 'whole', shapes: 3, notSelected: 0 } })).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
+    })
+  })
+
   it('explains why a locked selection will not move', () => {
     expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', locked: true } }))).toBe(
       // Its text can still be edited (section 4.2), so "to change it" would promise too little.

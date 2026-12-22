@@ -1581,6 +1581,15 @@ const MAX_LAYERS = LIMITS.layers
 const MAX_WAYPOINTS = 200
 /** Most ops one batch may hold. */
 export const MAX_OPS = 10_000
+/**
+ * Most characters the answers of one batch may be together: each answer as JSON, with the warnings. Under a
+ * fifth of what one text holds, so that the whole answer of a batch is sent as one text, also where the end of
+ * the batch adds to its answers and where a dry run sends the drawing with them.
+ */
+export const MAX_ANSWERS = 100_000_000
+
+/** Said by the operation whose answer takes the answers of its batch past `MAX_ANSWERS`: what to send instead. */
+const ANSWERS_TOO_LONG = `the answers of this batch would be longer than one batch may answer (${MAX_ANSWERS.toLocaleString('en-US')} characters). Send the operations before this one as one batch, and the rest after it.`
 
 /**
  * The most work the layouts of one batch do between them before no further layout begins. Each layout tells what
@@ -8902,6 +8911,9 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const barsBehind: Context['barsBehind'] = new Set()
   const laidNow: Context['sankeysLaid'] = new Map()
   const headsRead: NonNullable<Context['headsRead']> = new Map()
+  // How long the answers are so far as JSON, and how many of the warnings are counted in it.
+  let answered = 0
+  let warned = 0
 
   ops.forEach((raw, index) => {
     const name = opName(raw)
@@ -8940,7 +8952,12 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
     const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
     const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
-    results.push(stood ? withoutLayersLeft(c, stood, answer) : answer)
+    const said = stood ? withoutLayersLeft(c, stood, answer) : answer
+    results.push(said)
+    // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
+    answered += JSON.stringify(said).length
+    for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
+    if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
     // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
     // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
     if (before) work.decisions = followDecisions(before, work).decisions

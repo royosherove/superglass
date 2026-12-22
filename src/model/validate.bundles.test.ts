@@ -11,11 +11,12 @@ function fileWith(value?: unknown): Record<string, unknown> {
   return saved
 }
 
+const SRC = 'src'
 /** Every file of the sources under a folder of src. */
 function sourcesUnder(folder: string): string[] {
-  return readdirSync(join('src', folder), { recursive: true, encoding: 'utf8' })
+  return readdirSync(join(SRC, folder), { recursive: true, encoding: 'utf8' })
     .filter((name) => /\.(ts|tsx|json)$/.test(name))
-    .map((name) => join('src', folder, name))
+    .map((name) => join(SRC, folder, name))
 }
 
 describe('the setting bundles in the file of a drawing', () => {
@@ -67,6 +68,6 @@ describe('the setting bundles in the file of a drawing', () => {
     const files = ['samples', 'drawio', 'import'].flatMap(sourcesUnder)
     expect(files.length).toBeGreaterThan(40)
     const naming = files.filter((file) => /\bbundles\b/.test(readFileSync(file, 'utf8')))
-    expect(naming.sort()).toEqual(['move.test.ts', 'move.ts'].map((name) => join('src', 'samples', 'bikeShare', name)))
+    expect(naming.sort()).toEqual(['move.test.ts', 'move.ts'].map((name) => join(SRC, 'samples', 'bikeShare', name)))
   })
 })

@@ -1,9 +1,9 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { constants, existsSync } from 'node:fs'
-import { appendFile, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
+import { access, appendFile, chmod, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DEFAULT_MAX_BODY } from '../server'
 import { shapesNamed, shapesUnderTheBound } from '../src/api/testing/large'
 import { createDocument } from '../src/model/defaults'
@@ -301,6 +301,23 @@ describe('a pipe whose reader bounds its silence', () => {
     expect(await refusalOf(readSource({ ...io(), pipeWithin: 50 }, through))).toMatchObject({ exit: EXIT.notFound, message: `${through} is a pipe that nobody wrote to for 0.05 seconds, not a file.` })
   })
 
+  it.skipIf(process.platform === 'win32')('is the bound of a pipe that this user may read and not write, in the same sentence', async (context) => {
+    const through = pipe('read-only')
+    await chmod(through, 0o444)
+    // Whatever becomes of the row, the pipe is opened to write once at its end: no opening stays in the system waiting for a writer.
+    onTestFinished(async () => {
+      await chmod(through, 0o644)
+      await (await open(through, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined))?.close()
+    })
+    // The row asks the system itself, not the command's own asking: whoever may write every file (root) proves nothing here.
+    const mayWriteItAnyway = await access(through, constants.W_OK).then(
+      () => true,
+      () => false,
+    )
+    if (mayWriteItAnyway) context.skip()
+    expect(await refusalOf(readSource({ ...io(), pipeWithin: 50 }, through))).toMatchObject({ exit: EXIT.notFound, message: `${through} is a pipe that nobody wrote to for 0.05 seconds, not a file.` })
+  })
+
   it.skipIf(process.platform === 'win32')('reads an empty list at once from a writer that opened the pipe and closed it with no byte', async () => {
     const through = pipe('closed-with-no-byte')
     const writer = spawn('sh', ['-c', ': > "$1"', 'sh', through], { stdio: 'ignore', timeout: 20_000 })
@@ -363,11 +380,40 @@ describe('the wait for a writer of a pipe', () => {
 
   it('ends where the awaited opening reaches the system after the own writer has opened: the own writer is held until it has answered, and closes last', async () => {
     const pipe = pipeReachedLate()
-    void awaitedWriter('/srv/lists/late', pipe.opens)
-      .ended()
+    void awaitedWriter('/srv/lists/late', pipe.opens, async () => true)
+      .then((writer) => writer.ended())
       .then(() => pipe.said.push('the wait has ended'))
     for (let turns = 0; turns < 4; turns++) await turn()
     expect(pipe.said).toEqual(['the own writer opens', 'the awaited opening answers', 'the awaited opening closes', 'the own writer closes', 'the wait has ended'])
+  })
+
+  /** What a wait does with a pipe, step by step: the asking whether the pipe may be written, then each opening as it is begun. */
+  function stepsOf(pipeMayBeWritten: boolean) {
+    const pipe = pipeReachedLate()
+    const steps: string[] = []
+    const asks = async (file: string) => {
+      steps.push(`asks whether ${file} may be written`)
+      return pipeMayBeWritten
+    }
+    const opens = (file: string, flags: number) => {
+      steps.push(flags & constants.O_WRONLY ? 'opens to write' : 'opens to read')
+      return pipe.opens(file, flags)
+    }
+    return { steps, asks, opens }
+  }
+
+  it('begins no opening of a pipe that may not be written: no writer came, and the wait ends at once', async () => {
+    const pipe = stepsOf(false)
+    const writer = await awaitedWriter('/srv/lists/read-only', pipe.opens, pipe.asks)
+    await writer.ended()
+    expect([writer.came(), pipe.steps]).toEqual([false, ['asks whether /srv/lists/read-only may be written']])
+  })
+
+  it('asks once whether a pipe may be written, before the opening that waits and before its own writer', async () => {
+    const pipe = stepsOf(true)
+    const writer = await awaitedWriter('/srv/lists/written', pipe.opens, pipe.asks)
+    await writer.ended()
+    expect(pipe.steps).toEqual(['asks whether /srv/lists/written may be written', 'opens to read', 'opens to write'])
   })
 })
 

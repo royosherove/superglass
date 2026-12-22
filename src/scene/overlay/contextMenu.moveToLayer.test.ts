@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
+import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { keepSheetBox } from '../../model/layerSheet'
+import { keepBeside } from '../../model/storey'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { moveToLayer } from '../../ui/inspector/edits'
@@ -14,8 +18,8 @@ import { actions, rowNamed } from './menuTestkit'
 const AT = { x: 400, y: 300 }
 
 /** The row of a layer in the right click's "Move to layer", for the one shape. */
-function row(layerName: string): MenuActionItem {
-  const menu = rowNamed(buildContextMenu({ type: 'node', id: 'a' }, AT), 'Move to layer')
+function row(layerName: string, shape = 'a'): MenuActionItem {
+  const menu = rowNamed(buildContextMenu({ type: 'node', id: shape }, AT), 'Move to layer')
   const found = actions(menu?.submenu ?? []).find((item) => item.label === layerName)
   if (!found) throw new Error(`No row "${layerName}" in "Move to layer"`)
   return found
@@ -75,5 +79,44 @@ describe('the right click\'s "Move to layer"', () => {
     useDoc.getState().updateLayer(upper, { locked: true })
     expect(row('Upper').disabled).toBe(true)
     expect(row(useDoc.getState().doc.layers[0].name)).toMatchObject({ disabled: true, checked: true })
+  })
+})
+
+describe('the keys beside the rows of "Move to layer"', () => {
+  const KEYS = ['layer.sendUp', 'layer.sendDown']
+
+  /**
+   * Three floors: "Lower", over it "Web" and "Data" side by side (the sheet of Web about x 0, that of Data about
+   * x 600), over them "Upper". On Web: `a`; on Lower, under the sheet of Data: `under`.
+   */
+  beforeEach(() => {
+    registerCommands([
+      { id: 'layer.sendUp', title: 'Up', group: 'Layers', keys: ['Shift+]'], run: () => {} },
+      { id: 'layer.sendDown', title: 'Down', group: 'Layers', keys: ['Shift+['], run: () => {} },
+    ])
+    const drawing = createDocument('Floors')
+    const web = createLayer('Web', 1, 'web')
+    const data = createLayer('Data', 2, 'data')
+    keepSheetBox(web, { x: 0, z: 0, width: 400, depth: 400 })
+    keepSheetBox(data, { x: 600, z: 0, width: 400, depth: 400 })
+    keepBeside(data, true)
+    drawing.layers = [createLayer('Lower', 0, 'lower'), web, data, createLayer('Upper', 3, 'upper')]
+    drawing.groundLayerId = 'lower'
+    drawing.nodes.a = createNode({ id: 'a', layerId: 'web', x: 0, z: 0 })
+    drawing.nodes.under = createNode({ id: 'under', layerId: 'lower', x: 600, z: 0 })
+    useDoc.getState().setDocument(drawing)
+    useUI.setState({ appMode: 'basic', selection: { nodeIds: ['a'], edgeIds: [] }, activeLayerId: 'web', toasts: [] })
+  })
+  afterEach(() => unregisterCommands(KEYS))
+
+  const keysBeside = (shape: string) => Object.fromEntries(['Lower', 'Web', 'Data', 'Upper'].map((name) => [name, row(name, shape).shortcut]))
+
+  it('stand beside the floor above and the floor below, never beside the layer that stands beside the shape', () => {
+    expect(keysBeside('a')).toEqual({ Lower: 'Shift+[', Web: undefined, Data: undefined, Upper: 'Shift+]' })
+  })
+
+  it('stand beside the layer of the floor above whose sheet holds the middle of the shape', () => {
+    useUI.setState({ selection: { nodeIds: ['under'], edgeIds: [] }, activeLayerId: 'lower' })
+    expect(keysBeside('under')).toEqual({ Lower: undefined, Web: undefined, Data: 'Shift+]', Upper: undefined })
   })
 })

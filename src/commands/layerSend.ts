@@ -1,7 +1,10 @@
+import { floorSheets, layerTaking } from '../model/layerAcross'
 import { gapAbove } from '../model/layerRoom'
 import { layerById, layerElevation, layerIndex } from '../model/layers'
-import type { ArchDocument, ID, Layer } from '../model/types'
+import { storeyPlaces, storeyRuns } from '../model/storey'
+import type { ArchDocument, ID, Layer, Vec2 } from '../model/types'
 import { movableIds } from '../scene/interaction/zones'
+import { sheetsFitOwnShapes } from '../scene/stage/sheets/sheetFit'
 import { useDoc } from '../store/docStore'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
@@ -11,11 +14,16 @@ import { shortcutLabel } from './registry'
 import { isSoloed, showOnlyLayer } from './solo'
 
 /**
- * Landing shapes on another layer of the stack: ONE rule for the two keys (Shift+] and Shift+[, defs/layers.ts)
+ * Landing shapes on another floor of the stack: ONE rule for the two keys (Shift+] and Shift+[, defs/layers.ts)
  * and for the carry with the pointer in the 3D view (scene/layerCarry). `planSend` says what would happen,
  * `sendShapes` does exactly that, and every sentence either of them says is written here: before the move
  * (`layerCarrySays`, for the plate beside the carried shape and for the status bar) and after it (`sendSays`).
  * So is what a drag over a floor says of the layer beside (scene/layerAcross): while it is held and as it lands.
+ *
+ * A step is a FLOOR (model/storey.ts): layers that stand side by side share one, so up is above and down is below
+ * in every drawing, and no step of these goes to the layer beside (a drag over the floor does that). On a floor of
+ * several layers the one whose sheet holds the middle of the thing takes it, as it does for that drag
+ * (model/layerAcross.ts answers both). Where no layer stands beside another a floor is a layer.
  *
  * The other doors to a layer keep rules of their own and are named here for the clean-up list: `moveToLayer`
  * (ui/inspector/edits.ts), `moveSelectionTo` (ui/layers/layerOps.ts), `moveToLayerItems`
@@ -66,7 +74,7 @@ export function activate(layerId: ID, soloed = isSoloed()): void {
 export type Landing = Layer | 'new'
 
 export interface SendPlan {
-  /** How many layers every shape goes from its own: up the stack above 0, down it below 0; 0 stays. */
+  /** How many floors every shape goes from its own: up the stack above 0, down it below 0; 0 stays. */
   steps: number
   /** The shapes that go, a group for each landing, in the order the shapes were named. */
   groups: Array<{ on: Landing; ids: ID[] }>
@@ -81,10 +89,36 @@ export interface SendPlan {
   lead: { id: ID; from: Layer; to: Landing; stays: boolean }
 }
 
+/** The floor of the stack that each layer stands on, the lowest 0, in the order of the list. */
+export function floorOfLayers(doc: ArchDocument): Map<ID, number> {
+  return new Map(storeyPlaces(doc.layers).map(({ storey }, at) => [doc.layers[at].id, storey]))
+}
+
+/** The height of every floor of the stack, the lowest first. */
+export function floorHeights(doc: ArchDocument): number[] {
+  return storeyRuns(doc.layers).map(([first]) => layerElevation(doc, first.id))
+}
+
 /**
- * What sending these shapes `steps` layers along the stack would do, each from the layer it stands on, so shapes
- * of several layers keep their storeys. A hidden or a locked layer counts as a step like any other. Shapes that
- * would pass an end of the stack share one new layer there, however far past it they are bound. Pure.
+ * The layer of a floor of several layers that takes a thing sent there with its middle at `place`. Of the layers
+ * that show and are not locked: the one whose sheet holds the place, else the first of them; the sheets lie as
+ * they do without the shapes `inHand`. Where none shows unlocked the floor answers as a floor of one layer does:
+ * its first layer that is not locked (hidden, and shown again by the send), else its first layer, which says that
+ * it is locked.
+ */
+function takerOnFloor(doc: ArchDocument, floor: readonly Layer[], place: Vec2, inHand: ReadonlySet<ID>, ownSheets: boolean): Layer {
+  const first = floor.find((layer) => layer.visible && !layer.locked)
+  if (!first) return floor.find((layer) => !layer.locked) ?? floor[0]
+  const taking = layerTaking(floorSheets(doc, first.id, inHand, ownSheets), first.id, place)
+  return floor.find((layer) => layer.id === taking) ?? first
+}
+
+/**
+ * What sending these shapes `steps` floors along the stack would do, each from the floor it stands on, so shapes
+ * of several floors keep their storeys. A floor whose layers are hidden or locked counts as a step like any other.
+ * Shapes that would pass an end of the stack share one new layer there, however far past it they are bound. The
+ * shapes of one layer land together, on the layer that takes the middle of the one that leads them (`takerOnFloor`):
+ * a zone stays with what stands in it and a group stays one. Pure.
  *
  * @param leads the shapes that may lead, the most wanted last: a carry names the shape in hand, the keys the
  *   selection in its order. The last of them that goes leads, so the layer in hand follows what moved and never
@@ -92,20 +126,39 @@ export interface SendPlan {
  *   of the named may move, every shape of the move may lead.
  * @param soloed whether one layer is shown alone. The solo then follows the leading shape (`activate`): the layer
  *   it lands on is shown alone and the one it left is hidden in the same moment, so no layer is "shown again".
+ * @param ownSheets whether each sheet lies around the shapes of its own layer, the person's choice
+ *   (scene/stage/sheets/sheetFit.ts): asked where a floor of several layers is landed on.
  * @returns null when none of the shapes may move.
  */
-export function planSend(doc: ArchDocument, ids: readonly ID[], steps: number, leads: readonly ID[] = [], soloed = false): SendPlan | null {
+export function planSend(doc: ArchDocument, ids: readonly ID[], steps: number, leads: readonly ID[] = [], soloed = false, ownSheets = true): SendPlan | null {
   const movable = movableIds(doc, ids)
   if (movable.length === 0) return null
   const groups: SendPlan['groups'] = []
+  const wanted = leads.filter((id) => movable.includes(id))
+  const mayLead = wanted.length > 0 ? wanted : movable
+  const floors = storeyRuns(doc.layers)
+  const floorOf = floorOfLayers(doc)
+  const inHand = new Set(movable)
+  /** Where the shapes of the layer `from` land. */
+  const landingFrom = (from: Layer): Landing => {
+    if (steps === 0) return from
+    const floor = floors[(floorOf.get(from.id) ?? 0) + steps]
+    if (!floor) return 'new'
+    if (floor.length === 1) return floor[0]
+    const block = movable.filter((id) => doc.nodes[id].layerId === from.id)
+    const asked = mayLead.findLast((id) => block.includes(id)) ?? block[0]
+    return takerOnFloor(doc, floor, doc.nodes[asked].position, inHand, ownSheets)
+  }
+  /** Asked once a layer: the shapes of a layer land together. */
+  const landings = new Map<ID, Landing>()
   const bound = (id: ID): { from: Layer; to: Landing } => {
-    const index = layerIndex(doc, doc.nodes[id].layerId)
-    return { from: doc.layers[index], to: doc.layers[index + steps] ?? 'new' }
+    const from = doc.layers[layerIndex(doc, doc.nodes[id].layerId)]
+    const to = landings.get(from.id) ?? landingFrom(from)
+    landings.set(from.id, to)
+    return { from, to }
   }
   const lockedOf = (to: Landing): Layer | null => (to !== 'new' && to.locked ? to : null)
   const goes = (id: ID): boolean => steps !== 0 && lockedOf(bound(id).to) === null
-  const wanted = leads.filter((id) => movable.includes(id))
-  const mayLead = wanted.length > 0 ? wanted : movable
   const leadId = mayLead.findLast(goes) ?? mayLead[mayLead.length - 1]
   const plan: SendPlan = {
     steps,
@@ -193,7 +246,7 @@ function carryOut(plan: SendPlan): { made: ID | null } | null {
 }
 
 /**
- * Sends shapes `steps` layers up or down the stack (`planSend` is the rule) as one undo step, makes the layer
+ * Sends shapes `steps` floors up or down the stack (`planSend` is the rule) as one undo step, makes the layer
  * the leading shape stands on the one in hand, and says what it did. A layer that was made or shown again is
  * always said: no pane shows why a layer appeared. The camera is not asked here: in the AI factory interface the
  * view follows shapes that were sent out of it where every door's send is heard (scene/layerMotion/follow.ts).
@@ -202,7 +255,7 @@ function carryOut(plan: SendPlan): { made: ID | null } | null {
  */
 export function sendShapes(ids: readonly ID[], steps: number, leads: readonly ID[] = []): void {
   const soloed = isSoloed()
-  const plan = planSend(currentDoc(), ids, steps, leads, soloed)
+  const plan = planSend(currentDoc(), ids, steps, leads, soloed, sheetsFitOwnShapes())
   if (!plan) {
     toast(`Locked shapes stay on their layer. Unlock them${keyHint('edit.lock')} to move them.`)
     return
@@ -217,6 +270,15 @@ export function sendShapes(ids: readonly ID[], steps: number, leads: readonly ID
   const message = sendSays(plan, made)
   if (made || plan.shows.length > 0) toast(message)
   else announce(message)
+}
+
+/**
+ * The layer that one of the two keys would land these shapes on now (`direction`: 1 up, -1 down), for the row of
+ * a menu that shows the key beside that layer. Null where the key would make a layer and where no shape may move.
+ */
+export function keyLandsOn(ids: readonly ID[], direction: 1 | -1): ID | null {
+  const to = planSend(currentDoc(), ids, direction, ids, isSoloed(), sheetsFitOwnShapes())?.lead.to
+  return to && to !== 'new' ? to.id : null
 }
 
 /* ---------------------------------------------------------------- the words */

@@ -1333,7 +1333,13 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `src/model/layerSheet.test.ts`, `src/ui/layers/sheetOutline.test.ts`, `e2e/layer-outline.spec.ts`.
 - **The two keys that send shapes to another layer and the carry share one rule**
   (`src/commands/layerSend.ts`): `layer.sendUp` Shift+] and `layer.sendDown` Shift+[, and the carry with the
-  pointer in the 3D view (Shift and a drag of a shape up or down the screen, §4.4). `planSend` says what would
+  pointer in the 3D view (Shift and a drag of a shape up or down the screen, §4.4). A step of them is a floor:
+  layers that stand side by side share one (`src/model/storey.ts`), so up is the floor above, down is the floor
+  below, the carry has one rung a floor, and neither reaches the layer beside (a drag over the floor does,
+  `src/scene/layerAcross`). On a floor of several layers the shapes of one layer land together, on the layer
+  whose sheet holds the middle of the shape that leads them, else on the first layer that shows and is not
+  locked: `layerTaking` of `src/model/layerAcross.ts` answers, as it does for that drag. Where no layer stands
+  beside another a floor is a layer. `planSend` says what would
   happen, `sendShapes` does exactly that, and every sentence either of them says is written in that file,
   before the move and after it. The other doors to a layer keep rules of their own, and the head of that file
   names them (the inspector's `moveToLayer`, the pane's `moveSelectionTo`, the stage menu's
@@ -1343,11 +1349,12 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   would land and says in words what would happen (`CarryPlate.tsx`, drawn from the pure `plates.ts`), so
   nothing has to be put back on Escape. The status bar says the same in one line (`HintContext.layerCarry` of
   `src/ui/chrome/hints.ts`): a carry reports its drag as a move, and what the bar says of Shift in a move is not
-  true of it. Which layer the pointer means is read on the screen, from how far it has travelled along the stack
-  (`rungs.ts`): a rung stands where its layer's sheet stands, never nearer than 48 px to the one before it, with an
+  true of it. Which floor the pointer means is read on the screen, from how far it has travelled along the stack
+  (`rungs.ts`): a rung stands where its floor's sheets stand, never nearer than 48 px to the one before it, with an
   8 px hold, and one rung past either end of the stack is the layer the move would make. It is handed pixels and
   asks no camera, so the same rule holds at every zoom, from every angle and at every Spread. Tests: beside the code
-  in `src/scene/layerCarry`, `src/commands/layerSend.test.ts`, and `e2e/layer-drag.spec.ts`.
+  in `src/scene/layerCarry`, `src/commands/layerSend.test.ts`, `src/commands/layerSend.floors.test.ts`,
+  `e2e/layer-drag.spec.ts` and `e2e/layer-floors.spec.ts`.
 - **A layer coming into hand is one moment, told once; in the flat view of AI factory the stage says it.**
   "Another layer of the same stack has just become the one in hand" is `becameInHand` of
   `scene/stage/sheets/pulse.ts` (pure). `followActiveLayer` hears of it from the store and, when the act that
@@ -4721,7 +4728,7 @@ the point in hand one step of a nudge, or five; hidden, and heard before `edit.n
 loop; hidden, and heard before `select.next` and `select.previous` while the picked loop wears a dot)
 
 **Layers** `layer.addAbove` L · `layer.addBelow` Shift+L · `layer.up` ] · `layer.down` [ (make the layer above /
-below active) · `layer.sendUp` Shift+] · `layer.sendDown` Shift+[ (move the selection to the layer above / below) ·
+below active) · `layer.sendUp` Shift+] · `layer.sendDown` Shift+[ (move the selection to the floor above / below) ·
 `layer.reorderUp` Alt+] · `layer.reorderDown` Alt+[ · `layer.toggleVisible` Shift+H · `layer.solo` Shift+S ·
 `layer.showAll` Shift+A (shows every layer, also after `layer.solo`; only while the layers that
 `layer.showOnlyTicked` was asked for are alone does it give back what was visible before) ·

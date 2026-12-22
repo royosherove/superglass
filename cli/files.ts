@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { lstat, mkdir, open, readlink, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readlink, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as later } from 'node:timers/promises'
@@ -162,6 +162,15 @@ const madeWithItsWriter = (pipe: FileHandle): Promise<boolean> =>
 /** An opening of a pipe with a name, as the wait for its writer holds it: it is closed and never read or written. A test hands one that keeps no file. */
 type PipeOpens = (file: string, flags: number) => Promise<Pick<FileHandle, 'close'>>
 
+/** Whether this user may write a pipe with a name. A test hands one that asks no file. */
+type MayBeWritten = (file: string) => Promise<boolean>
+
+const systemSays: MayBeWritten = (file) =>
+  access(file, constants.W_OK).then(
+    () => true,
+    () => false,
+  )
+
 /** A writer of a pipe with a name, as a second opening of the pipe awaits it. */
 interface AwaitedWriter {
   /** Whether a writer has opened the pipe since the wait began, also one that closed it at once with no byte. */
@@ -177,8 +186,13 @@ interface AwaitedWriter {
  * then and never read: what a writer wrote and left stays in the pipe for the reader that opens it after.
  * The system answers an opening to read while a writer holds the pipe, whenever the opening reaches it, so
  * `ended` holds its own writer until the opening has answered.
+ *
+ * Whether this user may write the pipe is asked first, once. A pipe that may not be written gets no such
+ * opening, since `ended` ends the wait by a writer of its own: no writer is seen to come to it, what a writer
+ * writes is read all the same, and with nothing written the pipe is given up at its bound.
  */
-export function awaitedWriter(file: string, opens: PipeOpens = open): AwaitedWriter {
+export async function awaitedWriter(file: string, opens: PipeOpens = open, mayBeWritten: MayBeWritten = systemSays): Promise<AwaitedWriter> {
+  if (!(await mayBeWritten(file))) return { came: () => false, ended: async () => undefined }
   let came = false
   const waited = opens(file, constants.O_RDONLY).then(
     (opened) => {
@@ -237,7 +251,7 @@ export async function* whatComes(ask: () => Promise<Buffer | null>, met: () => b
  * waiting writer in). One that is given up is refused in the sentence that a device gets.
  */
 async function* throughPipe(file: string, what: string, bound: PipeBound): AsyncGenerator<Buffer> {
-  const writer = awaitedWriter(file)
+  const writer = await awaitedWriter(file)
   const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK).catch(async (failure: unknown) => {
     await writer.ended()
     throw failure

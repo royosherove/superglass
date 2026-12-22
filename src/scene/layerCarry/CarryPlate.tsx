@@ -24,7 +24,7 @@ import { wallClock } from '../stage/sheets/wallClock'
 import { carryPull, useLayerCarry } from './carry'
 import type { LayerCarry } from './carry'
 import { RELEASE_MS } from './feel'
-import { aheadOf, besideAt, columnOf, landingsOf, nameRingAt, neighboursOf, ORDER, platesInTime, platesOf, ringAt, samePlate, strengthOf, TARGET, TO_BE, uprightOf, WIDTH, withRoom, wordsBeside, wordsInside } from './plates'
+import { aheadOf, besideAt, columnOf, landingsOf, layerOfPlate, nameRingAt, neighboursOf, ORDER, platesInTime, platesOf, ringAt, samePlate, strengthOf, TARGET, TO_BE, uprightOf, WIDTH, withRoom, wordsBeside, wordsInside } from './plates'
 import type { Beside, Plate, PlateInTime, Ring, StageBox } from './plates'
 import '../../ui/layerSign/layerSign.css'
 
@@ -173,9 +173,9 @@ function Plates({ doc, plan }: { doc: ArchDocument; plan: LayerCarry['plan'] }) 
   })
 }
 
-/** Where a plate lies in plan: on the sheet of the layer at its height, and for a layer that letting go would make, over the whole stack. */
+/** Where a plate lies in plan: on the sheet of its layer, and for a layer that letting go would make, over the whole stack. */
 function plateBox(doc: ArchDocument, plate: Plate): Rect2 {
-  const layer = plate.toBe ? undefined : doc.layers.find((one) => layerElevation(doc, one.id) === plate.height)
+  const layer = layerOfPlate(doc, plate)
   return layer ? layerSheet(doc, layer.id) : stackSheet(doc)
 }
 

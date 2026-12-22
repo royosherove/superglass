@@ -10,7 +10,7 @@ import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
-import type { ShapeIsField, ShowOnlyField } from '../src/api/view'
+import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
 import { addedViewNamed } from './extend'
@@ -62,6 +62,36 @@ export function viewWords(asked: ViewAsked): string[] {
     pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
     orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
     projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
+  ].filter(Boolean)
+}
+
+/** What show_scenario was asked to show, as it was typed: its arguments but the diagram, the scenario, the view, the interface and a breakpoint. */
+interface ShownTyped {
+  part?: 'lead' | 'load'
+  whatIf?: string
+  lens?: UiFactoryLens
+  play?: boolean
+  beat?: number
+  time?: number
+  work?: string | number
+  pick?: string
+  present?: boolean
+  slide?: UiSlide
+}
+
+/** What show_scenario says it showed: a part for each thing that was typed, none for what was left out. A step is said by the number that was typed: 1 is the first. */
+export function shownWords(typed: ShownTyped): string[] {
+  const { part, whatIf, lens, play, beat, time, work, pick, present, slide } = typed
+  const noWhatIf = whatIf !== undefined && isNone(whatIf)
+  return [
+    part ? `its ${part}` : '',
+    whatIf === undefined ? '' : noWhatIf ? 'with no what-if' : `with the what-if ${show(whatIf)}`,
+    lens ? `lens ${lens}` : '',
+    beat !== undefined ? (play ? `playing from step ${beat}` : `at step ${beat}`) : time !== undefined ? (play ? `playing from ${time} s in` : `${time} s in`) : play ? 'playing' : '',
+    work !== undefined ? `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}` : '',
+    pick !== undefined ? `pointing at ${show(pick)}` : '',
+    present === undefined ? '' : present ? 'presenting' : 'not presenting',
+    slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
   ].filter(Boolean)
 }
 
@@ -401,23 +431,14 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken, breakpoint }) => {
+    async (typed) => {
+      const { id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken, breakpoint } = typed
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
       const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present, slide, interface: taken, breakpoint }
       const twoInterfaces = interfaceRefused(wanted)
       if (twoInterfaces !== null) throw new Error(twoInterfaces)
       const actions = scenarioActions(wanted)
-      const noWhatIf = whatIf !== undefined && isNone(whatIf)
-      const did = [
-        part ? `its ${part}` : '',
-        whatIf === undefined ? '' : noWhatIf ? 'with no what-if' : `with the what-if ${show(whatIf)}`,
-        lens ? `lens ${lens}` : '',
-        beat !== undefined ? (play ? `playing from step ${beat}` : `at step ${beat}`) : time !== undefined ? (play ? `playing from ${time} s in` : `${time} s in`) : play ? 'playing' : '',
-        work !== undefined ? `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}` : '',
-        pick !== undefined ? `pointing at ${show(pick)}` : '',
-        present === undefined ? '' : present ? 'presenting' : 'not presenting',
-        slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
-      ].filter(Boolean)
+      const did = shownWords(typed)
       const showing = scenario === undefined ? 'Showing the scenario in hand' : `Showing the scenario ${show(scenario)}`
       // A call that only presents or turns a slide shows no scenario: it says what it asked of the tab, whose own words follow.
       const asked = [present === undefined ? '' : present ? 'to present where it is' : 'to stop presenting', slide === undefined ? '' : `for ${slideAsked(slide)}`].filter(Boolean).join(' and ')

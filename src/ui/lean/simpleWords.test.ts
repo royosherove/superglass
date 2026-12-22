@@ -12,6 +12,8 @@ import type { Gestures } from '../../pointer/gestures'
 import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
+import { contextHint } from '../chrome/hints'
+import { keyNames } from '../chrome/keyNames'
 import { forgetClassicBars, layRewording, saidInUse, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, pressedWordsFailed, toolLineFailed } from '../chrome/leanStands'
 import { dragsInSimpleWords, footInSimpleWords, inSimpleWords, startSimpleWords } from './simpleWords'
@@ -277,6 +279,22 @@ describe('what a drag says while it holds a thing over the layer beside', () => 
     const [web, data] = [{ name: 'Web' }, { name: 'Data' }]
     for (const key of [keyWord('Mod', 'mac'), keyWord('Mod', 'other')]) {
       for (const says of [acrossJoinedSays(data, web, key), acrossKeptSays(web, key), acrossLockedSays(data, web)]) {
+        expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
+      }
+    }
+  })
+})
+
+describe('what the 3D view says of the way to another layer, to a selected zone and to several shapes', () => {
+  it('reads in the simple UI as it is written, to the letter, on the tool line and on the foot line, for a Mac and for any other keyboard', () => {
+    const selections = [
+      { nodes: 1, edges: 0, onlyKind: 'zone' },
+      { nodes: 3, edges: 1 },
+    ] as const
+    for (const isMac of [true, false]) {
+      for (const selection of selections) {
+        const says = contextHint({ tool: 'select', gesture: null, viewMode: '3d', editing: false, placing: null, selection, empty: false, keys: keyNames(isMac) })
+        expect(says).toContain('to another layer.')
         expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
       }
     }

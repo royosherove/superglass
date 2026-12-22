@@ -9,6 +9,7 @@ import { pickedSankeys, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, 
 import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
 import { AMOUNT_ROW, BACK_ROW, COLOURS_ROW, COPY_TABLE_ROW, fromNewer, PLAIN_CONNECTOR_ROW, SANKEY, SELECT_WHOLE, STEPS_ROW, STRAIGHTEN_ROW, STYLE_ROW, TIDY_ROW } from '../../commands/defs/sankeyWords'
+import { keyLandsOn } from '../../commands/layerSend'
 import { inputHeld } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -98,18 +99,22 @@ function moveToLayerItems(nodeIds: readonly ID[]): MenuActionItem[] {
   const nodes = nodeIds.map((id) => doc.nodes[id]).filter(Boolean)
   const movable = nodes.filter((n) => isNodeEditable(doc, n))
   const home = nodes.length > 0 && nodes.every((n) => n.layerId === nodes[0].layerId) ? nodes[0].layerId : null
-  const homeIndex = home ? doc.layers.findIndex((l) => l.id === home) : -1
+  // The layers that the two keys would land the selection on, a floor above and a floor below, are one keystroke away; show which.
+  const byKey = new Map<ID | null, string>()
+  if (home) {
+    byKey.set(keyLandsOn(nodeIds, 1), 'layer.sendUp')
+    byKey.set(keyLandsOn(nodeIds, -1), 'layer.sendDown')
+  }
 
   // Top of the stack first, the way the layers are stacked on screen.
   return doc.layers
-    .map((layer, index): MenuActionItem => {
-      // The layers next to the selection's own are one keystroke away; show which.
-      const neighbour = homeIndex < 0 ? null : index === homeIndex + 1 ? 'layer.sendUp' : index === homeIndex - 1 ? 'layer.sendDown' : null
+    .map((layer): MenuActionItem => {
+      const key = byKey.get(layer.id)
       return {
         id: layer.id,
         label: layer.name,
         checked: layer.id === home,
-        shortcut: neighbour ? chordOf(neighbour) : undefined,
+        shortcut: key ? chordOf(key) : undefined,
         disabled: movable.length === 0 || layer.locked || layer.id === home,
         // The bar's own door: a hidden layer is shown first, in the same undo step, and one sentence says what was done.
         onSelect: () =>

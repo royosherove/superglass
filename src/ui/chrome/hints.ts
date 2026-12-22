@@ -487,6 +487,15 @@ export function holdsDiagram(open: string | undefined): readonly string[] {
   return [open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.', 'Drag to move it, press Enter for its options.']
 }
 
+/**
+ * How the pointer takes what is selected to another layer in the 3D view: said at rest to one plain shape, to a
+ * zone and to several shapes, which the same drag carries (scene/layerCarry). `what` is how the sentence before
+ * it named them.
+ */
+function toAnotherLayerSays(what: 'it' | 'them', shift: string): string {
+  return `Hold ${shift} and drag up or down to move ${what} to another layer.`
+}
+
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
   const { nodes, edges, onlyKind, locked, group } = ctx.selection
   const in3d = ctx.viewMode === '3d'
@@ -504,13 +513,15 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   if (nodes === 1 && edges === 0) {
     if (locked) return LOCKED_SHAPE.join(' ')
     if (onlyKind === 'zone') {
-      return `Drag to move the zone and the shapes inside it. Hold ${keys.alt} while dragging to move the zone alone.`
+      // In the 3D view the way to another layer is said where the flat view says the key that leaves the shapes behind: that key speaks as the drag begins, and the line has room for one of the two.
+      const then = in3d ? toAnotherLayerSays('them', keys.shift) : `Hold ${keys.alt} while dragging to move the zone alone.`
+      return `Drag to move the zone and the shapes inside it. ${then}`
     }
     if (ctx.selection.hasDiagram) return holdsDiagram(ctx.commandKeys?.open).join(' ')
     // One shape of a group: that it is one of several, and how the whole group is selected again, is the thing to know, where the line would teach a plain shape.
     if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
     if (in3d) {
-      return 'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.'
+      return `Drag to move it on its layer. ${toAnotherLayerSays('it', keys.shift)} Drag the upright arrow to lift it. Press Enter for its options.`
     }
     const rename = ctx.commandKeys?.rename
     // A sticky note opens as Markdown at a double click, and the rename's chord types in it. The side dot is not said: with that chord written out the line has no room for it.
@@ -533,7 +544,7 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   if (nodes === 0) return 'Restyle them together from the toolbar. Press Delete to remove them.'
   if (locked) return 'These shapes are locked. Unlock them from the Edit menu to change them.'
   if (group?.kind === 'whole') return wholeGroupSays(group.shapes, group.notSelected)
-  return 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'
+  return `Drag to move them together. ${in3d ? toAnotherLayerSays('them', keys.shift) : 'Use the Arrange menu to line them up or space them evenly.'}`
 }
 
 /**

@@ -12,13 +12,29 @@ const found = guardRows()
 const everyFound = [...found.unit, ...found.server]
 
 describe('the tests that npm run guards runs', () => {
-  it.each(['src/look/joins.test.ts', 'src/model/sankey.test.ts', 'src/layering.test.ts', 'src/freehand/on.sources.test.ts', 'src/wordLoop.test.ts'])('%s is one of them', (file) => {
+  it.each([
+    'src/look/joins.test.ts',
+    'src/model/sankey.test.ts',
+    'src/layering.test.ts',
+    'src/freehand/on.sources.test.ts',
+    'src/wordLoop.test.ts',
+    // By what is loaded with a file.
+    'src/scene/movie/loaded.test.ts',
+    // By the walker of the sources.
+    'src/ui/lean/firstPaint.test.ts',
+    'src/factory/words/reworded.test.ts',
+    'src/scene/stage/sheets/GroundPicture.mounted.test.ts',
+    // By a top folder read from the root.
+    'src/voice/standIns.test.ts',
+    'src/remote/health.test.ts',
+    'src/model/validate.bundles.test.ts',
+  ])('%s is one of them', (file) => {
     expect(found.unit).toContain(file)
   })
 
-  it('every test that imports the walker of the sources is one of them', () => {
+  it.each(['sourcesOf', 'loadedWith'])('every test that imports %s is one of them', (walker) => {
     const all = testFiles()
-    const importing = [...all.unit, ...all.server].filter((file) => importsOf(file).some((one) => /\bsourcesOf\b/.test(one.takes)))
+    const importing = [...all.unit, ...all.server].filter((file) => importsOf(file).some((one) => new RegExp(`\\b${walker}\\b`).test(one.takes)))
     expect(importing).not.toEqual([])
     expect(importing.filter((file) => !everyFound.includes(file))).toEqual([])
   })

@@ -120,8 +120,15 @@ describe('a text cleaned of the marks that nobody sees', () => {
     const hundredTimes = (clean: (text: string) => string) => () => {
       for (let time = 0; time < 100; time += 1) clean(label)
     }
-    const before = quickestOf(60, hundredTimes((text) => text.replace(/\r\n?|\u0085/g, '\n').replace(controls, '')), steadyMs)
-    const now = quickestOf(60, hundredTimes((text) => cleanText(text, 'label')), steadyMs)
+    const controlsAlone = hundredTimes((text) => text.replace(/\r\n?|\u0085/g, '\n').replace(controls, ''))
+    const cleaning = hundredTimes((text) => cleanText(text, 'label'))
+    // The two are taken by turns, so that a slow spell of the machine falls on both: the least of sixty of each.
+    let before = Infinity
+    let now = Infinity
+    for (let turn = 0; turn < 60; turn += 1) {
+      before = Math.min(before, quickestOf(1, controlsAlone, steadyMs))
+      now = Math.min(now, quickestOf(1, cleaning, steadyMs))
+    }
     expect(now).toBeLessThan(before * 1.2)
   })
 })

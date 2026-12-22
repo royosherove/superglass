@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromAboveSays } from '../../commands/layerSend'
 import { toggleSolo } from '../../commands/solo'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { keepSheetBox } from '../../model/layerSheet'
+import { keepBeside } from '../../model/storey'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -406,6 +408,72 @@ describe('Shift and a drag up or down the screen, in the 3D view', () => {
     const alone = pressOn('a')
     alone.gesture.move(alone.to(0, 60))
     expect(carry()?.plan).toMatchObject({ shows: [], lead: { to: { id: 'top' }, stays: false } })
+  })
+})
+
+describe('where layers stand side by side: one rung a floor', () => {
+  /**
+   * The stack of `load` with "Side" beside "Mid", on one floor 240 up: the sheet of Mid lies about x 0 and that of
+   * Side about x 600. On Side: `s`; on Base, under the sheet of Side: `g`; on Top, over it: `u`.
+   */
+  beforeEach(() => {
+    const split = structuredClone(doc())
+    const side = createLayer('Side', 3, 'side')
+    keepBeside(side, true)
+    keepSheetBox(side, { x: 600, z: 0, width: 400, depth: 400 })
+    keepSheetBox(split.layers[1], { x: 0, z: 0, width: 400, depth: 400 })
+    split.layers.splice(2, 0, side)
+    for (const [id, layerId] of [
+      ['s', 'side'],
+      ['g', 'base'],
+      ['u', 'top'],
+    ]) {
+      split.nodes[id] = createNode({ id, layerId, x: 600, z: 0 })
+    }
+    useDoc.getState().setDocument(split)
+  })
+
+  /** A press on a shape that stands on the floor `floor` of the stack, the ground 0. */
+  const pressOnFloor = (id: ID, floor: number) => pressOn(id, SHIFT, { x: node(id).position.x, y: 300 - 0.4 * 240 * floor })
+
+  it('goes from a layer with a mate to the floor above, past half way to its sheet: no rung stands for the mate', () => {
+    const { gesture, to } = pressOnFloor('a', 1)
+    gesture.move(to(0, 12))
+    gesture.move(to(0, 40))
+    expect(carry()?.plan).toMatchObject({ steps: 0, lead: { stays: true } })
+    gesture.move(to(0, 56))
+    expect(carry()?.plan).toMatchObject({ steps: 1, lead: { to: { id: 'top' } } })
+    expect(heldLast('a')?.layers).toBeCloseTo(1, 0)
+    gesture.release(to(0, 56))
+    expect(node('a').layerId).toBe('top')
+  })
+
+  it('goes from the mate down to the floor below', () => {
+    const { gesture, to } = pressOnFloor('s', 1)
+    gesture.move(to(0, -60))
+    expect(carry()?.plan).toMatchObject({ steps: -1, lead: { to: { id: 'base' } } })
+    gesture.release(to(0, -60))
+    expect(node('s').layerId).toBe('base')
+  })
+
+  it('offers a layer past the top two floors up, not three layers up', () => {
+    const { gesture, to } = pressOnFloor('a', 1)
+    gesture.move(to(0, 150))
+    expect(carry()?.plan).toMatchObject({ steps: 2, makes: 'above', lead: { to: 'new' } })
+  })
+
+  it.each([
+    ['up from the floor below', 'g', 0, 60],
+    ['down from the floor above', 'u', 2, -60],
+  ])('lands a shape on the layer of the floor whose sheet holds its middle, %s, in one undo step', (_way, id, floor, up) => {
+    const { gesture, to } = pressOnFloor(id, floor)
+    gesture.move(to(0, up))
+    expect(carry()?.plan).toMatchObject({ steps: Math.sign(up), lead: { to: { id: 'side' } } })
+    expect(heldLast(id)?.units).toBeCloseTo(Math.sign(up) * 240, -2)
+    const steps = undoSteps()
+    gesture.release(to(0, up))
+    expect(node(id).layerId).toBe('side')
+    expect(undoSteps()).toBe(steps + 1)
   })
 })
 

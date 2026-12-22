@@ -384,11 +384,40 @@ export function liesOn(nodes: readonly NodeItem[], shapes: readonly NodeItem[]):
   return !liesFree(nodes.map(standing), shapes.map(standing))
 }
 
-/** The zones a shape stands in, the smallest first: the one that holds its centre, the one that holds that zone, and so on. */
-function zonesAround(doc: DiagramContent, node: NodeItem): ID[] {
-  const around: ID[] = []
-  for (let zone = zoneOfNode(doc, node); zone; zone = zoneOfNode(doc, zone)) around.push(zone.id)
-  return around
+/**
+ * Says of a zone whether it is home to `nodes`: whether every one of them stands in it, or in a zone that stands
+ * in it. With no shape every zone is.
+ *
+ * The zone above a shape is asked once and remembered for this one call by the shape itself, never by its id: a
+ * pasted copy wears the id of its original and stands at another place.
+ */
+export function homeTo(doc: DiagramContent, nodes: readonly NodeItem[]): (zone: NodeItem) => boolean {
+  const [first, ...rest] = nodes
+  if (!first) return () => true
+  const above = new Map<NodeItem, NodeItem | null>()
+  const zoneAbove = (node: NodeItem): NodeItem | null => {
+    let zone = above.get(node)
+    if (zone === undefined) {
+      zone = zoneOfNode(doc, node)
+      above.set(node, zone)
+    }
+    return zone
+  }
+  // The zones round the first shape, the smallest first: the one that holds its centre, the one that holds that
+  // zone, and so on. Every further shape keeps of them the first that its own way up meets and those above it:
+  // the list only shrinks, and a way up ends where it meets the list.
+  const round: ID[] = []
+  for (let zone = zoneAbove(first); zone; zone = zoneAbove(zone)) round.push(zone.id)
+  const placeOf = new Map(round.map((id, at) => [id, at]))
+  let from = 0
+  for (const node of rest) {
+    if (from === round.length) break
+    let meets = round.length
+    for (let zone = zoneAbove(node); zone && meets === round.length; zone = zoneAbove(zone)) meets = placeOf.get(zone.id) ?? round.length
+    from = Math.max(from, meets)
+  }
+  const homes = new Set(round.slice(from))
+  return (zone) => homes.has(zone.id)
 }
 
 function zoneThere(zone: NodeItem, home: boolean): ZoneThere {
@@ -480,8 +509,7 @@ export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[],
     return asked !== undefined && copy !== undefined && copy.position.x === other.position.x && copy.position.z === other.position.z
   }
   const there = asked ? inSight.filter((other) => !isOriginal(other)) : inSight
-  const around = nodes.map((node) => new Set(zonesAround(doc, node)))
-  const isHome = (zone: NodeItem): boolean => around.every((ids) => ids.has(zone.id))
+  const isHome = homeTo(doc, nodes)
   const zonesCopied = nodes.some((node) => node.kind === 'zone')
   const shapesCopied = nodes.some((node) => node.kind !== 'zone')
   const inTheWay = (other: NodeItem): boolean => (other.kind === 'zone' ? zonesCopied && !isHome(other) : shapesCopied)

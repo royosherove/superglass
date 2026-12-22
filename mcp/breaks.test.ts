@@ -13,6 +13,7 @@ import { LEGO_PERSON } from '../src/solid/testing/figures'
 import { pictureLines, pictureOptions, stepCloseIn, viewWords } from './server'
 import { byApi, byCli, byMcp, byMcpInTurn, closeThreeDoors, DIAGRAM, documentIn, freshWorkspace, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Answered, Asked } from './threeDoors'
+import { shownWords } from './viewTools'
 
 /**
  * An id that a batch removed, a picture changed by `updateShape`, the names of a picture and the words for a lit
@@ -632,6 +633,44 @@ describe('what set_view says the view is now (held pure: no page is asked)', () 
       ],
     ]
     for (const [asked, words] of said) expect(viewWords(asked), JSON.stringify(asked)).toEqual(words)
+  })
+})
+
+describe('what show_scenario says it showed (held pure: no page is asked)', () => {
+  it('says each thing that was typed in its own words and in one order, and nothing for what was left out', () => {
+    const said: Array<[Parameters<typeof shownWords>[0], string[]]> = [
+      [{}, []],
+      [{ part: 'lead' }, ['its lead']],
+      [{ part: 'load' }, ['its load']],
+      [{ whatIf: 'Night shift' }, ['with the what-if "Night shift"']],
+      [{ whatIf: ' None ' }, ['with no what-if']],
+      [{ lens: 'people' }, ['lens people']],
+      [{ play: true }, ['playing']],
+      [{ play: false }, []],
+      [{ beat: 1 }, ['at step 1']],
+      [{ beat: 4, play: true }, ['playing from step 4']],
+      [{ time: 0 }, ['0 s in']],
+      [{ time: 2.5 }, ['2.5 s in']],
+      [{ time: 2.5, play: true }, ['playing from 2.5 s in']],
+      [{ work: 7 }, ['asked to follow piece of work 7']],
+      [{ work: 'lead' }, ['asked to follow the lead']],
+      [{ work: 'first' }, ['asked to follow the lead']],
+      [{ work: 'slowest' }, ['asked to follow the slowest piece of work']],
+      [{ work: 'costliest' }, ['asked to follow the costliest piece of work']],
+      [{ work: 'failed' }, ['asked to follow the first piece of work that failed']],
+      [{ pick: 'Packer' }, ['pointing at "Packer"']],
+      [{ present: true }, ['presenting']],
+      [{ present: false }, ['not presenting']],
+      [{ slide: 'next' }, ['turning to the next slide']],
+      [{ slide: 'back' }, ['turning to the slide before']],
+      [{ slide: 'first' }, ['turning to the first slide']],
+      [{ slide: 12 }, ['turning to slide 12']],
+      [
+        { slide: 'next', present: true, pick: 'Packer', work: 'costliest', beat: 4, play: true, lens: 'people', whatIf: 'Night shift', part: 'load' },
+        ['its load', 'with the what-if "Night shift"', 'lens people', 'playing from step 4', 'asked to follow the costliest piece of work', 'pointing at "Packer"', 'presenting', 'turning to the next slide'],
+      ],
+    ]
+    for (const [typed, words] of said) expect(shownWords(typed), JSON.stringify(typed)).toEqual(words)
   })
 })
 

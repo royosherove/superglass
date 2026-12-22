@@ -3,7 +3,7 @@ import type { Landing, SendPlan } from '../../commands/layerSend'
 import { createLayer } from '../../model/defaults'
 import { clamp, rotateLocal } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
-import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
+import type { ArchDocument, Color, ID, Layer, NodeItem } from '../../model/types'
 import { outlineOf } from '../interaction/footprint'
 import { nameOnStage } from '../nodes/labelLayout'
 import { ACTIVE } from '../stage/sheets/palette'
@@ -64,6 +64,14 @@ export function platesOf(doc: ArchDocument, plan: SendPlan): Plate[] {
   if (holds !== 'new') plates.push({ height: layerElevation(doc, holds.id), tint: holds.color, toBe: false })
   if (plan.makes) plates.push({ height: heightToBe(doc, plan.makes), tint: createLayer('', doc.layers.length).color, toBe: true })
   return plates
+}
+
+/**
+ * The layer whose sheet a plate lies on: the one at its height that wears its tint, since layers that stand side
+ * by side share a height (and at Spread 0 every layer does). None for a layer that letting go would make.
+ */
+export function layerOfPlate(doc: ArchDocument, plate: Plate): Layer | undefined {
+  return plate.toBe ? undefined : doc.layers.find((layer) => layer.color === plate.tint && layerElevation(doc, layer.id) === plate.height)
 }
 
 /**

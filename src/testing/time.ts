@@ -21,7 +21,8 @@
  * 16 ms, too large for a quick run. On the wall's clock the least of several runs is what the code can do only
  * where one run met no other program. Short runs fall between another program's turns on the same processor; a
  * run four times as long seldom does, and then seems dearer than it is. The processor's clock counts the whole
- * process, so it is right where a test file runs in a process of its own.
+ * process, so it is right where a test file runs in a process of its own. They are taken by turns in one loop,
+ * never one after the other: a slow spell of the machine then falls on both.
  *
  * A BOUND THAT ONLY A CLOCK CAN HOLD (so many ms, with no second time to hold it against) is a row of
  * `itByTheClock`: what the code does more is held by counts, in rows that run everywhere.

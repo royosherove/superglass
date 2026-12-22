@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The answers of one batch of operations may be 100 million characters long together (`results`
+  and `warnings`). A batch whose answers would be longer is refused whole and nothing is changed:
+  the message names the operation where they pass that length, so send the operations before it
+  as one batch, and the rest after it.
+- Shift+] and Shift+[ now move the selection a whole floor up or down, also in a drawing where
+  layers stand side by side, and so does Shift with a drag up or down in the 3D view. Before, the
+  first step from a layer with a layer beside it went sideways, onto that layer. Where the floor
+  above or below has several layers, the shapes land on the one whose sheet lies under or over the
+  middle of the shape you hold, or of the shape you selected last, else on the first layer of that
+  floor that is shown and not locked. To move something to the layer beside it, drag it onto the
+  sheet of that layer or use "Move to layer" in the menu of the shape: that menu shows the two keys
+  beside the layers they go to. In a drawing with no layers side by side nothing changes.
 - Your agent or a script can move or copy a zone with the shapes in it. Send `"contents": true` with
   `moveToLayer` or `copyShapes` and each zone that you name takes the shapes that stand in it
   along, and the shapes of a zone inside it. A locked shape stays where it is when its zone moves to

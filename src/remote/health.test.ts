@@ -132,17 +132,14 @@ describe('the one answer of a page', () => {
 })
 
 describe('the sources of the app', () => {
-  /** Every source file under a folder that is no row of a test and no stand-in for rows. */
-  function sources(folder: string): string[] {
-    return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(folder, entry.name)
-      if (entry.isDirectory()) return sources(path)
-      return /\.(ts|tsx|mjs)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) && path !== join('src', 'remote', 'testkit.ts') ? [path] : []
-    })
-  }
+  /** Every source file of the app that is no row of a test and no stand-in for rows. */
+  const sources = (): string[] =>
+    readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .map((name) => join('src', name))
+      .filter((path) => /\.(ts|tsx|mjs)$/.test(path) && !/\.test\.tsx?$/.test(path) && path !== join('src', 'remote', 'testkit.ts'))
 
   it('send the question from one file', () => {
     const quoted = /['"`]\/api\/health['"`]/
-    expect(sources('src').filter((path) => quoted.test(readFileSync(path, 'utf8')))).toEqual([join('src', 'remote', 'health.ts')])
+    expect(sources().filter((path) => quoted.test(readFileSync(path, 'utf8')))).toEqual([join('src', 'remote', 'health.ts')])
   })
 })

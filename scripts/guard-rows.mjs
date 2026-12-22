@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the tests that read the source files of the whole repository as text: which folder may import which,
-// who may read a key of the file, where a word may stand. No import leads from a new file to such a test, so
-// `npm test -- src/<path>` passes it by.
+// who may read a key of the file, where a word may stand, what is loaded with a file. No import leads from a
+// new file to such a test, so `npm test -- src/<path>` passes it by.
 //
 //   npm run guards               runs the unit tests among them
 //   npm run guards -- --server   runs those of cli, server and mcp instead, with the configuration of their tests
@@ -27,6 +27,7 @@ const RUNS = {
 /** How a test reads the tree: in plain words, and the pattern that finds it in the text of a test. */
 const WALKERS = [
   { says: 'the list of the source files of a folder', pattern: /\bsourcesOf\b/ },
+  { says: 'everything that is loaded with a file', pattern: /\bloadedWith\b/ },
   { says: 'the list of the files that git tracks', pattern: /\bls-files\b/ },
   {
     says: 'a top folder read from the root',

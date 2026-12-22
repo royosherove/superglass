@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { toast } from '../../commands/context'
-import { carryBarSays, fromAboveSays, heightToBe, planSend, sendShapes } from '../../commands/layerSend'
+import { carryBarSays, floorHeights, floorOfLayers, fromAboveSays, heightToBe, planSend, sendShapes } from '../../commands/layerSend'
 import type { SendPlan } from '../../commands/layerSend'
 import { isSoloed } from '../../commands/solo'
-import { isNodeEditable, layerElevation, layerIndex } from '../../model/layers'
+import { isNodeEditable, layerElevation } from '../../model/layers'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { getDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
@@ -16,6 +16,7 @@ import { moveSet } from '../interaction/zones'
 import { holdShapes, letGoOfShapes } from '../layerMotion/motion'
 import { looksDownTheStack } from '../layerRaise/fromAbove'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
+import { sheetsFitOwnShapes } from '../stage/sheets/sheetFit'
 import { wallClock } from '../stage/sheets/wallClock'
 import { givesPx, heldAt, pullAt, swingOf } from './feel'
 import type { Held, Pull } from './feel'
@@ -24,7 +25,8 @@ import type { Ladder } from './rungs'
 
 /**
  * The carry: in the 3D view, Shift and a drag of a shape up or down the screen takes it, and all that is
- * selected with it, to another layer, above or below.
+ * selected with it, to another floor of the stack, above or below: layers that stand side by side are one floor,
+ * one rung of the ladder, and which of them takes the shape is the plan's to say (commands/layerSend.ts).
  *
  * Shift in a drag also means "stay on one axis of the layer", so the two are told apart by where the pointer
  * goes first: `alongTheStack` wraps the move gesture, holds its samples back until the pointer is
@@ -151,7 +153,7 @@ function stackFor(nodeId: ID, p: PointerSample): Upright | 'from above' | null {
   return upright && runsUp(upright.up.x, upright.up.y) ? upright : 'from above'
 }
 
-/** A sheet as it stands along the stack at the shape. */
+/** A floor as its sheets stand along the stack at the shape. */
 interface SheetAlong {
   /** Its height, in units. */
   height: number
@@ -160,12 +162,11 @@ interface SheetAlong {
 }
 
 /**
- * Every sheet of the open diagram along the stack at the shape, bottom to top, with one more beyond each end
+ * Every floor of the open diagram along the stack at the shape, bottom to top, with one more beyond each end
  * where a layer would be made.
  */
 function sheetsAlong(doc: ArchDocument, { place, foot, up }: Upright): SheetAlong[] {
-  const heights = doc.layers.map((layer) => layerElevation(doc, layer.id))
-  return [heightToBe(doc, 'below'), ...heights, heightToBe(doc, 'above')].map((height) => {
+  return [heightToBe(doc, 'below'), ...floorHeights(doc), heightToBe(doc, 'above')].map((height) => {
     const at = worldToScreen({ ...place, y: height })
     return { height, px: at && !at.behind ? along(up, at.x - foot.x, at.y - foot.y) : null }
   })
@@ -175,7 +176,7 @@ function sheetsAlong(doc: ArchDocument, { place, foot, up }: Upright): SheetAlon
 interface Lean {
   upright: Upright
   ladder: Ladder
-  /** The height of every sheet along the stack, as the ladder has them. */
+  /** The height of every floor along the stack, as the ladder has them. */
   heights: number[]
   own: number
 }
@@ -209,7 +210,8 @@ function byItself<Way extends string>(way: Way): Way | 'at once' {
  * locked layer keeps is held by its own layer and gives nothing.
  */
 function heldBy(doc: ArchDocument, { ids, heights, ladder, rung }: Hold, plan: SendPlan, pull: Pull): Map<ID, Held> {
-  const sheetOf = (layerId: ID): number => layerIndex(doc, layerId) + 1
+  const floorOf = floorOfLayers(doc)
+  const sheetOf = (layerId: ID): number => (floorOf.get(layerId) ?? 0) + 1
   const toBe = plan.makes === 'below' ? 0 : heights.length - 1
   const bound = new Map(plan.groups.flatMap(({ on, ids: going }) => going.map((id): [ID, number] => [id, on === 'new' ? toBe : sheetOf(on.id)])))
   const held = new Map<ID, Held>()
@@ -251,7 +253,7 @@ export function alongTheStack(press: PressInfo, nodeId: ID, move: Gesture): Gest
 
   const leanFrom = (stack: Upright): Lean => {
     const doc = getDoc()
-    const own = layerIndex(doc, doc.nodes[nodeId].layerId) + 1
+    const own = (floorOfLayers(doc).get(doc.nodes[nodeId].layerId) ?? 0) + 1
     const sheets = sheetsAlong(doc, stack)
     return { upright: stack, ladder: ladderOf(sheets.map((sheet) => sheet.px), own), heights: sheets.map((sheet) => sheet.height), own }
   }
@@ -312,7 +314,7 @@ export function alongTheStack(press: PressInfo, nodeId: ID, move: Gesture): Gest
   }
 
   const planAt = (carried: Hold, rung: number): SendPlan | null => {
-    if (!carried.plans.has(rung)) carried.plans.set(rung, planSend(getDoc(), carried.ids, rung - carried.own, [nodeId], carried.soloed))
+    if (!carried.plans.has(rung)) carried.plans.set(rung, planSend(getDoc(), carried.ids, rung - carried.own, [nodeId], carried.soloed, sheetsFitOwnShapes()))
     return carried.plans.get(rung) ?? null
   }
 

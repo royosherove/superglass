@@ -4,7 +4,7 @@ import type { SendPlan } from '../../commands/layerSend'
 import { createDocument, createLayer, createNode, LAYER_COLORS } from '../../model/defaults'
 import type { ArchDocument, ID } from '../../model/types'
 import { ACTIVE } from '../stage/sheets/palette'
-import { aheadOf, besideAt, landingsOf, nameRingAt, neighboursOf, platesInTime, platesOf, strengthOf, TARGET, TO_BE, withRoom, wordsBeside, wordsInside } from './plates'
+import { aheadOf, besideAt, landingsOf, layerOfPlate, nameRingAt, neighboursOf, platesInTime, platesOf, strengthOf, TARGET, TO_BE, withRoom, wordsBeside, wordsInside } from './plates'
 import type { Plate, PlateInTime, StageBox } from './plates'
 
 /** Three layers 240 apart, bottom to top Base (the ground, at 0), Mid and Top; `a` and `b` on Mid, `t` on Top. */
@@ -43,6 +43,20 @@ describe('the look of the two plates', () => {
     expect(TO_BE.fill.dark).toBeLessThan(ACTIVE.fill.dark)
     expect(TO_BE.fill.light).toBeLessThan(ACTIVE.fill.light)
     expect(TO_BE).toMatchObject({ frame: 4, dash: 48, gap: 32 })
+  })
+})
+
+describe('the sheet a plate lies on', () => {
+  it('is the sheet of the layer that takes the shape, also where a layer of another colour stands beside it at the same height', () => {
+    const [, mid, top] = doc.layers
+    const beside: ArchDocument = { ...doc, layers: [doc.layers[0], mid, { ...top, beside: true }] }
+    const [onMid, onTop] = [mid, top].map((layer) => ({ height: 240, tint: layer.color, toBe: false }))
+    expect(layerOfPlate(beside, onMid)?.id).toBe('mid')
+    expect(layerOfPlate(beside, onTop)?.id).toBe('top')
+  })
+
+  it('is no layer for a layer that letting go would make', () => {
+    expect(layerOfPlate(doc, { height: 240, tint: doc.layers[1].color, toBe: true })).toBeUndefined()
   })
 })
 

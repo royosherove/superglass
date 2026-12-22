@@ -535,7 +535,10 @@ With `?dryRun=1` (or `"dryRun": true` in the body) the operations are tried and 
 files that a warning says left the drawing are still in it. A batch
 that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either. A batch that would
 leave the drawing longer than a drawing file may be (104,857,600 characters as it is written) is refused whole and
-changes nothing: the message says how long the drawing would be and what to do. When an op cannot be applied the answer is `400`, nothing is changed, and the
+changes nothing: the message says how long the drawing would be and what to do. A batch whose answers together
+(the entries of `results` as JSON, with the `warnings`) would be longer than 100,000,000 characters is refused whole
+and changes nothing: the message names the operation that passes that length and says to send the operations before
+it as one batch, and the rest after it. When an op cannot be applied the answer is `400`, nothing is changed, and the
 message names the op by its position in the list:
 
 ```json

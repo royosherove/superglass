@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fileOf, importsOf } from '../../testing/imports'
+import { fileOf, importsOf, sourcesOf } from '../../testing/imports'
 import { NOW_SIMPLE_AGAIN, nowSimple } from './shellSwitch'
 import { FOOT_REWORDINGS, LET_THROUGH, PARTS, reworded, rewordedFoot, REWORDINGS } from './reworded'
 
@@ -25,10 +25,6 @@ const saysWhereTheNameLeadsOffAMac = (sentence: string): string => reworded(sent
 /** The parts that the simple UI does not show, which a sentence names. */
 const namesAway = (sentence: string): string[] => PARTS.filter((part) => !part.shown && part.named.test(sentence)).map((part) => part.part)
 
-/** Every source file under src that is no test, by its path from the repository's root. */
-function sources(folder = 'src'): string[] {
-  return readdirSync(new URL(`../../../${folder}`, import.meta.url), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(`${folder}/${entry.name}`) : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [`${folder}/${entry.name}`] : []))
-}
 /** A file as it is written, without its comments, line by line. */
 const written = (file: string): string[] =>
   readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8')
@@ -48,7 +44,7 @@ describe('the table of rewordings of the simple UI', () => {
     const left: string[] = []
     const used = new Set<RegExp>()
     let met = 0
-    for (const file of sources().filter((one) => one !== 'src/factory/words/reworded.ts')) {
+    for (const file of sourcesOf('src').filter((one) => one !== 'src/factory/words/reworded.ts')) {
       for (const line of written(file)) {
         if (namesAway(line).length === 0) continue
         met += 1
@@ -318,7 +314,7 @@ describe('the table of rewordings of the simple UI', () => {
   })
 
   it('is imported by files of the two lines’ folder alone (a guard)', () => {
-    const importers = sources().filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === 'src/factory/words/reworded.ts'))
+    const importers = sourcesOf('src').filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === 'src/factory/words/reworded.ts'))
     expect(importers.length).toBeGreaterThan(0)
     expect(importers.filter((file) => !file.startsWith('src/ui/lean/'))).toEqual([])
   })
