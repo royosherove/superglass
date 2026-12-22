@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../../model/defaults'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { readSankeys } from '../../model/sankey'
 import { sankeyMade, withSankeyParts } from '../../model/sankeyMade'
 import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../../model/sankeyTable'
@@ -83,7 +83,7 @@ describe('a Mermaid file that is a Sankey', () => {
     const { doc } = await opened(sankey(ORCHARD), '/opt/plans/flows.mermaid')
     expect(doc.name).toBe('flows')
     expect(doc.layers.map((layer) => layer.name)).toEqual(['Layer 1'])
-    expect(notMeantToRun(doc)).toBe(true)
+    expect(saysNoWork(doc)).toBe(true)
     expect(new Set(Object.values(doc.nodes).map((node) => node.layerId))).toEqual(new Set([doc.groundLayerId]))
     const [{ at, along, across }] = readSankeys(doc).sankeys
     expect([at.x + along / 2, at.z + across / 2]).toEqual([0, 0])

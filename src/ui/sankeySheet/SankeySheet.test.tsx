@@ -14,6 +14,7 @@ import { click, enter, key, leave, mount, prepare, type, undoSteps, unmountAll }
 import { Inspector } from '../Inspector'
 import { ShapeOptionsDialog } from '../shapeOptions/ShapeOptionsDialog'
 import { forgetShapeOptions, openShapeOptions } from '../shapeOptions/store'
+import { tabbables } from '../kit/focus'
 import { MOUNTED_MOST } from '../kit/linesMounted'
 import { AMOUNTS, FIND, ONE, REACH, showing, UNIT, unitTooLong, WHOLE } from './words'
 
@@ -437,5 +438,146 @@ describe('a bar of as many bands as a Sankey holds', () => {
     scrollTo(0)
     expect(cell('e-s3-All').value).toBe('forty')
     expect(cell('e-s3-All').getAttribute('aria-invalid')).toBe('true')
+  })
+})
+
+/** A bakery: what goes into the dough and what comes of it. */
+const BAKERY: readonly Link[] = [
+  ['Flour', 'Dough', 12],
+  ['Water', 'Dough', 8],
+  ['Dough', 'Loaves', 11],
+  ['Dough', 'Rolls', 6],
+  ['Dough', 'Crumbs', 3],
+]
+/** The band of the row whose amount has the keyboard, or what else has it. */
+const keyboardIn = (): string => document.activeElement?.closest('tr')?.getAttribute('data-band') ?? document.activeElement?.getAttribute('aria-label') ?? 'nothing'
+const press = (name: string, init?: KeyboardEventInit): void => key(document.activeElement!, name, init)
+/** The bands whose amounts the keyboard is in after each of so many presses of a key. */
+const walked = (name: string, presses: number): string[] => Array.from({ length: presses }, () => (press(name), keyboardIn()))
+const into = (band: ID): void => act(() => cell(band).focus())
+/** The bands of the mounted amounts, down the sheet. */
+const bands = (): string[] => cells().map((one) => one.closest('tr')!.dataset.band!)
+/** The amounts of the rows that Tab stops at, by their bands. */
+const stops = (): string[] => cells().filter((one) => one.tabIndex === 0).map((one) => one.closest('tr')!.dataset.band!)
+
+describe('the amounts of a sheet by the keyboard', () => {
+  beforeEach(() => act(() => useDoc.getState().setDocument(withSankeyOf(createDocument('Bakery'), BAKERY))))
+
+  it('are walked by Down and Up, amount by amount and over the headings, and the keyboard stays at the last and at the first', () => {
+    open(['Dough'])
+    const down = bands()
+    expect(down).toEqual(['e-Flour-Dough', 'e-Water-Dough', 'e-Dough-Loaves', 'e-Dough-Rolls', 'e-Dough-Crumbs'])
+    into(down[0])
+    expect(walked('ArrowDown', 5)).toEqual([...down.slice(1), 'e-Dough-Crumbs'])
+    expect(walked('ArrowUp', 5)).toEqual([...down.slice(0, -1).reverse(), 'e-Flour-Dough'])
+  })
+
+  it('are walked over the heads of the bars in the whole Sankey, and Up and Down in the field of the unit walk nowhere', () => {
+    open(['Dough'])
+    choose(WHOLE)
+    const down = bands()
+    expect(sheet()!.querySelectorAll('tr[data-bar]').length).toBeGreaterThan(1)
+    into(down[0])
+    expect(walked('ArrowDown', down.length)).toEqual([...down.slice(1), down[down.length - 1]])
+    act(() => field(UNIT)!.focus())
+    expect([...walked('ArrowDown', 1), ...walked('ArrowUp', 1), ...walked('Enter', 1)]).toEqual([UNIT, UNIT, UNIT])
+  })
+
+  it('keep a typed amount in one step of Undo when Down or Enter leaves it: the keyboard is in the next amount, and at the last row Enter keeps and stays', () => {
+    open(['Dough'])
+    const before = undoSteps()
+    type(cell('e-Flour-Dough'), '15')
+    press('ArrowDown')
+    expect([amount('e-Flour-Dough'), undoSteps(), keyboardIn()]).toEqual([15, before + 1, 'e-Water-Dough'])
+    type(cell('e-Water-Dough'), '9')
+    press('Enter')
+    expect([amount('e-Water-Dough'), undoSteps(), keyboardIn()]).toEqual([9, before + 2, 'e-Dough-Loaves'])
+    type(cell('e-Dough-Crumbs'), '4')
+    press('Enter')
+    expect([amount('e-Dough-Crumbs'), undoSteps(), keyboardIn()]).toEqual([4, before + 3, 'e-Dough-Crumbs'])
+  })
+
+  it('go one row on by Enter and by an arrow from an amount that was not changed, without a step', () => {
+    open(['Dough'])
+    const before = undoSteps()
+    into('e-Flour-Dough')
+    expect([...walked('Enter', 1), ...walked('ArrowDown', 1), ...walked('ArrowUp', 1)]).toEqual(['e-Water-Dough', 'e-Dough-Loaves', 'e-Water-Dough'])
+    type(cell('e-Water-Dough'), '8')
+    expect(walked('Enter', 1)).toEqual(['e-Dough-Loaves'])
+    expect(undoSteps()).toBe(before)
+  })
+
+  it('hold the keyboard by Enter in a text that is no amount; Down leaves the text in its cell over its sentence, without a step, and the keyboard goes on', () => {
+    open(['Dough'])
+    const [before, held] = [undoSteps(), doc()]
+    type(cell('e-Flour-Dough'), 'a sack')
+    expect(walked('Enter', 1)).toEqual(['e-Flour-Dough'])
+    expect(sheet()!.querySelector('.sankey-sheet__refusal td')!.textContent).toBe(NO_AMOUNT)
+    act(() => useDoc.getState().undo())
+    type(cell('e-Flour-Dough'), 'two sacks')
+    expect(walked('ArrowDown', 1)).toEqual(['e-Water-Dough'])
+    expect([cell('e-Flour-Dough').value, cell('e-Flour-Dough').getAttribute('aria-invalid')]).toEqual(['two sacks', 'true'])
+    expect(sheet()!.querySelector('.sankey-sheet__refusal td')!.textContent).toBe(NO_AMOUNT)
+    expect([undoSteps(), doc()]).toEqual([before, held])
+  })
+
+  it('are one stop of Tab among the stops of the dialog: before it stands the switch of the sheet, after it what follows the table', () => {
+    open(['Dough'])
+    expect(stops()).toEqual(['e-Flour-Dough'])
+    into('e-Dough-Rolls')
+    expect(stops()).toEqual(['e-Dough-Rolls'])
+    const all = tabbables(dialog()!)
+    const at = all.indexOf(cell('e-Dough-Rolls'))
+    const table = sheet()!.querySelector('table')!
+    expect(all.filter((one) => table.contains(one))).toEqual([cell('e-Dough-Rolls')])
+    expect(reach()!.contains(all[at - 1])).toBe(true)
+    expect(all[at + 1]).toBeDefined()
+  })
+
+  it('tell a screen reader their rows: the count of the table with the row of the column heads, each row its place, a refusal the place of its row', () => {
+    open(['Dough'])
+    const table = sheet()!.querySelector('table')!
+    expect(table.getAttribute('aria-rowcount')).toBe('8')
+    expect([...table.querySelectorAll('tr')].map((row) => row.getAttribute('aria-rowindex'))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+    enter(cell('e-Water-Dough'), 'a jug')
+    expect(sheet()!.querySelector('.sankey-sheet__refusal')!.getAttribute('aria-rowindex')).toBe(cell('e-Water-Dough').closest('tr')!.getAttribute('aria-rowindex'))
+    expect(table.hasAttribute('role')).toBe(false)
+  })
+})
+
+describe('the amounts of a bar of as many bands as a Sankey holds, by the keyboard', () => {
+  /** A mill that 2,000 farms bring their grain to. */
+  beforeEach(() => act(() => useDoc.getState().setDocument(withSankeyOf(createDocument('Mill'), Array.from({ length: SANKEY_LIMITS.bands }, (_, at): Link => [`farm${at}`, 'Mill', 2])))))
+  const mounted = () => sheet()!.querySelectorAll('tbody tr:not(.sheet-rows__room)').length
+  function scrollTo(line: number): void {
+    const box = sheet()!.querySelector<HTMLElement>('.sheet-rows--long')!
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 28))
+    act(() => {
+      box.scrollTop = line * 28
+      box.dispatchEvent(new Event('scroll'))
+    })
+  }
+
+  it('are walked down and up through the sheet: after 60 presses of Down the keyboard is in the amount of the 61st band, 40 lines being mounted, and 60 presses of Up bring it back', () => {
+    open(['Mill'])
+    into('e-farm0-Mill')
+    expect(walked('ArrowDown', 60).pop()).toBe('e-farm60-Mill')
+    expect(mounted()).toBe(MOUNTED_MOST)
+    expect(walked('ArrowUp', 60).pop()).toBe('e-farm0-Mill')
+    expect(mounted()).toBe(MOUNTED_MOST)
+  })
+
+  it('are one stop of Tab, also where the box is scrolled to its middle and the keyboard is outside the rows', () => {
+    open(['Mill'])
+    expect(stops()).toHaveLength(1)
+    scrollTo(1000)
+    expect(cells()).toHaveLength(MOUNTED_MOST)
+    expect(stops()).toEqual([bands()[0]])
+  })
+
+  it('tell a screen reader 2,002 rows, and of the first band that it is the third', () => {
+    open(['Mill'])
+    expect(sheet()!.querySelector('table')!.getAttribute('aria-rowcount')).toBe('2002')
+    expect(cell('e-farm0-Mill').closest('tr')!.getAttribute('aria-rowindex')).toBe('3')
   })
 })

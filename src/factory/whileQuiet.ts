@@ -1,26 +1,26 @@
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument, EdgeRef, NodeFactory } from '../model/types'
 import type { BuildCode, Finding } from './advice/types'
 import type { ProblemCode } from './engine/types'
 
 /**
- * WHAT RESTS while a drawing is marked as not meant to run as a factory (`factory.picture`, an architecture
- * drawing; src/model/notMeantToRun.ts says which drawing that is): the findings about RUNNING the drawing
- * are not said and no load is worked out unasked, at every door alike. Play and every other door of a run start a run as
- * on every drawing. What a story cannot do is still said (a marked drawing has stories), and so is what is broken
- * in the drawing itself.
+ * WHAT RESTS WHILE NOTHING IN A DRAWING SAYS HOW WORK RUNS (src/model/saysWork.ts answers which drawing that is,
+ * from what it holds): the findings about RUNNING the drawing are not listed unasked, a shape says no usual
+ * numbers under its name, and no load is worked out unasked, at every door alike. Play and every other door of a
+ * run start a run as on every drawing. What a story cannot do is still said, and so is what is broken in the
+ * drawing itself.
  *
- * In a sentence anyone reads the mark is "marked as not meant to run as a factory", never the field's name
- * alone: "picture" is also what a screenshot takes.
+ * Here: the table of which findings rest, whether a shape says the line of its numbers under its name, which
+ * part of a scenario is worked out, and the sentences that answer for such a drawing.
  */
 
 /**
- * What becomes of a finding of the DRAWING while the mark stands, for every code there is, so that a new code
- * must choose: 'rests' (it is about running the drawing), 'stays' (it is about a story, or about something
- * broken in the drawing), 'restsWhereThere' (an end of a connector that names a shape inside: it rests where
- * that shape is there and only takes no part, and stays where the shape is not there).
+ * What becomes of a finding of the DRAWING while nothing in it says how work runs, for every code there is, so
+ * that a new code must choose: 'rests' (it is about running the drawing), 'stays' (it is about a story, or about
+ * something broken in the drawing), 'restsWhereThere' (an end of a connector that names a shape inside: it rests
+ * where that shape is there and only takes no part, and stays where the shape is not there).
  */
-const WHILE_MARKED: Readonly<Record<ProblemCode | BuildCode, 'rests' | 'stays' | 'restsWhereThere'>> = {
+const WHILE_QUIET: Readonly<Record<ProblemCode | BuildCode, 'rests' | 'stays' | 'restsWhereThere'>> = {
   noSource: 'rests',
   unreached: 'rests',
   badEndsHere: 'rests',
@@ -57,42 +57,26 @@ function namesShapesThere(doc: ArchDocument, at: EdgeRef): boolean {
 }
 
 /**
- * True for a finding that rests while the mark stands. One about a scenario never does. A code this table does
- * not know is an idea of an added rulebook, which is about running the drawing: it rests.
+ * True for a finding that rests while nothing in the drawing says how work runs. One about a scenario never
+ * does. A code this table does not know is an idea of an added rulebook, which is about running the drawing: it
+ * rests.
  */
 function rests(doc: ArchDocument, finding: Pick<Finding, 'code' | 'at'>): boolean {
   if ('scenario' in finding.at) return false
-  const marked = (WHILE_MARKED as Readonly<Record<string, 'rests' | 'stays' | 'restsWhereThere'>>)[finding.code] ?? 'rests'
-  if (marked === 'restsWhereThere') return 'edge' in finding.at && namesShapesThere(doc, finding.at)
-  return marked === 'rests'
+  const becomes = (WHILE_QUIET as Readonly<Record<string, 'rests' | 'stays' | 'restsWhereThere'>>)[finding.code] ?? 'rests'
+  if (becomes === 'restsWhereThere') return 'edge' in finding.at && namesShapesThere(doc, finding.at)
+  return becomes === 'rests'
 }
 
-/** The findings that are said and the ones that rest: every one is said of a drawing that is not marked. */
-export function whileMarked<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDocument, findings: readonly F[]): { said: F[]; resting: F[] } {
-  if (!notMeantToRun(doc)) return { said: [...findings], resting: [] }
+/** The findings that are said and the ones that rest: every one is said of a drawing that says how work runs. */
+export function whileQuiet<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDocument, findings: readonly F[]): { said: F[]; resting: F[] } {
+  if (!saysNoWork(doc)) return { said: [...findings], resting: [] }
   return { said: findings.filter((finding) => !rests(doc, finding)), resting: findings.filter((finding) => rests(doc, finding)) }
 }
 
 /** Of the findings given, the ones about running the drawing: by the table alone, whatever the drawing says of work. */
 export function aboutRunning<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDocument, findings: readonly F[]): F[] {
   return findings.filter((finding) => rests(doc, finding))
-}
-
-/**
- * Whether a run has no place on the stage. A run has a place on every drawing, marked or not, in every view: the
- * answer is no. Whoever asks still passes the drawing and the view, which decide nothing.
- */
-export function runHasNoPlace(_doc: Pick<ArchDocument, 'factory'>, _viewWaitsForPlay: boolean): boolean {
-  return false
-}
-
-/**
- * THE ONE ANSWER to "would this press of Play start no run": no, on every drawing. Play, the step keys, work sent
- * by hand and the address that plays start a run whether the drawing is marked or not. Whoever asks still passes
- * the drawing, the stage and the view, which decide nothing.
- */
-export function playStartsNoRun(_doc: Pick<ArchDocument, 'factory'>, _runOnStage: boolean, _viewWaitsForPlay: boolean): boolean {
-  return false
 }
 
 /**
@@ -105,12 +89,12 @@ export function setsNumberOfLine(stored: Partial<NodeFactory> | undefined, field
 
 /**
  * THE ONE ANSWER to "does this shape say the line of its numbers under its name": every shape of a drawing that
- * is not marked; on a marked one only a shape that stores a number of that line (`setOnShape`: somebody set it).
- * The usual numbers of a kind of shape say how a factory would run, which a marked drawing does not claim. The
- * text of the factory asks the same of each part, and of the drawing's office hours.
+ * says how work runs; where nothing says it, only a shape that stores a number of that line (`setOnShape`:
+ * somebody set it). The usual numbers of a kind of shape say how a factory would run, which such a drawing does
+ * not claim. The text of the factory asks the same of each part, and of the drawing's office hours.
  */
 export function saysNumbersUnderName(doc: ArchDocument, setOnShape: boolean): boolean {
-  return setOnShape || !notMeantToRun(doc)
+  return setOnShape || !saysNoWork(doc)
 }
 
 /** What every sentence of such a drawing begins with: said of the drawing, with no word of a kind of drawing. */
@@ -130,7 +114,7 @@ export const QUIET_MEANS = `${NOTHING_SAYS_WORK}: the findings about running it 
  * it. A drawing with no shape is told by its emptiness alone.
  */
 export function quietWithShapes(doc: ArchDocument): boolean {
-  return notMeantToRun(doc) && (Object.keys(doc.nodes).length > 0 || Object.values(doc.diagrams ?? {}).some((inner) => Object.keys(inner.nodes).length > 0))
+  return saysNoWork(doc) && (Object.keys(doc.nodes).length > 0 || Object.values(doc.diagrams ?? {}).some((inner) => Object.keys(inner.nodes).length > 0))
 }
 
 /** One line for a text that is not the factory's own (the outline, the check, the business case): what holds, what changes it, and the operation. */
@@ -141,12 +125,6 @@ export function quietOpening(resting: number): string {
   const count = resting === 0 ? '' : `${resting === 1 ? '1 finding about running it is not listed' : `${resting} findings about running it are not listed`}, and `
   return `${NOTHING_SAYS_WORK}: ${count}no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn. ${SAYS_IT_ONCE}. ${ADDS_ONE}`
 }
-
-/**
- * What an agent is told of a playback in the tab that would make the first run of such a drawing, where the
- * view in hand shows none as it opens: nothing is played, and where its stories play.
- */
-export const PLAYS_NO_RUN_WHILE_QUIET = `${NOTHING_SAYS_WORK}, so nothing is played or stepped in Build or Phases: its stories play in the Story view. ${SAYS_IT_ONCE}.`
 
 /** The sentence that heads a run where no part was asked: the lead was taken, and how a load is asked. */
 const LEAD_ALONE = `${NOTHING_SAYS_WORK}, so this is the scenario's first piece of work alone: a load is worked out only where "part": "load" asks for it.`
@@ -173,6 +151,6 @@ export const NO_LOAD_IN_PICTURE = `${NOTHING_SAYS_WORK}, so a picture of it show
  * nothing asked the lead, since no load is worked out unasked; a load asked by name is worked out.
  */
 export function partWhileMarked(doc: ArchDocument, asked: 'lead' | 'load' | null | undefined): { part: 'lead' | 'load'; says: string } | null {
-  if (!notMeantToRun(doc) || asked === 'lead') return null
+  if (!saysNoWork(doc) || asked === 'lead') return null
   return asked === 'load' ? { part: 'load', says: LOAD_ON_USUAL_NUMBERS } : { part: 'lead', says: LEAD_ALONE }
 }

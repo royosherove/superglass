@@ -5,7 +5,7 @@ import type { CaseAnswer } from '../../factory/case'
 import type { FactoryGraph } from '../../factory/engine'
 import { coverOf } from '../../model/cover'
 import { factoryOf, hasLoad } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { scenariosListed } from '../../model/scenarioNamed'
 import { tidyToday } from '../../model/today'
 import type { Today } from '../../model/today'
@@ -19,10 +19,10 @@ export type Ran = { run: FactoryRun; graph: FactoryGraph } | { refused: string }
  * The run of a scenario for the business case: THE RUN ON THE STAGE where it is this scenario's load (so the
  * page says, to the letter, what Simulate's card says, a what-if on the stage with it); else the scenario is
  * run as the design document runs it: its load where it has one, no what-if, its own run number. Of a drawing
- * that is marked as not meant to run nothing is worked out: `caseOf` says the sentence of the mark.
+ * in which nothing says how work runs nothing is worked out: `caseOf` says the sentence of such a drawing.
  */
 export function ranFor(doc: ArchDocument, scenario: Scenario): Ran {
-  if (notMeantToRun(doc)) return { refused: '' }
+  if (saysNoWork(doc)) return { refused: '' }
   const stage = useRun.getState()
   if (stage.status === 'ready' && stage.run !== null && stage.run.part === 'load' && stage.run.scenario.id === scenario.id) return { run: stage.run, graph: factoryGraph() }
   const { ran, lead, refused } = runFor(doc, scenario)
@@ -40,7 +40,7 @@ export function withToday(doc: ArchDocument, typed: Today): ArchDocument {
 /** The page of a drawing and a run, for whoever the design document is prepared for; or why there is none. */
 export function caseOf(doc: ArchDocument, ran: Ran, made: string): CaseAnswer {
   // A person is told what to draw: the doors' own sentence carries an operation, which is an agent's to send.
-  const missing = notMeantToRun(doc) ? MARKED_SAYS : caseMissing(doc)
+  const missing = saysNoWork(doc) ? MARKED_SAYS : caseMissing(doc)
   if (missing !== null) return { missing }
   if ('refused' in ran) return { missing: ran.refused }
   return casePage(doc, ran.run, ran.graph, { made, for: coverOf(doc).for })

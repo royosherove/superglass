@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, isTour, scenariosOf } from '../../model/factory'
 import type { FactoryRun, Scenario, ScenarioStep } from '../../model/types'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { loadSample } from '../../samples'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { readFactory, simulate, startSimulation } from '../engine'
@@ -607,7 +607,7 @@ describe('where nothing in the drawing says how work runs: how far the work got,
     const run = simulate(graph, scenario(), { part: 'lead' })
     expect(run.totals.started).toBe(1)
     expect(runHeadline(run, graph)).toMatch(/^Done in /)
-    const { text } = chipWords(chip({ graph, run, status: 'ready', scenario: run.scenario, saysWork: !notMeantToRun(doc) }))
+    const { text } = chipWords(chip({ graph, run, status: 'ready', scenario: run.scenario, saysWork: !saysNoWork(doc) }))
     expect(text).toBe('Work came to 3 of 3 shapes')
     expect(text).not.toContain('Done in')
     expect(text).not.toContain('$')

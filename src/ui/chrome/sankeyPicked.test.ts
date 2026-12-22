@@ -16,7 +16,7 @@ import { useBandDotInSight } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { holdsDiagram, LOCKED_SHAPE } from './hints'
-import { AMOUNT_COMMAND, amountKey, barStood, sankeyPickNow, sankeyPickSays, stopSays } from './sankeyPicked'
+import { AMOUNT_COMMAND, amountKey, barStood, sankeyPickAmountsNow, sankeyPickNow, sankeyPickSays, stopSays } from './sankeyPicked'
 
 /** The budget counted in a unit. */
 function budgetIn(unit: string, links: readonly Link[] = BUDGET): ArchDocument {
@@ -511,5 +511,72 @@ describe('where the status line teaches the dot of a picked band', () => {
     useUI.setState({ tool: 'hand', presenting: true })
     useDoc.getState().updateLayer(layerOfBars(), { locked: true })
     expect(sankeyPickNow()).toBe(BENT)
+  })
+})
+
+describe('the amounts of what is picked, by themselves', () => {
+  /** A ferry: who boards it and where they land. */
+  const FERRY: readonly Link[] = [
+    ['Cars', 'Ferry', 30],
+    ['Walkers', 'Ferry', 12],
+    ['Ferry', 'North quay', 25],
+    ['Ferry', 'South quay', 17],
+  ]
+  const pick = (nodeIds: ID[] = [], edgeIds: ID[] = []): string | null => {
+    useUI.getState().select({ nodeIds, edgeIds })
+    return sankeyPickAmountsNow()
+  }
+
+  beforeEach(() => useDoc.getState().setDocument(budgetIn('kg', FERRY)))
+  afterEach(() => {
+    unregisterCommands([AMOUNT_COMMAND])
+    useUI.getState().select({})
+    useDoc.getState().setDocument(createDocument('Empty'))
+  })
+
+  it('are the amount of a band with what its bar takes in, what a bar takes in and sends on, and the counts of a whole Sankey with what enters it', () => {
+    expect(pick([], ['e-Cars-Ferry'])).toBe('30 42')
+    expect(pick(['Ferry'])).toBe('42 42')
+    expect(pick(['Cars', 'Walkers', 'Ferry', 'North quay', 'South quay'])).toBe('5 4 42 0')
+  })
+
+  it('are nothing where the status line says no Sankey: a plain shape, some bars of a Sankey, nothing picked', () => {
+    useDoc.getState().addNode(createNode({ id: 'Harbour office', layerId: useDoc.getState().doc.layers[0].id, x: 400, z: 400, label: 'Harbour office' }))
+    expect([pick(['Harbour office']), pick(['Cars', 'Ferry']), pick()]).toEqual([null, null, null])
+  })
+
+  it('change when an amount of the pick changes, and with them the sentence', () => {
+    expect(pick(['Ferry'])).toBe('42 42')
+    const said = sankeyPickNow()
+    useDoc.getState().updateEdge('e-Walkers-Ferry', { value: 20 })
+    expect(sankeyPickAmountsNow()).toBe('50 42')
+    expect(sankeyPickNow()).not.toBe(said)
+  })
+
+  it('stand while the sentence changes for another cause: a key that is bound, a lock on the bar, another unit', () => {
+    const [band, bar] = [pick([], ['e-Cars-Ferry']), pick(['Ferry'])]
+    const said = sankeyPickNow()
+    useDoc.getState().updateNode('Ferry', { locked: true })
+    useDoc.getState().setSankeyUnit('sk1', 'tons')
+    expect(sankeyPickNow()).not.toBe(said)
+    expect(sankeyPickAmountsNow()).toBe(bar)
+
+    useUI.getState().select({ edgeIds: ['e-Cars-Ferry'] })
+    const unbound = sankeyPickNow()
+    registerCommands([{ id: AMOUNT_COMMAND, title: 'Change the amount of this band', group: 'Edit', keys: ['Enter'], run: () => {} }])
+    expect(sankeyPickNow()).not.toBe(unbound)
+    expect(sankeyPickAmountsNow()).toBe(band)
+  })
+
+  it('come from the memory of the sentence: the laid Sankey is asked once for both', () => {
+    let asked = 0
+    const laidOf: typeof sankeyLaid = (content, id) => {
+      asked += 1
+      return sankeyLaid(content, id)
+    }
+    useUI.getState().select({ nodeIds: ['Ferry'] })
+    expect(sankeyPickNow(laidOf)).toBe('“Ferry”: takes in 42 kg, sends on 42 kg.')
+    expect(sankeyPickAmountsNow()).toBe('42 42')
+    expect(asked).toBe(1)
   })
 })

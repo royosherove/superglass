@@ -39,6 +39,11 @@ export interface StageFacts {
    * ./sankeyPicked.ts). Null or absent for every other selection.
    */
   sankey?: string | null
+  /**
+   * The amounts of that sentence by themselves (`sankeyPickAmountsNow` of ./sankeyPicked.ts): while the pick
+   * stands the sentence is said again when they change, and for no other change of its words.
+   */
+  sankeyAmounts?: string | null
   /** "Show only" (section 4.17): how many shapes are on the stage out of how many; null while all are. */
   showing: { shown: number; total: number } | null
   /**
@@ -122,7 +127,7 @@ function selectionSentence(facts: StageFacts): string {
 
 function whatIsSelected(facts: StageFacts): string {
   const { selectedNodes, selectedEdges, shape, connector } = facts
-  // A picked band, bar or whole Sankey is said as the status line says it: once, when it is picked.
+  // A picked band, bar or whole Sankey is said as the status line says it: when it is picked, and again when an amount of it changes.
   if (facts.sankey) return facts.sankey
   if (shape) {
     // A shape that still carries the name of what it is ("Production issue", a production issue) says it once.
@@ -185,6 +190,9 @@ export function announcement(previous: StageFacts, next: StageFacts): string | n
   }
 
   if (reselected) return selectionSentence(next)
+
+  // An amount of the picked band, bar or Sankey changed: the sentence of the status line is said again, with the new sums.
+  if (next.sankey && (next.sankeyAmounts ?? null) !== (previous.sankeyAmounts ?? null)) return next.sankey
 
   // A breakpoint was set on what is selected: nothing but its mark on the stage says so. One that is cleared has its own message on the page.
   if ((next.breakpoints ?? 0) > (previous.breakpoints ?? 0)) return selectionSentence(next)

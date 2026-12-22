@@ -2,7 +2,7 @@ import { adviseFactory } from '../../factory/advice'
 import { readFactory } from '../../factory/engine/graph'
 import { playable } from '../../factory/playable'
 import { scenariosOf } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument } from '../../model/types'
 
 /** What a person meets of a drawing that turns on whether it says how work runs. */
@@ -18,7 +18,7 @@ export interface Met {
 export function metOf(doc: ArchDocument): Met {
   const graph = readFactory(doc)
   return {
-    quiet: notMeantToRun(doc),
+    quiet: saysNoWork(doc),
     listed: adviseFactory(doc, graph).map((finding) => finding.code).sort(),
     workSteps: playable(graph, scenariosOf(doc)[0]).can,
   }

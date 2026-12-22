@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES } from '../../../api/view'
-import { NO_LOAD_BY_ACTION } from '../../../factory/picture'
+import { NO_LOAD_BY_ACTION } from '../../../factory/whileQuiet'
 import { factoryViewParts } from '../slots'
 
 /*

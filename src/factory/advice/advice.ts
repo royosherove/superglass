@@ -3,7 +3,7 @@ import { insideLeftOut } from '../engine/bound'
 import { checkScenario } from '../engine/graph'
 import type { FactoryGraph, FactoryProblem, Link, Station } from '../engine/types'
 import { toldAt } from '../engine/ways'
-import { aboutRunning, whileMarked } from '../picture'
+import { aboutRunning, whileQuiet } from '../whileQuiet'
 import { standsThereWords } from './callAlone'
 import { fixesOfSeed, letGoFix } from './fixes'
 import { findingId, isIntended, linkOf, linksOut, listNames, loopOf, lostOutcomes, readingOrder, scopeOf, stationOf, upstreamAgent } from './read'
@@ -455,16 +455,16 @@ function sightingsOf(rule: RuleRow, doc: ArchDocument, graph: FactoryGraph): Sig
  * editing: a fix takes its row away and moves no other.
  */
 export function adviseFactory(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenario): Finding[] {
-  return whileMarked(doc, everyFinding(doc, graph, scenario)).said
+  return whileQuiet(doc, everyFinding(doc, graph, scenario)).said
 }
 
-/** How many findings of the drawing rest while nothing in it says how work runs (src/model/saysWork.ts; src/factory/picture.ts has which rest): 0 for a drawing that says it. */
+/** How many findings of the drawing rest while nothing in it says how work runs (src/model/saysWork.ts; src/factory/whileQuiet.ts has which rest): 0 for a drawing that says it. */
 export function findingsAtRest(doc: ArchDocument, graph: FactoryGraph): number {
-  return whileMarked(doc, everyFinding(doc, graph)).resting.length
+  return whileQuiet(doc, everyFinding(doc, graph)).resting.length
 }
 
 /**
- * How many of the findings that are listed for the drawing are about running it (src/factory/picture.ts has
+ * How many of the findings that are listed for the drawing are about running it (src/factory/whileQuiet.ts has
  * which are). 0 where nothing in it says how work runs, since none of them is listed, and for a drawing too large
  * to run, whose one finding is not about running it. One that was marked as intended is not listed, so not counted.
  */
@@ -474,7 +474,7 @@ export function findingsListedAgain(doc: ArchDocument, graph: FactoryGraph): num
 
 /**
  * `adviseFactory` before it is asked whether the drawing says how work runs: every finding there is, in the
- * same order. What the window lists once a person has asked for the findings that rest (src/ui/factory/picture).
+ * same order. What the window lists once a person has asked for the findings that rest (src/ui/factory/quietDrawing).
  */
 export function everyFinding(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenario): Finding[] {
   const seen: Sighting[] = []

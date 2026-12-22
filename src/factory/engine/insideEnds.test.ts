@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, FactoryRun, ID, Scenario } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { loadSample, SAMPLES } from '../../samples'
@@ -123,7 +123,7 @@ describe('I8 and I9: the graph', () => {
       const doc = loadSample(sample.id) as ArchDocument
       const graph = readFactory(doc)
       const saying = [...[...graph.links.values()].filter((link) => 'toInside' in link || 'fromInside' in link), ...[...graph.stations.values()].filter((station) => 'outer' in station)]
-      if (!notMeantToRun(doc)) expect(saying.map((one) => `${sample.id} ${one.id}`)).toEqual([])
+      if (!saysNoWork(doc)) expect(saying.map((one) => `${sample.id} ${one.id}`)).toEqual([])
       else if (saying.length > 0) pictures.push(sample.id)
     }
     // Nobody runs a picture, so an end said inside one changes no run: a C4 example says where a line goes in one level down.

@@ -8,6 +8,7 @@ import { useDoc } from '../../store/docStore'
 import { sankeyPickSays } from '../chrome/sankeyPicked'
 import { Segmented } from '../kit/Segmented'
 import { SheetRows } from '../kit/SheetRows'
+import type { SheetLineTold } from '../kit/SheetRows'
 import { TextField } from '../kit/TextField'
 import { sheetOf } from './rows'
 import type { BandLine, Reach, SheetLine, SheetSubject } from './rows'
@@ -41,6 +42,9 @@ const NOTHING_TYPED: ReadonlyMap<ID, Typed> = new Map()
 /** How many columns the sheet has: the name, the amount, the share. */
 const COLUMNS = 3
 
+/** The lines that have a field: the row of a band, with its amount. */
+const hasAmount = (line: SheetLine): boolean => line.kind === 'band'
+
 /** The sums of a bar, or of all the bars of a Sankey together, in the sentence of the status line. */
 function Sums({ bars }: { bars: readonly ID[] }) {
   const says = useDoc((s) => sankeyPickSays(s.doc, { nodeIds: bars, edgeIds: [] }, undefined))
@@ -52,11 +56,12 @@ function UnitField({ sankey, unit }: { sankey: ID; unit: string | undefined }) {
   const [typed, setTyped] = useState<Typed>()
   const refusalId = useId()
   const refused = typed?.refused === true
-  const keep = (text: string): void => {
+  const keep = (text: string): boolean => {
     const said = oneLine(text)
-    if (said !== '' && !isSankeyUnit(said)) return setTyped({ text, refused: true })
-    useDoc.getState().setSankeyUnit(sankey, said === '' ? null : said)
-    setTyped(undefined)
+    const kept = said === '' || isSankeyUnit(said)
+    if (kept) useDoc.getState().setSankeyUnit(sankey, said === '' ? null : said)
+    setTyped(kept ? undefined : { text, refused: true })
+    return kept
   }
   return (
     <>
@@ -89,19 +94,25 @@ interface BandRowProps {
   under: boolean
   /** A name of its own on the page, for what describes its field. */
   id: string
+  /** What the rows tell of the line: the place of its row, and of its field the walk and the stop of Tab. */
+  told: SheetLineTold
   typed: Typed | undefined
   onTyped: (band: ID, typed: Typed | undefined) => void
 }
 
-function BandRow({ line, under, id, typed, onTyped }: BandRowProps) {
+function BandRow({ line, under, id, told, typed, onTyped }: BandRowProps) {
   const name = rowName(line.names, line.back)
   const [shareId, refusalId] = [`${id}-share`, `${id}-refusal`]
   const refused = typed?.refused === true
   /** Writes what was typed as the amount; a text that is no amount stays, with its sentence. */
-  const keep = (text: string): void => onTyped(line.band, commitAmount(line.band, text) === 'refused' ? { text, refused: true } : undefined)
+  const keep = (text: string): boolean => {
+    const kept = commitAmount(line.band, text) !== 'refused'
+    onTyped(line.band, kept ? undefined : { text, refused: true })
+    return kept
+  }
   return (
     <>
-      <tr className="sankey-sheet__line" data-band={line.band}>
+      <tr className="sankey-sheet__line" data-band={line.band} aria-rowindex={told.row}>
         <th scope="row" className="sankey-sheet__name">
           {under ? rowUnder(line.names[line.names.length - 1], line.back) : name}
         </th>
@@ -113,6 +124,7 @@ function BandRow({ line, under, id, typed, onTyped }: BandRowProps) {
             typed={typed?.text}
             refused={refused}
             describedBy={refused ? `${shareId} ${refusalId}` : shareId}
+            inRows={told.field}
             onType={(text) => onTyped(line.band, { text, refused: false })}
             onKeep={keep}
             onGiveBack={() => onTyped(line.band, undefined)}
@@ -123,7 +135,7 @@ function BandRow({ line, under, id, typed, onTyped }: BandRowProps) {
         </td>
       </tr>
       {refused && (
-        <tr className="sankey-sheet__refusal">
+        <tr className="sankey-sheet__refusal" aria-rowindex={told.row}>
           <td id={refusalId} colSpan={COLUMNS} role="alert">
             {NO_AMOUNT}
           </td>
@@ -162,20 +174,20 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
       return next
     })
   const head = (
-    <tr>
+    <>
       <td />
       <th scope="col">{amountHead(unit)}</th>
       <th scope="col" className="sankey-sheet__share">
         {SHARE_HEAD}
       </th>
-    </tr>
+    </>
   )
-  const drawn = (line: SheetLine, at: number) => {
+  const drawn = (line: SheetLine, at: number, told: SheetLineTold) => {
     const key = `${line.kind} ${line.key}`
-    if (line.kind === 'band') return <BandRow key={key} line={line} under={reach === 'whole'} id={`${rowId}-${at}`} typed={typed.get(line.band)} onTyped={onTyped} />
+    if (line.kind === 'band') return <BandRow key={key} line={line} under={reach === 'whole'} id={`${rowId}-${at}`} told={told} typed={typed.get(line.band)} onTyped={onTyped} />
     if (line.kind === 'head') {
       return (
-        <tr key={key} className="sankey-sheet__line">
+        <tr key={key} className="sankey-sheet__line" aria-rowindex={told.row}>
           <th scope="rowgroup" colSpan={COLUMNS} className="sankey-sheet__side">
             {SIDE[line.side]}
           </th>
@@ -183,7 +195,7 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
       )
     }
     return (
-      <tr key={key} className="sankey-sheet__line" data-bar={line.bar}>
+      <tr key={key} className="sankey-sheet__line" data-bar={line.bar} aria-rowindex={told.row}>
         <th scope="rowgroup" className="sankey-sheet__bar">
           {barNamed(line.name)}
         </th>
@@ -197,7 +209,7 @@ export function SankeySheet({ of, id, whole = false }: SankeySheetProps) {
   const rows = (
     <>
       {/* Other lines start at their top: the sheet of another reach, the rows that are found. */}
-      <SheetRows key={`${reach} ${find}`} label={AMOUNTS} className="sankey-sheet__rows" head={head} columns={COLUMNS} lines={sheet.lines}>
+      <SheetRows key={`${reach} ${find}`} label={AMOUNTS} className="sankey-sheet__rows" head={head} columns={COLUMNS} lines={sheet.lines} hasField={hasAmount}>
         {drawn}
       </SheetRows>
       {sheet.finds && find.trim() !== '' && (

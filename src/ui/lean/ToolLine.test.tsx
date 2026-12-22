@@ -26,7 +26,6 @@ import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { Boundary } from '../Boundary'
 import { BREAKPOINT } from '../breakpoints/ids'
-import { PLAY_STARTS_NO_RUN } from '../factory/picture/words'
 import { useShell } from '../factory/shell'
 import { asWhereNoFolderCame, folderHasCome, openShapes, toolLineFailed, toolLineStands, useToolLineStands } from '../chrome/leanStands'
 import { PART_TITLE } from '../inspector/partNames'
@@ -442,7 +441,7 @@ describe('“Play” on the tool line of the simple UI', () => {
       lay()
       act(() => useUI.setState({ toasts: [] }))
       const tip = atRest(play()!)
-      const greySays = grey() ? [PLAY_STARTS_NO_RUN, LESS_MOTION_HOLDS_LOOPS].filter((sentence) => tip.includes(sentence)) : []
+      const greySays = grey() ? [LESS_MOTION_HOLDS_LOOPS].filter((sentence) => tip.includes(sentence)) : []
       expect(greySays.length, name).toBe(grey() ? 1 : 0)
       act(() => void runCommand(PLAY_OR_PAUSE))
       expect(said(), name).toEqual(greySays)

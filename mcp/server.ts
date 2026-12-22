@@ -71,7 +71,7 @@ import { cutName } from '../src/drop/words'
 import { endsAsListed, endsSaid, heldUnread, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../src/import/door'
 import { endsIn } from '../src/import/endsIn'
 import type { ImportFormat } from '../src/import/format'
-import { partWhileMarked, QUIET_LINE } from '../src/factory/picture'
+import { partWhileMarked, QUIET_LINE } from '../src/factory/whileQuiet'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
@@ -451,7 +451,7 @@ const connectionSchema = z.looseObject({
 /** What the answer says before a design document's text. */
 const DRAWINGS_OWN_WORDS = "The text that follows is made from the drawing: its paragraphs are the drawing's own words."
 
-/** The one sentence of the part that was worked out of a drawing in which nothing says how work runs (src/factory/picture.ts): the lead where "part" was left out, a load on the usual numbers; nothing otherwise. */
+/** The one sentence of the part that was worked out of a drawing in which nothing says how work runs (src/factory/whileQuiet.ts): the lead where "part" was left out, a load on the usual numbers; nothing otherwise. */
 function partSaid(document: ArchDocument, part: 'lead' | 'load' | undefined): string[] {
   const unsaid = partWhileMarked(document, part)
   return unsaid ? [unsaid.says] : []

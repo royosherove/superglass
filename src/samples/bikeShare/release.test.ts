@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { conceptById, conceptLook, LINE_COLORS, PALETTE, resolveEdgeFlow, SHIPPED_PACKS } from '../../model/defaults'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
@@ -27,7 +27,7 @@ describe('a release, rolled out in steps', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A release, rolled out in steps')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

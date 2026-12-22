@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { parseDocument } from '../../model/validate'
 import { IMPORT_LIMITS } from '../limits'
 import type { ImportProgress } from '../result'
@@ -18,7 +18,7 @@ describe('a Gliffy file that is opened', () => {
     expect(counts).toEqual({ parts: 1, shapes: 2, connectors: 1 })
     expect(leftOut).toEqual([])
     expect(doc.name).toBe('Release plan')
-    expect(notMeantToRun(doc)).toBe(true)
+    expect(saysNoWork(doc)).toBe(true)
     expect(parseDocument(JSON.parse(JSON.stringify(doc))).doc).toEqual(doc)
   })
 

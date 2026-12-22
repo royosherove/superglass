@@ -5,7 +5,7 @@ import { cableOf } from '../../geometry/bundles'
 import { getRoutes, laysCable } from '../../geometry/routing'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { loadSample, SAMPLES } from '../index'
 import { captionRect } from '../quality'
@@ -42,7 +42,7 @@ describe('a bike share moves to the cloud', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share moves to the cloud')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

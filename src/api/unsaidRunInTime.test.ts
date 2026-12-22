@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DAY, factoryDoc, scenario } from '../factory/engine/testkit'
-import { partWhileMarked } from '../factory/picture'
+import { partWhileMarked } from '../factory/whileQuiet'
 import { madeToSayNothing } from '../model/testing/madeToSayNothing'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'

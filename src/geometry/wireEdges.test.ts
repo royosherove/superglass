@@ -51,15 +51,18 @@ describe('the foot and the uprights of a kind', () => {
     expect(rings).toHaveLength(1)
     expect(rings[0]).toHaveLength(corners)
     expect(wire.uprights).toEqual(rings[0])
+    expect(wire.round).toEqual([])
     expect(wire.height).toBe(60)
   })
 
-  it.each(['roundedBox', 'ellipse', 'cloud', 'cylinder'] as const)('a %s has a round ring: its foot and no upright', (kind) => {
+  it.each(['roundedBox', 'ellipse', 'cloud', 'cylinder'] as const)('a %s has a round ring: its foot, no upright, and the ring named for its two side lines', (kind) => {
     const rings = bodyOutlines(kind, 160, 80)
     const wire = wireEdges(kind, rings, 60)
     expect(rings[0].length).toBeGreaterThan(FREEHAND.sides)
     expect(wire.foot).toHaveLength(1)
     expect(wire.uprights).toEqual([])
+    expect(wire.round).toHaveLength(1)
+    expect(wire.round[0]).toBe(rings[0])
   })
 
   it('hands the rings on as its foot, the same arrays in the same order', () => {
@@ -68,6 +71,7 @@ describe('the foot and the uprights of a kind', () => {
     expect(wire.foot).toHaveLength(3)
     wire.foot.forEach((ring, at) => expect(ring).toBe(rings[at]))
     expect(wire.uprights).toEqual([...rings[0], ...rings[2]])
+    expect(wire.round).toEqual([rings[1]])
   })
 
   it('stands an upright on a ring of as many points as the pen draws side by side, and on none of one point more', () => {
@@ -80,11 +84,12 @@ describe('the foot and the uprights of a kind', () => {
     expect(wire.foot).toHaveLength(1)
     expect(wire.uprights).toEqual([])
     expect(wireOf('zone', 600, 400, 12).uprights).toEqual([])
+    expect(wireOf('zone', 600, 400, 12).round).toEqual([])
   })
 
   it('is no wire for a height that is not over nought or is no number', () => {
     for (const height of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      expect(wireEdges('box', [ringOf(4)], height)).toEqual({ foot: [], uprights: [], height: 0 })
+      expect(wireEdges('box', [ringOf(4)], height)).toEqual({ foot: [], uprights: [], round: [], height: 0 })
     }
     expect(wireOf('pipe', 160, 80, 0).foot).toEqual([])
   })

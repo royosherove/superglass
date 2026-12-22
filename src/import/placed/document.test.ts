@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { markOf, withMarksThatGo } from '../../model/testing/unseenMarks'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { parseDocument } from '../../model/validate'
@@ -52,7 +52,7 @@ describe('the diagram of a drawing that says its places', () => {
 
   it('names the diagram as the file without its ending, and nothing in it says how work runs', () => {
     const { doc } = opened(drawing([box('A', 0, 0)]), 'Our plan.v2.file')
-    expect([doc.name, notMeantToRun(doc)]).toEqual(['Our plan.v2', true])
+    expect([doc.name, saysNoWork(doc)]).toEqual(['Our plan.v2', true])
   })
 
   it('carries the routing, the heads and the dash of a connector', () => {

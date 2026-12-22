@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { takeRunOff, useRun } from '../../factory/runStore'
 import type { ArchDocument } from '../../model/types'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { loadSample, SAMPLES } from '../../samples'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { docOf } from '../../sim/testkit'
@@ -135,7 +135,7 @@ describe('the commands that wait for a run, in Build with no run on the stage', 
 
 describe('every example in which nothing says work, in Build with no run on the stage', () => {
   it('greys the commands that send a person to Play', () => {
-    const marked = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
+    const marked = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => saysNoWork(doc))
     expect(marked.length).toBeGreaterThan(0)
     for (const { id, doc } of marked) {
       inBuild(doc)

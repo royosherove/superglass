@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { readFactory } from '../factory/engine'
 import { stationLook } from '../factory/stage'
 import { setupLine } from '../factory/words'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument, ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -15,7 +15,7 @@ import { loadSample, SAMPLES } from './index'
  */
 
 const example = (id: string) => loadSample(id) as ArchDocument
-const QUIET = SAMPLES.map((sample) => sample.id).filter((id) => notMeantToRun(example(id)))
+const QUIET = SAMPLES.map((sample) => sample.id).filter((id) => saysNoWork(example(id)))
 const SAYS_WORK = SAMPLES.map((sample) => sample.id).filter((id) => !QUIET.includes(id))
 
 /** The example on the stage with its shapes showing their numbers. */

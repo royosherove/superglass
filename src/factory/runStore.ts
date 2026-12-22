@@ -5,7 +5,7 @@ import { shortcutLabel } from '../commands/registry'
 import { trailOf } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { Tone } from '../model/factory'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { phasesOf } from '../model/phases'
 import { STEP_NO_RUN_READS, stepWithout, type StepNoRunReads } from '../model/stepFields'
 import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, Phase, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
@@ -1036,12 +1036,12 @@ function contentWords(content: DiagramContent): string {
 }
 
 /**
- * True while nothing in the store's drawing says how work runs (src/model/notMeantToRun.ts). The store never
+ * True while nothing in the store's drawing says how work runs (src/model/saysNoWork.ts). The store never
  * writes a drawing in place, so the rule walks it once for as long as its lists are the same objects: a change of
  * the store that leaves them as they are reads no shape and no connector again, whoever asks here.
  */
 function storeIsQuiet(): boolean {
-  return notMeantToRun(useDoc.getState().doc, true)
+  return saysNoWork(useDoc.getState().doc, true)
 }
 
 let drawn: { doc: ArchDocument; basis: string; key: string } | null = null
@@ -1850,7 +1850,7 @@ function publishProblems(scenario: Scenario, again = false): void {
   const found = graphOfRun()
   const { doc } = useDoc.getState()
   // The engine's own list is in the key: a connector's way in that stops holding moves nothing else (it is read as nothing said).
-  // The mark is in the key too: the findings about running the drawing rest, and come back, the moment it turns (src/factory/picture.ts).
+  // The mark is in the key too: the findings about running the drawing rest, and come back, the moment it turns (src/factory/whileQuiet.ts).
   const of = `${storeIsQuiet() ? 'marked' : 'runs'}\u0001${drawnKey(doc, found)}\u0001${placedKey(doc)}\u0001${scenario.id}\u0001${scenarioKey(scenario).said}\u0001${found.problems.length}:${found.problems.map((problem) => `${problem.code}|${JSON.stringify(problem.at)}|${problem.say}`).join('\u0002')}`
   if (!again && of === askedOf) return
   askedOf = of
@@ -3127,7 +3127,7 @@ function noteLoadAsked(): void {
 /**
  * True while the scenario has a load that the stage works out: on every drawing once it was asked for
  * (`noteLoadAsked`); UNASKED, as the store starts and as a view that keeps the part finds it, not for a drawing
- * that is marked as not meant to run as a factory (src/model/notMeantToRun.ts), which starts on the lead. What
+ * in which nothing says how work runs (src/model/saysNoWork.ts), which starts on the lead. What
  * the strip says of a load is the chip's own to rule (`chipWaits`).
  */
 function loadRuns(scenario: Scenario): boolean {

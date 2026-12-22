@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import type { ReactNode, Ref } from 'react'
 import type { Mesh } from 'three'
+import { LineSegmentsGeometry } from 'three-stdlib'
 import type { WorkingLook } from '../../runDebug/working'
 
 /**
@@ -63,10 +65,16 @@ export const drei = {
     </mesh>
   ),
   Billboard: ({ children, position }: { children?: ReactNode; position?: [number, number, number] }) => <group position={position}>{children}</group>,
-  Line: ({ ref, name = 'line', renderOrder, ...asked }: { ref?: Ref<Mesh>; name?: string; renderOrder?: number }) => (
-    <mesh ref={ref} name={name} userData={{ asked }} renderOrder={renderOrder} raycast={() => null}>
-      {/* A material with uniforms, as a line's own: one that is tuned (edges/lineMaterial.ts) finds its handles. */}
-      <shaderMaterial transparent depthTest={false} depthWrite={false} />
-    </mesh>
-  ),
+  Line: ({ ref, name = 'line', renderOrder, ...asked }: { ref?: Ref<Mesh>; name?: string; renderOrder?: number; segments?: boolean; points?: readonly number[] }) => {
+    const { segments, points } = asked
+    // The buffer of a line of pieces, as the real line keeps it: one for an array of points, a new one for a new array.
+    const pieces = useMemo(() => (segments && points ? new LineSegmentsGeometry().setPositions([...points]) : null), [segments, points])
+    return (
+      <mesh ref={ref} name={name} userData={{ asked }} renderOrder={renderOrder} raycast={() => null}>
+        {pieces && <primitive object={pieces} attach="geometry" />}
+        {/* A material with uniforms, as a line's own: one that is tuned (edges/lineMaterial.ts) finds its handles. */}
+        <shaderMaterial transparent depthTest={false} depthWrite={false} />
+      </mesh>
+    )
+  },
 }

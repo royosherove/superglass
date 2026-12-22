@@ -17,8 +17,8 @@ import { docAsOf } from '../model/phases'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, isTour, scenariosOf } from '../model/factory'
 import { scenarioMeant } from '../model/scenarioNamed'
 import type { ArchDocument, FactoryDoc, FactoryRun, MeasureId, NodeFactory, RunOutgrew, RunSummary, RunTotals, Scenario, Seconds, StationTotals, WhatIf } from '../model/types'
-import { QUIET_LINE, partWhileMarked } from '../factory/picture'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { QUIET_LINE, partWhileMarked } from '../factory/whileQuiet'
+import { saysNoWork } from '../model/saysNoWork'
 import type { FactoryAsked } from './asked'
 import { closest, isRecord, show, showSome } from './fields'
 import { phaseMeant } from './phases'
@@ -122,7 +122,7 @@ export interface FactoryPart {
   scenarios?: ScenarioInfo[]
   /** The movies, each told whole: what was asked with "only": "movies". Absent in every other answer. */
   movies?: MovieTold[]
-  /** For a drawing that is marked as not meant to run as a factory: the line that says so, and how the mark is taken off. Absent for every other. */
+  /** For a drawing in which nothing says how work runs: the line that says so, and what makes it say how work runs. Absent for every other. */
   marked?: string
   /** The same, as text. */
   text: string
@@ -179,7 +179,7 @@ export function factoryReport(document: ArchDocument, asked: FactoryAsked = {}):
   const graph = readFactory(doc)
   const scenario = asked.scenario === undefined ? undefined : scenarioNamed(doc, asked.scenario)
   if (asked.only === 'movies') return { problems: [], ...moviesTold(document, scenario) }
-  const told = { text: describeFactory(doc, { only: asked.only, scenario }, graph) + (asked.only === undefined && !scenario ? moviesNamed(document) : ''), ...(scenario || asked.only === 'scenarios' ? { scenarios: (scenario ? [scenario] : scenariosOf(doc)).map((one) => scenarioInfo(doc, graph, one)) } : {}), ...(notMeantToRun(doc) ? { marked: QUIET_LINE } : {}) }
+  const told = { text: describeFactory(doc, { only: asked.only, scenario }, graph) + (asked.only === undefined && !scenario ? moviesNamed(document) : ''), ...(scenario || asked.only === 'scenarios' ? { scenarios: (scenario ? [scenario] : scenariosOf(doc)).map((one) => scenarioInfo(doc, graph, one)) } : {}), ...(saysNoWork(doc) ? { marked: QUIET_LINE } : {}) }
   if (asked.only === 'scenarios') return { problems: scenario ? scenarioFindings(doc, graph, scenario).map((finding) => problemInfo(finding, doc, graph)) : [], ...told }
   const problems = factoryProblems(doc, graph, scenario ? [scenario] : undefined).map((finding) => problemInfo(finding, doc, graph))
   if (asked.only === 'findings') return { problems, ...told }
@@ -890,7 +890,7 @@ function asSaid(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): [Fa
  *
  * A tour asked for its lead has no run: the answer says "A tour in N steps: nothing travels".
  *
- * Of a drawing in which nothing says how work runs (src/factory/picture.ts) no load is worked out unasked: with
+ * Of a drawing in which nothing says how work runs (src/factory/whileQuiet.ts) no load is worked out unasked: with
  * no part asked the lead is taken, and a load asked by name is worked out on the usual numbers. Where that
  * changes what is answered, one sentence heads the text and says so.
  *
@@ -951,7 +951,7 @@ export function* runAnswering(document: ArchDocument, asked: RunRequest = {}, no
   const scenario = scenarioNamed(doc, request.scenario)
   const graph = readFactory(doc)
   const asDrawn = request.asDrawn === true
-  // Where nothing in the drawing says how work runs no load is worked out unasked: the lead is taken (src/factory/picture.ts).
+  // Where nothing in the drawing says how work runs no load is worked out unasked: the lead is taken (src/factory/whileQuiet.ts).
   const unsaid = hasLoad(scenario) ? partWhileMarked(doc, request.part) : null
   const part: RunPart = request.part ?? unsaid?.part ?? (hasLoad(scenario) ? 'load' : 'lead')
   const whatIf = whatIfNamed(scenario, request.whatIf)

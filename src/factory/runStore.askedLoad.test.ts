@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
@@ -49,7 +49,7 @@ function workOut(): void {
 /** The examples in which nothing says how work runs. */
 const QUIET = SAMPLES.map(({ id }) => id).filter((id) => {
   const doc = loadSample(id, CLASSIC_THEME)
-  return doc !== null && notMeantToRun(doc)
+  return doc !== null && saysNoWork(doc)
 })
 
 function example(id: string): ArchDocument {

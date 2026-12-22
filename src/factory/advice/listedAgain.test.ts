@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { bakery } from '../../testing/olderFileOfAgents'
 import { tooLarge } from '../../testing/tooLarge'
 import { readFactory } from '../engine'
@@ -18,7 +18,7 @@ describe('how many of the findings that a drawing lists are about running it', (
 
   it('counts none for the same shapes where nothing says how work runs: none of them is listed', () => {
     const plain = bakery('plain')
-    expect(notMeantToRun(plain)).toBe(true)
+    expect(saysNoWork(plain)).toBe(true)
     expect(findingsListedAgain(plain, readFactory(plain))).toBe(0)
   })
 

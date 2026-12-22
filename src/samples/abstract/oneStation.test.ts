@@ -3,7 +3,7 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { loadMap, needsOf } from '../../definition/map'
 import { explanationOf, wordsOf } from '../../model/explanation'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, EdgeItem, ExplanationBlock, NodeItem } from '../../model/types'
 import { findExamples } from '../browser/search'
@@ -41,7 +41,7 @@ const drawn = (dash: string): EdgeItem[] => lines.filter((edge) => edge.style.da
 describe('one station, filled two ways', () => {
   it('is named for what it shows, has no scenario and says how work runs by the shapes it is drawn with', () => {
     expect(drawing.name).toBe('One station, filled two ways')
-    expect(notMeantToRun(drawing)).toBe(false)
+    expect(saysNoWork(drawing)).toBe(false)
     expect(drawing.factory).toBeUndefined()
   })
 

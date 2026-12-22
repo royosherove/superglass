@@ -123,7 +123,7 @@ export interface UIState {
   pickedHomeLoopId: ID | null
   /**
    * The drawing, by its id, whose findings a person asked to have listed where they are not listed unasked
-   * ("List them" in Build's dock; src/ui/factory/picture/actions.ts reads and ends it). A choice of this window:
+   * ("List them" in Build's dock; src/ui/factory/quietDrawing/actions.ts reads and ends it). A choice of this window:
    * it is in no file and in no memory of the browser, and is null again when another drawing is opened.
    */
   findingsListedOf: ID | null

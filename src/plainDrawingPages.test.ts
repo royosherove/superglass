@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { QUIET_LINE } from './factory/picture'
+import { QUIET_LINE } from './factory/whileQuiet'
 
 /**
  * What the pages and the skill say of a drawing in which nothing says how work runs: the sentence of the app, to

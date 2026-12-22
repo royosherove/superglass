@@ -6,7 +6,7 @@ import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { sourcesOf } from '../testing/imports'
 import { withoutComments } from '../testing/quotedTexts'
-import { aboutRunning, NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
+import { aboutRunning, NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, partWhileMarked, saysNumbersUnderName, setsNumberOfLine } from './whileQuiet'
 
 /** One plain box: nothing in it says how work runs. The same with a kind of work of its own says it. */
 function plainBox(): ArchDocument {
@@ -16,21 +16,6 @@ function plainBox(): ArchDocument {
 }
 const QUIET = plainBox()
 const SAYS_WORK = madeToSayWork(plainBox())
-
-/** Every drawing, stage and view that the two questions of a run are asked of: one in which nothing says how work runs and one that says it. */
-const ASKED = [QUIET, SAYS_WORK].flatMap((doc) => [true, false].flatMap((runOnStage) => [true, false].map((viewWaitsForPlay) => ({ doc, runOnStage, viewWaitsForPlay }))))
-
-describe('whether a press of Play would start no run', () => {
-  it('is never so: whatever the drawing says of work, with a run on the stage or none, in every view', () => {
-    expect(ASKED.filter(({ doc, runOnStage, viewWaitsForPlay }) => playStartsNoRun(doc, runOnStage, viewWaitsForPlay))).toEqual([])
-  })
-})
-
-describe('whether a run has no place on the stage', () => {
-  it('is never so: whatever the drawing says of work, in every view', () => {
-    expect(ASKED.filter(({ doc, viewWaitsForPlay }) => runHasNoPlace(doc, viewWaitsForPlay))).toEqual([])
-  })
-})
 
 describe('whether a shape says the line of its numbers under its name', () => {
   it('is so for every shape of a drawing that says how work runs, whether or not a number of the line was set on it', () => {

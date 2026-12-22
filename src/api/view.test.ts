@@ -5,9 +5,9 @@ import { readFactory, readRun, simulate } from '../factory/engine'
 import { lineWithReviewer } from '../factory/engine/testcases'
 import { factoryDoc, scenario as scenarioOf } from '../factory/engine/testkit'
 import { LENSES } from '../factory/lenses'
-import { NO_LOAD_BY_ACTION } from '../factory/picture'
+import { NO_LOAD_BY_ACTION } from '../factory/whileQuiet'
 import { FREE_ITS_PLACE } from '../factory/words'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument, Scenario } from '../model/types'
 import { describeView, FACTORY_LENS_IDS, FACTORY_VIEW_IDS, FOLLOW_ORDERS, readFollow, readViewState, resolveUiActions, UiActionError, workToFollow } from './view'
 
@@ -193,7 +193,7 @@ describe('the factory action, as the server reads it', () => {
     const quiet = plain()
     for (const item of [...Object.values(quiet.nodes), ...Object.values(quiet.edges)]) delete item.factory
     delete quiet.factory
-    expect(notMeantToRun(quiet)).toBe(true)
+    expect(saysNoWork(quiet)).toBe(true)
     expect(refused(quiet, { type: 'factory', view: 'simulate', part: 'load' })).toContain(NO_LOAD_BY_ACTION)
     expect(resolveUiActions(quiet, { type: 'factory', view: 'simulate' })).toEqual([{ type: 'factory', view: 'simulate' }])
     expect(resolveUiActions(plain(), { type: 'factory', part: 'load' })).toEqual([{ type: 'factory', part: 'load' }])

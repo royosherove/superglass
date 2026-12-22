@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { describeFactory } from './factoryText'
@@ -38,7 +38,7 @@ function parts(doc: ArchDocument): Record<string, string> {
 
 describe('the text of the factory, of a drawing in which nothing says how work runs', () => {
   it('says who does the work at each shape and no number that nobody set: no time, no count at once, no way to end and no cost', () => {
-    expect(notMeantToRun(drawn())).toBe(true)
+    expect(saysNoWork(drawn())).toBe(true)
     expect(parts(drawn())).toEqual({ Intake: 'a source', Triage: 'a person', Review: 'a person' })
     expect(parts(drawn([MARK]))).toEqual(parts(drawn()))
   })

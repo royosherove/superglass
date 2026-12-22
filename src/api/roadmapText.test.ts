@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { simulate } from '../factory/engine'
 import { donePerDay } from '../factory/words/perDay'
 import { createDocument } from '../model/defaults'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { madeToSayNothing } from '../model/testing/madeToSayNothing'
 import { FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import { scenariosOf } from '../model/factory'
@@ -152,7 +152,7 @@ describe('a phase with no numbers, said', () => {
 
   it('names no scenario under the sentence of a drawing in which nothing says how work runs: nothing of it is simulated', () => {
     const quiet = madeToSayNothing(phasesFixture())
-    expect(notMeantToRun(quiet)).toBe(true)
+    expect(saysNoWork(quiet)).toBe(true)
     expect(phaseFactSaid(readRoadmap(quiet), PILOT, 'done')?.from).toBeUndefined()
   })
 

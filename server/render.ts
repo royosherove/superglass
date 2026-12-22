@@ -10,7 +10,7 @@ import { cutBeforeAnyArrived, cutShort, whyApart, whyCut, whyUnchecked } from '.
 import type { Place } from '../src/api/inTurn'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
-import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/picture'
+import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/whileQuiet'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
@@ -506,7 +506,7 @@ function scenarioOf(doc: ArchDocument, written: unknown): Scenario {
   }
 }
 
-/** The part asked for, or null where none was. Where nothing in the drawing says how work runs no load is worked out unasked (src/factory/picture.ts): with none asked the lead is taken. */
+/** The part asked for, or null where none was. Where nothing in the drawing says how work runs no load is worked out unasked (src/factory/whileQuiet.ts): with none asked the lead is taken. */
 function partOf(doc: ArchDocument, written: unknown): 'lead' | 'load' | null {
   if (written === undefined) return partWhileMarked(doc, written)?.part ?? null
   if (written !== 'lead' && written !== 'load') throw new ExportError(`"options.part" must be "lead" (the scenario's first piece of work alone) or "load" (everything it sends), not ${show(written)}.`)
@@ -554,7 +554,7 @@ async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportForma
   const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
   // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
   const part = partOf(doc, options.part)
-  // No picture shows a load where nothing in the drawing says how work runs (src/factory/picture.ts): refused here, before a browser is asked.
+  // No picture shows a load where nothing in the drawing says how work runs (src/factory/whileQuiet.ts): refused here, before a browser is asked.
   if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(NO_LOAD_IN_PICTURE)
   const whatIf = whatIfOf(scenario, options.whatIf)
   const lens = lensOf(options.lens)

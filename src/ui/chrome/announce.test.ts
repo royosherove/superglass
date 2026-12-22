@@ -381,16 +381,34 @@ describe('captionWords: the caption on the stage, as a screen reader hears it', 
 
 describe('a picked band, bar or Sankey, read out', () => {
   const SAID = '“Budget”: takes in $100, sends on $80. $20 goes no further.'
-  const bar = { selectedNodes: 1, selectionKey: 'Budget', shape: { name: 'Budget', kind: 'box', layer: 'Workflow' }, sankey: SAID }
+  const bar = { selectedNodes: 1, selectionKey: 'Budget', shape: { name: 'Budget', kind: 'box', layer: 'Workflow' }, sankey: SAID, sankeyAmounts: '100 80' }
 
   it('says the words of the status line when it is picked, in the place of the sentence of a shape', () => {
     expect(announcement(facts(), facts(bar))).toBe(SAID)
     expect(announcement(facts(one), facts(bar))).toBe(SAID)
   })
 
-  it('says them once a pick: not again while the pick stands, whatever its amounts become', () => {
+  it('says them once a pick: not again while the pick and its amounts stand', () => {
     expect(announcement(facts(bar), facts(bar))).toBeNull()
-    expect(announcement(facts(bar), facts({ ...bar, sankey: '“Budget”: takes in $100, sends on $100.' }))).toBeNull()
+  })
+
+  it('says them again, once, when an amount of the pick changed: the new sentence, and nothing while the new amounts stand', () => {
+    const evened = { ...bar, sankey: '“Budget”: takes in $100, sends on $100.', sankeyAmounts: '100 100' }
+    expect(announcement(facts(bar), facts(evened))).toBe('“Budget”: takes in $100, sends on $100.')
+    expect(announcement(facts(evened), facts(evened))).toBeNull()
+  })
+
+  it.each([
+    ['the dot of a band that came in sight', `${SAID} Drag its dot to bend it.`],
+    ['a key that was bound anew', `${SAID} Another key changes the amount.`],
+    ['a place by hand', `${SAID} By hand: 90 along, 70 across.`],
+    ['a bend', `${SAID} Bend 40.`],
+  ])('says nothing where the sentence differs by %s and the amounts stand', (_, sankey) => {
+    expect(announcement(facts(bar), facts({ ...bar, sankey }))).toBeNull()
+  })
+
+  it('says the sentence alone after a changed amount of a bar that has a breakpoint: the breakpoint was said when it was set', () => {
+    expect(announcement(facts({ ...bar, breakpoints: 1 }), facts({ ...bar, breakpoints: 1, sankeyAmounts: '100 90' }))).toBe(SAID)
   })
 
   it('says a breakpoint on a picked bar as a sentence after them', () => {

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { describeFactory } from '../../api/factoryText'
 import { takeRunOff, useRun } from '../../factory/runStore'
 import { resolveNodeFactory } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { madeToSayWork } from '../../model/testing/madeToSayWork'
 import type { ArchDocument } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
@@ -23,7 +23,7 @@ vi.mock('../../export', async () => (await import('./standIns')).exportStandIn()
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 
-const QUIET = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => notMeantToRun(doc))
+const QUIET = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) as ArchDocument })).filter(({ doc }) => saysNoWork(doc))
 /** The keys of "Next step", "Previous step", Page Down, Page Up and "Send one piece of work now". */
 const KEYS = ["'", ';', 'PageDown', 'PageUp', 'E']
 

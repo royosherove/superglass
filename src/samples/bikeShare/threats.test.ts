@@ -3,7 +3,7 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { conceptById, LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { CORNER_INSET, cornerLabelWidth } from '../../scene/nodes/labelLayout'
@@ -47,7 +47,7 @@ describe("threats to a rider's app, and the fixes", () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe("Threats to a rider's app, and the fixes")
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 
@@ -212,7 +212,7 @@ describe("threats to a rider's app, in layers", () => {
   it('is the flat drawing but for where eight shapes stand: the same shapes and lines by their ids, the same phases and settings; the bike share’s eight are equal but for the depth of the two boundaries and the line break in their names; a warning or a fix is equal but for its layer and its row, and its line but for the bend that goes with it', () => {
     const [flat, layered] = [doc(), twin()]
     const marks = marksOf(layered)
-    expect([layered.name, notMeantToRun(layered)]).toEqual(["Threats to a rider's app, in layers", true])
+    expect([layered.name, saysNoWork(layered)]).toEqual(["Threats to a rider's app, in layers", true])
     expect([Object.keys(layered.nodes), Object.keys(layered.edges)]).toEqual([Object.keys(flat.nodes), Object.keys(flat.edges)])
     expect([layered.phases, layered.settings, layered.factory]).toEqual([flat.phases, flat.settings, flat.factory])
     for (const [id, node] of Object.entries(layered.nodes)) {

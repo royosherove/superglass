@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC } from './factory'
-import { notMeantToRun } from './notMeantToRun'
+import { saysNoWork } from './saysNoWork'
 import type { ArchDocument } from './types'
 import { parseDocument, serializeDocument } from './validate'
 
@@ -34,19 +34,19 @@ describe('whether a drawing is quiet about running it', () => {
   it('two plain boxes drawn by hand are quiet, with no key in their file', () => {
     const doc = twoShapes()
     expect(doc.factory).toBeUndefined()
-    expect(notMeantToRun(doc)).toBe(true)
-    expect(notMeantToRun(opened(doc))).toBe(true)
+    expect(saysNoWork(doc)).toBe(true)
+    expect(saysNoWork(opened(doc))).toBe(true)
   })
 
   it('the same boxes are not quiet once one of them stores a number of a run', () => {
     const doc = twoShapes()
     Object.values(doc.nodes)[0].factory = { takes: 600 }
-    expect(notMeantToRun(doc)).toBe(false)
+    expect(saysNoWork(doc)).toBe(false)
   })
 
   it('a drawing of an agent is not quiet, also where its file stores the key of an older version', () => {
-    expect(notMeantToRun(twoShapes('ephemeral-agent'))).toBe(false)
-    expect(notMeantToRun(parseDocument(storedWithKey(twoShapes('ephemeral-agent'))).doc)).toBe(false)
+    expect(saysNoWork(twoShapes('ephemeral-agent'))).toBe(false)
+    expect(saysNoWork(parseDocument(storedWithKey(twoShapes('ephemeral-agent'))).doc)).toBe(false)
   })
 
   it('a file that stores the key opens with no note, answers as the same drawing without it, and is written again without the key', () => {
@@ -54,7 +54,7 @@ describe('whether a drawing is quiet about running it', () => {
     expect(stored).toContain('"picture": true')
     const { doc: read, warnings } = parseDocument(stored)
     expect(warnings).toEqual([])
-    expect(notMeantToRun(read)).toBe(notMeantToRun(twoShapes()))
+    expect(saysNoWork(read)).toBe(saysNoWork(twoShapes()))
     expect(serializeDocument(read)).toBe(stored.replace('\n    "picture": true,', ''))
   })
 })

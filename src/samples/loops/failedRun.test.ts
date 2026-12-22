@@ -3,7 +3,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { createNode, resolveEdgeFlow } from '../../model/defaults'
 import { explanationOf } from '../../model/explanation'
 import { homeLoopsOf } from '../../model/homeLoop'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { themesUnderTest } from '../testThemes'
@@ -134,6 +134,6 @@ describe('"Who fixes a failed run"', () => {
   })
 
   it('says how work runs by the shapes it is drawn with, so its numbers and findings are said unasked', () => {
-    expect(notMeantToRun(doc())).toBe(false)
+    expect(saysNoWork(doc())).toBe(false)
   })
 })

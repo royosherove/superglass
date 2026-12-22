@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { readTrees, TREE_ALL, TREE_ANY, TREE_STEP } from '../../threats/tree'
 import type { TreesRead } from '../../threats/tree'
@@ -43,7 +43,7 @@ describe('ride without paying: an attack tree', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('Ride without paying: an attack tree')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

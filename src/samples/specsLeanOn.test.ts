@@ -5,7 +5,7 @@ import { readFactory } from '../factory/engine'
 import { playable } from '../factory/playable'
 import { stationLook } from '../factory/stage'
 import { scenariosOf } from '../model/factory'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument } from '../model/types'
 import { flowsWouldPlay } from '../sim/playsAlone'
 import { useDoc } from '../store/docStore'
@@ -30,8 +30,8 @@ type Leaning = (doc: ArchDocument) => boolean
 
 const noWorkWouldStep: Leaning = (doc) => !playable(readFactory(doc), scenariosOf(doc)[0]).can
 const aDotWouldTravel: Leaning = () => flowsWouldPlay()
-const saysNothingOfWork: Leaning = (doc) => notMeantToRun(doc)
-const saysHowWorkRuns: Leaning = (doc) => !notMeantToRun(doc)
+const saysNothingOfWork: Leaning = (doc) => saysNoWork(doc)
+const saysHowWorkRuns: Leaning = (doc) => !saysNoWork(doc)
 const noShapeSaysNumbers: Leaning = (doc) => Object.keys(doc.nodes).every((shape) => !stationLook(shape).badge)
 
 interface Row {

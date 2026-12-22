@@ -2,8 +2,8 @@ import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, re
 import { callAloneOps } from '../factory/advice/callAlone'
 import { START_AGAIN_FIX } from '../factory/advice/startAgain'
 import { behindSays } from './connectorRead'
-import { quietOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { quietOpening, saysNumbersUnderName, setsNumberOfLine, whileQuiet } from '../factory/whileQuiet'
+import { saysNoWork } from '../model/saysNoWork'
 import type { FactoryAsked } from './asked'
 import type { Finding, Fix } from '../factory/advice'
 import { bottleneckText, inLineAt } from '../factory/bottleneck'
@@ -350,7 +350,7 @@ export function factoryProblems(document: ArchDocument, graph?: FactoryGraph, to
   try {
     return byGroup([...adviseFactory(doc, read).filter((finding) => !aboutScenario(finding)), ...scenarios.flatMap((scenario) => adviseFactory(doc, read, scenario).filter(aboutScenario))])
   } catch {
-    return byGroup(whileMarked(doc, [...read.problems, ...scenarios.flatMap((scenario) => checkScenario(read, scenario))].map(plainFinding)).said)
+    return byGroup(whileQuiet(doc, [...read.problems, ...scenarios.flatMap((scenario) => checkScenario(read, scenario))].map(plainFinding)).said)
   }
 }
 
@@ -459,7 +459,7 @@ function doer(station: Station): string {
  * graph, so that a shape lends its units when a use ends at it, as on the stage; of a shape with a diagram
  * inside it says "work goes inside", and nothing here says that a second time), every way it
  * can end when there are several, what it costs, and, marked "set", what was set on the shape that differs
- * from the usual. Of a drawing marked as not meant to run only the numbers that were set are said, as under the
+ * from the usual. Of a drawing in which nothing says how work runs only the numbers that were set are said, as under the
  * name on the stage (`saysNumbersUnderName`): the line where the shape stores one of its numbers, and what is
  * marked "set".
  */
@@ -514,7 +514,7 @@ function linkLine(doc: ArchDocument, graph: FactoryGraph, link: Link): string {
   return `${link.id}${label}: ${stationName(graph.stations.get(link.from), link.from)} -> ${stationName(graph.stations.get(link.to), link.to)}: ${said.join(', ')}`
 }
 
-/** What stands under "Scenarios" for a marked drawing that has none of its own. */
+/** What stands under "Scenarios" for a drawing in which nothing says how work runs and that has none of its own. */
 const NO_SCENARIO_OF_ITS_OWN = '  none of its own'
 
 /**
@@ -543,12 +543,12 @@ export interface FactoryTold {
 /** What an answer with one scenario told ends with: "scenario" alone does not shorten it. */
 const FOR_LESS = 'For less: "only": "findings" or "only": "scenarios".'
 
-/** How many findings rest in a marked drawing: advice's count, and the engine's own list's where the adviser cannot read the drawing. */
+/** How many findings rest in a drawing in which nothing says how work runs: advice's count, and the engine's own list's where the adviser cannot read the drawing. */
 function restingFindings(doc: ArchDocument, graph: FactoryGraph): number {
   try {
     return findingsAtRest(doc, graph)
   } catch {
-    return whileMarked(doc, graph.problems.map(plainFinding)).resting.length
+    return whileQuiet(doc, graph.problems.map(plainFinding)).resting.length
   }
 }
 
@@ -575,9 +575,9 @@ function findingsPart(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario
 export function describeFactory(document: ArchDocument, told: FactoryTold = {}, read?: FactoryGraph): string {
   const doc = flattenToRoot(document)
   const graph = read ?? readFactory(doc)
-  // A drawing that is marked as not meant to run says so first, in the whole answer and before its findings, and
+  // A drawing in which nothing says how work runs says so first, in the whole answer and before its findings, and
   // nothing after it reads the drawing as a factory: not how it runs, and no scenario with a load that nobody set.
-  const picture = notMeantToRun(doc)
+  const picture = saysNoWork(doc)
   const marked = picture ? [quietOpening(restingFindings(doc, graph)), ''] : []
   const findings = findingsPart(doc, graph, told.scenario)
   const scenarios = told.scenario ? toldWhole(doc, graph, told.scenario) : ['Scenarios', ...scenarioNames(doc, picture)]

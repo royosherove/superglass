@@ -1,4 +1,4 @@
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { useDoc } from '../../store/docStore'
 
 /**
@@ -7,5 +7,5 @@ import { useDoc } from '../../store/docStore'
  * fact's place would only take the room of what the phase brings. The plate before a room still says why.
  */
 export function useFactDrawn(): boolean {
-  return useDoc((s) => !notMeantToRun(s.doc))
+  return useDoc((s) => !saysNoWork(s.doc))
 }

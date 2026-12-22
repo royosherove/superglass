@@ -3,7 +3,7 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { resolveEdgeFlow, SHIPPED_PACKS } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { docAsOf, phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { SAMPLES } from '../index'
@@ -54,7 +54,7 @@ describe('from one server to two regions', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('From one server to two regions')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

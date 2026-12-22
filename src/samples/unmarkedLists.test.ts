@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { adviseFactory } from '../factory/advice'
 import { readFactory } from '../factory/engine/graph'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from './index'
 
@@ -21,7 +21,7 @@ function said(doc: ArchDocument): string[] {
 describe('an example drawn with agents says how its work runs', () => {
   it.each(DRAWN_WITH_AGENTS)('the example %s is not quiet, and Build lists nothing for it', (id) => {
     const doc = loadSample(id) as ArchDocument
-    expect(notMeantToRun(doc)).toBe(false)
+    expect(saysNoWork(doc)).toBe(false)
     expect(said(doc)).toEqual([])
   })
 })

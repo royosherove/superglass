@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KINDS } from '../model/defaults'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { arrow, box, cell, drawn, file, geometry, holdsOfEveryFixture, opened, page, refused } from './testing/file'
 import { openedSays } from './words'
 
@@ -20,7 +20,7 @@ describe('a draw.io file read into a diagram', () => {
   it('names the diagram as the file without its ending, and nothing in it says how work runs', async () => {
     const { doc } = await opened(drawn(box('a', 'Alpha', 0, 0)), 'Our plan.v2.drawio')
     expect(doc.name).toBe('Our plan.v2')
-    expect(notMeantToRun(doc)).toBe(true)
+    expect(saysNoWork(doc)).toBe(true)
   })
 
   it('joins two boxes by a connector with an arrow at its end and its own words', async () => {

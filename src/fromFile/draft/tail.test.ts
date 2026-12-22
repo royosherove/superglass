@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createFromOps } from '../../api/ops'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { carriesOldKey, metOf } from '../../import/testing/oldKeyDecidesNothing'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { NOT_KEPT, noteLines, USUAL_FIGURES } from '../note'
 import { cutSays } from '../words'
 import { cardOf, tailOps } from './tail'
@@ -41,14 +41,14 @@ describe('the tail of a drawing made from a file', () => {
   ])('applies on an empty document in one batch, %s', (_, handed, files) => {
     const { doc } = createFromOps('deploy.yml, as it is today', tailOps(handed))
     expect(Object.keys(doc.files ?? {})).toHaveLength(files)
-    expect([notMeantToRun(doc), carriesOldKey(doc)]).toEqual([true, false])
+    expect([saysNoWork(doc), carriesOldKey(doc)]).toEqual([true, false])
     expect(Object.values(doc.nodes).filter((node) => node.kind === 'note')).toHaveLength(1)
   })
 
   it('keeps the file through a save and a reload, and says nothing of how work runs after it', () => {
     const back = parseDocument(serializeDocument(drawn(DEPLOY, recording('deploy.yml')))).doc
     expect(Object.values(back.files ?? {})).toEqual([DEPLOY.card])
-    expect(notMeantToRun(back)).toBe(true)
+    expect(saysNoWork(back)).toBe(true)
   })
 
   it('a drawing made from a file of a pipeline carries no key about running it, is quiet and lists no finding', () => {

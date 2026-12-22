@@ -1,9 +1,9 @@
 import { X } from 'lucide-react'
 import { drawingOfRun, graphOfRun, runNamesGraph, useRun } from '../../../../factory'
 import { countFindings, readDrawing } from '../../../../factory/advice'
-import { notMeantToRun } from '../../../../model/notMeantToRun'
-import { findingsNotListed, findingsRest, listFindings } from '../../picture/actions'
-import { LIST_THEM, listThemName, restWords } from '../../picture/words'
+import { saysNoWork } from '../../../../model/saysNoWork'
+import { findingsNotListed, findingsRest, listFindings } from '../../quietDrawing/actions'
+import { LIST_THEM, listThemName, restWords } from '../../quietDrawing/words'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, IconButton, Switch } from '../../../kit'
@@ -38,7 +38,7 @@ export function BuildDock() {
   const notListed = useDoc((s) => findingsNotListed(drawingOfRun(s.doc), graphOfRun()))
   const drawing = useDoc((s) => (findingsRest(drawingOfRun(s.doc)) ? '' : readDrawing(drawingOfRun(s.doc), graphOfRun()).join('\n')))
   const onStage = run !== null && (status === 'ready' || status === 'old')
-  const fromRun = useDoc((s) => (onStage && run ? runLine(run, runNamesGraph(), !notMeantToRun(s.doc)) : ''))
+  const fromRun = useDoc((s) => (onStage && run ? runLine(run, runNamesGraph(), !saysNoWork(s.doc)) : ''))
   const { toFix } = countFindings(findings)
 
   return (

@@ -16,7 +16,6 @@ import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import type { RunStop } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
-import { playFirstOrInStory, playStartsNoRunHere } from '../factory/picture/actions'
 import { say, unsay } from './said'
 import { cardComesWithAStep } from './shown'
 import { beginsHere, goesInByHops, isDone, NO_PIECE, NOTHING_TO_STEP_OUT_OF, playFirst, runEndsHere, storyDoesNotTell } from './words'
@@ -114,13 +113,10 @@ function nothingMore({ piece, stops, place }: SteppingNow): string {
   return runEndsHere(workSaid(piece), shapeName(factoryGraph().stations.get(at.station)))
 }
 
-/** No run is on the stage: the key that plays one, or on a picture, where that key starts none, where its stories play. */
+/** No run is on the stage: the key that plays one. */
 export function playFirstNow(): string {
-  return playFirstOrInStory(playFirst(shortcutLabel('run.toggle')))
+  return playFirst(shortcutLabel('run.toggle'))
 }
-
-/** The steps that go on, as "Next step" does: on a picture with no run they are not grey, and their press says where its stories play. */
-const GOES_ON: readonly Move[] = ['over', 'into']
 
 /**
  * Why a step cannot be made right now, or undefined when it can: the ONE reading of it, for the command, the
@@ -128,7 +124,7 @@ const GOES_ON: readonly Move[] = ['over', 'into']
  * first (`step`), so nothing is in its way but a stage that is on the main diagram for Step out.
  */
 export function whyNot(move: Move): string | undefined {
-  if (!useRun.getState().run || !runReader()) return GOES_ON.includes(move) && playStartsNoRunHere() ? undefined : playFirstNow()
+  if (!useRun.getState().run || !runReader()) return playFirstNow()
   if (move === 'out' && scopeNow() === '') return NOTHING_TO_STEP_OUT_OF
   const now = steppingNow()
   if (!now) return canTakeOne() ? undefined : NO_PIECE

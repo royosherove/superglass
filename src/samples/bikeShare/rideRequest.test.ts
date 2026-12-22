@@ -4,7 +4,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { exactRoutes } from '../../geometry/routing'
 import { footprintBounds } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { checkThreatModel } from '../../threats/check'
@@ -58,7 +58,7 @@ describe('a ride request, hop by hop', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A ride request, hop by hop')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

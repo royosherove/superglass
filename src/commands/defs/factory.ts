@@ -22,8 +22,6 @@ import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
-import { playFirstOrInStory, playStartsNoRunHere, sayOfPicture, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
-import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isImeKey } from '../../ui/kit/chord'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
@@ -239,12 +237,12 @@ function lensAfter(lens: FactoryLens): FactoryLens {
   return lens
 }
 
-const nextStep = unlessFirstRunOfPicture(() => useRun.getState().stepForward())
-const previousStep = unlessFirstRunOfPicture(() => useRun.getState().stepBack())
+const nextStep = (): void => useRun.getState().stepForward()
+const previousStep = (): void => useRun.getState().stepBack()
 
-/** How a person gets a run where a command waits for one: the key of Play, or on a picture where its stories play. */
+/** How a person gets a run where a command waits for one: the key of Play. */
 function playTheScenarioFirst(): string {
-  return playFirstOrInStory(`Play the scenario first${keyHint('run.toggle')}`)
+  return `Play the scenario first${keyHint('run.toggle')}`
 }
 
 /**
@@ -499,11 +497,11 @@ function toggleCompare(): void {
   else setBeside()
 }
 
-/** Sets the other run beside: it asks for a run where none stands, so on a picture it makes none and says where its stories play. */
-const setBeside = unlessFirstRunOfPicture(() => {
+/** Sets the other run beside: it asks for a run where none stands. */
+function setBeside(): void {
   const run = useRun.getState()
   run.compare(run.whatIf !== null ? 'noWhatIf' : 'asDrawn')
-})
+}
 
 /** What `run.compare` is called with a what-if on the stage, where the key turns the comparison with "No what-if" off and on (5.3); else `COMPARE_AS_DRAWN_TITLE`. */
 const COMPARE_NO_WHAT_IF = 'Compare with no what-if'
@@ -758,8 +756,8 @@ useDoc.subscribe((state, prev) => {
   const keepsPart = factoryViewParts(useUI.getState().factoryView).part === 'keep'
   if (keepsPart && useRun.getState().part !== entry.part) useRun.getState().setPart(entry.part)
   const playback = useRun.getState()
-  // Going to the step asks for a run where none stands: on a picture none is made, and the undo did what was asked.
-  if (entry.beat >= 0 && playback.motion === 'beats' && !playStartsNoRunHere()) playback.seekBeat(entry.beat)
+  // Going to the step asks for a run where none stands.
+  if (entry.beat >= 0 && playback.motion === 'beats') playback.seekBeat(entry.beat)
 })
 
 /** What Story makes of a selection: a scenario told along it, and how many of its steps cannot happen as drawn. */
@@ -1108,16 +1106,13 @@ function scenarioFromPath(): void {
   })
 }
 
-/** The same as the command runs it: on a picture no first run is made for a path. */
-const pathOfRun = unlessFirstRunOfPicture(scenarioFromPath)
-
 /** Why Shift+7 can make nothing right now; undefined when it can. */
 function fromHereWaitsFor(): string | undefined {
   return nothingSelected() ? pathWaitsFor() : selectionWaitsFor()
 }
 
 function scenarioFromHere(): void {
-  if (nothingSelected()) pathOfRun()
+  if (nothingSelected()) scenarioFromPath()
   else scenarioFromSelection()
 }
 
@@ -1225,7 +1220,7 @@ function heldUpNow(): StationId[] {
  */
 function nothingHeldUp(): string | undefined {
   const { run, beat } = useRun.getState()
-  if (run === null || (stageMoment() === null && beat < 0)) return playFirstOrInStory(`Play a scenario first${keyHint('run.toggle')}`)
+  if (run === null || (stageMoment() === null && beat < 0)) return `Play a scenario first${keyHint('run.toggle')}`
   return heldUpNow().length > 0 ? undefined : 'Nothing waits at this moment'
 }
 
@@ -1500,25 +1495,22 @@ function endVideoInHand(): void {
 }
 
 /**
- * Play or pause, the key Space: what plays is paused, the run and what plays alone alike. Where nothing plays, a
- * drawing marked as a picture with no run on the stage starts none (../../factory/picture.ts), and on every other
- * drawing the run plays as always wherever a piece of work would take a step (../../factory/playable.ts). Where
- * no run is to be made the flows and the loops of the drawing play alone (`playAlone` of ../../sim/simStore.ts):
- * dots along every connector that carries data and arrowheads round every loop that would travel. Where neither
- * would move, a loop that is held says what holds it, a picture says in one sentence why nothing runs, and on
- * every other drawing the run's own Play answers. While a video films the flows as a wave, a pause ends the
- * video there (`endVideoInHand`), and a press that sets something playing says that the video goes on.
+ * Play or pause, the key Space: what plays is paused, the run and what plays alone alike. Where nothing plays,
+ * the run plays wherever a piece of work would take a step (../../factory/playable.ts). Where no run is to be
+ * made the flows and the loops of the drawing play alone (`playAlone` of ../../sim/simStore.ts): dots along every
+ * connector that carries data and arrowheads round every loop that would travel. Where neither would move, a
+ * loop that is held says what holds it, and otherwise the run's own Play answers. While a video films the flows
+ * as a wave, a pause ends the video there (`endVideoInHand`), and a press that sets something playing says that
+ * the video goes on.
  */
 function playOrPause(): void {
   const run = useRun.getState()
   const alonePlayed = endPlayingAlone()
   if (run.playing) run.pause()
   else if (!alonePlayed) {
-    const picture = playStartsNoRunHere()
-    // The flows and the loops are asked where a run is not to be made: on a picture, and where no piece of work would take a step.
-    const held = picture || !playable(factoryGraph(), openScenario()).can ? playAlone() : 'none'
+    // The flows and the loops are asked where a run is not to be made: where no piece of work would take a step.
+    const held = playable(factoryGraph(), openScenario()).can ? 'none' : playAlone()
     if (held === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
-    else if (held === 'none' && picture) sayOfPicture(PLAY_STARTS_NO_RUN)
     else if (held === 'none') run.play()
     if (clipFilmsWave() && playIsLit()) toast(VIDEO_GOES_ON)
     return
@@ -1640,7 +1632,7 @@ function runCommands(): CommandDef[] {
       group: 'Factory',
       keys: ['E'],
       keywords: 'emit fire inject add request task enter start another scenario run',
-      run: unlessFirstRunOfPicture(sendOne),
+      run: sendOne,
       enabled: () => handedSays('send') === undefined,
       meta: { hint: 'From the selected source, or from the first one', unavailable: () => handedSays('send') },
     },
@@ -1678,7 +1670,7 @@ function runCommands(): CommandDef[] {
       title: RUN_AGAIN_TITLE,
       group: 'Factory',
       keywords: 'rerun reseed seed random chance dice another scenario',
-      run: unlessFirstRunOfPicture(() => useRun.getState().rerun({ reseed: true })),
+      run: () => useRun.getState().rerun({ reseed: true }),
       // A single piece of work goes the main way everywhere (4.3): another seed would give the same run.
       enabled: () => !luckPlaysNoPart(),
       meta: { hint: 'Every time and every outcome is drawn again', unavailable: noLuckBecause },

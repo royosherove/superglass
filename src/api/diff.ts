@@ -17,7 +17,7 @@ import { startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
 import { meaningOf } from '../model/lineMeaning'
 import { loopLogicOf } from '../model/loopLogic'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
@@ -303,8 +303,8 @@ function factoryDocLines(before: ArchDocument, after: ArchDocument): { design: s
     }
     for (const old of was.kinds) if (!now.kinds.some((kind) => kind.id === old.id)) design.push(`removed kind of work ${old.id} ${quotedWhole(String(old.name ?? ''))}`)
     if (!alike(was.office, now.office)) design.push(`office hours are now ${number(now.office.from)} to ${number(now.office.to)}, ${now.office.weekends ? 'weekends too' : 'not at weekends'}`)
-    if (notMeantToRun(before) !== notMeantToRun(after)) {
-      design.push(notMeantToRun(after) ? 'nothing in the drawing says how work runs any more: the findings about running it are no longer listed' : 'the drawing now says how work runs: the findings about running it are listed')
+    if (saysNoWork(before) !== saysNoWork(after)) {
+      design.push(saysNoWork(after) ? 'nothing in the drawing says how work runs any more: the findings about running it are no longer listed' : 'the drawing now says how work runs: the findings about running it are listed')
     }
 
     // A run kept again under a name it had is a newer run of that name: said as kept, and nothing is gone.

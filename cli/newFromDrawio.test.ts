@@ -12,7 +12,7 @@ import { readDrawio } from '../src/drawio'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
 import { arrow, box, cell, drawn, file as pages, FILLED, geometry, mermaidPicture, packed, page } from '../src/drawio/testing/file'
 import { carriesOldKey } from '../src/import/testing/oldKeyDecidesNothing'
-import { notMeantToRun } from '../src/model/notMeantToRun'
+import { saysNoWork } from '../src/model/saysNoWork'
 import type { ArchDocument } from '../src/model/types'
 import { parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
@@ -179,7 +179,7 @@ describe('superglass new --from-drawio: a diagram is made of a draw.io file', ()
       const drawing = drawingOf(written)
       expect(Object.values(drawing.nodes).map((node) => node.label)).toEqual(['Alpha', 'Beta'])
       expect(Object.keys(drawing.edges)).toHaveLength(1)
-      expect([notMeantToRun(drawing), carriesOldKey(drawing)]).toEqual([true, false])
+      expect([saysNoWork(drawing), carriesOldKey(drawing)]).toEqual([true, false])
       expect(parseDocument(written)).toMatchObject({ repairs: 0, warnings: [] })
       expect(drawingOf(await fromFile(diagramFile(workspace, 'plan')))).toEqual(drawing)
       expect(drawingOf((await running.workspace.get('plan')).document)).toEqual(drawing)

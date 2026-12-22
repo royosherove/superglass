@@ -4,7 +4,7 @@ import { commandHint } from '../../commands/meta'
 import { runCommand } from '../../commands/registry'
 import { chipWaits, chipWords, graphOfRun, openScenario, SEND_STREAM_COMMAND, useRun } from '../../factory'
 import type { ChipWords } from '../../factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -73,7 +73,7 @@ export function RunChip() {
     ...chipWaits(),
     // A recorded run on the stage says "Recorded …" before its own headline (the owner's feature "traces"): null for every run the engine worked out.
     recorded: chipOfRecorded(run, graphOfRun()),
-    saysWork: !notMeantToRun(doc),
+    saysWork: !saysNoWork(doc),
     flowsPlay,
   })
   const button = chipButton(words, advice, run !== null && status !== 'none')

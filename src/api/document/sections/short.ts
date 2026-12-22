@@ -1,7 +1,7 @@
 import { readDrawing } from '../../../factory/advice'
 import type { Finding } from '../../../factory/advice'
 import { countOf } from '../../../factory/findings/sentences'
-import { QUIET_MEANS, quietWithShapes } from '../../../factory/picture'
+import { QUIET_MEANS, quietWithShapes } from '../../../factory/whileQuiet'
 import { numbersNobodySet, verdictText } from '../../../factory/simulate'
 import type { ScoreRow } from '../../../factory/simulate'
 import { decisionsText } from '../../../model/decisionsText'
@@ -84,8 +84,8 @@ function scenariosTable({ doc, phases, runs }: Telling): DocBlock {
 }
 
 /**
- * Section 2, in short: the introduction as typed; which phase the document is of; the counts; where work starts and ends; that the drawing is
- * marked as not meant to run as a factory; a row a scenario;
+ * Section 2, in short: the introduction as typed; which phase the document is of; the counts; where work starts and ends; that nothing in the
+ * drawing says how work runs; a row a scenario;
  * what the check found, counted; the decisions, counted; how many shapes run on usual numbers. Each is left
  * out where there is nothing to say: no table where no scenario ran, nothing of the check where nothing runs.
  */

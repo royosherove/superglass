@@ -5,7 +5,7 @@ import { LINE_COLORS, PALETTE } from '../../model/defaults'
 import { footprintBounds, pointInFootprint } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import { sheetKept } from '../../model/layerSheet'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { flowShape, plannedRoute } from '../quality'
 import { themesUnderTest } from '../testThemes'
@@ -55,7 +55,7 @@ describe("a bike share's trust levels, on storeys", () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe("A bike share's trust levels, on storeys")
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { LIST_THEM, listThemName, restWords } from '../src/ui/factory/picture/words.ts'
+import { LIST_THEM, listThemName, restWords } from '../src/ui/factory/quietDrawing/words.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 

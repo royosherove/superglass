@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QUIET_MEANS } from '../../factory/picture'
+import { QUIET_MEANS } from '../../factory/whileQuiet'
 import { setCover } from '../../model/cover'
 import { addDecision } from '../../model/decisions'
 import { WITH_A_MARK, marksReadWhereQuoted } from '../../model/decisions.testkit'

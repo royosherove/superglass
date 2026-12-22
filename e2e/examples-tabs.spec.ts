@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
-import { restWords } from '../src/ui/factory/picture/words.ts'
+import { restWords } from '../src/ui/factory/quietDrawing/words.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
 import { edgeCount, homeLoopCount, layerCount, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'

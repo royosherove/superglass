@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { adviseFactory, findingsAtRest } from '../factory/advice'
 import { readFactory } from '../factory/engine'
-import { QUIET_LINE } from '../factory/picture'
+import { QUIET_LINE } from '../factory/whileQuiet'
 import { createDocument } from '../model/defaults'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -65,7 +65,7 @@ describe('a drawing in which nothing says how work runs', () => {
     const before = working()
     expect(codes(before).length).toBeGreaterThanOrEqual(4)
     const doc = drawn()
-    expect(notMeantToRun(doc)).toBe(true)
+    expect(saysNoWork(doc)).toBe(true)
     expect(codes(doc)).toEqual([])
     expect(findingsAtRest(doc, readFactory(doc))).toBe(codes(before).length)
     const text = describeFactory(doc)
@@ -84,7 +84,7 @@ describe('a drawing in which nothing says how work runs', () => {
 
   it('a story of its own says how work runs: what it cannot do is said among every finding of the drawing', () => {
     const doc = drawn([STORY])
-    expect(notMeantToRun(doc)).toBe(false)
+    expect(saysNoWork(doc)).toBe(false)
     const problems = factoryReport(doc).problems
     expect(problems.map((problem) => problem.code)).toContain('stepCannotHappen')
     expect(problems.find((problem) => problem.code === 'stepCannotHappen')?.say).toContain('Step 2')
@@ -97,11 +97,11 @@ describe('a drawing in which nothing says how work runs', () => {
     expect(codes(quiet)).toEqual([])
     for (const picture of [true, false]) {
       const sent = applyOps(quiet, [{ op: 'setFactory', picture }]).doc
-      expect(notMeantToRun(sent)).toBe(true)
+      expect(saysNoWork(sent)).toBe(true)
       expect(codes(sent)).toEqual([])
     }
     const says = madeToSayWork(quiet)
-    expect(notMeantToRun(says)).toBe(false)
+    expect(saysNoWork(says)).toBe(false)
     expect(codes(says).length).toBeGreaterThanOrEqual(codes(working()).length)
     expect(describeFactory(says)).not.toContain('Nothing in this drawing says how work runs')
   })
@@ -114,7 +114,7 @@ describe('a drawing in which nothing says how work runs', () => {
       { op: 'updateConnector', connector: { from: 'API gateway', to: 'Orders' }, toInside: 'A remark' },
     ]
     const noPart = drawn(inside)
-    expect(notMeantToRun(noPart)).toBe(true)
+    expect(saysNoWork(noPart)).toBe(true)
     expect(adviseFactory(working(inside), readFactory(working(inside))).map((finding) => finding.code)).toContain('insideNamesNothing')
     expect(codes(noPart)).not.toContain('insideNamesNothing')
     // A file whose connector still names a shape inside that is gone: broken in the drawing, not in running it.
@@ -204,7 +204,7 @@ describe('a drawing in which nothing says how work runs', () => {
     const doc = applyOps(plain, [MARK]).doc
     const saved = serializeDocument(doc)
     expect(saved).toBe(serializeDocument(plain))
-    expect(notMeantToRun(parseDocument(saved).doc)).toBe(true)
+    expect(saysNoWork(parseDocument(saved).doc)).toBe(true)
     expect(describeDocument(doc)).toContain(QUIET_LINE)
     expect(serializeDocument(drawn())).not.toContain('"picture"')
     expect(describeDocument(drawn())).toContain(QUIET_LINE)

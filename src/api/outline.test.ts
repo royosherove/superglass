@@ -1,4 +1,4 @@
-import { QUIET_LINE } from '../factory/picture'
+import { QUIET_LINE } from '../factory/whileQuiet'
 import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'

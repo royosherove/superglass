@@ -77,7 +77,7 @@ describe('a picked band, bar and Sankey in the status bar', () => {
 })
 
 describe('a picked band, bar and Sankey to a screen reader', () => {
-  it('is heard in the words of the status bar when it is picked, and not again when its amount changes', () => {
+  it('is heard in the words of the status bar when it is picked, and once more, with the new amount, when its amount changes', () => {
     vi.useFakeTimers()
     /** Longer than the region waits for the stage to settle and for a sentence to be read. */
     const settled = (): void => act(() => void vi.advanceTimersByTime(5_000))
@@ -85,9 +85,14 @@ describe('a picked band, bar and Sankey to a screen reader', () => {
     pick([], ['e-Salary-Budget'])
     settled()
     expect(region()).toBe(BAND)
+    const changed = BAND.replace('80, 80%', '30, 60%')
     act(() => useDoc.getState().updateEdge('e-Salary-Budget', { value: 30 }))
     settled()
-    expect(region()).toBe(BAND)
+    expect(region()).toBe(changed)
+    // Another change of the band leaves the region as it is: a sentence that is said a second time is made new text.
+    act(() => useDoc.getState().updateEdge('e-Salary-Budget', { label: 'monthly' }))
+    settled()
+    expect(region()).toBe(changed)
     pick(['Budget'])
     settled()
     expect(region()).toBe('“Budget”: takes in 50, sends on 100. 50 starts here.')

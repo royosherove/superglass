@@ -5,7 +5,7 @@ import { entryOf, loadMap, needsOf } from '../../definition/map'
 import { isSlot, slotIs } from '../../definition/words'
 import { AWS_CONCEPTS, CONCEPTS, conceptById, createNode } from '../../model/defaults'
 import { explanationOf, wordsOf } from '../../model/explanation'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, EdgeItem, ExplanationBlock, NodeItem } from '../../model/types'
 import { findExamples } from '../browser/search'
@@ -70,7 +70,7 @@ const zoneOf = (phase: { name: string }): NodeItem => ZONES.find((zone) => zone.
 describe('abstract factories with phases', () => {
   it('is named for what it shows, has no scenario and says how work runs by the shapes it is drawn with', () => {
     expect(drawing.name).toBe('Abstract factories with phases')
-    expect(notMeantToRun(drawing)).toBe(false)
+    expect(saysNoWork(drawing)).toBe(false)
     expect(drawing.factory).toBeUndefined()
   })
 

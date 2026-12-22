@@ -17,7 +17,7 @@ const SIZE: Size3 = { width: 160, depth: 80, height: 60 }
 
 /** The pieces of a wire, each as its six numbers. */
 function piecesOf(kind: ShapeKind, passes: 1 | 2 = 2, id = 'shape', size = SIZE): number[][] {
-  const wire = wireByHand(id, kind, size, passes) ?? []
+  const wire = wireByHand(id, kind, size, passes)?.pieces ?? []
   return Array.from({ length: wire.length / WIRE_PIECE }, (_, at) => wire.slice(at * WIRE_PIECE, (at + 1) * WIRE_PIECE))
 }
 /** Whether a piece lies on the floor of its shape. */
@@ -56,10 +56,41 @@ describe('the wire of a plain shape by hand', () => {
     expect(wire.filter(onTheFloor)).toHaveLength(pieces / 2)
   })
 
-  it.each(['roundedBox', 'ellipse', 'cloud', 'cylinder'] as const)('a %s has its loop again at its foot and no upright', (kind) => {
-    const wire = piecesOf(kind)
-    expect(wire.length).toBeGreaterThan(0)
-    expect(wire.filter((piece) => !onTheFloor(piece))).toEqual([])
+  it.each(['roundedBox', 'ellipse', 'cloud', 'cylinder'] as const)('a %s has its loop again at its foot and two side lines as its last pieces: 24 in two passes, 12 in one, each within 4 of the upright line at its home', (kind) => {
+    const two = piecesOf(kind, 2)
+    const one = piecesOf(kind, 1)
+    const { home, each } = wireByHand('shape', kind, SIZE, 2)!.flanks!
+    expect([two.filter((piece) => !onTheFloor(piece)).length, one.filter((piece) => !onTheFloor(piece)).length]).toEqual([24, 12])
+    expect(two.slice(0, -24).every(onTheFloor)).toBe(true)
+    expect([each, wireByHand('shape', kind, SIZE, 1)!.flanks!.each]).toEqual([12 * WIRE_PIECE, 6 * WIRE_PIECE])
+    const drawnTwice = new Set(two.map((piece) => piece.join(' ')))
+    expect(one.filter((piece) => !drawnTwice.has(piece.join(' ')))).toEqual([])
+    two.slice(-24).forEach((piece, at) => {
+      const place = home[Math.floor(at / 12)]
+      for (const [x, y, z] of [piece.slice(0, 3), piece.slice(3)]) {
+        expect(Math.hypot(x - place.x, z - place.z)).toBeLessThanOrEqual(4)
+        expect(y).toBeGreaterThanOrEqual(-4)
+        expect(y).toBeLessThanOrEqual(SIZE.height + 4)
+      }
+    })
+    // The two stand on opposite sides of the shape, and reach from its foot to its top line.
+    expect(home[0].x - home[1].x).toBeGreaterThan(SIZE.width / 2)
+    const heights = two.slice(-24).flatMap((piece) => [piece[1], piece[4]])
+    expect([Math.min(...heights) < 4, Math.max(...heights) > SIZE.height - 4]).toEqual([true, true])
+  })
+
+  it('a shape with corners has no side lines; a round shape of no height has no wire', () => {
+    expect((['box', 'diamond', 'parallelogram', 'hexagon'] as const).map((kind) => wireByHand('shape', kind, SIZE, 2)!.flanks)).toEqual([null, null, null, null])
+    expect(wireByHand('shape', 'cylinder', { ...SIZE, height: 0 }, 2)).toBeNull()
+  })
+
+  it('the same round shape has the same two side lines always, with a form of their own each; another shape has others', () => {
+    const lines = (id: string): number[][] => piecesOf('ellipse', 2, id).slice(-24)
+    expect(lines('a')).toEqual(lines('a'))
+    expect(lines('a')).not.toEqual(lines('b'))
+    const { home } = wireByHand('a', 'ellipse', SIZE, 2)!.flanks!
+    const form = (side: number): number[] => lines('a').slice(side * 12, side * 12 + 12).flatMap((piece) => [piece[0] - home[side].x, piece[1], piece[2] - home[side].z])
+    expect(form(0)).not.toEqual(form(1))
   })
 
   it('an upright stands at its corner from the foot to the top line, and no piece is further than 4 from its clean edge', () => {

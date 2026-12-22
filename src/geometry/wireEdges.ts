@@ -2,7 +2,8 @@ import { FREEHAND } from '../freehand/line'
 import type { ShapeKind, Vec2 } from '../model/types'
 
 /**
- * The wire of a body under its top line: its outlines again at its foot, and an upright at every corner. Plain
+ * The wire of a body under its top line: its outlines again at its foot, an upright at every corner, and the
+ * rings without corners, on which two side lines stand where the eye sees the edge of the body. Plain
  * numbers in the body's own frame, where the foot lies at a height of nought: who draws the wire makes the lines.
  */
 
@@ -15,11 +16,13 @@ export interface WireEdges {
   foot: readonly (readonly Vec2[])[]
   /** Where an upright stands, from the foot up to `height`: the corners of the rings that have corners. */
   uprights: readonly Vec2[]
+  /** The rings of the foot that are round: a side line stands on each of their two sides, wherever the eye sees their edge. */
+  round: readonly (readonly Vec2[])[]
   /** How high the uprights stand. */
   height: number
 }
 
-const NO_WIRE: WireEdges = { foot: [], uprights: [], height: 0 }
+const NO_WIRE: WireEdges = { foot: [], uprights: [], round: [], height: 0 }
 
 /** Whether a ring is drawn side by side, each corner a corner: a ring of more points is round, and is not read. */
 function hasCorners(ring: readonly Vec2[]): boolean {
@@ -34,13 +37,13 @@ function stands(ring: readonly Vec2[]): boolean {
 
 /**
  * The foot rings and the uprights of a shape of a kind, from the outlines of its body as seen from above and
- * the height of its top line. A ring with corners gets an upright at each of them; a round ring gets none, and
- * neither does a zone, whose wall stands there already. A height that is not over nought is no wire: the foot
+ * the height of its top line. A ring with corners gets an upright at each of them; a round ring gets none and
+ * is named for its two side lines. A zone gets neither: its wall stands there already. A height that is not over nought is no wire: the foot
  * would lie in the top line.
  */
 export function wireEdges(kind: ShapeKind, rings: readonly (readonly Vec2[])[], height: number): WireEdges {
   if (!(height > 0) || !Number.isFinite(height)) return NO_WIRE
   const foot = rings.slice(0, WIRE_RINGS).filter(stands)
-  const uprights = kind === 'zone' ? [] : foot.filter(hasCorners).flat()
-  return { foot, uprights, height }
+  const upright = kind === 'zone' ? [] : foot
+  return { foot, uprights: upright.filter(hasCorners).flat(), round: upright.filter((ring) => !hasCorners(ring)), height }
 }

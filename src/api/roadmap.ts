@@ -5,7 +5,7 @@ import { describeChange } from '../factory/simulate'
 import { workingDays } from '../factory/words/perDay'
 import { flattenToRoot } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, hasLoad, scenariosOf } from '../model/factory'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import { docAsOf, newsOf, phasesOf } from '../model/phases'
 import type { PhaseNews } from '../model/phases'
 import type { ArchDocument, ID, MeasureId, Phase, RunTotals, Scenario, Seconds } from '../model/types'
@@ -75,7 +75,7 @@ export interface RoadmapPlan {
   scenario: { id: ID; name: string } | null
   /** Why the scenario asked was refused, in the door's own sentence. */
   refused: string | null
-  /** True while the drawing is marked as not meant to run: lists, and no numbers at all. */
+  /** True while nothing in the drawing says how work runs: lists, and no numbers at all. */
   picture: boolean
   phases: PhaseAsk[]
 }
@@ -92,8 +92,8 @@ export interface RoadmapRow {
   /** The numbers; null when this phase has none (`why` says which way). */
   ran: PhaseRan | null
   /**
-   * Why there are no numbers: the scenario was refused, the drawing is marked as a picture, nothing started, or
-   * work started and none was done. Null beside numbers.
+   * Why there are no numbers: the scenario was refused, nothing in the drawing says how work runs, nothing
+   * started, or work started and none was done. Null beside numbers.
    */
   why: 'refused' | 'picture' | 'nothingStarts' | 'nothingDone' | null
   /**
@@ -168,12 +168,12 @@ export function planRoadmap(doc: ArchDocument, asked: RoadmapAsk = {}): RoadmapP
     name: doc.name,
     scenario: scenario && { id: scenario.id, name: scenario.name },
     refused: 'refused' in chosen ? chosen.refused : null,
-    picture: notMeantToRun(doc),
+    picture: saysNoWork(doc),
     phases: phasesOf(doc).map((phase) => askOf(doc, phase, scenario, asked.seed)),
   }
 }
 
-/** True when the plan asks a run of its phases: not for a picture, and not when the scenario was refused. */
+/** True when the plan asks a run of its phases: not where nothing in the drawing says how work runs, and not when the scenario was refused. */
 export function runsAsked(plan: RoadmapPlan): boolean {
   return !plan.picture && plan.refused === null
 }

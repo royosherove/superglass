@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Under the icon set Hand-drawn, a round shape in the 3D view (a database, a rounded box, an
+  ellipse or a cloud) has a pen line down each of its two sides, from its top to its foot, where
+  you see its edge. Turn the view and the two lines go round the shape with you.
+- In the tab "Amounts" of a bar or a band of a Sankey, Up and Down go from one amount to the next,
+  and Enter keeps what you typed and goes one row down. One press of Tab leaves the rows, however
+  long the sheet is. A screen reader tells how many rows there are, and reads the new sums of what
+  is selected after an amount changes.
 - Drop a picture file on the editor of a sticky note and it goes into the note like a pasted one.
   The app draws the picture again and gives it a line of its own. Under "As it looks" it lands
   after the line you drop it on. A file that is not a PNG, JPEG, GIF or WebP picture adds nothing,

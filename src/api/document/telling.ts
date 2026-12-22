@@ -8,7 +8,7 @@ import { aboutReader, decisionsOf } from '../../model/decisions'
 import type { Decision } from '../../model/decisions'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { factoryOf } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, DiagramContent, ID, Scenario, SubDiagram } from '../../model/types'
 import { factoryProblems } from '../factoryText'
 import { drawingTold, phasesTold } from './asOf'
@@ -37,7 +37,7 @@ export interface Telling {
   /** The sections that are written, in the order they were asked: what one section says of another rests on it. */
   wanted: ReadonlySet<SectionId>
   /**
-   * The drawing as a factory; null for one that is marked as not meant to run, in which no shape takes part in
+   * The drawing as a factory; null for one in which nothing says how work runs, in which no shape takes part in
    * a run, or that is made in Basic and holds no scenario of its own.
    */
   graph: FactoryGraph | null
@@ -98,7 +98,7 @@ function decisionsBy(doc: ArchDocument): Telling['decisionsAt'] {
 export function factoryTold(doc: ArchDocument): FactoryGraph | null {
   const read = readFactory(doc)
   const takesPart = [...read.stations.values()].some((station) => station.role !== 'none')
-  return notMeantToRun(doc) || !takesPart ? null : read
+  return saysNoWork(doc) || !takesPart ? null : read
 }
 
 /** The scenarios that are run: those asked by name, else every scenario the drawing holds; and the names past the most. */
@@ -123,7 +123,7 @@ export function tellingOf(document: ArchDocument, told: DocumentTold, wanted: Re
     wanted,
     graph,
     findings: graph ? factoryProblems(doc, graph) : [],
-    marked: notMeantToRun(doc),
+    marked: saysNoWork(doc),
     phases,
     runs: phases ? scenarios.run.flatMap((scenario) => runsAsOf(document, scenario, phases.asOf?.id, room)) : scenarios.run.map((scenario) => runFor(doc, scenario, room)),
     notRun: scenarios.notRun,

@@ -6,8 +6,10 @@ import { openApp, settled, viewAtRest } from './helpers.ts'
 const SET = 'hand-drawn'
 /** The name that the wire by hand of a shape has on the stage (src/scene/nodes/wireLine.ts). */
 const WIRE = 'wire-by-hand'
-/** The kinds that wear a wire in the 3D view, each with the pieces of its two passes; a round one has as many as its loop takes. */
+/** The kinds that wear a wire in the 3D view, each with the pieces of its two passes; a round one has as many as its loop takes, and its two side lines. */
 const WIRED = { box: 96, diamond: 96, hexagon: 144, roundedBox: null, ellipse: null } as const
+/** The pieces of the two side lines of a round shape, in two passes: the only ones of its wire that leave the floor. */
+const SIDE_LINES = 24
 /** Two that stand as they do under any set. */
 const AS_EVER = ['person', 'pipe']
 
@@ -110,6 +112,73 @@ async function pictureAtRest(page: Page, stage: Locator): Promise<Buffer> {
 }
 
 const wired = async (page: Page): Promise<string[]> => Object.keys(await wiresWorn(page)).sort()
+
+/** What the page says of the two side lines of a round shape, in the frame of the shape, by the camera that stands. */
+interface SideLines {
+  /** The sight of the camera on the ground of the shape, of length one. */
+  sight: { x: number; z: number }
+  /** Where each line begins on the ground: the first of its points. */
+  begins: { x: number; z: number }[]
+  /** How far to the right of the sight the points of each line lie at the least and at the most. */
+  across: { least: number; most: number }[]
+  /** How far to the right of the sight the foot of the shape reaches, and how far to the left. */
+  foot: { right: number; left: number }
+  /** The half of the shape's width and of its depth. */
+  half: { x: number; z: number }
+}
+
+const sideLines = (page: Page, id: string): Promise<SideLines> =>
+  page.evaluate(
+    ({ id, name, lines }) => {
+      type V = { x: number; y: number; z: number; clone(): V; sub(other: V): V }
+      type Wire = { name: string; parent: { name: string }; updateWorldMatrix(up: boolean, down: boolean): void; worldToLocal(v: V): V; getWorldPosition(v: V): V; geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } }
+      type Camera = { isPerspectiveCamera?: boolean; position: V; updateMatrixWorld(): void; getWorldPosition(v: V): V; getWorldDirection(v: V): V }
+      const root = window.__app.bridge.root
+      let wire!: Wire
+      root.scene.traverse((object: Wire) => {
+        if (object.name === name && object.parent.name === `node:${id}`) wire = object
+      })
+      const camera = root.camera as Camera
+      camera.updateMatrixWorld()
+      wire.updateWorldMatrix(true, false)
+      const middle = wire.worldToLocal(wire.getWorldPosition(camera.position.clone()))
+      // Through a lens the sight goes from the eye to the middle of the shape; a parallel camera has one for all.
+      const eye = camera.isPerspectiveCamera ? camera.getWorldPosition(camera.position.clone()) : wire.getWorldPosition(camera.position.clone()).sub(camera.getWorldDirection(camera.position.clone()))
+      const from = wire.worldToLocal(eye)
+      const length = Math.hypot(middle.x - from.x, middle.z - from.z)
+      const sight = { x: (middle.x - from.x) / length, z: (middle.z - from.z) / length }
+      const right = (x: number, z: number): number => z * sight.x - x * sight.z
+      const { array } = wire.geometry.attributes.instanceStart.data
+      const first = array.length - lines * 6
+      const foot = { right: Number.NEGATIVE_INFINITY, left: Number.POSITIVE_INFINITY }
+      for (let at = 0; at < first; at += 3) {
+        foot.right = Math.max(foot.right, right(array[at], array[at + 2]))
+        foot.left = Math.min(foot.left, right(array[at], array[at + 2]))
+      }
+      const begins: { x: number; z: number }[] = []
+      const across: { least: number; most: number }[] = []
+      for (let side = 0; side < 2; side++) {
+        const start = first + (side * lines * 6) / 2
+        begins.push({ x: array[start], z: array[start + 2] })
+        const reach = { least: Number.POSITIVE_INFINITY, most: Number.NEGATIVE_INFINITY }
+        for (let at = start; at < start + (lines * 6) / 2; at += 3) {
+          reach.least = Math.min(reach.least, right(array[at], array[at + 2]))
+          reach.most = Math.max(reach.most, right(array[at], array[at + 2]))
+        }
+        across.push(reach)
+      }
+      const { width, depth } = window.__app.useDoc.getState().doc.nodes[id].size
+      return { sight, begins, across, foot, half: { x: width / 2, z: depth / 2 } }
+    },
+    { id, name: WIRE, lines: SIDE_LINES },
+  )
+
+/** Where the edge of an ellipse lies for a sight: the place of its outline furthest to the right of it. The one to the left is its mirror. */
+function edgeOfEllipse({ sight, half }: SideLines): { x: number; z: number } {
+  const [x, z] = [-sight.z * half.x, sight.x * half.z]
+  const reach = Math.hypot(x, z)
+  return { x: (x * half.x) / reach, z: (z * half.z) / reach }
+}
 const setView = (page: Page, mode: '2d' | '3d'): Promise<void> => page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
 
 test.describe('the wire drawn by hand in the 3D view', () => {
@@ -128,8 +197,8 @@ test.describe('the wire drawn by hand in the 3D view', () => {
     const worn = await wiresWorn(page)
     for (const [kind, pieces] of Object.entries(WIRED)) {
       const wire = worn[`node:n_${kind}`]
-      // A ring with corners: its sides at the foot and an upright a corner, half the pieces each. A round ring: its loop at the foot alone.
-      if (pieces === null) expect([kind, wire.pieces > 0, wire.upright]).toEqual([kind, true, 0])
+      // A ring with corners: its sides at the foot and an upright a corner, half the pieces each. A round ring: its loop at the foot and its two side lines.
+      if (pieces === null) expect([kind, wire.pieces > SIDE_LINES, wire.upright]).toEqual([kind, true, SIDE_LINES])
       else expect([kind, wire.pieces, wire.upright]).toEqual([kind, pieces, pieces / 2])
     }
     // One object a shape: a frame draws one thing more for each wire, and nothing more.
@@ -186,6 +255,54 @@ test.describe('the wire drawn by hand in the 3D view', () => {
     expect((await pictureAtRest(page, stage)).equals(asDrawn)).toBe(false)
     await readDepth(true)
     expect((await pictureAtRest(page, stage)).equals(asDrawn)).toBe(true)
+    expect(errors).toEqual([])
+  })
+
+  test('a round shape wears two side lines that stand where the eye sees its edge after every turn of the view, and no turn makes a wire anew; Undo takes them away', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=3d')
+    await drawShapes(page)
+    await page.keyboard.press('Shift+T')
+    await expect.poll(async () => (await wired(page)).length).toBe(Object.keys(WIRED).length)
+    await callsAtRest(page)
+    const made = await wiresWorn(page)
+    expect([made['node:n_ellipse'].upright, made['node:n_roundedBox'].upright]).toEqual([SIDE_LINES, SIDE_LINES])
+
+    /** How far the first point of each line of the ellipse stands off the edge that the eye sees: the form of the line there, which a turn does not change. */
+    const forms: { x: number; z: number }[][] = []
+    for (const [turn, tilt] of [
+      [0, 0],
+      [40, -15],
+      [75, 10],
+      [-160, 5],
+    ]) {
+      await page.evaluate(([by, up]) => window.__app.bridge.camera.orbitBy(by, up, { animate: false }), [turn, tilt])
+      await callsAtRest(page)
+      const oval = await sideLines(page, 'n_ellipse')
+      const edge = edgeOfEllipse(oval)
+      forms.push([
+        { x: oval.begins[0].x - edge.x, z: oval.begins[0].z - edge.z },
+        { x: oval.begins[1].x + edge.x, z: oval.begins[1].z + edge.z },
+      ])
+      for (const id of ['n_ellipse', 'n_roundedBox']) {
+        const { across, foot } = await sideLines(page, id)
+        // Each line lies at the edge of the foot across the sight of this very frame, within the reach of the pen, one to each side.
+        expect([id, turn, Math.abs(across[0].most - foot.right) < 8, Math.abs(across[1].least - foot.left) < 8]).toEqual([id, turn, true, true])
+        expect([id, turn, across[0].least > 0, across[1].most < 0]).toEqual([id, turn, true, true])
+      }
+    }
+    // To a unit: the line is moved whole, and stands off the true edge by the same form at every turn.
+    for (const form of forms) {
+      for (const side of [0, 1]) {
+        expect(Math.hypot(form[side].x - forms[0][side].x, form[side].z - forms[0][side].z)).toBeLessThan(1)
+        expect(Math.hypot(form[side].x, form[side].z)).toBeLessThan(5)
+      }
+    }
+    // No turn made a wire anew.
+    const turned = await wiresWorn(page)
+    expect(Object.fromEntries(Object.entries(turned).map(([id, wire]) => [id, wire.geometry]))).toEqual(Object.fromEntries(Object.entries(made).map(([id, wire]) => [id, wire.geometry])))
+
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => wired(page)).toEqual([])
     expect(errors).toEqual([])
   })
 })

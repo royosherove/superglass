@@ -10,7 +10,6 @@ import { isTaken } from '../extend/taking'
 import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
-import { PLAYS_NO_RUN_WHILE_QUIET } from '../factory/picture'
 import { baselineReader, graphOfRun, openScenario, phaseOfRun, pickScenario, runReader, useRun, whatIfIdleInRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
@@ -44,7 +43,6 @@ import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/
 import { breakpointsSaidNow } from '../ui/breakpoints/onStop'
 import type { InnerTabLanding } from '../ui/docTabs/agentTab'
 import type { TabLanding } from '../ui/docTabs/linked'
-import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
 import { presentingKeys } from '../ui/modes/words'
 import { saidAsOfPhase } from '../ui/phases/words'
@@ -956,10 +954,9 @@ function playedAlone(): string | null {
 
 /**
  * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
- * and, last, the shape picked. False for a verb that is not one. On a picture, where the action would make the
- * first run (../factory/picture.ts), it makes none and answers the sentence that says so. A `play` that names no
- * piece of work, step or moment plays what a person's press of Play plays: where that makes no run the flows and
- * the loops play alone and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
+ * and, last, the shape picked. False for a verb that is not one. A `play` that names no piece of work, step or
+ * moment plays what a person's press of Play plays: where that makes no run the flows and the loops play alone
+ * and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
  * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
  * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
  * says it.
@@ -973,7 +970,6 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
   const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
   const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
-  if (makesRun && playStartsNoRunHere()) return PLAYS_NO_RUN_WHILE_QUIET
   // A clip that films the wave would send it again before its next frame: nothing of the action is done, and the answer says why.
   if (a.do === 'pause' && !makesRun && clipSendsWave()) return refusedBecause(VIDEO_PLAYS_FLOWS)
   if (follow !== undefined) {
@@ -1117,8 +1113,6 @@ async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | st
         const went = press(BACK_TO_BREAKPOINT)
         return went === true ? DID.done : went
       }
-      // On a picture the command would make no run and jump nowhere: refused as a playback is.
-      if (commandUnavailable(TO_BREAKPOINT) === undefined && playStartsNoRunHere()) return refusedBecause(PLAYS_NO_RUN_WHILE_QUIET)
       const stood = useRunDebug.getState().stopped
       const pressed = press(TO_BREAKPOINT)
       if (pressed !== true) return pressed

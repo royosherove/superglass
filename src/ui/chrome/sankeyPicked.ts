@@ -29,6 +29,15 @@ import { holdsDiagram, LOCKED_SHAPE } from './hints'
 /** The three tables of a diagram that say its Sankeys. */
 type Tables = Partial<Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>>
 
+/**
+ * What is said of a pick, and the amounts of that sentence by themselves: they tell an amount that changed from
+ * everything else that changes the words (the dot that is taught, a key, a place by hand, a bend, the unit).
+ */
+interface PickSaid {
+  says: string
+  amounts: string
+}
+
 /** What is picked: shapes and connectors by their ids. */
 export interface Picked {
   readonly nodeIds: readonly ID[]
@@ -86,7 +95,7 @@ function bendSays(content: Tables, id: ID): BandBendSays {
 }
 
 /** The sentence of a picked band. Where the line has no room for all of it, what teaches the dot leaves first; then the names are cut shorter. */
-function bandSays(laid: SankeyLaid, id: ID, key: string | undefined, { bend, dot }: BandBendSays = {}): string | null {
+function bandSays(laid: SankeyLaid, id: ID, key: string | undefined, { bend, dot }: BandBendSays = {}): PickSaid | null {
   const band = laid.bands.find((one) => one.id === id)
   if (!band) return null
   let takesIn = 0
@@ -96,7 +105,7 @@ function bandSays(laid: SankeyLaid, id: ID, key: string | undefined, { bend, dot
   const share = shareSaid(band.value, takesIn)
   const says = (most: number, taught: boolean): string => pickedBand(named(from, most), named(to, most), amount, share, key, { bend, dot: taught })
   const whole = dot ? says(IN_A_SENTENCE, true) : null
-  return whole !== null && whole.length <= LINE_MOST ? whole : fitted((most) => says(most, false))
+  return { says: whole !== null && whole.length <= LINE_MOST ? whole : fitted((most) => says(most, false)), amounts: `${band.value} ${takesIn}` }
 }
 
 const NOTHING_STOOD: readonly string[] = []
@@ -172,7 +181,7 @@ function byHandSays(laid: SankeyLaid, id: ID): string | null {
   return stop ? fitted((most) => notFollowedSaid(notFollowedCause(laid, stop, most))) : null
 }
 
-function barSays(laid: SankeyLaid, id: ID, stood: readonly string[]): string | null {
+function barSays(laid: SankeyLaid, id: ID, stood: readonly string[]): PickSaid | null {
   const bar = laid.bars.find((one) => one.id === id)
   if (!bar) return null
   const byHand = byHandSays(laid, id)
@@ -182,7 +191,8 @@ function barSays(laid: SankeyLaid, id: ID, stood: readonly string[]): string | n
     if (band.target.nodeId === id) takesIn += band.value
     if (band.source.nodeId === id) sendsOn += band.value
   }
-  return withStood((most, apartSaid) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid), apartSaid), byHand === null ? stood : [byHand, ...stood])
+  const says = withStood((most, apartSaid) => pickedBar(named(bar.label, most), takesIn, sendsOn, amountIn(laid), apartSaid), byHand === null ? stood : [byHand, ...stood])
+  return { says, amounts: `${takesIn} ${sendsOn}` }
 }
 
 /** Whether the pick is the Sankey whole: every one of its bars, and nothing that is not a bar or a band of it. */
@@ -192,6 +202,18 @@ function isWhole(laid: SankeyLaid, { nodeIds, edgeIds }: Picked): boolean {
   return new Set(nodeIds).size === bars.size && nodeIds.every((id) => bars.has(id)) && edgeIds.every((id) => bands.has(id))
 }
 
+/** What is said of what is picked in a diagram, with its amounts by themselves: `sankeyPickSays`. */
+function pickSaid(content: Tables, pick: Picked, key: string | undefined, laidOf: typeof sankeyLaid, stood: readonly string[]): PickSaid | null {
+  const first = pick.nodeIds[0] ?? pick.edgeIds[0]
+  if (first === undefined) return null
+  const laid = laidOf(content, first)
+  if (!laid) return null
+  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key, bendSays(content, first)) : barSays(laid, first, stood)
+  if (!isWhole(laid, pick)) return null
+  const [bars, bands, entered, thin] = [laid.bars.length, laid.bands.length, inAll(laid), thinBands(laid).length]
+  return { says: pickedSankey(bars, bands, amountIn(laid)(entered), thin), amounts: `${bars} ${bands} ${entered} ${thin}` }
+}
+
 /**
  * The sentence of what is picked in a diagram: of one band, of one bar, or of a whole Sankey (two things or
  * more: every bar of one Sankey, with or without its bands). Null for every other pick: the line then says
@@ -199,13 +221,7 @@ function isWhole(laid: SankeyLaid, { nodeIds, edgeIds }: Picked): boolean {
  * after the amounts of one bar: `barStood`.
  */
 export function sankeyPickSays(content: Tables, pick: Picked, key: string | undefined, laidOf: typeof sankeyLaid = sankeyLaid, stood: readonly string[] = NOTHING_STOOD): string | null {
-  const first = pick.nodeIds[0] ?? pick.edgeIds[0]
-  if (first === undefined) return null
-  const laid = laidOf(content, first)
-  if (!laid) return null
-  if (pick.nodeIds.length + pick.edgeIds.length === 1) return pick.edgeIds.length === 1 ? bandSays(laid, first, key, bendSays(content, first)) : barSays(laid, first, stood)
-  if (!isWhole(laid, pick)) return null
-  return pickedSankey(laid.bars.length, laid.bands.length, amountIn(laid)(inAll(laid)), thinBands(laid).length)
+  return pickSaid(content, pick, key, laidOf, stood)?.says ?? null
 }
 
 /**
@@ -218,7 +234,7 @@ export function pickedDotStands(): boolean {
 }
 
 /** The last answer of `sankeyPickNow`, with the drawing, the pick, the key, what stood and whether the dot stood that it was asked with. */
-let last: { tables: Tables; selection: Picked; key: string | undefined; stood: string; dot: boolean; says: string | null } | null = null
+let last: { tables: Tables; selection: Picked; key: string | undefined; stood: string; dot: boolean; said: PickSaid | null } | null = null
 
 /**
  * `sankeyPickSays` of the open diagram and the selection of the stores. Asked again with the same drawing, the
@@ -234,8 +250,18 @@ export function sankeyPickNow(laidOf: typeof sankeyLaid = sankeyLaid): string | 
   const dot = pickedDotStands()
   if (last !== null && last.selection === selection) {
     const stands = sameSankeyTables(last.tables, doc) && last.key === key && last.stood === stood.join(' ') && last.dot === dot
-    if (stands || gesture !== null) return last.says
+    if (stands || gesture !== null) return last.said?.says ?? null
   }
-  last = { tables: doc, selection, key, stood: stood.join(' '), dot, says: sankeyPickSays(doc, selection, key, laidOf, stood) }
-  return last.says
+  last = { tables: doc, selection, key, stood: stood.join(' '), dot, said: pickSaid(doc, selection, key, laidOf, stood) }
+  return last.said?.says ?? null
+}
+
+/**
+ * The amounts of the sentence of `sankeyPickNow` by themselves, from the same memory: of a band its amount and
+ * what its bar takes in, of a bar what it takes in and sends on, of a whole Sankey its counts and what enters
+ * it. Null where `sankeyPickNow` is. The announcer says the sentence again when they change.
+ */
+export function sankeyPickAmountsNow(): string | null {
+  sankeyPickNow()
+  return last?.said?.amounts ?? null
 }

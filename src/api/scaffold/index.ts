@@ -2,7 +2,7 @@ import { listWords } from '../../factory/findings/sentences'
 import { bindingsOf } from '../../aws/binding'
 import { flattenToRoot } from '../../model/diagrams'
 import { everyContent } from '../../model/factory'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { docAsOf, phasesOf, ranksOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { writtenTooLong } from '../../model/validate'
@@ -85,7 +85,7 @@ function wholeOf(document: ArchDocument): Scaffold['whole'] {
 export function scaffoldOf(document: ArchDocument, told: ScaffoldTold = {}): Scaffold {
   const phase = phasesOf(document).find((one) => one.id === told.phase)?.id
   const reading = readDrawing(docAsOf(document, phase ?? null))
-  const noRun = notMeantToRun(reading.doc)
+  const noRun = saysNoWork(reading.doc)
   const names = told.names ?? NAMES_WRITTEN
   const pages = [...shapeFiles(reading, noRun), ...docsFiles(document, { phase }, names.drawingFile)]
   const first = readme({ reading, files: pages, names, noRun, phases: phasesOf(document).length > 0, asOf: phase === undefined ? null : asOfSays(document, reading, phase) })

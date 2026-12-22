@@ -1,4 +1,4 @@
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { drawnFrom, NOT_KEPT, readNote, USUAL_FIGURES } from '../note'
 import type { NoteRead } from '../note'
@@ -43,7 +43,7 @@ export function whatStands(doc: ArchDocument, file: string): Stands {
     notKnown: made.filter((node) => factOf(node, NOT_KNOWN) !== '').length,
     unsaid: drawn.filter((node) => factOf(node, MADE_FROM) === '').length,
     kept: Object.values(doc.files ?? {}).some((entry) => entry.name === file),
-    marked: notMeantToRun(doc),
+    marked: saysNoWork(doc),
     note,
     noGuide: note?.leftOut?.startsWith(NO_GUIDE_YET) ?? false,
     changed: note === null ? [] : [...(note.own.drawnFrom ? [] : [drawnFrom(file)]), ...(noteHas(USUAL_FIGURES) ? [] : [USUAL_FIGURES])],

@@ -1,9 +1,5 @@
-import { openScenario, useRun } from '../../factory'
-import { runHasNoPlace } from '../../factory/picture'
-import { takeRunOff } from '../../factory/runStore'
-import type { ArchDocument } from '../../model/types'
+import { useRun } from '../../factory'
 import { browserKey, readItem } from '../../store/browserMemory'
-import { useDoc } from '../../store/docStore'
 import { leanInUse } from '../../store/shellChoice'
 import { FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AddedView, AnyView, DockState, FactoryView } from '../../store/uiStore'
@@ -182,32 +178,6 @@ function partOf(parts: FactoryViewParts): NonNullable<FactoryViewParts['part']> 
   return Object.keys(parts).length === 0 ? 'keep' : 'lead'
 }
 
-/** The stop at which a story stood when its run left the stage of a picture, for the way back to a view that shows a run. */
-let placeLeft: { doc: ArchDocument; scenario: string; beat: number } | null = null
-
-/**
- * On a drawing marked as a picture a run has no place under a view that waits for the first press of Play
- * (../../factory/picture.ts): one that stands there leaves the stage and nothing is followed, so nothing of a run
- * shows and Play starts none. The stop it stood at is kept for the way back. A run that was handed in stays, and
- * so does whatever is on the stage under a view that has not said yet.
- */
-function takeRunOffAPicture(parts: FactoryViewParts): void {
-  const { run, handed, beat } = useRun.getState()
-  const { doc } = useDoc.getState()
-  if (run === null || handed || Object.keys(parts).length === 0 || !runHasNoPlace(doc, !parts.needsRun)) return
-  placeLeft = { doc, scenario: openScenario().id, beat }
-  takeRunOff()
-  useRun.getState().follow(null)
-}
-
-/** Asks for the run of a view that shows one as it opens, at the stop a story of this drawing was left at. */
-function ensureRunWhereItWasLeft(): void {
-  useRun.getState().ensure()
-  const left = placeLeft
-  placeLeft = null
-  if (left && left.beat >= 0 && left.doc === useDoc.getState().doc && left.scenario === openScenario().id) useRun.getState().seekBeat(left.beat)
-}
-
 /** Looks at which view is open now and calls `leave` and `enter` for what changed since the last look. */
 export function syncViewLifecycle(): void {
   const { appMode, factoryView } = useUI.getState()
@@ -247,9 +217,8 @@ export function syncViewLifecycle(): void {
     useRun.getState().wantPart(partOf(now.parts))
     call('enter', now)
     // A view that shows a run the moment it opens gets one now, when there is none. The others wait for the
-    // first press of Play, and on a picture a run that stands leaves the stage.
-    if (now.parts.needsRun) ensureRunWhereItWasLeft()
-    else takeRunOffAPicture(now.parts)
+    // first press of Play.
+    if (now.parts.needsRun) useRun.getState().ensure()
   }
 }
 

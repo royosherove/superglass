@@ -2,7 +2,7 @@ import { MOST_PIXELS_OF_A_SHAPE } from '../art/drawnSize'
 import { boundsBrokenIn, notDrawnSays } from '../art/imageText'
 import { listedAgain } from '../factory/words/runningFindings'
 import { BACKGROUNDS, createDocument, DEFAULT_SETTINGS } from '../model/defaults'
-import { notMeantToRun } from '../model/notMeantToRun'
+import { saysNoWork } from '../model/saysNoWork'
 import type { ArchDocument, Color, ID } from '../model/types'
 import { parseDocument } from '../model/validate'
 import type { ParsedDocument } from '../model/validate'
@@ -49,7 +49,7 @@ export function countsListedAgain(counter: (doc: ArchDocument) => number): void 
  * opening never fails for it.
  */
 function listedAgainNote(parsed: ParsedDocument): string {
-  if (!parsed.oldQuietKey || listedCount === null || useUI.getState().appMode !== 'factory' || notMeantToRun(parsed.doc)) return ''
+  if (!parsed.oldQuietKey || listedCount === null || useUI.getState().appMode !== 'factory' || saysNoWork(parsed.doc)) return ''
   try {
     const count = listedCount(parsed.doc)
     return count >= 1 ? ` ${listedAgain(count)}` : ''

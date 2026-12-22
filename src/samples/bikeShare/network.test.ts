@@ -4,7 +4,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { routeEdge } from '../../geometry/routing'
 import { resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { packOfConcept } from '../../ui/rail/packGroups'
@@ -86,7 +86,7 @@ describe('bike stations on the network', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('Bike stations on the network')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

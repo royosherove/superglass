@@ -10,7 +10,7 @@ import { monoCovers } from '../../look/mono'
 import { applyLook, lookGround, LOOKS, madeAutomatic, READS } from '../../look/palette'
 import { contrast, resolveEdgeColor } from '../../model/colors'
 import { footprintBounds } from '../../model/geometry'
-import { notMeantToRun } from '../../model/notMeantToRun'
+import { saysNoWork } from '../../model/saysNoWork'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { LOOK_NAMES } from '../../ui/look/words'
 import { packOfConcept } from '../../ui/rail/packGroups'
@@ -56,7 +56,7 @@ describe('a bike share at night', () => {
   it('is named for what it shows and says nothing of how work runs: it has no scenario of its own', () => {
     const drawing = doc()
     expect(drawing.name).toBe('A bike share at night')
-    expect(notMeantToRun(drawing)).toBe(true)
+    expect(saysNoWork(drawing)).toBe(true)
     expect(drawing.factory).toBeUndefined()
   })
 

@@ -380,7 +380,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
           />
         ) : null}
         {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
-        {wire && <NodeWire pieces={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
+        {wire && <NodeWire wire={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture nodeId={node.id} src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
         {/*

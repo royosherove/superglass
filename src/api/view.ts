@@ -10,7 +10,7 @@ import { homeLoopsOf } from '../model/homeLoop'
 import { diagramIn } from '../model/ownEntry'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
-import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/picture'
+import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
@@ -997,7 +997,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
                 `Give it a load first, with the operation { "op": "setScenario", "scenario": "${scenario.id}", "load": "stream" } or with more than one piece of work in its "starts"; or leave "part" out.`,
             )
           }
-          // Where nothing in the drawing says how work runs (src/factory/picture.ts) a load is a view's to ask for as it opens: an action sets none by its part.
+          // Where nothing in the drawing says how work runs (src/factory/whileQuiet.ts) a load is a view's to ask for as it opens: an action sets none by its part.
           if (partWhileMarked(doc, raw.part)?.part === 'load') return fail(NO_LOAD_BY_ACTION)
           action.part = raw.part
         }
