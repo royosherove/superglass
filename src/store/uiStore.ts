@@ -200,6 +200,11 @@ export interface UIState {
    * (store/sync.ts). The tab's: in no document, and a page that is loaded again starts without it.
    */
   buildOnly: boolean
+  /**
+   * The tab Record of Basic is on: the stage's top right corner holds its button (src/ui/record). The tab's: in
+   * no document, kept nowhere, off when a page starts and when Basic is left.
+   */
+  record: boolean
   /** Who holds "show only": a person (the command, the agent), or a story whose steps bring parts onto the stage (6.6). Null while everything is shown. */
   shownBy: 'person' | 'story' | 'phase' | null
   /** The phase in hand on the bar (src/ui/phases): a way of looking, as "show only" is. Null: all phases at once. Not saved, not undone. */
@@ -308,6 +313,8 @@ export interface UIState {
   setLens: (lens: FactoryLens) => void
   setPresenting: (on: boolean) => void
   setBuildOnly: (on: boolean) => void
+  /** Turns the tab Record on or off (see `record`). */
+  setRecord: (on: boolean) => void
   /** The dock of the open view: open or close it, or make it taller or lower (120 px at least). */
   setDock: (patch: Partial<DockState>) => void
   /**
@@ -524,6 +531,7 @@ export function freshSession() {
     lens: { ...START_LENS },
     presenting: false,
     buildOnly: false,
+    record: false,
     shownBy: null,
     phaseAt: null,
     phaseHolds: null,
@@ -654,7 +662,7 @@ export const useUI = create<UIState>()((set, get) => ({
   setAppMode: (appMode) => {
     if (get().appMode === appMode) return
     saveText(INTERFACE_KEY, appMode)
-    set({ appMode })
+    set(appMode === 'basic' ? { appMode } : { appMode, record: false })
   },
   setFactoryView: (factoryView) => {
     if (get().factoryView === factoryView) return
@@ -675,6 +683,9 @@ export const useUI = create<UIState>()((set, get) => ({
   },
   setBuildOnly: (buildOnly) => {
     if (get().buildOnly !== buildOnly) set({ buildOnly })
+  },
+  setRecord: (record) => {
+    if (get().record !== record) set({ record })
   },
   setDock: (patch) => {
     const { factoryView, dock: all } = get()

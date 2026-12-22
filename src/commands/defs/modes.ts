@@ -11,6 +11,8 @@ import {
   FULL_SCREEN_WHILE_PRESENTING,
   fullScreenStarted,
   MODES,
+  RECORD_IN_BASIC,
+  RECORD_KEYWORDS,
 } from '../../ui/modes/words'
 import { toast, untoast } from '../context'
 import { inFactory, onlyIn } from '../interface'
@@ -21,8 +23,8 @@ import { askForScreen, keepEscape, leaveScreen, onScreen, onScreenChanged } from
 
 /**
  * The modes of the window that are commands of their own: "Full screen", the app on the
- * whole screen with everything where it is, and "Distraction-free build", most of the windows gone for building
- * and thinking. Presenting is the AI factory's own command (./factory.ts, ../present.ts) and stays there; it and
+ * whole screen with everything where it is, "Distraction-free build", most of the windows gone for building
+ * and thinking, and "Record", the tab of Basic. Presenting is the AI factory's own command (./factory.ts, ../present.ts) and stays there; it and
  * Full screen ask the browser through ../screen.ts.
  *
  * "FULL SCREEN" RUNS IN BOTH INTERFACES, as presenting does: its button
@@ -95,7 +97,28 @@ function commands(): CommandDef[] {
       meta: { hint: FULL_SCREEN_HINT, unavailable: FULL_SCREEN_WHILE_PRESENTING },
     },
     ...onlyIn('factory', [buildOnly()]),
+    record(),
   ]
+}
+
+/**
+ * Record on, and run again, off: the tab of Basic that puts its one button on the stage (src/ui/record). The
+ * take is the button's; the command only says whether the tab is on. It has no key: none is free on both a Mac
+ * and Windows.
+ */
+function record(): CommandDef {
+  const inBasic = (): boolean => !inFactory()
+  return {
+    id: MODES.record.command,
+    title: MODES.record.title,
+    group: 'View',
+    keywords: RECORD_KEYWORDS,
+    run: () => useUI.getState().setRecord(!useUI.getState().record),
+    // Presenting shows the stage alone, and a take ends when it starts.
+    enabled: () => inBasic() && !useUI.getState().presenting,
+    checked: () => useUI.getState().record,
+    meta: { only: 'basic', unavailable: () => (inBasic() ? BUILD_ONLY_WHILE_PRESENTING : RECORD_IN_BASIC) },
+  }
 }
 
 function buildOnly(): CommandDef {

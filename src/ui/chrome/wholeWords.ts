@@ -17,8 +17,8 @@ import type { RefObject } from 'react'
  * cut. Then it too is its picture, in the warning colour, and the room goes back to the name.
  *
  * Before any of that, the bar gives up words of its own. The interface switch beside the name says "AI factory"
- * and "Basic" only while the name and the words beside it fit whole next to them: its two words never cost the
- * diagram one of its own (docs/design/ai-factory-core.md, 1.3: "in a window too narrow for both words it keeps
+ * and "Basic" only while the name and the words beside it fit whole next to them: its words never cost the
+ * diagram one of its own (docs/design/ai-factory-core.md, 1.3: "in a window too narrow for its words it keeps
  * the icons"). So the question is asked twice: with the switch's words, and without.
  */
 
@@ -26,7 +26,7 @@ import type { RefObject } from 'react'
 export const COMPACT = 'data-compact'
 /**
  * Set on the top bar while the name and the words beside it do not fit whole next to the interface switch's
- * two words: chrome.css takes those away, and the switch keeps its icons.
+ * words: chrome.css takes those away, and the switch keeps its icons.
  */
 export const CROWDED = 'data-crowded'
 /** Set for the moment of measuring: chrome.css lets the name and the words take their full width. */
@@ -67,7 +67,7 @@ export function wordsAreAway(button: Element | null | undefined): boolean {
  * title and the bar accordingly. Safe to call as often as anything changes: the answer depends only on the
  * layout.
  *
- * What gives way, in order: the interface switch's two words (the bar is marked, the switch keeps its icons),
+ * What gives way, in order: the interface switch's words (the bar is marked, the switch keeps its icons),
  * then the words beside the name (the title is marked, the picture stands alone). Once the picture stands alone
  * the switch stays with its icons: it never has its words back at the cost of the diagram's.
  */

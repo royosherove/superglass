@@ -101,7 +101,9 @@ const A_NAME_FOLLOWS: OnDrawingRow[] = ['find memory', 'find ways', 'search vect
 
 /** T1 to T4 of the seat's brief on “Agent platform 2027”, in AI factory and in Basic. */
 const ON_THE_REFERENCE: OnDrawingRow[] = (['B0', 'BASIC'] as const).flatMap((state): OnDrawingRow[] => [
-  ...['reco', 'RECO', 'conc'].map((typed): OnDrawingRow => ({ typed, state, sample: PLATFORM, leads: 'item', first: 'Reconcile', items: ['Reconcile'], rule: typed === 'conc' ? GREYED : BETTER })),
+  // "Record" is Basic's: there its title says "reco" as well as the name does. In AI factory it is greyed and the name leads.
+  ...['reco', 'RECO'].map((typed): OnDrawingRow => (state === 'BASIC' ? { typed, state, sample: PLATFORM, leads: 'command', first: 'view.record', items: ['Reconcile'], rule: TIE } : { typed, state, sample: PLATFORM, leads: 'item', first: 'Reconcile', items: ['Reconcile'], rule: GREYED })),
+  { typed: 'conc', state, sample: PLATFORM, leads: 'item', first: 'Reconcile', items: ['Reconcile'], rule: GREYED },
   { typed: 'partner', state, sample: PLATFORM, leads: 'item', first: 'Partner', items: ['Partner', 'Ledger system', 'Filing system'], rule: BETTER },
   { typed: 'rev', state, sample: PLATFORM, leads: 'command', first: c('reviewer'), items: ['Reviewer', 'Review app', 'Reviewer approves'], rule: TIE },
   { typed: 'workflow', state, sample: PLATFORM, leads: 'command', first: c('durable-workflow'), items: ['Month-end close', 'Batch', 'Classify documents', 'Explain exceptions', 'Fetch ledgers'], rule: KIND },

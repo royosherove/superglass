@@ -18,6 +18,7 @@ import { repairNote } from '../persistence/notify'
 import { forgetWorkspaceDiagram, listWorkspaceDiagram, noteWorkspaceDiagram } from '../persistence/opened'
 import { isHeldByWorkspace, workspaceHolds } from '../persistence/replace'
 import { useRun } from '../factory/runStore'
+import { useTake } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
 import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
@@ -724,12 +725,15 @@ class Session {
    * told. While the scenario is paused and the stage still moves, it is looked at again a moment later: a step
    * that still glides has not laid its signs, and what waits at a step is read when the step's last move has
    * arrived (ai-factory-toc.md, T2.1), which changes none of the stores this listens to. `looks`: how many
-   * times more.
+   * times more. Nothing is told while a take is played on the stage: what a replay shows is not what the person
+   * looks at, and the end of the replay asks again. An answer to a numbered request still carries the view of
+   * its moment, also in the middle of a replay.
    */
   private reportView(looks = VIEW_REPORT_LOOKS): void {
     if (this.reportTimer !== null) clearTimeout(this.reportTimer)
     this.reportTimer = setTimeout(() => {
       this.reportTimer = null
+      if (useTake.getState().phase === 'playing') return
       if (looks > 0 && !useRun.getState().playing && playbackIsAnimating()) this.reportView(looks - 1)
       const body = JSON.stringify({ view: currentViewState() })
       if (body === this.reported) return

@@ -32,6 +32,7 @@ import { NAME, TECH } from '../name.mjs'
 import { AT_REVIEWER } from '../factory/bottleneck/testkit'
 import { summarize } from '../factory/engine'
 import { openScenario, useRun } from '../factory/runStore'
+import { useTake } from '../record/takeSession'
 import { groundOf } from '../factory/waits'
 import type { TriedRun } from '../factory/waits'
 import { lineAtReviewer } from '../factory/waits/testkit'
@@ -861,6 +862,33 @@ describe('what a linked tab says it is looking at', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(told.length).toBe(before + 1)
     expect(told.at(-1)?.selection).toEqual({ shapes: [], connectors: [] })
+  })
+
+  it('says nothing of its view while a take is played on the stage, and says what the person looks at once the replay is over', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const mode = useUI.getState().viewMode
+    const other = mode === '2d' ? '3d' : '2d'
+    useUI.getState().setViewMode(other)
+    await vi.advanceTimersByTimeAsync(500)
+    const before = told.length
+    expect(before).toBeGreaterThan(0)
+
+    useTake.setState({ phase: 'playing' })
+    useUI.getState().setViewMode(mode)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before)
+
+    // The replay puts the view back as it ends: nothing differs from what was told.
+    useUI.getState().setViewMode(other)
+    useTake.setState({ phase: 'idle' })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before)
+
+    useUI.getState().setViewMode(mode)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
   })
 
   it('looks again while a step still glides: what waits at a step is laid when the glide is over, which changes no store', async () => {

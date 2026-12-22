@@ -1,0 +1,43 @@
+/*
+ * The corner of Record: a floating thing of the page at the top right of the stage, where the line of
+ * presenting stands while someone presents (the two are never on the stage together). In 3D it stands under
+ * the room that the view cube keeps (./RecordCorner.tsx says how far).
+ */
+.record-corner {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+/* The dot of Record: the one mark of the corner, a picture and no word. */
+.record-corner__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-2);
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* The time keeps its width while its digits change. */
+.record-corner__time {
+  margin-left: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-corner__full {
+  padding: 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

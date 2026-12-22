@@ -1,18 +1,15 @@
 import './layersHidden.css'
-import { useId } from 'react'
-import type { CSSProperties } from 'react'
+import { useId, useRef } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { PUT_ALL_LAYERS_BACK, PUT_ALL_LAYERS_BACK_HINT, PUT_ALL_LAYERS_BACK_TITLE } from '../../commands/defs/layerRaise'
 import { runCommand } from '../../commands/registry'
 import type { Layer } from '../../model/types'
 import { bringLayerBack } from '../../remote/viewReach'
-import { CUBE_CORNER } from '../../scene/stage/constants'
-import { cubeShown } from '../../scene/stage/cubeShown'
 import { nameOf } from '../../scene/stage/sheets/layerCut'
-import { useUI } from '../../store/uiStore'
 import { raisedLabel } from '../chrome/statusText'
 import type { Raised } from '../chrome/statusText'
 import { Button, Tooltip } from '../kit'
-import { sideDoorShown, useSidePanelOpen } from '../sidePanel/away'
+import { useColumnTop } from '../stageRoom/topRightColumn'
 import { useLayersListed, useListEndsWithPutBack, useRaisedToPutBack } from './stands'
 import { bringBackSays, HEADING, putBackSays } from './words'
 
@@ -40,13 +37,13 @@ export function LayersHiddenList({ hidden = false }: { hidden?: boolean }) {
 /**
  * Where the block stands: in the corner of the stage itself, or, where something has that corner, under it
  * by the height that the view cube keeps: the cube in the 3D view, and in the flat view the button that shows
- * the side panel. The block gives way to both, never they to it.
+ * the side panel; and under the corner of Record while that stands. The block gives way to all three, never
+ * they to it: the one place of the stage's top right says how far down (../stageRoom/topRightColumn.ts).
  */
-function usePlace(): CSSProperties | undefined {
-  const cube = useUI(cubeShown)
-  const panelOpen = useSidePanelOpen()
-  const door = useUI((s) => sideDoorShown(s, panelOpen))
-  return cube || door ? { top: CUBE_CORNER.height } : undefined
+function usePlace(): { ref: RefObject<HTMLDivElement | null>; style: CSSProperties | undefined } {
+  const block = useRef<HTMLDivElement>(null)
+  const top = useColumnTop('layers', block)
+  return { ref: block, style: top === undefined ? undefined : { top } }
 }
 
 /**
@@ -71,7 +68,7 @@ function PutBackButton({ says, tip }: { says: string; tip?: string }) {
 function RaisedBlock({ raised }: { raised: readonly Raised[] }) {
   const state = useId()
   return (
-    <div className="layers-hidden layers-hidden--raised" role="group" aria-labelledby={state} data-testid="layers-hidden" style={usePlace()}>
+    <div className="layers-hidden layers-hidden--raised" role="group" aria-labelledby={state} data-testid="layers-hidden" {...usePlace()}>
       <span id={state} className="layers-hidden__state">
         {raisedLabel(raised)}
       </span>
@@ -86,7 +83,7 @@ function Listed({ layers }: { layers: readonly Layer[] }) {
   const endsWithPutBack = useListEndsWithPutBack()
 
   return (
-    <div className="layers-hidden" role="group" aria-labelledby={heading} data-testid="layers-hidden" style={place}>
+    <div className="layers-hidden" role="group" aria-labelledby={heading} data-testid="layers-hidden" {...place}>
       <span id={heading} className="layers-hidden__heading">
         {HEADING}
       </span>

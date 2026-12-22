@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { AI_FACTORY, BASIC } from '../src/factory/words/leanLines.ts'
+import { RECORD } from '../src/ui/record/recordWords.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { exampleCard } from './exampleCard.ts'
 import { viewAtRest } from './helpers.ts'
@@ -67,9 +68,9 @@ async function switchTo(page: Page, shell: 'simple' | 'classic'): Promise<void> 
   await viewAtRest(page)
 }
 
-test('a page that starts in the simple UI, in a browser that never was in it, opens on a plain diagram: “Basic” lit beside “AI factory”; “AI factory” brings the seven places with “Basic” first; and a reload opens where the simple UI was last', async ({ page }) => {
+test('a page that starts in the simple UI, in a browser that never was in it, opens on a plain diagram: “Basic” lit beside “Record” and “AI factory”; “AI factory” brings the seven places with “Basic” first; and a reload opens where the simple UI was last', async ({ page }) => {
   await at(page, `${DRAWING}&shell=lean`)
-  await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
+  await expect(row(page)).toHaveText([BASIC, RECORD, AI_FACTORY])
   await expect(lit(page)).toHaveText([BASIC])
   expect(await where(page)).toEqual(['basic', 'build', 'basic'])
 
@@ -81,11 +82,11 @@ test('a page that starts in the simple UI, in a browser that never was in it, op
   await expect(row(page)).toHaveText([BASIC, ...SEVEN])
 
   await tab(page, BASIC).click()
-  await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
+  await expect(row(page)).toHaveText([BASIC, RECORD, AI_FACTORY])
   await expect(lit(page)).toHaveText([BASIC])
   expect(await where(page)).toEqual(['basic', 'build', 'basic'])
   await at(page, `${DRAWING}&shell=lean`)
-  await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
+  await expect(row(page)).toHaveText([BASIC, RECORD, AI_FACTORY])
 })
 
 test('the first switch from the classic UI’s factory comes to the plain diagram; back in the classic UI the place is kept, and from then on a switch into the simple UI keeps the place a person is in', async ({ page }) => {
@@ -94,7 +95,7 @@ test('the first switch from the classic UI’s factory comes to the plain diagra
   expect(await where(page), 'the classic UI opens in AI factory, as it did').toEqual(['factory', 'build', null])
 
   await switchTo(page, 'simple')
-  await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
+  await expect(row(page)).toHaveText([BASIC, RECORD, AI_FACTORY])
   expect(await where(page)).toEqual(['basic', 'build', 'basic'])
 
   await switchTo(page, 'classic')
@@ -114,7 +115,7 @@ test('an address that names a view opens the factory there for that load, and th
   expect(await where(page)).toEqual(['factory', 'observe', null])
 
   await tab(page, BASIC).click()
-  await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
+  await expect(row(page)).toHaveText([BASIC, RECORD, AI_FACTORY])
   expect(await where(page)).toEqual(['basic', 'observe', 'basic'])
 })
 

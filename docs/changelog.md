@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Record, a first step. In the simple interface, in Basic, a tab Record stands after Basic; in the
+  classic top bar the switch has a third part, Record. With it on, one button stands at the top
+  right of the canvas: press Record, work on the drawing, press Stop, then Play to watch the take
+  on the canvas or Discard to drop it. A take holds what the drawing and the view did, for up to
+  ten minutes. A replay never changes your drawing: a key, a press or leaving a diagram ends it,
+  and your drawing, Undo and view are as they were. Nothing is saved or exported yet, and a take is
+  gone when you leave Record.
+- At the top right of the canvas the list of hidden layers and the update card now stand one under
+  the other. Before, they could lie on each other, and in the flat view with the side panel hidden
+  the update card could cover the button that shows the panel.
 - In a diagram that stands in a web page you can now go into the diagram inside a shape. A shape
   with a diagram inside it shows a small mark in its corner: click the mark, and the diagram inside
   is shown. A small plate at the top left then says "Inside" with the name of the shape and has an

@@ -403,6 +403,37 @@ describe('the list of commands, asked by the words the owner typed', () => {
   })
 })
 
+describe('Record', () => {
+  const RECORD = MODES.record.command
+  const record = () => getCommand(RECORD)!
+
+  it('is a command of View in Basic alone, with no key in either interface, found by the words a person types; in AI factory it is greyed and says where it belongs', () => {
+    expect([record().title, record().group, record().keys, shortcutLabel(RECORD), commandMeta(RECORD)?.only]).toEqual(['Record', 'View', undefined, undefined, 'basic'])
+    expect([isEnabled(record()), commandUnavailable(RECORD)]).toEqual([false, 'Record belongs to the Basic interface'])
+    useUI.getState().setAppMode('basic')
+    expect([isEnabled(record()), shortcutLabel(RECORD)]).toEqual([true, undefined])
+    const found = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.title] : []))
+    expect([found('record')[0], found('film')[0]]).toEqual(['Record', 'Record'])
+  })
+
+  it('turns the tab on and, run again, off, and is ticked while it is on; the tab is off when Basic is left, and is kept by no page', () => {
+    useUI.getState().setAppMode('basic')
+    expect([runCommand(RECORD), ui().record, record().checked?.()]).toEqual([true, true, true])
+    expect([runCommand(RECORD), ui().record, record().checked?.()]).toEqual([true, false, false])
+    runCommand(RECORD)
+    useUI.getState().setAppMode('factory')
+    expect([ui().record, runCommand(RECORD), ui().record]).toEqual([false, false, false])
+    expect(Object.keys(localStorage).filter((key) => /record/i.test(`${key}${localStorage.getItem(key)}`))).toEqual([])
+  })
+
+  it('is greyed while presenting, and says so', () => {
+    useUI.getState().setAppMode('basic')
+    useUI.setState({ presenting: true })
+    expect([isEnabled(record()), commandUnavailable(RECORD)]).toEqual([false, 'Presenting shows the stage alone: Esc ends it'])
+    useUI.setState({ presenting: false })
+  })
+})
+
 describe('the one table of the modes’ names', () => {
   it('names each mode as its command is titled: the button, the menu’s row and the palette say one word', () => {
     for (const mode of Object.values(MODES)) expect(getCommand(mode.command)?.title, mode.command).toBe(mode.title)

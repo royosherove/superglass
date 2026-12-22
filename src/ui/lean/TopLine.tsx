@@ -184,26 +184,33 @@ function Places() {
   return <Tabs<AnyView> className="lean-places" aria-label={ROW_OF_PLACES} value={view} tabs={tabs} onChange={openView} onPressOpen={openTabPressed} />
 }
 
+/** "Record" (src/commands/defs/modes.ts): the tab of Basic that stands between the two interfaces. */
+const RECORD = MODES.record.command
+/** What the row of the interfaces holds: the two interfaces, and Basic's tab Record. */
+type InRow = AppMode | typeof RECORD
+
 /**
- * The app's two interfaces lead the row, and say which of the two a person is in. In Basic: "Basic", lit, and
- * "AI factory". In AI factory: "Basic" alone, the way back to the plain diagram, with its key; the factory's
+ * The app's two interfaces lead the row, and say which of the two a person is in. In Basic: "Basic", lit, then
+ * "Record", lit in its place while it is on (a press on "Basic" turns it off), and "AI factory". In AI factory: "Basic" alone, the way back to the plain diagram, with its key; the factory's
  * own places stand after it, where "AI factory" stood. A press runs the interface's command, as the classic
  * UI's switch does.
  */
 function Interfaces({ inBasic }: { inBasic: boolean }) {
   const toBasic = useShellCommand(GO_TO.basic)
   const toFactory = useShellCommand(GO_TO.factory)
-  const basic: TabOption<AppMode> = inBasic ? { value: 'basic', label: BASIC } : { value: 'basic', label: BASIC, shortcut: toBasic.chord, disabled: !toBasic.enabled }
-  const factory: TabOption<AppMode> = { value: 'factory', label: AI_FACTORY, shortcut: toFactory.chord, disabled: !toFactory.enabled }
-  return (
-    <Tabs<AppMode>
-      className="lean-places"
-      aria-label={ROW_OF_INTERFACES}
-      value={inBasic ? 'basic' : 'factory'}
-      tabs={inBasic ? [basic, factory] : [basic]}
-      onChange={(to) => runOr(GO_TO[to], () => useUI.getState().setAppMode(to))}
-    />
-  )
+  const toRecord = useShellCommand(RECORD)
+  const recordOn = useUI((s) => s.record)
+  const basic: TabOption<InRow> = inBasic ? { value: 'basic', label: BASIC } : { value: 'basic', label: BASIC, shortcut: toBasic.chord, disabled: !toBasic.enabled }
+  // The lit one is never greyed out, whatever its command says.
+  const record: TabOption<InRow> = { value: RECORD, label: MODES.record.title, disabled: !recordOn && !toRecord.enabled }
+  const factory: TabOption<InRow> = { value: 'factory', label: AI_FACTORY, shortcut: toFactory.chord, disabled: !toFactory.enabled }
+  const go = (to: InRow): void => {
+    if (to === RECORD) return void runOr(RECORD, () => useUI.getState().setRecord(true))
+    // A press on "Basic" leaves Record; the way to AI factory leaves it by itself.
+    if (inBasic && to === 'basic') return useUI.getState().setRecord(false)
+    runOr(GO_TO[to], () => useUI.getState().setAppMode(to))
+  }
+  return <Tabs<InRow> className="lean-places" aria-label={ROW_OF_INTERFACES} value={inBasic ? (recordOn ? RECORD : 'basic') : 'factory'} tabs={inBasic ? [basic, record, factory] : [basic]} onChange={go} />
 }
 
 /** The row of the interfaces and the places in its holder, which rolls sideways where the line has no room for it, with the lit one in sight. */

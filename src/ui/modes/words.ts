@@ -1,6 +1,7 @@
 import { nameInMarks, nameInMarksWhole } from '../../api/labelSaid'
 import type { Slides } from '../../commands/slides'
 import { PLAY_KEY } from '../../factory/words/playKey'
+import { RECORD } from '../record/recordWords'
 
 /**
  * The words of the modes a person can put the window in (the factory on the whole screen, presenting, and
@@ -23,6 +24,8 @@ export const MODES = {
   // The command is the AI factory's own (src/commands/defs/factory.ts): its title there is this word.
   present: { command: 'factory.present', title: 'Present' },
   buildOnly: { command: 'view.buildOnly', title: 'Distraction-free build' },
+  // Basic's: it has no button in the top bar. Its tab stands after "Basic" in the simple interface (src/ui/lean/TopLine.tsx).
+  record: { command: 'view.record', title: RECORD },
 } as const satisfies Record<string, ModeWords>
 
 /** The name, for a screen reader, of the bar at the bottom right of the stage that holds the two a room is shown with. */
@@ -156,3 +159,10 @@ export const KEPT_FROM_TOP_BAR = 'View and saving'
 export function leaveBuildOnlyFirst(key: string): string {
   return `${key} leaves the distraction-free build first`
 }
+
+/* ---------------------------------------------------------------------- record */
+
+/** What the palette finds "Record" by, beside its title. */
+export const RECORD_KEYWORDS = 'take film'
+/** Why it is greyed in AI factory. */
+export const RECORD_IN_BASIC = 'Record belongs to the Basic interface'

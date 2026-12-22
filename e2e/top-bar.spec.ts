@@ -49,10 +49,11 @@ test('the interface switch stands at the same place in both interfaces, and stay
 })
 
 test('"Present" on the top bar, the pointer left where it pressed: the keys are said, and then the stage is bare', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+  // At 1500 px the place of "Present" lies clear of the line of presenting, which stays for as long as a pointer rests on it.
+  await page.setViewportSize({ width: 1500, height: 900 })
   const errors = await openApp(page, REFERENCE)
   const box = await page.locator('.chrome-top button[data-command="factory.present"]').boundingBox()
-  expect(box, '"Present" is in the top bar at 1440 px').not.toBeNull()
+  expect(box, '"Present" is in the top bar at 1500 px').not.toBeNull()
   const at = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y)

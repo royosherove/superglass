@@ -1199,15 +1199,15 @@ describe('entering a view from the strip', () => {
 describe('the interface switch', () => {
   const options = () => all('.factory-interface [role="radio"]')
 
-  it('offers AI factory and Basic, with the one in use chosen', () => {
-    expect(options().map((option) => option.textContent)).toEqual(['AI factory', 'Basic'])
-    expect(options().map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+  it('offers AI factory, Basic and Record, with the one in use chosen', () => {
+    expect(options().map((option) => option.textContent)).toEqual(['AI factory', 'Basic', 'Record'])
+    expect(options().map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
   })
 
   it('changes the interface', () => {
     click(options()[1])
     expect(useUI.getState().appMode).toBe('basic')
-    expect(options().map((option) => option.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(options().map((option) => option.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
   })
 })
 

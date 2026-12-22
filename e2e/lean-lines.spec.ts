@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { AGENT, AI_FACTORY, BASIC, bringsItBack, EXAMPLE_IN_FRONT, INSIDE, MENU, MENU_SAYS, MORE, NAME_LIST, NAME_SAYS, OUT, PLACE_SAYS, pressedShape, SAVES_A_FILE, THE_NAME } from '../src/factory/words/leanLines.ts'
+import { RECORD } from '../src/ui/record/recordWords.ts'
 import { NOW_SIMPLE, NOW_SIMPLE_AGAIN, SIMPLE_DID_NOT_LOAD, TO_CLASSIC, TO_SIMPLE, USE_CLASSIC } from '../src/factory/words/shellSwitch.ts'
 import { keeping } from '../src/ui/chrome/keeping.ts'
 import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -899,14 +900,14 @@ test('the sentence at the switch is said whole at the first switch into the simp
   expect(errors).toEqual([])
 })
 
-test('Shift+0: both lines stand in Basic: six controls in the top line with “Basic” lit, and the place line holds the drawing’s counts and “More”, no sentence and nothing else; the stage has its room under them; and “AI factory” goes back to the view that was open, whose place is lit', async ({ page }) => {
+test('Shift+0: both lines stand in Basic: seven controls in the top line with “Basic” lit, and the place line holds the drawing’s counts and “More”, no sentence and nothing else; the stage has its room under them; and “AI factory” goes back to the view that was open, whose place is lit', async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean&view=observe`)
   await twoLinesStand(page)
   await page.keyboard.press('Shift+0')
   await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await twoLinesStand(page)
   await viewAtRest(page)
-  expect((await controls(page)).map((one) => one.words)).toEqual([MENU, await drawingName(page), BASIC, AI_FACTORY, 'Present', AGENT])
+  expect((await controls(page)).map((one) => one.words)).toEqual([MENU, await drawingName(page), BASIC, RECORD, AI_FACTORY, 'Present', AGENT])
   await expect(place(page, BASIC)).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator(SAYS)).toHaveCount(0)
   await expect(page.locator(`${PLACE} [role="radio"]`)).toHaveCount(0)

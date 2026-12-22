@@ -1,13 +1,12 @@
 import { X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, MouseEvent, RefObject } from 'react'
-import { CUBE_CORNER, cubeShown } from '../../scene/stage/cubeShown'
-import { useUI } from '../../store/uiStore'
 import { COPY_COMMAND } from '../connect/words'
 import { useStageCorner } from '../extend/OfferCardBody'
 import { IconButton } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
 import { cx } from '../kit/cx'
+import { useColumnTop } from '../stageRoom/topRightColumn'
 import type { News } from './news'
 import { updateNews, useUpdateNews } from './own'
 import { heldWhole } from './room'
@@ -44,10 +43,10 @@ function useHeldWhole(card: RefObject<HTMLElement | null>, corner: { top: number
  */
 function Card({ news }: { news: News }) {
   const stageCorner = useStageCorner()
-  // In the 3D view the view cube has the stage's top right corner: the card stands under it, and a press on the cube is the cube's.
-  const underCube = useUI(cubeShown)
-  const corner = { top: stageCorner.top + (underCube ? CUBE_CORNER : 0), right: stageCorner.right }
   const card = useRef<HTMLElement>(null)
+  // The card is the last of the column at the stage's top right: it stands under the room of the view cube, the
+  // corner of Record and the list of hidden layers, each while it is there, and a press on each is its own.
+  const corner = { top: stageCorner.top + (useColumnTop('update', card) ?? 0), right: stageCorner.right }
   const whole = useHeldWhole(card, corner)
   const where = whereSays(news.way)
   /** Where the keyboard was before it came into the card. */

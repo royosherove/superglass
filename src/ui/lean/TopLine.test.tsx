@@ -140,15 +140,31 @@ describe('the top line of the simple UI', () => {
     expect(top().querySelectorAll('.chrome-top, .chrome-menus, .chrome-title').length).toBe(0)
   })
 
-  it('holds six in Basic, with “Basic” lit, which says nothing at a rest of the pointer; a press on “AI factory” runs its command', () => {
+  it('holds seven in Basic, with “Basic” lit, which says nothing at a rest of the pointer; a press on “AI factory” runs its command', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     draw()
-    expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', 'AI factory', 'Present', 'Agent'])
+    expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', 'Record', 'AI factory', 'Present', 'Agent'])
     expect([lit(), top().querySelector('[role="tablist"]')?.getAttribute('aria-label')]).toEqual([['Basic'], 'Interface'])
     expect(atRest(place('Basic'))).toBe('')
     press(place('AI factory'))
     expect(ran).toEqual([TO_AI_FACTORY])
     expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', ...SEVEN, 'Present', 'Agent'])
+  })
+
+  it('“Record” stands right after “Basic” in Basic and nowhere in AI factory: a press turns it on and it is lit in the place of “Basic”; a press on “Basic” turns it off, and the way to AI factory leaves it', () => {
+    act(() => useUI.setState({ appMode: 'basic', record: false }))
+    draw()
+    const row = () => controls().filter((one) => one.getAttribute('role') === 'tab').map((one) => one.textContent)
+    expect([row(), lit()]).toEqual([['Basic', 'Record', 'AI factory'], ['Basic']])
+    press(place('Record'))
+    expect([useUI.getState().record, lit(), ran]).toEqual([true, ['Record'], []])
+    press(place('Basic'))
+    expect([useUI.getState().record, lit(), useUI.getState().appMode, ran]).toEqual([false, ['Basic'], 'basic', []])
+    press(place('Record'))
+    act(() => useUI.getState().setAppMode('factory'))
+    expect([useUI.getState().record, row().includes('Record'), lit()]).toEqual([false, false, ['Build']])
+    act(() => useUI.getState().setAppMode('basic'))
+    expect([useUI.getState().record, lit()]).toEqual([false, ['Basic']])
   })
 
   it('begins with the app’s mark and name, before “Menu”: one picture named by the app’s name, which holds no control; and the line says which interface it is in', () => {
@@ -163,7 +179,7 @@ describe('the top line of the simple UI', () => {
     expect(top().dataset.interface).toBe('basic')
   })
 
-  it('“Basic” leads the row in AI factory, unlit, in a row of its own: at a rest it says its name and its key, and no more; the arrows of the places never reach it; a press runs its command, and Basic’s two stand with “Basic” lit', () => {
+  it('“Basic” leads the row in AI factory, unlit, in a row of its own: at a rest it says its name and its key, and no more; the arrows of the places never reach it; a press runs its command, and Basic’s three stand with “Basic” lit', () => {
     draw()
     const rows = () => [...top().querySelectorAll('[role="tablist"]')].map((row) => [row.getAttribute('aria-label'), row.querySelectorAll('[role="tab"]').length])
     expect(rows()).toEqual([['Interface', 1], ['Views', 7]])
@@ -174,7 +190,7 @@ describe('the top line of the simple UI', () => {
     key(place('Basic'), 'ArrowRight')
     expect([ran, lit()]).toEqual([['movie'], ['Movie']])
     press(place('Basic'))
-    expect([ran, lit(), rows()]).toEqual([['movie', TO_BASIC], ['Basic'], [['Interface', 2]]])
+    expect([ran, lit(), rows()]).toEqual([['movie', TO_BASIC], ['Basic'], [['Interface', 3]]])
     expect(place('Basic').getAttribute('aria-keyshortcuts')).toBeNull()
   })
 
