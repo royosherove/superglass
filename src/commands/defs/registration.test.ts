@@ -578,6 +578,7 @@ const KEYS: Record<string, string[]> = {
   'view.startView': [],
   'view.startView.clear': [],
   'view.background.custom': [],
+  'view.background.picture': [],
   'view.canvas': [],
   'stage.menu': ['Alt+Shift+Enter', 'Shift+F10'],
   'theme.next': ['Shift+T'],

@@ -50,8 +50,8 @@ export interface Replay {
   end: () => void
   /** Milliseconds of the take that have been shown. */
   elapsed: () => number
-  /** Lays what the take shows `ms` after its press, now. False once the replay has ended. */
-  at: (ms: number) => boolean
+  /** Lays what the take shows `ms` after its press, now. With `anew` the data flow starts again at the press first. False once the replay has ended. */
+  at: (ms: number, anew?: boolean) => boolean
 }
 
 export interface ReplayOptions {
@@ -255,7 +255,7 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     return stillOnStage(found)
   }
 
-  const show = (ms: number): void => {
+  const show = (ms: number, anew: boolean): void => {
     const moment = stateAt(take, ms)
     // The rest of looking goes on with a state as with a look: the store's keepers turn it under a new state.
     const turned = moment.state !== shown || moment.look !== looked
@@ -277,7 +277,7 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     }
     if (again > 0) again -= 1
     // After the state and show only: the flow runs on the connectors that the stage of the take shows now.
-    flow.lay(moment.flow)
+    flow.lay(moment.flow, anew)
   }
 
   const end = (): void => {
@@ -310,11 +310,11 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     }
   }
 
-  const at = (ms: number): boolean => {
+  const at = (ms: number, anew = false): boolean => {
     if (over) return false
     try {
       // Asked before a state is laid and after: a state goes on the stage in the bracket of the replay alone.
-      if (holds()) show(Math.min(ms, take.length))
+      if (holds()) show(Math.min(ms, take.length), anew)
       if (!holds()) end()
     } catch (error) {
       console.error('The replay of a take ended by an error', error)

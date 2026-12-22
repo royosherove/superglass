@@ -549,3 +549,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The name of the canvas picture takes the room that "Remove" leaves, and is cut inside its chip where it is longer. */
+.insp-canvas-picture__name {
+  flex: 1 1 0;
+  min-width: 0;
+}

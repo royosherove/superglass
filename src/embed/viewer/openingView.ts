@@ -11,8 +11,9 @@ import { stageView } from '../../scene/stage/viewState'
  * The opening view is read back from the stage once, before the first thing that could change it: a press, a
  * wheel, a key, or a change of size. From then on the stage is held against the view it was last given. Where
  * it shows another one, its reader has moved it (a wheel, a drag, a pinch, the bar's Fit, zoom, 2D or 3D), and
- * the view is theirs for the life of the frame: the rule of the app stands. A drawing that opened with the
- * stage's own framing is never followed: the stage frames it anew for every size by itself.
+ * the view is theirs for the life of the frame: the rule of the app stands. A view that the viewer went to for
+ * its reader and lays back (`stageWasSent`) is not of their placing. A drawing that opened with the stage's own
+ * framing is never followed: the stage frames it anew for every size by itself.
  *
  * Nothing moves before the first picture, nothing is kept in the browser, and nothing is said to the page.
  */
@@ -78,6 +79,19 @@ interface Opening {
 
 const sizeOf = ({ width, height }: StageSize): StageSize => ({ width, height })
 
+/** The frames whose stage shows a view that the viewer went to for its reader. */
+const SENT = new WeakSet<Window>()
+
+/**
+ * Says that the stage of a frame shows a view that the viewer itself went to for its reader, or that it does
+ * so no more: a saved view on the whole screen, which is laid back when the screen is left (./viewsOfTheBar.tsx).
+ * Such a view is not of the reader's placing: a change of size that meets it goes on to the opening view.
+ */
+export function stageWasSent(frame: Window, sent: boolean): void {
+  if (sent) SENT.add(frame)
+  else SENT.delete(frame)
+}
+
 /**
  * From here on the opening view of the drawing on the still stage follows the size of its frame, whose whole
  * window is the stage. Called once, where the opening view is set; the stage may come later, or never.
@@ -125,10 +139,10 @@ export function openingViewFollows(frame: Window): void {
     if (left) return
     if (picturesToLook === 0) {
       readOpening()
-      // The camera has not heard of the new size yet: it shows what it was last given, or what the reader made of it.
+      // The camera has not heard of the new size yet: it shows what it was last given, what the reader made of it, or a view that the viewer went to for them.
       const now = bridge.camera?.getPose()
       if (!opening || !now) return
-      left = !sameView(now, opening.shown)
+      left = !SENT.has(frame) && !sameView(now, opening.shown)
       if (left) return
       frame.requestAnimationFrame(look)
     }

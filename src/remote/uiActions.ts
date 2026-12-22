@@ -30,6 +30,8 @@ import { BASIC_ONLY, clipSendsWave, endPlayingAlone, flowAtRest, linesWhileFlowi
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
+import { applyRecord, recordNow } from './recordAsked'
+import { WOULD_FORGET_PERSONS_TAKE, wouldForgetPersonsTake } from './takeBeganBy'
 import { recordedInHand } from './recordedInHand'
 import { LOOP_NOT_PICKED } from '../api/homeLoopSaid'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
@@ -225,6 +227,7 @@ export function currentViewState(): ViewState {
   const bottleneck = recorded ? null : bottleneckWords(whatIf)
   const waiting = recorded ? null : waitingWords()
   const flow = flowWords()
+  const record = recordNow()
   const slides = ui.presenting ? slidesWords() : undefined
   const view: ViewState = {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds], ...(ui.pickedHomeLoopId === null ? {} : { loops: [ui.pickedHomeLoopId] }) },
@@ -254,6 +257,7 @@ export function currentViewState(): ViewState {
     ...(bottleneck === null ? {} : { bottleneck }),
     ...(waiting === null ? {} : { waiting }),
     ...(flow === null ? {} : { flow }),
+    ...(record === null ? {} : { record }),
     ...(slides === undefined ? {} : { slides }),
     ...breakpointsSaidNow(recorded),
     ...viewSeen(),
@@ -667,11 +671,11 @@ function alwaysDoes(action: unknown): boolean {
   return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
 }
 
-/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, and a playback that names no shape and no piece of work to go to. */
+/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, and a playback that names no shape and no piece of work to go to. */
 function leavesWindow(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return true
   const a = action as Record<string, unknown>
-  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
+  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || a.type === 'record' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
 }
 
 /** True for an action that turns a slide and names nothing of what is said as opened: no interface, no view and no scenario. */
@@ -712,6 +716,8 @@ export function stageHeldForTalk(diagram: ID | null, actions: readonly unknown[]
 export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswer): Promise<Applied[]> {
   const held = hand ?? (waitsForHand(actions) ? await whenHandFree() : FREE_HAND)
   if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
+  // A take that the person began is theirs to forget: a list that would leave Record under it is dropped whole too.
+  if (wouldForgetPersonsTake(actions)) return actions.map(() => ({ understood: true, did: refusedBecause(WOULD_FORGET_PERSONS_TAKE) }))
   // An action that asks something of the window: whatever was kept of it, the reports say the window as it is from here.
   if (!actions.every(leavesWindow)) letWindowGo()
   stepsBegin()
@@ -1212,6 +1218,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       return applyBreakpoint(a)
     case 'flow':
       return applyFlow(a)
+    case 'record':
+      return applyRecord(a)
     default:
       return false
   }

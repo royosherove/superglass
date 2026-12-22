@@ -18,6 +18,17 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const BASIC = 'app=basic&sample=tiny&mode=2d&shell=lean'
 const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, exact: true })
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
+/** Save… of the corner opens the Export window on the take, MP4 lit; its button makes the film, and the window closes when the file is handed over. */
+async function savedFilm(page: Page) {
+  const coming = page.waitForEvent('download')
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  const exportWindow = page.getByRole('dialog', { name: 'Export', exact: true })
+  await exportWindow.getByRole('button', { name: 'Export MP4' }).click()
+  const download = await coming
+  await expect(exportWindow).toBeHidden()
+  return download
+}
+
 const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
 /** Play and Pause of the data flow, on its bar. */
 const playOfFlow = (page: Page) => page.locator('[data-testid="flow-bar"] button[aria-keyshortcuts="Space"]')
@@ -134,9 +145,7 @@ test('a take keeps the data flow: Play of the take shows the packets moving, sta
     return supported === true
   })
   if (writes) {
-    const coming = page.waitForEvent('download')
-    await corner(page).getByRole('button', { name: SAVE }).click()
-    const download = await coming
+    const download = await savedFilm(page)
     await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
     await viewAtRest(page)
     expect(await flowOfPerson(page)).toBe(before)
@@ -146,9 +155,7 @@ test('a take keeps the data flow: Play of the take shows the packets moving, sta
       copyFileSync(await download.path(), join(look, 'take.mp4'))
       console.log(`said: paused at ${paused} ms, played on at ${played} ms, a take of ${length} ms`)
       // A second film of the same take, to hold beside the first.
-      const again = page.waitForEvent('download')
-      await corner(page).getByRole('button', { name: SAVE }).click()
-      copyFileSync(await (await again).path(), join(look, 'take-again.mp4'))
+      copyFileSync(await (await savedFilm(page)).path(), join(look, 'take-again.mp4'))
       await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
     }
   }

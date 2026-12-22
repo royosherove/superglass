@@ -3,8 +3,8 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, presentsAlone, readSlide, slideAsked } from '../../src/api/view'
-import type { UiBreakpointVerb } from '../../src/api/view'
+import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, presentsAlone, readSlide, RECORD_VERBS, slideAsked } from '../../src/api/view'
+import type { UiBreakpointVerb, UiRecordVerb } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
 import { PLAYS } from '../../src/factory/bottleneck'
@@ -400,7 +400,12 @@ function addedWhatIf(value: unknown): { name: string } | null {
   return { name: made ? brief(made.name, 60) : '' }
 }
 
+/** What the chat says of a word of Record that an agent sent: the word, since the view is not what it changes. */
+const RECORD_LINES: Record<UiRecordVerb, string> = { start: 'Started a recording', stop: 'Stopped the recording', play: 'Played the recording', discard: 'Discarded the recording' }
+
 function viewLine(input: Input): string {
+  const record = RECORD_VERBS.find((verb) => verb === input.record)
+  if (record !== undefined) return RECORD_LINES[record]
   const mode = input.mode ?? input.viewMode ?? input.view
   const camera = input.viewpoint ?? input.camera
   const frame = input.frame

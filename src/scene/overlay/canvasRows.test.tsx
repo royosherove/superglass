@@ -1,6 +1,6 @@
 import { isValidElement } from 'react'
 import type { ReactElement } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canvasCommands } from '../../commands/defs/canvas'
 import { fakeCamera } from '../../commands/defs/testkit'
 import { viewCommands } from '../../commands/defs/view'
@@ -44,8 +44,8 @@ const switches = () => row(canvasRows(AT), 'Canvas properties').submenu!
 /** The rows of the ready-made colours, and of the four switches: what stands before each submenu's line. */
 const presets = () => colours().slice(0, BACKGROUNDS.length) as MenuActionItem[]
 const four = () => switches().slice(0, 4) as MenuActionItem[]
-/** The two commands that lead on from the submenus. */
-const MORE = ['view.background.custom', 'view.canvas']
+/** The three commands that lead on from the submenus. */
+const MORE = ['view.background.custom', 'view.background.picture', 'view.canvas']
 
 beforeEach(() => {
   useDoc.getState().newDocument('Test')
@@ -82,8 +82,25 @@ describe('the canvas’s rows on a right click', () => {
 })
 
 describe('“Canvas colour”', () => {
-  it('lists the preset colours by their names, in their order, and after a line “More colours…”', () => {
-    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', 'More colours…'])
+  it('lists the preset colours by their names, in their order, and after a line “More colours…” and “A picture…”', () => {
+    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', 'More colours…', 'A picture…'])
+  })
+
+  it.each([
+    ['view.background.picture', 'More colours…'],
+    ['view.background.custom', 'A picture…'],
+  ])('leaves the row of %s out while that command is not registered: after the line stands “%s” alone', (id, left) => {
+    unregisterCommands([id])
+    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', left])
+  })
+
+  it('“A picture…” runs the command “Choose a canvas picture…”', () => {
+    const chosen = CANVAS.find((def) => def.id === 'view.background.picture')!
+    const ran = vi.fn()
+    unregisterCommands([chosen.id])
+    registerCommands(splitDefs([{ ...chosen, run: ran }]))
+    row(colours(), 'A picture…').onSelect?.()
+    expect(ran).toHaveBeenCalledOnce()
   })
 
   it('lists the preset colours alone, with no line, while “Choose a canvas colour…” is not registered', () => {

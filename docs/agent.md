@@ -14,6 +14,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
 - Each message goes to your harness's model provider: [What leaves this machine](#what-leaves-this-machine).
 - What is said is kept in the workspace's folder `.chats`: [The chats that are kept](#the-chats-that-are-kept).
 - The agent can change every diagram in the workspace. Undo takes a change back, and not a run that it kept.
+- The agent can start a recording on your tab in Basic, stop one, and play the take. It cannot discard a take
+  that you began, and it cannot take your tab out of Basic while you record or hold one.
 - A diagram that somebody sent you is text that the agent reads, like anything else.
 
 ## In the panel

@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExportFormat, ExportWhat } from '../index'
 import { FormatList } from './FormatList'
-import { formatList, WHAT_ORDER } from './formats'
+import { formatList, RECORDING, WHAT_ORDER } from './formats'
 
 /** The list of formats as the Export dialog draws it: the row in hand, the tick boxes, and what the keys and a press do. */
 
@@ -87,5 +87,21 @@ describe('the list of formats with its tick boxes', () => {
     expect(row(only).hasAttribute('aria-checked')).toBe(false)
     key(only, ' ')
     expect(heard.onTick).not.toHaveBeenCalled()
+  })
+
+  it('draws no box in the list of a take, which makes one kind at a time: the kind in hand is the lit one, an arrow takes the next in hand, and Space turns nothing', () => {
+    act(() => root.render(<FormatList what={RECORDING} value="mp4" ticked={['mp4']} unavailable={{ webm: 'This browser cannot encode WebM.' }} oneAtATime {...heard} />))
+    expect([...host.querySelectorAll('[role="option"]')].map((option) => [option.getAttribute('data-format'), option.getAttribute('aria-selected'), option.hasAttribute('aria-checked')])).toEqual([
+      ['mp4', 'true', false],
+      ['gif', 'false', false],
+      ['webm', 'false', false],
+    ])
+    expect([host.querySelector('input'), row('webm').textContent]).toEqual([null, 'WebMNot available in this browser'])
+    key('mp4', 'ArrowDown')
+    expect(heard.onChange).toHaveBeenCalledWith('gif')
+    key('mp4', ' ')
+    expect(heard.onTick).not.toHaveBeenCalled()
+    press(row('webm'))
+    expect(heard.onPick).toHaveBeenCalledWith('webm')
   })
 })

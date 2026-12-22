@@ -28,6 +28,7 @@ const CHANGED: KeptChoices = {
   video: { size: '4k', gifSize: 'small', duration: 12, fps: 60, gifFps: 10, turn: 90, flow: false, spread: true, dive: true },
   model: { sheets: true, labels: false, base: false },
   run: { hidden: true, record: 'still', stretch: 'playhead', speed: 2, clipName: true, pictureName: false },
+  recording: { kind: 'gif', size: 'fullHd' },
 }
 
 /** What was kept as the browser hands it back: through its text. */
@@ -42,8 +43,8 @@ const text = (...points: number[]): string => String.fromCodePoint(...points)
 const QUOTE_AND_BRACKET = text(34, 62, 60, 115, 118, 103, 62)
 
 describe('what the browser keeps of the export dialog', () => {
-  it('is eleven settings: the entry, the format in hand and the last of each entry, the background and its colour, and the options of each kind of format', () => {
-    expect([...KEPT_FIELDS].sort()).toEqual(['background', 'backgroundColor', 'drawing', 'format', 'lastFormat', 'model', 'pages', 'picture', 'run', 'video', 'what'])
+  it('is twelve settings: the entry, the format in hand and the last of each entry, the background and its colour, the options of each kind of format, and the kind and size of the last film of a take', () => {
+    expect([...KEPT_FIELDS].sort()).toEqual(['background', 'backgroundColor', 'drawing', 'format', 'lastFormat', 'model', 'pages', 'picture', 'recording', 'run', 'video', 'what'])
     expect(Object.keys(usual()).sort()).toEqual([...KEPT_FIELDS].sort())
   })
 
@@ -124,6 +125,10 @@ describe('a kept field that the dialog could not have laid is its default, and t
     ['run', 'record', 'film'],
     ['run', 'stretch', 'half'],
     ['run', 'speed', 3],
+    ['recording', 'kind', 'png'],
+    ['recording', 'kind', 'apng'],
+    ['recording', 'size', '4k'],
+    ['recording', 'size', 1080],
   ] as const)('%s.%s kept as a word or a number that its list does not have', (groupName, field, value) => {
     expect(withField(groupName, field, value)).toEqual({ ...CHANGED, [groupName]: { ...CHANGED[groupName], [field]: DEFAULT_SETTINGS[groupName][field as never] } })
   })
@@ -222,7 +227,7 @@ describe('when the choices are read and written', () => {
     expect(writes).not.toHaveBeenCalled()
   })
 
-  it('writes the eleven settings and no other when a choice differs from what the browser holds, once', async () => {
+  it('writes the twelve settings and no other when a choice differs from what the browser holds, once', async () => {
     const page = await pageWith(null)
     const writes = vi.spyOn(memory, 'setItem')
     page.atOpening(settings(), asItIs)

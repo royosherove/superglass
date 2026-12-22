@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CameraPose } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { stageView } from '../../scene/stage/viewState'
-import { openingViewFollows, poseForSize, sameView } from './openingView'
+import { openingViewFollows, poseForSize, sameView, stageWasSent } from './openingView'
 import type { StageSize } from './openingView'
 
 const FLAT: CameraPose = { position: [41.3, 977.1, -212.7], target: [41.3, 0, -212.7], projection: 'orthographic', zoom: 0.83 }
@@ -139,6 +139,7 @@ function madeUp(view: CameraPose, { framedByItself = false, drawn = 1 } = {}) {
       pictures()
     },
     stage,
+    frame,
   }
 }
 
@@ -189,6 +190,20 @@ describe('a still stage whose frame changes its size', () => {
     readerMakes({ ...twice, target: [90, 0, -212.7], position: [90, 977.1, -212.7] })
     comesTo(AT_FIRST)
     expect(given).toEqual([twice])
+  })
+
+  it('a view that the viewer went to for its reader is not of the reader’s placing: the frame is followed through its next change of size and after it; a view that the reader moves themselves is theirs as before', () => {
+    const { given, comesTo, readerMakes, frame } = madeUp(FLAT)
+    comesTo(TWICE)
+    stageWasSent(frame, true)
+    readerMakes({ ...twice, target: [90, 0, -212.7], position: [90, 977.1, -212.7] })
+    comesTo(AT_FIRST)
+    stageWasSent(frame, false)
+    comesTo(TWICE)
+    const followed = [...given]
+    readerMakes({ ...twice, zoom: twice.zoom * 1.25 })
+    comesTo(AT_FIRST)
+    expect([followed, given]).toEqual([[twice, FLAT, twice], [twice, FLAT, twice]])
   })
 
   it('a press that moves nothing leaves the opening view in place', () => {

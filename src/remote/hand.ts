@@ -1,6 +1,7 @@
-import { HAND_WAIT_MS } from '../api/view'
+import { HAND_WAIT_MS, TAKE_HOLDS_SAID } from '../api/view'
 import type { HandSaid } from '../api/view'
 import { isTextInput } from '../commands/registry'
+import { useTake } from '../record/takeSession'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -8,8 +9,8 @@ import { useUI } from '../store/uiStore'
 /**
  * May a program move this view now? The one rule an agent's view command asks before the stage's diagram or
  * the view is touched: a command that arrives
- * while a person drags, types, turns the view or has a dialog open WAITS for the hand, and after `HAND_WAIT_MS`
- * is dropped whole and said so. Before it, a view command during a drag switched the view under the hand and
+ * while a person drags, types, turns the view or has a dialog open, or while a take of Record plays or is saved,
+ * WAITS for the hand, and after `HAND_WAIT_MS` is dropped whole and said so. Before it, a view command during a drag switched the view under the hand and
  * the shape was dropped where nobody meant it, saved.
  *
  * The question (`handNow`) and the wait with its end (`whenHandFree`) live here and nowhere else in src/remote.
@@ -72,9 +73,22 @@ export const shapeInHand = (): boolean => useDoc.getState().inGesture()
 /** True while a shape is in hand or a name is being typed on the stage: the stage is not given to another diagram then. */
 export const stageInHand = (): boolean => shapeInHand() || useUI.getState().editing !== null
 
-/** What the person's hand is doing right now; `'free'` when a program may move the view. */
+/**
+ * The take of Record that holds the stage, where one does: it plays, or its film is made. The drawing is on loan
+ * to it then, which is no drag. The flag of a capture goes on as the take is laid on the stage: in the moment
+ * after a press on Save, before the film begins, a drag is the person's still.
+ */
+function takeHolds(): HandSaid | null {
+  if (!useUI.getState().exporting) return null
+  const { phase } = useTake.getState()
+  return phase === 'playing' ? 'playing a recording' : phase === 'saving' ? 'saving a recording' : null
+}
+
+/** What the person's hand is doing right now, or what holds the stage in its place; `'free'` when a program may move the view. */
 export function handNow(): HandSaid {
   const ui = useUI.getState()
+  const take = takeHolds()
+  if (take !== null) return take
   if (shapeInHand()) return 'dragging'
   if (stageInHand()) return 'typing'
   if (ui.gesture !== null || pointersDown > 0 || performance.now() - wheelAt < WHEEL_REST_MS) return 'turning the view'
@@ -121,12 +135,18 @@ export function whenHandFree(busy?: (doing: HandSaid) => void, wait: number = HA
   })
 }
 
-/** True for a list that waits for the hand: one that holds any action but a message. */
+/**
+ * True for a list that waits for the hand: one that holds any action but a message. While a take of Record holds
+ * the stage a word of Record does not wait either: its stop is what ends the replay or the saving.
+ */
 export function waitsForHand(actions: readonly unknown[]): boolean {
-  return actions.some((action) => typeof action !== 'object' || action === null || (action as { type?: unknown }).type !== 'toast')
+  const passes: unknown[] = takeHolds() === null ? ['toast'] : ['toast', 'record']
+  return actions.some((action) => typeof action !== 'object' || action === null || !passes.includes((action as { type?: unknown }).type))
 }
 
-/** What the agent is told of a list that was dropped because the hand stayed busy. */
+/** What the agent is told of a list that was dropped because the hand stayed busy, or because a take held the stage. */
 export function handBusySaid(was: HandSaid): string {
+  const takeHeld = TAKE_HOLDS_SAID[was]
+  if (takeHeld !== undefined) return `${takeHeld}: nothing was changed. Try again after it.`
   return `The person's hand was busy (${was}): nothing was changed. Try again.`
 }

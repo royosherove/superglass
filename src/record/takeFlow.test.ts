@@ -237,6 +237,21 @@ describe('the data flow in a replay and in a film', () => {
     replay?.end()
   })
 
+  it('starts the flow of the take again at the press where a moment is asked anew, though nothing was asked of the flow in between: the packets that a later moment took with their connector are on their way again', () => {
+    sim().play()
+    flows(1)
+    // A connector that holds a packet at the press is taken out of the drawing in the middle of the take.
+    const held = onStage()[0].edgeId
+    const { take, flowed } = recorded(FRAMES, { 20: () => useDoc.getState().apply((draft) => void delete draft.edges[held]) })
+    expect([take.flow?.controls, on(flowed[0], held) > 0, on(flowed[20], held)]).toEqual([[], true, 0])
+    const replay = play(take, { stepped: true })
+    replay?.at(30 * FRAME_MS)
+    replay?.at(0, true)
+    advanceFlow(FLOW_FRAME, true)
+    expect(onStage()).toEqual(flowed[0])
+    replay?.end()
+  })
+
   it('shows no flow in a take that holds none: nothing moves on the stage, and the flow of the person plays on after it from where it stood', () => {
     sim().play()
     flows(2)

@@ -207,8 +207,14 @@ export type UiAction =
    * legend changes nothing and is said back as a refusal (`DID.refused`).
    */
   | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
+  /**
+   * Record of Basic, as the button at the corner of the stage: starts a take, stops it, plays the take that is
+   * held, or discards it. The page turns the tab Record on at a start, and answers with what it then holds. What
+   * it cannot do it refuses (`DID.refused`) in a sentence that says what to send next, also while the person presents.
+   */
+  | { type: 'record'; do: UiRecordVerb }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'] as const
 
 /** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
 export const SLIDE_WORDS = ['next', 'back', 'first'] as const
@@ -269,6 +275,26 @@ export const MAX_FLOW_ONLY = 50
 /** The longest name of one shape in a `flow` action, in UTF-16 units. */
 export const LONGEST_FLOW_NAME = 200
 
+/** What a `record` action does: the presses of the button at the corner of Record. */
+export const RECORD_VERBS = ['start', 'stop', 'play', 'discard'] as const
+export type UiRecordVerb = (typeof RECORD_VERBS)[number]
+/** How a page with the tab Record on says its take stands: none yet, being recorded, held after Stop, being played, being saved as a film. */
+export const RECORD_STATES = ['ready', 'recording', 'held', 'playing', 'saving'] as const
+/** The longest take that a page says, in seconds: no take is longer. */
+const LONGEST_TAKE_SAID = 600
+
+/** What a page says of its take, as one sentence. */
+export function recordSaid(record: NonNullable<ViewState['record']>): string {
+  const length = `${record.seconds} s`
+  return {
+    ready: 'Record is on: nothing is recorded and no take is held',
+    recording: `Recording, ${length} so far`,
+    held: `A take of ${length} is held`,
+    playing: `The take of ${length} is playing`,
+    saving: `The take of ${length} is being saved as a film`,
+  }[record.state]
+}
+
 /** What a longer name is refused with, by the form of the action and by the page alike. `what`: how the sentence names it. */
 export function flowNameTooLong(what: string, length: number): string {
   return `${what} is ${length} characters long: a name may be ${LONGEST_FLOW_NAME} at the most.`
@@ -296,8 +322,13 @@ export const projectionNoneSaid = (sent: unknown): string => `"projection" must 
 export const ORBIT_END_SAID = { top: 'the view is at its top, so nothing turned', bottom: 'the view is at its bottom, so nothing turned' } as const
 
 /** What a person's hand is doing on a page, as the page says it: a view command waits for a hand that is not free. */
-export const HAND_SAID = ['free', 'dragging', 'typing', 'turning the view', 'in a dialog'] as const
+export const HAND_SAID = ['free', 'dragging', 'typing', 'turning the view', 'in a dialog', 'playing a recording', 'saving a recording'] as const
 export type HandSaid = (typeof HAND_SAID)[number]
+/** The two of them that are no hand: a take of Record holds the stage. What is so then, as a report and a dropped list begin their sentence. */
+export const TAKE_HOLDS_SAID: Partial<Record<HandSaid, string>> = {
+  'playing a recording': 'A recording plays on the stage',
+  'saving a recording': 'A recording on the stage is being saved as a film',
+}
 /** Where a page looks from: one of the four viewpoints, or a view that was turned to none of them (by the person, unless the page says `turnedBy`). */
 export const VIEWPOINTS_SAID = ['iso', 'top', 'front', 'side', 'free'] as const
 export type ViewpointSaid = (typeof VIEWPOINTS_SAID)[number]
@@ -521,6 +552,11 @@ export interface ViewState {
    * tab of a build before it.
    */
   flow?: { state: (typeof FLOW_STATES)[number]; only: string[] }
+  /**
+   * The take of Record: how it stands, and its length in seconds to the tenth (of a take that is being recorded:
+   * so far). Said by a page while its tab Record is on; absent while it is off and from a tab of a build before it.
+   */
+  record?: { state: (typeof RECORD_STATES)[number]; seconds: number }
   /** The slides of the presentation, said only while the tab presents. Absent at rest and from a tab of a build before it. */
   slides?: SlidesSaid
   /** The stop at a breakpoint that the run, or the data flow of Basic, is paused at. Absent with no such stop and from a tab of a build before it. */
@@ -1113,6 +1149,12 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         return action
       }
+      case 'record': {
+        known(['do'])
+        const verb = RECORD_VERBS.find((id) => id === raw.do)
+        if (!verb) return fail(`"do" must be one of ${RECORD_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        return { type: 'record', do: verb }
+      }
       default: {
         known(['message', 'tone'])
         if (typeof raw.message !== 'string' || raw.message.trim() === '') return fail(`"message" must be a short text, not ${show(raw.message)}.`)
@@ -1227,6 +1269,9 @@ export function readViewState(input: unknown): ViewState {
   const flowSaid = isRecord(raw.flow) ? raw.flow : {}
   const flowState = FLOW_STATES.find((id) => id === flowSaid.state)
   const flowOnly = (Array.isArray(flowSaid.only) ? flowSaid.only : []).flatMap((name) => line(name, 120) ?? []).slice(0, MAX_FLOW_ONLY)
+  const recordSaidByPage = isRecord(raw.record) ? raw.record : {}
+  const recordState = RECORD_STATES.find((id) => id === recordSaidByPage.state)
+  const recordSeconds = typeof recordSaidByPage.seconds === 'number' && Number.isFinite(recordSaidByPage.seconds) ? Math.round(Math.min(LONGEST_TAKE_SAID, Math.max(0, recordSaidByPage.seconds)) * 10) / 10 : 0
   const slides = raw.presenting === true ? readSlides(raw.slides) : undefined
   const stop = readStop(raw.stop, raw.appMode === 'factory')
   const breakpoints = readBreakpoints(raw.breakpoints)
@@ -1241,6 +1286,7 @@ export function readViewState(input: unknown): ViewState {
     ...(hand === undefined ? {} : { hand }),
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(flowState === undefined ? {} : { flow: { state: flowState, only: flowOnly } }),
+    ...(recordState === undefined ? {} : { record: { state: recordState, seconds: recordSeconds } }),
     ...(slides === undefined ? {} : { slides }),
     ...(stop === undefined ? {} : { stop }),
     ...(breakpoints === undefined ? {} : { breakpoints }),
@@ -1384,11 +1430,11 @@ export function droppedSaid(report: ViewReport): string | null {
   return busy === undefined ? null : busy.slice(DID.busy.length).replace(/^\.\s*/, '')
 }
 
-/** The sentences of the actions that a page refused (`DID.refused`), one after another; null where it refused none. */
+/** The sentences of the actions that a page refused (`DID.refused`), one after another and each said once; null where it refused none. */
 export function refusedSaid(report: ViewReport): string | null {
   const start = refusedBecause('')
   const refused = (report.did ?? []).filter((one) => one.startsWith(start)).map((one) => one.slice(start.length))
-  return refused.length > 0 ? refused.join(' ') : null
+  return refused.length > 0 ? [...new Set(refused)].join(' ') : null
 }
 
 /**
@@ -1406,6 +1452,22 @@ export function toldBack(report: ViewReport): string {
   return lines.join('\n')
 }
 
+/** What a door adds where no page has the diagram open for a `record` action: where Record works. */
+export const RECORD_NEEDS_A_TAB = 'Record needs a tab that a person has open in the Basic interface.'
+
+/** What a door says of a `record` action where the page has not said what became of it. */
+export const RECORD_NOT_SAID = 'The tab has not said what became of it. Ask for the view to see how the take stands.'
+
+/**
+ * What a door answers for a `record` action that a page did: the sentence of the page, then the take as the page
+ * holds it, as data on a line of its own. Of a page that said nothing in time: what `toldBack` says, and where
+ * that is nothing, that the page has not said it.
+ */
+export function recordAnswered(report: ViewReport): string {
+  const state = report.view?.record
+  return [(report.did?.at(-1) ?? toldBack(report)) || RECORD_NOT_SAID, ...(state === undefined ? [] : [`Record: ${JSON.stringify(state)}`])].join('\n')
+}
+
 /**
  * Whether a list asked for another diagram of the workspace and a page said of it anything but that it opened
  * it. A door then does not say that the list was done: what became of it is the page's word, which `toldBack` gives.
@@ -1420,7 +1482,9 @@ function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (
   if (view.zoom !== undefined) lines.push(`Zoom ${view.zoom} %${fromSaid(view)}.`)
   if (view.inWindow) lines.push(`In the window: ${inWindowSaid(view.inWindow)}${view.inWindow.ids && view.inWindow.ids.length > 0 ? `: ${named(view.inWindow.ids.map(shapeName))}` : ''}.`)
   if (view.hiddenHere && view.hiddenHere.length > 0) lines.push(`Hidden here, not saved: ${named(view.hiddenHere.map(layerName))}. { "type": "showAll" } brings them back.`)
-  if (view.hand !== undefined && view.hand !== 'free') lines.push(`The person is ${view.hand}: a view command waits for their hand.`)
+  const takeHolds = view.hand === undefined ? undefined : TAKE_HOLDS_SAID[view.hand]
+  if (takeHolds !== undefined) lines.push(`${takeHolds}: a view command waits until it ends, and the record command "stop" ends it.`)
+  else if (view.hand !== undefined && view.hand !== 'free') lines.push(`The person is ${view.hand}: a view command waits for their hand.`)
   if (view.seen === false) lines.push(`This page ${NOT_AT_PAGE}.`)
   return lines
 }
@@ -1610,6 +1674,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     if (view.presenting) lines.push(`Interface: Basic${presentingSaid(view)}`)
     // The names are a tab's words: said as a message says any text.
     if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`, ...stopLines(view.stop))
+    if (view.record) lines.push(`Record: ${recordSaid(view.record)}`)
   }
   return textSaid(lines.join('\n'))
 }

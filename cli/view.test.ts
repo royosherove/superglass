@@ -360,3 +360,41 @@ describe('superglass view', () => {
     expect((await arch3d(['--help'])).out).toMatch(/\n {2}view +see what is on screen in the app/)
   })
 })
+
+describe('viewActions and sentSaid: the verb record', () => {
+  const refused = (rest: string[]): string => {
+    try {
+      viewActions('record', rest)
+    } catch (error) {
+      if (error instanceof UsageError) return error.message
+      throw error
+    }
+    return ''
+  }
+  const answered = (over: Partial<Parameters<typeof sentSaid>[0]> = {}): Parameters<typeof sentSaid>[0] => ({ id: 'yard', revision: 1, actions: [{ type: 'record', do: 'stop' }], tabs: 1, ...over })
+  const asked = { verb: 'record', rule: {}, server: 'http://yard.test', noPhases: '' }
+  const STOPPED = 'Stopped: a take of 2.4 s is held.'
+
+  it('turns each of its four words into the action, and says what it takes where the word is none', () => {
+    for (const word of ['start', 'stop', 'play', 'discard']) expect(viewActions('record', [word])).toEqual([{ type: 'record', do: word }])
+    expect(refused([])).toBe('"view record" takes one of start, stop, play, discard after it, not nothing.')
+    expect(refused(['save'])).toBe('"view record" takes one of start, stop, play, discard after it, not "save".')
+    expect(refused(['start', 'now'])).toMatch(/^"view record" takes one of start, stop, play, discard after it, not /)
+  })
+
+  it('answers with the sentence of the page and the take as data, and the take stands in --json', () => {
+    const view = { record: { state: 'held', seconds: 2.4 } } as Parameters<typeof sentSaid>[0]['view']
+    const said = sentSaid(answered({ did: [STOPPED], view }), asked)
+    expect([said.text, said.exit]).toEqual([`${STOPPED}\nRecord: {"state":"held","seconds":2.4}`, EXIT.ok])
+    expect(said.json).toMatchObject({ did: [STOPPED], view: { record: { state: 'held', seconds: 2.4 } } })
+  })
+
+  it('ends as a refusal with the sentence of the page, and as not available where nobody has the diagram open', () => {
+    const none = 'No take is held, so there is nothing to discard.'
+    expect(sentSaid(answered({ did: [`refused: ${none}`] }), asked)).toMatchObject({ text: none, exit: EXIT.refused })
+    expect(sentSaid(answered({ tabs: 0 }), asked)).toMatchObject({
+      text: 'Nobody has "yard" open in the app, so nothing was done. Record needs a tab that a person has open in the Basic interface. Open it with: npx superglass open "yard"',
+      exit: EXIT.unavailable,
+    })
+  })
+})

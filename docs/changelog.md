@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- On the whole screen an embedded diagram has a second word in its bar: Views. Press it and a
+  small list opens with the saved views of the diagram by name; press a name and the diagram goes
+  to that view. The arrow keys walk the views too: Right or Page Down goes to the next one, Left
+  or Page Up to the one before, and Home to the first. In a diagram with fewer than two saved
+  views the word is not there and the four arrow keys move the drawing instead. When you leave the
+  whole screen, the diagram in the page shows what it showed there before you went to a view,
+  every time. If you leave while inside a shape, you find it so when you come out. Inside a shape the list
+  holds the views of the diagram there. Only one of the two lists, Layers and Views, is open at a
+  time. On a narrow screen, such as a phone held upright, the bar stands on two rows so that the
+  button that leaves the whole screen stays in sight. The diagram of the first page now has two
+  saved views, Bakehouse from above and Shop front, so you can try it. We tried it in Chrome only.
+  The viewer file grew by 3,920 bytes (1,367 packed).
+- A take that you began yourself stays yours. An agent can stop it and play it, but it cannot
+  discard it, and it cannot take your tab out of Basic while you record it or still hold it: it
+  is told to leave that to you. The chat now names what an agent did with a recording, such as
+  "Started a recording" or "Discarded the recording".
+- An agent can now record for you. With a diagram open in the Basic interface, ask it to start a
+  recording: the Record tab turns on and the button at the top right of the canvas reads Stop with
+  the time, as after your own press. The agent can also stop the take, play it, stop the replay
+  and discard it (`set_view` with `record`, or `superglass view <diagram> record start`). Its own
+  changes to the diagram are in the take. You save a take as a film with Save, beside Play.
+- Choose a picture for the canvas of a drawing. Right-click an empty place of the canvas, open
+  "Canvas colour" and choose "A picture…". The same row is under View, Canvas, and the list of
+  commands has "Choose a canvas picture…". Pick one picture from your computer and it repeats
+  behind the drawing. With nothing selected, the Design tab then shows "Canvas picture": the name
+  of the file, "Tile size" for the width of one tile, and "Remove" to go back to the plain canvas
+  colour. One Undo takes a chosen picture back. The drawing keeps a copy that the page draws of
+  your picture, never the file itself, so where and with what a photo was taken is not kept.
 - In a diagram that stands in a web page, the small 3D model of a diagram inside a shape is worked
   out only while the pointer rests on that shape. Move on, leave the frame, click or press a key
   and the work stops, so the page stays smooth when the pointer crosses many such shapes; rest on
@@ -119,9 +147,12 @@
   right of the canvas: press Record, work on the drawing, press Stop, then Play to watch the take
   on the canvas or Discard to drop it. A take holds what the drawing and the view did, for up to
   ten minutes. A replay never changes your drawing: a key, a press or leaving a diagram ends it,
-  and your drawing, Undo and view are as they were. Save, beside Play, downloads the take as an
-  MP4 video of the canvas alone, with no grid, handles or bars in it; a key or a press ends the
-  saving as it ends a replay. A take keeps the data flow too: Play, Pause, Stop and a burst that
+  and your drawing, Undo and view are as they were. Save…, beside Play, opens the Export window
+  on "The recording": choose MP4, GIF or WebM, as recorded or in Full HD, and Export downloads
+  the take as a video of the canvas alone, with no grid, handles or bars in it. MP4 is chosen
+  first, a GIF holds up to one minute, and the window opens on what you saved last. It shows how
+  far the video is, and a key or a press ends the saving as it ends a replay.
+  A take keeps the data flow too: Play, Pause, Stop and a burst that
   you press while recording show in the replay and in the video as they flowed, and your own
   data flow is as you left it afterwards. The take itself is not kept: it is gone when you leave
   Record.
@@ -212,7 +243,8 @@
   the 3D view, in a PNG, JPEG or WebP, in a video and while presenting; its see-through parts show
   the canvas colour. A drawing file names the picture: in its settings, `"backgroundPicture"` holds
   the id of a PNG, JPEG, GIF or WebP of the drawing's files (up to 4,096 x 4,096 px) and
-  `"backgroundPictureTile"` the width of one tile, 40 where it says none. No menu sets it. A picture
+  `"backgroundPictureTile"` the width of one tile, 40 where it says none. To choose one, right-click
+  the canvas: "Canvas colour", then "A picture…". A picture
   taken with a see-through background or another colour leaves it out. Where the picture cannot be
   drawn the canvas keeps its colour and one sentence says why.
 - The simple interface no longer explains what Basic is. In Basic the line under the top line shows

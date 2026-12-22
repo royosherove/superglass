@@ -9,18 +9,24 @@ import type { Take } from '../record/take'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import type { FlowPacket } from '../sim/engine'
-import { advanceFlow, flowEngine } from '../sim/simStore'
+import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
 import { snapshot } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { CANNOT_WRITE_MP4, NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
+import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
 import { STORY_LIMITS } from './filmLimits'
-import { filmTake, frameMs, planTakeFilm, saveTakeFilm, TAKE_FILM, takeRefused, takeTooLong } from './recording'
+import { filmTake, frameMs, learnMs, planTakeFilm, saveTakeFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import type { TakeFilmChoice } from './recording'
 
 /** The stand-ins of the encoder and of the capture, and what they were asked. */
 const made = vi.hoisted(() => ({
-  writes: true,
+  /** The kinds that this browser does not write. */
+  cannot: [] as string[],
+  /** How many moments of the film the sink of a GIF learns its colours from. */
+  gifLearns: 8,
+  /** The drawing on the stage, as its text, at each moment that a sink learnt its colours from. */
+  learnt: [] as string[],
   /** What happens on the page between two frames: told the count of the frames that were kept. */
   between: null as null | ((kept: number) => void),
   /** What happens on the page while the capture begins, after it has set its flag. */
@@ -43,24 +49,30 @@ const made = vi.hoisted(() => ({
   cancels: 0,
 }))
 
-vi.mock('./video', () => ({
-  canRecord: async () => made.writes,
-  breathe: async () => made.between?.(made.kept.length),
-  createVideoSink: async (_canvas: unknown, plan: { width: number; height: number; fps: number; frames: number }, format: string) => {
+vi.mock('./video', () => {
+  /** A sink as the house makes them: it is told its plan, wants `samples` moments to learn from, and keeps what the stage holds at each picture. */
+  const sink = (plan: { width: number; height: number; fps: number; frames: number }, format: string, samples: number) => {
     made.sinks.push({ width: plan.width, height: plan.height, fps: plan.fps, frames: plan.frames, format })
     return {
-      samples: 0,
-      learn: () => undefined,
+      samples,
+      learn: () => void made.learnt.push(said(onStage())),
       add: async (index: number) => {
         if (index === made.failsAt) throw new Error('The encoder gave up')
         made.kept.push(said(onStage()))
         made.packets.push(snapshot(flowEngine.packets))
       },
-      finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: 'video/mp4' })),
+      finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: format === 'gif' ? 'image/gif' : `video/${format}` })),
       cancel: async () => void (made.cancels += 1),
     }
-  },
-}))
+  }
+  return {
+    canRecord: async (format: string) => !made.cannot.includes(format),
+    cannotRecordMessage: (format: string) => `No ${format} is written here`,
+    breathe: async () => made.between?.(made.kept.length),
+    createVideoSink: async (_canvas: unknown, plan: Parameters<typeof sink>[0], format: string) => sink(plan, format, 0),
+    createGifSink: async (_canvas: unknown, plan: Parameters<typeof sink>[0] & { orbit: number }) => sink(plan, 'gif', plan.orbit === 0 ? 1 : made.gifLearns),
+  }
+})
 
 vi.mock('./capture', () => ({
   withCaptureLock: (job: () => Promise<unknown>) => job(),
@@ -94,7 +106,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { writes: true, between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -116,7 +128,7 @@ afterEach(() => {
 describe('the film of a take as a plan', () => {
   it('says the size and the count of its pictures, and the millisecond of the take that each shows: twice the same', () => {
     const plan = planTakeFilm(2500, CANVAS)
-    expect(plan).toEqual({ width: 1280, height: 720, fps: 30, frames: 75 })
+    expect(plan).toEqual({ width: 1280, height: 720, kind: 'mp4', fps: 30, frames: 75 })
     expect(planTakeFilm(2500, CANVAS)).toEqual(plan)
     const shown = Array.from({ length: plan.frames }, (_, index) => frameMs(plan, index))
     expect(shown.slice(0, 4).map((ms) => Math.round(ms * 100) / 100)).toEqual([0, 33.33, 66.67, 100])
@@ -141,11 +153,41 @@ describe('the film of a take as a plan', () => {
     expect([width % 2, height % 2, Math.max(width, height) <= TAKE_FILM.side]).toEqual([0, 0, true])
   })
 
+  it.each<[TakeFilmChoice, object]>([
+    [{ kind: 'mp4', size: 'recorded' }, { width: 1282, height: 720, kind: 'mp4', fps: 30, frames: 75 }],
+    [{ kind: 'webm', size: 'recorded' }, { width: 1282, height: 720, kind: 'webm', fps: 30, frames: 75 }],
+    [{ kind: 'gif', size: 'recorded' }, { width: 1282, height: 720, kind: 'gif', fps: 15, frames: 38 }],
+    [{ kind: 'mp4', size: 'fullHd' }, { width: 1920, height: 1080, kind: 'mp4', fps: 30, frames: 75 }],
+    [{ kind: 'webm', size: 'fullHd' }, { width: 1920, height: 1080, kind: 'webm', fps: 30, frames: 75 }],
+    [{ kind: 'gif', size: 'fullHd' }, { width: 1920, height: 1080, kind: 'gif', fps: 15, frames: 38 }],
+  ])('of the choice %o is %o: as recorded in the shape of the canvas, in Full HD whatever the canvas; a GIF has 15 pictures a second and the other kinds 30', (choice, film) => {
+    expect(planTakeFilm(2500, { width: 1283, height: 721 }, choice)).toEqual(film)
+    expect(planTakeFilm(2500, { width: 1283, height: 721 }, choice)).toEqual(film)
+  })
+
+  it('is an MP4 as recorded where nothing is chosen, and lists MP4 first, then GIF, then WebM', () => {
+    expect([TAKE_FILM_FIRST, [...TAKE_KINDS]]).toEqual([{ kind: 'mp4', size: 'recorded' }, ['mp4', 'gif', 'webm']])
+    expect(planTakeFilm(2500, CANVAS)).toEqual(planTakeFilm(2500, CANVAS, TAKE_FILM_FIRST))
+  })
+
+  it('shows the sink of a GIF moments in rising order from the press, the last one the end of the take', () => {
+    expect(Array.from({ length: 8 }, (_, index) => learnMs(7000, index, 8))).toEqual([0, 1000, 2000, 3000, 4000, 5000, 6000, 7000])
+    expect([learnMs(7000, 0, 1), learnMs(7000, 1, 2)]).toEqual([0, 7000])
+  })
+
+  it('refuses a GIF of more than one minute in a sentence that names MP4, and never cuts it: the same take is an MP4 and a WebM', () => {
+    const minute = STORY_LIMITS.gifSeconds * 1000
+    expect([takeRefused(minute, 'gif'), takeRefused(minute + 1, 'gif')]).toEqual([null, 'A take of more than one minute cannot be saved as GIF. Save it as MP4.'])
+    expect([takeRefused(minute + 1, 'mp4'), takeRefused(minute + 1, 'webm')]).toEqual([null, null])
+    expect(takeRefused(STORY_LIMITS.seconds * 1000 + 1, 'webm')).toBe('A take of more than 10 minutes cannot be saved as WebM.')
+    expect(takeRefused(0, 'gif')).toBe(NOTHING_RECORDED)
+  })
+
   it('holds a take to the bounds of a film: ten minutes are one, a millisecond more is refused, and so is a take of no length', () => {
     const most = STORY_LIMITS.seconds * 1000
     expect(takeRefused(most)).toBeNull()
-    expect(takeRefused(most + 1)).toBe(takeTooLong)
-    expect(takeTooLong).toBe('A take of more than 10 minutes cannot be saved as MP4.')
+    expect(takeRefused(most + 1)).toBe(takeTooLong('mp4'))
+    expect(takeTooLong('mp4')).toBe('A take of more than 10 minutes cannot be saved as MP4.')
     expect([takeRefused(0), takeRefused(-1), takeRefused(Number.NaN)]).toEqual([NOTHING_RECORDED, NOTHING_RECORDED, NOTHING_RECORDED])
     // The longest take that the recorder makes is a film, at the rate it was taken at.
     expect(TAKE_MOST_MS).toBeLessThanOrEqual(most)
@@ -157,7 +199,8 @@ describe('the film of a take as a plan', () => {
 /** Everything of a person that a film must leave as it was, and that nothing holds the drawing. */
 const person = () => ({ ...personNow(), held: useDoc.getState().inGesture() })
 
-describe('the data flow in the film of a take', () => {
+describe.each(TAKE_KINDS)('the data flow in the film of a take, as %s', (kind) => {
+  const fps = planTakeFilm(1000, CANVAS, { kind, size: 'recorded' }).fps
   /** A second in which nothing of the drawing changes: the flow plays from the press, is paused, is sent a burst that travels alone, and plays on. */
   const flowing = (): Take => ({
     ...personOnStage('changed'),
@@ -179,11 +222,11 @@ describe('the data flow in the film of a take', () => {
   it('is stepped by the time of each picture: the packets stand while the take says paused and move while it plays, two films of one take hold the same packets, and the flow of the person is theirs after each', async () => {
     const take = flowing()
     const before = person()
-    await filmTake(take)
+    await filmTake(take, { kind })
     expectSame(before, person())
     const first = made.packets.splice(0)
-    const picture = (ms: number): FlowPacket[] => first[Math.round((ms / 1000) * TAKE_FILM.fps)]
-    expect(first.length).toBe(TAKE_FILM.fps)
+    const picture = (ms: number): FlowPacket[] => first[Math.round((ms / 1000) * fps)]
+    expect(first.length).toBe(fps)
     expect(picture(200).length).toBeGreaterThan(0)
     expect(picture(266)).not.toEqual(picture(200))
     // Paused from 300: the traffic stands. From 500 the burst travels beside it, alone.
@@ -196,22 +239,57 @@ describe('the data flow in the film of a take', () => {
     advanceFlow(0.05, true)
     advanceFlow(0.05, true)
     const then = person()
-    await filmTake(take)
+    await filmTake(take, { kind })
     expect(made.packets).toEqual(first)
     expectSame(then, person())
   })
+
+  it.runIf(kind === 'gif')('holds the same packets whether the sink learnt its colours from eight moments of the take or from none: the first picture starts the flow from the press', async () => {
+    const take = flowing()
+    await filmTake(take, { kind })
+    const learning = made.packets.splice(0)
+    expect(made.learnt.length).toBe(8)
+    made.gifLearns = 0
+    made.learnt = []
+    await filmTake(take, { kind })
+    expect([made.learnt.length, made.packets.length]).toEqual([0, learning.length])
+    expect(made.packets).toEqual(learning)
+  })
+
+  it.runIf(kind === 'gif')('holds the packets that were on their way at the press, where nothing was asked of the flow after it and the take loses their connector later: the moments that the sink learns from take no packet off the first pictures', async () => {
+    const still = flowing()
+    // The flow of the person plays with packets on the connector: that run is the take's at the press.
+    const take: Take = { ...still, states: [{ ms: 500, is: { ...still.drawing, edges: {} } }], flow: { run: snapshotFlow(), playing: true, controls: [] } }
+    made.gifLearns = 0
+    await filmTake(take, { kind })
+    const plain = made.packets.splice(0)
+    expect(plain[0].length).toBeGreaterThan(0)
+    made.gifLearns = 8
+    await filmTake(take, { kind })
+    expect(made.learnt.length).toBe(8)
+    expect(made.packets).toEqual(plain)
+  })
 })
 
-describe.each(['changed', 'just opened'] as const)('the film of a take on a drawing that the person has %s', (work) => {
-  it('is drawn from the take, picture by picture, on a loan of the drawing: an MP4 at the plan’s size, and the person has everything back', async () => {
+describe.each(
+  TAKE_KINDS.flatMap((kind) => (['recorded', 'fullHd'] as const).flatMap((size) => (['changed', 'just opened'] as const).map((work) => ({ kind, size, work })))),
+)('the film of a take as $kind, $size, on a drawing that the person has $work', ({ kind, size, work }) => {
+  const choice: TakeFilmChoice = { kind, size }
+  const planOf = (take: Take) => planTakeFilm(take.length, CANVAS, choice)
+
+  it('is drawn from the take, picture by picture, on a loan of the drawing: a file of its kind at the plan’s size, and the person has everything back', async () => {
     const take = personOnStage(work)
     const before = person()
     const heard: number[] = []
-    const film = await filmTake(take, { progress: (fraction) => void heard.push(fraction) })
-    expect(film.type).toBe('video/mp4')
-    const plan = planTakeFilm(take.length, CANVAS)
-    expect(made.sinks).toEqual([{ ...plan, format: 'mp4' }])
+    const film = await filmTake(take, { ...choice, progress: (fraction) => void heard.push(fraction) })
+    expect(film.type).toBe(kind === 'gif' ? 'image/gif' : `video/${kind}`)
+    const plan = planOf(take)
+    expect([plan.width, plan.height]).toEqual(size === 'fullHd' ? [1920, 1080] : [CANVAS.width, CANVAS.height])
+    expect(made.sinks).toEqual([{ width: plan.width, height: plan.height, fps: plan.fps, frames: plan.frames, format: kind }])
     expect(made.captures).toEqual([{ width: plan.width, height: plan.height }])
+    // The sink of a GIF learnt its colours from moments all along the take before its first picture, the other kinds from none.
+    const moments = kind === 'gif' ? made.gifLearns : 0
+    expect(made.learnt).toEqual(Array.from({ length: moments }, (_, index) => said(stateAt(take, learnMs(take.length, index, moments)).state)))
     // Each picture is of the state that the take says for its millisecond, and of no other.
     expect(made.kept).toEqual(Array.from({ length: plan.frames }, (_, index) => said(stateAt(take, frameMs(plan, index)).state)))
     expect(new Set(made.kept).size).toBe(3)
@@ -224,9 +302,9 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
 
   it('is the same film when the same take is saved again', async () => {
     const take = personOnStage(work)
-    await filmTake(take)
+    await filmTake(take, choice)
     const first = made.kept.splice(0)
-    await filmTake(take)
+    await filmTake(take, choice)
     expect(made.kept).toEqual(first)
   })
 
@@ -243,9 +321,9 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const before = person()
     const cancel = new AbortController()
     made.between = (kept) => void (kept === 3 && does(cancel))
-    const film = filmTake(take, { signal: cancel.signal })
+    const film = filmTake(take, { ...choice, signal: cancel.signal })
     await expect(film).rejects.toMatchObject({ name: 'AbortError' })
-    expect(made.kept.length).toBeLessThan(planTakeFilm(take.length, CANVAS).frames)
+    expect(made.kept.length).toBeLessThan(planOf(take).frames)
     expect([made.captureEnds, made.cancels]).toEqual([1, 1])
     expectSame(before, person())
   })
@@ -254,7 +332,7 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const take = personOnStage(work)
     const before = person()
     made.failsAt = 4
-    await expect(filmTake(take)).rejects.toThrow('The encoder gave up')
+    await expect(filmTake(take, choice)).rejects.toThrow('The encoder gave up')
     expect([made.kept.length, made.captureEnds, made.cancels]).toEqual([4, 1, 1])
     expectSame(before, person())
   })
@@ -263,7 +341,7 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const take = personOnStage(work)
     const before = person()
     made.whileItBegins = key('Escape')
-    await expect(filmTake(take)).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(filmTake(take, choice)).rejects.toMatchObject({ name: 'AbortError' })
     expect([made.kept.length, made.captureEnds, made.cancels, useUI.getState().exporting]).toEqual([0, 1, 1, false])
     expectSame(before, person())
   })
@@ -272,7 +350,7 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const take = personOnStage(work)
     const before = person()
     made.captureFails = true
-    await expect(filmTake(take)).rejects.toThrow('The graphics card is gone')
+    await expect(filmTake(take, choice)).rejects.toThrow('The graphics card is gone')
     expect([made.kept.length, made.cancels]).toEqual([0, 1])
     expectSame(before, person())
   })
@@ -281,14 +359,14 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const take = personOnStage(work)
     const other = createDocument('Quay')
     made.between = (kept) => void (kept === 2 && useDoc.getState().setDocument(other))
-    await expect(filmTake(take)).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(filmTake(take, choice)).rejects.toMatchObject({ name: 'AbortError' })
     expect(onStage()).toBe(other)
     expect([useUI.getState().exporting, useDoc.getState().inGesture(), made.captureEnds, made.cancels]).toEqual([false, false, 1, 1])
   })
 
-  it('makes no film where another drawing took the stage while Save waited: nothing of the take is laid on it, and the corner says where a take is saved and is at rest', async () => {
+  it('makes no film where another drawing took the stage while the saving waited: nothing of the take is laid on it, the saving answers where a take is saved, and the corner is at rest', async () => {
     const take = personOnStage(work)
-    useTake.setState({ phase: 'taken', take, saved: 0 })
+    useTake.setState({ phase: 'taken', take })
     useUI.setState({ toasts: [] })
     const downloads = vi.spyOn(download, 'downloadBlob').mockImplementation(() => undefined)
     /** The drawings that a listener of the store is told of once the other one stands. */
@@ -301,13 +379,13 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
       arrived = person()
       deaf = useDoc.subscribe((state) => void told.add(state.doc.id))
     }
-    await saveTake()
+    expect(await saveTake(choice)).toEqual({ failed: SAVES_ON_ITS_DRAWING })
     deaf()
     expect(SAVES_ON_ITS_DRAWING).toBe('Saves on the drawing it was recorded on')
-    expect(useUI.getState().toasts.map((toast) => [toast.message, toast.tone])).toEqual([[SAVES_ON_ITS_DRAWING, 'error']])
+    expect(useUI.getState().toasts).toEqual([])
     expect([made.kept.length, made.captures.length, made.cancels, downloads.mock.calls.length, [...told], useTake.getState().phase]).toEqual([0, 0, 1, 0, [], 'taken'])
     expectSame(arrived!, person())
-    useTake.setState({ phase: 'idle', take: null, saved: 0 })
+    useTake.setState({ phase: 'idle', take: null })
   })
 
   /** What a person may do in the moment after the press on Save, before the first picture of the film. */
@@ -323,7 +401,7 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
   describe.each(['in the turn of the press', 'while the film waits for the stage'] as const)('a saving, %s', (moment) => {
     it.each(AFTER_THE_PRESS)('is stopped by %s, which reaches nobody else: no picture, no download, the drawing and Undo untouched, the corner at rest; the next one is the person’s', async (_, make) => {
       const take = personOnStage(work)
-      useTake.setState({ phase: 'taken', take, saved: 0 })
+      useTake.setState({ phase: 'taken', take })
       useUI.setState({ toasts: [] })
       const downloads = vi.spyOn(download, 'downloadBlob').mockImplementation(() => undefined)
       const before = person()
@@ -336,10 +414,10 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
       const does = (): void => void document.body.dispatchEvent(first)
 
       if (moment === 'while the film waits for the stage') made.whileItWaits = does
-      const saving = saveTake()
+      const saving = saveTake(choice)
       expect(useTake.getState().phase).toBe('saving')
       if (moment === 'in the turn of the press') does()
-      await saving
+      expect(await saving).toBe('stopped')
 
       expect([first.defaultPrevented, page.mock.calls.length, changes.mock.calls.length]).toEqual([true, 0, 0])
       expect(useUI.getState().toasts.map((toast) => [toast.message, toast.tone])).toEqual([[SAVING_STOPPED, 'info']])
@@ -351,33 +429,32 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
 
       deaf()
       document.removeEventListener(first.type, page)
-      useTake.setState({ phase: 'idle', take: null, saved: 0 })
+      useTake.setState({ phase: 'idle', take: null })
     })
   })
 
-  it('is handed to the browser once, under the name of the drawing; and not at all where Cancel came while the file was finished, after the last picture', async () => {
+  it('is handed to the browser once, under the name of the drawing with the ending of its kind; and not at all where Cancel came while the file was finished, after the last picture', async () => {
     const take = personOnStage(work)
     const before = person()
-    const frames = planTakeFilm(take.length, CANVAS).frames
+    const frames = planOf(take).frames
     const downloads = vi.spyOn(download, 'downloadBlob').mockImplementation(() => undefined)
-    await saveTakeFilm(take, 'Depot', { signal: new AbortController().signal })
-    expect(downloads.mock.calls.map(([film, name]) => [film.type, name])).toEqual([['video/mp4', 'Depot.mp4']])
+    await saveTakeFilm(take, 'Depot', { ...choice, signal: new AbortController().signal })
+    expect(downloads.mock.calls.map(([film, name]) => [film.type, name])).toEqual([[kind === 'gif' ? 'image/gif' : `video/${kind}`, `Depot.${kind}`]])
 
     const cancel = new AbortController()
     made.whileItFinishes = () => cancel.abort()
-    await expect(saveTakeFilm(take, 'Depot', { signal: cancel.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(saveTakeFilm(take, 'Depot', { ...choice, signal: cancel.signal })).rejects.toMatchObject({ name: 'AbortError' })
     expect([made.kept.length, downloads.mock.calls.length]).toEqual([2 * frames, 1])
     expectSame(before, person())
   })
 
-  it('says in one sentence that this browser cannot write MP4, and touches nothing', async () => {
+  it('says in the sentence of the Export window that this browser cannot write the kind, and touches nothing', async () => {
     const take = personOnStage(work)
     const before = person()
     const heard = vi.fn()
     useDoc.subscribe(heard)
-    made.writes = false
-    await expect(filmTake(take)).rejects.toThrow(CANNOT_WRITE_MP4)
-    expect(CANNOT_WRITE_MP4).toBe('This browser cannot write MP4 video, so the take is not saved.')
+    made.cannot = [kind]
+    await expect(filmTake(take, choice)).rejects.toThrow(`No ${kind} is written here`)
     expect([made.sinks.length, made.captures.length, heard.mock.calls.length]).toEqual([0, 0, 0])
     expectSame(before, person())
   })
@@ -386,11 +463,11 @@ describe.each(['changed', 'just opened'] as const)('the film of a take on a draw
     const take = personOnStage(work)
     useDoc.getState().begin()
     const before = person()
-    await expect(filmTake(take)).rejects.toThrow(STAGE_IS_HELD)
+    await expect(filmTake(take, choice)).rejects.toThrow(STAGE_IS_HELD)
     expect([made.captures.length, made.cancels]).toEqual([0, 1])
     expectSame(before, person())
     useDoc.getState().cancel()
-    await expect(filmTake({ ...take, length: 0 })).rejects.toThrow(NOTHING_RECORDED)
+    await expect(filmTake({ ...take, length: 0 }, choice)).rejects.toThrow(NOTHING_RECORDED)
     expect(made.sinks.length).toBe(1)
   })
 })

@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as takeSession from '../../record/takeSession'
+import { useUI } from '../../store/uiStore'
+import { TAKE_KINDS, takeRefused } from '../recording'
+import { formatList, RECORDING, switchEntries, whatName } from './formats'
+import { FULL_HD_HOLDS, kindInHand, kindsRefused, NO_KIND, openOnRecording, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { useExportRun } from './run'
+
+const NO_MP4 = 'This browser cannot encode MP4. Choose WebM or GIF instead.'
+const NO_WEBM = 'This browser cannot encode WebM. Choose MP4 or GIF instead.'
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+
+afterEach(() => {
+  useRecordingEntry.getState().rest()
+  useUI.getState().openDialog(null)
+})
+
+describe('The recording on the switch of the Export window', () => {
+  it('is the last entry while a take is held and no entry otherwise, in Basic and in AI factory', () => {
+    expect(switchEntries(['diagram'], true)).toEqual(['diagram', RECORDING])
+    expect(switchEntries(['diagram'], false)).toEqual(['diagram'])
+    expect(switchEntries(['diagram', 'story', 'results'], true)).toEqual(['diagram', 'story', 'results', RECORDING])
+    expect(whatName(RECORDING)).toBe('The recording')
+  })
+
+  it('lists MP4, GIF and WebM, in the order of the film maker, each said in a line', () => {
+    expect(formatList(RECORDING).map((row) => row.id)).toEqual([...TAKE_KINDS])
+    expect(formatList(RECORDING).map((row) => [row.name, row.description, row.kind])).toEqual([
+      ['MP4', 'A video for slides, it plays everywhere', 'video'],
+      ['GIF', 'A looping animation, a minute at most', 'video'],
+      ['WebM', 'A smaller video for the web', 'video'],
+    ])
+  })
+})
+
+describe('the kind that the window is on', () => {
+  it('is MP4 where the browser writes it and nothing else was kept, and the kind of the last saving where one was kept', () => {
+    expect(kindInHand(null, 'mp4', {})).toBe('mp4')
+    expect(kindInHand(null, 'gif', {})).toBe('gif')
+    expect(kindInHand(null, 'webm', { mp4: NO_MP4 })).toBe('webm')
+  })
+
+  it('is the first kind that can be made where the kept one cannot: GIF where MP4 is not written, WebM where the take is also too long for a GIF', () => {
+    const short = kindsRefused(5 * SECOND, { mp4: NO_MP4 })
+    expect([short, kindInHand(null, 'mp4', short)]).toEqual([{ mp4: NO_MP4 }, 'gif'])
+    const long = kindsRefused(MINUTE + 1, { mp4: NO_MP4 })
+    expect([long, kindInHand(null, 'mp4', long)]).toEqual([{ mp4: NO_MP4, gif: takeRefused(MINUTE + 1, 'gif') }, 'webm'])
+    // A GIF that was kept is left for MP4 where the take is too long for it.
+    expect(kindInHand(null, 'gif', kindsRefused(MINUTE + 1, {}))).toBe('mp4')
+  })
+
+  it('is the kind that was picked, whatever is said of it: the button then rests on that kind’s own sentence', () => {
+    const refused = kindsRefused(MINUTE + 1, { mp4: NO_MP4 })
+    expect(kindInHand('mp4', 'webm', refused)).toBe('mp4')
+    expect([recordingRests('mp4', refused), recordingRests('gif', refused), recordingRests('webm', refused)]).toEqual([NO_MP4, 'A take of more than one minute cannot be saved as GIF. Save it as MP4.', undefined])
+  })
+
+  it('says in one sentence that no kind can be made, on every kind, where the browser writes neither video and the take is too long for a GIF', () => {
+    const refused = kindsRefused(MINUTE + 1, { mp4: NO_MP4, webm: NO_WEBM })
+    expect(NO_KIND).toBe('This browser writes neither MP4 nor WebM, and the take is too long for a GIF.')
+    expect(TAKE_KINDS.map((kind) => recordingRests(kind, refused))).toEqual([NO_KIND, NO_KIND, NO_KIND])
+    // The kept kind stays in hand: there is no better one.
+    expect(kindInHand(null, 'webm', refused)).toBe('webm')
+    // With a GIF that fits, the browser's two are refused each by its own sentence and the GIF by none.
+    const fits = kindsRefused(MINUTE, { mp4: NO_MP4, webm: NO_WEBM })
+    expect(TAKE_KINDS.map((kind) => recordingRests(kind, fits))).toEqual([NO_MP4, undefined, NO_WEBM])
+  })
+})
+
+describe('what the window says of the film before it is made', () => {
+  const canvas = { width: 1283, height: 547 }
+
+  it('is its length, its pixels and its pictures a second, for each kind and size', () => {
+    expect(recordingSaid(12_400, canvas, { kind: 'mp4', size: 'recorded' })).toBe('12 s, 1282 × 546, 30 frames a second')
+    expect(recordingSaid(12_400, canvas, { kind: 'gif', size: 'recorded' })).toBe('12 s, 1282 × 546, 15 frames a second')
+    expect(recordingSaid(83_000, canvas, { kind: 'webm', size: 'fullHd' })).toBe('1 min 23 s, 1920 × 1080, 30 frames a second')
+  })
+
+  it('names the two sizes, and says of Full HD that nothing is cut', () => {
+    expect([SIZE_NAMES, FULL_HD_HOLDS]).toEqual([{ recorded: 'As recorded', fullHd: 'Full HD' }, 'The whole canvas fits inside.'])
+  })
+})
+
+describe('the entry in hand', () => {
+  it('is taken with the window by Save of the corner, holds what is picked until the window closes, and takes no format that is no kind of film', () => {
+    const entry = () => {
+      const { inHand, kind, size } = useRecordingEntry.getState()
+      return { inHand, kind, size }
+    }
+    expect([entry(), useUI.getState().dialog]).toEqual([{ inHand: false, kind: null, size: null }, null])
+    openOnRecording()
+    expect([entry(), useUI.getState().dialog]).toEqual([{ inHand: true, kind: null, size: null }, 'export'])
+    useRecordingEntry.getState().pick('gif')
+    useRecordingEntry.getState().pick('pdf')
+    useRecordingEntry.getState().setSize('fullHd')
+    expect(entry()).toEqual({ inHand: true, kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().letGo()
+    expect(entry()).toEqual({ inHand: false, kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().rest()
+    expect(entry()).toEqual({ inHand: false, kind: null, size: null })
+  })
+})
+
+describe('Export on The recording', () => {
+  /** A film maker that waits until it is told how it ends, in the place of the session's. */
+  function session() {
+    const asked: Array<{ choice: unknown; progress?: (fraction: number) => void }> = []
+    let ends: (became: Awaited<ReturnType<typeof takeSession.saveTake>>) => void = () => undefined
+    vi.spyOn(takeSession, 'saveTake').mockImplementation((choice, progress) => {
+      asked.push({ choice, progress })
+      return new Promise((became) => void (ends = became))
+    })
+    const stops = vi.spyOn(takeSession, 'stopTake').mockImplementation(() => ends('stopped'))
+    return { asked, ends: (became: Parameters<typeof ends>[0]) => ends(became), stops }
+  }
+  /** The export that runs, as the window draws it. */
+  const run = () => {
+    const { phase, format, progress, message, error } = useExportRun.getState()
+    return { phase, format, progress, message, error }
+  }
+  const says = () => useUI.getState().toasts.map((toast) => [toast.message, toast.tone])
+
+  afterEach(() => {
+    useExportRun.getState().finish()
+    useUI.setState({ toasts: [] })
+    vi.restoreAllMocks()
+  })
+
+  it('makes the film as the one export that runs, tells the window how far it is, and closes the window when the file is handed over', async () => {
+    const { asked, ends } = session()
+    useUI.getState().openDialog('export')
+    const saving = saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect([asked.map((one) => one.choice), run()]).toEqual([[{ kind: 'gif', size: 'fullHd' }], { phase: 'running', format: 'gif', progress: 0, message: 'Getting ready', error: null }])
+    asked[0].progress?.(0.5)
+    expect(run()).toMatchObject({ progress: 0.5, message: 'Saving' })
+    // What the page does beside the window ends nothing, and a second press makes no second film.
+    useUI.setState({ exporting: true })
+    useUI.setState({ exporting: false })
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect([asked.length, run().phase]).toEqual([1, 'running'])
+    ends('saved')
+    await saving
+    expect([useUI.getState().dialog, run().phase, says()]).toEqual([null, 'idle', []])
+  })
+
+  it('ends the film at Cancel of the window, and where the window goes in its middle', async () => {
+    const { ends, stops } = session()
+    useUI.getState().openDialog('export')
+    let saving = saveRecording({ kind: 'webm', size: 'recorded' })
+    useExportRun.getState().cancel()
+    await saving
+    expect([stops.mock.calls.length, useUI.getState().dialog, run().phase]).toEqual([1, 'export', 'idle'])
+
+    saving = saveRecording({ kind: 'webm', size: 'recorded' })
+    useUI.getState().openDialog(null)
+    await saving
+    expect([stops.mock.calls.length, run().phase]).toEqual([2, 'idle'])
+    ends('stopped')
+  })
+
+  it('says why a film could not be made in the red line of the window, which stays; beside the window where it has gone; and nothing where no film began', async () => {
+    const { ends } = session()
+    useUI.getState().openDialog('export')
+    let saving = saveRecording({ kind: 'mp4', size: 'recorded' })
+    ends({ failed: 'The encoder gave up' })
+    await saving
+    expect([useUI.getState().dialog, run().phase, run().error, says()]).toEqual(['export', 'failed', 'The encoder gave up', []])
+    useExportRun.getState().dismissError()
+
+    useUI.getState().openDialog(null)
+    saving = saveRecording({ kind: 'mp4', size: 'recorded' })
+    ends({ failed: 'The encoder gave up' })
+    await saving
+    expect([run().phase, says()]).toEqual(['idle', [['The encoder gave up', 'error']]])
+
+    useUI.setState({ toasts: [] })
+    saving = saveRecording({ kind: 'mp4', size: 'recorded' })
+    ends('not begun')
+    await saving
+    expect([run().phase, says()]).toEqual(['idle', []])
+  })
+
+  it('makes no film while another export runs, and leaves that export as it is', async () => {
+    const { asked } = session()
+    useExportRun.getState().start('pdf')
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect([asked.length, run().phase, run().format]).toEqual([0, 'running', 'pdf'])
+  })
+})

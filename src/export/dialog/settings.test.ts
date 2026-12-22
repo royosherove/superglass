@@ -1505,6 +1505,7 @@ describe('the choices kept in the browser: the store', () => {
     video: { size: '4k', gifSize: 'small', duration: 12, fps: 60, gifFps: 10, turn: 90, flow: false, spread: true, dive: true },
     model: { sheets: true, labels: false, base: false },
     run: { hidden: true, record: 'still', stretch: 'playhead', speed: 2, clipName: true, pictureName: false },
+    recording: { kind: 'gif', size: 'fullHd' },
   }
   const LEFT: Record<string, ExportSettings> = {
     'every choice changed': CHANGED,

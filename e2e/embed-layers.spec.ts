@@ -66,7 +66,8 @@ test.beforeAll(async () => {
   const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
   await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
   ;({ blockOf } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
-  diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
+  // The first page's drawing without its saved views: with them the bar has a word more on the whole screen (e2e/embed-views.spec.ts).
+  diagram = { ...JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8')), views: [] }
 })
 
 /** How tall the block asks to stand: a small frame in a window of 700. */

@@ -250,7 +250,7 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     expect((await post({ actions: [{ type: 'view', zoom: 9000 }] })).body.error).toMatch(/"zoom" must be "in" or "out" .* or a percent from 5 to 800 .*, not 9000/)
     expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "orbit", "projection", "evenPresenting".')
     expect((await post({ actions: [{ type: 'focusLayers', dim: [] }] })).body.error).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
-    expect(UI_ACTION_TYPES).toHaveLength(13)
+    expect(UI_ACTION_TYPES).toHaveLength(14)
   })
 
   it('refuses a list with a fifth step round before the page hears any of it', async () => {
@@ -270,7 +270,7 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     const none = await post({ nothing: true })
     expect(none.status).toBe(400)
     expect(none.body.error).toBe(`Send { "actions": [ { "type": "showOnly", "shapes": ["n1", "n2"] }, … ] }. Actions: ${UI_ACTION_TYPES.join(', ')}.`)
-    expect(none.body.error).toContain('factory, playback, breakpoint, flow.')
+    expect(none.body.error).toContain('playback, breakpoint, flow, record.')
     const flow = { type: 'flow', do: 'play', only: ['Rider [Person]', ' nobody here '] }
     const sent = await post({ actions: [flow] })
     expect(sent.status).toBe(200)

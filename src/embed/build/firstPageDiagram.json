@@ -20,7 +20,10 @@
     { "id": "l_bakehouse", "name": "Bakehouse", "visible": true, "locked": false, "color": "#5b8cff" }
   ],
   "groundLayerId": "l_bakehouse",
-  "views": [],
+  "views": [
+    { "id": "v_bakehouse", "name": "Bakehouse from above", "pose": { "position": [0, 900, -120], "target": [0, 0, -120], "projection": "orthographic", "zoom": 1 } },
+    { "id": "v_shop", "name": "Shop front", "pose": { "position": [260, 380, 760], "target": [260, 0, 140], "projection": "perspective", "zoom": 1 } }
+  ],
   "nodes": {
     "n_flour": {
       "id": "n_flour",

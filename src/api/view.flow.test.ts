@@ -24,8 +24,8 @@ function refusal(action: unknown): string {
 }
 
 describe('the action that plays the data flow and shows sources alone', () => {
-  it('is the last of the action types, and is obeyed while a person presents', () => {
-    expect(UI_ACTION_TYPES.at(-1)).toBe('flow')
+  it('is one of the action types, and is obeyed while a person presents', () => {
+    expect(UI_ACTION_TYPES).toContain('flow')
     expect(HELD_WHILE_PRESENTING).not.toContain('flow')
   })
 

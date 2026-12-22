@@ -881,15 +881,20 @@ describe('dynamic lists', () => {
     const today = canvas([...colours, ...SWITCHES].map((id) => command(id)))
     expect(kinds(today)).toEqual([...colours, 'separator', ...SWITCHES])
     expectTidy(today)
-    // With them: "More colours…" under the five, in the menu's own words, and the properties last, by the registry's.
+    // With them: "More colours…" and "A picture…" under the five, in the menu's own words, and the properties last, by the registry's.
     const whole = canvas([
       ...[...colours, ...SWITCHES].map((id) => command(id)),
       command('view.background.custom', { title: 'Choose a canvas colour…' }),
+      command('view.background.picture', { title: 'Choose a canvas picture…' }),
       command('view.canvas', { title: 'More canvas properties…' }),
       command('stage.menu', { title: 'Open the right-click menu', keys: ['Shift+F10'] }),
     ])
-    expect(kinds(whole)).toEqual([...colours, 'view.background.custom', 'separator', ...SWITCHES, 'separator', 'view.canvas', 'stage.menu'])
+    expect(kinds(whole)).toEqual([...colours, 'view.background.custom', 'view.background.picture', 'separator', ...SWITCHES, 'separator', 'view.canvas', 'stage.menu'])
     expect(findCommand(whole, 'view.background.custom').title).toBe('More colours…')
+    expect(findCommand(whole, 'view.background.picture').title).toBe('A picture…')
+    // Either of the two alone still stands under the five.
+    const pictureAlone = canvas([...[...colours, ...SWITCHES].map((id) => command(id)), command('view.background.picture', { title: 'Choose a canvas picture…' })])
+    expect(kinds(pictureAlone)).toEqual([...colours, 'view.background.picture', 'separator', ...SWITCHES])
     expect(findCommand(whole, 'view.canvas').title).toBe('More canvas properties…')
     // And last the way to the canvas's own menu from the keyboard, with its key.
     expect(findCommand(whole, 'stage.menu')).toMatchObject({ title: 'Open the right-click menu', chord: 'Shift+F10' })

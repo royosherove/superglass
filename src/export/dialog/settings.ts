@@ -11,6 +11,8 @@ import { entryBaseName, EXPORT_FORMATS, exportsAs, isSlowFormat, namesScenario, 
 import type { ExportFormat, ExportOptions, ExportWhat } from '../index'
 import { exportFileName } from '../download'
 import { filmSize } from '../movie'
+import { TAKE_FILM_FIRST } from '../recording'
+import type { TakeFilmChoice } from '../recording'
 import { planPlayback, playbackRate } from '../video'
 import type { PlaybackFacts, PlaybackKind, PlaybackPlan, VideoFormat, VideoMotion } from '../video'
 import { DEFAULT_FORMAT, entriesListed, firstFormat, formatEntry, formatList } from './formats'
@@ -127,6 +129,8 @@ export interface ExportSettings {
   video: VideoSettings
   model: ModelSettings
   run: RunSettings
+  /** The film of a take of Record: the kind and the size of the last one that was saved. */
+  recording: TakeFilmChoice
 }
 
 /** The story of the scenario in hand as the dialog needs it, read from its board (`buildStoryboard`, 9.9). */
@@ -231,6 +235,7 @@ export const DEFAULT_SETTINGS: ExportSettings = {
   video: { size: 'fullhd', gifSize: 'large', duration: 8, fps: 30, gifFps: 15, turn: null, flow: null, spread: false, dive: false },
   model: { sheets: null, labels: true, base: true },
   run: { hidden: false, record: 'auto', stretch: 'whole', speed: 1, clipName: null, pictureName: null },
+  recording: TAKE_FILM_FIRST,
 }
 
 /* ------------------------------------------------------------------ presets */
@@ -1138,6 +1143,8 @@ export interface ExportSettingsState extends ExportSettings {
   patchVideo: (patch: Partial<VideoSettings>) => void
   patchModel: (patch: Partial<ModelSettings>) => void
   patchRun: (patch: Partial<RunSettings>) => void
+  /** A take was saved as a film of this kind and size: the next window opens on them. */
+  keepRecording: (recording: TakeFilmChoice) => void
 }
 
 export const useExportSettings = create<ExportSettingsState>()((set) => ({
@@ -1156,6 +1163,7 @@ export const useExportSettings = create<ExportSettingsState>()((set) => ({
   patchVideo: (patch) => set((s) => ({ video: { ...s.video, ...patch } })),
   patchModel: (patch) => set((s) => ({ model: { ...s.model, ...patch } })),
   patchRun: (patch) => set((s) => ({ run: { ...s.run, ...patch } })),
+  keepRecording: (recording) => set({ recording }),
 }))
 
 // From its first opening on, the browser keeps what is chosen here.

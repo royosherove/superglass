@@ -6,6 +6,7 @@ import { openDiagramName } from '../../model/diagrams'
 import { scenariosOf } from '../../model/factory'
 import type { ArchDocument, ID } from '../../model/types'
 import { isLayerCutAway, unrevealedLayerIds } from '../../scene/layerDive'
+import { useTake } from '../../record/takeSession'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { maxTextureSize, stageSize } from '../capture'
@@ -13,9 +14,12 @@ import type { PixelSize } from '../capture'
 import { EXPORT_WHAT, exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
 import { filmOf, filmRefusal, filmSize, filmTimesOf, filmWeighsAtMost, filmWeight, sizeWords } from '../movie'
+import { canvasPixels } from '../recording'
+import type { TakeFilmChoice } from '../recording'
 import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, playbackFactsOf } from '../video'
 import type { VideoFormat } from '../video'
 import { movieOnDialog, useMovieChosen, useMovieOnDialog } from './movieChosen'
+import { kindInHand, kindsRefused, recordingRests, recordingSaid, useRecordingEntry } from './recordingEntry'
 import { clipLength, countDiagramsInside, storyFacts, useExportSettings } from './settings'
 import type { ExportContext, FactoryContext, StoryFacts } from './settings'
 
@@ -234,6 +238,42 @@ export function useUnavailableFormats(): Partial<Record<ExportFormat, string>> {
     if (!ok && isSlowFormat(format)) unavailable[format] = cannotRecordMessage(format)
   }
   return unavailable
+}
+
+/** The take of Record as the window shows it. */
+export interface RecordingOnWindow {
+  /** The window is on it. */
+  inHand: boolean
+  /** The name of the drawing it is of: the file is named after it. */
+  drawing: string
+  /** The kind and the size the window is on. */
+  choice: TakeFilmChoice
+  /** The film as it will be made, said before it is made; empty before the stage stands. */
+  said: string
+  /** Why the button rests, where it does. */
+  rests: string | undefined
+}
+
+/**
+ * "The recording" of the window: null unless a take is held, taken or being saved, on the drawing on the
+ * stage. `unavailable`: the videos that this browser does not write, as the window says them.
+ */
+export function useRecordingOnWindow(unavailable: Partial<Record<ExportFormat, string>>): RecordingOnWindow | null {
+  const take = useTake((s) => (s.phase === 'taken' || s.phase === 'saving' ? s.take : null))
+  const drawing = useDoc((s) => s.doc)
+  const inHand = useRecordingEntry((s) => s.inHand)
+  const picked = useRecordingEntry((s) => s.kind)
+  const pickedSize = useRecordingEntry((s) => s.size)
+  const kept = useExportSettings((s) => s.recording)
+  // The canvas is another size when the window of the browser is: asked again then.
+  const stage = useStageSize()
+  return useMemo(() => {
+    if (!take || take.drawing.id !== drawing.id) return null
+    const refused = kindsRefused(take.length, unavailable)
+    const choice = { kind: kindInHand(picked, kept.kind, refused), size: pickedSize ?? kept.size }
+    const canvas = stage && canvasPixels()
+    return { inHand, drawing: drawing.name, choice, said: canvas ? recordingSaid(take.length, canvas, choice) : '', rests: recordingRests(choice.kind, refused) }
+  }, [take, drawing.id, drawing.name, inHand, picked, pickedSize, kept, stage, unavailable])
 }
 
 /** The movie the dialog is on with its film and the film's time line, or why it has no film; null in a document with no movie. */

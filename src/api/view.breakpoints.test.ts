@@ -270,7 +270,7 @@ describe('the action of a breakpoint', () => {
 
   it('has six verbs, stands before the data flow in the list of actions, and is held back while a person presents', () => {
     expect(BREAKPOINT_VERBS).toEqual(['set', 'clear', 'clearAll', 'putBack', 'next', 'back'])
-    expect(UI_ACTION_TYPES.slice(-2)).toEqual(['breakpoint', 'flow'])
+    expect(UI_ACTION_TYPES.slice(-3, -1)).toEqual(['breakpoint', 'flow'])
     expect(HELD_WHILE_PRESENTING).toContain('breakpoint')
     expect(refusal({ type: 'breakpoint', do: 'next', evenPresenting: true })).toContain('unknown field "evenPresenting"')
   })

@@ -29,6 +29,15 @@ export interface FormatGroup {
   formats: FormatEntry[]
 }
 
+/**
+ * The entry of a take of Record. It is the window's own: no export that is asked for by name knows it, so it is
+ * no member of `ExportWhat`, and it stands on the switch only while a take is held.
+ */
+export const RECORDING = 'recording'
+
+/** What the window can be on: an entry of an export, or the take. */
+export type WindowEntry = ExportWhat | typeof RECORDING
+
 /** The entries of the switch, in its order. */
 export const WHAT_ORDER: readonly ExportWhat[] = ['diagram', 'story', 'movie', 'results', 'trace', 'factory', 'bottleneck']
 
@@ -47,6 +56,14 @@ export function entriesListed(views: readonly string[], movie = false): ExportWh
     const view = VIEW_OF_ENTRY[what]
     return view === undefined || views.includes(view)
   })
+}
+
+/**
+ * The entries of the switch as the window draws it: those that are listed, and the take last while one is held.
+ * A switch of one entry is not drawn.
+ */
+export function switchEntries(listed: readonly ExportWhat[], recording: boolean): WindowEntry[] {
+  return recording ? [...listed, RECORDING] : [...listed]
 }
 
 /** The diagram's formats: the whole list in Basic, and under "The diagram" in AI factory. */
@@ -91,7 +108,7 @@ export const FORMAT_GROUPS: FormatGroup[] = [
 const MARKDOWN = 'Markdown'
 
 /** The formats of each entry of the switch, in the groups of 13's picture. */
-const GROUPS: Record<ExportWhat, FormatGroup[]> = {
+const GROUPS: Record<WindowEntry, FormatGroup[]> = {
   diagram: FORMAT_GROUPS,
   story: [
     {
@@ -156,15 +173,26 @@ const GROUPS: Record<ExportWhat, FormatGroup[]> = {
       formats: [{ id: 'md', name: MARKDOWN, description: 'What holds the factory back, and what to try', kind: 'text' }],
     },
   ],
+  // The kinds of `TAKE_KINDS` (../recording.ts), in its order.
+  [RECORDING]: [
+    {
+      title: 'Video',
+      formats: [
+        { id: 'mp4', name: 'MP4', description: 'A video for slides, it plays everywhere', kind: 'video' },
+        { id: 'gif', name: 'GIF', description: 'A looping animation, a minute at most', kind: 'video' },
+        { id: 'webm', name: 'WebM', description: 'A smaller video for the web', kind: 'video' },
+      ],
+    },
+  ],
 }
 
 /** The groups the list shows for an entry; the diagram's when nothing is said. */
-export function formatGroups(what: ExportWhat = 'diagram'): FormatGroup[] {
+export function formatGroups(what: WindowEntry = 'diagram'): FormatGroup[] {
   return GROUPS[what] ?? FORMAT_GROUPS
 }
 
 /** Every listed format of an entry, top to bottom: the order the arrow keys walk. */
-export function formatList(what: ExportWhat = 'diagram'): FormatEntry[] {
+export function formatList(what: WindowEntry = 'diagram'): FormatEntry[] {
   return formatGroups(what).flatMap((group) => group.formats)
 }
 
@@ -179,17 +207,17 @@ export function firstFormat(what: ExportWhat = 'diagram'): ExportFormat {
 }
 
 /** The name of an entry, as the switch says it. */
-export function whatName(what: ExportWhat): string {
-  return EXPORT_WHAT[what].name
+export function whatName(what: WindowEntry): string {
+  return what === RECORDING ? 'The recording' : EXPORT_WHAT[what].name
 }
 
-export function formatEntry(format: ExportFormat, what: ExportWhat = 'diagram'): FormatEntry {
+export function formatEntry(format: ExportFormat, what: WindowEntry = 'diagram'): FormatEntry {
   const list = formatList(what)
   return list.find((entry) => entry.id === format) ?? list[0]
 }
 
 /** The format `steps` rows away from `format` in the list, stopping at either end. */
-export function neighbourFormat(format: ExportFormat, steps: number, what: ExportWhat = 'diagram'): ExportFormat {
+export function neighbourFormat(format: ExportFormat, steps: number, what: WindowEntry = 'diagram'): ExportFormat {
   const list = formatList(what)
   const index = Math.max(0, list.findIndex((entry) => entry.id === format))
   return list[Math.max(0, Math.min(list.length - 1, index + steps))].id

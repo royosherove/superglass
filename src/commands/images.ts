@@ -221,7 +221,7 @@ export async function encode(source: Blob, light = false, maxSide = MAX_IMAGE_SI
 }
 
 /** What the door says of a picture that it did not add: in the words of the reason in its error, where it holds one. */
-function notAddedSays(what: string, error: unknown): string {
+export function notAddedSays(what: string, error: unknown): string {
   const bound = refusedBound(error)
   if (bound) return notRead(what, bound)
   const own = error instanceof Error && isOwnReason(error.cause) ? error.cause : null
@@ -277,14 +277,15 @@ export function pickImageFiles(): Promise<File[]> {
 
 /**
  * Opens the system file picker for files of the given kinds (the `accept` of a file input: 'image/*',
- * '.svg,image/svg+xml'). Resolves with the chosen files (none when it was dismissed).
+ * '.svg,image/svg+xml'). Resolves with the chosen files (none when it was dismissed). `many`: false for a
+ * picker that takes one file.
  */
-export function pickFiles(accept: string): Promise<File[]> {
+export function pickFiles(accept: string, many = true): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = accept
-    input.multiple = true
+    input.multiple = many
     input.style.display = 'none'
     const finish = (files: File[]) => {
       input.remove()

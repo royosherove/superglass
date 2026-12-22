@@ -201,3 +201,9 @@ export const fileWords = {
 
   noModel: (id: string): string => `"file" names ${JSON.stringify(id)}, which is no 3D model, and an artwork shape stands only as one; ignored.`,
 } as const
+
+/** What the hand that chooses a picture for the canvas says. */
+export const canvasPictureWords = {
+  /** A chosen picture, where another drawing took the stage while the picture was on its way to the store: it was laid in neither. */
+  otherDrawing: (name: string): string => `${inStraightMarks(name)} was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`,
+} as const

@@ -8,12 +8,16 @@ import { useEmbedRow } from './dialog/embed/embedRow'
 import { EMBED_WORDS } from './dialog/embed/embedWords'
 import { FileNames } from './dialog/FileNames'
 import { FormatList } from './dialog/FormatList'
-import { formatEntry, formatList, neighbourFormat, WHAT_ORDER, whatName } from './dialog/formats'
-import { useExportContext, useMovieRefused, useUnavailableFormats } from './dialog/hooks'
+import { formatEntry, formatList, neighbourFormat, RECORDING, switchEntries, WHAT_ORDER, whatName } from './dialog/formats'
+import type { WindowEntry } from './dialog/formats'
+import { useExportContext, useMovieRefused, useRecordingOnWindow, useUnavailableFormats } from './dialog/hooks'
 import { entryWithMovie } from './dialog/movieChosen'
 import { OptionsPanel } from './dialog/OptionsPanel'
+import { saveRecording, useRecordingEntry } from './dialog/recordingEntry'
+import { RecordingPanel } from './dialog/RecordingPanel'
 import { barLabel, runAnnouncement, useExportRun } from './dialog/run'
 import { entryListed, entryOnOpen, exportOptions, formatOf, formatsToExport, outputFileName, outputSummary, restsBecause, takenInHand, useExportSettings, whatOf } from './dialog/settings'
+import { exportFileName } from './download'
 import { saveExports } from './index'
 import type { ExportFormat } from './index'
 
@@ -46,12 +50,19 @@ import type { ExportFormat } from './index'
  * the block of the open document in the place of the options, the foot holds Close alone, and the keys that
  * export copy the block. The row is not kept: it is let go when the dialog closes, when What to export leaves the
  * diagram, and when the dialog shows a run; the two fields of its panel are at rest again when the dialog closes. The dialog opens on it only where `useEmbedRow` said so before.
+ *
+ * While a take of Record is held on the drawing, the row "What to export" has one more entry, The recording, in
+ * Basic too (./dialog/recordingEntry.ts). On it the list is the kinds of film, one at a time and with no boxes,
+ * the right side is the film's size, and Export makes the film of the take: the run, its bar and Cancel are the
+ * ones of every export. The entry is let go when the take is, and when the dialog closes.
  */
 export function ExportDialog() {
   const open = useUI((s) => s.dialog === 'export')
   // Here and not where the open dialog unmounts: this component stands for as long as the app does.
   useEffect(() => {
-    if (!open) useEmbedRow.getState().rest()
+    if (open) return
+    useEmbedRow.getState().rest()
+    useRecordingEntry.getState().rest()
   }, [open])
   return open ? <OpenExportDialog /> : null
 }
@@ -94,11 +105,28 @@ function OpenExportDialog() {
   const refused = useMovieRefused(what)
   /** Why a format cannot be made here, by format. */
   const cannot: Partial<Record<ExportFormat, string>> = { ...refused, ...unavailable }
-  const blocked = restsBecause(making, format, cannot, what)
+  const recording = useRecordingOnWindow(unavailable)
+  /** The window is on the take: its kind is the format in hand, and the one that is made. */
+  const onRecording = recording?.inHand === true ? recording : null
+  const held = recording !== null
+  useEffect(() => {
+    if (!held) useRecordingEntry.getState().letGo()
+  }, [held])
+  const entry: WindowEntry = onRecording ? RECORDING : what
+  const inHand = onRecording ? onRecording.choice.kind : format
+  const takeInHand = onRecording ? useRecordingEntry.getState().pick : settings.setFormat
+  const entries = switchEntries(context.factory ? WHAT_ORDER.filter(entryListed) : ['diagram'], held)
+  /** The switch goes to an entry. In Basic the diagram is the only entry of an export, and is not chosen. */
+  const enter = (to: WindowEntry): void => {
+    if (to === RECORDING) return useRecordingEntry.getState().take()
+    useRecordingEntry.getState().letGo()
+    if (context.factory) settings.setWhat(to)
+  }
+  const blocked = onRecording ? onRecording.rests : restsBecause(making, format, cannot, what)
   /** The settings as they are with another format in hand: what a ticked format is named and made with. */
   const withInHand = (one: ExportFormat) => ({ ...settings, format: one })
   /** The row under the formats is of the diagram, and of a dialog at rest. */
-  const embedListed = what === 'diagram'
+  const embedListed = entry === 'diagram'
   const embed = useEmbedRow((s) => s.inHand) && embedListed && !running
   useEffect(() => {
     if (!embedListed || running) useEmbedRow.getState().letGo()
@@ -128,6 +156,10 @@ function OpenExportDialog() {
     if (embed) return copyBlock()
     if (useExportRun.getState().phase === 'running' || blocked) return
     ownRun.current = true
+    if (onRecording) {
+      settings.keepRecording(onRecording.choice)
+      return void saveRecording(onRecording.choice)
+    }
     // A number that is still being typed is handed over when its field loses focus, which it is about to
     // anyway (focus goes to Cancel). Asked for now, so that the export is of the number on the screen.
     const typing = document.activeElement
@@ -164,7 +196,7 @@ function OpenExportDialog() {
   // An error belongs to the attempt it came from: choosing something else clears it.
   useEffect(() => {
     return () => useExportRun.getState().dismissError()
-  }, [format, what, settings.ticked])
+  }, [format, what, settings.ticked, onRecording?.choice.kind, onRecording?.choice.size])
 
   // When a run starts, whatever had focus is locked or gone (a format, an option, the Export button): focus
   // moves to Cancel, the one control left. It starts out false, so a dialog that opens already running (a
@@ -190,9 +222,9 @@ function OpenExportDialog() {
 
   // Keys that work anywhere in the dialog. On `document`, like the kit's own dialog handling, so they are seen
   // whichever part of the dialog has focus, and after a control inside has had its say.
-  const latest = useRef({ start, format, what, setFormat: settings.setFormat, embed, embedListed })
+  const latest = useRef({ start, format: inHand, what: entry, setFormat: takeInHand, embed, embedListed })
   useEffect(() => {
-    latest.current = { start, format, what, setFormat: settings.setFormat, embed, embedListed }
+    latest.current = { start, format: inHand, what: entry, setFormat: takeInHand, embed, embedListed }
   })
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -254,9 +286,12 @@ function OpenExportDialog() {
   }, [])
 
   // For an entry other than the diagram, what will be made is said at the head of the options, not here as well.
-  const summary = what === 'diagram' && making.length === 1 ? outputSummary(withInHand(making[0]), context) : ''
+  const summary = entry === 'diagram' && making.length === 1 ? outputSummary(withInHand(making[0]), context) : ''
+  /** What Export makes: the kind of the take, or what is ticked. */
+  const made = onRecording ? [inHand] : making
+  const fileNames = onRecording ? [exportFileName(onRecording.drawing, inHand)] : making.map((one) => outputFileName(withInHand(one), context))
   /** The format that is being made, named as its row in the list. */
-  const runName = formatEntry(runFormat ?? format, what).name
+  const runName = formatEntry(runFormat ?? inHand, entry).name
   const footer = running ? (
     <>
       <Progress className="xd__progress" value={progress} label={barLabel(message, runName, runAt, runOf)} />
@@ -283,19 +318,19 @@ function OpenExportDialog() {
   ) : (
     <>
       <div className="xd__file">
-        <FileNames key={making.join()} names={making.map((one) => outputFileName(withInHand(one), context))} />
-        {making.length > 1 ? <span className="xd__file-about">{SEVERAL_DOWNLOADS}</span> : summary && <span className="xd__file-about">{summary}</span>}
+        <FileNames key={made.join()} names={fileNames} />
+        {made.length > 1 ? <span className="xd__file-about">{SEVERAL_DOWNLOADS}</span> : summary && <span className="xd__file-about">{summary}</span>}
       </div>
       <Button onClick={close}>Cancel</Button>
       <Button variant="primary" icon={<Download />} shortcut="Enter" disabled={!!blocked} onClick={start}>
-        {making.length > 1 ? `Export ${making.length} files` : making.length === 1 ? `Export ${formatEntry(making[0], what).name}` : 'Export'}
+        {made.length > 1 ? `Export ${made.length} files` : made.length === 1 ? `Export ${formatEntry(made[0], entry).name}` : 'Export'}
       </Button>
     </>
   )
 
   return (
     <Dialog open onClose={close} title="Export" width={768} footer={footer}>
-      {context.factory && (
+      {entries.length > 1 && (
         <div className="xd__what" inert={running}>
           {/* The switch carries the same words as its name: said once. */}
           <span className="xd__what-label" aria-hidden>
@@ -304,25 +339,26 @@ function OpenExportDialog() {
           <Segmented
             wrap
             aria-label="What to export"
-            value={what}
-            onChange={settings.setWhat}
-            options={WHAT_ORDER.filter(entryListed).map((entry) => ({ value: entry, label: whatName(entry) }))}
+            value={entry}
+            onChange={enter}
+            options={entries.map((one) => ({ value: one, label: whatName(one) }))}
           />
         </div>
       )}
-      <div className={cx('xd', context.factory && 'xd--switch')} ref={root} inert={running}>
+      <div className={cx('xd', entries.length > 1 && 'xd--switch')} ref={root} inert={running}>
         <FormatList
-          what={what}
-          value={format}
-          onChange={leavingEmbed(settings.setFormat)}
-          ticked={making}
-          onPick={leavingEmbed(settings.pickFormat)}
+          what={entry}
+          value={inHand}
+          onChange={leavingEmbed(takeInHand)}
+          ticked={made}
+          oneAtATime={onRecording !== null}
+          onPick={leavingEmbed(onRecording ? takeInHand : settings.pickFormat)}
           onTick={settings.turnTick}
           onExport={start}
           unavailable={unavailable}
           under={embedListed ? { group: EMBED_WORDS.group, name: EMBED_WORDS.row, about: EMBED_WORDS.about, inHand: embed, onTake: useEmbedRow.getState().take, onDouble: copyBlock } : undefined}
         />
-        {embed ? <EmbedPanel /> : <OptionsPanel settings={settings} context={context} error={error} rests={blocked} unavailable={cannot[format]} busy={running} />}
+        {onRecording ? <RecordingPanel recording={onRecording} error={error} /> : embed ? <EmbedPanel /> : <OptionsPanel settings={settings} context={context} error={error} rests={blocked} unavailable={cannot[format]} busy={running} />}
       </div>
       {/* Always there, so that what it comes to say is announced; outside the part that is inert while running. */}
       <p className="xd__status" role="status">

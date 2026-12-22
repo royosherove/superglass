@@ -1,0 +1,272 @@
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { CANCEL, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+
+/*
+ * The kinds and the sizes of the film of a take, in the Export window on The recording, by a real pointer at
+ * 1280 x 720. The entry stands on the switch only while a take is held. A GIF in Full HD is a GIF of 1920 x 1080
+ * with fifteen pictures a second, as long as the take; a WebM as recorded has the shape of the canvas. The kind
+ * and the size of a saving are lit in the next window. A take of more than a minute is refused as a GIF in a
+ * sentence that names MP4, and MP4 stays lit. Cancel of the window, and the window closed in the middle, end a
+ * film of each kind with no file and the drawing as before.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const BASIC = 'app=basic&sample=tiny&mode=2d&shell=lean'
+const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, exact: true })
+/** The corner as it stands in the page, under the Export window too. */
+const cornerInPage = (page: Page) => page.locator('.record-corner')
+const reads = async (page: Page) => (await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
+const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', exact: true })
+const exportButton = (page: Page) => exportWindow(page).getByRole('button', { name: /^Export / })
+const entry = (page: Page, name: string) => exportWindow(page).getByRole('radio', { name, exact: true })
+const kind = (page: Page, format: string) => exportWindow(page).locator(`[role="option"][data-format="${format}"]`)
+const lit = (page: Page) => exportWindow(page).getByRole('option', { selected: true })
+
+/** The drawing, its steps of Undo, its mark and the view, as one text; the drawing itself is held by its identity. */
+const person = (page: Page) =>
+  page.evaluate(() => {
+    const { useDoc, useUI, bridge } = window.__app
+    const { doc, past, future, dirty, inGesture } = useDoc.getState()
+    const { viewMode, projection, selection, exporting } = useUI.getState()
+    const kept = window as unknown as { mine?: unknown }
+    kept.mine ??= doc
+    const pose = bridge.camera.getPose()
+    const round = (numbers: number[]) => numbers.map((value) => Math.round(value * 1000) / 1000)
+    const canvas = document.querySelector('canvas')!
+    return JSON.stringify({ itself: kept.mine === doc, steps: past.length, redo: future.length, dirty, held: inGesture(), look: [viewMode, projection, exporting], selection, pose: [round(pose.position), round(pose.target)], canvas: [canvas.width, canvas.height] })
+  })
+
+/** Record is on, and a take of a dragged shape is made and stopped after `rest` milliseconds more. Answers its length in milliseconds, to a few. */
+async function take(page: Page, rest = 700): Promise<number> {
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  const began = Date.now()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  const from = await shapeOnPage(page, await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0]))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 60, from.y + 30, { steps: 4 })
+  await page.mouse.move(from.x + 120, from.y + 60, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(rest)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  const length = Date.now() - began
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await viewAtRest(page)
+  return length
+}
+
+/** Save… of the corner: the Export window stands on The recording. */
+async function openOnTake(page: Page): Promise<void> {
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  await expect(entry(page, 'The recording')).toBeChecked()
+}
+
+/** A GIF as its blocks say it: the size of its screen, the count of its pictures and the sum of their delays in milliseconds. */
+function gifSaid(bytes: Buffer): { width: number; height: number; pictures: number; ms: number } {
+  expect(bytes.subarray(0, 6).toString('latin1')).toBe('GIF89a')
+  const table = (flags: number): number => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0)
+  let at = 13 + table(bytes[10])
+  let pictures = 0
+  let ms = 0
+  const blocks = (): void => {
+    while (bytes[at] !== 0) at += bytes[at] + 1
+    at += 1
+  }
+  while (at < bytes.length && bytes[at] !== 0x3b) {
+    if (bytes[at] === 0x21) {
+      if (bytes[at + 1] === 0xf9) ms += bytes.readUInt16LE(at + 4) * 10
+      at += 2
+      blocks()
+    } else if (bytes[at] === 0x2c) {
+      pictures += 1
+      at += 10 + table(bytes[at + 9]) + 1
+      blocks()
+    } else throw new Error(`no block of a GIF at ${at}`)
+  }
+  return { width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), pictures, ms }
+}
+
+/** The film, and what the case read of it, for a look where the run names a folder. */
+function keepForALook(path: string, name: string, said: object): void {
+  const look = process.env.RECORD_KINDS_LOOK
+  if (!look) return
+  copyFileSync(path, join(look, name))
+  writeFileSync(join(look, `${name}.json`), JSON.stringify(said, null, 1))
+}
+
+test('The recording stands on the switch only while a take is held: MP4 first and lit, then GIF and WebM, with no tick boxes; As recorded and Full HD', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  // No take: the window is the one of Basic, with no switch.
+  await page.evaluate(() => window.__app.useUI.getState().openDialog('export'))
+  await expect(exportWindow(page)).toBeVisible()
+  await expect(exportWindow(page).getByRole('radiogroup', { name: 'What to export' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(exportWindow(page)).toBeHidden()
+
+  await take(page)
+  await openOnTake(page)
+  await expect(exportWindow(page).getByRole('radiogroup', { name: 'What to export' }).getByRole('radio')).toHaveText(['The diagram', 'The recording'])
+  await expect(exportWindow(page).getByRole('option')).toHaveText([/^MP4A video for slides, it plays everywhere$/, /^GIFA looping animation, a minute at most$/, /^WebMA smaller video for the web$/])
+  await expect(lit(page)).toHaveAttribute('data-format', 'mp4')
+  await expect(exportWindow(page).locator('.xd__format-tick')).toHaveCount(0)
+  await expect(exportWindow(page).getByRole('radiogroup', { name: 'Size' }).getByRole('radio')).toHaveText(['As recorded', 'Full HD'])
+  await expect(exportWindow(page).getByRole('radio', { name: 'As recorded', exact: true })).toBeChecked()
+  await expect(exportWindow(page).locator('[data-summary]')).toHaveText(/^\d+ s, \d+ × \d+, 30 frames a second$/)
+  await expect(exportButton(page)).toHaveText(/^Export MP4/)
+
+  // The arrow keys walk the kinds, and what the window says follows.
+  await lit(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(lit(page)).toHaveAttribute('data-format', 'gif')
+  await expect(exportWindow(page).locator('[data-summary]')).toHaveText(/15 frames a second$/)
+  await expect(exportButton(page)).toHaveText(/^Export GIF/)
+  await exportWindow(page).getByRole('radio', { name: 'Full HD', exact: true }).click()
+  await expect(exportWindow(page).locator('[data-summary]')).toHaveText(/, 1920 × 1080, 15 frames a second$/)
+  await expect(exportWindow(page).getByText('The whole canvas fits inside.')).toBeVisible()
+
+  // The diagram is one press away, with its own list; back, the take is as it was picked.
+  await entry(page, 'The diagram').click()
+  await expect(exportWindow(page).getByRole('option').first()).toHaveAttribute('data-format', 'png')
+  await entry(page, 'The recording').click()
+  await expect(lit(page)).toHaveAttribute('data-format', 'gif')
+
+  // The take discarded under the window: the entry goes, and the window is on the diagram.
+  await page.keyboard.press('Escape')
+  await corner(page).getByRole('button', { name: DISCARD }).click()
+  await page.evaluate(() => window.__app.useUI.getState().openDialog('export'))
+  await expect(exportWindow(page).getByRole('radiogroup', { name: 'What to export' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('A GIF in Full HD is 1920 by 1080 with fifteen pictures a second, as long as the take, under the name of the drawing; the next window is lit on GIF and Full HD, and the drawing is as before', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  const length = await take(page)
+  const before = await person(page)
+  const name = await page.evaluate(() => window.__app.useDoc.getState().doc.name)
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await exportWindow(page).getByRole('radio', { name: 'Full HD', exact: true }).click()
+  const coming = page.waitForEvent('download')
+  const began = Date.now()
+  await exportButton(page).click()
+  const download = await coming
+  const made = Date.now() - began
+  expect(download.suggestedFilename()).toBe(`${name}.gif`)
+  const bytes = readFileSync(await download.path())
+  const said = gifSaid(bytes)
+  expect([said.width, said.height]).toEqual([1920, 1080])
+  expect(Math.abs(said.pictures - (length / 1000) * 15)).toBeLessThan(2 + length / 10_000)
+  expect(Math.abs(said.ms - length)).toBeLessThan(length / 10)
+  await expect(exportWindow(page)).toBeHidden()
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await viewAtRest(page)
+  expect(await person(page)).toBe(before)
+  keepForALook(await download.path(), 'take.gif', { ...said, bytes: bytes.length, takeMs: length, madeInMs: made })
+
+  // The browser keeps the kind and the size of the saving: the next window opens on them, after a reload too.
+  await openOnTake(page)
+  await expect(lit(page)).toHaveAttribute('data-format', 'gif')
+  await expect(exportWindow(page).getByRole('radio', { name: 'Full HD', exact: true })).toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'fullHd' })
+  expect(errors).toEqual([])
+})
+
+test('A WebM as recorded has the shape of the canvas and is handed over under the name of the drawing; the drawing is as before', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  test.skip(await page.evaluate(() => typeof VideoEncoder === 'undefined'), 'this browser has no encoder for a video')
+  const length = await take(page)
+  const before = await person(page)
+  const name = await page.evaluate(() => window.__app.useDoc.getState().doc.name)
+  await openOnTake(page)
+  await kind(page, 'webm').click()
+  const size = ((await exportWindow(page).locator('[data-summary]').textContent()) ?? '').match(/(\d+) × (\d+)/)!
+  const canvas = JSON.parse(before).canvas as [number, number]
+  expect([Number(size[1]), Number(size[2])]).toEqual([canvas[0] - (canvas[0] % 2), canvas[1] - (canvas[1] % 2)])
+  const coming = page.waitForEvent('download')
+  const began = Date.now()
+  await exportButton(page).click()
+  const download = await coming
+  const made = Date.now() - began
+  expect(download.suggestedFilename()).toBe(`${name}.webm`)
+  const bytes = readFileSync(await download.path())
+  expect([bytes.subarray(0, 4).toString('hex'), bytes.subarray(0, 64).includes('webm')]).toEqual(['1a45dfa3', true])
+  await expect(exportWindow(page)).toBeHidden()
+  await viewAtRest(page)
+  expect(await person(page)).toBe(before)
+  keepForALook(await download.path(), 'take.webm', { width: Number(size[1]), height: Number(size[2]), bytes: bytes.length, takeMs: length, madeInMs: made })
+  expect(errors).toEqual([])
+})
+
+test('A take of more than a minute is refused as a GIF in a sentence that names MP4, and never cut: the button rests on GIF, and MP4 is lit and can be made', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  await take(page)
+  // The take is made a minute and a second long in the page: nobody waits a minute here.
+  await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    useTake.setState({ take: { ...useTake.getState().take, length: 61_000 } })
+  })
+  await openOnTake(page)
+  await expect(lit(page)).toHaveAttribute('data-format', 'mp4')
+  await expect(exportButton(page)).toBeEnabled()
+  await kind(page, 'gif').click()
+  await expect(exportWindow(page).getByRole('alert')).toHaveText('A take of more than one minute cannot be saved as GIF. Save it as MP4.')
+  await expect(exportButton(page)).toBeDisabled()
+  await kind(page, 'mp4').click()
+  await expect(exportWindow(page).getByRole('alert')).toHaveCount(0)
+  await expect(exportButton(page)).toBeEnabled()
+  expect(errors).toEqual([])
+})
+
+for (const format of ['gif', 'webm'] as const) {
+  test(`Cancel of the window, and the window closed in the middle, end a film as ${format} with no file: the drawing, Undo and the view are as before, and the app says that nothing was saved`, async ({ page }) => {
+    const errors = await openApp(page, BASIC)
+    await viewAtRest(page)
+    test.skip(format === 'webm' && (await page.evaluate(() => typeof VideoEncoder === 'undefined')), 'this browser has no encoder for a video')
+    await take(page, 6000)
+    const before = await person(page)
+    let files = 0
+    page.on('download', () => void (files += 1))
+    /** Whether the app is saying that nothing was saved. (The sentence said again while it is up is not said twice: it is taken down before each way.) */
+    const saysStopped = () => page.evaluate((sentence) => window.__app.useUI.getState().toasts.some((toast: { message: string }) => toast.message === sentence), SAVING_STOPPED)
+    const takeDown = () =>
+      page.evaluate(() => {
+        const ui = window.__app.useUI.getState()
+        for (const toast of ui.toasts) ui.dismissToast(toast.id)
+      })
+
+    for (const ends of ['Cancel', 'the window closed'] as const) {
+      await takeDown()
+      await expect.poll(saysStopped).toBe(false)
+      await openOnTake(page)
+      await kind(page, format).click()
+      await exportButton(page).click()
+      await expect(exportWindow(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^[1-9]/)
+      await expect(cornerInPage(page)).toHaveText(CANCEL)
+      expect(JSON.parse(await person(page))).toMatchObject({ held: true })
+      if (ends === 'Cancel') await exportWindow(page).getByRole('button', { name: /^Cancel/ }).click()
+      else await page.evaluate(() => window.__app.useUI.getState().openDialog(null))
+      await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+      await expect.poll(saysStopped).toBe(true)
+      await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
+      await viewAtRest(page)
+      expect(await person(page)).toBe(before)
+      // The window that still stands is closed for the next way.
+      if (ends === 'Cancel') await exportWindow(page).getByRole('button', { name: /^Cancel/ }).click()
+      await expect(exportWindow(page)).toBeHidden()
+    }
+    await page.waitForTimeout(1000)
+    expect(files).toBe(0)
+    expect(errors).toEqual([])
+  })
+}

@@ -22,6 +22,8 @@ vi.mock('../../commands/images', () => ({ addImageFromFile: vi.fn(async () => nu
 vi.mock('../../ui/docTabs/openTabs', () => ({ inNewTab: (open: () => unknown) => open() }))
 // So would the commands of the view, of which the list of layers hidden here needs two lengths alone, by the reach that brings a layer back.
 vi.mock('../../commands/defs/view', () => ({ PAN_STEP: 0, ZOOM_STEP: 0 }))
+// And so would the hand of a program, which asks the take of Record whether it holds the stage: the session of a take comes with its player.
+vi.mock('../../record/takeSession', () => ({ useTake: { getState: () => ({ phase: 'idle', take: null }) } }))
 
 let host: HTMLDivElement
 let root: Root

@@ -222,8 +222,8 @@ describe('evenPresenting: an action that is obeyed although the person presents'
 })
 
 describe('the surface is the one that was', () => {
-  it('has thirteen action types, and the server’s wait is the sum of the page’s two and a margin', () => {
-    expect(UI_ACTION_TYPES).toEqual(['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow'])
+  it('has fourteen action types, and the server’s wait is the sum of the page’s two and a margin', () => {
+    expect(UI_ACTION_TYPES).toEqual(['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'])
     expect(REPORT_WAIT_MS).toBe(HAND_WAIT_MS + SETTLE_MS + 700)
   })
 })
@@ -268,7 +268,16 @@ describe('what a page says of its camera, its window, the layers set aside and t
     expect(text).not.toMatch(/The person is|Hidden here/)
     expect(text).toContain('This page does not have the keyboard: the person may be at another window.')
     expect(text).not.toMatch(/behind another window|Nobody is looking/)
-    expect(HAND_SAID).toEqual(['free', 'dragging', 'typing', 'turning the view', 'in a dialog'])
+    expect(HAND_SAID).toEqual(['free', 'dragging', 'typing', 'turning the view', 'in a dialog', 'playing a recording', 'saving a recording'])
+  })
+
+  it('says of a take that holds the stage that a recording plays or is saved, never that the person drags', () => {
+    const lines = (['playing a recording', 'saving a recording', 'dragging'] as const).map((hand) => describeView(readViewState({ ...said, hand }), reference()).split('\n').find((line) => line.includes('a view command waits')))
+    expect(lines).toEqual([
+      'A recording plays on the stage: a view command waits until it ends, and the record command "stop" ends it.',
+      'A recording on the stage is being saved as a film: a view command waits until it ends, and the record command "stop" ends it.',
+      'The person is dragging: a view command waits for their hand.',
+    ])
   })
 
   it('is the one sentence a view command ends with, by every door', () => {

@@ -1,6 +1,7 @@
 import { useRun } from '../../factory/runStore'
 import type { RunPart } from '../../factory/runStore'
 import { phasesFixture } from '../../model/phasesFixture'
+import { PNG } from '../../model/testing/pictures'
 import { useRemote } from '../../remote/status'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -102,6 +103,13 @@ function aPlainShape(runs: boolean): void {
   const box = useDoc.getState().addNode({ kind: 'box', layerId: useUI.getState().activeLayerId, x: 0, z: 600, label: 'Ledger' })
   select([box])
   if (runs) runCommand(GRADIENT_COMMAND)
+}
+
+/** The example's first shape selected, its explanation one picture: the command that shows the picture of an explanation large can run. */
+function aShapeExplainedByAPicture(): void {
+  const [shape] = Object.keys(useDoc.getState().doc.nodes)
+  useDoc.getState().explain([shape], [], { id: 'x_picture', blocks: [{ block: 'picture', src: PNG, alt: 'The gate' }] })
+  select([shape])
 }
 
 /** How each state of the table is reached from the example as it opens: Build, nothing selected, the lowest layer in hand. */
@@ -208,6 +216,11 @@ const ENTER: Record<ListState, () => void> = {
   RUNS: () => aPlainShape(true),
   RUNS_BASIC: () => {
     aPlainShape(true)
+    useUI.getState().setAppMode('basic')
+  },
+  PIC1: aShapeExplainedByAPicture,
+  PIC1_BASIC: () => {
+    aShapeExplainedByAPicture()
     useUI.getState().setAppMode('basic')
   },
 }

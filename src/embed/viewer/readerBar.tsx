@@ -9,15 +9,16 @@ import { useLayerTicks } from './layerTicks'
 import { PLATE } from './plateLook'
 import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
-import { BAR_NAME, BAR_WORDS, LAYER_WORDS, SCREEN_WORDS } from './readerBarWords'
+import { BAR_NAME, BAR_WORDS, LAYER_WORDS, SCREEN_WORDS, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
+import { useViewsOfTheBar } from './viewsOfTheBar'
 
 /**
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
  * 3D, fits the drawing and zooms it, and whose last control shows the diagram on the whole screen and brings
  * the reader back, where the browser could give the whole screen to this frame. While the frame has the whole
- * screen the bar is longer by a word that the drawing has something for: "Layers", with a list under it
- * (./layerTicks.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
+ * screen the bar is longer by the words that the drawing has something for, each with a list under it:
+ * "Layers" (./layerTicks.tsx) and "Views" (./viewsOfTheBar.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
  * the keyboard, while its list is open, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
  * the keyboard (./readerBarActs.ts).
@@ -31,6 +32,9 @@ const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right:
 
 /** The plate of the bar, with its controls in a row. */
 const BAR: CSSProperties = { display: 'flex', alignItems: 'center', gap: '2px', padding: '2px', ...PLATE }
+/** A bar that has the word "Views" folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
+const FOLDS: CSSProperties = { flexWrap: 'wrap', justifyContent: 'center' }
+const TO_THE_SIDES: CSSProperties = { padding: 0 }
 const STANDS: CSSProperties = { opacity: 1, pointerEvents: 'auto' }
 /** Not drawn, and no press meets it; the keyboard still finds its controls, and then it stands. */
 const AWAY: CSSProperties = { opacity: 0, pointerEvents: 'none' }
@@ -77,6 +81,18 @@ function fromTheKeyboard(control: Element): boolean {
   }
 }
 
+/** A word of the bar that has a list under it. */
+interface WithAList {
+  turn: () => void
+  close: () => void
+}
+
+/** The press on a word: its list opens or closes, and the list of the other word closes, so that one list is open at the most. */
+const oneList = (pressed: WithAList, other: WithAList) => (): void => {
+  other.close()
+  pressed.turn()
+}
+
 export function ReaderBar() {
   const in3d = useUI((ui) => ui.viewMode === '3d')
   const [heard, hear] = useReducer(hearing, NOTHING_HEARD)
@@ -99,7 +115,8 @@ export function ReaderBar() {
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
   const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
   const layers = useLayerTicks(hasScreen)
-  const listed = layers.list !== null
+  const views = useViewsOfTheBar(hasScreen)
+  const listed = layers.list !== null || views.list !== null
   useEffect(() => hear(listed ? 'list opened' : 'list closed'), [listed])
 
   const drawn = ({ name, shows, does, keys, inUse, open, sign, run }: Drawn) => (
@@ -120,8 +137,8 @@ export function ReaderBar() {
   const control = (name: BarControl, more?: { inUse?: boolean; sign?: boolean }) =>
     drawn({ name, ...BAR_WORDS[name], keys: { said: BAR_ACTS[name].keys.join(' '), shown: keyShown(name) }, run: BAR_ACTS[name].run, ...more })
   return (
-    <div style={PLACE}>
-      <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
+    <div style={views.offered ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
+      <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(views.offered ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
         {control('flat', { inUse: !in3d })}
         {control('space', { inUse: in3d })}
         <span style={RULE} />
@@ -132,8 +149,16 @@ export function ReaderBar() {
         {layers.offered && <span style={RULE} />}
         {layers.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'layers', ...LAYER_WORDS, open: listed, run: layers.turn })}
+            {drawn({ name: 'layers', ...LAYER_WORDS, open: layers.list !== null, run: oneList(layers, views) })}
             {layers.list}
+          </span>
+        )}
+        {views.offered && <span style={RULE} />}
+        {views.offered && (
+          <span style={WITH_A_LIST}>
+            {drawn({ name: 'views', ...VIEW_WORDS, open: views.list !== null, run: oneList(views, layers) })}
+            {views.list}
+            {views.said}
           </span>
         )}
         {screenOffered && <span style={RULE} />}

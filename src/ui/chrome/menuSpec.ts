@@ -593,10 +593,11 @@ const VIEW: MenuSpec = {
     sep,
     // What the diagram stands on: the colour behind it, then its grid, its layers' sheets and its shadows. One
     // row for all of it, which is also what a right click on the canvas offers; it makes the room the three
-    // modes at the foot of this menu take (see Interface). "More colours…" is worded here, under the five.
+    // modes at the foot of this menu take (see Interface). "More colours…" and "A picture…" are worded here, under the five.
     sub('Canvas', [
       list('backgrounds'),
       later('view.background.custom', 'More colours…'),
+      later('view.background.picture', 'A picture…'),
       sep,
       cmd('view.grid', 'Show grid'),
       cmd('view.snap', 'Snap to grid'),

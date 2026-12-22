@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -176,7 +176,8 @@ export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string |
   // After --work: the piece of work the tab follows, as the run says it, and why when it is not the one asked for.
   const follows = sent.following === undefined ? '' : sent.note !== undefined ? ` ${sent.note}` : sent.following === null ? '' : ` Following ${JSON.stringify(sent.following)}.`
   const went = sent.moved ? ` The tab was showing another diagram, so it was taken to ${sent.diagram === undefined || sent.diagram === 'root' ? 'the main diagram' : `sub-diagram ${sent.diagram}`} first.` : ''
-  const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so nobody saw it. ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
+  const records = verb === 'record'
+  const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so ${records ? `nothing was done. ${RECORD_NEEDS_A_TAB}` : 'nobody saw it.'} ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
   const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
   // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
   const dropped = droppedSaid(sent)
@@ -191,7 +192,7 @@ export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string |
   const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
   return {
     json: { id: sent.id, server: asked.server, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
-    text: dropped ?? refused ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
+    text: dropped ?? refused ?? (records && sent.tabs > 0 ? recordAnswered(sent) : `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`),
     exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : refused !== null ? EXIT.refused : EXIT.ok,
   }
 }
@@ -362,6 +363,12 @@ export function viewActions(
       if (does === undefined && only.length === 0 && !options.all) usage(`"view flow" needs one of ${FLOW_VERBS.join(', ')}, or --only <shape>, or --all.`)
       return [{ type: 'flow', ...(does === undefined ? {} : { do: does }), ...(only.length > 0 ? { only: [...only] } : options.all ? { only: [] } : {}) }]
     }
+    case 'record': {
+      const [word, ...more] = rest
+      const does = RECORD_VERBS.find((one) => one === word)
+      if (does === undefined || more.length > 0) return usage(`"view record" takes one of ${RECORD_VERBS.join(', ')} after it, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`)
+      return [{ type: 'record', do: does }]
+    }
     case 'breakpoint': {
       const [word, ...shape] = rest
       if (word === undefined) usage(`"view breakpoint" needs one of ${BREAKPOINT_WORDS}.`)
@@ -386,7 +393,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
 present, which slide is up).
@@ -424,6 +431,11 @@ dropped whole and says so.
   flow [play|pause|stop]     play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
                              colour legend above the play bar; with --all, every colour again
+  record <start|stop|play|discard>
+                             Record of the Basic interface, as the button at the top right of the canvas:
+                             start a take of what happens on the canvas, stop it, play the take that is
+                             held, or discard it; needs a tab that a person has open in Basic; the answer
+                             says how the take stands; the person saves it as a film with Save beside Play
   breakpoint <set|clear> <shape>
   breakpoint <clear-all|put-back|next|back>
                              what the person does with a breakpoint, by their own commands: set one on
@@ -507,6 +519,7 @@ Examples
   ${NAME.command} view checkout say "Showing the order path" --tone success
   ${NAME.command} view bike-share flow play --only "Rider [Person]"
   ${NAME.command} view bike-share flow --all
+  ${NAME.command} view bike-share record start
   ${NAME.command} view ticket-line breakpoint set "Review agent"
   ${NAME.command} view ticket-line breakpoint next
   ${NAME.command} view bike-share present

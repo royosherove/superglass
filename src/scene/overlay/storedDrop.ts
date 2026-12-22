@@ -22,7 +22,8 @@ import { notify } from './notify'
  * A dropped file that goes to the drawing's store (src/remote/files.ts: the Superglass server's where one is, else
  * inside the drawing) and becomes a shape that names its entry: a picture where a server is, and any file no
  * shape is drawn from, a 3D model among them. It is stored once, before its shape exists, and only where the
- * active layer takes its shape: every door goes by `storeForShape` and `standOnEntry`.
+ * active layer takes its shape: every door goes by `storeForShape` and `standOnEntry`. A picture that a person
+ * gives goes by `storePicture`, for a shape and for what needs no layer (the canvas) alike.
  */
 
 /** The drop that a file is of, as the store's door tells it of a refusal. */
@@ -44,20 +45,27 @@ async function keptInside(blob: Blob): Promise<DocFile | undefined> {
 }
 
 /**
- * Stores a dropped file for the shape that will name it. The layer is asked first: where it takes no shapes it
- * says so itself, and nothing is stored or sent. What the drawing keeps inside already is not sent to the server:
- * its entry is answered as it is. Null also where the store did not take the file, after its sentence was said:
- * by the drop (`drop`) where the reason is one that many of its files share, else here.
- * `dropped`: the name of the file that was let go, where what is stored is something that the page made of it.
+ * Stores a file that a person gave. What the drawing keeps inside already is not sent to the server: its entry
+ * is answered as it is. Null where the store did not take the file, after its sentence was said: by the drop
+ * (`drop`) where the reason is one that many of its files share, else here.
+ * `given`: the name of the file that the person gave, where what is stored is something that the page made of it.
  */
-export async function storeForShape(blob: Blob, name: string, drop?: OfDrop, dropped = name): Promise<DocFile | null> {
-  if (!layerForNewShapes()) return null
+async function storeGiven(blob: Blob, name: string, drop: OfDrop | undefined, given: string): Promise<DocFile | null> {
   const inside = await keptInside(blob)
   if (inside !== undefined) return inside
-  const stored = await storeFile(blob, name, dropped)
+  const stored = await storeFile(blob, name, given)
   if (stored.ok) return stored.entry
   if (!drop?.refused(stored)) notify(stored.error, 'error')
   return null
+}
+
+/**
+ * Stores a dropped file for the shape that will name it (`storeGiven`). The layer is asked first: where it takes
+ * no shapes it says so itself, and nothing is stored or sent.
+ * `dropped`: the name of the file that was let go, where what is stored is something that the page made of it.
+ */
+export async function storeForShape(blob: Blob, name: string, drop?: OfDrop, dropped = name): Promise<DocFile | null> {
+  return layerForNewShapes() ? storeGiven(blob, name, drop, dropped) : null
 }
 
 /**
@@ -92,14 +100,37 @@ async function drawn(file: File, light: boolean, side?: number): Promise<DrawnPi
 
 
 /**
- * What of a dropped picture goes to the store: the page's own drawing of it and never the file, whose bytes may
- * say where and with what a photo was taken (no place and no device leaves the page unasked). It is drawn within
- * the store's bound on a picture's side, and as small as main keeps a picture where that drawing is over the
- * store's bound on a picture's bytes.
+ * What of a picture that a person gave goes to the store: the page's own drawing of it and never the file, whose
+ * bytes may say where and with what a photo was taken (no place and no device leaves the page unasked). Where
+ * the Superglass server is, it is drawn within the store's bound on a picture's side, and as small as main keeps
+ * a picture where that drawing is over the store's bound on a picture's bytes. With no server the drawing keeps
+ * it inside itself, so it is drawn as small as main keeps a picture.
  */
 async function forStore(file: File, light: boolean): Promise<DrawnPicture> {
+  if (!useRemote.getState().connected) return drawn(file, light)
   const large = await drawn(file, light, FILE_LIMITS.pictureSide)
   return large.blob.size <= FILE_LIMITS.pictureBytes ? large : drawn(file, light)
+}
+
+/** A picture that the store took: its entry, and the size that the file of the picture says. */
+export interface StoredPicture {
+  entry: DocFile
+  natural: PixelSize
+}
+
+/**
+ * THE DOOR OF A PICTURE THAT A PERSON GIVES, for whatever will name it: a picture shape, or the canvas, which
+ * needs no layer, so none is asked here. The page's own drawing of the file is stored (`forStore`, `storeGiven`)
+ * and its entry answered; the caller lays that entry in the table of the drawing and names its id. Null where
+ * the store did not take the picture, after its sentence was said. It rejects with the error of the door of
+ * pictures (`encode` of src/commands/images.ts) where the page draws no picture of the file: nothing was stored
+ * or sent then, and the caller says why.
+ * @param light an SVG is drawn light (`encode`)
+ */
+export async function storePicture(file: File, light: boolean, drop?: OfDrop): Promise<StoredPicture | null> {
+  const picture = await forStore(file, light)
+  const entry = await storeGiven(picture.blob, picture.name, drop, file.name)
+  return entry && { entry, natural: picture.natural }
 }
 
 /**
@@ -110,11 +141,12 @@ async function forStore(file: File, light: boolean): Promise<DrawnPicture> {
  */
 export async function addDroppedPicture(file: File, at: Vec2 | undefined, light: boolean, drop?: OfDrop): Promise<ID | null> {
   if (!useRemote.getState().connected) return addImageFromFile(file, at, light)
-  const picture = await forStore(file, light).catch(() => null)
+  // The layer is asked before the door, as for any file of a shape: where it takes no shapes nothing is drawn, stored or sent.
+  if (!layerForNewShapes()) return null
+  const picture = await storePicture(file, light, drop).catch(() => undefined)
   // One that cannot be read goes the road that keeps it inside, which says why it cannot.
-  if (picture === null) return addImageFromFile(file, at, light)
-  const stored = await storeForShape(picture.blob, picture.name, drop, file.name)
-  return stored && standOnEntry('copy', file.name, stored, { label: shapeNameOf(file.name), size: imageFootprint(picture.natural) }, at)
+  if (picture === undefined) return addImageFromFile(file, at, light)
+  return picture && standOnEntry('copy', file.name, picture.entry, { label: shapeNameOf(file.name), size: imageFootprint(picture.natural) }, at)
 }
 
 const PAPER = '#f4f5f7'

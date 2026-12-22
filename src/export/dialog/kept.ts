@@ -3,6 +3,8 @@ import { snapToStep } from '../../ui/kit/numeric'
 import type { CaptureFraming } from '../capture'
 import { EXPORT_WHAT, exportsAs, isExportFormat, isExportWhat } from '../index'
 import type { ExportWhat } from '../index'
+import { TAKE_KINDS, TAKE_SIZES } from '../recording'
+import type { VideoFormat } from '../video'
 import {
   CAMERA_TURNS,
   DEFAULT_SETTINGS,
@@ -40,7 +42,7 @@ import type { BackgroundChoice, ExportSettings, RecordChoice, RunSettings } from
 const KEY = browserKey('export')
 
 /** The settings that are kept. The ticks and a range of steps are not: every dialog begins with its own. */
-export const KEPT_FIELDS = ['what', 'format', 'lastFormat', 'background', 'backgroundColor', 'picture', 'drawing', 'pages', 'video', 'model', 'run'] as const
+export const KEPT_FIELDS = ['what', 'format', 'lastFormat', 'background', 'backgroundColor', 'picture', 'drawing', 'pages', 'video', 'model', 'run', 'recording'] as const
 
 export type KeptChoices = Pick<ExportSettings, (typeof KEPT_FIELDS)[number]>
 
@@ -102,7 +104,7 @@ function lastFormats(kept: unknown): KeptChoices['lastFormat'] {
 
 /** The choices that were kept, read field by field: the ONE reader of what the browser kept. Nothing kept: the defaults. */
 export function keptChoices(kept: object | null): KeptChoices {
-  const { what, format, background, backgroundColor, picture, drawing, pages, video, model, run } = DEFAULT_SETTINGS
+  const { what, format, background, backgroundColor, picture, drawing, pages, video, model, run, recording } = DEFAULT_SETTINGS
   const fields = fieldsOf(kept)
   const side = within(MIN_CUSTOM_SIDE, MAX_CUSTOM_SIDE, 1)
   return {
@@ -131,6 +133,7 @@ export function keptChoices(kept: object | null): KeptChoices {
     }),
     model: group(model, own(fields, 'model'), { sheets: isSwitchOrUnset, labels: isSwitch, base: isSwitch }),
     run: group(run, own(fields, 'run'), { hidden: isSwitch, record: oneOf(RECORDS), stretch: oneOf(STRETCHES), speed: oneOf<number>(RECORD_SPEEDS), clipName: isSwitchOrUnset, pictureName: isSwitchOrUnset }),
+    recording: group(recording, own(fields, 'recording'), { kind: oneOf<VideoFormat>(TAKE_KINDS), size: oneOf(TAKE_SIZES) }),
   }
 }
 

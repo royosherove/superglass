@@ -12,6 +12,7 @@ import type { SegmentedOption } from '../kit'
 import { endGesture, patchSettings, setFlowSpeed, setShowCounters } from './edits'
 import { useRegistryVersion } from '../rail/run'
 import { chordOf, oneUndoStep } from './bind'
+import { CanvasPictureRow } from './CanvasPictureRow'
 import { Lead, Tip } from './fields'
 import { GridLookRow } from './GridLookRow'
 import { KeptSection } from './KeptSection'
@@ -178,6 +179,7 @@ function Canvas() {
           />
         </Row>
       </Field>
+      <CanvasPictureRow />
       <Field label="Grid size">
         <NumberField
           aria-label="Grid size"

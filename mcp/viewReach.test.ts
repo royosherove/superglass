@@ -483,12 +483,12 @@ describe('the data flow for agents is said in the same words everywhere', () => 
 })
 
 describe('the surface stays what it was', () => {
-  it('thirty-six tools, thirteen action types, and the new words are arguments of the tools that were there', async () => {
+  it('thirty-six tools, fourteen action types, and the new words are arguments of the tools that were there', async () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(36)
-    expect(UI_ACTION_TYPES).toHaveLength(13)
+    expect(UI_ACTION_TYPES).toHaveLength(14)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'diagram', 'drawing'])
+    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'orbit', 'projection', 'flow', 'flowOnly', 'record', 'diagram', 'drawing'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
   })
@@ -568,5 +568,47 @@ describe('a breakpoint by the three doors: one action, sent on as it was asked, 
     const tool = tools.find((one) => one.name === 'show_scenario')
     expect(tool?.description).toContain('"breakpoint" alone changes no interface, no view and no scenario')
     expect(JSON.stringify(tool?.inputSchema.properties?.breakpoint)).toContain('also pauses the data flow of the Basic interface')
+  })
+})
+
+describe('record: one word by the three doors', () => {
+  const STARTED = 'Recording. Send "stop" to end the take.'
+  const NOTHING = 'No take is held, so there is nothing to discard.'
+
+  it('relays the action with its word, and each door answers with the sentence of the page', async () => {
+    const [route, toRoute] = await Promise.all([apiWhole({ type: 'record', do: 'start' }), page.takes(() => [STARTED])])
+    const [command, toCommand] = await Promise.all([cliWhole(['record', 'start']), page.takes(() => [STARTED])])
+    const [tool, toTool] = await Promise.all([mcpWhole('set_view', { record: 'start' }), page.takes(() => [STARTED])])
+    for (const taken of [toRoute, toCommand, toTool]) expect(taken.actions).toEqual([{ type: 'record', do: 'start' }])
+    expect(route.body.did).toEqual([STARTED])
+    expect(command).toEqual({ code: EXIT.ok, out: STARTED, err: '' })
+    expect(tool).toEqual({ isError: false, text: STARTED })
+  })
+
+  it('what the page refuses ends the command as a refusal and the tool with an error, in the sentence of the page', async () => {
+    const [command] = await Promise.all([cliWhole(['record', 'discard']), page.takes(() => [refusedBecause(NOTHING)])])
+    expect(command).toEqual({ code: EXIT.refused, out: NOTHING, err: '' })
+    const [tool] = await Promise.all([mcpWhole('set_view', { record: 'discard' }), page.takes(() => [refusedBecause(NOTHING)])])
+    expect(tool).toEqual({ isError: true, text: NOTHING })
+  })
+
+  it('goes alone in a call of the tool, takes its four words alone, and is an error where nobody has the diagram open', async () => {
+    await expect(byMcp('set_view', { record: 'start', mode: '3d' })).rejects.toThrow('"record" goes alone: it starts, stops, plays or discards a take. Send what changes the view in a call of its own.')
+    await expect(byMcp('set_view', { record: 'save' })).rejects.toThrow()
+    expect((await apiWhole({ type: 'record', do: 'save' })).body.error).toBe('actions[0] (record): "do" must be one of "start", "stop", "play", "discard", not "save".')
+    expect((await cliWhole(['record'])).err).toContain('"view record" takes one of start, stop, play, discard after it, not nothing.')
+    await client.callTool({ name: 'create_diagram', arguments: { name: 'Empty yard' } })
+    const alone = await mcpWhole('set_view', { id: 'empty-yard', record: 'start' })
+    expect(alone.isError).toBe(true)
+    expect(alone.text).toMatch(/^Nobody has this diagram open in the app, so nothing was done\. Record needs a tab that a person has open in the Basic interface\. The user can open it at http/)
+    // The next list that the page takes is the next one sent: none of these reached it.
+    expect((await through(() => byCli(['show-all']))).actions).toEqual([{ type: 'showAll' }])
+  })
+
+  it('the tools say the argument and the state in their descriptions', async () => {
+    const { tools } = await client.listTools()
+    expect(JSON.stringify(tools.find((tool) => tool.name === 'set_view')?.inputSchema.properties?.record)).toContain('turns the tab Record on and begins a take')
+    expect(tools.find((tool) => tool.name === 'set_view')?.description).toContain('"record" starts or stops a take of what happens on the canvas, plays it or discards it')
+    expect(tools.find((tool) => tool.name === 'get_view')?.description).toContain('whether a take is being recorded, held or played and how long it is')
   })
 })

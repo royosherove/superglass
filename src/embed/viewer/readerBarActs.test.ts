@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { viewCommands, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
+import { PAN_STEP as PAN_OF_THE_APP, viewCommands, WAYS, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
 import { formatChord, isFunctionKey } from '../../commands/registry'
 import { onScreen } from '../../commands/screen'
 import { installScreenStandIn } from '../../commands/screenStandIn'
@@ -9,7 +9,7 @@ import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { BAR_ACTS, controlOfKey, isTheWayOut, keyShown, OUT_KEY, outKeyShown, turnScreen, ZOOM_STEP } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, isTheWayOut, keyOfTheScreen, keyShown, moveTheDrawing, OUT_KEY, outKeyShown, PAN_STEP, turnScreen, ZOOM_STEP } from './readerBarActs'
 import type { BarControl } from './readerBarWords'
 
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
@@ -132,8 +132,10 @@ describe('what the controls of the bar do', () => {
   })
 })
 
+/** The whole screen of the browser, which jsdom has not. */
+const screen = installScreenStandIn()
+
 describe('the whole screen, turned by the last control of the bar', () => {
-  const screen = installScreenStandIn()
   beforeEach(() => {
     screen.reset()
     useDoc.getState().setDocument(createDocument('A drawing'))
@@ -189,5 +191,52 @@ describe('the whole screen, turned by the last control of the bar', () => {
       await turnScreen()
       expect([onScreen(), isTheWayOut(key('Escape', 'Escape'))]).toEqual([false, true])
     })
+  })
+})
+
+describe('the keys of a drawing whose frame has the whole screen', () => {
+  const camera = { panBy: vi.fn() }
+  const asked = (typed: string, views: number, held: KeyboardEventInit = {}) => keyOfTheScreen(key(typed, typed, held), views)
+  beforeEach(() => {
+    screen.reset()
+    screen.change(document.documentElement)
+    bridge.camera = camera as unknown as CameraApi
+  })
+  afterEach(() => {
+    screen.reset()
+    bridge.camera = null
+    vi.clearAllMocks()
+  })
+
+  it('the arrows move a drawing as the arrows of the app do: each the same way, by the same step', () => {
+    WAYS.forEach((way) => {
+      const move = asked(way.key, 0)
+      if (move && 'move' in move) moveTheDrawing(move.move)
+    })
+    expect([PAN_STEP, camera.panBy.mock.calls]).toEqual([PAN_OF_THE_APP, WAYS.map(({ x, y }) => [x * PAN_OF_THE_APP, y * PAN_OF_THE_APP])])
+  })
+
+  it('with two saved views or more Right and Page Down walk one view on, Left and Page Up one back and Home to the first; Up, Down and End ask nothing', () => {
+    expect(['ArrowRight', 'PageDown', 'ArrowLeft', 'PageUp', 'Home', 'ArrowUp', 'ArrowDown', 'End'].map((typed) => asked(typed, 2))).toEqual([{ walk: 1 }, { walk: 1 }, { walk: -1 }, { walk: -1 }, { walk: 'first' }, undefined, undefined, undefined])
+  })
+
+  it('with fewer than two only the four arrows ask something, and a letter, a digit or a word that an object knows by itself asks nothing with any count of views', () => {
+    expect([['PageDown', 'PageUp', 'Home'].map((typed) => asked(typed, 1)), ['l', 'v', '1', 'Backspace', 'constructor', 'toString'].flatMap((typed) => [asked(typed, 0), asked(typed, 5)])]).toEqual([[undefined, undefined, undefined], Array.from({ length: 12 }, () => undefined)])
+  })
+
+  it('a key held down walks one view and moves the drawing again and again; with Shift, Ctrl, Cmd or Alt a key is the browser’s', () => {
+    const held = ['shiftKey', 'ctrlKey', 'metaKey', 'altKey'].flatMap((with_) => [asked('ArrowRight', 3, { [with_]: true }), asked('ArrowRight', 0, { [with_]: true })])
+    expect([asked('ArrowRight', 3, { repeat: true }), asked('ArrowRight', 0, { repeat: true }), held.every((none) => none === undefined)]).toEqual([undefined, { move: [1, 0] }, true])
+  })
+
+  it('in the small frame none of them asks anything: the keys are the page’s', () => {
+    screen.reset()
+    expect(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home'].flatMap((typed) => [asked(typed, 0), asked(typed, 3)]).every((none) => none === undefined)).toBe(true)
+  })
+
+  it('no key of them is a function key, and before the stage has a camera a move does nothing and throws nothing', () => {
+    bridge.camera = null
+    expect([['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home'].some(isFunctionKey), () => moveTheDrawing([1, 0])]).toEqual([false, expect.any(Function)])
+    expect(() => moveTheDrawing([1, 0])).not.toThrow()
   })
 })

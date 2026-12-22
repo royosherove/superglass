@@ -13,13 +13,14 @@ import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { takeChosenFiles } from './FileDrop'
-import { addDroppedPicture, addFileShape } from './storedDrop'
+import { addDroppedPicture, addFileShape, storePicture } from './storedDrop'
 
-/** What the page draws of any picture in this test: jsdom draws none. */
+/** What the page draws of any picture in this test: jsdom draws none. A row may say what the door of pictures answers instead. */
 const DRAWING = 'the picture alone'
+const door = vi.hoisted(() => ({ encode: vi.fn() }))
 vi.mock('../../commands/images', async (original) => ({
   ...(await original<typeof import('../../commands/images')>()),
-  encode: () => Promise.resolve({ dataUrl: `data:image/jpeg;base64,${btoa(DRAWING)}`, natural: { width: 800, height: 600 } }),
+  encode: door.encode,
 }))
 
 const PDF = '%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n'
@@ -57,6 +58,8 @@ function layerTakesNoShapes(state: { locked: true } | { visible: false }): strin
 }
 
 beforeEach(() => {
+  door.encode.mockReset()
+  door.encode.mockImplementation(() => Promise.resolve({ dataUrl: `data:image/jpeg;base64,${btoa(DRAWING)}`, natural: { width: 800, height: 600 } }))
   useDoc.getState().newDocument('Shop')
   useUI.setState({ activeLayerId: doc().layers[0].id, toasts: [] })
 })
@@ -354,5 +357,110 @@ describe('a drawing that came with an entry of more bytes inside than a drawing 
     expect(kept.size).toBe(0)
     expect(said()).toEqual([added('drawing')])
     expect(fileOfShape()).toBe('f1')
+  })
+})
+
+describe('storePicture: the door of a picture that a person gives, before a shape or the canvas names it', () => {
+  /** A page with no server, where every request would be kept. */
+  function noServer(): unknown[] {
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', (address: unknown) => {
+      sent.push(address)
+      return Promise.reject(new Error('no server'))
+    })
+    return sent
+  }
+
+  it('with no server keeps the page\'s own drawing inside the entry that it answers, at the side that the door of pictures keeps, and never a byte of the file', async () => {
+    const sent = noServer()
+    const before = doc()
+    const file = photo()
+    const stored = await storePicture(file, false)
+    expect(door.encode.mock.calls).toEqual([[file, false, undefined]])
+    expect(stored?.entry).toMatchObject({ name: 'holiday.jpg', bytes: DRAWING.length })
+    expect(atob(stored?.entry.data?.split(',')[1] ?? '')).toBe(DRAWING)
+    expect(stored?.natural).toEqual({ width: 800, height: 600 })
+    expect(sent).toEqual([])
+    expect(doc()).toBe(before)
+  })
+
+  it('with no server refuses a drawing of more bytes than a drawing keeps inside itself, in the sentence of the store', async () => {
+    const sent = noServer()
+    door.encode.mockResolvedValue({ dataUrl: `data:image/png;base64,${btoa('p'.repeat(FILE_LIMITS.inside + 1))}`, natural: { width: 1600, height: 1600 } })
+    expect(await storePicture(photo(), false)).toBeNull()
+    expect(said()).toEqual([fileWords.tooLargeInside('holiday.png', FILE_LIMITS.inside + 1)])
+    expect(sent).toEqual([])
+  })
+
+  it('where the Superglass server is, sends the drawing within the bounds of the store and answers an entry without bytes; no layer is asked', async () => {
+    const sent = server(201, PHOTO_CARD)
+    lockLayer()
+    const file = photo()
+    const stored = await storePicture(file, false)
+    expect(door.encode.mock.calls).toEqual([[file, false, FILE_LIMITS.pictureSide]])
+    expect(sent.map((one) => one.address)).toEqual(['/api/files?name=holiday.jpg'])
+    expect((sent[0].body as Blob).size).toBe(DRAWING.length)
+    expect(stored?.entry.data).toBeUndefined()
+    expect(said()).toEqual([])
+  })
+
+  it('where the Superglass server is, does not send a drawing that the open drawing keeps inside already: that entry is answered', async () => {
+    const copy = entry('holiday.jpg', { ...factsOf(new TextEncoder().encode(DRAWING)), type: 'image/jpeg' }, { data: `data:image/jpeg;base64,${btoa(DRAWING)}` })
+    useDoc.getState().apply((draft) => void (draft.files = { f1: copy }))
+    const sent = server(201, PHOTO_CARD)
+    expect((await storePicture(photo(), false))?.entry).toEqual(copy)
+    expect(sent).toEqual([])
+  })
+
+  it.each([
+    ['with no server', false],
+    ['where the Superglass server is', true],
+  ])('%s a full table says so by the name of the file that was given, before anything is stored or sent', async (_, connected) => {
+    useDoc.getState().apply((draft) => void Object.assign(draft, namedTableOf(FILE_LIMITS.entries)))
+    const sent = connected ? server(201, PHOTO_CARD) : noServer()
+    const before = doc()
+    expect(await storePicture(photo(), false)).toBeNull()
+    expect(sent).toEqual([])
+    expect(doc()).toBe(before)
+    expect(said()).toEqual([fileWords.tableFullNamed('holiday.png')])
+  })
+
+  it.each([
+    ['with no server', false],
+    ['where the Superglass server is', true],
+  ])('%s hands on the error of the door of pictures where the page draws none: nothing is stored, sent or said here', async (_, connected) => {
+    const sent = connected ? server(201, PHOTO_CARD) : noServer()
+    const why = new Error('The picture could not be decoded')
+    door.encode.mockRejectedValue(why)
+    await expect(storePicture(photo(), false)).rejects.toBe(why)
+    expect(sent).toEqual([])
+    expect(said()).toEqual([])
+  })
+
+  it('says the sentence of a server that takes no more files this minute, and answers nothing', async () => {
+    const sent = server(429, { error: fileWords.tooMany })
+    expect(await storePicture(photo(), false)).toBeNull()
+    expect(sent).toHaveLength(1)
+    expect(said()).toEqual([fileWords.tooMany])
+  })
+
+  it('tells the drop of a refusal that many of its files share, and then says nothing itself', async () => {
+    server(429, { error: fileWords.tooMany })
+    const refused = vi.fn(() => true)
+    expect(await storePicture(photo(), false, { refused })).toBeNull()
+    expect(refused).toHaveBeenCalledWith(expect.objectContaining({ ok: false, why: 'too-many' }))
+    expect(said()).toEqual([])
+  })
+})
+
+describe('a dropped picture that the page cannot draw, where the Superglass server is', () => {
+  it('goes the road that keeps a picture inside its shape, which says why it was not added: nothing is sent', async () => {
+    const sent = server(201, PHOTO_CARD)
+    door.encode.mockRejectedValue(new Error('The picture could not be decoded'))
+    // That road reads the file itself, which jsdom cannot: a file that says another kind is turned away at its first step.
+    const page = new File(['<p>'], 'holiday.png', { type: 'text/html' })
+    expect(await addDroppedPicture(page, { x: 0, z: 0 }, false)).toBeNull()
+    expect(sent).toEqual([])
+    expect(said()).toEqual(['That file is not a picture. Images such as PNG, JPEG, SVG or WebP can be added.'])
   })
 })

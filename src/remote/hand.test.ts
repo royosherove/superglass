@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HAND_WAIT_MS } from '../api/view'
 import { createDocument } from '../model/defaults'
+import { useTake } from '../record/takeSession'
 import { bridge } from '../scene/bridge'
 import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { useDoc } from '../store/docStore'
@@ -14,7 +15,8 @@ let stage: HTMLCanvasElement
 
 beforeEach(() => {
   useDoc.getState().setDocument(createDocument())
-  useUI.setState({ editing: null, gesture: null, dialog: null })
+  useUI.setState({ editing: null, gesture: null, dialog: null, exporting: false })
+  useTake.setState({ phase: 'idle', take: null })
   stage = document.createElement('canvas')
   document.body.append(stage)
   standInStage({ gl: { domElement: stage } })
@@ -39,6 +41,22 @@ describe('what the person’s hand is doing', () => {
     expect(handNow()).toBe('dragging')
     useDoc.getState().commit()
     expect(handNow()).toBe('free')
+  })
+
+  it('says that a recording plays or is saved while a take holds the stage, and that a hand drags only where one does', () => {
+    useDoc.getState().begin()
+    useUI.setState({ exporting: true })
+    useTake.setState({ phase: 'playing' })
+    expect(handNow()).toBe('playing a recording')
+    useTake.setState({ phase: 'saving' })
+    expect(handNow()).toBe('saving a recording')
+    // The moment after a press on Save: the film has not begun, and a drag there is the person's.
+    useUI.setState({ exporting: false })
+    expect(handNow()).toBe('dragging')
+    // A capture that is no take's, over a take that is held.
+    useUI.setState({ exporting: true })
+    useTake.setState({ phase: 'taken' })
+    expect(handNow()).toBe('dragging')
   })
 
   it('is typing while a name is being typed on the stage', () => {
@@ -98,6 +116,18 @@ describe('which lists wait for the hand', () => {
     expect(waitsForHand([{ type: 'toast', message: 'Hello' }, { type: 'view', zoom: 'in' }])).toBe(true)
     expect(waitsForHand([{ type: 'select', shapes: [] }])).toBe(true)
   })
+
+  it('a word of Record waits as any action does, but for the time a take holds the stage: its stop is what ends that', () => {
+    const stop = { type: 'record', do: 'stop' }
+    expect(waitsForHand([stop])).toBe(true)
+    useDoc.getState().begin()
+    expect(waitsForHand([stop])).toBe(true)
+    useUI.setState({ exporting: true })
+    for (const phase of ['playing', 'saving'] as const) {
+      useTake.setState({ phase })
+      expect([waitsForHand([stop]), waitsForHand([stop, { type: 'toast', message: 'Hello' }]), waitsForHand([stop, { type: 'view', zoom: 'in' }]), waitsForHand([{ type: 'view', zoom: 'in' }])]).toEqual([false, false, true, true])
+    }
+  })
 })
 
 describe('the wait for the hand', () => {
@@ -139,6 +169,26 @@ describe('the wait for the hand', () => {
   it('tells the agent what was so, in one sentence', () => {
     expect(HAND_WAIT_MS).toBe(3000)
     expect(handBusySaid('turning the view')).toBe("The person's hand was busy (turning the view): nothing was changed. Try again.")
+    expect(handBusySaid('dragging')).toBe("The person's hand was busy (dragging): nothing was changed. Try again.")
+  })
+
+  it('tells a list that a take held back what was so: a recording, and no hand', async () => {
+    expect(handBusySaid('playing a recording')).toBe('A recording plays on the stage: nothing was changed. Try again after it.')
+    expect(handBusySaid('saving a recording')).toBe('A recording on the stage is being saved as a film: nothing was changed. Try again after it.')
+    vi.useFakeTimers()
+    useDoc.getState().begin()
+    useUI.setState({ exporting: true })
+    useTake.setState({ phase: 'playing' })
+    const told = vi.fn()
+    const waiting = whenHandFree(told)
+    expect(told).toHaveBeenCalledWith('playing a recording')
+    await vi.advanceTimersByTimeAsync(HAND_WAIT_MS)
+    expect(await waiting).toEqual({ free: false, was: 'playing a recording' })
+    // After the replay the same list finds a free hand.
+    useDoc.getState().cancel()
+    useUI.setState({ exporting: false })
+    useTake.setState({ phase: 'taken' })
+    expect(await whenHandFree(told)).toEqual({ free: true, was: 'free' })
   })
 })
 

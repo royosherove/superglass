@@ -83,7 +83,7 @@ describe('a canvas picture that the store keeps', () => {
 
   it('is the colour and one sentence where the store answers nothing', async () => {
     const seen = await shownOf(stored('weave.png', pngHead(65, 32)), null, answered)
-    expect(seen[seen.length - 1]).toEqual({ src: undefined, says: fileWords.canvasNotDrawn('weave.png', 'not-here') })
+    expect(seen[seen.length - 1]).toEqual({ src: undefined, says: fileWords.canvasNotDrawn('weave.png', 'not-here'), notHere: true })
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
@@ -95,6 +95,7 @@ describe('a canvas picture that the store keeps', () => {
     const seen = await shownOf(stored('claimed.png', bytes), bytes, answered)
     expect(seen.every((shown) => shown.src === undefined)).toBe(true)
     expect(seen[seen.length - 1].says).toBe(fileWords.canvasNotDrawn('claimed.png', 'no-picture'))
+    expect(seen[seen.length - 1].notHere).toBeUndefined()
   })
 
   it('gets no address where its first bytes say 60,000 by 60,000: the door says its one sentence and the canvas none', async () => {
@@ -130,7 +131,7 @@ describe('a canvas picture whose bytes are inside the drawing', () => {
 
   it('is not here where the drawing keeps no bytes and there is no store: the colour, never the small picture', async () => {
     useRemote.setState({ connected: false })
-    expect(await shownOf(stored('weave.png', pngHead(66, 32)), null)).toEqual([{ src: undefined, says: fileWords.canvasNotDrawn('weave.png', 'not-here') }])
+    expect(await shownOf(stored('weave.png', pngHead(66, 32)), null)).toEqual([{ src: undefined, says: fileWords.canvasNotDrawn('weave.png', 'not-here'), notHere: true }])
     expect(askings).toBe(0)
   })
 })

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
 import * as recording from '../export/recording'
+import { TAKE_FILM_FIRST } from '../export/recording'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
@@ -136,44 +137,46 @@ describe('the take in hand, saved as a film', () => {
     return { asked, ends: () => ends, says: () => useUI.getState().toasts.map((toast) => [toast.message, toast.tone]) }
   }
 
-  it('goes to saving at Save under the name of the drawing, says how far the film is, and is taken again when the film is handed over', async () => {
+  it('goes to saving under the name of the drawing, in the kind and size chosen, tells how far the film is, and is taken again when the film is handed over', async () => {
     const { asked, ends, says } = taken()
-    const saving = saveTake()
-    expect([phase(), takeIsShown(), useTake.getState().saved, asked.map((one) => one.name)]).toEqual(['saving', true, 0, ['Depot']])
+    const heard: number[] = []
+    const saving = saveTake({ kind: 'gif', size: 'fullHd' }, (fraction) => void heard.push(fraction))
+    expect([phase(), takeIsShown(), asked.map((one) => one.name)]).toEqual(['saving', true, ['Depot']])
     asked[0].progress?.(0.5)
-    expect(useTake.getState().saved).toBe(0.5)
+    expect(heard).toEqual([0.5])
     // No button is named to the film maker as its own: what ends a replay ends the film, on Cancel too.
-    expect(asked[0].hears).toEqual(['progress', 'signal'])
+    expect(asked[0].hears).toEqual(['kind', 'progress', 'signal', 'size'])
+    expect(vi.mocked(recording.saveTakeFilm).mock.calls[0][2]).toMatchObject({ kind: 'gif', size: 'fullHd' })
     // A second press does nothing while one film is made.
-    await saveTake()
+    expect(await saveTake(TAKE_FILM_FIRST)).toBe('not begun')
     expect(asked.length).toBe(1)
     ends().made()
-    await saving
+    expect(await saving).toBe('saved')
     expect([phase(), takeIsShown(), useTake.getState().take?.length, says()]).toEqual(['taken', false, 900, []])
   })
 
-  it('says that nothing was saved where a saving is ended and the take is in hand, by Stop or by the page; why, where it failed; and nothing at Discard', async () => {
+  it('says that nothing was saved where a saving is ended and the take is in hand, by Stop or by the page; answers why, where it failed, and says nothing itself; and nothing at Discard', async () => {
     const { asked, ends, says } = taken()
-    let saving = saveTake()
+    let saving = saveTake(TAKE_FILM_FIRST)
     stopTake()
-    await saving
+    expect(await saving).toBe('stopped')
     expect([asked[0].signal?.aborted, phase(), says()]).toEqual([true, 'taken', [[SAVING_STOPPED, 'info']]])
 
     useUI.setState({ toasts: [] })
 
-    saving = saveTake()
+    saving = saveTake(TAKE_FILM_FIRST)
     ends().fails(new DOMException('ended', 'AbortError'))
     await saving
     expect([asked[1].signal?.aborted, phase(), says()]).toEqual([false, 'taken', [[SAVING_STOPPED, 'info']]])
 
     useUI.setState({ toasts: [] })
-    saving = saveTake()
+    saving = saveTake(TAKE_FILM_FIRST)
     ends().fails(new Error('The encoder gave up'))
-    await saving
-    expect([phase(), says()]).toEqual(['taken', [['The encoder gave up', 'error']]])
+    expect(await saving).toEqual({ failed: 'The encoder gave up' })
+    expect([phase(), says()]).toEqual(['taken', []])
 
     useUI.setState({ toasts: [] })
-    saving = saveTake()
+    saving = saveTake(TAKE_FILM_FIRST)
     discardTake()
     await saving
     expect([asked[3].signal?.aborted, phase(), useTake.getState().take, says()]).toEqual([true, 'idle', null, []])
@@ -183,7 +186,7 @@ describe('the take in hand, saved as a film', () => {
     const { asked } = taken()
     const mine = useDoc.getState().doc
     useDoc.getState().setDocument(createDocument('Another drawing'))
-    await saveTake()
+    expect(await saveTake(TAKE_FILM_FIRST)).toBe('not begun')
     expect([asked.length, phase(), takeIsShown()]).toEqual([0, 'taken', false])
     useDoc.getState().setDocument(mine)
     playTake()

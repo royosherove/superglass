@@ -2,8 +2,9 @@ import { Box, Braces, Clapperboard, Code, FileImage, FileText, Film, Image, PenT
 import { useId, useRef } from 'react'
 import type { ComponentType, KeyboardEvent } from 'react'
 import { cx } from '../../ui/kit'
-import type { ExportFormat, ExportWhat } from '../index'
+import type { ExportFormat } from '../index'
 import { formatGroups, formatList } from './formats'
+import type { WindowEntry } from './formats'
 
 type Glyph = ComponentType<{ size?: number; strokeWidth?: number; className?: string; 'aria-hidden'?: boolean }>
 
@@ -39,7 +40,7 @@ export interface RowUnderFormats {
 
 export interface FormatListProps {
   /** What is exported: the list is that entry's formats. The diagram's when absent, and always in Basic. */
-  what?: ExportWhat
+  what?: WindowEntry
   /** The format in hand: its options show beside the list. */
   value: ExportFormat
   /** The keyboard takes a format in hand. */
@@ -56,6 +57,8 @@ export interface FormatListProps {
   unavailable: Partial<Record<ExportFormat, string>>
   /** The row under the formats, where the dialog has one. */
   under?: RowUnderFormats
+  /** One format is made at a time: the list has no boxes, and the format in hand is the one. */
+  oneAtATime?: boolean
 }
 
 /**
@@ -64,17 +67,18 @@ export interface FormatListProps {
  *
  * Each row begins with a tick box: the ticked formats are the ones Export makes. Space turns the box of the row
  * in hand, a press on a box turns it, and a press on a name moves the tick there while no more than one is
- * ticked. The boxes are drawn like the kit's and are no stop of the keyboard. A list of one format has no boxes.
+ * ticked. The boxes are drawn like the kit's and are no stop of the keyboard. A list of one format has no boxes,
+ * and neither has a list that makes one format at a time.
  *
  * A row under the formats is one more stop of the same keys, after the last format: ArrowDown and End reach it,
  * its first letter finds it, ArrowUp and Home leave it. Space does nothing on it.
  */
-export function FormatList({ what = 'diagram', value, onChange, ticked, onPick, onTick, onExport, unavailable, under }: FormatListProps) {
+export function FormatList({ what = 'diagram', value, onChange, ticked, onPick, onTick, onExport, unavailable, under, oneAtATime = false }: FormatListProps) {
   const id = useId()
   const rows = useRef(new Map<string, HTMLDivElement>())
   const groups = formatGroups(what)
   const list = formatList(what)
-  const boxes = list.length > 1
+  const boxes = list.length > 1 && !oneAtATime
 
   const go = (format: ExportFormat, take = onChange) => {
     take(format)

@@ -45,6 +45,48 @@ export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
   return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
 }
 
+/** How far one press of an arrow moves the drawing, in px: the step of the app's own arrows. */
+export const PAN_STEP = 80
+
+/** A way that an arrow points on the screen: across, then down. */
+export type Way = readonly [across: number, down: number]
+
+/** The arrows that move a drawing, as the app's own arrows do. */
+const MOVES: ReadonlyMap<string, Way> = new Map<string, Way>([
+  ['ArrowLeft', [-1, 0]],
+  ['ArrowRight', [1, 0]],
+  ['ArrowUp', [0, -1]],
+  ['ArrowDown', [0, 1]],
+])
+
+/** How far a key walks along the saved views of a drawing: one on, one back, or to the first. */
+export type Walk = 1 | -1 | 'first'
+
+const WALKS: ReadonlyMap<string, Walk> = new Map<string, Walk>([
+  ['ArrowRight', 1],
+  ['PageDown', 1],
+  ['ArrowLeft', -1],
+  ['PageUp', -1],
+  ['Home', 'first'],
+])
+
+/** Moves the drawing one step of an arrow; nothing where no camera is on the stage. */
+export const moveTheDrawing = ([across, down]: Way): void => bridge.camera?.panBy(across * PAN_STEP, down * PAN_STEP)
+
+/**
+ * What a key asks of a drawing with `views` saved views while its frame has the whole screen, or nothing. With
+ * two views or more Right and Page Down walk to the next view, Left and Page Up to the one before, and Home to
+ * the first: once a press, however long the key is held. With fewer the four arrows move the drawing, again
+ * and again while held. A key held with Shift, Ctrl, Cmd or Alt is the browser's, and in the small frame every
+ * one of these keys is the page's.
+ */
+export function keyOfTheScreen(pressed: KeyboardEvent, views: number): { walk: Walk } | { move: Way } | undefined {
+  if (!onScreen() || pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) return undefined
+  const [walk, move] = [WALKS.get(pressed.key), MOVES.get(pressed.key)]
+  if (views < 2) return move && { move }
+  return walk === undefined || pressed.repeat ? undefined : { walk }
+}
+
 /** The key that brings a reader out of a diagram inside, one level a press, as the registry of the app writes it. */
 export const OUT_KEY = 'Escape'
 

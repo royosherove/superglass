@@ -5,6 +5,7 @@ import { MENU_COMMAND, openMenuByKey } from '../../scene/overlay/menuByKey'
 import { showCanvasProperties } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { chooseCanvasPicture } from '../../ui/canvas/canvasPicture'
 import { openCanvasColour } from '../../ui/canvas/colourPanel'
 import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
@@ -13,8 +14,8 @@ import type { CommandDef } from '../meta'
 import { ICON_SET, OLD_WORDS } from './themeWords'
 
 /**
- * The canvas's own commands: the view a drawing opens with, any colour for the canvas, the way to the rest of
- * its properties, and its right-click menu from the keyboard. "View" in "start view" is the camera (flat or 3D,
+ * The canvas's own commands: the view a drawing opens with, any colour and a picture for the canvas, the way to
+ * the rest of its properties, and its right-click menu from the keyboard. "View" in "start view" is the camera (flat or 3D,
  * its place and its zoom), never Build or Story. The canvas's ready-made colours and its switches are commands
  * of ./view.ts.
  */
@@ -85,6 +86,15 @@ export function canvasCommands(): CommandDef[] {
       run: openCanvasColour,
       enabled: stageIsUp,
       meta: { hint: 'Any colour: type its code or pick it' },
+    },
+    {
+      id: 'view.background.picture',
+      title: 'Choose a canvas picture…',
+      group: 'View',
+      keywords: 'background image wallpaper tile photo',
+      run: () => void chooseCanvasPicture(),
+      enabled: stageIsUp,
+      meta: { hint: 'A picture from your computer, repeated behind the drawing' },
     },
     {
       id: 'view.canvas',

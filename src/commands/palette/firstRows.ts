@@ -14,6 +14,7 @@
  *   B1     one shape selected              B2     two shapes selected
  *   PLAIN  A PLAIN SHAPE SELECTED: a box added to the layer in hand (the shapes of the example are icons)        PLAIN_BASIC   the same in Basic
  *   RUNS   the same box with a gradient on its fill, laid by the command of the gradient                    RUNS_BASIC    the same in Basic
+ *   PIC1   ONE SHAPE SELECTED WHOSE EXPLANATION HAS A PICTURE: the command that shows it large can run                PIC1_BASIC    the same in Basic
  *   C1     one connector selected          ALL    every shape of the layer in hand and their connectors (Ctrl+A)
  *   U      after one change (something to undo)
  *   SV     a start view is set             SIM    Simulate is open, with its run
@@ -33,7 +34,7 @@
  *   IN_WAY inside a diagram that has a way out: one made in the shape the connector “passed” leaves, with one shape in it that the connector says it leaves
  *          from (a way that is said is drawn at the edge in both interfaces); nothing selected                  IN_WAY_BASIC the same in Basic
  */
-export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150' | 'HL1' | 'PLAIN' | 'PLAIN_BASIC' | 'RUNS' | 'RUNS_BASIC'
+export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150' | 'HL1' | 'PLAIN' | 'PLAIN_BASIC' | 'RUNS' | 'RUNS_BASIC' | 'PIC1' | 'PIC1_BASIC'
 
 export interface FirstRows {
   typed: string
@@ -1064,7 +1065,7 @@ const THE_ZONES_WALLS: FirstRows[] = [
   { typed: 'enclosure', state: 'BOTTLENECK', first: ['settings.zoneWalls'], whole: true, rule: UNDER_WHAT_LED_FOR_WALLS },
   { typed: 'wall', state: 'B0', first: ['settings.zoneWalls', 'shape.putIn'], greyed: ['shape.putIn'], rule: THE_WALLS_OWN_WORD },
   { typed: 'wall', state: 'B1', first: ['settings.zoneWalls', 'shape.putIn'], rule: THE_WALLS_OWN_WORD },
-  { typed: 'wall', state: 'BASIC', first: ['settings.zoneWalls', c('agent-runtime')], rule: THE_WALLS_OWN_WORD },
+  { typed: 'wall', state: 'BASIC', first: ['settings.zoneWalls', 'view.background.picture'], rule: THE_WALLS_OWN_WORD },
   { typed: 'walls', state: 'B0', first: ['settings.zoneWalls', 'file.settings'], whole: true, rule: THE_WALLS_OWN_WORD },
   { typed: 'zone walls', state: 'B0', first: ['settings.zoneWalls', 'file.settings'], whole: true, rule: THE_WALLS_OWN_WORD },
   { typed: 'zone walls', state: 'BASIC', first: ['settings.zoneWalls', 'file.settings'], whole: true, rule: THE_WALLS_OWN_WORD },
@@ -1088,17 +1089,27 @@ const THE_ZONES_DASHES: FirstRows[] = [
  * The commands of a person’s own shapes: the one
  * that adds a drawing as a flat picture, the one that opens the kept shapes, the one that keeps the selected shape
  * and the one that takes it out again. EACH PHRASE FINDS ITS COMMAND AND TAKES NO ROW THAT LED: the four titles
- * typed whole lead with their command (and “remove from my shapes” with the fourth); “picture” is the row that
- * shows an explanation’s picture large, as it was, and “add a picture”, “add picture”, “insert picture” are the
+ * typed whole lead with their command (and “remove from my shapes” with the fourth); “picture” is the command
+ * that chooses a picture for the canvas, the one of the titles with the word that runs with nothing selected, over
+ * the two that wait for a selection; with a shape in hand whose explanation has a picture it is the row that shows
+ * that picture large, as it was before the chooser came, and the chooser stands under the rows that stood there
+ * (a pair of ./stepsAside.ts, in Basic too); and “add a picture”, “add picture”, “insert picture” are the
  * rows that add one; “my”, “keep”, “reuse”, “take out”, “kept”, “library” and, in Basic, “shapes” keep what they
  * led with, the command right under (pairs of ./stepsAside.ts, in Basic too).
  */
 const THE_OWN_SHAPES_WORDS = 'the title of a command of a person’s own shapes, typed whole, leads with it'
+const THE_PICTURE_THAT_CAN_BE_CHOSEN = 'the title with the word that can run leads, a chooser that changes nothing before a choice: the two that wait for a selection stand greyed under it'
+const THE_PICTURE_THAT_CAN_BE_SHOWN_LARGE = 'the picture of an explanation that can be shown large leads as it did before the chooser of a canvas picture came: the chooser stands under the rows that stood there'
+const THE_CHOOSERS_OWN_WORDS = 'the words of the title of the chooser of a canvas picture lead with it, whatever is in hand'
 const UNDER_WHAT_LED_FOR_OWN_SHAPES = 'steps aside for the row under it: what led before the commands of a person’s own shapes came leads, in Basic too'
 const THE_SHAPES_OF_ONES_OWN: FirstRows[] = [
-  { typed: 'picture', state: 'B1', first: ['explain.showPicture', 'insert.asPicture'], greyed: ['explain.showPicture', 'insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
-  { typed: 'picture', state: 'SIM', first: ['explain.showPicture', 'insert.asPicture'], greyed: ['explain.showPicture', 'insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
-  { typed: 'picture', state: 'BASIC', first: ['explain.showPicture', 'insert.asPicture'], greyed: ['explain.showPicture', 'insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
+  { typed: 'picture', state: 'B1', first: ['view.background.picture', 'insert.asPicture', 'explain.showPicture'], greyed: ['insert.asPicture', 'explain.showPicture'], rule: THE_PICTURE_THAT_CAN_BE_CHOSEN },
+  { typed: 'picture', state: 'SIM', first: ['view.background.picture', 'insert.asPicture', 'explain.showPicture'], greyed: ['insert.asPicture', 'explain.showPicture'], rule: THE_PICTURE_THAT_CAN_BE_CHOSEN },
+  { typed: 'picture', state: 'BASIC', first: ['view.background.picture', 'insert.asPicture', 'explain.showPicture'], greyed: ['insert.asPicture', 'explain.showPicture'], rule: THE_PICTURE_THAT_CAN_BE_CHOSEN },
+  ...inStates(['PIC1', 'PIC1_BASIC'], 'picture', ['explain.showPicture', 'insert.asPicture', 'view.background.picture'], THE_PICTURE_THAT_CAN_BE_SHOWN_LARGE, { greyed: ['insert.asPicture'] }),
+  ...inStates(['PIC1', 'PIC1_BASIC'], 'a picture', ['explain.showPicture', 'insert.asPicture', 'view.background.picture'], THE_PICTURE_THAT_CAN_BE_SHOWN_LARGE, { greyed: ['insert.asPicture'] }),
+  ...inStates(['PIC1', 'PIC1_BASIC'], 'pictu', ['explain.showPicture', 'insert.asPicture', 'view.background.picture'], THE_PICTURE_THAT_CAN_BE_SHOWN_LARGE, { greyed: ['insert.asPicture'] }),
+  ...inStates(['PIC1', 'PIC1_BASIC'], 'canvas picture', ['view.background.picture'], THE_CHOOSERS_OWN_WORDS, { whole: true }),
   { typed: 'add a picture', state: 'B0', first: ['explain.write', 'insert.asPicture'], greyed: ['explain.write', 'insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
   { typed: 'add a picture', state: 'B1', first: ['explain.write', 'insert.asPicture'], greyed: ['insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },
   { typed: 'add picture', state: 'B0', first: ['insert.artwork', 'insert.asPicture'], greyed: ['insert.asPicture'], rule: UNDER_WHAT_LED_FOR_OWN_SHAPES },

@@ -89,8 +89,12 @@ function sendBurst(from: readonly ID[], alone: boolean): void {
 }
 
 export interface FlowLoan {
-  /** The flow of the stage is the take's at this moment of it. An earlier moment than the last starts the flow of the take again at the press. */
-  lay: (moment: FlowMoment) => void
+  /**
+   * The flow of the stage is the take's at this moment of it. An earlier moment than the last starts the flow of
+   * the take again at the press, and so does `anew`, for a moment that comes after the stage was shown others
+   * that are no part of what is played: they may have moved the connectors under the packets.
+   */
+  lay: (moment: FlowMoment, anew?: boolean) => void
   /** The flow is the person's again. With `theirs` false another drawing has come: its flow is left as it stands. */
   giveBack: (theirs: boolean) => void
 }
@@ -126,8 +130,8 @@ export function lendFlow(flow: TakeFlow): FlowLoan {
   }
   turn(false)
   return {
-    lay: (moment) => {
-      if (given < 0 || moment.given < given) fromPress()
+    lay: (moment, anew = false) => {
+      if (anew || given < 0 || moment.given < given) fromPress()
       for (; given < moment.given; given += 1) give(flow.controls[given].is)
     },
     giveBack: (theirs) => {

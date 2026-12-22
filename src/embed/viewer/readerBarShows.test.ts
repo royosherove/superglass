@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BAR_WIDE, barStands, hearing, NOTHING_HEARD, roomOfTheBar } from './readerBarShows'
+import { BAR_WIDE, barStands, hearing, NOTHING_HEARD, roomOfTheBar, wordsOfTheBar } from './readerBarShows'
 import type { Heard } from './readerBarShows'
 
 /** Whether the bar stands after it has heard these, one after the other. */
@@ -61,5 +61,15 @@ describe('the room that the bar takes of what stands at the left of the frame', 
     const [plain, wider] = [roomOfTheBar(false), roomOfTheBar(true)]
     const added = BAR_WIDE.withLayers - BAR_WIDE.plain
     expect([added > 0, wider.half - plain.half, wider.under - plain.under]).toEqual([true, added / 2, added])
+  })
+
+  it('the bar is named by the words that it has: Layers, Views, both or neither', () => {
+    expect([wordsOfTheBar(false, false), wordsOfTheBar(true, false), wordsOfTheBar(false, true), wordsOfTheBar(true, true)]).toEqual(['plain', 'withLayers', 'withViews', 'withBoth'])
+  })
+
+  it('with the word Views, and with both words: more by half of what the words add to the bar, and the two words add what each adds alone', () => {
+    const [plain, views, both] = [roomOfTheBar(false), roomOfTheBar(false, true), roomOfTheBar(true, true)]
+    const added = BAR_WIDE.withViews - BAR_WIDE.plain
+    expect([added > 0, views.half - plain.half, views.under - plain.under, both.half - plain.half, BAR_WIDE.withBoth - BAR_WIDE.withLayers]).toEqual([true, added / 2, added, (BAR_WIDE.withBoth - BAR_WIDE.plain) / 2, added])
   })
 })

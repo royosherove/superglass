@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileTable } from '../files/table'
 import { DEFAULT_NODE_STYLE, DEFAULT_SETTINGS } from './defaults'
-import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture } from './pictureFill'
+import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture } from './pictureFill'
 import type { DocSettings, NodeStyle, ShapeKind } from './types'
 
 const HASH = 'ab'.repeat(32)
@@ -154,5 +154,56 @@ describe('shapePictureLanded: the style of a copy in the drawing it lands in', (
   it('reads a style that stands in memory as the text of a copy is read: no width out of its bounds, none beside no picture', () => {
     expect(shapePictureLanded(style({ picture: 'f6', pictureTile: 4 }), (id) => id)).toEqual(style({ picture: 'f6' }))
     expect(shapePictureLanded(style({ pictureTile: 75 }), () => 'f41')).toEqual(style({}))
+  })
+})
+
+describe('withCanvasPicture: the two words of the canvas, laid and taken off', () => {
+  const { picture, tile } = PICTURE_WORDS.canvas
+
+  it('lays the id and writes the usual width where the drawing said none', () => {
+    expect(withCanvasPicture(settings({}), 'f1')).toEqual(settings({ backgroundPicture: 'f1', backgroundPictureTile: PICTURE_TILE.usual }))
+  })
+
+  it('keeps the width that stood where a picture is chosen in place of another', () => {
+    const stood = settings({ backgroundPicture: 'f1', backgroundPictureTile: 64 })
+    expect(withCanvasPicture(stood, 'f7')).toEqual(settings({ backgroundPicture: 'f7', backgroundPictureTile: 64 }))
+  })
+
+  it('writes a width that is said within its bounds, at both of them too', () => {
+    for (const said of [PICTURE_TILE.least, 72.5, PICTURE_TILE.most]) expect(withCanvasPicture(settings({}), 'f1', said).backgroundPictureTile).toBe(said)
+  })
+
+  it.each([PICTURE_TILE.least - 1, PICTURE_TILE.most + 1, Number.NaN, -0, 1e308])('writes no width of %d: the width that stood stays, or the usual where none stood', (said) => {
+    expect(withCanvasPicture(settings({ backgroundPicture: 'f1', backgroundPictureTile: 64 }), 'f1', said).backgroundPictureTile).toBe(64)
+    expect(withCanvasPicture(settings({}), 'f1', said).backgroundPictureTile).toBe(PICTURE_TILE.usual)
+    expect(withCanvasPicture(settings({ backgroundPicture: 'f1', backgroundPictureTile: 4 }), 'f1', said).backgroundPictureTile).toBe(PICTURE_TILE.usual)
+  })
+
+  it('takes both words off: neither is a key, and no other setting moves', () => {
+    const bare = withCanvasPicture(settings({ backgroundPicture: 'f1', backgroundPictureTile: 64, gridSize: 25 }), undefined)
+    expect(Object.keys(bare)).not.toContain(picture)
+    expect(Object.keys(bare)).not.toContain(tile)
+    expect(bare).toEqual(settings({ gridSize: 25 }))
+  })
+
+  it('takes a width off that stood beside no picture', () => {
+    expect(Object.keys(withCanvasPicture(settings({ backgroundPictureTile: 64 }), undefined))).not.toContain(tile)
+  })
+
+  it('answers the very settings where they say that already: a writer then makes no step', () => {
+    const wearing = settings({ backgroundPicture: 'f1', backgroundPictureTile: 64 })
+    const bare = settings({})
+    expect(withCanvasPicture(wearing, 'f1')).toBe(wearing)
+    expect(withCanvasPicture(wearing, 'f1', 64)).toBe(wearing)
+    expect(withCanvasPicture(wearing, 'f1', 4)).toBe(wearing)
+    expect(withCanvasPicture(bare, undefined)).toBe(bare)
+  })
+
+  it('changes nothing of the settings that it was given', () => {
+    const given = settings({ backgroundPicture: 'f1', backgroundPictureTile: 64 })
+    const before = JSON.stringify(given)
+    withCanvasPicture(given, undefined)
+    withCanvasPicture(given, 'f7', 90)
+    expect(JSON.stringify(given)).toBe(before)
   })
 })

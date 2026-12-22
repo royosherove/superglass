@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { filmWasEnded, saveTakeFilm } from '../export/recording'
+import type { TakeFilmChoice } from '../export/recording'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { SAVING_STOPPED } from '../ui/record/recordWords'
@@ -12,7 +13,7 @@ import type { Take } from './take'
 /**
  * The take in hand while the tab Record is on: none yet, being recorded, taken, being played, or being saved as
  * a film. One take at the most, in memory alone: Discard, leaving the tab and a reload end it, and nothing of it
- * is kept but the film that Save hands to the browser.
+ * is kept but the film that a saving hands to the browser.
  */
 
 export type TakePhase = 'idle' | 'recording' | 'taken' | 'playing' | 'saving'
@@ -21,11 +22,9 @@ interface TakeSession {
   phase: TakePhase
   /** The take, from Stop until it is discarded. */
   take: Take | null
-  /** While the take is saved: how far its film is, from 0 to 1. */
-  saved: number
 }
 
-export const useTake = create<TakeSession>(() => ({ phase: 'idle', take: null, saved: 0 }))
+export const useTake = create<TakeSession>(() => ({ phase: 'idle', take: null }))
 
 let recording: Recording | null = null
 let replay: Replay | null = null
@@ -88,23 +87,30 @@ export function playTake(spares?: (event: Event) => boolean): void {
   }
 }
 
+/** What became of a saving: the file was handed to the browser, the film was ended before its end, nothing began, or why the film could not be made. */
+export type TakeSaved = 'saved' | 'stopped' | 'not begun' | { failed: string }
+
 /**
- * Save: the take is made into a film, which the browser downloads under the name of the drawing. The film is made
- * on the stage as a replay is shown, and from the press on what ends a replay ends it: Stop, a key, a press
- * anywhere on the page. The app says that nothing was saved where the take is still in hand, and why where the
- * film could not be made.
+ * The take is made into a film of the kind and size chosen, which the browser downloads under the name of the
+ * drawing. The film is made on the stage as a replay is shown, and from the press on what ends a replay ends it:
+ * Stop, a key, a press anywhere on the page. `progress` is told how far the film is, from 0 to 1. The app says
+ * that nothing was saved where the film was ended and the take is still in hand; why a film could not be made is
+ * answered, for whoever asked to say where it was asked. Nothing begins on another drawing than the take's, or
+ * while the take is played or saved already.
  */
-export async function saveTake(): Promise<void> {
+export async function saveTake(choice: TakeFilmChoice, progress?: (fraction: number) => void): Promise<TakeSaved> {
   const { take } = useTake.getState()
-  if (!take || !takePlays()) return
+  if (!take || !takePlays()) return 'not begun'
   const stop = new AbortController()
   saving = stop
-  useTake.setState({ phase: 'saving', saved: 0 })
+  useTake.setState({ phase: 'saving' })
   try {
-    await saveTakeFilm(take, useDoc.getState().doc.name, { signal: stop.signal, progress: (saved) => useTake.setState({ saved }) })
+    await saveTakeFilm(take, useDoc.getState().doc.name, { ...choice, signal: stop.signal, progress })
+    return 'saved'
   } catch (error) {
-    if (!filmWasEnded(error)) useUI.getState().toast(error instanceof Error ? error.message : String(error), 'error')
-    else if (useTake.getState().take === take) useUI.getState().toast(SAVING_STOPPED)
+    if (!filmWasEnded(error)) return { failed: error instanceof Error ? error.message : String(error) }
+    if (useTake.getState().take === take) useUI.getState().toast(SAVING_STOPPED)
+    return 'stopped'
   } finally {
     if (saving === stop) saving = null
     if (useTake.getState().take === take && useTake.getState().phase === 'saving') useTake.setState({ phase: 'taken' })
@@ -116,7 +122,7 @@ export function discardTake(): void {
   stopTake()
   stopWatchingTab?.()
   stopWatchingTab = null
-  useTake.setState({ phase: 'idle', take: null, saved: 0 })
+  useTake.setState({ phase: 'idle', take: null })
 }
 
 /** Milliseconds to say beside the button: of the take that is being recorded, of the replay, or the length of the take. */

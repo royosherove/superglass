@@ -24,6 +24,7 @@ vi.mock('../../scene/interaction', async () => (await import('./standIns')).inte
 const SET = 'view.startView'
 const CLEAR = 'view.startView.clear'
 const COLOUR = 'view.background.custom'
+const PICTURE = 'view.background.picture'
 /** The five ready colours of the canvas, each a command titled by the words “Canvas colour” and its name. */
 const READY_COLOURS = BACKGROUNDS.map((preset) => `view.background.${preset.id}`)
 const PROPERTIES = 'view.canvas'
@@ -87,10 +88,10 @@ describe('the canvas’s commands', () => {
     expect(found(typed)[0]).toBe(SET)
   })
 
-  it('“canvas” leads with the commands that carry the word (the five ready colours, a colour of one’s own, the properties), and finds setting the start view, never removing it', () => {
+  it('“canvas” leads with the commands that carry the word (the five ready colours, a colour of one’s own, a picture, the properties), and finds setting the start view, never removing it', () => {
     withOverview()
     const rows = found('canvas')
-    expect(rows.slice(0, 7).sort()).toEqual([...READY_COLOURS, COLOUR, PROPERTIES].sort())
+    expect(rows.slice(0, 8).sort()).toEqual([...READY_COLOURS, COLOUR, PICTURE, PROPERTIES].sort())
     expect(rows).toContain(SET)
     expect(rows).not.toContain(CLEAR)
   })
@@ -222,20 +223,25 @@ describe('the store’s action behind them', () => {
 describe('the commands behind the right-click menu’s other rows', () => {
   it('are of the View group, in both interfaces, after the start view’s two', () => {
     const ids = allCommands().map((command) => command.id)
-    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 4)).toEqual([COLOUR, PROPERTIES, MENU])
-    for (const id of [COLOUR, PROPERTIES, MENU]) expect(getCommand(id)).toMatchObject({ group: 'View' })
+    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 5)).toEqual([COLOUR, PICTURE, PROPERTIES, MENU])
+    for (const id of [COLOUR, PICTURE, PROPERTIES, MENU]) expect(getCommand(id)).toMatchObject({ group: 'View' })
     useUI.setState({ appMode: 'basic' })
-    expect([COLOUR, PROPERTIES, MENU].map(enabled)).toEqual([true, true, true])
+    expect([COLOUR, PICTURE, PROPERTIES, MENU].map(enabled)).toEqual([true, true, true, true])
   })
 
   it('have one command with keys between them, and neither is a single key: Shift+F10 opens the menu, and Alt+Shift+Enter where a keyboard has no function key in reach', () => {
-    expect([COLOUR, PROPERTIES, MENU].map((id) => getCommand(id)?.keys)).toEqual([undefined, undefined, ['Alt+Shift+Enter', 'Shift+F10']])
+    expect([COLOUR, PICTURE, PROPERTIES, MENU].map((id) => getCommand(id)?.keys)).toEqual([undefined, undefined, undefined, ['Alt+Shift+Enter', 'Shift+F10']])
     expect(isSingleKey('Alt+Shift+Enter')).toBe(false)
     expect(isSingleKey('Shift+F10')).toBe(false)
   })
 
   it.each([
     ['choose a canvas colour', COLOUR],
+    ['choose a canvas picture', PICTURE],
+    ['canvas picture', PICTURE],
+    ['background picture', PICTURE],
+    ['background image', PICTURE],
+    ['wallpaper', PICTURE],
     ['canvas properties', PROPERTIES],
     ['right-click menu', MENU],
     ['right click menu', MENU],
@@ -267,6 +273,28 @@ describe('“Choose a canvas colour…”', () => {
   it('is greyed while the stage is starting', () => {
     bridge.camera = null
     expect(enabled(COLOUR)).toBe(false)
+  })
+})
+
+describe('“Choose a canvas picture…”', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('says what it is for, and ends in the sign of a command that asks before it does anything', () => {
+    expect(getCommand(PICTURE)?.title).toBe('Choose a canvas picture…')
+    expect(commandHint(PICTURE)).toBe('A picture from your computer, repeated behind the drawing')
+  })
+
+  it('opens the file chooser of the system for one picture', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+    expect(runCommand(PICTURE)).toBe(true)
+    expect(click.mock.contexts).toHaveLength(1)
+    expect(click.mock.contexts[0]).toMatchObject({ type: 'file', accept: 'image/*', multiple: false })
+    ;(click.mock.contexts[0] as HTMLInputElement).dispatchEvent(new Event('cancel'))
+  })
+
+  it('is greyed while the stage is starting', () => {
+    bridge.camera = null
+    expect(enabled(PICTURE)).toBe(false)
   })
 })
 

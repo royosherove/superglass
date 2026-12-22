@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -164,7 +164,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'What the user is looking at',
       description:
-        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it, and while they present, which slide is up (a step of the story, a saved view or a phase) and of how many. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
+        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it, with the tab Record on whether a take is being recorded, held or played and how long it is, and while they present, which slide is up (a step of the story, a saved view or a phase) and of how many. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -276,7 +276,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
+        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -299,6 +299,10 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
           .max(MAX_FLOW_ONLY)
           .optional()
           .describe('Show only the data that these shapes send. Name each by its label in the colour legend above the play bar ("Rider [Person]") or by its id. An empty list shows every colour again. If the flow is stopped, also pass "flow": "play". A name that matches no legend row changes nothing: the error lists the rows that exist.'),
+        record: z
+          .enum(RECORD_VERBS)
+          .optional()
+          .describe('Record of the Basic interface, as the button at the top right of the canvas: "start" turns the tab Record on and begins a take of what happens on the canvas, your own changes too; "stop" ends it and holds the take, and also ends a replay or cancels a film that is being saved; "play" shows the held take on the canvas; "discard" forgets it, and is refused for a take that the person began: that one is theirs to discard. The answer says how the take stands, and get_view says it too. The person saves a take as a film with Save beside Play. Alone: give no other argument with it.'),
         diagram: viewDiagram,
         // Any text is taken here: the server refuses what is no id of a diagram, with the sentence the other doors give.
         drawing: z.string().optional().describe('Another diagram of the workspace, by its id (list_diagrams shows them): it comes to the front in the tab it has, or opens in a new tab beside the one the person is on. Alone: give no other argument with it.'),
@@ -306,7 +310,18 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (asked) => {
-      const { id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing } = asked
+      const { id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, record, diagram, drawing } = asked
+      if (record !== undefined) {
+        if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram, drawing].some((other) => other !== undefined)) {
+          throw new Error('"record" goes alone: it starts, stops, plays or discards a take. Send what changes the view in a call of its own.')
+        }
+        return onDiagram(id, async (client, name) => {
+          const sent = await client.sendUi(name, [{ type: 'record', do: record }], undefined, true)
+          if (sent.tabs === 0) throw new Error(`Nobody has this diagram open in the app, so nothing was done. ${RECORD_NEEDS_A_TAB} The user can open it at ${client.urlOf(name)}`)
+          const page = afterPage(sent)
+          return say('only' in page ? page.only : recordAnswered(sent))
+        })
+      }
       if (drawing !== undefined) {
         if ([mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, orbit, projection, flow, flowOnly, diagram].some((other) => other !== undefined)) {
           throw new Error('"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.')

@@ -3712,7 +3712,9 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   is the command's, its chord the one that works, and a command that is not registered leaves its row out, so
   nothing about the canvas is written a second time. "More colours…" runs `view.background.custom`, the panel of
   `src/ui/canvas/CanvasColourPanel.tsx`, which stands where the canvas was clicked and writes the document's one
-  canvas colour as the Design tab's field does. The View menu has the colours and the properties under one row,
+  canvas colour as the Design tab's field does. "A picture…", the row after it, runs `view.background.picture`
+  (below). A submenu of the canvas's group takes any number of rows that lead on after its line. The View menu
+  has the colours, "More colours…", "A picture…" and the properties under one row,
   "Canvas" (`src/ui/chrome/menuSpec.ts`), which ends with "Open the right-click menu": the one row on the screen
   that says the canvas has a menu of its own; the two commands of the start view stand in that menu under
   "Saved views".
@@ -3724,8 +3726,17 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   (`menuKeyWorksOn`).
 - **The canvas picture** (`src/scene/stage/sheets/GroundPicture.tsx`). A drawing may name a picture of its
   table of files for its canvas (`backgroundPicture`, with `backgroundPictureTile` for the width of one tile;
-  `src/model/pictureFill.ts` is the one place that reads the two words). No command sets it: a file that says
-  the words is how it comes. The stage draws it as one flat mesh in the group of the sheets
+  `src/model/pictureFill.ts` is the one place that reads the two words, and its `withCanvasPicture` the one
+  writer of them: a picture is laid with a width, and taken off with neither word left as a key). A person
+  chooses it by "Choose a canvas picture…" (`view.background.picture`; "A picture…" under "Canvas colour" of the
+  right click and of View, Canvas): `src/ui/canvas/canvasPicture.ts` opens a file chooser for one picture, sends
+  the file through `storePicture` of `src/scene/overlay/storedDrop.ts` (the door of a dropped picture: the
+  page's own drawing of the file is stored, never the file: in a workspace at 4,096 px a side at the most, or
+  at 1,600 where that drawing is over 8 MB; with no server at 1,600 px a side at the most,
+  inside the drawing) and lays the entry and the two words in one undo step, in the drawing that asked and in
+  no other. With nothing selected the Design tab shows "Canvas picture" and "Tile size" only while the drawing
+  names a picture (`src/ui/inspector/CanvasPictureRow.tsx`): the name of the file, "Remove", and "File not
+  here" by the answer that the stage got (`notHere` of `useCanvasPicture`). The stage draws it as one flat mesh in the group of the sheets
   (`src/scene/LayerSheets.tsx`): under the lowest sheet and under the grid, drawn before both, as wide as the box
   of every sheet that shows, in the 3D view and in the flat view, with the sheets shown or hidden. It is unlit,
   takes no pointer and writes no depth, and it paints no colour of its own, so the colour of the canvas shows
@@ -4806,7 +4817,7 @@ side panel while a person sees it and brings it back as it was otherwise, §4.16
 `view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` Alt+X ·
 `view.panel.inspector` Alt+C (each shows its panel and, pressed again, hides it; in the simple UI one page
 stands at the right at a time, so each key puts its page in the other's place) · `view.theme` · `view.background.<presetId>` · `view.background.custom` ("Choose a
-canvas colour…") · `view.canvas` ("More canvas properties…": the Design tab) · `view.startView` ("Set this
+canvas colour…") · `view.background.picture` ("Choose a canvas picture…": a file chooser for one picture) · `view.canvas` ("More canvas properties…": the Design tab) · `view.startView` ("Set this
 view as the start view") · `view.startView.clear` ("Remove the start view"; each for the diagram on the stage: inside
 a shape, that shape's own, §4.27) · `stage.menu` Alt+Shift+Enter, Shift+F10 ("Open the right-click menu": for what is selected, or for the canvas
 when nothing is) · `view.fullScreen` Alt+Enter ("Full screen": the app on the browser's whole screen with

@@ -11,8 +11,9 @@ import { INSIDE_WORDS } from './insideWords'
 import { layersOffered, layersToTick } from './layerTicks'
 import { PLATE as LOOK } from './plateLook'
 import { isTheWayOut, OUT_KEY, outKeyShown } from './readerBarActs'
-import { roomOfTheBar } from './readerBarShows'
-import type { RoomOfTheBar } from './readerBarShows'
+import { BAR_WIDE, roomOfTheBar, SECOND_ROW, wordsOfTheBar } from './readerBarShows'
+import type { RoomOfTheBar, WordsOfTheBar } from './readerBarShows'
+import { viewsOffered } from './viewsOfTheBar'
 import { goOut, takeBack, useWayInside } from './wayInside'
 
 /**
@@ -50,13 +51,14 @@ function heldByThePlate(inside: string | undefined): string | undefined {
 /**
  * The top left of the frame: the plate, and under it the line. No press meets the place itself. It stands
  * beside the bar of the reader where the bar leaves it room, and under the bar in a narrower frame
- * (`roomOfTheBar`, ./readerBarShows.ts).
+ * (`roomOfTheBar`, ./readerBarShows.ts): under both rows of a bar that has folded.
  */
-const placeBeside = ({ half, under }: RoomOfTheBar): CSSProperties => ({
+const placeBeside = ({ half, under }: RoomOfTheBar, folds?: number): CSSProperties => ({
   position: 'absolute',
   // The place measures in the letters of the plate: twenty of them are 280 px.
   font: LOOK.font,
-  top: `clamp(8px, (${under}px - 100vw) * 99, 56px)`,
+  // Under a bar that has folded onto a second row in a frame narrower than `folds`: lower by that row.
+  top: folds === undefined ? `clamp(8px, (${under}px - 100vw) * 99, 56px)` : `calc(clamp(8px, (${under}px - 100vw) * 99, 56px) + clamp(0px, (${folds}px - 100vw) * 99, ${SECOND_ROW}px))`,
   left: '8px',
   // Beside the bar: what the bar leaves on its left. Under the bar: the frame less 8 px on each side. 20em at the most either way.
   maxWidth: `min(20em, max(50% - ${half}px, min(clamp(0px, (${under}px - 100vw) * 99, 1000px), 100% - 16px)))`,
@@ -66,8 +68,13 @@ const placeBeside = ({ half, under }: RoomOfTheBar): CSSProperties => ({
   gap: '4px',
   pointerEvents: 'none',
 })
-/** The place beside the bar as it is in the small frame, and beside the bar that has its word "Layers". */
-const PLACE = { plain: placeBeside(roomOfTheBar(false)), withLayers: placeBeside(roomOfTheBar(true)) }
+/** The place beside the bar as it is in the small frame, and beside the bar that has its word "Layers", its word "Views" or both. */
+const PLACE: Record<WordsOfTheBar, CSSProperties> = {
+  plain: placeBeside(roomOfTheBar(false)),
+  withLayers: placeBeside(roomOfTheBar(true)),
+  withViews: placeBeside(roomOfTheBar(false, true), BAR_WIDE.withViews),
+  withBoth: placeBeside(roomOfTheBar(true, true), BAR_WIDE.withBoth),
+}
 const PLATE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 2px 2px 10px' }
 /** A name is one line, cut where the plate has no more room for it. */
 const NAME: CSSProperties = { flex: '0 1 auto', minWidth: 0, padding: '4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
@@ -88,7 +95,7 @@ export function InsidePlate(): ReactElement {
   const stands = inside !== undefined
   const unopened = useWayInside((way) => way.unopened)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
-  const barHasLayers = useDoc((s) => layersOffered(hasScreen, layersToTick(s.doc.layers)))
+  const barHas = useDoc((s) => wordsOfTheBar(layersOffered(hasScreen, layersToTick(s.doc.layers)), viewsOffered(hasScreen, s.doc.views)))
   useLayoutEffect(() => (stands ? hearTheFrame(window, { key: outByTheKey }) : undefined), [stands])
   useEffect(() => {
     if (!unopened) return
@@ -100,7 +107,7 @@ export function InsidePlate(): ReactElement {
     }
   }, [unopened])
   return (
-    <div style={barHasLayers ? PLACE.withLayers : PLACE.plain}>
+    <div style={PLACE[barHas]}>
       {stands && (
         <div role="group" aria-label={inside} style={PLATE}>
           <span title={inside} style={NAME}>

@@ -2,26 +2,40 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CANCEL, CANNOT_WRITE_MP4, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { CANCEL, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 
 /*
- * Save, in the corner of Record, by a real pointer at 1280 x 720: a take of a dragged shape and a zoom is made
- * into a film that the browser downloads. The file begins as an MP4 begins, holds one video track of H.264 and
- * no sound, and is as long as the take; after it the drawing is the very object of before, with its steps of
- * Undo, its mark, the view and what the browser keeps. Escape in the middle ends the saving with no file, and so
- * does a key in the moment after the press, before the film's first picture: it stops the saving and does
- * nothing else. Where the browser of the run has no encoder for MP4, the case holds the one sentence that the
- * app says instead.
+ * Save…, in the corner of Record, by a real pointer at 1280 x 720: the Export window opens on The recording
+ * with MP4 lit, and its button makes a take of a dragged shape and a zoom into a film that the browser
+ * downloads. The file begins as an MP4 begins, holds one video track of H.264 and no sound, and is as long as
+ * the take; after it the window is gone and the drawing is the very object of before, with its steps of Undo,
+ * its mark, the view and what the browser keeps. Escape in the middle ends the saving with no file and leaves
+ * the window, and so does a key in the moment after the press, before the film's first picture: it stops the
+ * saving and does nothing else. Where the browser of the run has no encoder for MP4, the case holds that another
+ * kind is lit and what the row of MP4 says. (The other kinds and the sizes: record-kinds.spec.ts.)
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const BASIC = 'app=basic&sample=tiny&mode=2d&shell=lean'
 const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, exact: true })
+/** The corner as it stands in the page, under the Export window too. */
+const cornerInPage = (page: Page) => page.locator('.record-corner')
+const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', exact: true })
+/** The button of the window that makes the film. */
+const exportButton = (page: Page) => exportWindow(page).getByRole('button', { name: /^Export / })
+/** The kind of film that is lit in the window. */
+const lit = (page: Page) => exportWindow(page).getByRole('option', { selected: true })
+
+/** Save… of the corner: the Export window stands on The recording. */
+async function openOnTake(page: Page): Promise<void> {
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  await expect(exportWindow(page).getByRole('radio', { name: 'The recording', exact: true })).toBeChecked()
+}
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 /** The buttons of the corner as they read, the time left out. */
-const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+const reads = async (page: Page) => (await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
 
 /** Where the stage has the first shape of the drawing, and how far the camera is zoomed in. */
 const seen = (page: Page) =>
@@ -108,7 +122,7 @@ function filmLength(bytes: Buffer): number {
 /** How often the name of a box stands in the file. */
 const boxes = (bytes: Buffer, name: string): number => bytes.toString('latin1').split(name).length - 1
 
-test('Save makes the take into an MP4 that the browser downloads: one track of H.264, no sound, as long as the take; the drawing, Undo and the view are as before', async ({ page }) => {
+test('Save opens the Export window on The recording with MP4 lit, and its button makes the take into an MP4 that the browser downloads: one track of H.264, no sound, as long as the take; the window closes, and the drawing, Undo and the view are as before', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   const writes = await page.evaluate(async () => {
@@ -121,19 +135,18 @@ test('Save makes the take into an MP4 that the browser downloads: one track of H
   expect(JSON.parse(before)).toMatchObject({ itself: true, steps: 1, stepItself: true, dirty: true, held: false, look: ['2d', expect.any(String), false] })
   const name = await page.evaluate(() => window.__app.useDoc.getState().doc.name)
 
+  await openOnTake(page)
   if (!writes) {
-    // This browser has no encoder for MP4: Save says so in one sentence and saves nothing.
-    let files = 0
-    page.on('download', () => void (files += 1))
-    await corner(page).getByRole('button', { name: SAVE }).click()
-    await expect(page.getByText(CANNOT_WRITE_MP4).first()).toBeVisible()
-    expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
-    expect([files, await person(page)]).toEqual([0, before])
+    // This browser has no encoder for MP4: the window lights the first kind that it does write, and the row of MP4 says so.
+    await expect(lit(page)).toHaveAttribute('data-format', 'gif')
+    await expect(exportWindow(page).locator('[data-format="mp4"]')).toContainText('Not available in this browser')
     return
   }
 
+  await expect(lit(page)).toHaveAttribute('data-format', 'mp4')
+  await expect(exportButton(page)).toHaveText(/^Export MP4/)
   const coming = page.waitForEvent('download')
-  await corner(page).getByRole('button', { name: SAVE }).click()
+  await exportButton(page).click()
   const download = await coming
   expect(download.suggestedFilename()).toBe(`${name}.mp4`)
   const bytes = readFileSync(await download.path())
@@ -142,7 +155,8 @@ test('Save makes the take into an MP4 that the browser downloads: one track of H
   const film = filmLength(bytes)
   expect(Math.abs(film - length)).toBeLessThan(length / 10)
 
-  // The film is handed over: the corner is as after Stop, and everything of the person is as before.
+  // The film is handed over: the window is gone, the corner is as after Stop, and everything of the person is as before.
+  await expect(exportWindow(page)).toBeHidden()
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
   await viewAtRest(page)
   const after = await person(page)
@@ -162,7 +176,7 @@ test('Save makes the take into an MP4 that the browser downloads: one track of H
   }
 })
 
-test('Escape in the middle of a saving ends it: no file, the drawing is the person’s again at once, and the app says that nothing was saved', async ({ page }) => {
+test('Escape in the middle of a saving ends it: no file, the drawing is the person’s again at once, the app says that nothing was saved, and the window still stands', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   test.skip(await page.evaluate(() => typeof VideoEncoder === 'undefined'), 'this browser has no encoder: the first case holds the sentence')
@@ -172,14 +186,19 @@ test('Escape in the middle of a saving ends it: no file, the drawing is the pers
   let files = 0
   page.on('download', () => void (files += 1))
 
-  await corner(page).getByRole('button', { name: SAVE }).click()
-  // While the film is made the corner holds one button, Cancel, and says how far the film is. Its first
-  // pictures are kept: the drawing is on its loan and the stage draws as for a picture. (Which state of the
-  // take stands there is not asked: from the end of the drag on it is the very object of the person.)
-  await expect(corner(page)).toHaveText(new RegExp(`^${CANCEL}Saving [1-9]\\d*%$`))
+  await openOnTake(page)
+  await exportButton(page).click()
+  // While the film is made the window says how far it is, on the bar of every export, and the corner holds one
+  // button, Cancel, and no number. The first pictures are kept: the drawing is on its loan and the stage draws
+  // as for a picture. (Which state of the take stands there is not asked: from the end of the drag on it is
+  // the very object of the person.)
+  await expect(exportWindow(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^[1-9]/)
+  await expect(cornerInPage(page)).toHaveText(CANCEL)
   expect(JSON.parse(await person(page))).toMatchObject({ held: true, look: ['2d', expect.any(String), true] })
   await page.keyboard.press('Escape')
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  // The key was spent on the saving: the window stands, with its choices again.
+  await expect(exportButton(page)).toBeEnabled()
   expect(await person(page)).toBe(before)
   await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
   await page.waitForTimeout(1500)
@@ -189,8 +208,9 @@ test('Escape in the middle of a saving ends it: no file, the drawing is the pers
 
   // The take is still in hand: a second saving runs to its end.
   const coming = page.waitForEvent('download')
-  await corner(page).getByRole('button', { name: SAVE }).click()
+  await exportButton(page).click()
   expect((await coming).suggestedFilename()).toMatch(/\.mp4$/)
+  await expect(exportWindow(page)).toBeHidden()
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
@@ -209,7 +229,7 @@ for (const [what, key] of [
   ['Escape', 'Escape'],
   ['The chord of Undo', 'ControlOrMeta+z'],
 ] as const) {
-  test(`${what} in the moment after the press on Save stops the saving before its first picture: no file, the drawing and Undo are as before, and the next chord is the person’s`, async ({ page }) => {
+  test(`${what} in the moment after the press on the button of the window stops the saving before its first picture: no file, the drawing and Undo are as before, and the next chord is the person’s`, async ({ page }) => {
     const errors = await openApp(page, BASIC)
     await viewAtRest(page)
     test.skip(await page.evaluate(() => typeof VideoEncoder === 'undefined'), 'this browser has no encoder: the first case holds the sentence')
@@ -220,7 +240,8 @@ for (const [what, key] of [
     await watchTheStage(page)
 
     // The press and the key by the mouse and the keyboard of the browser, with nothing between them.
-    const save = (await corner(page).getByRole('button', { name: SAVE }).boundingBox())!
+    await openOnTake(page)
+    const save = (await exportButton(page).boundingBox())!
     await page.mouse.click(save.x + save.width / 2, save.y + save.height / 2)
     await page.keyboard.press(key)
     await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
@@ -231,7 +252,9 @@ for (const [what, key] of [
     await page.waitForTimeout(1500)
     expect([files, await person(page)]).toEqual([0, before])
 
-    // Undo is the person's: the next chord takes the drag back.
+    // The window stood through it. Closed, Undo is the person's: the next chord takes the drag back.
+    await exportWindow(page).getByRole('button', { name: /^Cancel/ }).click()
+    await expect(exportWindow(page)).toBeHidden()
     const dragged = await seen(page)
     await page.locator('canvas').first().focus()
     await page.keyboard.press('ControlOrMeta+z')

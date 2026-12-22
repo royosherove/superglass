@@ -27,5 +27,12 @@ export const SCREEN_WORDS = { ask: MODES.fullScreen.title, leave: LEAVE_FULL_SCR
  */
 export const LAYER_WORDS = { shows: 'Layers', does: 'Show or hide layers', showAll: 'Show all', unnamed: 'Layer' } as const
 
+/**
+ * The words of the saved views, which the bar offers while the diagram has the whole screen
+ * (./viewsOfTheBar.tsx): what the control shows and does, and what a view whose name shows nothing is called,
+ * before its number in the order of the drawing.
+ */
+export const VIEW_WORDS = { shows: 'Views', does: 'Go to a saved view', unnamed: 'View' } as const
+
 /** A control of the bar, by its name in the table of words. */
 export type BarControl = keyof typeof BAR_WORDS

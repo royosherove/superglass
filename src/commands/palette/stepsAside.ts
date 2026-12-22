@@ -409,6 +409,23 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
   },
   {
     aside: 'insert.asPicture',
+    for: 'explain.showPicture',
+    when: 'while the other can run',
+    upTo: ['picture'],
+    inBasicToo: true,
+    why: 'With a shape or a connector in hand whose explanation has a picture, "picture" is the row that shows that picture large, as it was before the command that chooses a picture for the canvas came. The chooser can always run and stands right under the command that adds a drawing flat, so the pair under this one, for the row under it, would hand it the first row. This pair is asked first: the row that shows the picture large leads, and the two stand under it as the list has them. With no such picture in hand it does not hold and the chooser leads; "canvas picture", its own words, leads with it always.',
+  },
+  {
+    aside: 'insert.asPicture',
+    for: 'explain.showPicture',
+    when: 'while the other can run',
+    upTo: ['a picture'],
+    from: 'a picture',
+    inBasicToo: true,
+    why: '"a picture", whole, is "picture": with a picture of an explanation in hand the row that shows it large leads, as it did before the chooser of a canvas picture came, whose title says "a" too. Not on the way to the word: the rows of "a pictu" are other rows, and this pair lifts nothing over them.',
+  },
+  {
+    aside: 'insert.asPicture',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
     upTo: ['picture', 'inst', 'add a picture', 'add picture', 'insert picture'],

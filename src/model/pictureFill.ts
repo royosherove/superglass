@@ -87,6 +87,28 @@ export function canvasPictureFill(doc: { files?: FileTable }, settings: DocSetti
   return fillOf(doc, canvasWords(settings))
 }
 
+/**
+ * The settings of a drawing with the picture of its canvas laid (`id`), or taken off (no `id`): the one writer
+ * of the two words of the canvas. Beside a picture a width is always written: the one that is said (`tile`)
+ * where it is within its bounds, else the one that stood where that is, else the usual one. With no picture
+ * neither word is a key. The settings that were given are not changed, and they are answered as they are where
+ * they say that already.
+ */
+export function withCanvasPicture(settings: DocSettings, id: ID | undefined, tile?: number): DocSettings {
+  const words = PICTURE_WORDS.canvas
+  const stood = canvasWords(settings)
+  const width = id === undefined ? undefined : [tile, stood.tile].find(isPictureTile) ?? PICTURE_TILE.usual
+  const bare = !(words.picture in settings || words.tile in settings)
+  if (stood.id === id && stood.tile === width && (id !== undefined || bare)) return settings
+  const next = { ...settings }
+  delete next[words.picture]
+  delete next[words.tile]
+  if (id === undefined) return next
+  next[words.picture] = id
+  next[words.tile] = width
+  return next
+}
+
 /** The longest id that a style names for its picture: the length of an id of the table of files. */
 const PICTURE_ID_LETTERS = 80
 

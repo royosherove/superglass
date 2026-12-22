@@ -305,6 +305,8 @@ export function PictureOf({ node, children }: { node: NodeItem; children: (shown
 export interface CanvasPicture {
   src: string | undefined
   says?: string
+  /** Set where nothing is drawn because the file of the picture is not here: for whoever says so beside its name. */
+  notHere?: true
 }
 
 const NO_CANVAS_PICTURE: CanvasPicture = { src: undefined }
@@ -338,7 +340,7 @@ export function useCanvasPicture(file: DocFile | undefined): CanvasPicture {
   const { src, notHere } = canvasShown(asked)
   return useMemo(() => {
     if (file === undefined || refused) return NO_CANVAS_PICTURE
-    if (src === undefined) return notHere ? { src: undefined, says: fileWords.canvasNotDrawn(file.name, 'not-here') } : NO_CANVAS_PICTURE
+    if (src === undefined) return notHere ? { src: undefined, says: fileWords.canvasNotDrawn(file.name, 'not-here'), notHere } : NO_CANVAS_PICTURE
     return canvasPictureOf(file, src, proofs.get(file.hash))
   }, [file, refused, src, notHere])
 }
