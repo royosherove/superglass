@@ -94,11 +94,11 @@ describe('the row of Mermaid in the list of import formats', () => {
   })
 
   it('tells a kind with a walk of its own by its header word alone, but for an architecture diagram, a mind map and a block diagram', () => {
-    expect(BODIED_KINDS.map((kind) => kind.kind)).toEqual(['state', 'entity', 'class', 'architecture', 'mindmap', 'block', 'sequence'])
+    expect(BODIED_KINDS.map((kind) => kind.kind)).toEqual(['state', 'entity', 'class', 'architecture', 'mindmap', 'block', 'sequence', 'c4'])
     expect(BODIED_KINDS.filter((kind) => !kind.sure).map((kind) => kind.kind)).toEqual(['architecture', 'mindmap', 'block'])
     const words = BODIED_KINDS.flatMap((kind) => kind.words)
-    expect(words).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'architecture', 'architecture-beta', 'mindmap', 'block', 'block-beta', 'sequenceDiagram'])
-    expect(words.filter((word) => told(`${word}\n`))).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'sequenceDiagram'])
+    expect(words).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'architecture', 'architecture-beta', 'mindmap', 'block', 'block-beta', 'sequenceDiagram', 'C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'])
+    expect(words.filter((word) => told(`${word}\n`))).toEqual(['stateDiagram', 'stateDiagram-v2', 'erDiagram', 'classDiagram', 'classDiagram-v2', 'sequenceDiagram', 'C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'])
   })
 
   it('tells no kind with a walk of its own by its header word inside a longer word', () => {

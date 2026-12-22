@@ -51,7 +51,7 @@ interface TransitionState {
   steady: boolean
 }
 
-/** Read by the veil element (SceneCanvas), and by whoever needs the stage at rest. */
+/** Read by the veil element of a stage (the app's stands in SceneCanvas), and by whoever needs the stage at rest. */
 export const useDiagramTransition = create<TransitionState>()(() => ({ veil: false, steady: true }))
 
 /** Resolves when no diagram is opening or closing any more, the part that is only for the eye included. */
@@ -67,7 +67,7 @@ export function whenDiagramSteady(): Promise<void> {
 }
 
 /**
- * Scale applied to everything on the stage, about `centre`, by the content group in SceneCanvas.
+ * Scale applied to everything on the stage, about `centre`, by the content group (StageContent.tsx).
  * 1 except while a diagram is bursting open or shrinking away.
  */
 export const stageContent = { scale: 1, centre: { x: 0, y: 0, z: 0 } }

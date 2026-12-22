@@ -173,6 +173,7 @@ describe('the line of setSettings', () => {
     ['turns to a set that draws its lines by hand', () => answered({ shapeTheme: 'hand-drawn' })],
     ['lays a look', () => answered({ palette: 'neon' })],
     ['lays a grid colour that the canvas does not show', () => answered({ background: '#102040', gridColor: '#102040' })],
+    ['lays the picture of the canvas', () => answered({ backgroundPicture: { hash: '9b'.repeat(32), bytes: 30_720, type: 'image/jpeg', name: 'Gravel.jpg' }, backgroundPictureTile: 120 })],
   ])('is the fixed words and then the sentence of the operation where it %s', (_, result) => {
     const { say } = result()
     expect(say).toMatch(/\.$/)

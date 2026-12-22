@@ -1443,7 +1443,12 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
 - **Always go through `scene/diagramTransition.ts`**: `openDiagramOf(nodeId, { create })`, `closeDiagram()`,
   `closeTo(depth)` (up to that depth in one move; 0 is the root), `closeToRoot()`. They run the animation
   (camera closes in on the shape under a veil, the new diagram bursts open; the reverse on the way out, with
-  the camera returning to where it was) and keep the editor tidy.
+  the camera returning to where it was) and keep the editor tidy. The burst scales one group that holds the
+  open diagram (`scene/StageContent.tsx`), and both stages mount it: the app's stage with its veil
+  (`DiagramVeil` in `scene/SceneCanvas.tsx`), the still stage of the embedded viewer with a veil of its own in
+  the background colour of the drawing (`src/embed/viewer/stillVeil.tsx`), so the way into a diagram and out
+  of it looks the same in an embedded diagram; where less motion is asked neither stage moves anything. Held
+  for the viewer by `src/embed/viewer/wayVeil.test.tsx` and `e2e/embed-inside.spec.ts`.
 - `useUI.diagramTransition` is set only while input is held back: from the start of the move until the veil
   lifts, straight after the swap. The burst and the camera's way back that follow are for the eye and give way
   to the next explode or collapse (Esc again goes up another level, Esc straight after going in comes back
@@ -1492,8 +1497,10 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   the viewer: the one question whether the viewer would show a diagram inside (`insideWouldShow`,
   `src/embed/viewer/wayInside.ts`), which the maker asks before it makes anything, so no model is made of a
   diagram past the bound of the viewer; the leave of the frame, at which the model goes at once; and the
-  boxes of the reader's bar and plate, which the model's room takes (`room.ts`). A click on the model opens
-  nothing there. Held by `e2e/embed-model.spec.ts`.
+  boxes of the reader's bar and plate, which the model's room takes (`room.ts`). A click on the model goes
+  into that diagram there, as a click on the mark in the shape's corner does, through the one door of every
+  press of a reader (`src/embed/viewer/wayInside.ts`), with the veil and the burst of that move; a press that
+  travels is the camera's drag. Held by `e2e/embed-model.spec.ts`.
 - Applying one diagram to many shapes: `diagram.applySimilar.type|shape|text|colour` and the inspector's
   "Diagram inside" section link every similar shape of the open diagram to the selected shape's diagram.
   `diagram.remove` unlinks.
@@ -3727,7 +3734,9 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
 - **The canvas picture** (`src/scene/stage/sheets/GroundPicture.tsx`). A drawing may name a picture of its
   table of files for its canvas (`backgroundPicture`, with `backgroundPictureTile` for the width of one tile;
   `src/model/pictureFill.ts` is the one place that reads the two words, and its `withCanvasPicture` the one
-  writer of them: a picture is laid with a width, and taken off with neither word left as a key). A person
+  writer of them: a picture is laid with a width, and taken off with neither word left as a key). The operation
+  `setSettings` lays and takes off the two words through `sentPicture` of `src/api/files.ts`, which judges an id
+  or a card as a picture of the table, and through the same writer. A person
   chooses it by "Choose a canvas picture…" (`view.background.picture`; "A picture…" under "Canvas colour" of the
   right click and of View, Canvas): `src/ui/canvas/canvasPicture.ts` opens a file chooser for one picture, sends
   the file through `storePicture` of `src/scene/overlay/storedDrop.ts` (the door of a dropped picture: the

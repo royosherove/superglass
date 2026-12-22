@@ -1591,7 +1591,9 @@ Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper
 `gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
-every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
+`backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
+`backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
 canvas colour, and a style: `"dots"` draws a dot where the lines would cross in place of the lines, and
@@ -1600,6 +1602,13 @@ and `null` takes either off the drawing. Lines is the usual grid, so `"lines"` l
 A colour too close to the canvas colour to show is kept, the usual grid is drawn, and the answer says so. In the
 app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines, Dots or
 Scanlines, and a colour swatch whose "Auto" is the usual colour.
+
+`backgroundPicture` lays a picture on the canvas, over the canvas colour: a PNG, JPEG, GIF or WebP. Send the id
+of a file of the drawing (`"f3"`), or the card an upload answered (`hash`, `bytes`, `type`, `name`; with `data`
+where the bytes travel inside the card, up to 2 MB); `null` takes the picture off. The picture repeats:
+`backgroundPictureTile` is the width of one tile in the units of the drawing, 5 to 100,000, and 40 where none is
+said. Sent alone, it changes the tiles of the picture that stands. A card for which the drawing's files have no
+room makes room as the `file` of `addShape` does, and the answer warns how many files left.
 
 `bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run

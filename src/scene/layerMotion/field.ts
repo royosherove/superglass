@@ -88,7 +88,7 @@ interface Placed {
 /**
  * Stands a group at this height and, while a field shows, at the field's reach of its size about the place the
  * field opens from: that place stays where it is, as the stage's content does when it is scaled about a point
- * (scene/SceneCanvas.tsx). With no field the group is whole and where its parts say.
+ * (scene/StageContent.tsx). With no field the group is whole and where its parts say.
  */
 export function standAbout(group: Placed, field: { origin: Vec2; reach: number } | null, height: number): void {
   const reach = field ? field.reach : 1

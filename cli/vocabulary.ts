@@ -228,6 +228,8 @@ export const OPS: readonly OpDoc[] = [
       'dimLevel',
       'connectorFontSize',
       'shapeFontSize',
+      'backgroundPicture',
+      'backgroundPictureTile',
       'sim',
     ],
     signature: [
@@ -247,6 +249,8 @@ export const OPS: readonly OpDoc[] = [
       'dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before)',
       'connectorFontSize: 1 to 1000 (the size of the label of every connector that says none of its own; null goes back to 13)',
       'shapeFontSize: 6 to 200 (the size of the text on the shapes of the drawing; every text on every shape gets larger or smaller by the same share; null goes back to 15)',
+      'backgroundPicture: an id of the files of the drawing | the card an upload answered | null (the picture of the canvas, a PNG, JPEG, GIF or WebP; it repeats over the canvas colour; null takes it off)',
+      'backgroundPictureTile: 5 to 100000 (the width of one tile of the canvas picture, 40 where none is said; alone it changes the tiles of the picture that stands)',
       'sim {speed, maxPackets, seed, showCounters}',
     ].join(', '),
     example: { op: 'setSettings', background: 'paper', layerSpacing: 320 },

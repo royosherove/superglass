@@ -84,8 +84,15 @@ plain box with its words, and each edge a connector with its words. Superglass l
 the columns, the widths and the empty cells of the file are not kept, and the message after opening says how
 many such hints it left out.
 
-Other kinds of Mermaid diagram do not open. C4 diagrams do not open yet. Git graphs, Gantt charts and pie
-charts do not open. If you drop such a file on the drawing, it is kept as a file.
+A Mermaid C4 diagram opens too: a file that begins with `C4Context`, `C4Container`, `C4Component`,
+`C4Dynamic` or `C4Deployment`. It opens with the C4 shapes of Superglass: a person, a system, a container, a
+component, a database and a queue each become their shape, with the name, the kind and the description as
+lines, a boundary and a deployment node become a zone, and each relation a connector with its words. The
+title line is not kept: the diagram is named after its file. Styles, tags, sprites, links and the layout
+settings are left out, and the message after opening says how many.
+
+Other kinds of Mermaid diagram do not open. Git graphs, Gantt charts and pie charts do not open. If you drop
+such a file on the drawing, it is kept as a file.
 
 ### DOT
 

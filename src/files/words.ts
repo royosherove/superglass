@@ -1,6 +1,6 @@
 /** Every sentence said of a file a diagram uses, in one place: the page, the server and the command line read them here. */
 
-import { show } from '../api/fields'
+import { isRecord, show, showSome } from '../api/fields'
 import { variableWritten } from '../api/variables.mjs'
 import { firstFewSaid, nameOnOneLine } from '../drop/words'
 import { NAME } from '../name.mjs'
@@ -206,4 +206,42 @@ export const fileWords = {
 export const canvasPictureWords = {
   /** A chosen picture, where another drawing took the stage while the picture was on its way to the store: it was laid in neither. */
   otherDrawing: (name: string): string => `${inStraightMarks(name)} was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`,
+} as const
+
+/** The card that an upload answers, as a refusal names it. */
+const CARD_SAID = '{ "hash" (64 hex characters), "bytes", "type", "name" }'
+
+/**
+ * What the operation that lays the picture of the canvas answers and refuses. `field` is the name of the field
+ * that was sent and `tile` the name of the field of the width; whatever was sent stands in marks, cut short.
+ */
+export const canvasPictureSent = {
+  /** The picture stands: the id of its entry, the name of its file and the width of one tile as it is written. */
+  laid: (id: string, name: string, width: number): string => `The canvas picture is ${show(name)} (file ${show(id)}), one tile ${width} units wide.`,
+
+  tileLaid: (width: number): string => `One tile of the canvas picture is now ${width} units wide.`,
+
+  takenOff: 'The canvas picture is taken off: the canvas shows its colour.',
+
+  noneStood: 'The canvas had no picture: nothing changed.',
+
+  /** An id that the table has not: a few of the ids that it has, and how many more. */
+  noSuchEntry: (field: string, id: string, ids: readonly string[]): string =>
+    `"${field}" names ${show(id)}, which is not among this document's files${ids.length > 0 ? ` (${showSome(ids)})` : ' (it has none)'}. Send the id of a picture among them, or the card an upload answered: ${CARD_SAID}.`,
+
+  noPictureId: (field: string, id: string, name: string): string => `"${field}" names ${show(id)} (${show(name)}), which is no picture. Send the id or the card of a PNG, JPEG, GIF or WebP picture.`,
+
+  noPictureCard: (field: string, name: string): string => `"${field}" is the card of ${show(name)}, which is no picture. Send the id or the card of a PNG, JPEG, GIF or WebP picture.`,
+
+  /** Whatever is neither an id nor a card. */
+  noCard: (field: string, sent: unknown): string =>
+    `"${field}" must be an id of this document's files, the card an upload answered: ${CARD_SAID}, or null, which takes the picture off; not ${isRecord(sent) ? 'an object that is no such card' : show(sent)}.`,
+
+  tileNull: (tile: string, bounds: { least: number; most: number }): string =>
+    `"${tile}" must be a number, not null: the canvas picture repeats, and one tile is ${bounds.least} to ${bounds.most.toLocaleString('en-US')} units wide. Leave "${tile}" out to keep the width that stands.`,
+
+  tileBesideNone: (tile: string, width: number, field: string): string => `"${tile}" ${width} was sent beside "${field}" null: a width is kept only beside a picture. Send "${field}" null alone to take the picture off.`,
+
+  tileAlone: (tile: string, width: number, field: string): string =>
+    `"${tile}" ${width} has no picture to repeat: the canvas has none. Send "${field}" with it: the id of a picture among this document's files, or the card an upload answered.`,
 } as const

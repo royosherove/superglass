@@ -20,4 +20,10 @@ describe('the text of apply_ops for setSettings', () => {
     expect(lines[0]).toBe(`1. changed the settings; ${results[0].say!.slice(0, -1)}`)
     expect(lines[1]).toBe('2. changed the settings')
   })
+
+  it('says the picture of the canvas that the operation laid: the id of its file, its name and the width of a tile', () => {
+    const { results } = applyOps(createFromOps('Settings', []).doc, [{ op: 'setSettings', backgroundPicture: { hash: '6a'.repeat(32), bytes: 51_200, type: 'image/png', name: 'Cork.png' } }])
+    const text = appliedText({ id: 'd1', revision: 2, results, warnings: [], summary: SUMMARY }, [])
+    expect(text.split('\n')[0]).toBe('1. changed the settings; The canvas picture is "Cork.png" (file "f1"), one tile 40 units wide')
+  })
 })

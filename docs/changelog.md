@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- In a diagram that stands in a web page, going into the diagram inside a shape and back out now
+  moves as in the app: the view closes in on the shape, a veil in the colour of the drawing comes
+  down, and the diagram inside opens out from the middle. Nothing moves where your computer asks
+  for less motion. We tried it in Chrome only, with a mouse. The viewer file grew by 680 bytes
+  (280 packed).
+- In a checkout of the repository, `node scripts/viewer-served.mjs --public` says in one line
+  whether the published viewer of embedded diagrams is the build of that checkout: the same,
+  older by so many commits, not the same, or not there. It compares the published file with the
+  viewer that you built in the checkout. With no built viewer there, it goes by the commit that
+  the site names for itself, and the line says so. The line ends with the commit of your
+  checkout. It only reads.
+- Mermaid C4 diagrams open. A file that begins with `C4Context`, `C4Container`, `C4Component`,
+  `C4Dynamic` or `C4Deployment` opens as a new diagram with the C4 shapes of Superglass: each
+  person, system, container, component, database and queue is its shape, each boundary a zone
+  around its shapes, and each relation a connector with its words. It opens wherever a Mermaid
+  file opens: File, Open diagram, a drop on the drawing, `superglass new --from`, the
+  `create_diagram` tool, and a `mermaid` block in a Markdown file. Styles, tags and links are left
+  out, and the message says how many.
+- Your agent can set the canvas picture. Ask it to put a picture behind the drawing, to make its
+  tiles larger or smaller, or to take the picture off again. It can use a picture that the drawing
+  already holds, or bring one itself. In a script it is `backgroundPicture` and
+  `backgroundPictureTile` of `setSettings`.
 - "Sankey: edit the amounts" in the list of commands opens the amounts of the selected bar or band of
   a Sankey. In a long list of amounts, Tab now lands on the first amount you can see, and scrolling
   with the wheel no longer takes the keyboard out of the rows.

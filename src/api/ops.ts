@@ -16,7 +16,8 @@ import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
 import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
 import type { ShapeParts } from '../solid/parts'
-import { keptFile } from './files'
+import { canvasPictureSent } from '../files/words'
+import { keptFile, layFiles, sentPicture } from './files'
 import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
@@ -24,6 +25,7 @@ import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
 import { picturesLeftOutOfCopies, picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
+import { canvasPictureFill, canvasPictureId, PICTURE_TILE, PICTURE_WORDS, withCanvasPicture } from '../model/pictureFill'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
@@ -868,6 +870,14 @@ export interface SetSettingsOp {
   connectorFontSize?: number | null
   /** The size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box: every text on every shape gets larger or smaller by the same share; null goes back to the usual size. */
   shapeFontSize?: number | null
+  /**
+   * The picture of the canvas, a PNG, JPEG, GIF or WebP: an id of the drawing's files, or the card an upload
+   * answered (with `data` where the bytes travel inside it, up to 2 MB). It repeats behind the drawing, over the
+   * canvas colour; null takes it off.
+   */
+  backgroundPicture?: SentFile | null
+  /** The width of one tile of the canvas picture in the units of the drawing, 5 to 100,000: 40 where none is said and none stood. Sent alone, it changes the tiles of the picture that stands. */
+  backgroundPictureTile?: number
   sim?: { speed?: number; maxPackets?: number; seed?: number; showCounters?: boolean }
 }
 
@@ -6251,6 +6261,45 @@ function gridColourSaid(settings: DocSettings, laid: Color | null | undefined): 
   return laid && !gridColourReads(settings.background, laid) ? `The grid colour ${laid} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.` : undefined
 }
 
+/**
+ * The picture of the canvas as `setSettings` was asked for it, judged whole with nothing laid: undefined where
+ * neither field was sent. What it answers lays the table of files and the two words, through the one writer of
+ * the canvas picture, and says what then stands.
+ */
+function canvasPictureAsked(c: Context, f: Fields): (() => string | undefined) | undefined {
+  const fields = PICTURE_WORDS.canvas
+  const off = f.isNull(fields.picture)
+  const sent = f.peek(fields.picture)
+  if (f.isNull(fields.tile)) c.fail(canvasPictureSent.tileNull(fields.tile, PICTURE_TILE))
+  const tile = f.number(fields.tile, PICTURE_TILE.least, PICTURE_TILE.most)
+  const stood = canvasPictureId(c.doc.settings)
+  const write = (id: ID | undefined): void => {
+    c.doc.settings = withCanvasPicture(c.doc.settings, id, tile)
+  }
+  if (off) {
+    if (tile !== undefined) c.fail(canvasPictureSent.tileBesideNone(fields.tile, tile, fields.picture))
+    return () => {
+      write(undefined)
+      return stood === undefined ? canvasPictureSent.noneStood : canvasPictureSent.takenOff
+    }
+  }
+  if (sent === undefined) {
+    if (tile === undefined) return undefined
+    if (stood === undefined) c.fail(canvasPictureSent.tileAlone(fields.tile, tile, fields.picture))
+    return () => {
+      write(stood)
+      return canvasPictureSent.tileLaid(tile)
+    }
+  }
+  const picture = sentPicture(c, sent, fields.picture)
+  return () => {
+    layFiles(c, picture.files)
+    write(picture.id)
+    const width = canvasPictureFill(c.doc, c.doc.settings)?.tile
+    return width === undefined ? undefined : canvasPictureSent.laid(picture.id, picture.name, width)
+  }
+}
+
 /** The sentences of one answer, in their order: undefined where there is none. */
 function sentences(...said: Array<string | undefined>): string | undefined {
   return said.filter((one) => one !== undefined).join(' ') || undefined
@@ -6258,8 +6307,7 @@ function sentences(...said: Array<string | undefined>): string | undefined {
 
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
-  const settings = c.doc.settings
-  const drawnIn = { shapeTheme: settings.shapeTheme }
+  const drawnIn = { shapeTheme: c.doc.settings.shapeTheme }
   const background = f.color('background', { names: BACKGROUNDS })
   const layerSpacing = f.number('layerSpacing', 0, 2000)
   const showLayerPlanes = f.boolean('showLayerPlanes')
@@ -6285,6 +6333,7 @@ const setSettings: Handler = (c, f, scope) => {
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const shapeFontSize = shapeFontSizeAsked(f)
+  const layCanvasPicture = canvasPictureAsked(c, f)
   const sim = f.object('sim')
   const speed = sim?.number('speed', 0.01, 100)
   const maxPackets = sim?.integer('maxPackets', 0, 100_000)
@@ -6293,6 +6342,9 @@ const setSettings: Handler = (c, f, scope) => {
   sim?.finish()
   f.finish()
 
+  // Laid first: the writer of the canvas picture answers the settings anew, and every line below writes the ones that then stand.
+  const pictureSaid = layCanvasPicture?.()
+  const settings = c.doc.settings
   if (background !== undefined) settings.background = background
   if (layerSpacing !== undefined) settings.layerSpacing = layerSpacing
   if (showLayerPlanes !== undefined) settings.showLayerPlanes = showLayerPlanes
@@ -6356,7 +6408,7 @@ const setSettings: Handler = (c, f, scope) => {
   const drawn = (): string | undefined =>
     sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))))
   if (palette === undefined) {
-    const say = sentences(drawn(), gridColourSaid(settings, gridColor))
+    const say = sentences(drawn(), pictureSaid, gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
   }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
@@ -6369,7 +6421,7 @@ const setSettings: Handler = (c, f, scope) => {
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
   beginsAgain(c.hand, c.doc)
   const look = lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc)))
-  return { op: 'setSettings', say: sentences(drawn(), look, gridColourSaid(c.doc.settings, gridColor)) }
+  return { op: 'setSettings', say: sentences(drawn(), look, pictureSaid, gridColourSaid(c.doc.settings, gridColor)) }
 }
 
 const rename: Handler = (c, f, scope) => {

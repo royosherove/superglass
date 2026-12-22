@@ -14,7 +14,6 @@ export interface OtherKind {
 
 /** The kinds of Mermaid diagram that are known by their header word and not opened. A word that is not here names no kind. */
 export const OTHER_KINDS: readonly OtherKind[] = [
-  { key: 'c4', words: ['C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment'], phrase: 'a Mermaid C4 diagram', yet: true, sure: true },
   { key: 'gitGraph', words: ['gitGraph'], phrase: 'a Mermaid git graph', yet: false, sure: true },
   { key: 'gantt', words: ['gantt'], phrase: 'a Mermaid Gantt chart', yet: false, sure: false },
   { key: 'pie', words: ['pie'], phrase: 'a Mermaid pie chart', yet: false, sure: false },
@@ -38,6 +37,9 @@ export const MINDMAP_WORDS: readonly string[] = ['mindmap']
 /** The header words of a Mermaid block diagram, which opens. */
 export const BLOCK_WORDS: readonly string[] = ['block', 'block-beta']
 
+/** The header words of a Mermaid C4 diagram, which opens. */
+export const C4_WORDS: readonly string[] = ['C4Context', 'C4Container', 'C4Component', 'C4Dynamic', 'C4Deployment']
+
 /** The header word of a Mermaid sequence diagram, which opens. */
 export const SEQUENCE_WORDS: readonly string[] = ['sequenceDiagram']
 
@@ -53,6 +55,7 @@ export const BODIED_KINDS = [
   { kind: 'mindmap', words: MINDMAP_WORDS, sure: false },
   { kind: 'block', words: BLOCK_WORDS, sure: false },
   { kind: 'sequence', words: SEQUENCE_WORDS, sure: true },
+  { kind: 'c4', words: C4_WORDS, sure: true },
 ] as const satisfies ReadonlyArray<{ kind: string; words: readonly string[]; sure: boolean }>
 export type BodiedKind = (typeof BODIED_KINDS)[number]['kind']
 

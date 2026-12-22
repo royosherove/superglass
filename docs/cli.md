@@ -556,7 +556,11 @@ The viewer is published by hand, by the Pages workflow of the repository: on the
 between releases. A start by hand is a dry run unless its box is cleared: it builds and checks the viewer and
 publishes nothing. The `github-pages` environment of the repository decides which branches and tags may
 publish. A viewer that is published goes on showing the blocks that were pasted before, so a block that stands
-in a page need not be made again.
+in a page need not be made again. In a checkout of the repository, `node scripts/viewer-served.mjs --public`
+says in one line whether the published viewer is the build of that checkout: the same, older by so many
+commits, not the same, or not there. It compares the published file with the viewer that you built in the
+checkout (`node scripts/build-viewer.mjs`). With no built viewer there it compares no bytes: it goes by the
+commit that the site names for itself, and the line says so. The line ends with the commit of your checkout.
 
 A picture whose bytes a workspace stores outside the diagram is not in the block, and neither is a 3D model
 that a shape stands by. A note on standard error says how many of each there are: the embedded diagram shows
@@ -1282,6 +1286,10 @@ superglass files add ./photo.png --diagram checkout --label "Team photo"
 prints the file's card (`New` or `Already here`, its type told by its first bytes, its size, its hash) and adds a
 picture shape that shows it, in the photo's own proportions. Open the diagram in the app: the photo is a shape, and
 you connect to it like to any other. Exports hold the photo whole.
+
+With `--json` the card is printed as an object: `hash`, `bytes`, `type` and `name`, with `known` and `where`. Send
+that object as it is as `backgroundPicture` of [`setSettings`](api.md#setsettings), through `superglass apply`,
+and the picture becomes the canvas of the drawing.
 
 | Command | What it does |
 | --- | --- |

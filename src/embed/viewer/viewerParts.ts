@@ -9,10 +9,12 @@ const OUT: Carried = 'not in the viewer'
  * (./StillStage.tsx mounts it) or not. A part that the app's stage gains stands in no line here until somebody
  * says which it is, and a row fails with its name (./viewerParts.test.ts).
  *
- * In the viewer: what a drawing is made of, and the small model of the diagram inside a shape, which answers a
- * pointer at rest and edits nothing. Not in the viewer: what edits (the interaction layer and what is
- * drawn over the canvas for it), what plays or runs, what marks a place for a person at work, what leads into
- * a diagram inside a shape, and what speaks of saving and reloading.
+ * In the viewer: what a drawing is made of, the small model of the diagram inside a shape, which answers a
+ * pointer at rest and edits nothing, and the scale and the veil of the move into a diagram and out of it (the
+ * veil is the viewer's own, ./stillVeil.tsx, under the name of the app's). Not in the viewer: what edits (the
+ * interaction layer and what is drawn over the canvas for it), what plays or runs, what marks a place for a
+ * person at work, the end marks and the rim arrows of the ways into a diagram inside a shape, and what speaks
+ * of saving and reloading.
  */
 export const STAGE_PARTS: Record<string, Carried> = {
   Canvas: IN,
@@ -50,10 +52,11 @@ export const STAGE_PARTS: Record<string, Carried> = {
   ChangeFlags: OUT,
   BoundSign: OUT,
   AwsLiveMarks: OUT,
-  // The way into a diagram inside a shape: its marks, the scale and the curtain of the move.
+  // The move into a diagram inside a shape and out of it: the group that it scales and the veil over the swap.
+  StageContent: IN,
+  DiagramVeil: IN,
+  // The end marks and the rim arrows of the ways into a diagram inside a shape.
   InsideLayer: OUT,
-  StageContent: OUT,
-  DiagramVeil: OUT,
   // The watch over the graphics and its notice, which says to save and to reload.
   GraphicsWatch: OUT,
   GraphicsNotice: OUT,

@@ -538,7 +538,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.background.black': { op: 'setSettings' },
   // Open the colour and the properties of the canvas for the person; an agent writes the same settings.
   'view.background.custom': { op: 'setSettings' },
-  'view.background.picture': { person: 'browser' },
+  // The person chooses a file; an agent brings the bytes as the card an upload answered, or names a file of the drawing.
+  'view.background.picture': { op: 'setSettings' },
   'view.canvas': { op: 'setSettings' },
   // Which panels and bars show, the simple or the advanced interface and the move arrows are of the page of the person.
   'view.ui': { person: 'hand' },

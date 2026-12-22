@@ -4,7 +4,7 @@ import { FACTORY_LIMITS } from '../../model/validate'
 import { onOneLine, partUnder, read, tableRowsOf } from '../../testing/pages'
 import { IMPORT_LIMITS } from '../limits'
 import { mermaid } from './format'
-import { ARCHITECTURE_WORDS, BLOCK_WORDS, CLASS_WORDS, ENTITY_WORDS, MINDMAP_WORDS, SANKEY_WORDS, STATE_WORDS } from './kinds'
+import { ARCHITECTURE_WORDS, BLOCK_WORDS, C4_WORDS, CLASS_WORDS, ENTITY_WORDS, MINDMAP_WORDS, SANKEY_WORDS, STATE_WORDS } from './kinds'
 import { MERMAID_LIMITS } from './limits'
 
 const counted = (figure: number): string => figure.toLocaleString('en-US')
@@ -30,7 +30,7 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('A Mermaid flowchart opens: a file that begins with `flowchart` or `graph`.')
     expect(section).toContain('so Superglass lays the diagram out, in its own colours.')
     expect(section).toContain('Styles, classes, `click` links, icons and pictures are left out.')
-    expect(section).toContain('Other kinds of Mermaid diagram do not open. C4 diagrams do not open yet.')
+    expect(section).toContain('Other kinds of Mermaid diagram do not open. Git graphs, Gantt charts and pie charts do not open.')
     expect(figuresIn(section.replaceAll('C4', ''))).toEqual([])
   })
 
@@ -73,6 +73,13 @@ describe('what the pages say of a Mermaid file', () => {
     expect(section).toContain('Superglass lays the blocks out itself, so the columns, the widths and the empty cells of the file are not kept, and the message after opening says how many such hints it left out.')
   })
 
+  it('docs/import.md says in its section that a C4 diagram opens, by each of its header words, with the C4 shapes of the app, what each thing becomes and what is left out', () => {
+    const words = C4_WORDS.map((word) => `\`${word}\``)
+    expect(section).toContain(`A Mermaid C4 diagram opens too: a file that begins with ${words.slice(0, -1).join(', ')} or ${words.at(-1)}.`)
+    expect(section).toContain('It opens with the C4 shapes of Superglass: a person, a system, a container, a component, a database and a queue each become their shape, with the name, the kind and the description as lines, a boundary and a deployment node become a zone, and each relation a connector with its words.')
+    expect(section).toContain('The title line is not kept: the diagram is named after its file. Styles, tags, sprites, links and the layout settings are left out, and the message after opening says how many.')
+  })
+
   it('docs/import.md says in its section that a Sankey opens, by each of its header words, and that a row that cannot be read is left out', () => {
     expect(section).toContain(`A Mermaid Sankey opens too: a file that begins with ${SANKEY_WORDS.map((word) => `\`${word}\``).join(' or ')}.`)
     expect(section).toContain('A row that cannot be read is left out, and the message after opening says how many.')
@@ -90,7 +97,7 @@ describe('what the pages say of a Mermaid file', () => {
     expect(said).toContain(`A file of ${megabytes} at the most, with ${ofEach} shapes and ${ofEach} connectors at the most.`)
     expect(said).toContain('A front block, a directive, a `click` and a style are skipped: nothing in them is read, followed or run.')
     const [characters, rows] = [counted(SANKEY_TABLE_LIMITS.characters), counted(SANKEY_TABLE_LIMITS.rows)]
-    expect(said).toContain(`Only a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram, a mind map, a block diagram, a sequence diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
+    expect(said).toContain(`Only a flowchart, a state diagram, an entity relationship diagram, a class diagram, an architecture diagram, a mind map, a block diagram, a sequence diagram, a C4 diagram and a Sankey are read. A Sankey is read as a table of ${characters} characters and ${rows} rows at the most.`)
     const steps = counted(FACTORY_LIMITS.steps)
     expect(said).toContain(`The first ${steps} messages, notes and heads of blocks of a sequence diagram become the steps of its story; the messages and notes after them are counted and left out of it.`)
     expect(figuresIn(said)).toEqual([megabytes.split(' ')[0], ofEach, ofEach, characters, rows, steps])

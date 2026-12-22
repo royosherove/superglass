@@ -1,7 +1,6 @@
-import { Canvas, useFrame, useStore, useThree } from '@react-three/fiber'
+import { Canvas, useStore, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent, ReactNode, RefObject } from 'react'
-import type { Group } from 'three'
+import type { PointerEvent, RefObject } from 'react'
 import { holdInput, shortcutLabel } from '../commands/registry'
 import { RENAME } from '../commands/renameId'
 import { useDoc } from '../store/docStore'
@@ -19,7 +18,7 @@ import { ReachMark } from './reach/ReachMark'
 import { bridge } from './bridge'
 import { CornerMarks } from './cornerMarks/CornerMarks'
 import { pointerIsOverStage } from './pointerOver'
-import { stageContent, useDiagramTransition } from './diagramTransition'
+import { useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
 import { ChangeFlags } from './flags/ChangeFlags'
 import { HooksKeepTheirPlace } from './frameHooks'
@@ -37,6 +36,7 @@ import { RunView } from './factory/RunView'
 import { PacketsView } from './PacketsView'
 import { SceneOverlay } from './SceneOverlay'
 import { Stage } from './Stage'
+import { StageContent } from './StageContent'
 import { StageFrameReader } from './StageFrameReader'
 import { RoomPass } from './stageRoom/RoomPass'
 import { SankeyView } from './sankey/SankeyView'
@@ -70,24 +70,6 @@ function BridgeSync() {
     }
   }, [store])
   return null
-}
-
-/**
- * Holds everything that belongs to the open diagram, so it can burst open or shrink away as one when a shape is
- * exploded into its diagram or a diagram collapses back (see diagramTransition.ts). Scale is 1 at rest.
- */
-function StageContent({ children }: { children: ReactNode }) {
-  const group = useRef<Group>(null)
-  useFrame(() => {
-    const g = group.current
-    if (!g) return
-    const { scale, centre } = stageContent
-    if (g.scale.x === scale) return
-    // Scale about the middle of the diagram rather than the world origin.
-    g.scale.setScalar(scale)
-    g.position.set(centre.x * (1 - scale), centre.y * (1 - scale), centre.z * (1 - scale))
-  })
-  return <group ref={group}>{children}</group>
 }
 
 /** The curtain that comes down over the stage while one diagram is swapped for another. */

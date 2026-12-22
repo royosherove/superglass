@@ -63,6 +63,12 @@ export const mindmap = (lines: readonly string[], header = 'mindmap'): string =>
 /** A block diagram of these lines, a line each, under one of its header words. */
 export const blockDiagram = (lines: readonly string[], header = 'block'): string => `${[header, ...lines].join('\n')}\n`
 
+/** A C4 diagram of these lines, a line each, under one of its header words. */
+export const c4Diagram = (lines: readonly string[], header = 'C4Context'): string => `${[header, ...lines].join('\n')}\n`
+
+/** A call of a C4 diagram: a name and, between parentheses, its arguments as they are written. */
+export const called = (name: string, ...written: readonly string[]): string => `${name}(${written.join(', ')})`
+
 /** The lines of a block of blocks: under the word alone, or under its id. */
 export const blockOf = (lines: readonly string[], id?: string): string[] => [`block${id === undefined ? '' : `:${id}`}`, ...lines, 'end']
 

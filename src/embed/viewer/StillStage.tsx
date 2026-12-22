@@ -17,6 +17,7 @@ import { Miniature } from '../../scene/miniature/Miniature'
 import { NodesView } from '../../scene/NodesView'
 import { SankeyView } from '../../scene/sankey/SankeyView'
 import { Stage } from '../../scene/Stage'
+import { StageContent } from '../../scene/StageContent'
 import { StageFrameReader } from '../../scene/StageFrameReader'
 import { RoomPass } from '../../scene/stageRoom/RoomPass'
 import { StartEndFlags } from '../../scene/startEnd/StartEndFlags'
@@ -25,6 +26,7 @@ import { useDoc } from '../../store/docStore'
 import { tellWhenGraphicsGo } from './graphicsTold'
 import { leftDragIsTheCameras, pressIsTheReaders } from './readerPress'
 import { trackPointer } from './stillHand'
+import { DiagramVeil } from './stillVeil'
 
 /**
  * The still stage: the app's own stage with the parts that a drawing is made of and none that edits, plays or
@@ -33,7 +35,9 @@ import { trackPointer } from './stillHand'
  * the left drag is the camera's: it moves the view as on the canvas of the app, flat or 3D, wherever it begins,
  * and the right drag turns the 3D one. A mouse or a pen at rest on a shape with a diagram inside is answered,
  * in the 3D view, by the small model of that diagram; a click on the model goes into that diagram, as a click
- * on the mark in the shape's corner does, and a press that travels is the camera's drag.
+ * on the mark in the shape's corner does, and a press that travels is the camera's drag. The way into a diagram
+ * and out of it moves as in the app: the parts of the drawing stand in the group that the move scales
+ * (scene/StageContent.tsx), and a veil of the viewer's own (./stillVeil.tsx) covers the swap.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */
@@ -94,16 +98,18 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
         <Stage />
         <StageFrameReader />
         <RoomPass />
-        <LayerSheets />
-        <Lanes />
-        <EdgesView />
-        <SankeyView />
-        <HomeLoopsView />
-        <CornerMarks>
-          <NodesView />
-        </CornerMarks>
-        <StartEndFlags />
-        <DecisionMarks />
+        <StageContent>
+          <LayerSheets />
+          <Lanes />
+          <EdgesView />
+          <SankeyView />
+          <HomeLoopsView />
+          <CornerMarks>
+            <NodesView />
+          </CornerMarks>
+          <StartEndFlags />
+          <DecisionMarks />
+        </StageContent>
         <Miniature />
       </>
     ),
@@ -126,6 +132,7 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
       <Canvas frameloop="demand" shadows dpr={pixelRatio} gl={GL_OPTIONS} camera={CAMERA}>
         <HooksKeepTheirPlace>{scene}</HooksKeepTheirPlace>
       </Canvas>
+      <DiagramVeil />
     </div>
   )
 }

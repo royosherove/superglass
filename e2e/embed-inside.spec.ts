@@ -14,8 +14,8 @@ import { CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND } from '../src/embed/
 // diagram is the one of the first page of the build, in which the shape "Oven" holds a diagram. The build of
 // this file is the build of `npm run build:viewer` with one thing more: the script of its frame ends with a
 // handle that reads which diagram is open, the file that would be written of the drawing, what is selected,
-// where the camera stands, where the marks of the shapes and the shapes themselves are drawn, and how many
-// search steps the routes have taken.
+// where the camera stands, where the marks of the shapes and the shapes themselves are drawn, how many
+// search steps the routes have taken, and what each frame shows of the move: the veil and the size of the drawing.
 
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -27,14 +27,22 @@ const from = (file: string): string => JSON.stringify(join(ROOT, file))
 const WITH_A_HANDLE = `import ${from('src/embed/viewer/viewerFrame.tsx')}
 import { searchSteps } from ${from('src/geometry/path')}
 import { serializeDocument } from ${from('src/model/validate')}
+import { VEIL_NAME } from ${from('src/embed/viewer/stillVeil')}
 import { bridge } from ${from('src/scene/bridge')}
 import { useDiagramTransition } from ${from('src/scene/diagramTransition')}
+import { STAGE_CONTENT_NAME } from ${from('src/scene/StageContent')}
 import { useDoc } from ${from('src/store/docStore')}
 import { useUI } from ${from('src/store/uiStore')}
 const onTheFrame = (point) => {
   const { camera, size } = bridge.store.getState()
   point.project(camera)
   return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height }
+}
+let frames
+const keepTheFrame = () => {
+  const veil = document.querySelector('[data-testid="' + VEIL_NAME + '"]')
+  frames.push([Number(getComputedStyle(veil).opacity), bridge.store.getState().scene.getObjectByName(STAGE_CONTENT_NAME).scale.x])
+  requestAnimationFrame(keepTheFrame)
 }
 Object.assign(window, {
   __held: () => {
@@ -59,6 +67,12 @@ Object.assign(window, {
     return Object.fromEntries(Object.values(useDoc.getState().doc.nodes).map((shape) => [shape.label, onTheFrame(camera.position.clone().set(shape.position.x, 0, shape.position.z))]))
   },
   __steps: () => searchSteps(),
+  __watch: () => {
+    const watched = frames !== undefined
+    frames = []
+    if (!watched) requestAnimationFrame(keepTheFrame)
+  },
+  __frames: () => frames,
 })
 `
 
@@ -83,6 +97,10 @@ interface Handle {
   __marks: () => Array<{ x: number; y: number }>
   __shapes: () => Record<string, { x: number; y: number }>
   __steps: () => number
+  /** Keeps what each frame shows from here on, and forgets what was kept before. */
+  __watch: () => void
+  /** What each frame showed since the watch began: how far down the veil is (0 up, 1 down) and the scale of the group that holds the drawing, as the scene has it. */
+  __frames: () => Array<[veil: number, scale: number]>
 }
 
 /** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
@@ -197,6 +215,56 @@ test('a press on the mark of a shape goes into its diagram, a plate says where t
   await expect(plate(stage)).toHaveCount(0)
   expect(await atRest(stage)).toEqual(top.view)
   expect(await handle(stage, '__held')).toEqual(top.held)
+  expect(said).toEqual([])
+})
+
+/** What the frames showed from the watch on, read once the stage is at rest with the veil up and the drawing whole. */
+async function framesOfTheMove(stage: Frame): Promise<Array<[veil: number, scale: number]>> {
+  await atRest(stage)
+  await expect.poll(async () => (await handle(stage, '__frames')).at(-1)).toEqual([0, 1])
+  return handle(stage, '__frames')
+}
+
+test('the way into a diagram and out of it moves as in the app: a veil comes down over the swap and the drawing bursts open or shrinks away; nothing moves where less motion is asked', async ({ page }) => {
+  const { stage, frame, said } = await opened(page)
+  const inside = diagram.nodes.n_oven.explodesTo
+  const veiled = (frames: Array<[veil: number, scale: number]>): number => frames.filter(([veil]) => veil > 0).length
+  const small = (frames: Array<[veil: number, scale: number]>): number => frames.filter(([, scale]) => scale < 1).length
+
+  await atRest(stage)
+  await handle(stage, '__watch')
+  await pressTheMark(page, stage, frame)
+  // The veil is down: the picture of it, where the browser takes one in that short while.
+  await stage.waitForFunction(() => (window as unknown as { __frames: () => Array<[number, number]> }).__frames().some(([veil]) => veil > 0.9))
+  await page.screenshot({ path: join(FOLDER, 'veil-down.png') })
+  await expect.poll(async () => (await handle(stage, '__held')).open).toBe(inside)
+  const wayIn = await framesOfTheMove(stage)
+  expect(veiled(wayIn)).toBeGreaterThan(0)
+  expect(small(wayIn)).toBeGreaterThan(0)
+  // The camera leads and the drawing keeps its size until the veil starts down.
+  expect(wayIn.slice(0, wayIn.findIndex(([veil]) => veil > 0)).every(([, scale]) => scale === 1)).toBe(true)
+  await page.screenshot({ path: join(FOLDER, 'inside-at-rest.png') })
+
+  await handle(stage, '__watch')
+  await out(stage).click()
+  await expect.poll(async () => (await handle(stage, '__held')).open).toBeNull()
+  const wayOut = await framesOfTheMove(stage)
+  expect(veiled(wayOut)).toBeGreaterThan(0)
+  expect(small(wayOut)).toBeGreaterThan(0)
+  // The drawing shrinks under the veil: no frame shows it small without the veil.
+  expect(wayOut.filter(([veil, scale]) => scale < 1 && veil === 0)).toEqual([])
+  await page.screenshot({ path: join(FOLDER, 'top-after-out.png') })
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await handle(stage, '__watch')
+  await intoTheOven(page, stage, frame)
+  await page.screenshot({ path: join(FOLDER, 'inside-less-motion.png') })
+  await out(stage).click()
+  await expect.poll(async () => (await handle(stage, '__held')).open).toBeNull()
+  const still = await framesOfTheMove(stage)
+  expect(still.length).toBeGreaterThan(2)
+  expect([veiled(still), small(still)]).toEqual([0, 0])
+  writeFileSync(join(FOLDER, 'frames-of-the-move.json'), JSON.stringify({ wayIn: [wayIn.length, veiled(wayIn), small(wayIn)], wayOut: [wayOut.length, veiled(wayOut), small(wayOut)], still: [still.length, veiled(still), small(still)] }))
   expect(said).toEqual([])
 })
 
