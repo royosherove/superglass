@@ -128,6 +128,9 @@ const ROLES: Array<SelectOption<string>> = [
   { value: 'sink', label: 'Sink' },
 ]
 
+/** The colour the example of a first choice gives. */
+const STOCK_FILL = '#ffffff'
+
 const LAYERS = [
   { id: 'clients', name: 'Clients', color: '#f6a23c' },
   { id: 'services', name: 'Services', color: '#5b8cff' },
@@ -1181,6 +1184,15 @@ function StatesBoard() {
           </Spec>
           <Spec label="With code">
             <ColorField label="Line colour" value={colour} onChange={setColour} swatches={PALETTE} showValue />
+          </Spec>
+          <Spec label="With a first choice">
+            <ColorField
+              label="Fill"
+              value={colour}
+              onChange={setColour}
+              swatches={PALETTE}
+              first={{ word: 'Default', title: 'The colour a new shape of this kind has', color: STOCK_FILL, checked: colour === STOCK_FILL, pick: () => setColour(STOCK_FILL) }}
+            />
           </Spec>
           <Spec label="Swatches">
             <Row gap={1}>

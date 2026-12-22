@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installScreenStandIn } from '../../commands/screenStandIn'
 import { useUI } from '../../store/uiStore'
+import { LEAVE_FULL_SCREEN, MODES } from '../../ui/modes/words'
 import { SENTENCES } from '../loader/viewerSentences'
 import { ReaderBar } from './readerBar'
 import { TOUCH_STANDS } from './readerBarShows'
@@ -13,6 +15,10 @@ import { StageBoundary } from './stageBoundary'
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 let root: Root
+
+/** The whole screen of the browser, which jsdom has not. Outside the rows of its control it is one that gives none, as a frame meets it where its page allows none. */
+const screen = installScreenStandIn()
+const screenCanBeGiven = (can: boolean): void => void Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => can })
 
 /** The bar drawn in a page, beside whatever stands for the stage. */
 function drawn(stage: React.ReactNode = <p>A drawing.</p>): void {
@@ -50,6 +56,8 @@ const keyDown = (typed: string, code: string) => act(() => void window.dispatchE
 beforeEach(() => {
   vi.useFakeTimers()
   useUI.getState().setViewMode('2d')
+  screen.reset()
+  screenCanBeGiven(false)
 })
 afterEach(() => {
   act(() => root.unmount())
@@ -198,3 +206,69 @@ describe('the bar of a reader over an embedded diagram', () => {
 function Throws(): never {
   throw new Error('The stage threw.')
 }
+
+describe('the control of the whole screen', () => {
+  beforeEach(() => screenCanBeGiven(true))
+
+  const names = () => controls().map((control) => control.dataset.control)
+  const FIVE = ['flat', 'space', 'fit', 'zoomOut', 'zoomIn']
+  const last = () => controls().at(-1)!
+  /** What the control says and shows: its name, its hint, whether it is pressed, and which of the two pictures it wears. */
+  const face = () => [last().getAttribute('aria-label'), last().title, last().getAttribute('aria-pressed'), /lucide-(expand|shrink)/.exec(last().querySelector('svg')?.getAttribute('class') ?? '')?.[1]]
+  const press = () => act(async () => last().click())
+  const ASKS = [MODES.fullScreen.title, MODES.fullScreen.title, 'false', 'expand']
+  const LEAVES = [LEAVE_FULL_SCREEN, LEAVE_FULL_SCREEN, 'true', 'shrink']
+
+  it('stands last, after a rule, with the name and the picture of the button of the app, and has no key: none in its hint, none said to a screen reader', () => {
+    drawn()
+    expect([names(), last().previousElementSibling?.tagName, bar()?.querySelectorAll('span').length]).toEqual([[...FIVE, 'screen'], 'SPAN', 3])
+    expect([face(), last().getAttribute('aria-keyshortcuts'), last().textContent]).toEqual([ASKS, null, ''])
+  })
+
+  it('is not there where the browser could not give the whole screen, and no rule stands for it; the browser is asked once, before the bar is first drawn', () => {
+    const could = vi.fn(() => false)
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: could })
+    drawn()
+    heard('pointermove')
+    keyDown('3', 'Digit3')
+    expect([names(), bar()?.querySelectorAll('span').length, could.mock.calls.length]).toEqual([FIVE, 2, 1])
+  })
+
+  it('asks for the screen inside its press and at nothing else: not when the bar is drawn, nor at the pointer, a key or the press of another control', () => {
+    drawn()
+    heard('pointermove')
+    keyDown('f', 'KeyF')
+    keyDown('Enter', 'Enter')
+    act(() => controls()[2].click())
+    const before = screen.asked.mock.calls.length
+    let insideThePress = -1
+    act(() => {
+      last().click()
+      insideThePress = screen.asked.mock.calls.length
+    })
+    expect([before, insideThePress]).toEqual([0, 1])
+  })
+
+  it('turns with the browser: on the screen it is pressed and named by what a press does then; a screen that the browser takes away turns it back, and a press on the screen leaves', async () => {
+    drawn()
+    const first = face()
+    await press()
+    const onTheScreen = face()
+    act(() => screen.change(null))
+    const takenAway = face()
+    await press()
+    await press()
+    expect([first, onTheScreen, takenAway, face(), screen.left.mock.calls.length]).toEqual([ASKS, LEAVES, ASKS, ASKS, 1])
+  })
+
+  it('goes with its rule for the life of the frame after a press that the browser refuses all the same', async () => {
+    screen.answer = 'refuse'
+    drawn()
+    await press()
+    const refused = [names(), bar()?.querySelectorAll('span').length]
+    screen.answer = 'give'
+    heard('pointerleave')
+    heard('pointermove')
+    expect([refused, names()]).toEqual([[FIVE, 2], FIVE])
+  })
+})

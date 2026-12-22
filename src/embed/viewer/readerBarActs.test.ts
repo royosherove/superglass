@@ -2,12 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { viewCommands, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
 import { isFunctionKey } from '../../commands/registry'
+import { onScreen } from '../../commands/screen'
+import { installScreenStandIn } from '../../commands/screenStandIn'
 import { createDocument } from '../../model/defaults'
 import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { BAR_ACTS, controlOfKey, keyShown, ZOOM_STEP } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, keyShown, turnScreen, ZOOM_STEP } from './readerBarActs'
 import type { BarControl } from './readerBarWords'
 
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
@@ -127,5 +129,46 @@ describe('what the controls of the bar do', () => {
     BAR_ACTS[control].run()
     const after = useDoc.getState()
     expect([after.revision, after.doc === doc, after.dirty]).toEqual([revision, true, dirty])
+  })
+})
+
+describe('the whole screen, turned by the last control of the bar', () => {
+  const screen = installScreenStandIn()
+  beforeEach(() => {
+    screen.reset()
+    useDoc.getState().setDocument(createDocument('A drawing'))
+  })
+
+  it('asks the browser before it returns, so that the ask stands inside the press, and answers that the screen was given', async () => {
+    const turned = turnScreen()
+    expect(screen.asked).toHaveBeenCalledTimes(1)
+    expect([await turned, onScreen()]).toEqual([true, true])
+  })
+
+  it('leaves the screen that the frame has and asks for none then', async () => {
+    await turnScreen()
+    const left = await turnScreen()
+    expect([left, onScreen(), screen.asked.mock.calls.length, screen.left.mock.calls.length]).toEqual([true, false, 1, 1])
+  })
+
+  it('answers no where the browser refuses; an ask that is refused while the frame has the screen from the ask before it is no refusal', async () => {
+    screen.answer = 'refuse'
+    const refused = await turnScreen()
+    const second = turnScreen()
+    screen.change(document.documentElement)
+    expect([refused, await second]).toEqual([false, true])
+  })
+
+  it('leaves the drawing as it is on the way to the screen and back: its revision, its document and the mark of unsaved changes', async () => {
+    const { revision, doc, dirty } = useDoc.getState()
+    await turnScreen()
+    await turnScreen()
+    const after = useDoc.getState()
+    expect([after.revision, after.doc === doc, after.dirty]).toEqual([revision, true, dirty])
+  })
+
+  it('has no key: a key of the bar finds one of its five controls or nothing', () => {
+    expect(Object.keys(BAR_ACTS)).toEqual(['flat', 'space', 'fit', 'zoomOut', 'zoomIn'])
+    expect(Object.values(BAR_ACTS).map((act) => act.run)).not.toContain(turnScreen)
   })
 })

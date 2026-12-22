@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect, useReducer } from 'react'
-import type { CSSProperties, SyntheticEvent } from 'react'
+import { Expand, Shrink } from 'lucide-react'
+import { useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore } from 'react'
+import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
+import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/screen'
 import { useUI } from '../../store/uiStore'
 import { beAGoodGuest } from './guestManners'
-import { BAR_ACTS, controlOfKey, keyShown } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
 import type { Heard } from './readerBarShows'
-import { BAR_NAME, BAR_WORDS } from './readerBarWords'
+import { BAR_NAME, BAR_WORDS, SCREEN_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 
 /**
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
- * 3D, fits the drawing and zooms it. The bar is drawn only while the pointer is over the frame, while one of its
+ * 3D, fits the drawing and zooms it, and whose last control shows the diagram on the whole screen and brings
+ * the reader back, where the browser could give the whole screen to this frame. The bar is drawn only while the pointer is over the frame, while one of its
  * controls has the keyboard, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
  * the keyboard (./readerBarActs.ts).
@@ -43,6 +46,18 @@ const CONTROL: CSSProperties = { appearance: 'none', minWidth: '40px', height: '
 const IN_USE: CSSProperties = { color: 'HighlightText', background: 'Highlight' }
 const SIGN: CSSProperties = { fontSize: '18px' }
 const RULE: CSSProperties = { alignSelf: 'stretch', width: '1px', margin: '4px 2px', background: 'GrayText' }
+const PICTURE: CSSProperties = { display: 'block', width: '18px', height: '18px', margin: '0 auto' }
+
+/** A control as the bar draws it. One without keys is reached by Tab and Enter, and its hint names none. */
+interface Drawn {
+  name: string
+  shows: ReactNode
+  does: string
+  keys?: { said: string; shown: string }
+  inUse?: boolean
+  sign?: boolean
+  run: () => void
+}
 
 /** Tells what the frame hears of its reader, and runs the act of a key of the bar. Answers with the way to stop. */
 function hearTheFrame(frame: Window, hear: (heard: Heard) => void): () => void {
@@ -101,20 +116,27 @@ export function ReaderBar() {
     return () => clearTimeout(rested)
   }, [heard.touches])
 
-  const control = (name: BarControl, more?: { inUse?: boolean; sign?: boolean }) => (
+  /** Asked once, before the bar is first drawn. A press that the browser refuses all the same ends the offer for the life of the frame. */
+  const [screenOffered, offerScreen] = useState(screenCouldBeGiven)
+  const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
+  const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
+
+  const drawn = ({ name, shows, does, keys, inUse, sign, run }: Drawn) => (
     <button
       type="button"
       data-control={name}
-      aria-label={BAR_WORDS[name].does}
-      aria-pressed={more?.inUse}
-      aria-keyshortcuts={BAR_ACTS[name].keys.join(' ')}
-      title={`${BAR_WORDS[name].does} (${keyShown(name)})`}
-      style={{ ...CONTROL, ...(more?.inUse ? IN_USE : undefined), ...(more?.sign ? SIGN : undefined) }}
-      onClick={BAR_ACTS[name].run}
+      aria-label={does}
+      aria-pressed={inUse}
+      aria-keyshortcuts={keys?.said}
+      title={keys ? `${does} (${keys.shown})` : does}
+      style={{ ...CONTROL, ...(inUse ? IN_USE : undefined), ...(sign ? SIGN : undefined) }}
+      onClick={run}
     >
-      {BAR_WORDS[name].shows}
+      {shows}
     </button>
   )
+  const control = (name: BarControl, more?: { inUse?: boolean; sign?: boolean }) =>
+    drawn({ name, ...BAR_WORDS[name], keys: { said: BAR_ACTS[name].keys.join(' '), shown: keyShown(name) }, run: BAR_ACTS[name].run, ...more })
   return (
     <div style={PLACE}>
       <div role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
@@ -125,6 +147,9 @@ export function ReaderBar() {
         <span style={RULE} />
         {control('zoomOut', { sign: true })}
         {control('zoomIn', { sign: true })}
+        {screenOffered && <span style={RULE} />}
+        {screenOffered &&
+          drawn({ name: 'screen', shows: hasScreen ? <Shrink style={PICTURE} /> : <Expand style={PICTURE} />, does: hasScreen ? SCREEN_WORDS.leave : SCREEN_WORDS.ask, inUse: hasScreen, run: pressScreen })}
       </div>
     </div>
   )

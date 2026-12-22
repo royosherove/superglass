@@ -57,6 +57,8 @@ const row = (page: Page, word: string) => chooser(page).getByRole('radiogroup', 
 const colour = (page: Page, word: string, name: string) => row(page, word).getByRole('radio', { name, exact: true })
 /** What the chip says of the pair it shows. */
 const pair = (page: Page) => chip(page).getAttribute('aria-label')
+/** The first choice of the row "Background": the colour a new shape of the kind has. */
+const byDefault = (page: Page) => colour(page, 'Background', 'Default')
 const asDrawn = (page: Page) => chooser(page).getByRole('button', { name: 'As drawn', exact: true })
 /** True where nothing of the window holds the keyboard: it is the stage's. */
 const keyboardOnStage = (page: Page): Promise<boolean> => page.evaluate(() => document.activeElement === document.body)
@@ -216,8 +218,9 @@ test('by keys: "Background and text colours…" in the list of commands opens th
   await expect(page.getByRole('option').first()).toContainText('Background and text colours…')
   await page.keyboard.press('Enter')
   await expect(chooser(page)).toBeVisible()
-  // The keyboard is on the colour the box wears: an arrow moves in the row, Enter keeps that colour and closes.
-  await expect(colour(page, 'Background', 'White')).toBeFocused()
+  // The keyboard is on what the box wears, the colour of its kind: the arrows move in the row, Enter keeps that colour and closes.
+  await expect(byDefault(page)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect(chooser(page)).toBeHidden()
@@ -252,4 +255,64 @@ test('an icon that is not AWS\'s: a Slack made blue gets its own purple back by 
   await colour(page, 'Text', 'Yellow').click()
   await expect.poll(async () => (await colours(page)).agent.markColor?.toLowerCase()).toBe('#ffd23f')
   expect((await colours(page)).slack.fill).toBe('#7b2a86')
+})
+
+test('Default: a box and an icon made orange wear the colours of their kinds again by the first choice of "Background"; one Ctrl+Z takes it back', async ({ page }) => {
+  await drawingWith(page, [
+    { id: 'box', kind: 'roundedBox', label: 'Box', x: -130 },
+    { id: 'model', concept: 'model', label: 'Model', x: 130 },
+  ])
+  const laid = await whole(page)
+  const at = await shapeOnPage(page, 'box')
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect.poll(() => selected(page)).toBe(2)
+  await chip(page).click()
+  await expect(byDefault(page)).toBeChecked()
+  await expect(row(page, 'Background').getByRole('radio', { checked: true })).toHaveCount(1)
+
+  await colour(page, 'Background', 'Orange').click()
+  await expect(colour(page, 'Background', 'Orange')).toBeChecked()
+  await expect(byDefault(page)).not.toBeChecked()
+  const painted = await colours(page)
+  expect(painted.box.fill).toBe(painted.model.fill)
+  const before = await steps(page)
+
+  await byDefault(page).click()
+  await expect(byDefault(page)).toBeChecked()
+  expect(await whole(page)).toBe(laid)
+  expect(await steps(page)).toBe(before + 1)
+  // The icon has nothing left for "As drawn" to give back: the two are one answer.
+  await expect(asDrawn(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(async () => (await colours(page)).box.fill).toBe(painted.box.fill)
+  expect((await colours(page)).model.fill).toBe(painted.model.fill)
+})
+
+test('Default by keys alone: the chooser from the list of commands, a colour by the arrows and Space, then Up and Enter', async ({ page }) => {
+  await drawingWith(page, [{ id: 'box', kind: 'roundedBox', label: 'Box', x: 0 }])
+  const laid = await whole(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect(chip(page)).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('background and text colours')
+  await expect(page.getByRole('option').first()).toContainText('Background and text colours…')
+  await page.keyboard.press('Enter')
+  await expect(byDefault(page)).toBeFocused()
+
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+  await expect(chooser(page)).toBeVisible()
+  await expect(byDefault(page)).not.toBeChecked()
+  expect(await whole(page)).not.toBe(laid)
+
+  await page.keyboard.press('ArrowUp')
+  await expect(byDefault(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(chooser(page)).toBeHidden()
+  expect(await whole(page)).toBe(laid)
+  expect(await keyboardOnStage(page)).toBe(true)
 })

@@ -203,3 +203,31 @@ describe('the panel\'s "Mark colour"', () => {
     expect(asDrawn()).toBeDefined()
   })
 })
+
+describe('the panel\'s field of a fill begins with "Default"', () => {
+  const palette = (label: string) => document.querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${label}"]`)
+  const first = (label: string) => palette(label)?.querySelector<HTMLElement>('[role="radio"]')
+
+  it('a box painted orange, then Default: the box is as it was laid and Default is ticked', () => {
+    const laid = { ...styleOf('box') }
+    select(['box'])
+    click(host.querySelector('button[aria-label^="Fill:"]'))
+    expect(first('Fill')?.textContent).toBe('Default')
+    click(palette('Fill')?.querySelector('[role="radio"][aria-label="Orange"]'))
+    expect(styleOf('box').fill).not.toBe(laid.fill)
+    expect(first('Fill')?.getAttribute('aria-checked')).toBe('false')
+    click(first('Fill'))
+    expect(styleOf('box')).toEqual(laid)
+    expect(first('Fill')?.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('a picture painted orange, then Default: what "As drawn" gives, and "As drawn" has nothing left to give', () => {
+    const laid = { ...styleOf('model') }
+    select(['model'])
+    chooseFill('Orange')
+    expect(asDrawn()).toBeDefined()
+    click(first(ARTWORK_FILL))
+    expect(styleOf('model')).toEqual(laid)
+    expect(asDrawn()).toBeUndefined()
+  })
+})

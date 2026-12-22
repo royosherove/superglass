@@ -186,9 +186,9 @@ describe('the chooser', () => {
     expect(rowWords()).toEqual(['Background', 'Text'])
     expect([...chooser()!.querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Background', 'Text'])
     expect(says('Text')).toBe('The name on the shape')
-    // "Auto" is for a name alone: a background is always a colour.
-    expect(row('Background').querySelector('.k-colorpop__auto')).toBeNull()
-    expect(row('Text').querySelector('.k-colorpop__auto')).not.toBeNull()
+    // "Auto" is for a name alone: a background is always a colour, and the word before its colours is "Default".
+    expect(row('Background').querySelector('.k-colorpop__auto')?.textContent).toBe('Default')
+    expect(row('Text').querySelector('.k-colorpop__auto')?.textContent).toBe('AAuto')
   })
 
   it('over a tile: "Background", "Text" for the mark on it, and "Name under the shape" third', () => {
@@ -431,5 +431,65 @@ describe('the keys', () => {
     openChooser()
     openChooser()
     expect(chooser()).toBeNull()
+  })
+})
+
+describe('"Default", the first choice of a background', () => {
+  const first = () => row('Background').querySelector<HTMLElement>('[role="radio"]')!
+  const ticked = (word: string) => [...row(word).querySelectorAll('[aria-checked="true"]')].map((c) => c.getAttribute('aria-label') ?? c.textContent)
+  const laidStyles = (ids: ID[]) => Object.fromEntries(ids.map((id) => [id, { ...style(id) }]))
+
+  it('stands first in the row and is ticked on a shape as it was laid, with no colour of the palette ticked beside it', () => {
+    select(['box'])
+    openChooser()
+    expect(first().textContent).toBe('Default')
+    expect(first().querySelector<HTMLElement>('.k-chip')?.style.getPropertyValue('--k-swatch')).toBe(style('box').fill.toLowerCase())
+    expect(ticked('Background')).toEqual(['Default'])
+  })
+
+  it('after a colour the colour is ticked; Default then gives the shape the style it was laid with, as one undo step', () => {
+    const laid = laidStyles(['box'])
+    select(['box'])
+    openChooser()
+    press('Background', 'Orange')
+    expect(ticked('Background')).toEqual(['Orange'])
+    const before = steps()
+    act(() => first().click())
+    expect(steps()).toBe(before + 1)
+    expect(style('box')).toEqual(laid.box)
+    expect(ticked('Background')).toEqual(['Default'])
+    act(() => first().click())
+    expect(steps()).toBe(before + 1)
+  })
+
+  it('shapes of unlike kinds with a text among them: each wears the colour of its own kind again, in ONE undo step', () => {
+    const ids = ['box', 'note', 'tile', 'lambda', 'photo', 't1']
+    const laid = laidStyles(ids)
+    select(ids)
+    openChooser()
+    expect(first().querySelector('.k-chip--none')).not.toBeNull()
+    press('Background', 'Orange')
+    for (const id of ids.slice(0, 5)) expect(style(id).fill, id).toBe(colour('orange'))
+    const before = steps()
+    act(() => first().click())
+    expect(steps()).toBe(before + 1)
+    for (const id of ids) expect(style(id), id).toEqual(laid[id])
+    act(() => useDoc.getState().undo())
+    for (const id of ids.slice(0, 5)) expect(style(id).fill, id).toBe(colour('orange'))
+  })
+
+  it('a picture: ticked exactly while "As drawn" has nothing to give back, and a press gives what "As drawn" gives', () => {
+    const laid = laidStyles(['lambda'])
+    select(['lambda'])
+    openChooser()
+    expect(ticked('Background')).toEqual(['Default'])
+    expect(asDrawn()).toBeUndefined()
+    press('Text', 'White')
+    expect(asDrawn()).toBeDefined()
+    expect(ticked('Background')).not.toContain('Default')
+    act(() => first().click())
+    expect(asDrawn()).toBeUndefined()
+    expect(style('lambda')).toEqual(laid.lambda)
+    expect(ticked('Background')).toEqual(['Default'])
   })
 })

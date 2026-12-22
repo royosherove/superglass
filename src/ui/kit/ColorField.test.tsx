@@ -109,3 +109,55 @@ describe('a palette whose colour is only what the thing shows by itself (`unchos
     expect(written).toEqual(['#f3f5f9'])
   })
 })
+
+describe('a palette with a first choice under a word of its own (`first`)', () => {
+  const PAPER = '#f3f5f9'
+  function given(checked: boolean, value = PAPER) {
+    const said = { picked: 0, written: [] as string[], closed: 0 }
+    const first = { word: 'Stock', title: 'The colour it came in', color: PAPER, checked, pick: () => void (said.picked += 1) }
+    render(<ColorPanel value={value} onChange={(colour) => said.written.push(colour)} label="Fill" swatches={READY_MADE} allowAuto={false} first={first} close={() => void (said.closed += 1)} />)
+    return said
+  }
+  const cells = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')]
+  const ticked = () => cells().filter((cell) => cell.getAttribute('aria-checked') === 'true').map((cell) => cell.getAttribute('aria-label') ?? cell.textContent)
+
+  it('stands before the swatches under its word, with its colour in its chip and no letter on it', () => {
+    given(false)
+    const [first] = cells()
+    expect(first.textContent).toBe('Stock')
+    expect(first.querySelector<HTMLElement>('.k-chip')?.style.getPropertyValue('--k-swatch')).toBe(PAPER)
+    expect(cells()).toHaveLength(READY_MADE.length + 1)
+  })
+
+  it('in force: it alone is ticked, also where a swatch is that very colour, and a press on it does nothing', () => {
+    const said = given(true)
+    expect(ticked()).toEqual(['Stock'])
+    expect(inTabOrder()).toHaveLength(1)
+    act(() => cells()[0].click())
+    expect(said).toEqual({ picked: 0, written: [], closed: 0 })
+  })
+
+  it('not in force: the swatch of the colour is ticked, and a press on the first choice picks it and writes no colour', () => {
+    const said = given(false, '#1b1e24')
+    expect(ticked()).toEqual(['Graphite'])
+    act(() => cells()[0].click())
+    expect(said).toEqual({ picked: 1, written: [], closed: 0 })
+  })
+
+  it('by the keyboard: Up from a swatch of the first line and Home reach it, Enter on it picks and closes', () => {
+    const said = given(false, '#1b1e24')
+    press(swatch('Paper'), 'ArrowUp')
+    expect(document.activeElement).toBe(cells()[0])
+    press(swatch('Graphite'), 'Home')
+    expect(document.activeElement).toBe(cells()[0])
+    press(cells()[0], 'Enter')
+    expect(said).toEqual({ picked: 1, written: [], closed: 1 })
+  })
+
+  it('takes the place of "Auto" where both are asked for', () => {
+    const first = { word: 'Stock', title: 'The colour it came in', checked: false, pick: () => {} }
+    render(<ColorPanel value="auto" onChange={() => {}} label="Fill" swatches={READY_MADE} allowAuto first={first} close={() => {}} />)
+    expect(cells().map((cell) => cell.textContent).filter(Boolean)).toEqual(['Stock'])
+    expect(ticked()).toEqual([])
+  })
+})

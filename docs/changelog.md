@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A shape that you gave a colour can have the colour of its kind back. Where you pick the fill of a
+  shape (the colours chip on the bar over a selection, or Fill in the panel), the palette now begins
+  with Default. Press it and each selected shape wears the colour that a new shape of its kind has
+  in this drawing; an icon gets back the colours it was drawn in. Default is ticked while a shape
+  wears that colour, and one Undo takes the choice back.
+- An embedded diagram can fill the whole screen. Move the pointer over the diagram in your page:
+  the bar at its top now ends with a button that shows four corners. Press it and the diagram takes
+  the whole screen; press it again, or press Esc, and you are back in the page with the same view.
+  From the keyboard, Tab reaches the button and Enter presses it. The button is not there where
+  the browser gives no whole screen: on an iPhone, in a page that forbids it, and in a page that is
+  shown inside another page that does not allow it. We tried it in Chrome only: please try it in
+  Safari. To try it on this computer, build the viewer again as the next entry says and reload
+  your page. The viewer file grew by 2,139 bytes (867 packed).
 - A diagram in a page of your own grows and shrinks with its box. A diagram that opens with its
   start view shows the same part of the drawing in a larger box, only larger, and in a smaller box,
   only smaller. Once you zoom it, move it or press Fit, it keeps its size, as in a window of the

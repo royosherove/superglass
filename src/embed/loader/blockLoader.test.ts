@@ -1932,6 +1932,41 @@ describe('the box of a block that asks a height', () => {
   })
 })
 
+describe('the whole screen and the frame of a block', () => {
+  /** A block that says for itself what a browser reads on a frame: the loader hands none of it to the frame. */
+  const SAYS_MUCH = JSON.stringify({ diagram: { ...DIAGRAM, allow: 'camera; microphone', sandbox: 'allow-popups allow-top-navigation', allowfullscreen: false, fullscreen: true }, view: '3d', height: 300 })
+
+  it('allows the frame the whole screen by the one attribute that every browser reads, beside the sandbox word, which stays; a block changes no attribute of its frame', () => {
+    const body = pageOf(div(), div(SAYS_MUCH))
+    loadBlocks(body.ownerDocument, STAGE)
+    for (const block of body.querySelectorAll('div')) {
+      const [frame] = framesOf(block)
+      // Both writings on one frame make a browser write a warning on the console of the page: the newer one is not laid.
+      expect([frame.getAttribute('sandbox'), frame.getAttribute('allowfullscreen'), frame.getAttribute('allow')]).toEqual(['allow-scripts', '', null])
+      expect(frame.getAttributeNames().sort()).toEqual(['allowfullscreen', FRAME_ATTRIBUTE, 'sandbox', 'scrolling', 'srcdoc', 'style', 'title'].sort())
+      mounted(block)
+    }
+  })
+
+  it('asks the browser for the whole screen for nothing: no frame has it after a page has loaded, whatever its blocks say', () => {
+    const body = pageOf(div(), div(SAYS_MUCH))
+    const page = body.ownerDocument
+    const asked = vi.fn()
+    // jsdom has no whole screen: the ask is laid on every element of the page, so that an ask by the loader would be heard.
+    Object.assign(viewOf(page).Element.prototype, { requestFullscreen: asked })
+    try {
+      loadBlocks(page, STAGE)
+      for (const block of body.querySelectorAll('div')) mounted(block)
+    } finally {
+      Reflect.deleteProperty(viewOf(page).Element.prototype, 'requestFullscreen')
+    }
+    expect([asked.mock.calls, page.fullscreenElement ?? null]).toEqual([[], null])
+    for (const file of sourcesOf('src/embed/loader')) expect([file, readFileSync(file, 'utf8').match(/requestFullscreen|exitFullscreen/gi)]).toEqual([file, null])
+    // The turns alone read what has the screen (they lay no frame under it): a reading, never an ask.
+    expect(sourcesOf('src/embed/loader').filter((file) => /fullscreenElement/i.test(readFileSync(file, 'utf8')))).toEqual(['src/embed/loader/frameTurns.ts'])
+  })
+})
+
 describe('what the loader loads and what it never does', () => {
   it('loads its own folder, the form of the block, the look at the two ends of its text with the table of options, and the declaration of the name: no reader, no validator, no package', () => {
     const { files, packages, others } = loadedWith('src/embed/loader/blockLoader.ts')

@@ -1,7 +1,7 @@
-import { pointInOutline } from '../../../geometry/outline'
-import type { Rect2 } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
-import type { ArchDocument, ID, Vec2, Vec3 } from '../../../model/types'
+import { onSheet } from '../../../model/sheetPlace'
+import type { SheetReach } from '../../../model/sheetPlace'
+import type { ArchDocument, ID, Vec3 } from '../../../model/types'
 import { isLayerCutAway, layerPresence } from '../../layerDive'
 import { stageView } from '../viewState'
 import { solidity } from './palette'
@@ -77,22 +77,9 @@ export function hidingSheets(doc: ArchDocument, stage: SheetStage = STAGE): ID[]
     .map((layer) => layer.id)
 }
 
-/** Where a sheet lies on its plane: its box and, where it has an outline of its own, the rim of that in the box. */
-interface SheetReach {
-  rect: Rect2
-  /** Null for the square, whose rim is its box. */
-  rim: readonly Vec2[] | null
-}
-
 /** A sheet that is a floor right now, as a ray meets it: how high the sheet lies and where. */
 export interface Floor extends SheetReach {
   y: number
-}
-
-/** True where a place of the plane of a sheet lies on the sheet: in its box and, where it has a rim of its own, inside that. */
-function onSheet({ rect, rim }: SheetReach, x: number, z: number): boolean {
-  if (!(x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ)) return false
-  return rim === null || pointInOutline(rim, { x, z })
 }
 
 /**

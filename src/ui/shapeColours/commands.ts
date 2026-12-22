@@ -21,7 +21,7 @@ import { paintAsDrawn, patchByRule } from './write'
  */
 
 /** The pair of what is selected, as the chip on the bar shows it. */
-const pairNow = (): Pair => pairOf(selectedNodes(), useDoc.getState().doc.settings.background)
+const pairNow = (): Pair => pairOf(selectedNodes(), useDoc.getState().doc.settings.background, useDoc.getState().doc.settings.palette)
 
 /** The row "Text" of what is selected; undefined where nothing is written or drawn on a selected shape. */
 function textRow(): RowState | undefined {

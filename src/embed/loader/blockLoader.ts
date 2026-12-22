@@ -322,7 +322,7 @@ function standAlone(block: Element, frame: Element): Node[] {
 const turnsOf = new WeakMap<Document, Turns>()
 
 function turnsIn(page: Document): Turns {
-  const turns = turnsOf.get(page) ?? frameTurns(ofItsKind(page, 'defaultView'), SILENCE_BOUND)
+  const turns = turnsOf.get(page) ?? frameTurns(ofItsKind(page, 'defaultView'), SILENCE_BOUND, page, ofItsKind)
   turnsOf.set(page, turns)
   return turns
 }
@@ -355,6 +355,15 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  * that says no load, at first or after its diagram showed, is handed no port and no text, and stays until it
  * says a load.
  */
+/**
+ * What a frame is allowed beside its scripts: the whole screen, which a browser gives only at a press inside the
+ * frame. It is said by the older attribute, which allows it to a document of any origin (the origin of a
+ * sandboxed frame has no name) and which every browser reads. The newer `allow` is not laid beside it: where
+ * both stand, a browser writes a warning on the console of the page. The word is the loader's own: no block
+ * reaches it.
+ */
+const WHOLE_SCREEN_ALLOWED = 'allowfullscreen'
+
 function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, boxesAfter: (state: BlockState) => Boxes, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
@@ -363,6 +372,7 @@ function layFrame(page: Document, block: Element, place: Element | undefined, bo
   const token = newToken()
   const frame = ofItsKind(page, 'createElement')('iframe')
   frame.setAttribute('sandbox', 'allow-scripts')
+  frame.setAttribute(WHOLE_SCREEN_ALLOWED, '')
   frame.setAttribute(FRAME_ATTRIBUTE, '')
   // The page scrolls, never the frame: a wheel over a diagram must reach the page.
   frame.setAttribute('scrolling', 'no')

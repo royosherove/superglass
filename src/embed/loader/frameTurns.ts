@@ -1,7 +1,10 @@
+import { FRAME_ATTRIBUTE } from './loaderStates.ts'
+
 /**
  * Which blocks of a page get their frames, and when: a block when it comes within one screen of the part of
  * the page that is seen, a few at a time, and so many standing at one time. A page of hundreds of diagrams
- * then holds the frames of the few that a person is near, not one for each.
+ * then holds the frames of the few that a person is near, not one for each. While one of the frames has the
+ * whole screen, nobody sees the rest of the page, and the turns rest.
  */
 
 /**
@@ -73,6 +76,9 @@ export interface Turns {
 /** What the turns read of the window of a page: how large the seen part is. */
 type View = Pick<Window, 'innerWidth' | 'innerHeight'>
 
+/** Reads what the kind of a thing says under a name, past the thing itself: a page may name an element like a property of its document. */
+export type ReadsKind = <Thing extends object, Name extends keyof Thing & string>(thing: Thing, name: Name) => Thing[Name]
+
 /** How far a block stands from the seen part of its page, in pixels: nothing where a part of it is seen. */
 function farFromSight(block: Element, view: View | null): number {
   if (!view) return 0
@@ -105,8 +111,14 @@ function farFromSight(block: Element, view: View | null): number {
  * anew if it is put back and comes near. A block out of which the page took the frame alone gives both back
  * when the loader says so (`frameGoes`), and is laid anew when it is near.
  * A second watcher says when a block enters or leaves the seen part, which is when that is asked again.
+ *
+ * While a frame of the loader has the whole screen of the page, no frame is laid and none is taken away; a
+ * frame that loads then finishes, and a frame that the loader says is lost goes. The turns walk once when the
+ * document says that the screen changed hands: one listener on the document, for as long as the turns last,
+ * hears that and nothing else. Another element of the page that has the screen changes nothing, and neither
+ * does a browser that knows no whole screen.
  */
-export function frameTurns(view: View | null, silence: number): Turns {
+export function frameTurns(view: View | null, silence: number, page: Document, ofItsKind: ReadsKind): Turns {
   const waiting = new Map<Element, LaysFrame>()
   const near = new Set<Element>()
   /** The blocks whose frames stand, each with the way to take its frame away and the way to lay it anew. */
@@ -151,6 +163,19 @@ export function frameTurns(view: View | null, silence: number): Turns {
 
   const far = (block: Element): number => farFromSight(block, view)
 
+  /** Whether a frame of the loader has the whole screen: the element that the document says has it bears the mark of the loader's frames. Asked anew at each walk, and kept nowhere. */
+  const underTheScreen = (): boolean => {
+    try {
+      const has = ofItsKind(page, 'fullscreenElement')
+      if (!has) return false
+      const bears = ofItsKind(has, 'hasAttribute')
+      return typeof bears === 'function' && bears(FRAME_ATTRIBUTE)
+    } catch {
+      // A page whose things throw when they are read: nothing is known to have the screen, and the turns go on.
+      return false
+    }
+  }
+
   /** A block waits, and no turn is given yet. */
   const waits = (block: Element, lay: LaysFrame): void => {
     waiting.set(block, lay)
@@ -186,6 +211,7 @@ export function frameTurns(view: View | null, silence: number): Turns {
 
   /** One walk over the blocks that are near, the nearest first, as far as the turns go. */
   const walk = (): void => {
+    if (underTheScreen()) return
     goneFromThePage()
     for (const block of [...near].sort((one, other) => far(one) - far(other))) {
       if (loading >= atOnce() || read.size > 0) return
@@ -262,6 +288,12 @@ export function frameTurns(view: View | null, silence: number): Turns {
       )
     : undefined
   const sight = watching ? new IntersectionObserver(next) : undefined
+  // Heard on the way down to the element that the change is about, so that a page that stops the word there does not stop the walk.
+  try {
+    if (ofItsKind(page, 'fullscreenElement') !== undefined) ofItsKind(page, 'addEventListener')('fullscreenchange', next, true)
+  } catch {
+    // A page that does not let the word be heard: the next scroll walks, and its blocks are laid as before.
+  }
 
   return {
     wait(block, lay) {

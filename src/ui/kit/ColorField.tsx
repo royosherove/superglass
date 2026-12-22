@@ -70,6 +70,22 @@ export function Swatch({
   )
 }
 
+/**
+ * A choice that stands first in a palette under a word of its own and is no colour to pick out of the swatches:
+ * "Default" for the fill of a shape. It stands where "Auto" stands, and is never offered together with it.
+ */
+export interface FirstChoice {
+  /** The one word it is called by. */
+  word: string
+  /** A short sentence, said at rest: what the choice gives. */
+  title: string
+  /** The colour it gives, shown in its chip; none where the things it is chosen for differ in it. */
+  color?: string
+  /** It is in force: it is ticked, and no swatch is. */
+  checked: boolean
+  pick: () => void
+}
+
 export interface ColorFieldProps {
   /** A hex colour (`#rgb` or `#rrggbb`) or `'auto'`. */
   value: string
@@ -86,6 +102,8 @@ export interface ColorFieldProps {
   allowAuto?: boolean
   /** The colour "Auto" currently resolves to, shown in the chip while the value is `'auto'`. */
   autoPreview?: string
+  /** See `FirstChoice`. */
+  first?: FirstChoice
   /** The value is only what the thing shows by itself (a picture's own colour): nothing is ticked, and choosing that very colour is a change. */
   unchosen?: boolean
   /** Show the hex code (or "Auto") next to the chip and stretch to the available width, for panel rows. */
@@ -116,6 +134,7 @@ export function ColorField({
   swatches,
   allowAuto = false,
   autoPreview,
+  first,
   unchosen,
   showValue = false,
   size = 'md',
@@ -163,6 +182,7 @@ export function ColorField({
           swatches={swatches}
           allowAuto={allowAuto}
           autoPreview={autoPreview}
+          first={first}
           unchosen={unchosen}
           close={close}
         />
@@ -216,6 +236,27 @@ export function Chip({ color, auto }: { color?: string; auto: boolean }) {
   )
 }
 
+interface WordCellProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  word: string
+  color?: string
+  /** The cell is "Auto": its chip bears the kit's letter for it. */
+  auto?: boolean
+  checked: boolean
+  /** It is the palette's one cell in the Tab order. */
+  tabStop: boolean
+  ref?: Ref<HTMLButtonElement>
+}
+
+/** The cell that stands before the swatches of a palette under a word: "Auto", or the caller's first choice. */
+function WordCell({ word, color, auto = false, checked, tabStop, ...rest }: WordCellProps) {
+  return (
+    <button type="button" role="radio" className="k-colorpop__auto" aria-checked={checked} tabIndex={tabStop ? 0 : -1} data-autofocus={tabStop ? '' : undefined} {...control} {...rest}>
+      <Chip color={color} auto={auto} />
+      <span>{word}</span>
+    </button>
+  )
+}
+
 /** What the palette of a `ColorField` is given: the field's own props for it, and the way to close what holds it. */
 export interface ColorPanelProps {
   value: string
@@ -226,6 +267,7 @@ export interface ColorPanelProps {
   swatches: ColorSwatch[]
   allowAuto: boolean
   autoPreview?: string
+  first?: FirstChoice
   /** See `ColorFieldProps.unchosen`. */
   unchosen?: boolean
   close: () => void
@@ -244,17 +286,19 @@ export function ColorPanel({
   swatches,
   allowAuto,
   autoPreview,
+  first,
   unchosen = false,
   close,
 }: ColorPanelProps) {
   const grid = useRef<HTMLDivElement>(null)
-  const offset = allowAuto ? 1 : 0
+  const offersAuto = allowAuto && !first
+  const offset = first || offersAuto ? 1 : 0
   const count = swatches.length + offset
   const auto = value === 'auto'
   /** The colour in force as the palette writes one; none while nothing is chosen, so that any colour pressed is written. */
   const chosen = unchosen ? null : auto ? 'auto' : normalizeHex(value)
   const match = unchosen ? -1 : swatches.findIndex((s) => sameColor(s.color, value))
-  const selected = unchosen ? -1 : auto ? (allowAuto ? 0 : -1) : match < 0 ? -1 : match + offset
+  const selected = first?.checked ? 0 : unchosen ? -1 : auto ? (offersAuto ? 0 : -1) : match < 0 ? -1 : match + offset
   /** The one cell in the Tab order; the arrow keys move it. */
   const [tabStop, setTabStop] = useState(selected < 0 ? 0 : selected)
   // It goes with the tick when the colour in force becomes another one on offer (a code typed, a colour picked):
@@ -267,7 +311,11 @@ export function ColorPanel({
 
   const pick = (index: number) => {
     setTabStop(index)
-    const next = allowAuto && index === 0 ? 'auto' : normalizeHex(swatches[index - offset].color)
+    if (first && index === 0) {
+      if (!first.checked) first.pick()
+      return
+    }
+    const next = offersAuto && index === 0 ? 'auto' : normalizeHex(swatches[index - offset].color)
     if (next && next !== chosen) onChange(next)
   }
 
@@ -291,7 +339,7 @@ export function ColorPanel({
       else if (Math.floor(cell / COLUMNS) < Math.floor((swatches.length - 1) / COLUMNS)) to = count - 1
     } else if (e.key === 'ArrowUp') {
       if (cell >= COLUMNS) to = index - COLUMNS
-      else if (cell >= 0 && allowAuto) to = 0
+      else if (cell >= 0 && offset > 0) to = 0
     } else if (e.key === 'Home') to = 0
     else if (e.key === 'End') to = count - 1
     else return
@@ -306,22 +354,12 @@ export function ColorPanel({
   return (
     <>
       <div ref={grid} role="radiogroup" aria-label={label} className="k-colorpop__palette">
-        {allowAuto && (
-          <button
-            type="button"
-            role="radio"
-            className="k-colorpop__auto"
-            aria-checked={auto}
-            tabIndex={tabStop === 0 ? 0 : -1}
-            data-autofocus={tabStop === 0 ? '' : undefined}
-            {...control}
-            onClick={() => pick(0)}
-            onKeyDown={(e) => onKeyDown(e, 0)}
-          >
-            <Chip color={autoPreview} auto />
-            <span>Auto</span>
-          </button>
+        {first && (
+          <Tooltip content={first.title}>
+            <WordCell word={first.word} color={first.color} checked={first.checked} tabStop={tabStop === 0} onClick={() => pick(0)} onKeyDown={(e) => onKeyDown(e, 0)} />
+          </Tooltip>
         )}
+        {offersAuto && <WordCell word="Auto" color={autoPreview} auto checked={auto} tabStop={tabStop === 0} onClick={() => pick(0)} onKeyDown={(e) => onKeyDown(e, 0)} />}
         <div className="k-colorpop__grid">
           {swatches.map((swatch, i) => {
             const index = i + offset

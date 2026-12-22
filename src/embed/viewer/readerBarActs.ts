@@ -1,4 +1,5 @@
 import { chordsFromEvent, formatChord } from '../../commands/registry'
+import { askForScreen, leaveScreen, onScreen } from '../../commands/screen'
 import { bridge } from '../../scene/bridge'
 import { useUI } from '../../store/uiStore'
 import type { BarControl } from './readerBarWords'
@@ -42,4 +43,16 @@ export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
   const chords = chordsFromEvent(pressed)
   const controls = Object.keys(BAR_ACTS) as BarControl[]
   return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
+}
+
+/**
+ * Turns the whole screen: leaves it where the frame has it, and asks the browser for it where it has not. The
+ * ask is made before this returns, since a browser gives the whole screen only inside the press that asks for
+ * it. Answers whether the frame is where the press meant it to be: an ask that is refused while the frame has
+ * the screen from the ask before it is no refusal. No key does this: Tab and Enter reach its control.
+ */
+export function turnScreen(): Promise<boolean> {
+  if (!onScreen()) return askForScreen().then((given) => given || onScreen())
+  leaveScreen()
+  return Promise.resolve(true)
 }

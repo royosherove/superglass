@@ -6,17 +6,21 @@ import { useDoc } from '../../store/docStore'
 /**
  * Each shape takes the whole style that `styled` gives it, in ONE step of the store however many the shapes: one
  * Undo, and a word that goes off a style leaves no key behind. A shape that is given none, or the style it
- * has, is left as it is in the document.
+ * has, is left as it is in the document. With `laysLook` the styles were laid into the look of the drawing as
+ * the look lays a shape, and what it keeps beside a colour stays: no colour of them is a person's.
  */
-export function restyle(ids: readonly ID[], styled: (node: NodeItem) => NodeStyle | null): void {
+export function restyle(ids: readonly ID[], styled: (node: NodeItem) => NodeStyle | null, laysLook = false): void {
   if (ids.length === 0) return
-  useDoc.getState().apply((draft) => {
-    for (const id of ids) {
-      const node = Object.hasOwn(draft.nodes, id) ? draft.nodes[id] : undefined
-      const style = node && styled(node)
-      if (style && style !== node.style) node.style = style
-    }
-  })
+  useDoc.getState().apply(
+    (draft) => {
+      for (const id of ids) {
+        const node = Object.hasOwn(draft.nodes, id) ? draft.nodes[id] : undefined
+        const style = node && styled(node)
+        if (style && style !== node.style) node.style = style
+      }
+    },
+    { laysLook },
+  )
 }
 
 /**

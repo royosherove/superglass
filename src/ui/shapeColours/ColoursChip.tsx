@@ -56,7 +56,8 @@ const half = (value: Pair['sample']) => (value === null ? undefined : isMixed(va
 
 export function ColoursChip({ nodes, away, amongFills = false }: ColoursChipProps) {
   const canvas = useDoc((s) => s.doc.settings.background)
-  const pair = pairOf(nodes, canvas)
+  const look = useDoc((s) => s.doc.settings.palette)
+  const pair = pairOf(nodes, canvas, look)
   /** Where the open chooser stands and in which form; null while it is closed. */
   const [open, setOpen] = useState<Standing | null>(null)
   const chip = useRef<HTMLButtonElement>(null)

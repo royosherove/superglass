@@ -12,6 +12,7 @@ import { shapeFillRun } from '../../model/fillRun'
 import { isNodeEditable } from '../../model/layers'
 import { STATE_MAX_LENGTH } from '../../model/shapeState'
 import { autoMarkColor, backgroundPatch, colourParts, drawnFill, isRepainted, markPatch, resolveMarkColor } from '../../model/shapeColours'
+import { defaultChoice } from '../shapeColours/defaultChoice'
 import { asDrawnSays, makersIconSays, ROW_WORDS } from '../shapeColours/words'
 import { paintAsDrawn, patchByRule } from '../shapeColours/write'
 import { kindName } from '../../model/shapeWords'
@@ -214,6 +215,7 @@ export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartVie
 export function ShapeColours({ nodes, ids }: GroupProps) {
   useCloseUndoStepOnUnmount()
   const background = useDoc((s) => s.doc.settings.background)
+  const look = useDoc((s) => s.doc.settings.palette)
   const first = nodes[0]
 
   // Free text has no body to fill.
@@ -246,6 +248,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
             {...colorProps(fill)}
             swatches={PALETTE}
             showValue
+            first={defaultChoice(nodes, { background, palette: look }) ?? undefined}
             onChange={(color) => patchByRule(ids, (node) => backgroundPatch(node, color))}
             {...oneUndoStep}
           />

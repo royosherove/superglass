@@ -10,7 +10,8 @@ import { paintAsDrawn, patchByRule } from './write'
 
 /**
  * What the chip opens: a row for each thing of the selected shapes that takes a colour, each under its word and
- * each the kit's palette as it is (the colours, a code, the system's picker; "Auto" for a name or a mark). A
+ * each the kit's palette as it is (the colours, a code, the system's picker; "Auto" for a name or a mark,
+ * "Default" for a background). A
  * choice in a row writes to the shapes that have the row and to no other, each by the rule of a shape's two
  * colours, as ONE undo step however many they are, and the chooser stays open for the next: a click or Space
  * tries, Enter keeps and closes. Where the window has no room for every row clear of the bar and the shapes
@@ -69,6 +70,7 @@ function PaletteRow({ state, repainted, close }: { state: RowState; repainted?: 
         swatches={PALETTE}
         allowAuto={state.row !== 'background'}
         autoPreview={state.auto}
+        first={state.first}
         close={close}
       />
       {repainted && <AsDrawn repainted={repainted} />}

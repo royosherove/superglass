@@ -28,6 +28,10 @@ export const RESTS: Record<NonNullable<Pair['resting']>, string> = { text: 'A te
 /** Why "Text" rests: nothing is written on a selected shape and none draws a mark of one colour (a figure, an image, Person and Traces of "Icon tiles"). */
 export const NO_TEXT = 'Nothing is written here and no mark is drawn. The name stands under the shape.'
 
+/** The first choice of a background's palette, and what it gives, said at rest. */
+export const DEFAULT = 'Default'
+export const DEFAULT_SAYS = 'The colour a new shape of this kind has'
+
 /** The button that gives a picture the colours it was drawn in. */
 export const AS_DRAWN = 'As drawn'
 

@@ -45,7 +45,7 @@ export type { SegmentedOption, SegmentedProps } from './Segmented'
 export { Checkbox, Switch } from './Switch'
 export type { CheckboxProps, SwitchProps } from './Switch'
 export { Chip, ColorField, ColorPanel, Swatch } from './ColorField'
-export type { ColorFieldProps, ColorPanelProps, ColorSwatch, SwatchProps } from './ColorField'
+export type { ColorFieldProps, ColorPanelProps, ColorSwatch, FirstChoice, SwatchProps } from './ColorField'
 export { sameColor } from './color'
 
 export { Tabs, TabPanel } from './Tabs'

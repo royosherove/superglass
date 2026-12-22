@@ -1,4 +1,4 @@
-import { footprintOutline } from '../geometry/outline'
+import { footprintOutline, pointInOutline } from '../geometry/outline'
 import { footprintBounds, footprintCorners, LEAST_SHEET, rectUnion, SHEET_MARGIN, sheetAround } from './geometry'
 import type { Rect2 } from './geometry'
 import { sheetBoxKept, sheetShapeOf } from './layerSheet'
@@ -33,6 +33,19 @@ export interface SheetPlaces {
   whole: Rect2
   /** The sheet of each layer. */
   layers: Map<ID, Rect2>
+}
+
+/** Where a sheet lies on its plane: its box and, where it has an outline of its own, the rim of that in the box. */
+export interface SheetReach {
+  rect: Rect2
+  /** Null for the square, whose rim is its box. */
+  rim: readonly Vec2[] | null
+}
+
+/** True where a place of the plane of a sheet lies on the sheet: in its box and, where it has a rim of its own, inside that. */
+export function onSheet({ rect, rim }: SheetReach, x: number, z: number): boolean {
+  if (!(x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ)) return false
+  return rim === null || pointInOutline(rim, { x, z })
 }
 
 /** The margin between a side of a kept box and the shapes of its layer, on a grid of that step. */

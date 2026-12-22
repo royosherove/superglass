@@ -3,6 +3,7 @@ import type { ArtMark } from '../art/mark'
 import type { Artwork } from '../art/parse'
 import { artworkFor, hasOfficialArt } from '../art/registry'
 import { inkFor, labelOnBackground } from './colors'
+import { newShapeFill } from './defaults'
 import type { AutoColor, Color, NodeItem, NodeStyle } from './types'
 
 /**
@@ -114,7 +115,7 @@ export function textPatch(node: Shape, colour: AutoColor): Partial<NodeStyle> | 
 function fillAsDrawn(node: Shape): Color | null {
   const artwork = node.kind === 'art' ? artworkFor(node) : null
   if (!artwork) return null
-  return hasOfficialArt(node) || artwork.elements.some((e) => e.role === 'body' && e.fill) ? artwork.bodyFill : null
+  return hasOfficialArt(node) || artwork.elements.some((e) => e.role === 'body' && e.fill) ? newShapeFill(node) : null
 }
 
 /**
@@ -133,6 +134,26 @@ export function isRepainted(node: Shape): boolean {
   const back = asDrawn(node)
   if (back === null) return false
   return node.style.markColor !== undefined || (back.fill !== undefined && back.fill.toLowerCase() !== drawnFill(node).toLowerCase())
+}
+
+/** Whether "Default" and "As drawn" are one answer for the shape: it is a picture with a body of a colour. */
+function comesAsDrawn(node: Shape): boolean {
+  return asDrawn(node)?.fill !== undefined
+}
+
+/**
+ * What the choice "Default" of a background writes, or null where the shape has none: the shape wears the
+ * colour a new shape of its kind comes in (`newShapeFill`), laid by the rule of a chosen background. A picture
+ * gets the colours it was drawn in, its mark's too: for a picture "Default" and "As drawn" are ONE answer.
+ */
+export function defaultFillPatch(node: Shape): Partial<NodeStyle> | null {
+  return comesAsDrawn(node) ? asDrawn(node) : backgroundPatch(node, newShapeFill(node))
+}
+
+/** Whether the shape wears the background a new shape of its kind comes in: "Default" would change nothing. */
+export function wearsDefaultFill(node: Shape): boolean {
+  if (comesAsDrawn(node)) return !isRepainted(node)
+  return node.style.fill.toLowerCase() === newShapeFill(node).toLowerCase()
 }
 
 /**

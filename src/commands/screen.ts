@@ -1,7 +1,7 @@
 /**
- * The browser's whole screen, in one place. Presenting (./present.ts) and "Full screen" (./defs/modes.ts) both
- * ask here, so that what is asked of the browser, what counts as a refusal and how Escape is kept for the page
- * are each said once.
+ * The browser's whole screen, in one place. Presenting (./present.ts), "Full screen" (./defs/modes.ts) and the
+ * bar over an embedded diagram (src/embed/viewer/readerBarActs.ts) all ask here, so that what is asked of the
+ * browser, what counts as a refusal and how Escape is kept for the page are each said once.
  *
  * Nothing is remembered here: the browser holds whether the page has the whole screen, and whoever asked for it
  * remembers that it did.
@@ -28,14 +28,23 @@ export function leaveScreen(): void {
 }
 
 /**
+ * Whether the browser could give this page the whole screen at all: it says a plain yes, and there is a thing to
+ * ask with. A page in a frame may have it only where the page around it allows it, and some browsers give it to
+ * no page. Nothing is asked for by this.
+ */
+export function screenCouldBeGiven(): boolean {
+  const doc = page()
+  return doc?.fullscreenEnabled === true && typeof doc.documentElement?.requestFullscreen === 'function'
+}
+
+/**
  * Asks the browser for the whole screen, and answers whether it was given. The request is made before this
  * returns. Refused (a browser gives the whole screen only in answer to a key or a click), or with no such thing
  * to ask for, the answer is false and the page stays in its window.
  */
 export function askForScreen(): Promise<boolean> {
-  const doc = page()
-  const root = doc?.documentElement
-  if (!doc || doc.fullscreenEnabled === false || typeof root?.requestFullscreen !== 'function') return Promise.resolve(false)
+  const root = page()?.documentElement
+  if (!root || !screenCouldBeGiven()) return Promise.resolve(false)
   try {
     return Promise.resolve(root.requestFullscreen({ navigationUI: 'hide' })).then(
       () => true,

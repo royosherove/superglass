@@ -1,4 +1,5 @@
 import { artworkFor, hasOfficialArt } from '../../art'
+import type { Look, LookOf } from '../../look/palette'
 import { resolveTextColor } from '../../model/colors'
 import { PALETTE } from '../../model/defaults'
 import { asDrawn, autoMarkColor, backgroundPatch, colourParts, drawnFill, isRepainted, resolveMarkColor, textPatch } from '../../model/shapeColours'
@@ -7,6 +8,8 @@ import type { ID, NodeItem, NodeStyle } from '../../model/types'
 import { common, isMixed } from '../inspector/mixed'
 import type { MaybeMixed } from '../inspector/mixed'
 import { sameColor } from '../kit'
+import type { FirstChoice } from '../kit'
+import { defaultChoice } from './defaultChoice'
 import { AUTO, CHIP, MIXED_WORD, NONE } from './words'
 
 /**
@@ -54,6 +57,8 @@ export interface RowState {
   unchosen: boolean
   /** For the row "Text": what it paints, where every shape of the row agrees. */
   paints?: TextPaints
+  /** For the row "Background": the choice that stands first in its palette. */
+  first?: FirstChoice
 }
 
 /** Why a selection has no background to choose, in the rule's word. */
@@ -122,7 +127,8 @@ function shownOf(row: Row, node: NodeItem, canvas: string): Shown {
   return row === 'text' && textPaints(node) === 'mark' ? markShown(node) : nameShown(node, canvas)
 }
 
-function rowState(row: Row, nodes: readonly NodeItem[], canvas: string): RowState {
+function rowState(row: Row, nodes: readonly NodeItem[], drawing: LookOf): RowState {
+  const canvas = drawing.background
   const shown = nodes.map((n) => shownOf(row, n, canvas))
   return {
     row,
@@ -132,6 +138,7 @@ function rowState(row: Row, nodes: readonly NodeItem[], canvas: string): RowStat
     auto: shared(shown, (s) => s.auto?.toLowerCase()),
     unchosen: shown.some((s) => s.unchosen),
     paints: row === 'text' ? shared(nodes, textPaints) : undefined,
+    first: (row === 'background' && defaultChoice(nodes, drawing)) || undefined,
   }
 }
 
@@ -167,11 +174,12 @@ function repaintedOf(nodes: readonly NodeItem[]): Repainted | undefined {
   return { ids: pictures.map((n) => n.id), makers: pictures.some(hasOfficialArt) }
 }
 
-/** The pair of a selection of shapes on a canvas of the given colour. */
-export function pairOf(nodes: readonly NodeItem[], canvas: string): Pair {
+/** The pair of a selection of shapes on a canvas of the given colour, in a drawing of the given look where it has one. */
+export function pairOf(nodes: readonly NodeItem[], canvas: string, look?: Look): Pair {
+  const drawing: LookOf = { background: canvas, palette: look }
   const rows = ROWS.flatMap((row) => {
     const having = nodes.filter((n) => rowsOf(n).includes(row))
-    return having.length > 0 ? [rowState(row, having, canvas)] : []
+    return having.length > 0 ? [rowState(row, having, drawing)] : []
   })
   const background = rows.find((r) => r.row === 'background')
   const text = rows.find((r) => r.row === 'text')

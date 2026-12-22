@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askForScreen, keepEscape, leaveScreen, onScreen, onScreenChanged } from './screen'
+import { askForScreen, keepEscape, leaveScreen, onScreen, onScreenChanged, screenCouldBeGiven } from './screen'
 import { installScreenStandIn } from './screenStandIn'
 
 /*
@@ -36,6 +36,29 @@ describe('asking the browser for the whole screen', () => {
     Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false })
     expect(await askForScreen()).toBe(false)
     expect(screen.asked).not.toHaveBeenCalled()
+  })
+})
+
+describe('whether the browser could give the whole screen', () => {
+  it('says yes for a page that may have it and has the means to ask, and asks for nothing', () => {
+    expect(screenCouldBeGiven()).toBe(true)
+    expect([screen.asked.mock.calls, onScreen()]).toEqual([[], false])
+  })
+
+  it('says no for a page that may not have it, as a page in a frame that was not allowed it', () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false })
+    expect(screenCouldBeGiven()).toBe(false)
+  })
+
+  it('says no where the browser does not say a plain yes, and where it has nothing to ask with', () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => undefined })
+    const unsaid = screenCouldBeGiven()
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true })
+    const ask = document.documentElement.requestFullscreen
+    Reflect.deleteProperty(document.documentElement, 'requestFullscreen')
+    const nothingToAskWith = screenCouldBeGiven()
+    document.documentElement.requestFullscreen = ask
+    expect([unsaid, nothingToAskWith, screenCouldBeGiven()]).toEqual([false, false, true])
   })
 })
 

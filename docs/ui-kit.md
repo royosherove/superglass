@@ -830,6 +830,7 @@ palette open (to try several), Enter applies it and closes.
 | `swatches` | `{ id?: string; name: string; color: string }[]` | required | Hex colours. `PALETTE` and `LINE_COLORS` from `model/defaults.ts` fit as they are. |
 | `allowAuto` | `boolean` | `false` | Offer "Auto" (value `'auto'`). |
 | `autoPreview` | `string` | | The colour "Auto" resolves to right now, shown in the chip while the value is `'auto'`. |
+| `first` | `FirstChoice` | | A choice under a word of its own before the swatches, in the place of "Auto": `word`, `title` (said at rest), `color` (shown in its chip), `checked` (it alone is ticked then) and `pick`. The fill of a shape begins with "Default" this way. |
 | `showValue` | `boolean` | `false` | Show the hex code (or "Auto") beside the chip and stretch to the row: for panel rows. |
 | `size` | `'sm' \| 'md'` | `'md'` | |
 | `side`, `align` | `Side`, `Align` | `'bottom'`, `'start'` | Where the palette opens. |
@@ -856,7 +857,7 @@ of a menu's row (`<Chip color="#f3f5f9" auto={false} />`). `auto` marks it with 
 **`ColorPanel`**: the palette a `ColorField` opens, on its own, for a colour that is chosen where there is no chip
 to open it from: in a `PopoverAt` with the class `k-colorpop`. It takes what the field takes for its palette
 (`ColorPanelProps`: `value`, `onChange`, `onChangeStart`, `onChangeEnd`, `label`, `swatches`, `allowAuto`,
-`autoPreview`) and `close`, which Enter on a swatch calls.
+`autoPreview`, `first`) and `close`, which Enter on a swatch calls.
 
 ```tsx
 <Field label="Fill"><ColorField label="Fill" value={fill} onChange={setFill} swatches={PALETTE} showValue /></Field>

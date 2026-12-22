@@ -631,15 +631,34 @@ export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook 
       kind: 'art',
       art: artId,
       size: { width: artwork.width, depth: artwork.depth, height: artwork.height ?? KINDS.art.size.height },
-      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, fill: artwork.bodyFill, ...(ownId !== null && styleFor(concept, 'art')) },
+      style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style, ...(ownId !== null && styleFor(concept, 'art')), fill: fillOfConcept(concept, { kind: 'art', art: artId }) },
     }
   }
   const spec = KINDS[concept.kind]
   return {
     kind: concept.kind,
     size: { ...spec.size, ...concept.size },
-    style: { ...DEFAULT_NODE_STYLE, ...spec.style, ...concept.style },
+    style: { ...DEFAULT_NODE_STYLE, ...spec.style, ...concept.style, fill: fillOfConcept(concept, { kind: concept.kind }) },
   }
+}
+
+/**
+ * The fill a shape comes in before anybody gives it one: THE ONE ANSWER, asked by the maker of a new shape
+ * (`conceptLook`, `createNode`) and by the choice "Default" of a fill (model/shapeColours.ts), so that the two
+ * cannot differ. A picture comes in the colour its body was drawn in, but a pack's own picture in the colour
+ * the pack's file says, where it says one. Any other shape comes in the colour of its concept, else of its outline.
+ */
+export function newShapeFill(shape: Pick<NodeItem, 'kind' | 'art' | 'artSvg' | 'concept'>): Color {
+  return fillOfConcept(conceptById(shape.concept), shape)
+}
+
+/** `newShapeFill` of a shape whose concept is handed as it is said: `conceptLook` is asked of concepts that no list holds. */
+function fillOfConcept(concept: ConceptSpec | undefined, shape: Pick<NodeItem, 'kind' | 'art' | 'artSvg'>): Color {
+  const said = concept?.style?.fill
+  const artwork = shape.kind !== 'art' ? null : shape.artSvg ? artworkFromText(shape.artSvg) : lookArtwork(shape.art)
+  if (!artwork) return said ?? KINDS[shape.kind].style.fill ?? DEFAULT_NODE_STYLE.fill
+  const packsOwn = concept !== undefined && shape.art !== undefined && packPictureId(concept.id) === shape.art
+  return (packsOwn ? said : undefined) ?? artwork.bodyFill
 }
 
 /**
@@ -669,7 +688,7 @@ export function createNode(input: NewNodeInput): NodeItem {
       ? { ...look.size, ...input.size }
       : { ...spec.size, ...concept?.size, ...input.size }
   const style: NodeStyle = artwork
-    ? { ...DEFAULT_NODE_STYLE, ...spec.style, fill: artwork.bodyFill, ...input.style }
+    ? { ...DEFAULT_NODE_STYLE, ...spec.style, ...input.style }
     : look
       ? { ...look.style, ...input.style }
       : { ...DEFAULT_NODE_STYLE, ...spec.style, ...(concept && styleFor(concept, kind)), ...input.style }
@@ -694,6 +713,8 @@ export function createNode(input: NewNodeInput): NodeItem {
   else if (ownArt) node.artSvg = input.artSvg
   else if (namedArt) node.art = input.art
   else if (look?.art) node.art = look.art
+  // Asked last, of the shape as it is made: its picture and its concept are on it.
+  if (input.style?.fill === undefined) node.style.fill = newShapeFill(node)
   return node
 }
 
