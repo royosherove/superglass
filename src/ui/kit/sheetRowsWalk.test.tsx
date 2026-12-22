@@ -136,21 +136,103 @@ describe('the fields of the rows', () => {
     expect(stops()).toEqual(['rye'])
   })
 
-  it('of a long sheet are one stop too: the first that is mounted, wherever the box is scrolled to', () => {
+  it('of a long sheet are one stop too: the first that is in sight, wherever the box is scrolled to', () => {
     show(LONG)
     expect(stops()).toEqual(['crate 1'])
     scrollTo(150)
-    expect(stops()).toEqual([fields()[0].getAttribute('aria-label')])
+    expect(stops()).toEqual(['crate 151'])
   })
 
-  it('keep a stop when the field that had the keyboard is no longer mounted: the first that is', () => {
+  it('keep a stop when the field that had the keyboard is no longer mounted: the first that is in sight', () => {
     show(LONG)
     into('crate 3')
     act(() => field('crate 3').blur())
     expect(stops()).toEqual(['crate 3'])
     scrollTo(200)
     expect(host.querySelector('input[aria-label="crate 3"]')).toBeNull()
-    expect(stops()).toEqual([fields()[0].getAttribute('aria-label')])
+    expect(stops()).toEqual(['crate 201'])
+  })
+})
+
+/*
+ * Where the keyboard comes into a scrolled sheet, and where it stays when the wheel takes its line away. On a
+ * sheet of its own: packets of seed in the drawers of a cabinet, and under them slips that have no field.
+ */
+/** A drawer and twelve packets, twenty times over: 260 lines. */
+const CABINET: readonly Line[] = Array.from({ length: 260 }, (_, at) => (at % 13 === 0 ? plot(`drawer ${at / 13}`) : crate(`packet ${at}`)))
+/** Eighty packets, then twenty-five slips: the last lines of the sheet have no field. */
+const SLIPS_LAST: readonly Line[] = Array.from({ length: 105 }, (_, at) => (at < 80 ? crate(`packet ${at}`) : plot(`slip ${at}`)))
+const mounted = (): number => host.querySelectorAll('tbody tr:not(.sheet-rows__room)').length
+/** Scrolls the box so far past the top of a line, of 28, that the heads of the columns cut it. */
+function scrollPast(line: number, by: number): void {
+  scrollTo(line)
+  const box = host.querySelector<HTMLElement>('.sheet-rows--long')!
+  act(() => {
+    box.scrollTop += by
+    box.dispatchEvent(new Event('scroll'))
+  })
+}
+
+describe('the one stop of a scrolled sheet that the keyboard was not in', () => {
+  it('is the first field at or after the first line in sight, not one of the lines mounted above it', () => {
+    show(CABINET)
+    scrollTo(131)
+    expect(stops()).toEqual(['packet 131'])
+    scrollTo(130)
+    expect(stops()).toEqual(['packet 131'])
+    scrollTo(143)
+    expect(stops()).toEqual(['packet 144'])
+  })
+
+  it('is the field of the line after, where the heads of the columns cut the first line in sight', () => {
+    show(CABINET)
+    scrollPast(131, 9)
+    expect(stops()).toEqual(['packet 132'])
+    scrollPast(131, 0.5)
+    expect(stops()).toEqual(['packet 131'])
+  })
+
+  it('is one at every place of the box, and at the foot of a sheet whose last lines have no field it is the last field above them', () => {
+    show(CABINET)
+    for (const line of [0, 1, 7, 12, 40, 129, 130, 131, 200, 247, 259]) {
+      scrollTo(line)
+      expect(stops(), `scrolled to line ${line}`).toHaveLength(1)
+      expect(mounted()).toBe(MOUNTED_MOST)
+    }
+    show(SLIPS_LAST)
+    scrollTo(95)
+    expect(stops()).toEqual(['packet 79'])
+  })
+})
+
+describe('a scroll that takes the line with the keyboard off the page', () => {
+  it('hands the keyboard to the table of the rows, which is no stop of Tab, and the field is left first, as Tab leaves it', () => {
+    const left: string[] = []
+    show(CABINET)
+    into('packet 3')
+    field('packet 3').value = '7 grams'
+    field('packet 3').addEventListener('blur', (e) => left.push((e.target as HTMLInputElement).value))
+    scrollTo(100)
+    expect(document.activeElement).toBe(host.querySelector('table'))
+    expect(host.querySelector('table')!.tabIndex).toBe(-1)
+    expect(left).toEqual(['7 grams'])
+    expect(host.querySelector('input[aria-label="packet 3"]')).toBeNull()
+    expect(mounted()).toBe(MOUNTED_MOST)
+    expect(stops()).toEqual(['packet 100'])
+  })
+
+  it('leaves the keyboard in its field while the line stays mounted', () => {
+    show(CABINET)
+    into('packet 3')
+    scrollTo(9)
+    expect(keyboardIn()).toBe('packet 3')
+    expect(stops()).toEqual(['packet 3'])
+  })
+
+  it('moves no keyboard that is outside the rows', () => {
+    show(CABINET)
+    scrollTo(100)
+    expect(document.activeElement).toBe(document.body)
   })
 })
 

@@ -292,7 +292,8 @@ test('while presenting, for the room: Enter opens the card of the shape gone to,
 test('in Basic: the list finds what is on the drawing too, and Enter goes to it', async ({ page }) => {
   const errors = await openApp(page, `${SAMPLE}&app=basic`)
   const before = await written(page)
-  await typeInList(page, 'reco')
+  // Letters from the middle of the name: in Basic "reco" begins the command Record, which then leads (`onDrawingRows.ts`).
+  await typeInList(page, 'conc')
   await expect(page.locator(HEADING)).toHaveText('On this drawing')
   expect((await rows(page))[0]).toBe('item: Reconcile')
   await page.keyboard.press('Enter')

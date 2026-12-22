@@ -2887,7 +2887,7 @@ const THE_NODES_OF_AN_ATTACK_TREE: readonly FirstRows[] = [
  * a picked Sankey stand behind the three, greyed while no bar and no band of one is picked (`STANDS_BEHIND`), the
  * shorter title first, and last the one whose title ends with the word.
  */
-const OF_A_PICKED_SANKEY = ['sankey.style.paper', 'sankey.style.ribbons', 'sankey.tidy', 'sankey.copyTable', 'sankey.steps', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.back', 'sankey.bend.straighten', 'sankey.colours.drawing', 'sankey.plain', 'sankey.selectWhole']
+const OF_A_PICKED_SANKEY = ['sankey.style.paper', 'sankey.style.ribbons', 'sankey.tidy', 'sankey.copyTable', 'sankey.steps', 'sankey.amounts', 'sankey.colours.meaning', 'sankey.colours.one', 'sankey.back', 'sankey.bend.straighten', 'sankey.colours.drawing', 'sankey.plain', 'sankey.selectWhole']
 const A_SANKEY_BY_ITS_WORD = 'the word of a Sankey leads with the command that adds one'
 const A_SANKEY: readonly FirstRows[] = inStates(['B0', 'B1', 'BASIC'], 'sankey', ['sankey.add', 'edit.makeSankey', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], A_SANKEY_BY_ITS_WORD, { greyed: ['edit.makeSankey', 'edit.pasteAsText', ...OF_A_PICKED_SANKEY], whole: true })
 

@@ -13,3 +13,8 @@
   height: calc(var(--sheet-rows-line) * var(--sheet-rows-lines));
   padding: 0;
 }
+
+/* The table takes the keyboard by code alone, when a scroll takes the line whose field had it off the page: no stop of Tab, and no ring. */
+.sheet-rows > table:focus {
+  outline: none;
+}

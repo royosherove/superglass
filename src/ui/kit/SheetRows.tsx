@@ -61,6 +61,18 @@ function bringInSight(box: HTMLElement, field: Element): void {
   else if (row.bottom > within.bottom) box.scrollTop += row.bottom - within.bottom
 }
 
+/**
+ * The one stop of Tab among the mounted fields (from `from` up to `to`) where none of them had the keyboard: the
+ * first at or after the line `whole`, the first that is seen whole, so that the box does not move when the
+ * keyboard comes; where none stands there, the last before it. -1 where no field is mounted.
+ */
+function stopInSight(fields: readonly boolean[], from: number, to: number, whole: number): number {
+  const after = fields.indexOf(true, whole)
+  if (after >= 0 && after < to) return after
+  const before = whole > 0 ? fields.lastIndexOf(true, whole - 1) : -1
+  return before >= from ? before : -1
+}
+
 /** A row as high as so many lines that are not mounted. */
 function Room({ lines, columns }: { lines: number; columns: number }) {
   if (lines <= 0) return null
@@ -76,27 +88,31 @@ function Room({ lines, columns }: { lines: number; columns: number }) {
  * A long one scrolls in a box under the heads of its columns, and above and below the lines that are mounted
  * (`linesMounted`) stands room as high as those that are not: the box scrolls as if every line were there.
  *
- * BY THE KEYBOARD the fields of the rows are one stop of Tab: the field that had the keyboard last, else the
- * first that is mounted. A bare Up or Down in a field goes to the field of the line before or after, and a bare
- * Enter that the field lets through goes down as well; the line that the keyboard goes to is mounted first and
- * brought in sight. TO A SCREEN READER the table tells how many rows the sheet has, and each row its place
- * among them, though few are mounted.
+ * BY THE KEYBOARD the fields of the rows are one stop of Tab: the field that had the keyboard last while it is
+ * mounted, else the first that is in sight (`stopInSight`). A bare Up or Down in a field goes to the field of
+ * the line before or after, and a bare Enter that the field lets through goes down as well; the line that the
+ * keyboard goes to is mounted first and brought in sight. A scroll that takes the line with the keyboard off
+ * the page hands the keyboard to the table first, so that it stays in the rows: the field is left as Tab leaves
+ * it, and the next Tab goes to the one stop. TO A SCREEN READER the table tells how many rows the sheet has,
+ * and each row its place among them, though few are mounted.
  *
  * A sheet whose lines become other lines is given another `key`, so that it starts at its top again.
  */
 export function SheetRows<Line>({ label, className, head, columns, lines, hasField, children }: SheetRowsProps<Line>) {
   /** The first line in sight, as the box is scrolled. */
   const [top, setTop] = useState(0)
+  /** Whether the heads of the columns cut that line: the first line seen whole is then the one after it. */
+  const [cut, setCut] = useState(false)
   /** The line whose field had the keyboard last; -1 before any had it. */
   const [held, setHeld] = useState(-1)
   /** The line that the walk goes to; another object at every step, so that a step to the same line is taken again. */
   const [bound, setBound] = useState<{ line: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const table = useRef<HTMLTableElement>(null)
   const long = lines.length > MOUNTED_MOST
   const { from, to } = linesMounted(lines.length, top)
   const fields = hasField ? lines.map(hasField) : []
-  const firstMounted = fields.indexOf(true, from)
-  const stop = held >= from && held < to && fields[held] ? held : firstMounted
+  const stop = held >= from && held < to && fields[held] ? held : stopInSight(fields, from, to, top + (cut ? 1 : 0))
 
   useLayoutEffect(() => {
     if (bound !== null) box.current?.querySelector<HTMLElement>(`[${FIELD}="${bound.line}"]`)?.focus()
@@ -121,11 +137,18 @@ export function SheetRows<Line>({ label, className, head, columns, lines, hasFie
   const onScroll = (e: UIEvent<HTMLDivElement>): void => {
     const box = e.currentTarget
     const line = box.querySelector('tbody > tr:not(.sheet-rows__room)')?.getBoundingClientRect().height
-    if (line) setTop(Math.floor(box.scrollTop / line))
+    if (!line) return
+    const next = Math.floor(box.scrollTop / line)
+    const mounted = linesMounted(lines.length, next)
+    const withKeyboard = document.activeElement && box.contains(document.activeElement) ? lineOfField(document.activeElement) : -1
+    if (withKeyboard >= 0 && (withKeyboard < mounted.from || withKeyboard >= mounted.to)) table.current?.focus({ preventScroll: true })
+    setTop(next)
+    // A line that the heads hide less than a pixel of is seen whole.
+    setCut(box.scrollTop - next * line >= 1)
   }
   return (
     <div ref={box} className={cx('sheet-rows', long && 'sheet-rows--long')} onScroll={long ? onScroll : undefined}>
-      <table className={className} aria-label={label} aria-rowcount={lines.length + HEAD_ROWS} onKeyDown={onKeyDown} onFocus={onFocus}>
+      <table ref={table} tabIndex={-1} className={className} aria-label={label} aria-rowcount={lines.length + HEAD_ROWS} onKeyDown={onKeyDown} onFocus={onFocus}>
         <thead>
           <tr aria-rowindex={HEAD_ROWS}>{head}</tr>
         </thead>

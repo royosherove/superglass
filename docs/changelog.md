@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- "Sankey: edit the amounts" in the list of commands opens the amounts of the selected bar or band of
+  a Sankey. In a long list of amounts, Tab now lands on the first amount you can see, and scrolling
+  with the wheel no longer takes the keyboard out of the rows.
+- The README that `superglass pack check <folder> --page` makes for a pack now says "pictures" for
+  the files in the pack's `icons` folder, as the app does: "3 pictures", the heading "Pictures", and
+  "Place a picture on a diagram with Insert > My shapes." "Icon" now means only an icon set. The
+  folder is still named `icons`, and so is the key `icons` in `superglass-pack.json` and in `--json`.
+  A README made by an older Superglass says "Icons" until you make it again with `--page`. The
+  starter pack and the README of the extra shapes say "pictures" too.
+- The page of examples that an agent reads (`skills/superglass/extend-examples.md`) now says how
+  you keep an example as a file to change: Help, Extend Superglass, the row that shows it, "Save
+  as a file". That page and `docs/extensions.md` say that the file keeps the id of its example:
+  added where you tried the example, it replaces it, and "Put back" brings the example back. A
+  second press on "Save as a file" while a save is still open no longer saves a second time.
 - On the whole screen an embedded diagram has a third word in its bar: Find. Press it and a small
   field opens with the keyboard in it. Type a few letters and the shapes of the open diagram that
   match are listed by name, the best match first: eight at the most, with a line that says how

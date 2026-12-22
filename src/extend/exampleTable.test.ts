@@ -6,8 +6,10 @@ import { checkIconSet } from '../art/check'
 import { NAME } from '../name.mjs'
 import { sourcesOf } from '../testing/imports'
 import { registerBuiltInKinds } from './builtInKinds'
-import { EXAMPLES_PAGE, EXTRA_SHAPES_TYPED, examples, moreExamples } from './exampleTable'
+import { EXAMPLES_PAGE, EXTRA_SHAPES_TYPED, examples, moreExamples, savedExample } from './exampleTable'
 import type { ExampleLine, ExampleRow } from './exampleTable'
+import { EXTENSION_SUFFIX } from './format'
+import { isExtensionId } from './id'
 import { kinds } from './kinds'
 import { readPackAddresses } from './packs/source'
 import { EXTRA_SHAPES, everyWay, PACK_WAY } from './ways'
@@ -33,7 +35,10 @@ const cell = (text: string): string => text.replaceAll('|', '\\|')
 /** How to get a thing, as the page says it: the sentence, then what is typed as code. */
 const how = (line: ExampleLine): string => (line.typed === undefined ? line.get : `${line.get} \`${line.typed}\``)
 
-/** The page: a line for every example, then the lines of what is not listed one by one. */
+/** The lines under the table: what becomes of a saved example, then what is not listed one by one. */
+const underTheTable = (): readonly ExampleLine[] => [savedExample(), ...moreExamples()]
+
+/** The page: a line for every example, then the lines under the table. */
 function pageOf(rows: readonly ExampleRow[], more: readonly ExampleLine[]): string {
   const wayNamed = new Map(everyWay().map((way) => [way.id, way.name]))
   return [
@@ -47,7 +52,7 @@ function pageOf(rows: readonly ExampleRow[], more: readonly ExampleLine[]): stri
     '',
     '| Example | Of what | What it shows | Its files | How to get it |',
     '| --- | --- | --- | --- | --- |',
-    ...rows.map((row) => `| ${[row.name, wayNamed.get(row.way) ?? row.way, row.shows, `\`${row.files}\``, how(row)].map(cell).join(' | ')} |`),
+    ...rows.map((row) => `| ${[row.name, wayNamed.get(row.way) ?? row.way, row.shows, `\`${row.files}\``, [how(row), ...(row.keep === undefined ? [] : [row.keep])].join(' ')].map(cell).join(' | ')} |`),
     '',
     ...more.map((line) => `- ${how(line)}`),
     '',
@@ -117,6 +122,34 @@ describe('the examples of what can be added', () => {
     expect(read('src/ui/extend/ExtensionsBody.tsx')).toContain('Try an example')
   })
 
+  it('says of every example that is one file of a kind how it is saved as a file, and of no pack to copy and no set that ships', async () => {
+    const rows = await examples()
+    const files = rows.filter((row) => row.files.endsWith(EXTENSION_SUFFIX))
+    expect(files.length).toBeGreaterThan(0)
+    expect(rows.filter((row) => row.keep !== undefined)).toEqual(files)
+    const saying = pageOf(rows, underTheTable()).split('\n').filter((line) => line.startsWith('| ') && line.includes('"Save as a file"'))
+    expect(saying).toHaveLength(files.length)
+    for (const row of files) expect(saying.filter((line) => line.includes(`\`${row.files}\``)), row.files).toHaveLength(1)
+  })
+
+  it('says once under the table what becomes of a saved example, in the words of the app and with the ending of its file', () => {
+    const { get } = savedExample()
+    expect(pageOf([], underTheTable()).split('\n').filter((line) => line.includes('"Save as a file"'))).toEqual([`- ${get}`])
+    expect(get).toContain(`\`${EXTENSION_SUFFIX}\``)
+    expect(get).toContain('File, Extensions, "Add from a file"')
+    expect(read('src/ui/extendGuide/guideWords.ts')).toContain('File, Extensions, “Add from a file”')
+    expect(read('src/ui/extend/ExtensionsBody.tsx')).toContain('Add from a file')
+    expect(get).toContain('"Put back"')
+    expect(read('src/ui/extend/ExtensionsBody.tsx')).toContain('Put back')
+  })
+
+  it('says the form of an id as the app takes one', () => {
+    const [, most] = /`x-`, then lower-case letters, digits and hyphens, (\d+) characters at most in all\.$/.exec(savedExample().get) ?? []
+    const ofLength = (length: number): string => `x-${'a'.repeat(length - 'x-'.length)}`
+    expect([isExtensionId(ofLength(Number(most))), isExtensionId(ofLength(Number(most) + 1))]).toEqual([true, false])
+    expect(['x-a1-b', 'x-A', 'x-a_b', 'a1-b'].map(isExtensionId)).toEqual([true, false, false, false])
+  })
+
   it('gives every row a way of the table of the ways, a name, a sentence, and files that are there', async () => {
     const rows = await examples()
     for (const row of rows) {
@@ -169,6 +202,6 @@ describe('the examples of what can be added', () => {
   })
 
   it('the page of the skill holds the table that the folders make', async () => {
-    await expect(pageOf(await examples(), moreExamples()), old).toMatchFileSnapshot(PAGE)
+    await expect(pageOf(await examples(), underTheTable()), old).toMatchFileSnapshot(PAGE)
   })
 })

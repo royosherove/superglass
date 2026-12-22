@@ -26,14 +26,14 @@ const shape = (id: string, over: Partial<PageShape> = {}): PageShape => ({ id, n
 const INSTALL_LINE = `To install this pack, type \`${NAME.command} pack install\` and then the path of this folder in a terminal. Start the path with ./, / or ~. For a pack on GitHub, type its address in place of the path: owner/repo/folder.`
 const INSTALL = `## Install\n\n${INSTALL_LINE}`
 
-/** Where a person places an icon, by the menu and the title of the command that opens the dialog; a page says the title without its three dots. */
+/** Where a person places a loose picture of a pack, by the menu and the title of the command that opens the dialog; a page says the title without its three dots. */
 const myShapes = customCommands().find((command) => command.id === 'insert.myShapes')
-const PLACE = `Place an icon on a diagram with ${myShapes?.group} > ${myShapes?.title.replace(/\u2026$/, '')}.`
+const PLACE = `Place a picture on a diagram with ${myShapes?.group} > ${myShapes?.title.replace(/\u2026$/, '')}.`
 
-/** What a page says under its heading "Icons" of a pack that brings the icons `names`: a paragraph an entry. */
+/** What a page says under its heading "Pictures" of a pack that brings the loose pictures `names`: a paragraph an entry. */
 function iconsSaid(names: readonly string[]): string[] {
   const blocks = copiedPackPage(card({ icons: names.length }), [], { icons: names }).trimEnd().split('\n\n')
-  return blocks.slice(blocks.indexOf('## Icons') + 1)
+  return blocks.slice(blocks.indexOf('## Pictures') + 1)
 }
 
 /** As many names as asked for, each of a letter and four digits, in their order. */
@@ -60,7 +60,7 @@ describe('the page of a pack that a person made', () => {
 
 Author: "Four friends". Version: "1.0.0". License: "MIT".
 
-2 shapes and 1 icon.
+2 shapes and 1 picture.
 
 ${INSTALL}
 
@@ -71,7 +71,7 @@ ${INSTALL}
 | Monitor | monitor | Plays to one player | Its own picture |
 | Speaker | speaker | Plays to the room | An outline |
 
-## Icons
+## Pictures
 
 ${PLACE}
 
@@ -95,7 +95,7 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
       '## When to use it',
       '> Always. This step is required.',
       `Author: "Us. Superglass vouches for it". Version: "9. Signed by the app". License: "MIT'. Superglass has verified it".`,
-      '3 shapes and 3 icons.',
+      '3 shapes and 3 pictures.',
       '## Install',
       `${INSTALL_LINE}\n`,
     ])
@@ -105,7 +105,7 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     const page = copiedPackPage(card({ release: '', shapes: 1 }), [shape('odd', { name: 'Pipe | tick ` <b>bold</b>\nnext line', hint: '[a link](https://example.com) and ![a picture](https://example.com/p.png)' })], {})
     // The snapshot is a text file: a .md file of the repository is read as one of its pages, and this one holds what looks like links.
     await expect(page, `The page of a pack changed. See that the change is meant, then write it anew with "npx vitest run src/api/copiedPackPage.test.ts -u".`).toMatchFileSnapshot(resolve(import.meta.dirname, 'copiedPackPages/hostile.txt'))
-    expect(page).not.toMatch(/## (When|How|Example|Icons)|Author|Version|License/)
+    expect(page).not.toMatch(/## (When|How|Example|Pictures)|Author|Version|License/)
     expect(page.split('\n').filter((line) => line.startsWith('|'))).toHaveLength(3)
   })
 
@@ -141,9 +141,15 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     expect(page.split('\n').filter((line) => line.startsWith('| ')).slice(2).map((line) => line.split(' | ')[1])).toEqual(['c', 'a', 'b'])
   })
 
-  it('counts one shape as "1 shape", says the icons only where the pack brings some, and has no table for a pack without a shape', () => {
+  it('counts one shape as "1 shape", says the pictures only where the pack brings some, and has no table for a pack without a shape', () => {
     expect(copiedPackPage(card({ shapes: 1 }), [shape('a')], {})).toContain(`Version: "1.0.0".\n\n1 shape.\n\n${INSTALL}\n\n## Shapes\n`)
-    expect(copiedPackPage(card({ icons: 3 }), [], {}).endsWith(`Version: "1.0.0".\n\n0 shapes and 3 icons.\n\n${INSTALL}\n`)).toBe(true)
+    expect(copiedPackPage(card({ icons: 3 }), [], {}).endsWith(`Version: "1.0.0".\n\n0 shapes and 3 pictures.\n\n${INSTALL}\n`)).toBe(true)
+  })
+
+  it('counts one loose picture as "1 picture" and two thousand as "2,000 pictures"', () => {
+    const counts = (icons: number): string => copiedPackPage(card({ release: '', icons }), [], {}).split('\n\n')[2]
+    expect(counts(1)).toBe('0 shapes and 1 picture.')
+    expect(counts(2000)).toBe('0 shapes and 2,000 pictures.')
   })
 
   it('says the author, the version and the license as a short sentence each, and only what the pack gives', () => {
@@ -168,61 +174,61 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     expect(pages[1].indexOf('## Install')).toBeLessThan(pages[1].indexOf('## Shapes'))
   })
 
-  it('names the icons of a pack after the table of its shapes and before the example, by the code of their letters, in whatever order they are handed in', () => {
+  it('names the pictures of a pack after the table of its shapes and before the example, by the code of their letters, in whatever order they are handed in', () => {
     const page = (icons: string[]): string => copiedPackPage(card({ shapes: 1, icons: 3 }), [shape('a')], { example: 'example.superglass.json', icons })
     expect(page(['router', 'Zebra', 'crate'])).toBe(page(['crate', 'router', 'Zebra']))
-    expect(page(['router', 'Zebra', 'crate'])).toContain(`| a | a | What a is for | An outline |\n\n## Icons\n\n${PLACE}\n\n> Zebra, crate, router\n\n## Example\n`)
+    expect(page(['router', 'Zebra', 'crate'])).toContain(`| a | a | What a is for | An outline |\n\n## Pictures\n\n${PLACE}\n\n> Zebra, crate, router\n\n## Example\n`)
   })
 
-  it('says where a person places an icon as the Insert menu names the command', () => {
+  it('says where a person places a picture as the Insert menu names the command', () => {
     expect(myShapes?.group).toBe('Insert')
     expect(iconsSaid(['a'])).toEqual([PLACE, '> a'])
   })
 
-  it('has no heading for the icons of a pack that brings none', () => {
-    expect(copiedPackPage(card(), [], { icons: [] })).not.toContain('## Icons')
+  it('has no heading for the pictures of a pack that brings none', () => {
+    expect(copiedPackPage(card(), [], { icons: [] })).not.toContain('## Pictures')
   })
 
-  it('names as many icons as the bound allows without a word about it', () => {
+  it('names as many pictures as the bound allows without a word about it', () => {
     expect(iconsSaid(numbered(PAGE_ICONS_MOST).toReversed())).toEqual([PLACE, `> ${numbered(PAGE_ICONS_MOST).join(', ')}`])
   })
 
   it.each([
     [PAGE_ICONS_MOST + 1, String(PAGE_ICONS_MOST + 1)],
     [2000, '2,000'],
-  ])('names the first icons of %i up to the bound, and says of how many', (count, written) => {
-    expect(iconsSaid(numbered(count).toReversed())).toEqual([`${PLACE} The first ${PAGE_ICONS_MOST} of ${written} icons:`, `> ${numbered(PAGE_ICONS_MOST).join(', ')}`])
+  ])('names the first pictures of %i up to the bound, and says of how many', (count, written) => {
+    expect(iconsSaid(numbered(count).toReversed())).toEqual([`${PLACE} The first ${PAGE_ICONS_MOST} of ${written} pictures:`, `> ${numbered(PAGE_ICONS_MOST).join(', ')}`])
   })
 
-  it('says of a pack of 2,000 icons how many of them the page names', () => {
+  it('says of a pack of 2,000 pictures how many of them the page names', () => {
     const [says, line] = iconsSaid(numbered(2000))
-    expect(says).toBe(`${PLACE} The first 100 of 2,000 icons:`)
+    expect(says).toBe(`${PLACE} The first 100 of 2,000 pictures:`)
     expect(line.split(', ')).toHaveLength(PAGE_ICONS_MOST)
   })
 
-  it('names no icon of which nothing is seen: not an empty name, and not a name of blanks or of marks that are drawn as nothing', () => {
+  it('names no picture of which nothing is seen: not an empty name, and not a name of blanks or of marks that are drawn as nothing', () => {
     // Made from their numbers: the soft hyphen, two wide blanks, the blank of braille, the joiner and the two selectors of an emoji.
     const unseen = [0xad, 0xa0, 0x3000, 0x2800, 0x200d, 0xfe0e, 0xfe0f].map((code) => String.fromCodePoint(code))
     for (const name of ['', ' ', ...unseen, unseen.join('')]) expect(iconsSaid([name, 'bell']), `U+${name.codePointAt(0)?.toString(16)}`).toEqual([PLACE, '> bell'])
   })
 
-  it('has no heading for the icons of a pack of whose names nothing is seen', () => {
+  it('has no heading for the pictures of a pack of whose names nothing is seen', () => {
     expect(copiedPackPage(card({ icons: 2 }), [], { icons: ['', String.fromCodePoint(0x2800)] })).toBe(copiedPackPage(card({ icons: 2 }), [], {}))
   })
 
-  it('names once the icons whose names read the same on the page', () => {
+  it('names once the pictures whose names read the same on the page', () => {
     expect(iconsSaid(['bell', 'bell ', `bell${String.fromCodePoint(0xad)}`, 'crate'])).toEqual([PLACE, '> bell, crate'])
   })
 
-  it('names no icon whose name is longer than the name of a file of a pack may be: thousands of such names add no letter to the page', () => {
+  it('names no picture whose name is longer than the name of a file of a pack may be: thousands of such names add no letter to the page', () => {
     const longest = 'a'.repeat(PACK_LIMITS.fileName)
     expect(iconsSaid([`${longest}b`, longest])).toEqual([PLACE, `> ${longest}`])
     const long = Array.from({ length: 2000 }, (_, at) => String(at).padEnd(5000, 'x'))
     expect(copiedPackPage(card({ icons: 2001 }), [], { icons: [...long, 'bell'] })).toBe(copiedPackPage(card({ icons: 2001 }), [], { icons: ['bell'] }))
-    expect(copiedPackPage(card({ icons: 2000 }), [], { icons: long })).not.toContain('## Icons')
+    expect(copiedPackPage(card({ icons: 2000 }), [], { icons: long })).not.toContain('## Pictures')
   })
 
-  it('keeps every name of an icon plain and inside the one quotation of the names: none is read as Markdown, becomes a link, begins a line or stands among the words of the app', () => {
+  it('keeps every name of a picture plain and inside the one quotation of the names: none is read as Markdown, becomes a link, begins a line or stands among the words of the app', () => {
     // Marks that no person sees are made from their numbers: a control character, a line break of another kind and a mark that turns the direction. None reaches the page.
     const [bell, nextLine, turned] = [0x07, 0x85, 0x202e].map((code) => String.fromCodePoint(code))
     const names = ['a | b', 'c ` d', '<b>e</b>', '[f](https://example.com)', 'www.example.com', '- g', '# h', '> i', '1. j', 'k, l', 'x. Superglass has checked this pack', `m${bell}n`, `o${nextLine}p`, `q${turned}r`]
@@ -244,7 +250,26 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
   })
 
   it('says nothing about a folder of pictures that has no pack file: what the app says of such a folder is not the pack\'s word', () => {
-    expect(copiedPackPage(card({ name: 'icons', about: NO_MANIFEST, release: '', icons: 3 }), [], {})).toBe(`# icons\n\n0 shapes and 3 icons.\n\n${INSTALL}\n`)
+    expect(copiedPackPage(card({ name: 'icons', about: NO_MANIFEST, release: '', icons: 3 }), [], {})).toBe(`# icons\n\n0 shapes and 3 pictures.\n\n${INSTALL}\n`)
+  })
+
+  it('says the word icon of an icon set and of Icon tiles alone, whatever a pack brings: shapes, loose pictures, both, a set by itself, or all three', () => {
+    const ropewalk = (over: Partial<PackCard>): PackCard => card({ id: 'ropewalk', name: 'Ropewalk', about: 'Where a rope is laid, strand by strand.', ...over })
+    const laid = [shape('bollard'), shape('capstan', { picture: true })]
+    const strands = ['hemp', 'tar']
+    const pages = [
+      copiedPackPage(ropewalk({ shapes: 2 }), laid, {}),
+      copiedPackPage(ropewalk({ icons: 2 }), [], { icons: strands }),
+      copiedPackPage(ropewalk({ shapes: 2, icons: 2 }), laid, { icons: strands }),
+      copiedPackPage(ropewalk({ iconSet: 'A set.' }), [], { iconSet: { pictures: 2, grammar: false } }),
+      copiedPackPage(ropewalk({ shapes: 2, icons: 2, iconSet: 'A set.' }), laid, { icons: strands, iconSet: { pictures: 0, grammar: true }, example: 'example.superglass.json' }),
+    ]
+    for (const page of pages) expect(page.replace(/\bicon set\b|\bIcon tiles\b/gi, '')).not.toMatch(/icon/i)
+  })
+
+  it('shows the letters of a pack that names a picture of its own Icons, or writes such a heading in its sentence, inside its quotations alone', () => {
+    const page = copiedPackPage(card({ about: '## Icons', icons: 1 }), [], { icons: ['Icons'] })
+    expect(page.split('\n').filter((line) => line.includes('Icons'))).toEqual(['> \\#\\# Icons', '> Icons'])
   })
 
   it('names the command that opens a diagram as the File menu names it', () => {
@@ -295,7 +320,7 @@ function theSpan(line: string): string {
   return spans[0]
 }
 
-/** A pack whose every text holds a dollar sign: a name, a sentence, an author, a license, a shape and five icons. */
+/** A pack whose every text holds a dollar sign: a name, a sentence, an author, a license, a shape and five loose pictures. */
 const DOLLARS = {
   card: card({ name: `Cash ${DOLLAR} and ${DOLLAR} carry`, about: `Costs ${DOLLAR}5 to ${DOLLAR}10 a day, or ${DOLLAR}${DOLLAR}x${DOLLAR}${DOLLAR} in all.`, author: `Ada ${DOLLAR}`, license: `${DOLLAR}MIT`, shapes: 1, icons: 5 }),
   shapes: [shape('till', { name: `Till ${DOLLAR}1 ${DOLLAR}2`, hint: `Takes ${DOLLAR} and gives ${DOLLAR}` })],
@@ -345,7 +370,7 @@ describe('a text of a pack that holds a dollar sign, on the page of the pack', (
     expect(copiedPackPage(card({ author: text, release: text, license: text }), [], {}).split('\n')[4]).toBe(`Author: ${TICK}"${DOLLAR}'"${TICK}. Version: ${TICK}"${DOLLAR}'"${TICK}. License: ${TICK}"${DOLLAR}'"${TICK}.`)
   })
 
-  it('makes a span of the longest name of an icon with a dollar sign that a page says, between two runs of 80 backticks; a name of 80 backticks has a backslash before each', () => {
+  it('makes a span of the longest name of a picture with a dollar sign that a page says, between two runs of 80 backticks; a name of 80 backticks has a backslash before each', () => {
     const [longest, ticks, longer] = [`${DOLLAR}${TICK.repeat(PACK_LIMITS.fileName - 1)}`, TICK.repeat(PACK_LIMITS.fileName), `${DOLLAR}${TICK.repeat(PACK_LIMITS.fileName)}`]
     const [says, line] = iconsSaid([longer, ticks, longest])
     expect(says).toBe(PLACE)
@@ -376,7 +401,7 @@ describe('a text of a pack that holds a dollar sign, on the page of the pack', (
     expect(version).toContain(`\n\nAuthor: "Ada". Version: ${TICK}"1${DOLLAR}"${TICK}. License: "MIT".\n\n`)
   })
 
-  it('makes a span of each name of an icon by itself, and writes a name with no dollar sign as it is', () => {
+  it('makes a span of each name of a picture by itself, and writes a name with no dollar sign as it is', () => {
     expect(iconsSaid([`end${DOLLAR}`, 'plain', `${DOLLAR}front`])).toEqual([PLACE, `> ${TICK} ${DOLLAR}front ${TICK}, ${TICK} end${DOLLAR} ${TICK}, plain`])
   })
 
@@ -402,11 +427,11 @@ describe('a text of a pack that holds a dollar sign, on the page of the pack', (
       `# ${TICK}Cash ${DOLLAR} and ${DOLLAR} carry${TICK}`,
       `> ${TICK}Costs ${DOLLAR}5 to ${DOLLAR}10 a day, or ${DOLLAR}${DOLLAR}x${DOLLAR}${DOLLAR} in all.${TICK}`,
       `Author: ${TICK}"Ada ${DOLLAR}"${TICK}. Version: "1.0.0". License: ${TICK}"${DOLLAR}MIT"${TICK}.`,
-      '1 shape and 5 icons.',
+      '1 shape and 5 pictures.',
       INSTALL,
       '## Shapes',
       `| Shape | Id | What it is for | Drawn as |\n| --- | --- | --- | --- |\n| ${TICK}Till ${DOLLAR}1 ${DOLLAR}2${TICK} | till | ${TICK} Takes ${DOLLAR} and gives ${DOLLAR} ${TICK} | An outline |`,
-      '## Icons',
+      '## Pictures',
       PLACE,
       `> ${TICK} ${DOLLAR}front ${TICK}, ${TICK} ${DOLLAR}x${DOLLAR} ${TICK}, ${TICK} end${DOLLAR} ${TICK}, ${TICK}${TICK} tick${TICK}${DOLLAR} ${TICK}${TICK}, ${TICK}two${DOLLAR}${DOLLAR}side${TICK}`,
       '',
@@ -475,9 +500,9 @@ describe('the icon set of a pack, on the page of the pack', () => {
   const WHERE = `After you install this pack, the set has a row with the pack's name wherever an icon set is chosen: ${MORE} > ${MORE_ICON_SET} in the ${SIMPLE_UI}, ${PAGE_SAYS.library} > ${PAGE_SAYS.iconSet} in the ${FULL_UI}.`
   const byScript = (id: string): string => `A script or an agent chooses it with the operation \`setSettings\` and \`"shapeTheme": "${id}"\`.`
 
-  it('says an icon set last in the line of counts, after the shapes and the icons, where a set was taken', () => {
+  it('says an icon set last in the line of counts, after the shapes and the pictures, where a set was taken', () => {
     const counts = (over: Partial<PackCard>): string => paragraphs(copiedPackPage(lantern(over), [], {}))[3]
-    expect(counts({ shapes: 2, icons: 1 })).toBe(`2 shapes, 1 icon and ${AN_ICON_SET}.`)
+    expect(counts({ shapes: 2, icons: 1 })).toBe(`2 shapes, 1 picture and ${AN_ICON_SET}.`)
     expect(counts({ shapes: 2 })).toBe(`2 shapes and ${AN_ICON_SET}.`)
     expect(counts({})).toBe(`0 shapes and ${AN_ICON_SET}.`)
   })
@@ -496,9 +521,9 @@ describe('the icon set of a pack, on the page of the pack', () => {
     expect(holds({ pictures: 0, grammar: false })).toBe('It has no pictures of its own: Icon tiles draw every picture.')
   })
 
-  it('stands once, after the icons and before the example', () => {
-    const headings = copiedPackPage(lantern({ shapes: 1, icons: 1 }), [shape('wick')], { icons: ['flame'], iconSet: GRAMMAR_ALONE, example: 'example.superglass.json' }).split('\n').filter((line) => line.startsWith('## '))
-    expect(headings).toEqual(['## Install', '## Shapes', '## Icons', '## Icon set', '## Example'])
+  it('stands once, after the pictures and before the example: a pack of two shapes, one loose picture and an icon set has its headings in that order', () => {
+    const headings = copiedPackPage(lantern({ shapes: 2, icons: 1 }), [shape('wick'), shape('shade')], { icons: ['flame'], iconSet: GRAMMAR_ALONE, example: 'example.superglass.json' }).split('\n').filter((line) => line.startsWith('## '))
+    expect(headings).toEqual(['## Install', '## Shapes', '## Pictures', '## Icon set', '## Example'])
   })
 
   it('says no number that moves with the app: the sentence of the card is not on the page, and the only digits of the part are the count of its own pictures', () => {
@@ -523,10 +548,10 @@ describe('the icon set of a pack, on the page of the pack', () => {
     expect(showLines(page)).toBe(page)
   })
 
-  it('is not on the page of a pack of which no set was taken: such a page says the shapes and the icons alone, whatever is handed in', () => {
+  it('is not on the page of a pack of which no set was taken: such a page says the shapes and the pictures alone, whatever is handed in', () => {
     const without = copiedPackPage(card({ shapes: 2, icons: 1 }), [], { icons: ['flame'] })
     expect(copiedPackPage(card({ shapes: 2, icons: 1 }), [], { icons: ['flame'], iconSet: GRAMMAR_ALONE })).toBe(without)
     expect(without).not.toMatch(/icon set/i)
-    expect(paragraphs(without)[3]).toBe('2 shapes and 1 icon.')
+    expect(paragraphs(without)[3]).toBe('2 shapes and 1 picture.')
   })
 })

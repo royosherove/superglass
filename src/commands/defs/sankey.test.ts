@@ -11,7 +11,7 @@ import { useDoc } from '../../store/docStore'
 import type { SankeyLook } from '../../store/docStore'
 import { keyHint } from '../context'
 import type { CommandDef } from '../meta'
-import { pickedSankeys, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STRAIGHTEN, SANKEY_STYLE_CHOICES, SANKEY_TIDY, sankeyCommands, undrawnColours, undrawnStyles } from './sankey'
+import { pickedSankeys, SANKEY_AMOUNTS, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STRAIGHTEN, SANKEY_STYLE_CHOICES, SANKEY_TIDY, sankeyCommands, undrawnColours, undrawnStyles } from './sankey'
 import { COLOUR_NAMES, coloursReplaced, NO_SANKEY_PICKED, STYLE_NAMES } from './sankeyWords'
 import { doc, resetApp, select, ui } from './testkit'
 
@@ -31,7 +31,7 @@ const command = (id: string): CommandDef => {
   return found
 }
 /** The commands of the look of a Sankey: its styles, its colours and the steps down in 3D. The rest are held by sankey.rest.test.ts. */
-const REST = [SANKEY_TIDY, SANKEY_COPY_TABLE, SANKEY_SELECT_WHOLE, SANKEY_PLAIN, SANKEY_BACK, SANKEY_STRAIGHTEN]
+const REST = [SANKEY_TIDY, SANKEY_COPY_TABLE, SANKEY_SELECT_WHOLE, SANKEY_AMOUNTS, SANKEY_PLAIN, SANKEY_BACK, SANKEY_STRAIGHTEN]
 const ofLook = (): CommandDef[] => commands().filter((one) => !REST.includes(one.id))
 const RIBBONS = 'sankey.style.ribbons'
 const ONE_COLOUR = 'sankey.colours.one'
@@ -61,7 +61,7 @@ describe('the Sankeys that are picked', () => {
 })
 
 describe('the commands of a Sankey', () => {
-  it('are one for each style that this build draws, one for each of the colours that it offers, the steps down in 3D, and the six of the rest', () => {
+  it('are one for each style that this build draws, one for each of the colours that it offers, the steps down in 3D, and the seven of the rest', () => {
     const built = [...SANKEY_STYLES].filter(([, style]) => style.built).map(([word]) => `sankey.style.${word}`)
     const offered = [...SANKEY_THEMES].filter(([, colours]) => colours.built).map(([word]) => `sankey.colours.${word}`)
     expect(commands().map((one) => one.id)).toEqual([...built, ...offered, SANKEY_STEPS, ...REST])

@@ -273,7 +273,7 @@ describe('GET /api/packs', () => {
     expect(said).toEqual({
       id: 'hello',
       name: 'Hello pack',
-      about: 'Three icons and two shapes to try a pack with.',
+      about: 'Three pictures and two shapes to try a pack with.',
       release: '1.0.0',
       from: null,
       icons: ['crate', 'lighthouse', 'router'],

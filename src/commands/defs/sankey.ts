@@ -10,13 +10,23 @@ import { bandSaysBend, straightenBands } from '../../scene/handles/bandBow'
 import { useDoc } from '../../store/docStore'
 import type { SankeyLook } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { barsHaveSheet, hasSheet } from '../../ui/sankeySheet/rows'
+import { optionsCanOpen } from '../../ui/shapeOptions/commands'
+import { openShapeOptions, subjectOf } from '../../ui/shapeOptions/store'
+import type { Subject } from '../../ui/shapeOptions/store'
+import type { TabId } from '../../ui/shapeOptions/tabs'
+import { ONE_CONNECTOR_AT_A_TIME } from '../../ui/shapeOptions/words'
 import { currentDoc, keyHint, toast } from '../context'
 import type { CommandDef } from '../meta'
 import {
+  AMOUNTS_HINT,
+  AMOUNTS_KEYWORDS,
+  AMOUNTS_TITLE,
   BACK_ALREADY,
   BACK_HINT,
   BACK_KEYWORDS,
   BACK_TITLE,
+  BARS_OF_SEVERAL,
   COLOUR_NAMES,
   COLOURS_KEYWORDS,
   coloursReplaced,
@@ -31,6 +41,8 @@ import {
   NO_ONE_BAND_PICKED,
   NO_RING,
   NO_SANKEY_PICKED,
+  NOT_A_BAR,
+  PLACE_FIRST,
   PLAIN_KEYWORDS,
   PLAIN_TITLE,
   SELECT_WHOLE,
@@ -54,8 +66,8 @@ import {
  * commands: the style, the colours, and whether the columns step down in the 3D view. A pick changes every
  * picked Sankey whole, in one undo step; a tick stands only where all of them agree. And the rest of what the
  * menu offers: the order of the bars tidied, the amounts copied as a table, the whole Sankey selected, a band
- * made a plain connector, which band of a ring goes back, and a bent band made straight (the keys of its dot
- * in hand are in sankeyBendKeys.ts).
+ * made a plain connector, which band of a ring goes back, a bent band made straight (the keys of its dot in
+ * hand are in sankeyBendKeys.ts), and the amounts opened in the options.
  */
 
 /** The Sankeys that the picked shapes are bars of and the picked connectors are bands of, each once, in the order made. */
@@ -333,6 +345,37 @@ function whyNotStraighten(): string | undefined {
   return pickedBentBands().length > 0 ? undefined : NO_BAND_BENT
 }
 
+/* ------------------------------------------------------------------ the amounts, in the options */
+
+export const SANKEY_AMOUNTS = 'sankey.amounts'
+
+/** The tab of the options that holds the amounts of a bar or of a band. */
+const AMOUNTS_TAB: TabId = 'amounts'
+
+/** Whether the options of a subject have that tab: what the lists of their parts ask. */
+function hasAmounts(doc: ArchDocument, { of, ids }: Subject): boolean {
+  return of === 'shapes' ? barsHaveSheet(doc, ids) : hasSheet(doc, { of: 'band', id: ids[0] })
+}
+
+/**
+ * Why the amounts do not open; undefined where they do: the options of the selection have the tab, and
+ * "Options…" can run. Else: nothing of a Sankey is picked; several connectors are picked and no shape; the
+ * picked bars are of several Sankeys; a picked shape is no bar.
+ */
+function whyNotAmounts(): string | undefined {
+  const doc = currentDoc()
+  const subject = subjectOf(useUI.getState().selection)
+  if (subject && hasAmounts(doc, subject)) return optionsCanOpen() ? undefined : PLACE_FIRST
+  if (pickedSankeys().length === 0) return NO_SANKEY_PICKED
+  if (!subject) return ONE_CONNECTOR_AT_A_TIME
+  const { sankeyOfBar } = readSankeys(doc)
+  return subject.ids.every((id) => sankeyOfBar(id) !== undefined) ? BARS_OF_SEVERAL : NOT_A_BAR
+}
+
+function openAmounts(): void {
+  if (whyNotAmounts() === undefined) openShapeOptions({ tab: AMOUNTS_TAB })
+}
+
 /** The commands of a picked Sankey, for the app's list (`commandDefs`). */
 export function sankeyCommands(): CommandDef[] {
   return [
@@ -353,6 +396,15 @@ export function sankeyCommands(): CommandDef[] {
     { ...OF_PICKED, id: SANKEY_TIDY, title: TIDY_TITLE, keywords: TIDY_KEYWORDS, run: tidy, meta: { ...OF_PICKED.meta, hint: TIDY_HINT } },
     { ...OF_PICKED, id: SANKEY_COPY_TABLE, title: COPY_TABLE_TITLE, keywords: COPY_TABLE_KEYWORDS, run: copyAsTable, meta: { ...OF_PICKED.meta, hint: COPY_TABLE_HINT } },
     { ...OF_PICKED, id: SANKEY_SELECT_WHOLE, title: SELECT_WHOLE, keywords: SELECT_WHOLE_KEYWORDS, run: selectWhole },
+    {
+      group: OF_PICKED.group,
+      id: SANKEY_AMOUNTS,
+      title: AMOUNTS_TITLE,
+      keywords: AMOUNTS_KEYWORDS,
+      enabled: () => whyNotAmounts() === undefined,
+      run: openAmounts,
+      meta: { unavailable: whyNotAmounts, hint: AMOUNTS_HINT },
+    },
     { group: OF_PICKED.group, id: SANKEY_PLAIN, title: PLAIN_TITLE, keywords: PLAIN_KEYWORDS, enabled: () => whyNotPlain() === undefined, run: makePlain, meta: { unavailable: whyNotPlain } },
     {
       group: OF_PICKED.group,

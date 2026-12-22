@@ -20,6 +20,7 @@ import { isNodeEditable, layerById } from '../../model/layers'
 import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
 import { sankeyOf } from '../../model/sankey'
+import { withSankeyOf } from '../../model/testing/sankeys'
 import { asDrawn } from '../../model/shapeColours'
 import { LIMITS } from '../../model/validate'
 import { GAP_MAX } from '../../model/stageGaps'
@@ -57,6 +58,7 @@ import { sources } from '../../ui/workMark/sources'
 import { canMakeSankey, canPasteAsText } from '../clipboard'
 import { reachableEdges, reachableNodes } from '../context'
 import { commandUnavailable } from '../meta'
+import { isArmed } from '../place'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { selectionIsTheStorys } from '../storySelection'
 import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
@@ -64,7 +66,7 @@ import { registerViewCommands } from './factory'
 import { ONE_BOUNDARY_FIRST } from './crossesWords'
 import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
-import { NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT } from './sankeyWords'
+import { BARS_OF_SEVERAL, NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT, NOT_A_BAR, PLACE_FIRST } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 
@@ -162,6 +164,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
       return edgeIds.length !== 1 || useDoc.getState().doc.edges[edgeIds[0]]?.sankey === undefined
     },
   ],
+  // "Sankey: edit the amounts" while something of a Sankey is picked: every picked shape is a bar, of more than one Sankey; a picked shape is no bar; a shape waits to be placed.
+  [new RegExp(`^${BARS_OF_SEVERAL}$`), () => shapes().every((bar) => sankeyOf(doc(), bar.id) !== undefined) && new Set(shapes().map((bar) => sankeyOf(doc(), bar.id))).size > 1],
+  [new RegExp(`^${NOT_A_BAR}$`), () => shapes().some((shape) => sankeyOf(doc(), shape.id) === undefined)],
+  [new RegExp(`^${PLACE_FIRST}$`), () => isArmed()],
   // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.
   [new RegExp(`^${BACK_NOTHING}$`), () => placesFor(memoryId(doc(), stageScope())) === null],
   [/^Select a shape or a connector first$/, () => shapes().length === 0 && connectors().length === 0],
@@ -697,6 +703,16 @@ const STATES: Record<string, () => void> = {
     useDoc.getState().apply((draft) => void group(draft, ['a', 'b'], 'u_test'))
     select(['a', 'b', 'c'])
     expect(reason('arrange.distributeX')).toBe('A group counts as one shape. Select three shapes or more first, or ungroup')
+  },
+  'bars of two Sankeys': () => {
+    useDoc.getState().apply((draft) => void withSankeyOf(withSankeyOf(draft, [['Hive', 'Jar', 5]], 'honey'), [['Loom', 'Cloth', 7]], 'weave'))
+    select(['Jar', 'Cloth'])
+    expect(reason('sankey.amounts')).toBe(BARS_OF_SEVERAL)
+  },
+  'a bar of a Sankey beside a plain shape': () => {
+    useDoc.getState().apply((draft) => void withSankeyOf(draft, [['Hive', 'Jar', 5]], 'honey'))
+    select(['Jar', 'a'])
+    expect(reason('sankey.amounts')).toBe(NOT_A_BAR)
   },
 }
 

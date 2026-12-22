@@ -49,7 +49,7 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
   "format": "superglass-pack",
   "version": 1,
   "name": "Hello pack",
-  "about": "Three icons and two shapes to try a pack with.",
+  "about": "Three pictures and two shapes to try a pack with.",
   "release": "1.0.0",
   "author": "Superglass",
   "license": "MIT",

@@ -4,7 +4,7 @@ import { shippedPacks } from '../packs/shipped'
 import { EXTENSION_SUFFIX } from './format'
 import { iconsKind } from './icons/kind'
 import { PACK_FILE } from './packs/manifest'
-import { EXTRA_SHAPES, PACK_WAY } from './ways'
+import { EXTRA_SHAPES, PACK_WAY, ways } from './ways'
 
 /**
  * The examples of what a person can add, listed from the folders that hold them: the packs to copy under
@@ -27,6 +27,8 @@ export interface ExampleRow {
   get: string
   /** What is typed or sent for it, where the sentence leads to one. */
   typed?: string
+  /** Of an example that is one file of a kind: how the person saves it as a file of their own to change. The page says it; the app has the button. */
+  keep?: string
 }
 
 /** A sentence, and what is typed for it where it leads to one. */
@@ -75,11 +77,21 @@ function iconSets(): ExampleRow[] {
   }))
 }
 
+/** The button beside an example that is one file of a kind, as the app names it. */
+const SAVE = 'Save as a file'
+
+/** How an example of this way is saved as a file: under the row that shows it in the app, its own or the one that carries it. None where no row does. */
+function keptFrom(way: string): Pick<ExampleRow, 'keep'> {
+  const row = ways().find((one) => one.id === way || one.madeAlone?.some((part) => part.id === way))
+  return row === undefined ? {} : { keep: `To change it, the person saves it as a file: Help, Extend ${NAME.display}, the row "${row.name}", "${SAVE}".` }
+}
+
 async function filesOfKinds(): Promise<ExampleRow[]> {
   const rows: ExampleRow[] = []
   for (const path of Object.keys(AT_KINDS).filter((one) => one.endsWith(EXTENSION_SUFFIX)).sort()) {
     const file = await AT_KINDS[path]()
-    rows.push({ way: said(file, 'kind'), name: said(file, 'name'), shows: said(file, 'about'), files: `src/extend/${path.slice('./'.length)}`, get: 'In the app: File, Extensions, "Try an example".' })
+    const way = said(file, 'kind')
+    rows.push({ way, name: said(file, 'name'), shows: said(file, 'about'), files: `src/extend/${path.slice('./'.length)}`, get: 'In the app: File, Extensions, "Try an example".', ...keptFrom(way) })
   }
   return rows
 }
@@ -87,6 +99,13 @@ async function filesOfKinds(): Promise<ExampleRow[]> {
 /** Every example, one row each: the packs to copy, the icon sets that ship, the example files of the kinds. */
 export async function examples(): Promise<readonly ExampleRow[]> {
   return [...packsToCopy(), ...iconSets(), ...(await filesOfKinds())]
+}
+
+/** What becomes of a saved example, said once for every row that has the button: its name, where it is added, and what its id does there. */
+export function savedExample(): ExampleLine {
+  return {
+    get: `A file saved with "${SAVE}" is named by the id of its example and ends \`${EXTENSION_SUFFIX}\`. The person changes it in any editor and adds it with File, Extensions, "Add from a file". It keeps that id: where the example was tried, the changed file replaces it in the same row, and "Put back" brings the example back. To have both, give the file an id of its own first: \`x-\`, then lower-case letters, digits and hyphens, 32 characters at most in all.`,
+  }
 }
 
 /** What is not listed one by one, a sentence each: the packs of shapes that ship, and the extra packs. */

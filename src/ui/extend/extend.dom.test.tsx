@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { accept, add, forgetExtensions, list, offer, putBack, putNewer, setOn, takeOut } from '../../extend/client'
+import { exampleFile } from '../../extend/examples'
 import { registerKind } from '../../extend/kinds'
 import { known, setKnown } from '../../extend/known'
 import { forgetTaking, registerPreview, registerTaker } from '../../extend/taking'
@@ -635,6 +636,29 @@ describe('File, Extensions', () => {
       '"about" must be plain words, with no "<" and no ">": it is shown as text, never as markup.',
     ])
     expect(list()).toHaveLength(1)
+  })
+
+  it('takes the saved file of an example that was tried as a change of that one, in its one row, and "Put back" brings the example back; the same file under another id stands beside it', async () => {
+    const [example] = await noteRow.examples!()
+    const saved = exampleFile(example)!
+    const first = JSON.parse(saved.text) as { id: string; content: { words: string } }
+    const addChanged = async (words: string, id = first.id) => {
+      const input = $('[data-extend-file]') as HTMLInputElement
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File([JSON.stringify({ ...first, id, content: { words } })], saved.fileName, { type: 'application/json' })] })
+      await act(async () => void input.dispatchEvent(new Event('change', { bubbles: true })))
+      await drawn()
+    }
+    const rowsSay = () => known().map((row) => [row.id, (row.extension?.content as { words: string }).words]).sort()
+    const rowsDrawn = () => document.querySelectorAll('[data-extend-row]').length
+    await open()
+    await press('.k-dialog__foot', `Try an example: ${example.name}`)
+    await addChanged('hello again')
+    expect($('[data-extend-faults]')).toBe(null)
+    expect([rowsSay(), rowsDrawn()]).toEqual([[[first.id, 'hello again']], 1])
+    await press(`[data-extend-row="${first.id}"]`, 'Put back')
+    expect([rowsSay(), rowsDrawn()]).toEqual([[[first.id, first.content.words]], 1])
+    await addChanged('hello beside', `${first.id}-mine`)
+    expect([rowsSay(), rowsDrawn()]).toEqual([[[first.id, first.content.words], [`${first.id}-mine`, 'hello beside']], 2])
   })
 
   it('names a chosen file that was not added as a sentence says a file: on one line, cut, between marks, and “That file” where its name shows nothing', async () => {

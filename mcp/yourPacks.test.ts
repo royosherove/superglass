@@ -25,7 +25,7 @@ import { packsText } from './text'
 
 const HELLO = fileURLToPath(new URL('../examples/packs/hello', import.meta.url))
 const SMALL = 'superglass-pack.json'
-const HELLO_LINE = '- "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures. "Three icons and two shapes to try a pack with."'
+const HELLO_LINE = '- "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures. "Three pictures and two shapes to try a pack with."'
 const READ_ONE = 'Ask again with the id of one, the first word in quotation marks of its line, as "pack" to read its page.'
 const [ESCAPE, BELL, TURN, CURLED, ANGLED] = [0x1b, 0x07, 0x202e, 0x201d, 0xbb].map((code) => String.fromCharCode(code))
 /** A control that is no line break, or a mark that turns the direction of a line. */

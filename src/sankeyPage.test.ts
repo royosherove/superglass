@@ -3,7 +3,7 @@ import { arrangeCommands } from './commands/defs/arrange'
 import { fileCommands } from './commands/defs/file'
 import { flowCommands } from './commands/defs/flow'
 import { FIND_A_COMMAND, helpCommands } from './commands/defs/help'
-import { SANKEY_COLOURS_CHOICES, SANKEY_STYLE_CHOICES } from './commands/defs/sankey'
+import { SANKEY_AMOUNTS, SANKEY_COLOURS_CHOICES, SANKEY_STYLE_CHOICES, sankeyCommands } from './commands/defs/sankey'
 import { sankeyAddCommands } from './commands/defs/sankeyAdd'
 import { SANKEY_ADD } from './commands/defs/sankeyAddId'
 import {
@@ -66,6 +66,7 @@ describe('the page on Sankey diagrams', () => {
     expect(page).toContain(`"${titleOf(sankeyAddCommands(), SANKEY_ADD)}" in the list of commands, ${formatChord(find?.keys?.[0] ?? '', 'other')} (`)
     expect(page).toContain(`"${titleOf(files, 'file.examples')}" in the File menu has a tab "${CATEGORIES.find((category) => category.id === 'sankey')?.name}".`)
     expect(page).toContain(`choose "${OPTIONS_TITLE}". The tab "${AMOUNTS}" has the amounts of that one bar or band. Press "${WHOLE}" there for every amount and for the field "${UNIT}"`)
+    expect(page).toContain(`"${titleOf(sankeyCommands(), SANKEY_AMOUNTS)}" in the list of commands opens the same tab for the selected bar or band.`)
     expect(page).toContain(`"${RAW_TABLE}" shows every band`)
     expect(page).toContain(`press "${APPLY}"`)
     expect(page).toContain(`The commands "${titleOf(arrangeCommands(), 'arrange.taller')}" and "${titleOf(arrangeCommands(), 'arrange.shorter')}" do the same.`)

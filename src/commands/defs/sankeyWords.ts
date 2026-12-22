@@ -134,6 +134,16 @@ export const COPY_REFUSED = 'The browser did not let this page write the clipboa
 export const SELECT_WHOLE = 'Select the whole Sankey'
 export const SELECT_WHOLE_KEYWORDS = 'all bars bands'
 
+/** The command that opens the options of the picked bars, or of the one picked band, at the tab of their amounts; what it does and the words that find it. */
+export const AMOUNTS_TITLE = 'Sankey: edit the amounts'
+export const AMOUNTS_HINT = 'Opens the options at the tab of the amounts'
+export const AMOUNTS_KEYWORDS = 'numbers data table sheet figures'
+
+/** Why that command is greyed while something of a Sankey is picked: the picked bars are of several Sankeys; a picked shape is no bar; a shape waits to be placed. */
+export const BARS_OF_SEVERAL = 'For the bars of one Sankey at a time'
+export const NOT_A_BAR = 'A selected shape is not a bar of a Sankey'
+export const PLACE_FIRST = 'Place the shape you are adding first'
+
 /** The row that makes the picked bands connectors again, as wide as they were; its command and the words that find it. */
 export const PLAIN_CONNECTOR_ROW = 'Make it a plain connector'
 export const PLAIN_TITLE = 'Sankey: make this band a plain connector'

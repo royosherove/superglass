@@ -10,7 +10,7 @@ import { NEEDS_SELECTION, ONE_CONNECTOR_AT_A_TIME, OPTIONS_TITLE } from './words
 export const EDIT_OPTIONS = 'edit.options'
 
 /** Shapes are selected, or one connector alone, and no shape is in the hand (Enter drops that one). */
-function canOpen(): boolean {
+export function optionsCanOpen(): boolean {
   return !isArmed() && subjectOf(useUI.getState().selection) !== null
 }
 
@@ -43,7 +43,7 @@ export function shapeOptionsCommands(): CommandDef[] {
       keys: ['Enter'],
       keywords: 'properties settings details fields shape',
       run: () => openShapeOptions(),
-      enabled: canOpen,
+      enabled: optionsCanOpen,
       meta: { hint: 'Everything the selection has, in one dialog', unavailable: whyNot, keyRests: nameLeadsHere },
     },
     {

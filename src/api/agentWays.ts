@@ -136,6 +136,8 @@ const WAYS: AgentWayTable['ways'] = {
   // The value null makes a band a plain connector; "back" says which band of a ring goes back.
   'sankey.plain': { op: 'updateConnector' },
   'sankey.back': { op: 'updateConnector' },
+  // The amounts that a person types into the options are the links that an agent sends.
+  'sankey.amounts': { op: 'setSankey' },
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
   'edit.homeLoop.hideArch': { op: 'updateLoop' },
   'edit.homeLoop.hideShadow': { op: 'updateLoop' },

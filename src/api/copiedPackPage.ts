@@ -25,7 +25,7 @@ import { PAGE_SAYS } from './packPage'
  * holds a run of 80 backticks or more: such a text keeps its backslashes, and its dollar signs stand as they were
  * typed. What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
- * The names of its icons are file names that a stranger chose: they stand alone in a quotation of their own.
+ * The names of its loose pictures are file names that a stranger chose: they stand alone in a quotation of their own.
  * Of its icon set the page says numbers and the app's own words, and the id that the folder's name makes.
  * A mark that nobody sees or that a terminal obeys stands on the page by its number (`showLines`), so the page
  * is the same text wherever it is printed, written to a file or sent as JSON.
@@ -44,7 +44,7 @@ export interface PageShape extends CardShape {
 export interface PageExtra {
   /** The name of the file of the example drawing, where the pack's folder holds one. */
   example?: string
-  /** The names of the pack's icons, in any order. */
+  /** The names of the pack's loose pictures, the files of its folder icons/, in any order. */
   icons?: readonly string[]
   /** What the files of the pack's icon set hold. It is said only of a set that the card says was taken. */
   iconSet?: PageSet
@@ -58,7 +58,7 @@ export interface PageSet {
   grammar: boolean
 }
 
-/** How many icons a page names at the most: a pack may bring thousands, and a person reads the page. */
+/** How many loose pictures a page names at the most: a pack may bring thousands, and a person reads the page. */
 export const PAGE_ICONS_MOST = 100
 
 /** What is drawn as nothing or as a blank: of a name that holds nothing else, a page shows nothing. */
@@ -108,9 +108,9 @@ const quoted = (words: string): string => `> ${plain(words)}`
 
 const section = (title: string, words: string | undefined): string[] => (words ? [`## ${title}`, quoted(words)] : [])
 
-/** How much the pack brings, in one sentence: its shapes, then its icons where it has some, and last an icon set where one was taken. */
+/** How much the pack brings, in one sentence: its shapes, then its loose pictures where it has some, and last an icon set where one was taken. */
 function counts(card: PackCard): string {
-  const more = [...(card.icons > 0 ? [counted(card.icons, 'icon')] : []), ...(card.iconSet ? [AN_ICON_SET] : [])]
+  const more = [...(card.icons > 0 ? [counted(card.icons, 'picture')] : []), ...(card.iconSet ? [AN_ICON_SET] : [])]
   return `${[counted(card.shapes, 'shape'), ...more.slice(0, -1)].join(', ')}${more.length > 0 ? ` and ${more.at(-1)}` : ''}.`
 }
 
@@ -130,13 +130,13 @@ const INSTALL = [
   `To install this pack, type \`${NAME.command} pack install\` and then the path of this folder in a terminal. Start the path with ./, / or ~. For a pack on GitHub, type its address in place of the path: owner/repo/folder.`,
 ]
 
-/** The icons of the pack by their names, in the order of the code of their letters, so that every disk gives the same page. */
+/** The loose pictures of the pack by their names, in the order of the code of their letters, so that every disk gives the same page. */
 function icons(names: readonly string[]): string[] {
   const named = namesToSay(names)
   if (named.length === 0) return []
   const first = named.slice(0, PAGE_ICONS_MOST)
-  const ofHowMany = named.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'icon')}:` : ''
-  return ['## Icons', `Place an icon on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.join(', ')}`]
+  const ofHowMany = named.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'picture')}:` : ''
+  return ['## Pictures', `Place a picture on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.join(', ')}`]
 }
 
 /** Where a person chooses an icon set, in the words that the page of a set of the app says it with. */

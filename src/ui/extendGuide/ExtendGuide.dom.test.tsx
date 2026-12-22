@@ -25,8 +25,8 @@ import { COPY_PROMPT } from '../connect/words'
 import { useExtendUi } from '../extend/open'
 import { COPIED, NOT_COPIED } from '../kit/useCopy'
 import { ExtendGuideDialog } from './ExtendGuideDialog'
-import { EXTEND_GUIDE } from './guideCommand'
-import { EXAMPLES, exampleDownloadedAs, exampleDownloadedInstead, exampleNotChanged, exampleSavedAs, examplesOf, examplesOfSays, foundAt, pageSays } from './guideWords'
+import { EXTEND_GUIDE, EXTEND_GUIDE_TITLE } from './guideCommand'
+import { EXAMPLES, exampleDownloadedAs, exampleDownloadedInstead, exampleNotChanged, exampleSavedAs, examplesOf, examplesOfSays, foundAt, pageSays, SAVE_EXAMPLE } from './guideWords'
 
 /** The dialog that says what a person can add of their own, drawn in a page. */
 
@@ -125,6 +125,18 @@ const openAtView = async () => {
   await openIt()
   await pressName(1)
   return saves(rows()[1])[0]
+}
+/** The dialog of the browser that stays open: each asking waits until a row answers it with a file, or ends it with the name of an error. */
+type Waiting = { choose: (file: FileSystemFileHandle) => void; endWith: (error: string) => void }
+const dialogKeptOpen = () => {
+  const answers: Waiting[] = []
+  const { save: asked } = installPickers({})
+  asked.mockImplementation(() => new Promise((choose, refuse) => answers.push({ choose, endWith: (error) => refuse(new DOMException('Ended by a row.', error)) })))
+  const answer = async (give: (waiting: Waiting) => void) => {
+    give(answers.shift()!)
+    await act(async () => new Promise((done) => setTimeout(done, 0)))
+  }
+  return { asked, answer }
 }
 /** A kind for these rows alone: its examples are the ones a row hands it. */
 const ledgerRow = (examples: readonly { name: string; extension: unknown }[]): KindRow => ({ ...noteRow, id: 'ledger', name: 'Ledger', plural: 'Ledgers', examples: async () => examples })
@@ -370,6 +382,62 @@ describe('the dialog that says what a person can add', () => {
     expect(useUI.getState().dialog).toBe('extendGuide')
   })
 
+  it('starts no second save while the dialog of the browser is open, at a press on the same button or on that of another example: the buttons stay as they are and the focus where it was', async () => {
+    const downloads = catchDownloads()
+    const disk = diskFile('my-tariffs.json')
+    const { asked, answer } = dialogKeptOpen()
+    await openIt()
+    for (const at of [0, 1, 2]) await pressName(at)
+    const [first, other] = saves() as HTMLButtonElement[]
+    first.focus()
+    for (const button of [first, first, other]) await pressSave(button)
+    expect([asked.mock.calls.length, disk.writes.length, downloads.length, said().length]).toEqual([1, 0, 0, 0])
+    expect([first.disabled, first.getAttribute('aria-disabled'), text(first), document.activeElement === first]).toEqual([false, null, 'Save as a file', true])
+    await answer((waiting) => waiting.choose(disk.handle))
+    expect([asked.mock.calls.length, disk.writes.length, downloads.length, said().length]).toEqual([1, 1, 0, 1])
+    expect(document.activeElement).toBe(first)
+  })
+
+  it('asks again at the first press after a save has ended, however it ended: written, closed, not allowed, or downloaded because the file took no text', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const downloads = catchDownloads()
+    const taken = diskFile('my-tariffs.json')
+    const kept = Object.assign(diskFile('my-rates.json'), { failWith: 'NotAllowedError' })
+    const broken = Object.assign(diskFile('my-fees.json'), { failWith: 'InvalidStateError' })
+    const ends: ((waiting: Waiting) => void)[] = [
+      (waiting) => waiting.choose(taken.handle),
+      (waiting) => waiting.endWith('AbortError'),
+      (waiting) => waiting.choose(kept.handle),
+      (waiting) => waiting.choose(broken.handle),
+    ]
+    const { asked, answer } = dialogKeptOpen()
+    const save = await openAtView()
+    for (const [at, end] of ends.entries()) {
+      await pressSave(save)
+      await pressSave(save)
+      expect(asked.mock.calls.length, `the save ${at + 1}`).toBe(at + 1)
+      await answer(end)
+    }
+    // One message for each end but the closing; one write; one download, of the text that its file did not take.
+    expect([taken.writes.length, downloads.length, said().length]).toEqual([1, 1, ends.length - 1])
+    await pressSave(save)
+    expect(asked.mock.calls.length).toBe(ends.length + 1)
+    await answer((waiting) => waiting.endWith('AbortError'))
+  })
+
+  it('asks again after an asking that the browser ended with an error: that example was downloaded once and said once', async () => {
+    const downloads = catchDownloads()
+    const { asked, answer } = dialogKeptOpen()
+    const save = await openAtView()
+    await pressSave(save)
+    await pressSave(save)
+    await answer((waiting) => waiting.endWith('SecurityError'))
+    expect([asked.mock.calls.length, downloads.length, said().length]).toEqual([1, 1, 1])
+    await pressSave(save)
+    expect(asked.mock.calls.length).toBe(2)
+    await answer((waiting) => waiting.endWith('AbortError'))
+  })
+
   it('says that the file was not changed where the person does not let the page write it, and downloads nothing', async () => {
     const downloads = catchDownloads()
     const disk = diskFile('my-tariffs.json', 'as it was')
@@ -508,6 +576,18 @@ describe('the examples of a row with their files', () => {
       expect(lines.filter((line) => line.file !== undefined), kind.id).toHaveLength(own.length)
     }
     expect((await examplesOf('pack')).map((line) => line.file)).toEqual((await examplesOf('pack')).map(() => undefined))
+  })
+
+  it('has the button for every example of which the page of examples says how it is saved as a file: under the row that the page names, in the words of the command and of the button', async () => {
+    registerAllCommands()
+    const kept = (await examples()).filter((example) => example.keep !== undefined)
+    expect(kept.length).toBeGreaterThan(0)
+    expect(getCommand(EXTEND_GUIDE)).toMatchObject({ group: 'Help', title: EXTEND_GUIDE_TITLE })
+    for (const example of kept) {
+      expect((await examplesOf(example.way)).find((line) => line.name === example.name)?.file, example.name).toBeDefined()
+      const named = ways().filter((row) => example.keep === `To change it, the person saves it as a file: Help, ${EXTEND_GUIDE_TITLE}, the row "${row.name}", "${SAVE_EXAMPLE}".`)
+      expect(named.map((row) => [row.id, ...(row.madeAlone ?? []).map((part) => part.id)].includes(example.way)), example.name).toEqual([true])
+    }
   })
 
   it('gives the example of a kind that code registers its file, and of two of one name the first alone', async () => {

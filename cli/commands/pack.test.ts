@@ -71,7 +71,7 @@ async function layPicture(file: string): Promise<void> {
 const atTheMargin = (out: string): string[] => out.split('\n').filter((line) => !line.startsWith(' '))
 
 const HELLO_CARD = `"hello": "Hello pack", release "1.0.0"
-  About: "Three icons and two shapes to try a pack with."
+  About: "Three pictures and two shapes to try a pack with."
   Says its author is "Superglass".
   Says its license is "MIT".
   Brings 2 shapes, 1 with its own picture, and 3 more pictures.
@@ -282,7 +282,7 @@ describe('superglass pack check', () => {
       taken: true,
       said: [],
       packs: [{
-        id: 'hello', name: 'Hello pack', about: 'Three icons and two shapes to try a pack with.', release: '1.0.0',
+        id: 'hello', name: 'Hello pack', about: 'Three pictures and two shapes to try a pack with.', release: '1.0.0',
         author: 'Superglass', license: 'MIT', shapes: 2, icons: 3, ownPictures: 1, samples: [{ id: 'router', name: 'Router' }, { id: 'crate', name: 'Crate' }], left: [], notes: [], faults: [], taken: true,
       }],
     })
@@ -453,7 +453,7 @@ describe('superglass pack check', () => {
       expect(err).toContain(`Left out: "icons/a\\u200db.svg" is not drawn: ${why}`)
       expect(err).toContain(`To look at: ${redrawnSays('icons/crate.svg')}`)
       expect(`${out}${err}`).not.toContain(joiner)
-      expect(out).toContain('2 shapes and 3 icons.')
+      expect(out).toContain('2 shapes and 3 pictures.')
     })
 
     it('says in its help what exit code 0 of a check means, and no option beside the question of an install', async () => {

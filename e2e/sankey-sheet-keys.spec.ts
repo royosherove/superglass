@@ -1,14 +1,18 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, settled } from './helpers.ts'
+import { pressChord } from './keys.ts'
 import { paste, tableOf } from './sankeyKit.ts'
 
 /**
  * The amounts of a Sankey in the options of a bar, by real keys. Held: Down and Up walk from amount to amount
  * over the headings, Enter keeps what was typed and goes one row down, and one Tab leaves the rows; in a sheet
  * that is longer than its box the amount with the keyboard is seen whole under the heads of the columns at
- * every step; and after an amount was typed the polite region of the page holds the sentence of the bar with
- * its new sums. Every name and amount is made up.
+ * every step; after an amount was typed the polite region of the page holds the sentence of the bar with
+ * its new sums; after the wheel took the amount with the keyboard off the page the keyboard is still in the
+ * rows, and Tab lands on the first amount in sight; the command of the list opens the tab of the amounts; and
+ * the accessibility tree of the browser holds the polite region with its sentence while the dialog stands.
+ * Every name and amount is made up.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -23,19 +27,29 @@ const KITCHEN = [
 /** A barn that 200 plots bring their hay to. */
 const BARN = Array.from({ length: 200 }, (_, at) => [`Plot ${at + 1}`, 'Barn', '3'])
 
-/** Lays a table by a paste on the drawing and opens the options of one of its bars: the tab of the amounts shows. */
-async function openAmounts(page: Page, rows: string[][], bar: string) {
+/** A desk that 200 readers bring their books back to. */
+const DESK = Array.from({ length: 200 }, (_, at) => [`Reader ${at + 1}`, 'Desk', '2'])
+const STALL = [
+  ['Orchard', 'Stall', '12'],
+  ['Stall', 'Cider', '7'],
+  ['Stall', 'Juice', '5'],
+]
+
+/** Lays a table by a paste on the drawing and picks one of its bars. */
+async function pickBar(page: Page, rows: string[][], bar: string) {
   await paste(page, tableOf(rows))
   await expect.poll(() => page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.edges) as Array<{ sankey?: string }>).filter((edge) => edge.sankey !== undefined).length)).toBe(rows.length)
-  await page.evaluate(
-    ([options, name]) => {
-      const { useDoc, useUI, runCommand } = window.__app
-      const picked = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!
-      useUI.getState().select({ nodeIds: [picked.id], edgeIds: [] })
-      runCommand(options)
-    },
-    ['edit.options', bar],
-  )
+  await page.evaluate((name) => {
+    const { useDoc, useUI } = window.__app
+    const picked = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!
+    useUI.getState().select({ nodeIds: [picked.id], edgeIds: [] })
+  }, bar)
+}
+
+/** Lays a table and opens the options of one of its bars: the tab of the amounts shows. */
+async function openAmounts(page: Page, rows: string[][], bar: string) {
+  await pickBar(page, rows, bar)
+  await page.evaluate((options) => window.__app.runCommand(options), 'edit.options')
   await settled(page)
   return page.getByRole('dialog')
 }
@@ -131,5 +145,90 @@ test('after an amount was typed the polite region of the page holds the sentence
   await page.keyboard.press('Enter')
   await expect(sums).toContainText(`takes in ${comesIn}, sends on 49`)
   await expect(region).toContainText((await sums.textContent())!)
+  expect(errors).toEqual([])
+})
+
+test('after the wheel took the amount with the keyboard off the page the keyboard is still in the rows, and Tab lands on the first amount in sight: the box does not move', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  const dialog = await openAmounts(page, DESK, 'Desk')
+  const box = dialog.locator('.sheet-rows')
+  const scrolled = () => box.evaluate((el) => el.scrollTop)
+  await dialog.locator('tbody tr input').first().focus()
+  const before = await steps(page)
+  await page.keyboard.type('7')
+
+  const line = await dialog.locator('tbody tr:has(input)').first().evaluate((row) => row.getBoundingClientRect().height)
+  await box.hover()
+  await page.mouse.wheel(0, 100 * line)
+  await expect.poll(scrolled).toBeGreaterThan(90 * line)
+  let last = -1
+  await expect
+    .poll(async () => {
+      const now = await scrolled()
+      const still = now === last
+      last = now
+      return still
+    })
+    .toBe(true)
+  expect(await keyboardIn(page)).toBe('in the rows: TABLE')
+  // What was typed in the amount that was left is kept, as Tab keeps it.
+  expect(await steps(page)).toBe(before + 1)
+
+  /** The name of the first row with an amount that is seen whole under the heads of the columns. */
+  const firstInSight = await box.evaluate((el) => {
+    const heads = el.querySelector('thead th')!.getBoundingClientRect()
+    const rows = [...el.querySelectorAll('tbody tr')].filter((row) => row.querySelector('input'))
+    return rows.find((row) => row.getBoundingClientRect().top >= heads.bottom - 1)?.querySelector('th')?.textContent
+  })
+  await page.keyboard.press('Tab')
+  expect(await keyboardIn(page)).toBe(firstInSight)
+  expect(await cutOff(page)).toEqual({ above: 0, below: 0 })
+  expect(await scrolled()).toBe(last)
+  expect(errors).toEqual([])
+})
+
+test('"Sankey: edit the amounts", found in the list of commands by its words and run on a picked bar, opens its options at the tab of the amounts', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  await pickBar(page, STALL, 'Stall')
+  await pressChord(page, 'Mod+K', 'windows')
+  await page.keyboard.type('edit the amounts')
+  const row = page.locator('[role="option"]').nth(0)
+  await expect(row).toHaveAttribute('data-command', 'sankey.amounts')
+  await expect(row.locator('.palette__title')).toHaveText('Sankey: edit the amounts')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab', { selected: true })).toHaveText('Amounts')
+  await expect(dialog.locator('tbody tr input')).toHaveCount(3)
+  expect(errors).toEqual([])
+})
+
+test('while the options stand open the accessibility tree of the browser holds the polite region of the page, with the sentence of the new sums', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  const dialog = await openAmounts(page, STALL, 'Stall')
+  await expect(dialog).toHaveAttribute('aria-modal', 'true')
+  await dialog.locator('tbody tr input').first().focus()
+  await page.keyboard.type('30')
+  await page.keyboard.press('Enter')
+  const sums = dialog.locator('.sankey-sheet__sums')
+  await expect(sums).toContainText('takes in 30, sends on 12')
+  const said = (await sums.textContent())!
+
+  // Asked of the browser itself, which says of each node whether it leaves it out of the tree; a reckoning from the page would not know.
+  const client = await page.context().newCDPSession(page)
+  await client.send('Accessibility.enable')
+  const { root } = await client.send('DOM.getDocument', { depth: 0 })
+  const { nodeId } = await client.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-testid="stage-status"]' })
+  const { node } = await client.send('DOM.describeNode', { nodeId })
+  const region = async () => {
+    const { nodes } = await client.send('Accessibility.getFullAXTree')
+    const own = nodes.find((one) => one.backendDOMNodeId === node.backendNodeId)
+    return {
+      ignored: own?.ignored,
+      role: own?.role?.value,
+      live: own?.properties?.find((one) => one.name === 'live')?.value.value,
+      says: nodes.filter((one) => !one.ignored && own?.childIds?.includes(one.nodeId)).map((one) => one.name?.value),
+    }
+  }
+  await expect.poll(region).toEqual({ ignored: false, role: 'status', live: 'polite', says: [said] })
   expect(errors).toEqual([])
 })

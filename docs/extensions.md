@@ -57,6 +57,8 @@ Where the contract cannot say what you asked, the agent makes the nearest thing 
 
 To start from an example instead, open Help, Extend Superglass, open a row and press "Save as a file" beside
 an example: change that file in any editor, then add it with File, Extensions, "Add from a file".
+The file keeps the id of its example: where you tried that example, your file replaces it in the same row, and
+"Put back" brings the example back. To have both, give your file an id of its own before you add it.
 
 ## Who can add one
 

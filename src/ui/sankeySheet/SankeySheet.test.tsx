@@ -567,17 +567,55 @@ describe('the amounts of a bar of as many bands as a Sankey holds, by the keyboa
     expect(mounted()).toBe(MOUNTED_MOST)
   })
 
-  it('are one stop of Tab, also where the box is scrolled to its middle and the keyboard is outside the rows', () => {
+  it('are one stop of Tab, also where the box is scrolled to its middle and the keyboard is outside the rows: the first amount in sight', () => {
     open(['Mill'])
     expect(stops()).toHaveLength(1)
     scrollTo(1000)
     expect(cells()).toHaveLength(MOUNTED_MOST)
-    expect(stops()).toEqual([bands()[0]])
+    expect(stops()).toEqual(['e-farm999-Mill'])
   })
 
   it('tell a screen reader 2,002 rows, and of the first band that it is the third', () => {
     open(['Mill'])
     expect(sheet()!.querySelector('table')!.getAttribute('aria-rowcount')).toBe('2002')
     expect(cell('e-farm0-Mill').closest('tr')!.getAttribute('aria-rowindex')).toBe('3')
+  })
+
+  describe('after a scroll took the amount with the keyboard off the page', () => {
+    /** A quay that 2,000 boats land their catch on. */
+    beforeEach(() => act(() => useDoc.getState().setDocument(withSankeyOf(createDocument('Quay'), Array.from({ length: SANKEY_LIMITS.bands }, (_, at): Link => [`boat${at}`, 'Quay', 3])))))
+
+    it('the keyboard is on the table of the rows, and one Tab puts it in the first amount in sight', () => {
+      open(['Quay'])
+      into('e-boat0-Quay')
+      scrollTo(1000)
+      expect(document.activeElement).toBe(sheet()!.querySelector('table'))
+      expect(mounted()).toBe(MOUNTED_MOST)
+      press('Tab')
+      expect(keyboardIn()).toBe('e-boat999-Quay')
+    })
+
+    it('Shift+Tab instead puts the keyboard on what stands before the table: the field that finds a bar', () => {
+      open(['Quay'])
+      into('e-boat0-Quay')
+      scrollTo(1000)
+      press('Tab', { shiftKey: true })
+      expect(document.activeElement).toBe(field(FIND))
+    })
+
+    it('what was typed in the amount that was left is kept as Tab keeps it, in one step of Undo; a text that is no amount stands over its sentence when its line comes back', () => {
+      open(['Quay'])
+      const before = undoSteps()
+      type(cell('e-boat0-Quay'), '31')
+      scrollTo(1000)
+      expect([amount('e-boat0-Quay'), undoSteps()]).toEqual([31, before + 1])
+      scrollTo(0)
+      type(cell('e-boat2-Quay'), 'a net')
+      scrollTo(1000)
+      scrollTo(0)
+      expect(cell('e-boat2-Quay').value).toBe('a net')
+      expect(sheet()!.querySelector('.sankey-sheet__refusal td')!.textContent).toBe(NO_AMOUNT)
+      expect([amount('e-boat2-Quay'), undoSteps()]).toEqual([3, before + 1])
+    })
   })
 })

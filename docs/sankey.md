@@ -26,6 +26,7 @@ Mill, Feed, 20
 - Right-click a bar or a band and choose "Options…". The tab "Amounts" has the amounts of that one bar or
   band. Press "Whole Sankey" there for every amount and for the field "Unit": what is counted, such as $
   or TWh.
+- "Sankey: edit the amounts" in the list of commands opens the same tab for the selected bar or band.
 - In the rows of "Amounts", Up and Down go from one amount to the next, and Enter keeps what you typed
   and goes one row down. Tab leaves the rows.
 - A screen reader tells how many rows "Amounts" has, and reads the new sums of what is selected after an
