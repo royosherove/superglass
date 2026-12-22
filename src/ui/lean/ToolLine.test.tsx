@@ -496,6 +496,15 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), waveUnderWay(), run().run, said()]).toEqual([false, true, true, null, []])
   })
 
+  it('stays live on two shapes that stay out of a run and one connector while the empty run that a step key makes stands on the stage: a press sends the wave beside it and says no sentence', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'sorter', concept: 'threat-process' }, { id: 'ledger', x: 240, concept: 'threat-data-store' }], [{ id: 'files', source: 'sorter', target: 'ledger' }])))
+    act(() => run().stepForward())
+    expect([run().run?.items.length, run().beats, grey(), isLit(), atRest(play()!)]).toEqual([0, 0, false, false, tipOf(PLAY_OR_PAUSE)])
+    press(play()!)
+    expect([said(), ran, run().playing, isLit(), waveUnderWay()]).toEqual([[], [PLAY_OR_PAUSE], false, true, true])
+  })
+
   it('is grey on that drawing while a run with no step stands on the stage, where a press would move nothing: its tip ends in why and a press says that sentence; live again once the run is off the stage', () => {
     act(() => page.root.render(<ToolLine />))
     boxUsesDatabase()

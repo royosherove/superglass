@@ -4216,7 +4216,7 @@ As of a phase is a state of the window; the engine knows no phase: a run as of a
 | a phase | `changes?` | What is different in the numbers from this phase on, in the form of a what-if's changes: "Review: 6 at once". Each holds for the whole run: none has a `from` or an `until`. At most 40. |
 | a shape, a connector | `phase?` | The id of the phase it comes in with. Absent: it is there from the first. The first phase is never written. |
 | a shape, a connector | `until?` | The id of the phase it is gone from. Absent: it stays. Always a phase after the one it comes in with. |
-| a shape | `later?` | How the shape differs from a later phase on: a list of entries, one for a phase at the most, in the order of the phases. An entry says `from` and at least one of two things: a change of shape, `concept` (a ready-made shape) or `kind` (a basic outline), never both; and `position`, an x and a z, where the shape stands from that phase on. `shapeAsOf` lays each entry whole: first its change of shape, then its place. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is the same in every phase. |
+| a shape | `later?` | How the shape differs from a later phase on: a list of entries, one for a phase at the most, in the order of the phases. An entry says `from` and at least one of three things: a change of shape, `concept` (a ready-made shape) or `kind` (a basic outline), never both; `position`, an x and a z, where the shape stands from that phase on; and `size`, one or more of `width`, `depth` and `height`, its size from that phase on. `shapeAsOf` lays each entry whole: first its change of shape, then its place and its size. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is the same in every phase. |
 
 The two fields are on the shapes and connectors of every diagram, also of a diagram inside a shape; a phase's id
 is the document's.
@@ -4231,7 +4231,10 @@ the first written says it, and a sentence says so only where something of a late
 key: a change of shape is dropped that makes the shape what it already is, that names both a ready-made shape and
 an outline, or that names none a shape can change into; a place is dropped, never mended, that is not two numbers
 within the bounds of a shape's own place, or that is where the shape stands just before; a key inside a place
-that nobody knows is left out and said, as under a shape's own place; an entry that is left
+that nobody knows is left out and said, as under a shape's own place; of a size each measure is dropped, never
+mended, that is not a number within the bounds of that measure of a shape's own size, or that the shape has
+just before once the change of shape of that entry is laid (`thatChange`); a measure beside it stays,
+and a key inside a size that nobody knows is left out and said; an entry that is left
 saying nothing is dropped; a zone keeps none. The file's
 version does not move.
 
@@ -4325,9 +4328,11 @@ the document of the store, an export as of a phase and a run read the file.
 An edit made while a later phase holds the stage can count from that phase on. A door that wants this passes
 `fromPhaseOn` to `apply` (src/store/docStore.ts); the store then hands the recipe to `editFromPhase`
 (src/model/phaseEdit.ts), which runs it on the drawing as that phase draws it (`withShapesAsOf`, the same
-drawing the stage shows) and writes the result to the file in three ways. A new place of a shape that an
+drawing the stage shows) and writes the result to the file in three ways. What an entry lets in
+(`LATER_LETS_IN`, src/model/shapeDiffers.ts: a place and a size) of a shape that an
 earlier phase draws, and a change of its sort into something a shape can be from a later phase on, go into the
-shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
+shape's `later` entry of that phase, so every earlier phase is drawn as it was. No door of a hand says the word
+for a size yet: a resize by a handle, a command or a field writes the shape itself. The hand-made bends of a
 connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
 holds in every phase. The function answers what it caught, so a door can tell the person which changes count
 from the phase on and which hold in every phase.

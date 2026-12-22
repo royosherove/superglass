@@ -30,6 +30,7 @@ function orderedRun(run: ExplanationRun): ExplanationRun {
 
 function orderedBlock(block: ExplanationBlock): ExplanationBlock {
   if (block.block === 'list') return { block: 'list', ordered: block.ordered, items: block.items.map((runs) => runs.map(orderedRun)) }
+  if (block.block === 'code') return { block: 'code', text: block.text }
   if (block.block !== 'picture') return { block: block.block, runs: block.runs.map(orderedRun) }
   return block.src === undefined ? { block: 'picture', alt: block.alt } : { block: 'picture', src: block.src, alt: block.alt }
 }
@@ -39,9 +40,10 @@ export function orderedExplanation(explanation: Explanation): Explanation {
   return { id: explanation.id, blocks: explanation.blocks.map(orderedBlock) }
 }
 
-/** The lines of words of a block: each item of a list, the one line of a paragraph or a heading, none of a picture. */
+/** The lines of words of a block: each item of a list, the one line of a paragraph or a heading, each line of code as its letters, none of a picture. */
 export function linesOf(block: ExplanationBlock): ExplanationRun[][] {
   if (block.block === 'list') return block.items
+  if (block.block === 'code') return block.text.split('\n').map((text) => [{ text }])
   return block.block === 'picture' ? [] : [block.runs]
 }
 

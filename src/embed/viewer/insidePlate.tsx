@@ -10,7 +10,7 @@ import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
 import { layersOffered, layersToTick } from './layerTicks'
 import { PLATE as LOOK } from './plateLook'
-import { isTheWayOut, OUT_KEY, outKeyShown } from './readerBarActs'
+import { controlOfTheScreen, isTheWayOut, OUT_KEY, outKeyShown, SCREEN_KEYS, screenKeyShown } from './readerBarActs'
 import { BAR_WIDE, roomOfTheBar, SECOND_ROW, wordsOfTheBar } from './readerBarShows'
 import type { RoomOfTheBar, WordsOfTheBar } from './readerBarShows'
 import { viewsOffered } from './viewsOfTheBar'
@@ -23,8 +23,10 @@ import { goOut, takeBack, useWayInside } from './wayInside'
  * It wears the look of what stands over an embedded diagram (./plateLook.ts): the colours of the browser,
  * light or dark as the reader has set them.
  *
- * While it stands, Escape brings the reader out as the button does (`isTheWayOut`, ./readerBarActs.ts), and
- * the hint of the button names the key; at the top diagram the key is not heard at all.
+ * While it stands, a key brings the reader out as the button does, and the hint of the button names it: Escape
+ * in the small frame (`isTheWayOut`, ./readerBarActs.ts), and Backspace while the frame has the whole screen,
+ * where Escape is the browser's way back to the page (`controlOfTheScreen`). At the top diagram neither key is
+ * heard at all.
  *
  * Under it is the place of one line: why a press on a shape opened nothing (./wayInside.ts). The place is in
  * the frame from the start and empty, so that a screen reader is told the line politely when it comes, as it
@@ -86,7 +88,7 @@ const LINE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%'
 
 /** Goes out one level where the key that came down is the way out; the press then goes no further. */
 function outByTheKey(pressed: KeyboardEvent): void {
-  if (!isTheWayOut(pressed)) return
+  if (!isTheWayOut(pressed) && controlOfTheScreen(pressed) !== 'out') return
   pressed.preventDefault()
   void goOut()
 }
@@ -114,7 +116,7 @@ export function InsidePlate(): ReactElement {
           <span title={inside} style={NAME}>
             {inside}
           </span>
-          <button type="button" style={BUTTON} title={hasScreen ? undefined : `${INSIDE_WORDS.out} (${outKeyShown()})`} aria-keyshortcuts={hasScreen ? undefined : OUT_KEY} onClick={() => void goOut()}>
+          <button type="button" style={BUTTON} title={`${INSIDE_WORDS.out} (${hasScreen ? screenKeyShown('out') : outKeyShown()})`} aria-keyshortcuts={hasScreen ? SCREEN_KEYS.out : OUT_KEY} onClick={() => void goOut()}>
             {INSIDE_WORDS.out}
           </button>
         </div>

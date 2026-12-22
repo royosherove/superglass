@@ -145,14 +145,14 @@ describe.each(PLACES)('a shape of $place that says what it is from a later phase
 
   it('leaves out a key of a change that nobody knows and says it once, however many changes hold it', () => {
     const read = readWith(place, [
-      { from: PILOT, concept: 'database', size: { width: 9 }, label: 'x' },
-      { from: SCALE, kind: 'box', size: 4 },
+      { from: PILOT, concept: 'database', lift: { by: 9 }, label: 'x' },
+      { from: SCALE, kind: 'box', lift: 4 },
     ])
     expect(read.kept).toEqual([
       { from: PILOT, concept: 'database' },
       { from: SCALE, kind: 'box' },
     ])
-    expect(read.said).toEqual(['Ignored the unknown property "size" on a change of a shape from a phase on.', 'Ignored the unknown property "label" on a change of a shape from a phase on.'])
+    expect(read.said).toEqual(['Ignored the unknown property "lift" on a change of a shape from a phase on.', 'Ignored the unknown property "label" on a change of a shape from a phase on.'])
   })
 
   it('keeps the id of a shape of a copied pack that is away, as a shape keeps it', () => {
@@ -379,14 +379,14 @@ describe.each(PLACES)('a shape of $place that says where it stands from a later 
     expect(readWith(place, [{ from: PILOT, concept: 'no-such-shape', position: SOUTH }])).toMatchObject({ kept, said: said('1 change of shape named a ready-made shape that is not known; removed it.') })
   })
 
-  it('lets in no name, no size and no colour: each is said as a key that nobody knows, and nothing of what it held is kept or written', () => {
-    const read = readWith(place, [{ from: PILOT, position: SOUTH, label: 'Zebra crossing', size: { width: 987 }, style: { fill: '#fe01dc' } }])
+  it('lets in no name and no colour: each is said as a key that nobody knows, and nothing of what it held is kept or written', () => {
+    const read = readWith(place, [{ from: PILOT, position: SOUTH, label: 'Zebra crossing', style: { fill: '#fe01dc' } }])
     expect(read.kept).toEqual([{ from: PILOT, position: SOUTH }])
-    expect(read.said).toEqual(['label', 'size', 'style'].map((key) => `Ignored the unknown property "${key}" on a change of a shape from a phase on.`))
+    expect(read.said).toEqual(['label', 'style'].map((key) => `Ignored the unknown property "${key}" on a change of a shape from a phase on.`))
     const alone = readWith(place, [{ from: PILOT, label: 'Zebra crossing', style: { fill: '#fe01dc' } }])
     expect(alone.kept).toBeUndefined()
     expect(alone.said).toContain(`${place.head}: 1 change from a phase on said nothing that changes; removed it.`)
-    for (const text of [serializeDocument(read.doc), serializeDocument(alone.doc), ...read.said, ...alone.said]) expect(text).not.toMatch(/Zebra|987|fe01dc/)
+    for (const text of [serializeDocument(read.doc), serializeDocument(alone.doc), ...read.said, ...alone.said]) expect(text).not.toMatch(/Zebra|fe01dc/)
   })
 
   it('says each case once for the shape, with its count', () => {

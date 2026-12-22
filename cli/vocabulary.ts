@@ -46,7 +46,7 @@ export const STATE_KEPT_AND_DRAWN =
   'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file'
 /** What the word of a sticky note does, as the operations' help and the description of a tool say it. */
 export const LABEL_AS_IS =
-  '"markdown", on a sticky note alone, which is kind "note" with no concept: its label is then a small document, read as Markdown with headings, lists, strong words, code and links, and keeps its line breaks; a link is shown and never opened'
+  '"markdown", on a sticky note alone, which is kind "note" with no concept: its label is then a small document, read as Markdown with headings, lists, strong words, code, links and blocks of code between two fences, and keeps its line breaks; a link is shown and never opened'
 const SHAPE_LABEL_AS = `labelAs (${LABEL_AS_IS})`
 /** What an operation does with the pictures of a sticky note: the one clause of the help of updateShape about them. */
 const NOTE_PICTURES_STAY =

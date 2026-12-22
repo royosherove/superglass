@@ -8,7 +8,7 @@ import { beAGoodGuest } from './guestManners'
 import { useLayerTicks } from './layerTicks'
 import { useNameFinder } from './nameFinder'
 import { PLATE } from './plateLook'
-import { BAR_ACTS, controlOfKey, keyShown, turnScreen } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, controlOfTheScreen, keyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
@@ -22,7 +22,8 @@ import { useViewsOfTheBar } from './viewsOfTheBar'
  * "Layers" (./layerTicks.tsx) and "Views" (./viewsOfTheBar.tsx), and by "Find" with its field (./nameFinder.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
  * the keyboard, while its list is open, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
- * the keyboard (./readerBarActs.ts).
+ * the keyboard (./readerBarActs.ts): on the whole screen "Layers" and "Views" each have a key that does what a
+ * press on the word does, and leaves the keyboard on the word.
  *
  * It keeps the manners of a guest for as long as it stands (./guestManners.ts), and it stands beside the stage:
  * where the stage throws, the bar, its keys and the manners go with it.
@@ -70,6 +71,9 @@ function runTheKey(pressed: KeyboardEvent): void {
   pressed.preventDefault()
   BAR_ACTS[control].run()
 }
+
+/** The key of a word of the whole screen, as its hint says it and as the keyboard at hand shows it. */
+const screenKeys = (word: 'layers' | 'views'): NonNullable<Drawn['keys']> => ({ said: SCREEN_KEYS[word], shown: screenKeyShown(word) })
 
 /**
  * Whether the focus that a control has is one that the browser shows with a ring: it came from the keyboard,
@@ -128,6 +132,25 @@ export function ReaderBar() {
   const views = useViewsOfTheBar(hasScreen)
   const finder = useNameFinder(hasScreen, views.keep)
   const listed = layers.list !== null || views.list !== null || finder.list !== null
+  const pressLayers = oneList(layers, views, finder)
+  const pressViews = oneList(views, layers, finder)
+  /** The words "Layers" and "Views": each gets the keyboard after its key. */
+  const layersWord = useRef<HTMLButtonElement | null>(null)
+  const viewsWord = useRef<HTMLButtonElement | null>(null)
+  // Heard anew at each drawing of the bar, so that a key meets the words as they are at its press. A key whose word the bar has not is left as it came.
+  useLayoutEffect(() =>
+    hearTheFrame(window, {
+      key: (pressed) => {
+        const asked = controlOfTheScreen(pressed)
+        if (asked === undefined || asked === 'out') return
+        const [word, press, held] = asked === 'layers' ? [layers, pressLayers, layersWord] : [views, pressViews, viewsWord]
+        if (!word.offered) return
+        pressed.preventDefault()
+        press()
+        held.current?.focus()
+      },
+    }),
+  )
   useEffect(() => hear(listed ? 'list opened' : 'list closed'), [listed])
 
   const drawn = ({ name, shows, does, keys, inUse, open, sign, held, run }: Drawn) => (
@@ -161,14 +184,14 @@ export function ReaderBar() {
         {layers.offered && <span style={RULE} />}
         {layers.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'layers', ...LAYER_WORDS, open: layers.list !== null, run: oneList(layers, views, finder) })}
+            {drawn({ name: 'layers', ...LAYER_WORDS, keys: screenKeys('layers'), open: layers.list !== null, held: layersWord, run: pressLayers })}
             {layers.list}
           </span>
         )}
         {views.offered && <span style={RULE} />}
         {views.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'views', ...VIEW_WORDS, open: views.list !== null, run: oneList(views, layers, finder) })}
+            {drawn({ name: 'views', ...VIEW_WORDS, keys: screenKeys('views'), open: views.list !== null, held: viewsWord, run: pressViews })}
             {views.list}
             {views.said}
           </span>

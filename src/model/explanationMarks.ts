@@ -10,6 +10,8 @@ import type { ExplanationBlock, ExplanationRun, HeadingDepth } from './types'
  * be changed. Pure. `code`, **strong**, *emphasis* and [words](address) inside a line; "# " a heading; "- "
  * and "1. " a list; a blank line parts paragraphs, and a line begun with Enter is a new line of its paragraph.
  * One to six hashes begin a heading: they are its level where levels are read (a note), and one heading elsewhere.
+ * Where blocks of code are read (a note), the lines between two fences, a line of three or more backticks or
+ * tildes, are one block of code, kept to the letter: no mark is read in them. Elsewhere a fence is words.
  * Anything else, a tag of a web page among it, is the words
  * it is: a mark without its partner stays as typed, and so does a link whose address may not be opened.
  *
@@ -242,6 +244,27 @@ export const pictureMark = (alt: string, n: number): string => `![${alt.replace(
 /** The pictures of these blocks as a dialog takes them in its hand: the n-th is "picture n" of `marksOfBlocks`. */
 export const picturesOfBlocks = (blocks: readonly ExplanationBlock[]): Array<string | undefined> => blocks.flatMap((block) => (block.block === 'picture' ? [block.src] : []))
 
+/** A line that begins as a fence does: its sign, how many of it stand there, and whether nothing but blanks stands after them. */
+interface Fence {
+  sign: string
+  signs: number
+  alone: boolean
+}
+
+/** Three or more backticks, or three or more tildes, after three blanks at the most. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/
+
+/** True for a line that begins as a fence does: where blocks of code are read, it opens one or closes one. */
+export const beginsAsFence = (line: string): boolean => FENCE.test(line)
+
+function fenceOf(line: string): Fence | null {
+  const found = FENCE.exec(line)
+  return found && { sign: found[1][0], signs: found[1].length, alone: line.slice(found[0].length).trim() === '' }
+}
+
+/** True where `line` ends the block of code that `opened`: at least as many of the same sign, and nothing after them but blanks. */
+const closes = (line: Fence | null, opened: Fence): boolean => line !== null && line.alone && line.sign === opened.sign && line.signs >= opened.signs
+
 /** What is typed with each carriage return, with its line feed or alone, written as the line feed that it is. */
 const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
 
@@ -251,6 +274,10 @@ const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
  * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture:
  * what is in hand came in by the rule of a picture, and is asked its head alone here (`readHeld`), at every key.
  * `as` says what was typed where it is no explanation (a note): the reader's bounds and the noun of every sentence.
+ *
+ * Where blocks of code are read (`as.code`), a fence opens one and its lines are kept as typed, up to the line
+ * that closes it or to the end of the text: no mark, no picture and no sentence is read from them. What stands
+ * after the opening signs is not a part of the block. Fences with no letter between them lay no block.
  *
  * The bound of what is typed (`bounds.typed`) is held before a mark is read: what was typed is cut to it, marks
  * and addresses counted, at a whole letter, and a sentence says so. A text of any length costs what its
@@ -291,7 +318,25 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: R
     const src = pictures[n - 1]
     blocks.push(src === undefined ? { block: 'picture', alt } : { block: 'picture', src, alt })
   }
+  /** The fence that opened the block of code that is being read, and the lines of the block so far. */
+  let code: { opened: Fence; lines: string[] } | null = null
+  const endCode = (lines: readonly string[]): void => {
+    const text = lines.join('\n')
+    if (text.trim() !== '') blocks.push({ block: 'code', text })
+    code = null
+  }
   for (const line of withLineFeeds(typed).split('\n')) {
+    const fence = as.code ? fenceOf(line) : null
+    if (code) {
+      if (closes(fence, code.opened)) endCode(code.lines)
+      else code.lines.push(line)
+      continue
+    }
+    if (fence) {
+      endParagraph()
+      code = { opened: fence, lines: [] }
+      continue
+    }
     const row = line.trim()
     const mark = begun(row)
     const picture = PICTURE.exec(row)
@@ -305,6 +350,7 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: R
       blocks.push(as.levels && mark.level !== undefined ? { block: 'heading', runs, level: mark.level } : { block: 'heading', runs })
     } else addItem(mark.begins === 'number', mark.words)
   }
+  if (code) endCode(code.lines)
   endParagraph()
   const read = readHeld(blocks, as)
   const cut = typed.length < text.length && !read.notes.includes(tooLong(as)) ? [typedTooLong(as)] : []
@@ -430,6 +476,14 @@ function marksOfRuns(runs: readonly ExplanationRun[]): string {
   return wayOf(apart, readsAsShown) ?? waysOf(apart)[0]
 }
 
+/** A block of code between two fences of backticks that no line of it can close: one sign longer than the longest run of backticks that begins a line of it, three at the least. */
+function fencedCode(text: string): string {
+  let longest = 2
+  for (const [, run] of text.matchAll(/^ {0,3}(`+)/gm)) longest = Math.max(longest, run.length)
+  const fence = '`'.repeat(longest + 1)
+  return `${fence}\n${text}\n${fence}`
+}
+
 /**
  * An explanation as the marks a person would type for it: what `blocksOfMarks` reads back, with the pictures of
  * these blocks in hand (`picturesOfBlocks`). With `hand`, a hand that holds every picture of these blocks and
@@ -443,6 +497,7 @@ export function marksOfBlocks(blocks: readonly ExplanationBlock[], hand?: Pictur
       if (block.block === 'heading') return `${hashesOf(block.level)} ${marksOfRuns(block.runs)}`
       if (block.block === 'text') return marksOfRuns(block.runs)
       if (block.block === 'picture') return pictureMark(block.alt, hand ? hand.indexOf(block.src) + 1 : ++pictures)
+      if (block.block === 'code') return fencedCode(block.text)
       return block.items.map((runs, n) => `${block.ordered ? `${n + 1}.` : '-'} ${marksOfRuns(runs)}`).join('\n')
     })
     .join('\n\n')
@@ -453,8 +508,12 @@ const kindOf = (block: ExplanationBlock): string => (block.block === 'list' && b
 
 const samePicture = (a: ExplanationBlock, b: ExplanationBlock): boolean => a.block === 'picture' && b.block === 'picture' && a.src === b.src && a.alt === b.alt
 
+/** Two blocks of code are the same where their texts are, to the letter. */
+const sameCode = (a: ExplanationBlock, b: ExplanationBlock): boolean => a.block === 'code' && b.block === 'code' && a.text === b.text
+
 function sameBlock(a: ExplanationBlock, b: ExplanationBlock): boolean {
   if (a.block === 'picture' || b.block === 'picture') return samePicture(a, b)
+  if (a.block === 'code' || b.block === 'code') return sameCode(a, b)
   const [ours, theirs] = [linesOf(a), linesOf(b)]
   return kindOf(a) === kindOf(b) && ours.length === theirs.length && ours.every((runs, i) => sameRuns(shown(runs), shown(theirs[i])))
 }

@@ -1,6 +1,7 @@
 import { anotherSort, canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
 import { differing, LATER_LETS_IN, laterWritten, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
 import type { DifferFields, DifferThing } from './shapeDiffers'
+import { shapeThemeOf } from './themes'
 import type { ArchDocument, EdgeItem, ID, KindChoice, LaterShape, NodeItem } from './types'
 import { WORLD } from './validate'
 
@@ -132,14 +133,14 @@ const thingsOf = (said: LaterShape): DifferThing[] => LATER_LETS_IN.filter((thin
  * what a file is held to (`sortLater`, `thatChange`): one for a phase, in the order of the phases, none that
  * says what the shape is already just before, so an edit that puts the shape back takes the entry away. An
  * entry of a later phase is handed on as the same object, whatever it says. A place is kept within the room
- * that a drawing has.
+ * that a drawing has. `theme` is the shape theme of the drawing.
  */
-function withEntry(shape: NodeItem, said: LaterShape, ranks: ReadonlyMap<ID, number>): NodeItem {
+function withEntry(theme: string, shape: NodeItem, said: LaterShape, ranks: ReadonlyMap<ID, number>): NodeItem {
   const held = Array.isArray(shape.later) ? shape.later.filter((entry) => laterWritten(entry) !== undefined) : []
   const { standing } = sortLater([...placesMoved([said], { x: 0, z: 0 }, WORLD), ...held], shape, ranks)
   const at = ranks.get(said.from) ?? 0
   const upTo = standing.filter((entry) => (ranks.get(entry.from) ?? 0) <= at)
-  const out: NodeItem = { ...shape, later: [...thatChange(shape, upTo).kept, ...standing.slice(upTo.length)] }
+  const out: NodeItem = { ...shape, later: [...thatChange(theme, shape, upTo).kept, ...standing.slice(upTo.length)] }
   if (out.later?.length === 0) delete out.later
   return out
 }
@@ -182,6 +183,7 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
   let before: ReturnType<typeof drawnEarlier> | undefined
   const earlier = (): ReturnType<typeof drawnEarlier> => (before ??= drawnEarlier(doc, phase))
   const ranks = ranksOf(phasesOf(edited))
+  const theme = shapeThemeOf(edited)
 
   const nodes = written(edited.nodes, drawn.nodes, doc.nodes, (id, now, was, own) => {
     const sort = sortGiven(was, now)
@@ -190,11 +192,11 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
     const mayCatch = !ofEveryPhase && (sort !== undefined || saidFrom(phase, was, now) !== undefined)
     if (!mayCatch || !earlier().shapes.has(id)) return shapeWritten(own, was, now)
     // What the edit left is held against the shape as the phase draws it with that change of sort alone.
-    const that = sort ? shapeAsOf(edited, withEntry(own, { from: phase, ...sort }, ranks), phase) : was
+    const that = sort ? shapeAsOf(edited, withEntry(theme, own, { from: phase, ...sort }, ranks), phase) : was
     const said = saidFrom(phase, that, now, sort)
     if (said === undefined) return shapeWritten(own, was, now)
     caught.shapes.push({ id, things: thingsOf(said), sort: sort !== undefined })
-    return withEntry(shapeWritten(own, that, withDiffers(now, saidFrom(phase, now, that) ?? {})), said, ranks)
+    return withEntry(theme, shapeWritten(own, that, withDiffers(now, saidFrom(phase, now, that) ?? {})), said, ranks)
   })
   const edges = written(edited.edges, drawn.edges, doc.edges, (id, now, was, own) => {
     const bent = !same(now.waypoints, was.waypoints)

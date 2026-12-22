@@ -391,7 +391,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
     refuse(fell.gone[0], (key) => `moves from the phase "${key}", which is not earlier than the phase it is gone from`)
     const twice = fell.twice[0] ?? said.find((entry, at) => said.findIndex((other) => other.from === entry.from) < at)
     refuse(twice, (key) => `moves twice from the phase "${key}"`)
-    const { kept } = thatChange(node, standing)
+    const { kept } = thatChange(doc.settings.shapeTheme, node, standing)
     refuse(standing.find((entry) => !kept.includes(entry)), (key) => `moves from the phase "${key}" to the place where it stands already`)
     return kept
   }

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- On the whole screen an embedded diagram takes three keys. L opens the list of Layers and closes
+  it again, V does the same for Views, and inside a shape Backspace goes out one level, as the
+  button Out does. L and V work while the bar has the word, and the tip of each word and of Out
+  names its key. The keys work on the whole screen only, not in the small frame in the page, and
+  not while you type in Find: there L and V are letters and Backspace takes a letter away. We
+  tried it in Chrome only. The viewer file grew by 607 bytes (225 packed).
+- In AI factory, Play now sends the dots of a drawing while you present it, after you open it from
+  a link that plays, and after a step key, where no work would take a step. Before, Space moved
+  nothing there.
+- A drawing file can give a shape another size from a later phase on. In the file, add "size" with
+  a "width", a "depth" or a "height" to an entry of the shape's "later". With that phase shown the
+  shape is drawn in that size, on the stage and in the pictures of that phase; earlier phases keep
+  the size it starts with. The shape's options say so under "About it", for example 'From "Pilot"
+  on: resized.', with "Take it back". The handles and the fields Width, Depth and Height do not
+  write such a size yet: they change the size the shape starts with, in every phase. An older
+  copy of the app leaves that size out when it saves the file.
+- A sticky note keeps code as you type it. In the note's editor, put lines between two fences (a line
+  of three backticks or three tildes before them and after them): the look beside the field shows them
+  in a monospace font, letter for letter, and their stars, dashes and hashes stay signs. On the canvas
+  the lines are drawn as plain words, without the fences. Under "As it looks" such a note is shown and
+  not typed into: it is typed as Markdown.
 - In a diagram that stands in a web page, going into the diagram inside a shape and back out now
   moves as in the app: the view closes in on the shape, a veil in the colour of the drawing comes
   down, and the diagram inside opens out from the middle. Nothing moves where your computer asks

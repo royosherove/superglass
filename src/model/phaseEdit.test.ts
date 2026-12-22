@@ -115,14 +115,14 @@ describe('an edit made while a later phase is in hand', () => {
     expect(otherThan(named.doc, file)).toEqual([REVIEW])
   })
 
-  it('writes one measure of a size alone where the phase draws the shape in a size of its own', () => {
+  it('writes one measure of a size alone, from that phase on, where the phase draws the shape in a size of its own', () => {
     const file = phasesFixtureTurned()
     const asOf = shapeAsOf(file, file.nodes[REVIEW], PILOT)
     expect(asOf.size).not.toEqual(file.nodes[REVIEW].size)
     const { doc } = under(file, PILOT, (draft) => {
       draft.nodes[REVIEW].size.width = 77
     })
-    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], size: { ...file.nodes[REVIEW].size, width: 77 } })
+    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], later: [{ ...file.nodes[REVIEW].later?.[0], size: { width: 77 } }] })
   })
 
   it('widens the entry of the phase in hand key by key and hands an entry of a later phase on as the same object', () => {
@@ -275,13 +275,12 @@ describe('what an edit under a later phase writes for every phase', () => {
     expect(caught).toEqual(NOTHING_CAUGHT)
   })
 
-  it('a size and a colour: the shape of the file has them', () => {
+  it('a colour: the shape of the file has it', () => {
     const file = phasesFixtureMoved()
     const { doc, caught } = under(file, PILOT, (draft) => {
-      draft.nodes[REVIEW].size.depth = 33
       draft.nodes[REVIEW].style.fill = '#123456'
     })
-    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], size: { ...file.nodes[REVIEW].size, depth: 33 }, style: { ...file.nodes[REVIEW].style, fill: '#123456' } })
+    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], style: { ...file.nodes[REVIEW].style, fill: '#123456' } })
     expect(caught).toEqual(NOTHING_CAUGHT)
   })
 

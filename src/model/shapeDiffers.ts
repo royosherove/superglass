@@ -22,7 +22,7 @@ export const DIFFER_THINGS = ['position', 'label', 'state', 'size', ...DIFFER_CO
 export type DifferThing = (typeof DIFFER_THINGS)[number]
 
 /** What an entry of a shape's `later` may say beside its phase and its change of shape. */
-export const LATER_LETS_IN: readonly DifferThing[] = ['position']
+export const LATER_LETS_IN: readonly DifferThing[] = ['position', 'size']
 
 /** What a look of a story step says of its shape: the name, the state and the fill colour. */
 export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'state', 'fill']
@@ -242,10 +242,20 @@ export function lostToFirst(first: LaterShape, second: LaterShape): LaterShape |
   return laterEntry(second.from, choiceOf(first) && choiceOf(second), lost)
 }
 
+/** The own keys of what an entry writes under `key` that are none of `known`. None where it writes no object there. */
+function unknownInside(written: unknown, key: keyof ShapeDiffers, known: readonly string[]): string[] {
+  const inside = own(written, key)
+  return typeof inside === 'object' && inside !== null && !Array.isArray(inside) ? Object.keys(inside).filter((name) => !known.includes(name)) : []
+}
+
 /** The keys that nobody knows inside the place that an entry writes: each own key of it but its two numbers. None where it writes no place as an object. */
 export function unknownInPlace(written: unknown): string[] {
-  const place = own(written, 'position')
-  return typeof place === 'object' && place !== null && !Array.isArray(place) ? Object.keys(place).filter((key) => key !== 'x' && key !== 'z') : []
+  return unknownInside(written, 'position', ['x', 'z'])
+}
+
+/** The keys that nobody knows inside the size that an entry writes: each own key of it but its three measures. None where it writes no size as an object. */
+export function unknownInSize(written: unknown): string[] {
+  return unknownInside(written, 'size', Object.keys(HELD.size))
 }
 
 /** True for an entry that says where the shape stands, whatever memory holds as the entry. */

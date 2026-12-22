@@ -16,6 +16,7 @@ import type { SourcesNamed } from './flowNamed'
 import { layHandle } from './handle'
 import { playRefused, useLoopsAlone, whyNoLoopTravels } from './loopsPlay'
 import { flowsWouldPlay } from './playsAlone'
+import { runHoldsStage } from './runHoldsStage'
 import type { NoLoopTravels } from './loopsPlay'
 import { showAll, showExactly } from './shownAlone'
 import {
@@ -531,28 +532,27 @@ export function endClipOfWave(): boolean {
 
 /**
  * True while a clip would send the wave again before its next frame, so that nothing else can pause it: a clip
- * films the wave, the interface is not Basic, no run has the stage (`playAlone`), and a shape still sends along
- * a connector that carries data.
+ * films the wave, the interface is not Basic, no run has the stage (./runHoldsStage.ts), and a shape still sends
+ * along a connector that carries data.
  */
-export const clipSendsWave = (): boolean => clipFilmsWave() && basicIsAway() && useRun.getState().run === null && flowsWouldPlay()
+export const clipSendsWave = (): boolean => clipFilmsWave() && basicIsAway() && !runHoldsStage() && flowsWouldPlay()
 
 /** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
 const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)
 
 /**
- * Plays what plays in AI factory with no run made: the flows of the drawing and the loops. Null where something
- * plays; else why no loop travels, and nothing plays. The flows are one wave (`FlowEngine.startWave`): a dot
- * from every shape that sends by itself, along every connector that carries data, which ends by itself, and at
- * `WAVE_BOUND_SECONDS` at the latest. A drawing in which a band of a Sankey plays plays as Basic plays it, on and
- * on: one dot a band would say no amount. The run that Basic keeps is set aside first and the dots start from
+ * Plays what plays in AI factory where no run has the stage (./runHoldsStage.ts): the flows of the drawing and
+ * the loops. Null where something plays; else why no loop travels, and nothing plays. The flows are one wave
+ * (`FlowEngine.startWave`): a dot from every shape that sends by itself, along every connector that carries data,
+ * which ends by itself, and at `WAVE_BOUND_SECONDS` at the latest. A drawing in which a band of a Sankey plays
+ * plays as Basic plays it, on and on: one dot a band would say no amount. The run that Basic keeps is set aside first and the dots start from
  * scratch; they play at the speed that the drawing keeps for its data flow, also where less motion is asked, as
  * in Basic.
  */
 export function playAlone(): NoLoopTravels | null {
   const loops = whyNoLoopTravels()
   const topology = syncFlowTopology()
-  // A run on the stage has the stage: Play is its own there, and no dot of the data flow is sent beside it.
-  const flows = useRun.getState().run === null && topology.sources.length > 0
+  const flows = !runHoldsStage() && topology.sources.length > 0
   if (!flows && loops !== null) return loops
   if (flows) {
     basicRun = flowEngine.snapshot()
@@ -610,9 +610,10 @@ function flowsLeave(): void {
   useLoopsAlone.setState({ playing: whyNoLoopTravels() === null })
 }
 
-// A run that comes onto the stage has the stage.
+// The dots leave when a run comes to have the stage (./runHoldsStage.ts). The store writes many times a second
+// while a run plays: nothing is asked of its run unless dots play alone.
 useRun.subscribe((state, prev) => {
-  if (state.run !== null && prev.run === null && useLoopsAlone.getState().flows) flowsLeave()
+  if (useLoopsAlone.getState().flows && runHoldsStage(state) && !runHoldsStage(prev)) flowsLeave()
 })
 
 /* --------------------------------------------------------------------- speed */

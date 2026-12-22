@@ -18,7 +18,7 @@ import { FACE, HEBREW } from './asLooks/noteDocStepsTexts'
 import { CUT, NO_ROOM } from './noteDocBound'
 import { NOTE_DOC } from './noteDocCommands'
 import { NoteDocDialog } from './NoteDocDialog'
-import { linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, TITLE } from './noteDocWords'
+import { HOLDS_CODE, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, TITLE } from './noteDocWords'
 
 /*
  * The dialog of a sticky note in a DOM without layout: what it opens with, what the look shows after a key, what
@@ -522,5 +522,50 @@ describe('the switch of two at the head of the dialog', () => {
     expect(look().querySelectorAll('p').length).toBe(200)
     choose('Markdown')
     expect(field().value).toBe(long)
+  })
+
+  /** A made-up tally of crates between two fences, under a line of words. */
+  const FENCE = '`'.repeat(3)
+  const WITH_CODE = `Counted at noon\n\n${FENCE}\nplums  **4**\n  figs 3\n${FENCE}`
+
+  it('shows a block of code in the look beside the field to the letter, as one element with no mark read in it', async () => {
+    await open()
+    type(WITH_CODE)
+    expect([...look().querySelectorAll('pre')].map((one) => one.textContent)).toEqual(['plums  **4**\n  figs 3'])
+    expect(look().querySelectorAll('strong')).toHaveLength(0)
+    expect(sentences()).toEqual([])
+  })
+
+  it('does not type into the look of a note that holds a block of code, and says why', async () => {
+    await open()
+    type(WITH_CODE)
+    choose('As it looks')
+    expect(typedInto()).toBeNull()
+    expect(sentences()).toEqual([HOLDS_CODE])
+    expect(look().querySelector('pre')!.textContent).toBe('plums  **4**\n  figs 3')
+    choose('Markdown')
+    expect(field().value).toBe(WITH_CODE)
+  })
+
+  it('opens a note that holds a block of code under Markdown, whichever way was pressed last', async () => {
+    await open()
+    choose('As it looks')
+    act(() => button('Done').click())
+    act(() => useDoc.getState().updateNode('note', { label: WITH_CODE, labelAs: 'markdown' }))
+    await open()
+    expect(field().value).toBe(WITH_CODE)
+    expect(typedInto()).toBeNull()
+    expect(sentences()).toEqual([])
+  })
+
+  it('at Done makes a note whose only mark is a block of code a document, and a plain note again where the fences go', async () => {
+    await open()
+    type(`${FENCE}\nplums 4\n${FENCE}`)
+    act(() => button('Done').click())
+    expect([label(), word()]).toEqual([`${FENCE}\nplums 4\n${FENCE}`, 'markdown'])
+    await open()
+    type('plums 4')
+    act(() => button('Done').click())
+    expect([label(), word()]).toEqual(['plums 4', undefined])
   })
 })

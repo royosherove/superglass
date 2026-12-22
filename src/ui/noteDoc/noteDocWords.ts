@@ -33,6 +33,8 @@ export const TEXT_WAS_LONGER = 'the text was longer, and what came after them wa
 export const LOOKS_FIELD = 'The note as it looks'
 /** Over a look that cannot be typed into: a key there would write the note anew without what the look does not show. */
 export const NOT_AS_IT_LOOKS = 'Some of this note does not show as it is written, so it is typed as Markdown.'
+/** Over the look of a note that holds a block of code: its lines are typed between their fences, in the field. */
+export const HOLDS_CODE = 'This note holds a block of code, so it is typed as Markdown.'
 
 /** Where a file is none of the kinds of picture that a note keeps: the door is not handed it. */
 export const NOT_OF_FOUR_KINDS = 'A sticky note takes a PNG, a JPEG, a GIF or a WebP picture, so nothing was added.'

@@ -72,7 +72,7 @@ describe('a caret beside a picture of a note that is typed as it looks', () => {
   const after = (block: number): Caret => ({ block, item: 0, offset: 1 })
   const inWords = (block: number, offset: number): Caret => ({ block, item: 0, offset })
   /** Every block by what it says: the words of a line, the picture itself. */
-  const said = (blocks: readonly ExplanationBlock[]): string[] => blocks.map((block) => (block.block === 'picture' ? (block.src ?? '') : block.block === 'list' ? block.items.map(wordsOfRuns).join('|') : wordsOfRuns(block.runs)))
+  const said = (blocks: readonly ExplanationBlock[]): string[] => blocks.map((block) => (block.block === 'picture' ? (block.src ?? '') : block.block === 'list' ? block.items.map(wordsOfRuns).join('|') : block.block === 'code' ? block.text : wordsOfRuns(block.runs)))
   /** The blocks after a step that was done and is held. */
   const after2 = (stepped: Stepped): ExplanationBlock[] => {
     heldAfter(stepped)

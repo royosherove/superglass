@@ -82,7 +82,7 @@ import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
-import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
+import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace, unknownInSize } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isStickyNote, readsAsMarkdown } from './noteDoc'
 import { readNotePictures } from './noteDocPictures'
@@ -1760,9 +1760,10 @@ const UNMENDED_FIELDS: DifferFields = {
   colour: unmended(color),
 }
 
-/** What a shape says under `later`, one of them, and the place inside one, in the words of a repair. */
+/** What a shape says under `later`, one of them, and the place and the size inside one, in the words of a repair. */
 const LATER_NOUN = 'a change of a shape from a phase on'
 const LATER_PLACE_NOUN = 'the position of a shape from a phase on'
+const LATER_SIZE_NOUN = 'the size of a shape from a phase on'
 
 /** Hears each key that nobody knows, with what it is on. */
 type UnknownKey = (noun: string, key: string) => void
@@ -1777,6 +1778,7 @@ const LATER_FAULTS = {
   kind: ['1 change of shape named no outline that a shape can change into; removed it', (n: number) => `${n} changes of shape named no outline that a shape can change into; removed them`],
   zone: ['1 change of shape was into a zone, which is one shape in every phase; removed it', (n: number) => `${n} changes of shape were into a zone, which is one shape in every phase; removed them`],
   place: ['1 place from a phase on was not written as two numbers, x and z, within the bounds of a drawing; removed it', (n: number) => `${n} places from a phase on were not written as two numbers, x and z, within the bounds of a drawing; removed them`],
+  size: ['1 size from a phase on was not written as numbers, a width, a depth or a height, within the bounds of a shape; removed what was not', (n: number) => `${n} sizes from a phase on were not written as numbers, a width, a depth or a height, within the bounds of a shape; removed what was not`],
 } as const
 
 type LaterFault = keyof typeof LATER_FAULTS
@@ -1795,18 +1797,21 @@ function laterChoice(written: Raw): KindChoice | LaterFault | undefined {
 
 /**
  * One entry as written, checked key by key: what stands of it, and why each thing that does not stand cannot.
- * A change of shape that falls leaves a place beside it standing, and a place that falls leaves the change of
- * shape. `unknownKey` hears each key of it that nobody knows, and each inside its place.
+ * What falls leaves standing what is written beside it: a change of shape, a place, a size, and of a size each
+ * measure beside one that fell. A size that names none of its three measures has fallen too. `unknownKey` hears
+ * each key of the entry that nobody knows, and each inside its place and inside its size.
  */
 function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterShape; faults: LaterFault[] } {
   if (!isRecord(written)) return { faults: ['object'] }
   for (const key of Object.keys(written)) if (!LATER_KEYS.includes(key)) unknownKey(LATER_NOUN, key)
   for (const key of unknownInPlace(written)) unknownKey(LATER_PLACE_NOUN, key)
+  for (const key of unknownInSize(written)) unknownKey(LATER_SIZE_NOUN, key)
   const from = own(written, 'from')
   if (typeof from !== 'string') return { faults: ['phase'] }
   const choice = laterChoice(written)
   const { differs, fell } = readDiffers(written, LATER_LETS_IN, UNMENDED_FIELDS)
-  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map((): LaterFault => 'place')]
+  const noMeasure = own(written, 'size') !== undefined && differs.size === undefined && !fell.includes('size')
+  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map((thing): LaterFault => (thing === 'size' ? 'size' : 'place')), ...(noMeasure ? ['size' as const] : [])]
   const entry = laterEntry(from, typeof choice === 'string' ? undefined : choice, differs)
   return entry ? { entry, faults } : { faults: faults.length > 0 ? faults : ['nothing'] }
 }
@@ -1815,9 +1820,10 @@ function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterSha
  * THE ONE READER of what is written under `later` of a shape, for a file and for whoever else hands a shape as
  * written: the first `LIMITS.phases` of a list are read and no more; an entry stays that is an object, names a
  * phase by a text and says at least one thing that stands: one of a ready-made shape that a shape may name and
- * an outline that a shape can change into, or a place that is two numbers within the bounds of a shape's own
- * place. A place is never mended. A zone keeps none. Each kind of repair is said once for the shape, with its
- * count; whether the phase exists is `cleanPhases`' to say. The shape is always kept.
+ * an outline that a shape can change into, a place that is two numbers within the bounds of a shape's own
+ * place, or a size of which at least one measure is a number within the bounds of that measure of a shape's own
+ * size. A place and a measure are never mended. A zone keeps none. Each kind of repair is said once for the
+ * shape, with its count; whether the phase exists is `cleanPhases`' to say. The shape is always kept.
  */
 export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem, unknownKey: UnknownKey = () => undefined): void {
   const written = r.peek('later')

@@ -149,14 +149,14 @@ describe('an entry taken apart and put together', () => {
 })
 
 describe('what a shape says of a later phase', () => {
-  it('lets in a place and nothing else of what may differ', () => {
-    expect(LATER_LETS_IN).toEqual(['position'])
-    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position'])
+  it('lets in a place and a size and nothing else of what may differ', () => {
+    expect(LATER_LETS_IN).toEqual(['position', 'size'])
+    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position', 'size'])
   })
 
   it('is written by its own keys in one order and by nothing else that is held there', () => {
-    const held = { more: 1, position: { z: 2, y: 9, x: 1 }, label: 'Read', size: { width: 9 }, style: { fill: '#112233' }, kind: 'box', from: 'p' }
-    expect(JSON.stringify(laterWritten(held))).toBe('{"from":"p","kind":"box","position":{"x":1,"z":2}}')
+    const held = { more: 1, size: { height: 3, girth: 4, width: 9 }, position: { z: 2, y: 9, x: 1 }, label: 'Read', style: { fill: '#112233' }, kind: 'box', from: 'p' }
+    expect(JSON.stringify(laterWritten(held))).toBe('{"from":"p","kind":"box","position":{"x":1,"z":2},"size":{"width":9,"height":3}}')
   })
 
   it('is not written where it names no phase or would say nothing beside it', () => {
@@ -209,8 +209,8 @@ describe('a look of a story step', () => {
   })
 
   it('no phase lets a state in: an entry is written without it and two entries become one without it', () => {
-    expect(LATER_LETS_IN).toEqual(['position'])
-    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position'])
+    expect(LATER_LETS_IN).not.toContain('state')
+    expect(LATER_KEYS).not.toContain('state')
     expect(laterWritten({ from: 'p_a', position: { x: 1, z: 2 }, state: 'closed' })).toEqual({ from: 'p_a', position: { x: 1, z: 2 } })
     expect(laterWritten({ from: 'p_a', state: 'closed' })).toBeUndefined()
   })

@@ -70,6 +70,12 @@ const spacedLines = cleanerOf({ blanks: BLANKS, tagBlock: true, lineFeedsStay: t
  */
 const wordsOf = (value: string, lines = false): string => (lines ? spacedLines(value) : spaced(value))
 
+/** What is not seen in a block of code: as in words, but for the tab and the line feed, which are its columns and its lines. */
+const UNSEEN_IN_CODE = new RegExp(`(?![\\t\\n])${UNSEEN.source}`, 'g')
+
+/** The lines of a block of code as they end and without the marks of the tag block: every other letter, blank and tab as it came. */
+const codeLines = cleanerOf({ lineEnds: /\r\n?/g, tagBlock: true })
+
 const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 
 /** Words cut to `max` characters. */
@@ -229,6 +235,11 @@ export interface ReadAs {
    * what is read is a property this app does not know.
    */
   readonly levels?: true
+  /**
+   * True where a block of code is read: the lines between two fences of what is typed, and a block of the kind
+   * in what is read. Left out: a fence is the words it is, and such a block is of a kind this app does not know.
+   */
+  readonly code?: true
   readonly bounds: ReadBounds
 }
 
@@ -248,9 +259,9 @@ export const AS_EXPLANATION: ReadAs = asRead({
  * The words of a sticky note. As many characters as a label holds (`LIMITS.label` of validate.ts, which reads
  * this file as it loads: the number is said here a second time and a test holds the two equal), and more of
  * what is drawn than a card has room for. What is typed in a note is the label itself, marks and all: one
- * number bounds both. A note's headings say their levels.
+ * number bounds both. A note's headings say their levels, and a note holds blocks of code.
  */
-export const AS_NOTE: ReadAs = asRead({ noun: 'A note', named: 'a note', shown: 'a note', levels: true, bounds: { text: 10_000, typed: 10_000, blocks: 200, items: 100, runs: EXPLAIN_LIMITS.runs } })
+export const AS_NOTE: ReadAs = asRead({ noun: 'A note', named: 'a note', shown: 'a note', levels: true, code: true, bounds: { text: 10_000, typed: 10_000, blocks: 200, items: 100, runs: EXPLAIN_LIMITS.runs } })
 
 /** Said by the reader of words where what is read holds more characters of words than its bound. */
 export const tooLong = (as: ReadAs): string => `${as.noun} has ${as.bounds.text.toLocaleString('en-US')} characters at most: the rest was left out.`
@@ -415,6 +426,12 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     return run
   }
 
+  /** A block or an item with no words to keep is left out and said. Past the bound of characters every block is empty: that was said once. */
+  const noWords = (where: string): null => {
+    if (left > 0) note(`${where} has no words: it was left out.`)
+    return null
+  }
+
   /**
    * The runs of a paragraph, a heading or a list item; null, with a note, where it has no words to keep. Those
    * of a paragraph (`lines`) keep their line breaks.
@@ -428,10 +445,7 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     }
     if (entries.length > bounds.runs) note(`${where} has more than ${bounds.runs} runs: the rest was left out.`)
     const runs = entries.slice(0, bounds.runs).flatMap((entry) => runOf(entry, where, lines) ?? [])
-    if (runs.length > 0) return runs
-    // Past the bound of characters every block is empty: that was said once.
-    if (left > 0) note(`${where} has no words: it was left out.`)
-    return null
+    return runs.length > 0 ? runs : noWords(where)
   }
 
   /** What a picture shows, in a person's words: one line, with its own bound. Said in anything but text, it is not said. */
@@ -472,6 +486,28 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     return undefined
   }
 
+  /**
+   * A block of code: one text and no runs, so nothing in it carries a mark or a link. Every letter, blank, tab
+   * and line break stays; whatever else is not seen is one blank each, so that its columns stay and a line
+   * shows as nothing but its letters. It counts against the bound of words.
+   */
+  const codeBlock = (entry: Raw, where: string): ExplanationBlock | null => {
+    unknownFields(entry, ['block', 'text'], `a block of ${as.named}`)
+    const said = own(entry, 'text')
+    if (typeof said !== 'string') {
+      note(`${where} has no "text": a block of code is { "block": "code", "text": "its lines" }. It was left out.`)
+      return null
+    }
+    const lines = codeLines(said)
+    if (lines.search(UNSEEN_IN_CODE) !== -1) noteOnce(UNSEEN_READ)
+    const whole = lines.replace(UNSEEN_IN_CODE, ' ')
+    const text = cutWords(whole, left)
+    if (text.length < cutWords(whole, whole.length).length) noteOnce(TOO_LONG)
+    if (text.trim() === '') return noWords(where)
+    left -= text.length
+    return { block: 'code', text }
+  }
+
   const blockOf = (entry: unknown, where: string): ExplanationBlock | null => {
     if (!isRecord(entry)) {
       note(`${where} is no block: a block is { "block": "text", "runs": [{ "text": "words" }] }. It was left out.`)
@@ -503,6 +539,7 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
       return items.length > 0 ? { block: 'list', ordered: own(entry, 'ordered') === true, items } : null
     }
     if (kind === 'picture') return pictureBlock(entry, where)
+    if (kind === 'code' && as.code === true) return codeBlock(entry, where)
     note(`${where} is of a kind this app does not know: it was left out.`)
     return null
   }

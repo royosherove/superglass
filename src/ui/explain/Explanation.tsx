@@ -15,7 +15,7 @@ import './explain.css'
 /**
  * THE ONE RENDERER of an explanation: in the side panel's section, in the dialog's look, in the card. Blocks
  * become React elements and every word a text node; no markup is ever made from data. What it can put on the
- * page is twelve elements, each with a fixed list of attributes (the table of Explanation.test.tsx). What comes
+ * page is thirteen elements, each with a fixed list of attributes (the table of Explanation.test.tsx). What comes
  * from the data into an attribute is a link's `href`, which has passed `linkOf` at this very moment, a
  * picture's `src`, which has passed `pictureOf` as the blocks were read and whose first bytes are asked before the
  * element gets it (./pictureAsked.ts), what the picture shows (`alt`; where its line has no words for it, that
@@ -75,6 +75,8 @@ const headingClass = (level: HeadingDepth | undefined, sized: boolean): string =
 
 function Block({ block, number, live, sized, showLarge }: BlockProps) {
   if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} number={number} live={live} showLarge={showLarge} />
+  // A block of code is one text node, set from the left whatever its letters (./explain.css). It is drawn where what is read holds one (a note).
+  if (block.block === 'code') return <pre className="explain__code">{block.text}</pre>
   if (block.block === 'list') {
     const List = block.ordered ? 'ol' : 'ul'
     return (

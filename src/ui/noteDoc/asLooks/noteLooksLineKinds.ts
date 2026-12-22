@@ -29,7 +29,7 @@ interface Begins {
 function begunBy(mark: string): Begins | null {
   const blocks = blocksOfMarks(`${mark} ${SOME_WORD}`, [], AS_NOTE).blocks
   const [block] = blocks
-  if (blocks.length !== 1 || block.block === 'text' || block.block === 'picture') return null
+  if (blocks.length !== 1 || block.block === 'text' || block.block === 'picture' || block.block === 'code') return null
   const runs = block.block === 'list' ? block.items[0] : block.runs
   if (wordsOfRuns(runs) !== SOME_WORD) return null
   return block.block === 'list' ? { kind: block.ordered ? 'number' : 'bullet' } : { kind: 'heading', level: block.level }

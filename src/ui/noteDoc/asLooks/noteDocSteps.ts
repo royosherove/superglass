@@ -1,5 +1,5 @@
 import { wordsOfRuns } from '../../../model/explanation'
-import { blocksOfMarks, joined, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
+import { beginsAsFence, blocksOfMarks, joined, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE, readExplanation } from '../../../model/explanationRead'
 import type { ReadAs } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../model/types'
@@ -127,6 +127,8 @@ export function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
   return blocks.flatMap((block): Line[] => {
     if (block.block === 'picture') return [{ kind: 'text', runs: [], picture: block }]
     if (block.block === 'list') return block.items.map((runs) => ({ kind: block.ordered ? 'number' : 'bullet', runs }))
+    // A note that holds a block of code is not typed as it looks: here its text is one line of plain words.
+    if (block.block === 'code') return [{ kind: 'text', runs: [{ text: block.text }] }]
     return [block.block === 'heading' && block.level !== undefined ? { kind: 'heading', runs: block.runs, level: block.level } : { kind: block.block, runs: block.runs }]
   })
 }
@@ -441,6 +443,8 @@ function settled(change: Laid, around?: Around): Stepped {
   const laid = withoutEmptyLines(change)
   const written = blocksOf(laid.lines.map((line) => ({ ...line, runs: joined(line.runs) })))
   const markdown = marksOfBlocks(written)
+  // No step of the look gives a block of code: a line that would be read as a fence is not typed here.
+  if (markdown.split('\n').some(beginsAsFence)) return refused(NOT_SAID)
   if (wholeOf(around, laid.lines, markdown.length, written.length).text > bounds.text) return refused(NO_ROOM)
   const blocks = readAs(markdown, written)
   const lines = linesOf(blocks)
@@ -548,7 +552,7 @@ function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): S
 /** The runs of the line of a place; none beside a picture. */
 function runsAt(blocks: readonly ExplanationBlock[], place: Place): readonly ExplanationRun[] {
   const block = blocks[place.block]
-  if (block === undefined || block.block === 'picture') return []
+  if (block === undefined || block.block === 'picture' || block.block === 'code') return []
   return block.block === 'list' ? (block.items[place.item] ?? []) : block.runs
 }
 

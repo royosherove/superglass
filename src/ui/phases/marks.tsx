@@ -62,8 +62,8 @@ export function GoneFromField({ phases, id }: MarkFieldProps) {
 const LATER_LINES = 'ph-later'
 
 /**
- * Where exactly one shape and nothing else is selected: one line for each later phase from which on it moves or
- * changes shape, in the order of the phases, each with "Take it back". Nothing for any other selection and for
+ * Where exactly one shape and nothing else is selected: one line for each later phase from which on it moves,
+ * changes shape or has another size, in the order of the phases, each with "Take it back". Nothing for any other selection and for
  * a shape that is the same in every phase.
  */
 function LaterLines() {
@@ -71,7 +71,7 @@ function LaterLines() {
   const only = useUI(() => onlySelectedNode()?.id)
   // One text out of the store for all the lines, so that they are drawn again only when what they say changes.
   const said = useDoc((s) =>
-    JSON.stringify(only === undefined ? [] : changesFrom(s.doc, only).map(({ phase, sort, differs }) => [phase.id, words.changesFromSays(phase.name, sort && kindName(sort), differs.position !== undefined)])),
+    JSON.stringify(only === undefined ? [] : changesFrom(s.doc, only).map(({ phase, sort, differs }) => [phase.id, words.changesFromSays(phase.name, sort && kindName(sort), differs.position !== undefined, differs.size !== undefined)])),
   )
   const lines = JSON.parse(said) as Array<[phase: ID, sentence: string]>
   if (only === undefined || lines.length === 0) return null

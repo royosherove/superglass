@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test'
+import { FIELD, HOLDS_CODE, LOOKS_FIELD } from '../src/ui/noteDoc/noteDocWords.ts'
+import { AS_IT_LOOKS, noteOpen, way } from './noteLooksKit.ts'
+
+/*
+ * A BLOCK OF CODE IN A STICKY NOTE. The lines between two fences of a note's Markdown are a block of code: the
+ * look beside the field shows them to the letter in the monospace font, their stars, dashes and hashes as the
+ * signs they are. Such a note is typed as Markdown: under "As it looks" the look says so and is not typed
+ * into. After Done the note on the canvas is a document. By real keys and a real pointer, at 1280 x 720.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const FENCE = '`'.repeat(3)
+/** Five lines of a made-up tally of crates: two of the same length, blanks before a line, a tab, and signs that are marks outside a fence. */
+const TALLY = ['plums    4', '  figs  12', '- dates **2**', '\tlimes 7', '# pears 1']
+const TYPED = `# Stock\n\n${FENCE}tally\n${TALLY.join('\n')}\n${FENCE}\n\nCounted at *noon*.`
+
+test('a block of code typed into the field of a sticky note shows to the letter in the monospace font; as it looks the note says that it is typed as Markdown; after Done the note is a document', async ({ page }) => {
+  const { dialog, errors, asked } = await noteOpen(page, 'sample=tiny&mode=2d')
+  await dialog.getByRole('textbox', { name: FIELD }).fill(TYPED)
+
+  const look = dialog.getByTestId('note-doc-look')
+  const block = look.locator('pre.explain__code')
+  await expect(block).toHaveCount(1)
+  expect(await block.evaluate((el) => el.textContent)).toBe(TALLY.join('\n'))
+  // Nothing between the fences is read as a mark: the one heading, the one emphasis and no list are of the lines outside.
+  await expect(look.locator('.explain__heading')).toHaveText('Stock')
+  await expect(look.locator('li, strong, pre *')).toHaveCount(0)
+  await expect(look.locator('em')).toHaveText('noon')
+  await expect(look).not.toContainText(FENCE)
+  await expect(look).not.toContainText('tally')
+
+  // Its columns stand: the tenth letter of the first line and of the second begin at the same place, and every letter is as wide as every blank.
+  const columns = await block.evaluate((el) => {
+    const words = el.firstChild as Text
+    const leftAt = (offset: number): number => {
+      const range = document.createRange()
+      range.setStart(words, offset)
+      range.setEnd(words, offset + 1)
+      return Math.round(range.getBoundingClientRect().left * 100) / 100
+    }
+    const second = words.data.indexOf('\n') + 1
+    return { first: leftAt(9), second: leftAt(second + 9), blank: leftAt(6) - leftAt(5), letter: leftAt(1) - leftAt(0), wider: el.scrollWidth > el.clientWidth, face: getComputedStyle(el).fontFamily }
+  })
+  expect(columns.first).toBe(columns.second)
+  expect(columns.blank).toBeCloseTo(columns.letter, 1)
+  expect(columns.wider).toBe(false)
+  expect(columns.face).toContain('monospace')
+
+  await way(dialog, AS_IT_LOOKS).click()
+  await expect(dialog.getByRole('status').filter({ hasText: HOLDS_CODE })).toBeVisible()
+  await expect(dialog.getByRole('textbox', { name: LOOKS_FIELD })).toHaveCount(0)
+  await expect(dialog.locator('pre.explain__code')).toHaveCount(1)
+
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+  const kept = await page.evaluate(() => {
+    const note = window.__app.useDoc.getState().doc.nodes.note as { label: string; labelAs?: string }
+    return { label: note.label, labelAs: note.labelAs }
+  })
+  expect(kept).toEqual({ label: TYPED, labelAs: 'markdown' })
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})

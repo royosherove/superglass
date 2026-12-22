@@ -17,6 +17,13 @@ const filled = (unit: string, characters: number): string => unit.repeat(Math.ce
 /** The most that the pattern of a link reads at one bracket, over and over. */
 const brackets = (n: number): string => filled(`${'['.repeat(199)}a](${'h'.repeat(2048)}`, n)
 
+/** Lines of backticks, each one sign shorter than the line before, down to three and then from the longest again, to so many characters. */
+function shorterFences(characters: number): string {
+  const longest = Math.floor(Math.sqrt(2 * characters))
+  const lines = Array.from({ length: longest - 2 }, (_, i) => '`'.repeat(longest - i))
+  return filled(`${lines.join('\n')}\n`, characters)
+}
+
 const TEXTS: ReadonlyArray<[name: string, of: (characters: number) => string]> = [
   ['opening brackets', (n) => '['.repeat(n)],
   ['stars', (n) => '*'.repeat(n)],
@@ -58,6 +65,13 @@ const TEXTS: ReadonlyArray<[name: string, of: (characters: number) => string]> =
   ['the end of a picture mark with a long number', (n) => `](picture ${filled('1', n - 10)}`],
   ['hashes', (n) => filled('#', n)],
   ['lines of a dash and a space', (n) => filled('- \n', n)],
+  ['lines of three backticks', (n) => filled('```\n', n)],
+  ['opening fences with a word after them and no closing line', (n) => filled('```crate\n', n)],
+  ['one fence of that many signs', (n) => '`'.repeat(n)],
+  ['one fence of that many tildes and a letter', (n) => `${'~'.repeat(n - 1)}a`],
+  ['fences of backticks and of tildes in turn', (n) => filled('```\n~~~\n', n)],
+  ['opening fences, each one sign shorter than the one before', (n) => shorterFences(n)],
+  ['fences after three blanks with blanks behind them', (n) => filled('   ````   \n', n)],
 ]
 
 const READ_AS = [

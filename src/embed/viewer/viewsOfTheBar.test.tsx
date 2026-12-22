@@ -123,7 +123,7 @@ describe('the saved views in the bar of a reader', () => {
     const three = [names(), word()?.textContent, word()?.getAttribute('aria-label'), word()?.getAttribute('aria-expanded'), word()?.parentElement?.previousElementSibling?.tagName, word()?.getAttribute('aria-keyshortcuts')]
     act(() => useDoc.getState().setDocument(withViews([OVENS])))
     expect([three, names()]).toEqual([
-      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'views', 'find', 'screen'], VIEW_WORDS.shows, VIEW_WORDS.does, 'false', 'SPAN', null],
+      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'views', 'find', 'screen'], VIEW_WORDS.shows, VIEW_WORDS.does, 'false', 'SPAN', 'V'],
       ['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'find', 'screen'],
     ])
   })

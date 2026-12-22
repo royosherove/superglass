@@ -479,6 +479,10 @@ describe('the lines of the options of a shape that changes from a later phase on
     expect(changesFromSays('Pilot', undefined, true)).toBe('From “Pilot” on: moved.')
     expect(changesFromSays('Pilot', 'Database', false)).toBe('From “Pilot” on: changed to Database.')
     expect(changesFromSays('Pilot', 'Database', true)).toBe('From “Pilot” on: changed to Database and moved.')
+    expect(changesFromSays('Pilot', undefined, false, true)).toBe('From “Pilot” on: resized.')
+    expect(changesFromSays('Pilot', undefined, true, true)).toBe('From “Pilot” on: moved and resized.')
+    expect(changesFromSays('Pilot', 'Database', false, true)).toBe('From “Pilot” on: changed to Database and resized.')
+    expect(changesFromSays('Pilot', 'Database', true, true)).toBe('From “Pilot” on: changed to Database, moved and resized.')
     const turned = phasesFixtureTurned()
     const [changed] = newsSaid(readRoadmap(turned).rows[1])[1].names
     expect(changed).toBe('Review: changed to Database')

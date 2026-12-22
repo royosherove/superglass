@@ -78,6 +78,7 @@ describe('a label that an operation writes on a note with pictures', () => {
     ['names the first alone', '# Gate\n\n![the gate](picture 1)', 'picture 3', 3],
     ['names one inside a line of words', `${NAMED.replace('![the gate](picture 1)', 'See ![the gate](picture 1) here')}`, 'picture 1', 1],
     ['names one in code', `${NAMED.replace('![the gate](picture 1)', '`![the gate](picture 1)`')}`, 'picture 1', 1],
+    ['names one between two fences', NAMED.replace('![the gate](picture 1)', ['~~~', '![the gate](picture 1)', '~~~'].join('\n')), 'picture 1', 1],
   ])('is refused where it %s, with the line to keep, and nothing changes', (_what, label, which, first) => {
     const doc = start()
     expect(refusal(doc, [{ op: 'updateShape', shape: 'note', label }])).toBe(

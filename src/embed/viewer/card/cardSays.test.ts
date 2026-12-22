@@ -154,6 +154,18 @@ describe('what the card of an embedded diagram says of a shape', () => {
     expect(said(doc, 'vat').words).toBe('Stirred by hand. (picture: the vat at noon) (picture) madder then alum')
   })
 
+  it('names a sticky note whose document begins with a fence by its first line of code as plain words, cut as every name', () => {
+    const fence = '`'.repeat(3)
+    const doc = drawing(['slip'], [])
+    doc.nodes.slip = { ...doc.nodes.slip, kind: 'note', labelAs: 'markdown', label: `${fence}tally\n- plums **4** ${'z'.repeat(400)}\nfigs\n${fence}\n\nafter` }
+    const { name } = said(doc, 'slip')
+    expect(name).toBe(headOf(doc.nodes.slip).name)
+    expect(name.startsWith('- plums **4** zzz')).toBe(true)
+    expect(name).not.toContain(fence)
+    expect(name).not.toContain('tally')
+    expect(name.length).toBeLessThan(400)
+  })
+
   it('has no words for a shape whose explanation is named by a word that every object has, nor for a name that the drawing does not hold', () => {
     const words = (explainedBy: string, explanations?: ArchDocument['explanations']): string => {
       const doc = drawing(['vat'], [])

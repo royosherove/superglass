@@ -69,6 +69,7 @@ export function explanationMarkdown(blocks: readonly ExplanationBlock[], { level
   return blocks
     .map((block) => {
       if (block.block === 'picture') return text(pictureWords(block))
+      if (block.block === 'code') return text(block.text)
       if (block.block === 'heading') return `${'#'.repeat(levelOf(level))} ${markdownLine(block.runs, text)}`
       if (block.block === 'list') return block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : '-'} ${markdownLine(item, text)}`).join('\n')
       return markdownLine(block.runs, text)
@@ -113,6 +114,7 @@ export function explanationHtml(blocks: readonly ExplanationBlock[], { level, te
   return blocks
     .map((block) => {
       if (block.block === 'picture') return htmlPicture(block, text)
+      if (block.block === 'code') return `<p>${text(block.text)}</p>`
       if (block.block === 'heading') return `<h${levelOf(level)}>${htmlLine(block.runs, text)}</h${levelOf(level)}>`
       if (block.block === 'list') {
         const tag = block.ordered ? 'ol' : 'ul'
@@ -125,7 +127,7 @@ export function explanationHtml(blocks: readonly ExplanationBlock[], { level, te
 
 /* ------------------------------------------------------------- plain lines */
 
-/** The blocks as plain lines, with no mark: a line a paragraph, a heading and a list's item ("- …", "1. …"), a picture as its words. */
+/** The blocks as plain lines, with no mark: a line a paragraph, a heading and a list's item ("- …", "1. …"), a picture as its words, a block of code line by line as its letters. */
 export function explanationLines(blocks: readonly ExplanationBlock[]): string[] {
   return blocks
     .flatMap((block) => {

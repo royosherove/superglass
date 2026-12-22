@@ -427,7 +427,7 @@ const spaced = (runs: readonly ExplanationRun[]): ExplanationRun[] => runs.map((
 /** The blocks with a space at the end of the caret's line: a space that was typed and waits for its word. */
 function withSpace(blocks: readonly ExplanationBlock[], caret: Caret): ExplanationBlock[] {
   return blocks.map((block, at) => {
-    if (at !== caret.block || block.block === 'picture') return block
+    if (at !== caret.block || block.block === 'picture' || block.block === 'code') return block
     return block.block === 'list' ? { ...block, items: block.items.map((item, i) => (i === caret.item ? spaced(item) : item)) } : { ...block, runs: spaced(block.runs) }
   })
 }

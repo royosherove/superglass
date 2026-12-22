@@ -19,6 +19,11 @@ describe('the place that a new picture takes in the hand of a note', () => {
 })
 
 describe('the pictures of a note as Done keeps them', () => {
+  it('turn a picture whose line stands between two fences into one that is gone: a line of code names no picture', () => {
+    expect(picturesKept(`${line(1)}\n\n~~~\n${line(2)}\n~~~`, [PNG, JPEG])).toEqual([PNG])
+    expect(placeForPicture(`~~~\n${line(1)}\n~~~`, [PNG])).toBe(0)
+  })
+
   it('turn a picture that no line names into one that is gone, keep the place of every other, and end with a picture that has a line', () => {
     expect(picturesKept(line(2), [PNG, JPEG])).toEqual(['', JPEG])
     expect(picturesKept(line(1), [PNG, JPEG, ''])).toEqual([PNG])

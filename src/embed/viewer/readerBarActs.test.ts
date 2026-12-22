@@ -2,6 +2,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { editCommands } from '../../commands/defs/edit'
+import { layerCommands } from '../../commands/defs/layers'
+import { toolCommands } from '../../commands/defs/tools'
 import { PAN_STEP as PAN_OF_THE_APP, viewCommands, WAYS, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
 import { formatChord, isFunctionKey } from '../../commands/registry'
 import { onScreen } from '../../commands/screen'
@@ -11,7 +14,8 @@ import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { BAR_ACTS, controlOfKey, isTheWayOut, keyOfTheScreen, keyShown, moveTheDrawing, OUT_KEY, outKeyShown, PAN_STEP, turnScreen, typedIntoAField, ZOOM_STEP } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, controlOfTheScreen, isTheWayOut, keyOfTheScreen, keyShown, moveTheDrawing, OUT_KEY, outKeyShown, PAN_STEP, SCREEN_KEYS, screenKeyShown, turnScreen, typedIntoAField, ZOOM_STEP } from './readerBarActs'
+import type { ScreenControl } from './readerBarActs'
 import type { BarControl } from './readerBarWords'
 
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
@@ -243,6 +247,67 @@ describe('the keys of a drawing whose frame has the whole screen', () => {
   })
 })
 
+describe('the keys that are the viewer’s own while its frame has the whole screen', () => {
+  const WORDS = ['layers', 'views', 'out'] as const satisfies readonly ScreenControl[]
+  /** The command of the app that has the same key, and that a reader can never run: each read from the tables of the app. */
+  const NEVER_A_READERS: Record<ScreenControl, { id: string; among: () => { id: string; keys?: readonly string[] }[] }> = {
+    layers: { id: 'layer.addAbove', among: layerCommands },
+    views: { id: 'tool.select', among: toolCommands },
+    out: { id: 'edit.delete', among: editCommands },
+  }
+  /** The three keys as a keyboard sends them: what is typed, and the place of the key. */
+  const PRESSES: [typed: string, place: string][] = [
+    ['l', 'KeyL'],
+    ['v', 'KeyV'],
+    ['Backspace', 'Backspace'],
+  ]
+  const four = (): KeyboardEvent[] => [key('l', 'KeyL'), key('L', 'KeyL', { modifierCapsLock: true }), key('v', 'KeyV'), key('Backspace', 'Backspace')]
+  beforeEach(() => {
+    screen.reset()
+    screen.change(document.documentElement)
+  })
+  afterEach(() => screen.reset())
+
+  it('each key finds its word: l, L under Caps Lock, v and Backspace', () => {
+    expect(four().map(controlOfTheScreen)).toEqual(['layers', 'layers', 'views', 'out'])
+  })
+
+  it('in the small frame the same four answer nothing: there the keys are the page’s', () => {
+    screen.reset()
+    expect(four().map(controlOfTheScreen)).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it('with Shift, Ctrl, Cmd or Alt, and at a repeat of a key held down, a key answers nothing; an event that says no key throws nothing', () => {
+    const held = PRESSES.flatMap(([typed, place]) => ['shiftKey', 'ctrlKey', 'metaKey', 'altKey', 'repeat'].map((with_) => controlOfTheScreen(key(typed, place, { [with_]: true }))))
+    expect(held).toEqual(Array.from({ length: 15 }, () => undefined))
+    expect(controlOfTheScreen(new Event('keydown') as KeyboardEvent)).toBeUndefined()
+  })
+
+  it('a key that says a name and types no letter at the place of L or V answers nothing: a dead key, a key of an input method', () => {
+    expect([key('Dead', 'KeyL'), key('Process', 'KeyL'), key('Process', 'KeyV'), key('Unidentified', 'KeyV')].map(controlOfTheScreen)).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it.each(WORDS)('the key of %s is a key of a command of the app that a reader can never run', (word) => {
+    const { id, among } = NEVER_A_READERS[word]
+    expect(among().find((command) => command.id === id)?.keys).toContain(SCREEN_KEYS[word])
+  })
+
+  it('are no keys of the bar, of the walks and the moves or of the way out; none is a function key and none holds Mod, Ctrl, Alt or Shift', () => {
+    const keys = Object.values(SCREEN_KEYS)
+    const ofTheBar = CONTROLS.flatMap((control) => BAR_ACTS[control].keys)
+    expect([Object.keys(SCREEN_KEYS), keys.filter((chord) => ofTheBar.includes(chord) || chord === OUT_KEY || isFunctionKey(chord) || /Mod|Ctrl|Alt|Shift/.test(chord))]).toEqual([[...WORDS], []])
+    const elsewhere = PRESSES.flatMap(([typed, place]) => [controlOfKey(key(typed, place)), keyOfTheScreen(key(typed, place), 0), keyOfTheScreen(key(typed, place), 3)])
+    expect(elsewhere).toEqual(Array.from({ length: 9 }, () => undefined))
+    expect(WORDS.map(screenKeyShown)).toEqual(keys.map((chord) => formatChord(chord)))
+  })
+
+  it('the letter f answers nothing in any table, and the turn of the screen is the act of no key', () => {
+    const f = key('f', 'KeyF')
+    expect([controlOfKey(f), keyOfTheScreen(f, 0), keyOfTheScreen(f, 3), isTheWayOut(f), controlOfTheScreen(f)]).toEqual([undefined, undefined, undefined, false, undefined])
+    expect(Object.keys(SCREEN_KEYS)).not.toContain('screen')
+  })
+})
+
 describe('a key that is typed into a field', () => {
   /** The key as it comes down in `tag`, heard where the frame hears its keys: at the window. */
   function typedInto(tag: string, typed: string, held: KeyboardEventInit = {}): KeyboardEvent {
@@ -257,30 +322,31 @@ describe('a key that is typed into a field', () => {
   }
   /** Every key that a table of the viewer answers, and the keys of a field that no table answers yet. */
   const KEYS = [...Object.values(BAR_ACTS).flatMap((act) => act.keys.map((chord) => chord.replace('Shift+', ''))), 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home', OUT_KEY, 'Backspace', 'a', 'l', 'v', 'Z', ' ']
-  /** What the three tables of keys answer to a key, for a drawing with `views` saved views. */
-  const answered = (pressed: KeyboardEvent, views: number) => [controlOfKey(pressed), keyOfTheScreen(pressed, views), isTheWayOut(pressed)]
+  /** What the four tables of keys answer to a key, for a drawing with `views` saved views. */
+  const answered = (pressed: KeyboardEvent, views: number) => [controlOfKey(pressed), keyOfTheScreen(pressed, views), isTheWayOut(pressed), controlOfTheScreen(pressed)]
   const SOURCES = join(__dirname)
 
   afterEach(() => screen.reset())
 
   it('is the field’s alone: no table of keys answers it, in the small frame and on the whole screen, with saved views and without', () => {
-    const nothing = [undefined, undefined, false]
+    const nothing = [undefined, undefined, false, undefined]
     const inTheSmallFrame = KEYS.flatMap((typed) => [answered(typedInto('input', typed), 0), answered(typedInto('input', typed), 3)])
     screen.change(document.documentElement)
     const onTheScreen = KEYS.flatMap((typed) => [answered(typedInto('input', typed), 0), answered(typedInto('input', typed), 3), answered(typedInto('textarea', typed), 3)])
     expect([inTheSmallFrame, onTheScreen]).toEqual([inTheSmallFrame.map(() => nothing), onTheScreen.map(() => nothing)])
   })
 
-  it('the same keys are answered where they come down on a control or on the stage: a digit by the bar, an arrow by the whole screen, Escape by the way out', () => {
+  it('the same keys are answered where they come down on a control or on the stage: a digit by the bar, an arrow and the viewer’s own keys by the whole screen, Escape by the way out', () => {
     expect([controlOfKey(typedInto('button', '2')), isTheWayOut(typedInto('div', OUT_KEY)), typedIntoAField(typedInto('button', '2')), typedIntoAField(key('2', 'Digit2'))]).toEqual(['flat', true, false, false])
     screen.change(document.documentElement)
     expect([keyOfTheScreen(typedInto('button', 'ArrowRight'), 2), keyOfTheScreen(typedInto('div', 'ArrowLeft'), 0)]).toEqual([{ walk: 1 }, { move: [-1, 0] }])
+    expect([controlOfTheScreen(typedInto('button', 'l')), controlOfTheScreen(typedInto('button', 'v')), controlOfTheScreen(typedInto('div', 'Backspace'))]).toEqual(['layers', 'views', 'out'])
   })
 
   it('every table of keys asks the one rule: each function of the acts that reads a key, and the acts are the only file of the viewer that reads which key came down', () => {
     const acts = readFileSync(join(SOURCES, 'readerBarActs.ts'), 'utf8')
     const tables = [...acts.matchAll(/export function (\w+)\(pressed: KeyboardEvent.*\n([\s\S]*?)\n\}/g)].filter(([, name]) => name !== 'typedIntoAField')
-    expect(tables.map(([, name]) => name)).toEqual(['controlOfKey', 'keyOfTheScreen', 'isTheWayOut'])
+    expect(tables.map(([, name]) => name)).toEqual(['controlOfKey', 'keyOfTheScreen', 'isTheWayOut', 'controlOfTheScreen'])
     expect(tables.filter(([, , body]) => !body.includes('typedIntoAField(pressed)')).map(([, name]) => name)).toEqual([])
     const sources = readdirSync(SOURCES, { recursive: true, encoding: 'utf8' }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     const readAKey = sources.filter((file) => /pressed\.key\b|chordsFromEvent\(/.test(readFileSync(join(SOURCES, file), 'utf8')))

@@ -89,6 +89,46 @@ test('in AI factory, where no piece of work would take a step, Play sends dots a
   expect(errors).toEqual([])
 })
 
+/** The run beside the dots: whether one is on the stage, how many steps it counts and pieces of work it holds, whether it plays. */
+const runBeside = (page: Page): Promise<{ stands: boolean; steps: number; pieces: number; plays: boolean }> =>
+  page.evaluate(() => {
+    const { run, beats, playing } = window.__app.factory.useRun.getState()
+    return { stands: run !== null, steps: beats as number, pieces: run ? (run.items.length as number) : 0, plays: playing as boolean }
+  })
+
+/** The empty run that presenting and a link that plays leave on a drawing where nothing takes part in a run. */
+const EMPTY_RUN = { stands: true, steps: 0, pieces: 0, plays: false }
+
+test('in AI factory, while presenting a drawing where no piece of work would take a step, Play sends dots beside the empty run that presenting made; a second press takes them away', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=data-flows')
+  await viewAtRest(page)
+  await page.keyboard.press('Shift+5')
+  await expect.poll(() => page.evaluate(() => Boolean(window.__app.useUI.getState().presenting))).toBe(true)
+  await expect.poll(() => runBeside(page)).toEqual(EMPTY_RUN)
+  expect(await dotCount(page)).toBe(0)
+
+  await page.keyboard.press(PLAY_KEY)
+  await seeADotMove(page)
+  expect(await runBeside(page)).toEqual(EMPTY_RUN)
+
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => dotCount(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('in AI factory, on such a drawing opened from a link that plays, an empty run is on the stage and Play sends dots beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=data-flows&play=1')
+  await viewAtRest(page)
+  await expect.poll(() => runBeside(page)).toEqual(EMPTY_RUN)
+
+  await page.keyboard.press(PLAY_KEY)
+  await seeADotMove(page)
+  expect(await runBeside(page)).toEqual(EMPTY_RUN)
+  expect(errors).toEqual([])
+})
+
 test('in AI factory the dots end by themselves once every connector has carried one: Play is then no longer lit, and a press plays them again, in the flat view and in 3D', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=factory&view=build&mode=2d&sample=attack-tree')

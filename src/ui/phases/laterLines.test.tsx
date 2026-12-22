@@ -218,3 +218,30 @@ describe('a press on Take it back', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 })
+
+describe('the line of a shape that has another size from a later phase on', () => {
+  const WIDER = { width: phasesFixture().nodes[REVIEW].size.width + 40 }
+
+  it.each([
+    ['resized, for a size alone', [{ from: PILOT, size: WIDER }], 'From “Pilot” on: resized.'],
+    ['moved and resized', [{ from: PILOT, position: { ...ELSEWHERE }, size: WIDER }], 'From “Pilot” on: moved and resized.'],
+    ['the change of shape and resized', [{ from: PILOT, concept: 'database', size: WIDER }], changesFromSays('Pilot', 'Database', false, true)],
+    ['the change of shape alone where that shape has a size of its own', [{ from: PILOT, concept: 'database' }], changesFromSays('Pilot', 'Database', false)],
+  ] as Array<[string, LaterShape[], string]>)('says %s', (_name, later, sentence) => {
+    mount(saying(later))
+    expect(sentences()).toEqual([sentence])
+    expect(buttons().map((button) => button.textContent)).toEqual([TAKE_IT_BACK])
+  })
+
+  it('a press on its button takes the size back in one step of Undo, and the line goes', () => {
+    mount(saying([{ from: PILOT, size: WIDER }]))
+    const opened = text()
+    press(buttons()[0])
+    expect(doc().nodes[REVIEW].later).toBeUndefined()
+    expect(sentences()).toEqual([])
+    expect(steps()).toBe(1)
+    act(() => useDoc.getState().undo())
+    expect(text()).toBe(opened)
+    expect(sentences()).toEqual([changesFromSays('Pilot', undefined, false, true)])
+  })
+})

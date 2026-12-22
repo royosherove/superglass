@@ -32,7 +32,7 @@ import { keepNote } from './noteDocKeep'
 import { keepModeUsed, modeLastUsed } from './noteDocLastMode'
 import { holdsTheSame, noteThereNow } from './noteDocMeanwhile'
 import type { NoteThere } from './noteDocMeanwhile'
-import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
+import { DRAWING_IS_FULL, FIELD, HOLDS_CODE, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
 import type { Mode } from './noteDocWords'
 import './noteDoc.css'
 
@@ -106,7 +106,8 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   const linked = useMemo(() => newLinks(read.blocks, []), [read])
   /** The steps taken in the look: kept while the way is switched, let go where the Markdown itself is typed into. */
   const looksSteps = useRef(noSteps())
-  const typedAsItLooks = useMemo(() => read.notes.length === 0 && keepsWhatIsRead(read.blocks), [read])
+  const holdsCode = useMemo(() => read.blocks.some((block) => block.block === 'code'), [read])
+  const typedAsItLooks = useMemo(() => read.notes.length === 0 && !holdsCode && keepsWhatIsRead(read.blocks), [read, holdsCode])
   /** As the dialog opens, the way last pressed in this browser; Markdown this once where the note as it opens cannot be typed as it looks. */
   const [mode, setMode] = useState<Mode>(() => (typedAsItLooks ? modeLastUsed() : 'markdown'))
   /** True until the switch is pressed: the look that stands as the dialog opens takes the keyboard, one that a press brings leaves it where it is. */
@@ -340,7 +341,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
             ) : (
               <>
                 <p id={lookLabel} className="note-doc__mind" role="status">
-                  {NOT_AS_IT_LOOKS}
+                  {holdsCode ? HOLDS_CODE : NOT_AS_IT_LOOKS}
                 </p>
                 {look}
               </>

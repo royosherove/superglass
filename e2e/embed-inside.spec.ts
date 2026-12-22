@@ -383,7 +383,7 @@ test('Escape brings the reader out of the diagram inside, as Out does, and the h
   expect(said).toEqual([])
 })
 
-test('while the frame has the whole screen Escape is the browser’s: the reader stays inside and the hint of Out names no key; back in the page the key brings them out', async ({ page }) => {
+test('while the frame has the whole screen Escape is the browser’s: the reader stays inside and the hint of Out names the key of the whole screen; back in the page Escape brings them out', async ({ page }) => {
   const { stage, frame, said } = await opened(page)
   await intoTheOven(page, stage, frame)
   await hearTheKeys(stage)
@@ -391,7 +391,7 @@ test('while the frame has the whole screen Escape is the browser’s: the reader
   const screen = stage.locator('[data-control="screen"]')
   await screen.click()
   await expect.poll(onTheScreen).toBe('IFRAME')
-  await expect.poll(() => out(stage).getAttribute('title')).toBe(null)
+  await expect(out(stage)).toHaveAttribute('title', /^Out \(\S+\)$/)
   await page.keyboard.press('Escape')
   await expect.poll(() => keysHeard(stage)).toEqual([['Escape', false]])
   expect([await onTheScreen(), (await handle(stage, '__held')).open]).toEqual(['IFRAME', diagram.nodes.n_oven.explodesTo])

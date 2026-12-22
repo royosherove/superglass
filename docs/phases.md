@@ -100,9 +100,10 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   a shape with its handles, show an earlier phase.
 - **A shape has one name, size and look.** A change of one shows in every phase. With a later phase in hand the
   status bar says so the first time: '"Review" changed in every phase: a shape has one name, size and look.'
-- **Take a change of one phase back.** The options of a shape that moves or changes shape in a later phase say
-  so under "About it", one line for each such phase: 'From "Pilot" on: moved.' Press "Take it back" beside the
-  line: from that phase on the shape is drawn as the phase before draws it. Undo puts the change back.
+- **Take a change of one phase back.** The options of a shape that moves, changes shape or has another size in
+  a later phase say so under "About it", one line for each such phase: 'From "Pilot" on: moved.', or 'From
+  "Pilot" on: moved and resized.' Press "Take it back" beside the line: from that phase on the shape is drawn as
+  the phase before draws it. Undo puts the change back.
 - **Take changes back for several shapes, or keep them for every phase.** Select the shapes and open the list of
   commands with Ctrl+K (Cmd+K on a Mac), or right-click one of them and open "More". "Take back what changes in
   this phase" draws them, from the phase shown on, as the phase before draws them. "Draw the selected shapes the
@@ -117,6 +118,16 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
   for an earlier phase. "All phases at once" draws it where it
   starts. To turn or resize such a shape with its handles, or to arrange it with others, show an earlier phase.
+- **A drawing file can give a shape another size from a later phase on.** In the file, add "size" with a
+  "width", a "depth" or a "height", or several of them, to an entry of the shape's "later":
+  `"later": [{ "from": "p_pilot", "size": { "width": 120 } }]`. With that phase shown, and with every phase
+  after it until one gives another size, the shape is drawn in that size, on the stage and in the pictures of
+  that phase. Every earlier phase draws it in the size it starts with, and a measure that the entry leaves out
+  stays as it was. An older copy of the app does not know "size" there: it says so when it opens the file, draws
+  the shape in the size it starts with in every phase, and a save from it leaves that size out. The handles and
+  the fields Width, Depth and Height do not write such a size yet: a resize made with them changes the size the
+  shape starts with, also while a later phase is shown. A phase that gives that measure itself keeps its own,
+  so while such a phase is shown the shape on the stage does not change.
 
 ## Rename, reorder and remove a phase
 

@@ -1,9 +1,10 @@
-import { factoryGraph, openScenario, useRun } from '../factory'
+import { factoryGraph, openScenario } from '../factory'
 import { playable } from '../factory/playable'
 import type { ArchDocument, ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { whyNoLoopTravels } from './loopsPlay'
+import { runHoldsStage } from './runHoldsStage'
 import { arrivingNow, carriesFlow } from './runtime'
 import { buildTopology } from './topology'
 
@@ -42,10 +43,11 @@ export function flowsWouldPlay(): boolean {
 }
 
 /**
- * True where a press of Play makes no run and something plays alone instead: no run is on the stage, no piece of
- * work would take a step under the scenario in hand, and a dot or the arrowhead of a loop would travel.
+ * True where a press of Play makes no run and something plays alone instead: no run has the stage
+ * (./runHoldsStage.ts), no piece of work would take a step under the scenario in hand, and a dot or the arrowhead
+ * of a loop would travel.
  */
 export function wouldPlayAlone(): boolean {
-  if (useRun.getState().run !== null || playable(factoryGraph(), openScenario()).can) return false
+  if (runHoldsStage() || playable(factoryGraph(), openScenario()).can) return false
   return flowsWouldPlay() || whyNoLoopTravels() === null
 }

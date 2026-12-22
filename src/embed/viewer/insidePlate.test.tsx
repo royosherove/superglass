@@ -7,14 +7,14 @@ import { installScreenStandIn } from '../../commands/screenStandIn'
 import { INSIDE, OUT } from '../../factory/words/leanLines'
 import type { ArchDocument } from '../../model/types'
 import { createLayer } from '../../model/defaults'
-import { LIMITS } from '../../model/validate'
+import { LIMITS, serializeDocument } from '../../model/validate'
 import { whenDiagramSteady } from '../../scene/diagramTransition'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { InsideRow } from '../../ui/whatIs/InsideRow'
 import { InsidePlate, LINE_STANDS } from './insidePlate'
 import { drawingOfTwoLevels, IN_THE_MILL, IN_THE_SIEVE, MILL, SIEVE } from './insideTestkit'
 import { INSIDE_WORDS } from './insideWords'
-import { outKeyShown, turnScreen } from './readerBarActs'
+import { outKeyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
 import { BAR_WIDE, roomOfTheBar, SECOND_ROW } from './readerBarShows'
 import { takeBack, useWayInside } from './wayInside'
 
@@ -260,14 +260,14 @@ describe('Escape, for a reader who is inside a shape', () => {
     expect([atTheTop.defaultPrevented, back.defaultPrevented, plate()]).toEqual([false, false, null])
   })
 
-  it('is left to the browser while the frame has the whole screen: the reader stays inside, and the hint of Out names no key then', async () => {
+  it('is left to the browser while the frame has the whole screen: the reader stays inside, and the hint of Out names Backspace then', async () => {
     drawnOver(drawingOfTwoLevels())
     goesIn(MILL)
     expect([out()?.title, out()?.getAttribute('aria-keyshortcuts')]).toEqual([`Out (${outKeyShown()})`, 'Escape'])
     await act(() => turnScreen())
     const pressed = await keyDown('Escape')
     expect([plate()?.getAttribute('aria-label'), pressed.defaultPrevented]).toEqual(['Inside Mill', false])
-    expect([out()?.title, out()?.getAttribute('aria-keyshortcuts')]).toEqual(['', null])
+    expect([out()?.title, out()?.getAttribute('aria-keyshortcuts')]).toEqual([`Out (${screenKeyShown('out')})`, SCREEN_KEYS.out])
     await act(() => turnScreen())
     await keyDown('Escape')
     expect(plate()).toBeNull()
@@ -278,5 +278,46 @@ describe('Escape, for a reader who is inside a shape', () => {
     goesIn(MILL)
     const others = [await keyDown('Enter'), await keyDown('Escape', { shiftKey: true }), await keyDown('Escape', { ctrlKey: true }), await keyDown('Escape', { metaKey: true }), await keyDown('Escape', { altKey: true })]
     expect([plate()?.getAttribute('aria-label'), others.map((pressed) => pressed.defaultPrevented)]).toEqual(['Inside Mill', [false, false, false, false, false]])
+  })
+
+  describe('and Backspace, while the frame has the whole screen', () => {
+    /** The drawing as it is held: what a file of it would say, and the mark of unsaved changes. */
+    const held = () => [serializeDocument(useDoc.getState().doc), useDoc.getState().dirty]
+
+    it('goes out one level a press of the key: two levels deep, two presses bring the reader to the top, and the drawing is as it was', async () => {
+      drawnOver(drawingOfTwoLevels())
+      const before = held()
+      goesIn(MILL)
+      goesIn(SIEVE)
+      await act(() => turnScreen())
+      const first = await keyDown('Backspace')
+      expect([plate()?.getAttribute('aria-label'), first.defaultPrevented]).toEqual(['Inside Mill', true])
+      const second = await keyDown('Backspace')
+      expect([plate(), second.defaultPrevented, held()]).toEqual([null, true, before])
+    })
+
+    it('held down goes out one level, not one at every repeat of the key', async () => {
+      drawnOver(drawingOfTwoLevels())
+      goesIn(MILL)
+      goesIn(SIEVE)
+      await act(() => turnScreen())
+      await keyDown('Backspace')
+      const again = await keyDown('Backspace', { repeat: true })
+      expect([plate()?.getAttribute('aria-label'), again.defaultPrevented]).toEqual(['Inside Mill', false])
+    })
+
+    it('is not taken at the top diagram', async () => {
+      drawnOver(drawingOfTwoLevels())
+      await act(() => turnScreen())
+      const atTheTop = await keyDown('Backspace')
+      expect([atTheTop.defaultPrevented, plate()]).toEqual([false, null])
+    })
+
+    it('is the page’s own in the small frame: inside a shape it is not taken, and the reader stays inside', async () => {
+      drawnOver(drawingOfTwoLevels())
+      goesIn(MILL)
+      const pressed = await keyDown('Backspace')
+      expect([plate()?.getAttribute('aria-label'), pressed.defaultPrevented]).toEqual(['Inside Mill', false])
+    })
   })
 })

@@ -177,16 +177,22 @@ function laid(theme: string, shape: NodeItem, choices: readonly KindChoice[]): N
 }
 
 /**
+ * `shape` as one change of shape ALONE makes it (`laid`): what an entry says beside its change of shape is held
+ * against this, by whoever lays it, settles it or says it. The same object for no change and for one that no
+ * shape can be from a later phase on.
+ */
+export function withSortAlone(theme: string, shape: NodeItem, choice: KindChoice | undefined): NodeItem {
+  return choice && canBeLater(choice) ? laid(theme, shape, [choice]) : shape
+}
+
+/**
  * THE ONE ORDER in which entries are laid, for a shape as of a phase and for the settler of memory: `shape` with
- * these entries laid whole, each from the one before, of each first its change of shape (`laid`; one that no
- * shape can be from a later phase on is passed over), then what else it says (`withDiffers`). The shape handed
- * is never written, and the same object is answered where no entry lays anything.
+ * these entries laid whole, each from the one before, of each first its change of shape (`withSortAlone`), then
+ * what else it says (`withDiffers`). The shape handed is never written, and the same object is answered where no
+ * entry lays anything.
  */
 function laidWhole(theme: string, shape: NodeItem, entries: readonly LaterShape[]): NodeItem {
-  return entries.reduce((now, entry) => {
-    const choice = choiceOf(entry)
-    return withDiffers(choice && canBeLater(choice) ? laid(theme, now, [choice]) : now, entry)
-  }, shape)
+  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, choiceOf(entry)), entry), shape)
 }
 
 /** An answer of `laterAsOf` and what it was worked out from: the pictures there were, and each ready-made shape as the catalogue handed it. */
@@ -771,6 +777,7 @@ const LATER_REPAIRS = {
   twice: ['it changes twice from the same phase; kept the first change', (n) => `it changes more than once from the same phase; kept the first change of each phase and removed ${n} others`],
   same: ['it changes into the shape that it already is; removed that change', (n) => `it changes ${n} times into the shape that it already is; removed those changes`],
   place: ['it moves from a phase on to the place where it stands already; removed that move', (n) => `it moves ${n} times from a phase on to the place where it stands already; removed those moves`],
+  size: ['it is resized from a phase on to a width, a depth or a height that it has already; removed that value', (n) => `it is resized from a phase on to ${n} widths, depths or heights that it has already; removed those values`],
 } as const satisfies Record<string, LaterRepair>
 
 /** A shape's changes of shape, held against its own two fields and the phases that are there. */
@@ -824,27 +831,32 @@ interface LaterWent {
 
 /**
  * Of entries in the order of the phases, what of each makes the shape something that it is not already just
- * before: a change of shape into what the shape is goes, and so does a place where it stands; an entry that is
- * left saying nothing goes whole, and one of which everything stays is the same object. With how many changes
- * of shape went, and how many values of what else differs.
+ * before: a change of shape into what the shape is goes; what else the entry says is held against the shape as
+ * the change of shape that stays makes it by itself (`withSortAlone`, as `laidWhole` lays it), so a place where
+ * it stands goes, and so does a measure of a size that it then has. An entry that is left saying nothing goes
+ * whole, and one of which everything stays is the same object. With how many changes of shape went (`same`),
+ * how many measures of a size (`sized`), and how many values of what else differs (`there`).
  */
-export function thatChange(shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number } {
+export function thatChange(theme: string, shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number; sized: number } {
   const kept: LaterShape[] = []
   let [sort, drawn]: [Pick<NodeItem, 'concept' | 'kind'>, NodeItem] = [shape, shape]
-  let [same, there] = [0, 0]
+  let [same, there, sized] = [0, 0, 0]
   for (const entry of entries) {
     const choice = choiceOf(entry)
     const changes = choice !== undefined && !isAlready(sort, choice) ? choice : undefined
-    const { differs, went } = differing(drawn, entry)
+    const made = withSortAlone(theme, drawn, changes)
+    const { differs, went } = differing(made, entry)
+    const measures = differing(made, { size: entry.size }).went
     if (choice !== changes) same++
-    there += went
+    there += went - measures
+    sized += measures
     const left = laterEntry(entry.from, changes, differs)
     if (left === undefined) continue
     kept.push(choice === changes && went === 0 ? entry : left)
     if (changes) sort = 'concept' in changes ? { concept: changes.concept, kind: sort.kind } : { kind: changes.kind }
-    drawn = withDiffers(drawn, differs)
+    drawn = withDiffers(made, differs)
   }
-  return { kept, same, there }
+  return { kept, same, there, sized }
 }
 
 /** Writes the changes of shape that stay: a list that is left empty goes, and a list that says what it said is left as it is. */
@@ -858,11 +870,11 @@ function writeLater(shape: NodeItem, kept: LaterShape[]): void {
  * stays that stands (`sortLater`) and that makes the shape something it is not already just before. What stays
  * is in the order of the phases; a list that is left empty goes. Each kind of repair is said once, with its count.
  */
-function settleLater(node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
+function settleLater(theme: string, node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
   if (node.later === undefined) return
   const { early, standing, fell } = sortLater(node.later, node, ranks)
-  const { kept, same, there } = thatChange(node, standing)
-  const counts: Record<keyof typeof LATER_REPAIRS, number> = { none: fell.none.length, gone: fell.gone.length, twice: fell.twice.length, early: early.length, same, place: there }
+  const { kept, same, there, sized } = thatChange(theme, node, standing)
+  const counts: Record<keyof typeof LATER_REPAIRS, number> = { none: fell.none.length, gone: fell.gone.length, twice: fell.twice.length, early: early.length, same, place: there, size: sized }
   for (const [repair, [one, several]] of Object.entries(LATER_REPAIRS) as Array<[keyof typeof LATER_REPAIRS, LaterRepair]>) {
     if (counts[repair] > 0) say(counts[repair] === 1 ? one : several(counts[repair]))
   }
@@ -890,7 +902,7 @@ export function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<I
   const { early, standing, fell } = sortLater(shape.later, shape, ranks)
   const made = laidWhole(theme, shape, early)
   if (made !== shape) takeOn(shape, made)
-  const { kept, same } = thatChange(shape, standing)
+  const { kept, same } = thatChange(theme, shape, standing)
   writeLater(shape, kept)
   const gone = [...fell.none, ...fell.gone, ...fell.twice]
   return { changes: changesOfShape(gone) + same, places: placesSaid(gone) + placesSaid(standing) - placesSaid(kept) }
@@ -1032,6 +1044,7 @@ export function cleanPhases(doc: ArchDocument, written: readonly WrittenPhase[],
   const phases = written.map(({ phase, changes }) => phaseWith(phase.id, phase.name, phase.about, changesRead(phase.id, changes, say, readChange)))
   if (phases.length > 0) doc.phases = phases
   const ranks = ranksOf(phases)
+  const theme = shapeThemeOf(doc)
   for (const [diagram, content] of diagramsById(doc)) {
     const within = diagram === null ? '' : ` in diagram "${diagram}"`
     const each: Array<[noun: string, items: Phased & { id: ID }]> = [
@@ -1039,7 +1052,7 @@ export function cleanPhases(doc: ArchDocument, written: readonly WrittenPhase[],
       ...Object.values(content.edges).map((edge): [string, EdgeItem] => ['Connector', edge]),
     ]
     for (const [noun, item] of each) settleMarks(item, ranks, (why) => say(`${noun} "${item.id}"${within}: ${why}.`))
-    for (const node of Object.values(content.nodes)) settleLater(node, ranks, (why) => say(`Shape "${node.id}"${within}: ${why}.`))
+    for (const node of Object.values(content.nodes)) settleLater(theme, node, ranks, (why) => say(`Shape "${node.id}"${within}: ${why}.`))
   }
 }
 

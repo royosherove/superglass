@@ -9,14 +9,15 @@ import { kindName } from '../../model/shapeWords'
 import type { ArchDocument } from '../../model/types'
 import { playRefused } from '../../sim/loopsPlay'
 import { flowsWouldPlay } from '../../sim/playsAlone'
+import { runHoldsStage } from '../../sim/runHoldsStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 
 /*
  * WHAT THE GREY “Play” OF THE TOOL LINE SAYS (./ToolLine.tsx). It is grey only where nothing could move: no
  * piece of work can be played (../../factory/playable.ts), no connector carries data for the flows to play alone
- * (../../sim/playsAlone.ts), which they do only while no run is on the stage, and no loop would travel either
- * (../../sim/loopsPlay.ts).
+ * (../../sim/playsAlone.ts), which they do only while no run has the stage (../../sim/runHoldsStage.ts), and no
+ * loop would travel either (../../sim/loopsPlay.ts).
  */
 
 /**
@@ -32,17 +33,17 @@ function whyNot({ can, stuckAt }: Playable, doc: ArchDocument): string | null {
 
 /**
  * Why Play has nothing to play on the drawing on the stage under the scenario in hand, as the grey “Play” says
- * it; null where a piece of work can be played, the flows would play alone, or a loop would travel. A run on the
- * stage has the stage and no dot is sent beside it, so the flows count only while none stands there. Asked again
- * whenever the drawing changes, a run comes onto the stage or leaves it, and whenever another scenario is taken
- * in hand or other shapes are shown: those are the window's choices, so their change draws the component anew.
+ * it; null where a piece of work can be played, the flows would play alone, or a loop would travel. No dot is
+ * sent beside a run that has the stage, so the flows count only while none has it. Asked again whenever the
+ * drawing changes, a run comes to have the stage or loses it, and whenever another scenario is taken in hand or
+ * other shapes are shown: those are the window's choices, so their change draws the component anew.
  */
 export function useNothingToPlay(): string | null {
   useUI((ui) => ui.scenarioId)
   useUI((ui) => ui.shownNodeIds)
-  const runStands = useRun(({ run }) => run !== null)
+  const runHasStage = useRun(runHoldsStage)
   return useDoc(({ doc }) => {
     const why = whyNot(playable(factoryGraph(), openScenario()), doc)
-    return why && (runStands || !flowsWouldPlay()) ? playRefused(why) : null
+    return why && (runHasStage || !flowsWouldPlay()) ? playRefused(why) : null
   })
 }

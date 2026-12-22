@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import { AS_NOTE, readExplanation } from '../../model/explanationRead'
+import type { ReadAs } from '../../model/explanationRead'
 import { blocksOfMarks } from '../../model/explanationMarks'
 import type { ExplanationBlock } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
@@ -30,9 +31,10 @@ const MAY: Record<string, readonly string[]> = {
   a: ['href', 'target', 'rel'],
   img: ['src', 'alt', 'decoding', 'style'],
   button: ['type', 'class', 'aria-label'],
+  pre: ['class'],
 }
 /** The only classes it writes: none of them comes from the data. */
-const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing']
+const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing', 'explain__code']
 /** A picture as the page may show one: embedded, of one of four kinds. */
 const EMBEDDED = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 
@@ -40,8 +42,8 @@ const u = (hex: string): string => String.fromCharCode(Number.parseInt(hex, 16))
 const text = (words: string, more: object = {}): unknown[] => [{ block: 'text', runs: [{ text: words, ...more }] }]
 
 /** Draws blocks as they are handed over, and holds every element of the page to `MAY`. */
-function page(blocks: unknown, live: boolean): HTMLElement {
-  const html = renderToStaticMarkup(<Explanation blocks={blocks as ExplanationBlock[]} live={live} />)
+function page(blocks: unknown, live: boolean, as?: ReadAs): HTMLElement {
+  const html = renderToStaticMarkup(<Explanation blocks={blocks as ExplanationBlock[]} live={live} as={as} />)
   const body = new DOMParser().parseFromString(`<!doctype html><body>${html}</body>`, 'text/html').body
   for (const el of body.querySelectorAll('*')) {
     const tag = el.tagName.toLowerCase()
@@ -304,5 +306,40 @@ describe('what a picture says to whoever cannot see it', () => {
   it('in the place of a picture that is gone is what it showed and that it is missing, as words of the page', () => {
     const markup = renderToStaticMarkup(<Explanation blocks={[{ block: 'picture', alt: 'The gate' }, { block: 'picture', alt: '' }]} live={false} />)
     expect(markup).toBe(`<div class="explain"><p class="explain__missing" dir="auto"><strong>The gate</strong><span>${PICTURE_MISSING}</span></p><p class="explain__missing" dir="auto"><span>${PICTURE_MISSING}</span></p></div>`)
+  })
+})
+
+describe('a block of code', () => {
+  /** The letters of a web page, a script among them, written by their numbers. */
+  const tag = (name: string): string => `${u('3c')}${name}${u('3e')}`
+  const MARKUP = `${tag('b')}plums${tag('/b')} ${tag('script')}crates(4)${tag('/script')} ${u('3c')}img src=x onerror=crates(4)${u('3e')} ${u('26')}amp;`
+  const code = (text: string): unknown[] => [{ block: 'code', text }]
+
+  it('is one pre with its one class and no attribute from the data, where a note is drawn', () => {
+    const body = page(code('plums  4\n\tfigs 3'), true, AS_NOTE)
+    const pre = [...body.querySelectorAll('pre')]
+    expect(pre).toHaveLength(1)
+    expect([...pre[0].attributes].map(({ name, value }) => `${name}=${value}`)).toEqual(['class=explain__code'])
+    expect(pre[0].textContent).toBe('plums  4\n\tfigs 3')
+    expect(pre[0].parentElement?.className).toBe('explain')
+  })
+
+  it('holds the markup of a web page as one text node: no element is made of its letters', () => {
+    const pre = page(code(MARKUP), true, AS_NOTE).querySelector('pre')
+    expect(pre?.childNodes).toHaveLength(1)
+    expect(pre?.firstChild?.nodeType).toBe(3)
+    expect(pre?.textContent).toBe(MARKUP)
+    expect(pre?.querySelectorAll('*')).toHaveLength(0)
+  })
+
+  it('carries nothing of a key beside its text', () => {
+    const body = page([{ block: 'code', text: 'plums 4', class: 'x', style: 'color:red', dir: 'rtl', runs: [{ text: 'figs', link: 'https://crates.example/' }] }], true, AS_NOTE)
+    expect(body.querySelectorAll('a')).toHaveLength(0)
+    expect(body.textContent).toBe('plums 4')
+  })
+
+  it('is not drawn on a card, nor wherever an explanation is drawn', () => {
+    expect(page(code('plums 4'), false).querySelector('.explain')?.childNodes).toHaveLength(0)
+    expect(page([...text('before'), ...code(MARKUP), ...text('after')], true).textContent).toBe('beforeafter')
   })
 })

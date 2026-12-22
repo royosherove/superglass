@@ -112,6 +112,9 @@ function rowOf(block: ExplanationBlock): NoteDocRow {
       return pictureRow(block)
     case 'text':
       return rowOfRuns(said(block.runs), 1, false)
+    case 'code':
+      // Its lines as plain words of the note: one text with no runs, and a tab one blank.
+      return { text: block.text.replace(/\t/g, ' '), scale: 1, bold: false }
   }
 }
 

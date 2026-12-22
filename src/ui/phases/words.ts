@@ -291,12 +291,14 @@ export function sameAgainSays(one: boolean): string {
 
 /**
  * A line of the options of a shape that changes from a later phase on: the phase between its marks, then what
- * changes there: the sort of shape that it is from then on (`to`: the one word that the model has for it), that
- * it stands elsewhere, or both.
+ * changes there, in one order: the sort of shape that it is from then on (`to`: the one word that the model has
+ * for it), that it stands elsewhere, and that it has another size.
  */
-export function changesFromSays(phase: string, to: string | undefined, moved: boolean): string {
-  const what = [...(to === undefined ? [] : [changedTo(to)]), ...(moved ? ['moved'] : [])].join(' and ')
-  return `From ${nameInRoom(phase, NAME_ROOM_ALONE)} on: ${what}.`
+export function changesFromSays(phase: string, to: string | undefined, moved: boolean, resized = false): string {
+  const what = [...(to === undefined ? [] : [changedTo(to)]), ...(moved ? ['moved'] : []), ...(resized ? ['resized'] : [])]
+  // "A, B and C", joined here: the file that joins the names of shapes so loads what the first screen does not need.
+  const inOrder = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0]
+  return `From ${nameInRoom(phase, NAME_ROOM_ALONE)} on: ${inOrder}.`
 }
 
 /** The button beside such a line: a press takes away what the shape says from that phase on. */

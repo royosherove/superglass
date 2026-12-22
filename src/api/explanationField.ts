@@ -71,7 +71,7 @@ function unlinked(runs: readonly ExplanationRun[]): ExplanationRun[] {
 
 function withoutLinks(block: ExplanationBlock): ExplanationBlock {
   if (block.block === 'list') return { ...block, items: block.items.map(unlinked) }
-  return block.block === 'picture' ? block : { ...block, runs: unlinked(block.runs) }
+  return block.block === 'picture' || block.block === 'code' ? block : { ...block, runs: unlinked(block.runs) }
 }
 
 const hasLink = (block: ExplanationBlock): boolean => linesOf(block).some((runs) => runs.some((run) => run.link !== undefined))

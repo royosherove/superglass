@@ -86,7 +86,7 @@ describe('the layers in the bar of a reader', () => {
     const three = [names(), word()?.textContent, word()?.getAttribute('aria-label'), word()?.getAttribute('aria-expanded'), word()?.parentElement?.previousElementSibling?.tagName, word()?.getAttribute('aria-keyshortcuts')]
     act(() => useDoc.getState().setDocument({ ...storeys(), layers: [createLayer('Mid', 1, 'mid'), { ...createLayer('Top', 2, 'top'), visible: false }] }))
     expect([three, names()]).toEqual([
-      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'find', 'screen'], LAYER_WORDS.shows, LAYER_WORDS.does, 'false', 'SPAN', null],
+      [['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'find', 'screen'], LAYER_WORDS.shows, LAYER_WORDS.does, 'false', 'SPAN', 'L'],
       ['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'find', 'screen'],
     ])
   })
