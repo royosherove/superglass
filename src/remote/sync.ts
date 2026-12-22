@@ -18,7 +18,7 @@ import { repairNote } from '../persistence/notify'
 import { forgetWorkspaceDiagram, listWorkspaceDiagram, noteWorkspaceDiagram } from '../persistence/opened'
 import { isHeldByWorkspace, workspaceHolds } from '../persistence/replace'
 import { useRun } from '../factory/runStore'
-import { useTake } from '../record/takeSession'
+import { takeIsShown } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
 import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
@@ -733,7 +733,7 @@ class Session {
     if (this.reportTimer !== null) clearTimeout(this.reportTimer)
     this.reportTimer = setTimeout(() => {
       this.reportTimer = null
-      if (useTake.getState().phase === 'playing') return
+      if (takeIsShown()) return
       if (looks > 0 && !useRun.getState().playing && playbackIsAnimating()) this.reportView(looks - 1)
       const body = JSON.stringify({ view: currentViewState() })
       if (body === this.reported) return
@@ -945,6 +945,11 @@ class Session {
     this.stops.push(
       () => window.removeEventListener('pagehide', leave),
       () => document.removeEventListener('visibilitychange', onHidden),
+      // A capture is about to lay its own frames on the drawing, for as long as it takes. What waits is sent
+      // first, as the person left it: `save` sends nothing of what a capture lays.
+      useUI.subscribe((ui, previous) => {
+        if (ui.exporting && !previous.exporting) flush()
+      }),
     )
   }
 

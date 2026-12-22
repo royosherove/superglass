@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
 import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /*
  * A replay and a way out of a diagram, by the hand alone at 1280 x 720. A person stands in the diagram inside a
  * shape, has a take of it and has drawn two shapes more since. Leaving the diagram while Play is pressed, or
- * by its chord in the middle of the replay with the keyboard on the replay's own button, leaves from their
- * drawing: the shape keeps all that they drew inside, and Undo has the steps that it had.
+ * by its chord after the replay, leaves from their drawing: the shape keeps all that they drew inside, and Undo
+ * has the steps that it had. A chord, a paste or a key held down in the middle of a replay is spent on the
+ * replay: the chord ends it and does nothing else. And a take holds the phase in hand and the layers in focus:
+ * the replay shows them, and after it the person looks at what they looked at before Play.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -67,7 +69,7 @@ async function insideWithATake(page: Page): Promise<{ shape: string; before: Awa
     })
   }
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, DISCARD])
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
   await draws(page, 'After Stop, one', 6)
   await draws(page, 'After Stop, two', 12)
   await viewAtRest(page)
@@ -87,23 +89,143 @@ test('Escape and a press on Play at once: the diagram is left from the drawing o
   await page.mouse.click(play.x + play.width / 2, play.y + play.height / 2)
 
   await expect.poll(() => stands(page, shape)).toEqual({ ...before, open: null })
-  expect(await reads(page)).toEqual([PLAY, DISCARD])
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
   expect(errors).toEqual([])
 })
 
-test('the chord that leaves a diagram, pressed in mid replay with the keyboard on the button of the replay: the replay ends first, and the diagram is left from the drawing of the person', async ({ page }) => {
-  const errors = await openApp(page, BASIC)
-  const { shape, before } = await insideWithATake(page)
-  const leave = (await chordOf(page, 'diagram.close')).replace('Mod', 'ControlOrMeta')
-
+/** Play by Enter with the keyboard on the button, and the replay is in its middle. */
+async function inMidReplay(page: Page, shape: string, steps: number): Promise<void> {
   await corner(page).getByRole('button', { name: PLAY }).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => reads(page)).toEqual([STOP, DISCARD])
   await page.waitForTimeout(600)
-  expect(await stands(page, shape)).toMatchObject({ held: true, capture: true, steps: before.steps })
-  await page.keyboard.press(leave)
+  expect(await stands(page, shape)).toMatchObject({ held: true, capture: true, steps })
+}
 
-  await expect.poll(() => stands(page, shape)).toEqual({ ...before, open: null })
-  expect(await reads(page)).toEqual([PLAY, DISCARD])
+for (const [what, command, after] of [
+  ['that leaves a diagram', 'diagram.close', { open: null }],
+  ['of Undo', 'edit.undo', { names: ['After Stop, one', 'In the take'] }],
+] as const) {
+  test(`the chord ${what}, pressed in mid replay with the keyboard on the button of the replay: the replay ends and the chord does nothing else; pressed again it does its work on the drawing of the person`, async ({ page }) => {
+    const errors = await openApp(page, BASIC)
+    const { shape, before } = await insideWithATake(page)
+    const chord = (await chordOf(page, command)).replace('Mod', 'ControlOrMeta')
+
+    await inMidReplay(page, shape, before.steps)
+    await page.keyboard.press(chord)
+    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    expect(await stands(page, shape)).toEqual(before)
+
+    await page.keyboard.press(chord)
+    await expect.poll(async () => ({ ...(await stands(page, shape)), steps: 0 })).toEqual({ ...before, ...after, steps: 0 })
+    if (command === 'edit.undo') expect((await stands(page, shape)).steps).toBe(before.steps - 1)
+    expect(errors).toEqual([])
+  })
+}
+
+test('Enter held down on Play starts the replay once: its repeats neither stop it nor, after its end, start it again; a paste with no key in mid replay ends it and pastes nothing', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  const { shape, before } = await insideWithATake(page)
+
+  await corner(page).getByRole('button', { name: PLAY }).focus()
+  await page.keyboard.down('Enter')
+  await expect.poll(() => reads(page)).toEqual([STOP, DISCARD])
+  // A key that is down again without having come up is a repeat of it.
+  for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
+  expect([await reads(page), (await stands(page, shape)).capture]).toEqual([[STOP, DISCARD], true])
+  // The take runs out with the key still down.
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
+  expect(await stands(page, shape)).toEqual(before)
+  await page.keyboard.up('Enter')
+
+  await inMidReplay(page, shape, before.steps)
+  const spent = await page.evaluate(() => !document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })))
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  expect([spent, await stands(page, shape)]).toEqual([true, before])
+  expect(errors).toEqual([])
+})
+
+test('a press of the pointer on a shape and on a button of the page in mid replay ends the replay and presses neither: nothing is selected and the view stays flat; the next press is the page’s', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  const { shape, before } = await insideWithATake(page)
+  const looks = () => page.evaluate(() => [window.__app.useUI.getState().selection.nodeIds.length, window.__app.useUI.getState().viewMode])
+  const inside = (await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0])) as string
+  const turn3D = page.locator('button[data-command="view.toggleMode"]').first()
+  expect(await looks()).toEqual([0, '2d'])
+
+  for (const press of [async () => page.mouse.click(...Object.values(await shapeOnPage(page, inside)) as [number, number]), () => turn3D.click()]) {
+    await inMidReplay(page, shape, before.steps)
+    await press()
+    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    expect([await looks(), await stands(page, shape)]).toEqual([[0, '2d'], before])
+  }
+  await turn3D.click()
+  await expect.poll(looks).toEqual([0, '3d'])
+  expect(errors).toEqual([])
+})
+
+const PHASED = 'app=basic&sample=ticket-in-three-phases&mode=2d&shell=lean'
+const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
+/** What is looked at: the phase in hand and the one on the stage, how many shapes show, the layers in focus, and what the tab keeps of phases. */
+const looksAt = (page: Page) =>
+  page.evaluate(() => {
+    const { phaseAt, phaseHolds, shownNodeIds, focusLayerIds, activeLayerId } = window.__app.useUI.getState()
+    const kept = Object.keys(sessionStorage)
+      .filter((key) => /phase/i.test(key))
+      .map((key) => sessionStorage.getItem(key))
+    return { phase: phaseAt as string | null, onStage: (phaseHolds?.phase ?? null) as string | null, shown: (shownNodeIds?.length ?? null) as number | null, focus: focusLayerIds as string[], active: activeLayerId as string, kept }
+  })
+/** Waits, looking in every frame, until a replay shows this phase in hand and this many layers in focus. */
+const replayShows = (page: Page, at: string | null, focus: number) =>
+  page.waitForFunction(
+    ([phaseAt, layers]) => {
+      const ui = window.__app.useUI.getState()
+      return ui.exporting && ui.phaseAt === phaseAt && (ui.phaseHolds?.phase ?? null) === phaseAt && ui.focusLayerIds.length === layers
+    },
+    [at, focus] as const,
+  )
+
+test('a press on a phase and a layer put in focus while recording are in the take: the replay shows each from its time on, and after it the phase in hand and the focus are as before Play', async ({ page }) => {
+  const errors = await openApp(page, PHASED)
+  await viewAtRest(page)
+  await page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name: RECORD, exact: true }).click()
+  await phase(page, 'Today').click()
+  await expect(phase(page, 'Today')).toBeChecked()
+  await viewAtRest(page)
+  const atPress = await looksAt(page)
+  expect(atPress).toMatchObject({ onStage: atPress.phase, focus: [] })
+
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await page.waitForTimeout(500)
+  await phase(page, 'Pilot').click()
+  await expect(phase(page, 'Pilot')).toBeChecked()
+  await page.waitForTimeout(500)
+  await page.locator('canvas').first().focus()
+  await page.keyboard.press(await chordOf(page, 'layer.focus'))
+  await expect.poll(async () => (await looksAt(page)).focus.length).toBe(1)
+  await page.waitForTimeout(500)
+  const inTake = await looksAt(page)
+  expect(inTake.phase).not.toBe(atPress.phase)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+
+  // Before Play the person looks at the first phase again, with the layer still in focus.
+  await phase(page, 'Today').click()
+  await expect(phase(page, 'Today')).toBeChecked()
+  await viewAtRest(page)
+  const beforePlay = await looksAt(page)
+  expect(beforePlay).toMatchObject({ phase: atPress.phase, focus: inTake.focus })
+
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await replayShows(page, atPress.phase, 0)
+  await replayShows(page, inTake.phase, 0)
+  await replayShows(page, inTake.phase, 1)
+  expect(await looksAt(page)).toMatchObject({ onStage: inTake.phase, shown: inTake.shown, focus: inTake.focus })
+
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  expect(await looksAt(page)).toEqual(beforePlay)
+  await expect(phase(page, 'Today')).toBeChecked()
   expect(errors).toEqual([])
 })

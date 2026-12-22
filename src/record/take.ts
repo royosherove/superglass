@@ -1,9 +1,12 @@
 import type { ArchDocument, CameraPose, Projection } from '../model/types'
+import { sameRest } from './takeLooking'
+import type { LookRest, TakeHead } from './takeLooking'
 
 /**
  * A take: what was recorded on the canvas between a press on Record and Stop. It is a log, not pictures: the
  * drawing at the press and then, each with its milliseconds from the press, every state the drawing came to,
- * every pose of the camera, and every change between the flat view and 3D. The states are the documents
+ * every pose of the camera, and every change of the way of looking: between the flat view and 3D, of the phase
+ * in hand, of show only and of the layers in focus. The states are the documents
  * themselves as they stood on the stage (with the diagram that was open and the way into it), so nothing is
  * copied and nothing is worked out again when a take is played. No key, no text of a field, no element of the
  * page and no sound are in it.
@@ -18,10 +21,14 @@ export const TAKE_RATE = 30
 /** The least time between two states, and between two poses, of one take. */
 export const TAKE_GAP_MS = 1000 / TAKE_RATE
 
-/** How the stage is looked at: flat from above or in 3D, and the projection of the 3D view. */
+/**
+ * How the stage is looked at: flat from above or in 3D, the projection of the 3D view, and the rest of looking
+ * (./takeLooking.ts). A take that was made before the rest was noted has none: it is played without it.
+ */
 export interface TakeLook {
   readonly flat: boolean
   readonly projection: Projection
+  readonly rest?: LookRest
 }
 
 /** What stood from `ms` after the press. */
@@ -31,6 +38,8 @@ export interface At<T> {
 }
 
 export interface Take {
+  /** The theme and whether names were readable at the press. None in a take that was made before they were noted. */
+  readonly head?: TakeHead
   /** The drawing at the press. */
   readonly drawing: ArchDocument
   /** The camera at the press; null where the stage had none. */
@@ -87,7 +96,7 @@ export function samePose(a: CameraPose, b: CameraPose): boolean {
 }
 
 export function sameLook(a: TakeLook, b: TakeLook): boolean {
-  return a.flat === b.flat && a.projection === b.projection
+  return a.flat === b.flat && a.projection === b.projection && sameRest(a.rest, b.rest)
 }
 
 /** A length of time as a take says it: minutes and two digits of seconds, "0:12". */

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
+import * as recording from '../export/recording'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { discardTake, playTake, startTake, stopTake, takePlays, takeTime, useTake } from './takeSession'
+import { SAVING_STOPPED } from '../ui/record/recordWords'
+import { discardTake, playTake, saveTake, startTake, stopTake, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
 
 const depot = (): ArchDocument => applyOps(createDocument('Depot'), [{ op: 'addShape', id: 'crane', kind: 'box', label: 'Crane' }]).doc
 const move = (): void => useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3))
@@ -112,5 +114,83 @@ describe('the take in hand', () => {
     const mine = useDoc.getState().doc
     playTake()
     expect([phase(), useDoc.getState().doc, useDoc.getState().inGesture()]).toEqual(['taken', mine, false])
+  })
+})
+
+describe('the take in hand, saved as a film', () => {
+  /** A take of 900 ms in hand, and a film maker that waits until it is told how it ends. */
+  function taken() {
+    const asked: Array<{ name: string; hears: string[]; signal?: AbortSignal; progress?: (fraction: number) => void }> = []
+    let ends: { made: () => void; fails: (error: unknown) => void } = { made: () => undefined, fails: () => undefined }
+    vi.spyOn(recording, 'saveTakeFilm').mockImplementation((_take, name, hears) => {
+      asked.push({ name, hears: Object.keys(hears ?? {}).sort(), signal: hears?.signal, progress: hears?.progress })
+      return new Promise<void>((made, fails) => {
+        ends = { made, fails }
+        hears?.signal?.addEventListener('abort', () => fails(new DOMException('ended', 'AbortError')))
+      })
+    })
+    startTake()
+    frameAt(900)
+    stopTake()
+    useUI.setState({ toasts: [] })
+    return { asked, ends: () => ends, says: () => useUI.getState().toasts.map((toast) => [toast.message, toast.tone]) }
+  }
+
+  it('goes to saving at Save under the name of the drawing, says how far the film is, and is taken again when the film is handed over', async () => {
+    const { asked, ends, says } = taken()
+    const saving = saveTake()
+    expect([phase(), takeIsShown(), useTake.getState().saved, asked.map((one) => one.name)]).toEqual(['saving', true, 0, ['Depot']])
+    asked[0].progress?.(0.5)
+    expect(useTake.getState().saved).toBe(0.5)
+    // No button is named to the film maker as its own: what ends a replay ends the film, on Cancel too.
+    expect(asked[0].hears).toEqual(['progress', 'signal'])
+    // A second press does nothing while one film is made.
+    await saveTake()
+    expect(asked.length).toBe(1)
+    ends().made()
+    await saving
+    expect([phase(), takeIsShown(), useTake.getState().take?.length, says()]).toEqual(['taken', false, 900, []])
+  })
+
+  it('says that nothing was saved where a saving is ended and the take is in hand, by Stop or by the page; why, where it failed; and nothing at Discard', async () => {
+    const { asked, ends, says } = taken()
+    let saving = saveTake()
+    stopTake()
+    await saving
+    expect([asked[0].signal?.aborted, phase(), says()]).toEqual([true, 'taken', [[SAVING_STOPPED, 'info']]])
+
+    useUI.setState({ toasts: [] })
+
+    saving = saveTake()
+    ends().fails(new DOMException('ended', 'AbortError'))
+    await saving
+    expect([asked[1].signal?.aborted, phase(), says()]).toEqual([false, 'taken', [[SAVING_STOPPED, 'info']]])
+
+    useUI.setState({ toasts: [] })
+    saving = saveTake()
+    ends().fails(new Error('The encoder gave up'))
+    await saving
+    expect([phase(), says()]).toEqual(['taken', [['The encoder gave up', 'error']]])
+
+    useUI.setState({ toasts: [] })
+    saving = saveTake()
+    discardTake()
+    await saving
+    expect([asked[3].signal?.aborted, phase(), useTake.getState().take, says()]).toEqual([true, 'idle', null, []])
+  })
+
+  it('does not save on another drawing, and the stage shows the take while it plays or is saved and at no other time', async () => {
+    const { asked } = taken()
+    const mine = useDoc.getState().doc
+    useDoc.getState().setDocument(createDocument('Another drawing'))
+    await saveTake()
+    expect([asked.length, phase(), takeIsShown()]).toEqual([0, 'taken', false])
+    useDoc.getState().setDocument(mine)
+    playTake()
+    expect([phase(), takeIsShown()]).toEqual(['playing', true])
+    stopTake()
+    discardTake()
+    startTake()
+    expect([phase(), takeIsShown()]).toEqual(['recording', false])
   })
 })

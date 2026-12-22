@@ -3,7 +3,9 @@ import { bridge } from '../scene/bridge'
 import { beforeGesture, keptNow, previewHeld, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { samePose, stateAt } from './take'
-import type { Take } from './take'
+import type { Take, TakeLook } from './take'
+import { lookingOf, notYet, shownOfHead } from './takeLooking'
+import type { Looking } from './takeLooking'
 
 /**
  * The player: shows a take on the stage again, on a loan. The drawing of the person, their steps of Undo, their
@@ -16,12 +18,20 @@ import type { Take } from './take'
  * nowhere and no step of Undo, and `cancel` ends it with the document and the mark of before. A state is never
  * laid through `apply` (it would be settled a second time against the frame before), and a way into a diagram
  * is never taken by `enterDiagram` (it ends the bracket): a state carries the diagram that was open and the way
- * to it. The flag of a capture is set, so the stage draws what a picture of it would hold; the flat view or 3D
- * is written without its setter and put back.
+ * to it. The flag of a capture is set, so the stage draws what a picture of it would hold.
  *
- * WHAT A PERSON DOES ENDS IT FIRST. A key or a press reaches the page only after the drawing is back, so no
- * command runs on a state of a take. On the replay's own buttons a press and the plain keys of a button go on;
- * a chord or any other key there ends it as anywhere else.
+ * THE WAY OF LOOKING IS WRITTEN WITHOUT A SETTER AND PUT BACK: the flat view or 3D, the phase in hand, show only,
+ * the layers in focus and readable names (./takeLooking.ts); the canvas keeps the theme of the person. A setter
+ * may write what the browser keeps for the person; a replay writes nothing there. What the store's own keepers
+ * turn while a state of a take stands on the stage goes back with them, after the drawing and before the flag
+ * of a capture goes off.
+ *
+ * WHAT ENDS IT IS SPENT ON ENDING IT. A key, a chord, a paste or a cut ends the replay and reaches nobody else:
+ * no command, no button that has the keyboard. The next one is the person's again. A press of the pointer that
+ * ends it is spent whole, to its click, so it never presses what came under it. On the replay's own buttons a
+ * press and the plain keys of a button go on; a chord or any other key there ends it as anywhere else. A key
+ * that is held down presses nothing: its repeats are spent while the replay runs and, after it, until the key
+ * is let go.
  *
  * THE BRACKET IS CLOSED BY THE REPLAY ALONE. A move between diagrams closes whatever bracket is open, so the
  * replay ends when one begins and does not begin while one runs. Where somebody else closes the bracket all the
@@ -34,6 +44,8 @@ export interface Replay {
   end: () => void
   /** Milliseconds of the take that have been shown. */
   elapsed: () => number
+  /** Lays what the take shows `ms` after its press, now. False once the replay has ended. */
+  at: (ms: number) => boolean
 }
 
 export interface ReplayOptions {
@@ -43,10 +55,18 @@ export interface ReplayOptions {
   spares?: (event: Event) => boolean
   /** Told once, when the replay has ended and everything is back. */
   ended?: () => void
+  /** The replay has no clock of its own: it shows what `at` is asked for, and ends as every replay ends or when it is told to. */
+  stepped?: boolean
 }
 
 /** What of the page ends a replay before it reaches whoever it was meant for. */
-const ENDS = ['pointerdown', 'keydown', 'drop', 'popstate'] as const
+const ENDS = ['pointerdown', 'keydown', 'paste', 'cut', 'drop', 'popstate'] as const
+/** Which of them are spent on ending it. A dropped file and a step of the browser's history go on to the page. */
+const SPENT: ReadonlySet<string> = new Set(['pointerdown', 'keydown', 'paste', 'cut'])
+/** What follows the first event of a press of the pointer. */
+const REST_OF_A_PRESS = ['pointerup', 'click', 'contextmenu'] as const
+/** The longest that the rest of a spent press is waited for: a pointerup that never comes does not leave the page deaf. */
+const PRESS_MOST_MS = 2000
 /** A key that only holds another does nothing by itself. */
 const HOLDS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 /** The keys that press a button or walk on from it. */
@@ -59,27 +79,115 @@ function isOfAButton(event: Event): boolean {
   return !(event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== 'Tab'))
 }
 
+/** The event reaches nobody else and the browser does nothing for it. */
+function spend(event: Event): void {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
+/**
+ * The rest of a press whose first event was spent reaches nobody either. The press is over with its click, else
+ * once the turn of its pointerup is (a click, and a menu that opens at the release, come in that turn), at the
+ * next press, and after `PRESS_MOST_MS` at the latest.
+ */
+function spendRestOfPress(): void {
+  let latest = setTimeout(stop, PRESS_MOST_MS)
+  function stop(): void {
+    clearTimeout(latest)
+    for (const kind of REST_OF_A_PRESS) window.removeEventListener(kind, onRest, true)
+    window.removeEventListener('pointerdown', stop, true)
+  }
+  function onRest(event: Event): void {
+    // A click that counts no press of a button was made by a key or by the page: it is not of this press.
+    if (event.type === 'click' && !(event instanceof MouseEvent && event.detail > 0)) return
+    spend(event)
+    if (event.type === 'click') return stop()
+    if (event.type !== 'pointerup') return
+    clearTimeout(latest)
+    latest = setTimeout(stop)
+  }
+  for (const kind of REST_OF_A_PRESS) window.addEventListener(kind, onRest, true)
+  window.addEventListener('pointerdown', stop, true)
+}
+
+/** After a replay: the repeats of a key that is still held down are spent, until it is let go or another key is pressed. */
+function spendRepeats(): void {
+  const onKey = (event: KeyboardEvent): void => (event.repeat ? spend(event) : stop())
+  const stop = (): void => {
+    window.removeEventListener('keydown', onKey, true)
+    window.removeEventListener('keyup', stop, true)
+  }
+  window.addEventListener('keydown', onKey, true)
+  window.addEventListener('keyup', stop, true)
+}
+
+/**
+ * Hears what ends a replay, from now until the function it hands back is called: `end` is told of a key, a
+ * chord, a paste, a cut, a press, a dropped file and a step of the browser's history, and what is spent of them
+ * is spent with the rest of its press. A key that is held down ends nothing: its repeats are spent, and still
+ * are after the hearing until the key is let go. `spares` says of a key or a press that it is of the hearer's
+ * own buttons, where only what a button takes goes on: a chord there would run on a state of the take.
+ */
+export function hearEnds(end: () => void, spares?: (event: Event) => boolean): () => void {
+  let hears = true
+  const onInput = (event: Event): void => {
+    const key = event instanceof KeyboardEvent ? event.key : null
+    if (key !== null && HOLDS.has(key)) return
+    if (event instanceof KeyboardEvent && event.repeat) return spend(event)
+    if (isOfAButton(event) && spares?.(event)) return
+    end()
+    if (SPENT.has(event.type)) spend(event)
+    if (event.type === 'pointerdown') spendRestOfPress()
+  }
+  for (const kind of ENDS) window.addEventListener(kind, onInput, true)
+  return () => {
+    if (!hears) return
+    hears = false
+    for (const kind of ENDS) window.removeEventListener(kind, onInput, true)
+    spendRepeats()
+  }
+}
+
+/** Writes values of looking into the store as one change. What a keeper of the store turns in answer is written once more. */
+function layLooking(to: Partial<Looking>): void {
+  for (let turn = 0; turn < 2; turn += 1) {
+    const rest = notYet(useUI.getState(), to)
+    if (!rest) return
+    useUI.setState(rest)
+  }
+}
+
+/** Whether the stage holds the drawing that `take` was recorded on: its states are that drawing's own. */
+export function onItsDrawing(take: Take): boolean {
+  return take.drawing.id === useDoc.getState().doc.id
+}
+
 /**
  * Plays `take` on the stage from its press to its end. Null, and nothing is touched, while a drag or a capture
- * holds the drawing or a move between diagrams runs.
+ * holds the drawing, while a move between diagrams runs, and where the stage holds another drawing than the
+ * one of the take.
  */
-export function play(take: Take, { now = () => performance.now(), spares, ended }: ReplayOptions = {}): Replay | null {
+export function play(take: Take, { now = () => performance.now(), spares, ended, stepped = false }: ReplayOptions = {}): Replay | null {
   const store = useDoc.getState()
   const ui = useUI.getState()
-  if (store.inGesture() || ui.exporting || ui.diagramTransition !== null) return null
+  if (store.inGesture() || ui.exporting || ui.diagramTransition !== null || !onItsDrawing(take)) return null
 
   const found = store.doc
   /** The drawing has no unsaved changes: its mark is off and stays off. */
   const clean = !store.dirty
   /** The steps of Undo and Redo of the person: a bracket changes neither. */
   const steps = { past: store.past, future: store.future }
-  const view = { viewMode: ui.viewMode, projection: ui.projection, selection: ui.selection }
+  const view = { viewMode: ui.viewMode, projection: ui.projection }
+  /** The rest of the person's looking, as the very values of before. */
+  const looking = lookingOf(ui)
   const home = bridge.camera?.getPose() ?? null
   const began = now()
   /** The state of the take that the stage shows, and the object that stands for it in the store. */
   let shown: ArchDocument = found
   let onStage: ArchDocument = found
   let posed: CameraPose | null = home
+  /** The look of the take whose rest of looking the store was last given. */
+  let looked: TakeLook | null = null
   /** Frames for which the pose is set again after the way of looking changed: the camera follows that change a frame later. */
   let again = 0
   let laying = false
@@ -143,10 +251,14 @@ export function play(take: Take, { now = () => performance.now(), spares, ended 
 
   const show = (ms: number): void => {
     const moment = stateAt(take, ms)
+    // The rest of looking goes on with a state as with a look: the store's keepers turn it under a new state.
+    const turned = moment.state !== shown || moment.look !== looked
     if (moment.state !== shown) {
       lay(moment.state)
       shown = moment.state
     }
+    if (turned && moment.look.rest) layLooking(moment.look.rest)
+    looked = moment.look
     const viewMode = moment.look.flat ? '2d' : '3d'
     const looking = useUI.getState()
     if (looking.viewMode !== viewMode || looking.projection !== moment.look.projection) {
@@ -164,17 +276,16 @@ export function play(take: Take, { now = () => performance.now(), spares, ended 
     if (over) return
     over = true
     cancelAnimationFrame(frame)
-    for (const kind of ENDS) window.removeEventListener(kind, onInput, true)
+    stopHearing()
     stopWatching()
     stopWatchingMoves()
     let back = false
     // Each thing goes back by itself: one that fails does not keep the next from going back.
     const steps = [
       () => void (back = giveBack()),
-      () => {
-        const selection = back && useUI.getState().selection !== view.selection ? { selection: view.selection } : {}
-        useUI.setState({ exporting: false, viewMode: view.viewMode, projection: view.projection, ...selection })
-      },
+      // Where another drawing came, what is looked at is that drawing's: readable names alone go back.
+      () => layLooking(back ? looking : take.head ? shownOfHead(looking) : {}),
+      () => useUI.setState({ exporting: false, viewMode: view.viewMode, projection: view.projection }),
       () => bridge.camera?.setInputEnabled(true),
       // Where another drawing came, the camera is where that drawing put it.
       () => void (back && home && bridge.camera?.setPose(home, { animate: false })),
@@ -189,40 +300,33 @@ export function play(take: Take, { now = () => performance.now(), spares, ended 
     }
   }
 
-  const onInput = (event: Event): void => {
-    const key = event instanceof KeyboardEvent ? event.key : null
-    if (key !== null && HOLDS.has(key)) return
-    // On the replay's own buttons only what a button takes goes on: a chord there would run on a state of the take.
-    if (isOfAButton(event) && spares?.(event)) return
-    end()
-    // Escape ends the replay and nothing else.
-    if (key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
+  const at = (ms: number): boolean => {
+    if (over) return false
+    try {
+      // Asked before a state is laid and after: a state goes on the stage in the bracket of the replay alone.
+      if (holds()) show(Math.min(ms, take.length))
+      if (!holds()) end()
+    } catch (error) {
+      console.error('The replay of a take ended by an error', error)
+      end()
     }
+    return !over
   }
 
   const step = (): void => {
     const ms = now() - began
-    try {
-      // Asked before a state is laid and after: a state goes on the stage in the bracket of the replay alone.
-      if (!holds()) return end()
-      show(Math.min(ms, take.length))
-      if (!holds()) return end()
-    } catch (error) {
-      console.error('The replay of a take ended by an error', error)
-      return end()
-    }
+    if (!at(ms)) return
     if (ms >= take.length) end()
     else frame = requestAnimationFrame(step)
   }
 
   // The flag first: what waits to be kept in the browser is kept now, as the person left it.
   useUI.setState({ exporting: true })
+  if (take.head) layLooking(shownOfHead(take.head))
   store.begin()
   previewHeld(true)
   bridge.camera?.setInputEnabled(false)
-  for (const kind of ENDS) window.addEventListener(kind, onInput, true)
+  const stopHearing = hearEnds(end, spares)
   /**
    * Anybody else's change of the drawing ends the replay: a state of a take is no ground for it. So does the
    * bracket closed by anybody else: the store says so in the middle of their commit, before they read the drawing.
@@ -234,6 +338,6 @@ export function play(take: Take, { now = () => performance.now(), spares, ended 
   const stopWatchingMoves = useUI.subscribe((state) => {
     if (state.diagramTransition !== null) end()
   })
-  step()
-  return { end, elapsed: () => Math.min(now() - began, take.length) }
+  if (!stepped) step()
+  return { end, elapsed: () => Math.min(now() - began, take.length), at }
 }

@@ -35,7 +35,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.record-corner__full {
+/* What the corner says beside its buttons: that the take is full, how far its film is. */
+.record-corner__said {
   padding: 0 var(--sp-1);
   color: var(--text-muted);
   font-size: var(--text-sm);

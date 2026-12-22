@@ -4,18 +4,20 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS } from './take'
 import type { At, Take, TakeLook } from './take'
+import { headOf, restOf } from './takeLooking'
 
 /**
  * The recorder: from the press on Record to Stop it looks once a frame at the stage and notes what changed.
  * The drawing is noted as the document object of the store itself (a move of a shape, a new shape, Undo and a
  * batch of an agent all leave another object there), the camera as its pose, and the way of looking as flat or
- * 3D with the projection. Nothing is copied. Nothing listens before the press or after Stop.
+ * 3D with the projection, the phase in hand, show only and the layers in focus. The theme and whether names are
+ * readable are noted once, at the press. Nothing is copied. Nothing listens before the press or after Stop.
  */
 
 /** The way of looking that the stage has now. */
 export function lookNow(): TakeLook {
-  const { viewMode, projection } = useUI.getState()
-  return { flat: viewMode === '2d', projection }
+  const ui = useUI.getState()
+  return { flat: ui.viewMode === '2d', projection: ui.projection, rest: restOf(ui) }
 }
 
 /** Whether a track may take another entry at `ms`: its last one is a whole gap old. */
@@ -38,6 +40,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   const drawing = useDoc.getState().doc
   const pose = bridge.camera?.getPose() ?? null
   const look = lookNow()
+  const head = headOf(useUI.getState())
   const states: Array<At<ArchDocument>> = []
   const poses: Array<At<CameraPose>> = []
   const looks: Array<At<TakeLook>> = []
@@ -48,18 +51,18 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   /** `last`: the look at Stop, which is noted however short the time since the entry before it. */
   const note = (ms: number, last: boolean, withDrawing: boolean): void => {
+    const way = lookNow()
+    const turned = !sameLook(way, looked)
+    // The drawing and the pose are noted with every change of the way of looking: a replay lays them together.
     const doc = useDoc.getState().doc
-    if (withDrawing && doc !== state && (last || due(states, ms))) {
+    if (withDrawing && doc !== state && (last || turned || due(states, ms))) {
       states.push({ ms, is: doc })
       state = doc
     }
-    const way = lookNow()
-    const turned = !sameLook(way, looked)
     if (turned) {
       looks.push({ ms, is: way })
       looked = way
     }
-    // The pose is noted with every change between the flat view and 3D: a replay sets the two together.
     const at = bridge.camera?.getPose() ?? null
     if (at && !(posed && samePose(at, posed)) && (last || turned || due(poses, ms))) {
       poses.push({ ms, is: at })
@@ -76,7 +79,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     end: (withDrawing = true) => {
       const length = elapsed()
       note(length, true, withDrawing)
-      return { drawing, pose, look, states, poses, looks, length, full: length >= TAKE_MOST_MS }
+      return { head, drawing, pose, look, states, poses, looks, length, full: length >= TAKE_MOST_MS }
     },
   }
 }

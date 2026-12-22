@@ -7,9 +7,12 @@ import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import type { UIState } from '../store/uiStore'
 import { beginTake, record } from './recorder'
 import { TAKE_GAP_MS, TAKE_MOST_MS } from './take'
 import type { Take } from './take'
+import { restOf } from './takeLooking'
+import type { LookRest } from './takeLooking'
 
 const poseAt = (x: number): CameraPose => ({ position: [x, 40, 0], target: [x, 0, 0], projection: 'orthographic', zoom: 1 })
 const depot = (): ArchDocument =>
@@ -18,6 +21,8 @@ const depot = (): ArchDocument =>
     { op: 'addShape', id: 'dock', kind: 'box', label: 'Dock' },
   ]).doc
 const onStage = (): ArchDocument => useDoc.getState().doc
+/** No phase in hand, everything shown, no layer in focus. */
+const NONE: LookRest = { phaseAt: null, phaseHolds: null, shownNodeIds: null, shownBy: null, focusLayerIds: [] }
 
 /** The pose that the stand-in camera says. */
 let pose = poseAt(0)
@@ -76,8 +81,54 @@ describe('what the recorder notes', () => {
     // Undo puts the very object of the step before back on the stage, and the take holds it as that object.
     expect([seen[2] === seen[0], new Set([start, ...seen.slice(0, 4)]).size]).toEqual([true, 4])
     expect(take.poses).toEqual([{ ms: 200, is: poseAt(9) }])
-    expect(take.looks).toEqual([{ ms: 240, is: { flat: false, projection: 'perspective' } }])
-    expect([take.pose, take.look, take.length, take.full]).toEqual([poseAt(0), { flat: true, projection: 'perspective' }, 240, false])
+    expect(take.looks.map((look) => [look.ms, look.is.flat, look.is.projection])).toEqual([[240, false, 'perspective']])
+    expect([take.pose, take.look.flat, take.look.projection, take.length, take.full]).toEqual([poseAt(0), true, 'perspective', 240, false])
+  })
+
+  it('notes the phase in hand, show only and the layers in focus with their times, as the store held them; the theme and readable names once, at the press', () => {
+    useUI.setState({ theme: 'light', names: false, ...NONE })
+    let clock = 0
+    const taking = beginTake(() => clock)
+    const turns: Array<Partial<UIState>> = [
+      { phaseAt: 'spring', phaseHolds: { phase: 'spring', shapes: ['crane'], gone: [] }, shownNodeIds: ['crane'], shownBy: 'phase' },
+      { shownNodeIds: ['crane', 'dock'], shownBy: 'person' },
+      { focusLayerIds: ['yard'] },
+      // The same lists under other objects, and the theme turned in mid take, are no change of looking.
+      { focusLayerIds: ['yard'], shownNodeIds: ['crane', 'dock'], theme: 'dark', names: true },
+    ]
+    const held = turns.map((turn, at) => {
+      clock = (at + 1) * 50
+      useUI.setState(turn)
+      taking.look()
+      return restOf(useUI.getState())
+    })
+    const take = taking.end()
+    useUI.setState(NONE)
+
+    expect(take.head).toEqual({ theme: 'light', names: false })
+    expect(take.look.rest).toEqual(NONE)
+    expect(take.looks.map((look) => look.ms)).toEqual([50, 100, 150])
+    take.looks.forEach((look, at) => expect(look.is.rest, `look ${at}`).toEqual(held[at]))
+    expect(take.looks[2].is.rest?.focusLayerIds).toBe(held[2].focusLayerIds)
+  })
+
+  it('notes the drawing with a look that turned, however short the time since the state before: a replay lays the two together', () => {
+    let clock = 0
+    const taking = beginTake(() => clock)
+    const move = (): void => useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 1))
+    const at = (ms: number, also?: Partial<UIState>): void => {
+      clock = ms
+      move()
+      if (also) useUI.setState(also)
+      taking.look()
+    }
+    at(40)
+    at(45)
+    at(50, { shownNodeIds: ['dock'], shownBy: 'person' })
+    const take = taking.end(false)
+    useUI.setState(NONE)
+    expect([take.states.map((state) => state.ms), take.looks.map((look) => look.ms)]).toEqual([[40, 50], [50]])
+    expect(take.states[1].is).toBe(onStage())
   })
 
   it('takes thirty states and thirty poses a second at the most; what waited is taken at the next look that is due, and at Stop whatever the time', () => {

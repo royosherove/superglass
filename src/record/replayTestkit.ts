@@ -5,6 +5,8 @@ import type { ArchDocument, CameraPose } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { Take } from './take'
+import { lookingOf } from './takeLooking'
+import type { LookRest } from './takeLooking'
 
 /** What the rows of a replay stand on: a drawing, a take of it, and everything of a person that a replay must leave as it was. */
 
@@ -24,18 +26,35 @@ function states(): { press: ArchDocument; moved: ArchDocument; more: ArchDocumen
   return { press, moved, more }
 }
 
-/** A take of 300 ms: the move at 100, a pose at 150, 3D at 180, the shape more at 200. */
+/** The rest of looking of the person before Play: theirs again after every replay. */
+const PERSON = { theme: 'dark', names: true, phaseAt: null, phaseHolds: null, shownNodeIds: null, shownBy: null, focusLayerIds: ['quay'], scenarioId: null } as const
+
+/** The rest of looking as the take of the rows holds it: at the press, from 120 and from 180. */
+export const SEEN: Record<'press' | 'phase' | 'focus', LookRest> = {
+  press: { phaseAt: null, phaseHolds: null, shownNodeIds: null, shownBy: null, focusLayerIds: [] },
+  phase: { phaseAt: 'spring', phaseHolds: { phase: 'spring', shapes: ['crane'], gone: [] }, shownNodeIds: ['crane'], shownBy: 'phase', focusLayerIds: [] },
+  focus: { phaseAt: 'spring', phaseHolds: { phase: 'spring', shapes: ['crane'], gone: [] }, shownNodeIds: ['crane'], shownBy: 'phase', focusLayerIds: ['yard'] },
+}
+
+/**
+ * A take of 300 ms: the move at 100, a phase in hand at 120, a pose at 150, 3D and a layer in focus at 180, the
+ * shape more at 200. It was made in the light theme with readable names off.
+ */
 function takeOf({ press, moved, more }: ReturnType<typeof states>): Take {
   return {
     drawing: press,
     pose: poseAt(0),
-    look: { flat: true, projection: 'perspective' },
+    head: { theme: 'light', names: false },
+    look: { flat: true, projection: 'perspective', rest: SEEN.press },
     states: [
       { ms: 100, is: moved },
       { ms: 200, is: more },
     ],
     poses: [{ ms: 150, is: poseAt(4) }],
-    looks: [{ ms: 180, is: { flat: false, projection: 'orthographic' } }],
+    looks: [
+      { ms: 120, is: { flat: true, projection: 'perspective', rest: SEEN.phase } },
+      { ms: 180, is: { flat: false, projection: 'orthographic', rest: SEEN.focus } },
+    ],
     length: 300,
     full: false,
   }
@@ -44,8 +63,9 @@ function takeOf({ press, moved, more }: ReturnType<typeof states>): Take {
 /** Everything of a person in the two stores that a replay must leave as it was. */
 export function personNow() {
   const { doc, past, future, dirty } = useDoc.getState()
-  const { viewMode, projection, selection, exporting } = useUI.getState()
-  return { doc, steps: past.length, top: past[past.length - 1], redo: future.length, dirty, viewMode, projection, selection, exporting }
+  const ui = useUI.getState()
+  const { viewMode, projection, selection, exporting } = ui
+  return { doc, steps: past.length, top: past[past.length - 1], redo: future.length, dirty, viewMode, projection, selection, exporting, looking: lookingOf(ui) }
 }
 
 /** `now` is as `before`, held to the very objects; a row may have read more of the person into both. */
@@ -54,6 +74,7 @@ export function expectSame<Person extends ReturnType<typeof personNow>>(before: 
   expect(now.top).toBe(before.top)
   expect(now.selection).toBe(before.selection)
   expect({ ...now, doc: 0, top: 0, selection: 0 }).toEqual({ ...before, doc: 0, top: 0, selection: 0 })
+  for (const [field, value] of Object.entries(before.looking)) expect(now.looking[field as keyof typeof now.looking], field).toBe(value)
 }
 
 /** The drawing of a person on the stage: after two steps of theirs, so with unsaved changes, or just opened. The take is of that drawing. */
@@ -64,6 +85,6 @@ export function personOnStage(work: 'changed' | 'just opened'): Take {
     useDoc.getState().apply((draft) => void (draft.nodes.dock.position.x += 5))
     useDoc.getState().apply((draft) => void (draft.nodes.dock.position.z += 5))
   }
-  useUI.setState({ selection: { nodeIds: ['gate'], edgeIds: [] } })
+  useUI.setState({ ...PERSON, focusLayerIds: [...PERSON.focusLayerIds], selection: { nodeIds: ['gate'], edgeIds: [] } })
   return takeOf(all)
 }

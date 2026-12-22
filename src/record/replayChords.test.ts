@@ -8,11 +8,11 @@ import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { play } from './player'
-import { expectSame, HOME, onStage, personNow, personOnStage } from './replayTestkit'
+import { expectSame, HOME, personNow, personOnStage } from './replayTestkit'
 
 /**
  * The table of commands, walked: every chord of a command, pressed while the keyboard stands on a button of the
- * replay's own, ends the replay before it reaches the page. These rows stand apart from the player's own: the
+ * replay's own, ends the replay and reaches nobody else. These rows stand apart from the player's own: the
  * commands, once registered, listen to the drawing themselves.
  */
 
@@ -38,7 +38,7 @@ afterEach(() => {
 })
 
 describe.each(['changed', 'just opened'] as const)('the chords of the commands, on a drawing that the person has %s', (work) => {
-  it('each ends the replay from one of its own buttons and finds the drawing of the person; Escape reaches nobody; the plain keys of a button stay the button’s', () => {
+  it('each ends the replay from one of its own buttons and reaches nobody; the plain keys of a button stay the button’s', () => {
     const take = personOnStage(work)
     const before = personNow()
     const own = document.createElement('button')
@@ -47,9 +47,10 @@ describe.each(['changed', 'just opened'] as const)('the chords of the commands, 
     expect(chords.length).toBeGreaterThan(100)
     let clock = 0
     let ended = 0
-    /** Whether the drawing was the person's when the key reached the page. */
-    const found: boolean[] = []
-    const hears = (): void => void found.push(onStage() === before.doc)
+    /** The chords that went on to the page, where the commands listen. */
+    const reached: string[] = []
+    let heard = 0
+    const hears = (): void => void (heard += 1)
     document.body.addEventListener('keydown', hears)
     const spared: string[] = []
     for (const chord of chords) {
@@ -58,15 +59,16 @@ describe.each(['changed', 'just opened'] as const)('the chords of the commands, 
       clock = 100
       frames.shift()?.(0)
       const until = ended
-      found.length = 0
+      heard = 0
       press(chord, own, chord.endsWith('Space') ? { key: ' ' } : {})
       if (ended === until) spared.push(chord)
-      else expect([chord, found]).toEqual([chord, chord === 'Escape' ? [] : [true]])
+      else if (heard > 0) reached.push(chord)
       replay?.end()
       expectSame(before, personNow())
     }
     document.body.removeEventListener('keydown', hears)
     own.remove()
+    expect([reached.length, reached.slice(0, 5)]).toEqual([0, []])
     expect(spared.sort()).toEqual(OF_A_BUTTON.filter((key) => chords.includes(key)).sort())
   })
 })

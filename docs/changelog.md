@@ -34,8 +34,9 @@
   right of the canvas: press Record, work on the drawing, press Stop, then Play to watch the take
   on the canvas or Discard to drop it. A take holds what the drawing and the view did, for up to
   ten minutes. A replay never changes your drawing: a key, a press or leaving a diagram ends it,
-  and your drawing, Undo and view are as they were. Nothing is saved or exported yet, and a take is
-  gone when you leave Record.
+  and your drawing, Undo and view are as they were. Save, beside Play, downloads the take as an
+  MP4 video of the canvas alone, with no grid, handles or bars in it; a key or a press ends the
+  saving as it ends a replay. The take itself is not kept: it is gone when you leave Record.
 - At the top right of the canvas the list of hidden layers and the update card now stand one under
   the other. Before, they could lie on each other, and in the flat view with the side panel hidden
   the update card could cover the button that shows the panel.

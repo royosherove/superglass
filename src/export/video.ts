@@ -941,7 +941,7 @@ interface FrameSink {
 }
 
 /** A sink that keeps one frame of the clip, as a PNG picture, and encodes nothing: what `frameAt` asks for. */
-function createPictureSink(canvas: HTMLCanvasElement, wanted: number): FrameSink {
+export function createPictureSink(canvas: HTMLCanvasElement, wanted: number): FrameSink {
   let kept: Promise<Blob | null> | null = null
   return {
     samples: 0,
@@ -993,7 +993,7 @@ export async function canRecord(format: VideoFormat): Promise<boolean> {
   return false
 }
 
-async function createVideoSink(canvas: HTMLCanvasElement, plan: VideoPlan, format: 'mp4' | 'webm'): Promise<FrameSink> {
+export async function createVideoSink(canvas: HTMLCanvasElement, plan: VideoPlan, format: 'mp4' | 'webm'): Promise<FrameSink> {
   const name = FORMAT_NAME[format]
   if (typeof VideoEncoder === 'undefined') throw new Error(cannotRecordMessage(format))
 
@@ -1052,7 +1052,7 @@ async function createVideoSink(canvas: HTMLCanvasElement, plan: VideoPlan, forma
 /** Camera positions sampled for the GIF palette when the camera moves. */
 const GIF_PALETTE_SAMPLES = 8
 
-async function createGifSink(canvas: HTMLCanvasElement, plan: VideoPlan): Promise<FrameSink> {
+export async function createGifSink(canvas: HTMLCanvasElement, plan: VideoPlan): Promise<FrameSink> {
   const api = await loadGifenc()
   const { width, height } = plan
   const reader = document.createElement('canvas')
@@ -1133,7 +1133,7 @@ async function createGifSink(canvas: HTMLCanvasElement, plan: VideoPlan): Promis
 /* ------------------------------------------------------------------ recording */
 
 /** Lets the browser paint, React commit and the Cancel button work between frames. Not throttled in a hidden tab. */
-function breathe(): Promise<void> {
+export function breathe(): Promise<void> {
   return new Promise((resolve) => {
     const channel = new MessageChannel()
     channel.port1.onmessage = () => {

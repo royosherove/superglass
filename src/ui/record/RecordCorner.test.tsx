@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../../api/ops'
+import * as recording from '../../export/recording'
 import { createDocument } from '../../model/defaults'
 import { useTake } from '../../record/takeSession'
 import { CUBE_CORNER } from '../../scene/stage/constants'
@@ -9,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { ModesOnStage } from '../modes/mount'
+import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED } from './recordWords'
 
 let page: ReturnType<typeof placeInPage>
 let clock = 0
@@ -59,7 +61,7 @@ describe('the corner of Record', () => {
     expect(corner()).toBeNull()
   })
 
-  it('reads Stop with the time that runs, then Play and Discard, then Stop with the time of the replay, in the four words and no other', async () => {
+  it('reads Stop with the time that runs, then Play, Save and Discard, then Stop with the time of the replay, in those words and no other', async () => {
     act(() => useUI.setState({ record: true }))
     await loaded()
     press('Record')
@@ -68,14 +70,14 @@ describe('the corner of Record', () => {
     frameAt(12_400)
     expect(reads()).toEqual(['Stop0:12'])
     press('Stop')
-    expect([reads(), useTake.getState().take?.length]).toEqual([['Play', 'Discard'], 12_400])
+    expect([reads(), useTake.getState().take?.length]).toEqual([['Play', 'Save', 'Discard'], 12_400])
     clock = 20_000
     press('Play')
     expect(reads()).toEqual(['Stop0:00', 'Discard'])
     frameAt(23_000)
     expect(reads()).toEqual(['Stop0:03', 'Discard'])
     press('Stop')
-    expect(reads()).toEqual(['Play', 'Discard'])
+    expect(reads()).toEqual(['Play', 'Save', 'Discard'])
     press('Discard')
     expect([reads(), useTake.getState().take]).toEqual([['Record'], null])
   })
@@ -90,7 +92,7 @@ describe('the corner of Record', () => {
     act(() => void buttons()[0].dispatchEvent(new Event('pointerdown', { bubbles: true })))
     expect(useTake.getState().phase).toBe('playing')
     act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
-    expect([useTake.getState().phase, reads()]).toEqual(['taken', ['Play', 'Discard']])
+    expect([useTake.getState().phase, reads()]).toEqual(['taken', ['Play', 'Save', 'Discard']])
   })
 
   it('stands under the room of the view cube in 3D and at the corner in the flat view; it is away while presenting and while the interface is hidden, and the take goes on', async () => {
@@ -112,8 +114,55 @@ describe('the corner of Record', () => {
     press('Record')
     frameAt(1_000)
     act(() => useDoc.getState().setDocument(createDocument('Another drawing')))
-    expect([reads(), buttons()[0].disabled, useTake.getState().phase]).toEqual([['Play', 'Discard'], true, 'taken'])
+    expect([reads(), buttons()[0].disabled, useTake.getState().phase]).toEqual([['Play', 'Save', 'Discard'], true, 'taken'])
     act(() => useUI.setState({ record: false }))
     expect([corner(), useTake.getState().phase, useTake.getState().take]).toEqual([null, 'idle', null])
+  })
+
+  it('greys Save with its reason while another drawing is on the stage and for a take of no length; a take with a length can be saved', async () => {
+    act(() => useUI.setState({ record: true }))
+    await loaded()
+    press('Record')
+    frameAt(1_000)
+    press('Stop')
+    const save = () => buttons().find((button) => button.textContent === 'Save')!
+    /** What Save says at a rest of the pointer. */
+    const reason = () => {
+      act(() => void save().dispatchEvent(new MouseEvent('pointerover', { bubbles: true })))
+      act(() => void vi.advanceTimersByTime(1_000))
+      const says = document.querySelector('[role="tooltip"]')?.textContent ?? null
+      act(() => void save().dispatchEvent(new MouseEvent('pointerout', { bubbles: true })))
+      return says
+    }
+    vi.useFakeTimers()
+    expect(save().disabled).toBe(false)
+    const mine = useDoc.getState().doc
+    act(() => useDoc.getState().setDocument(createDocument('Another drawing')))
+    expect([save().disabled, reason()]).toEqual([true, SAVES_ON_ITS_DRAWING])
+    act(() => useDoc.getState().setDocument(mine))
+    act(() => useTake.setState({ take: { ...useTake.getState().take!, length: 0 } }))
+    expect([save().disabled, reason()]).toEqual([true, NOTHING_RECORDED])
+  })
+
+  it('while the take is saved reads Cancel and how far the film is, with the keyboard on Cancel; a press on Cancel ends the saving', async () => {
+    let stopped: AbortSignal | undefined
+    const film = vi.spyOn(recording, 'saveTakeFilm').mockImplementation((_take, _name, hears) => {
+      stopped = hears?.signal
+      return new Promise((_resolve, reject) => stopped?.addEventListener('abort', () => reject(new DOMException('ended', 'AbortError'))))
+    })
+    act(() => useUI.setState({ record: true }))
+    await loaded()
+    press('Record')
+    frameAt(1_000)
+    press('Stop')
+    act(() => useUI.setState({ toasts: [] }))
+    press('Save')
+    expect([reads(), corner()?.textContent, document.activeElement?.textContent]).toEqual([['Cancel'], 'CancelSaving 0%', 'Cancel'])
+    expect(film.mock.calls[0].slice(0, 2)).toEqual([useTake.getState().take, 'Depot'])
+    act(() => useTake.setState({ saved: 0.404 }))
+    expect(corner()?.textContent).toBe('CancelSaving 40%')
+    press('Cancel')
+    await act(async () => undefined)
+    expect([stopped?.aborted, useTake.getState().phase, reads(), useUI.getState().toasts.map((toast) => toast.message)]).toEqual([true, 'taken', ['Play', 'Save', 'Discard'], [SAVING_STOPPED]])
   })
 })

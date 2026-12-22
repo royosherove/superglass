@@ -13,6 +13,7 @@ import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { arrived, firstNotThere, staysHereForPhases, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
+import { phaseRemembered } from './remembered'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -359,6 +360,22 @@ describe('what is drawn while a phase is in hand', () => {
 })
 
 describe('the phase in hand', () => {
+  it('is kept for the tab as a person moves it and not while a capture runs: the phase that a film or a replay shows is not theirs, and the one in hand when the capture ends is', () => {
+    useUI.getState().showPhase(TODAY)
+    expect(phaseRemembered(doc().id)).toBe(TODAY)
+    useUI.setState({ exporting: true })
+    useUI.getState().showPhase(PILOT)
+    expect([useUI.getState().phaseHolds?.phase, phaseRemembered(doc().id)]).toEqual([PILOT, TODAY])
+    useUI.setState({ phaseAt: TODAY })
+    useUI.setState({ exporting: false })
+    expect(phaseRemembered(doc().id)).toBe(TODAY)
+    // A capture that ends on another phase leaves that one in hand, and the tab keeps it.
+    useUI.setState({ exporting: true })
+    useUI.getState().showPhase(SCALE)
+    useUI.setState({ exporting: false })
+    expect(phaseRemembered(doc().id)).toBe(SCALE)
+  })
+
   it('goes back to all phases at once when its phase is removed', () => {
     ui().showPhase(PILOT)
     useDoc.getState().removePhase(PILOT)

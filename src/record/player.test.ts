@@ -10,8 +10,9 @@ import type { DocState } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { play } from './player'
 import type { Replay } from './player'
-import { expectSame, HOME, onStage, personNow, personOnStage, poseAt, said } from './replayTestkit'
-import type { Take } from './take'
+import { expectSame, HOME, onStage, personNow, personOnStage, poseAt, said, SEEN } from './replayTestkit'
+import type { Take, TakeLook } from './take'
+import { lookingOf, restOf } from './takeLooking'
 
 /** What the browser keeps, to the byte. */
 const kept = (): string => JSON.stringify([localStorage, sessionStorage].map((storage) => Object.keys(storage).sort().map((key) => [key, storage.getItem(key)])))
@@ -177,17 +178,30 @@ describe.each(['changed', 'just opened'] as const)('a replay on a drawing that t
     if (work === 'changed') expect(transitions.every(([state]) => state.dirty)).toBe(true)
   })
 
-  it('a key that is the person’s reaches the page after the drawing is back: what it brings finds their drawing, not a state of the take', () => {
+  const ENDINGS: Array<[string, () => Event]> = [
+    ['a key', () => new KeyboardEvent('keydown', { key: 'o', bubbles: true, cancelable: true })],
+    ['a chord', () => new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })],
+    ['a paste with no key', () => new Event('paste', { bubbles: true, cancelable: true })],
+    ['a cut with no key', () => new Event('cut', { bubbles: true, cancelable: true })],
+    ['a press of the pointer', () => new Event('pointerdown', { bubbles: true, cancelable: true })],
+  ]
+
+  it.each(ENDINGS)('%s that ends the replay is spent on ending it and reaches nobody; the next one reaches the page and finds the drawing of the person', (_, make) => {
     const take = stage(work)
     const before = person()
     begin(take)
     frameAt(100)
     const found: ArchDocument[] = []
     const hears = (): void => void found.push(onStage())
-    document.body.addEventListener('keydown', hears)
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true }))
-    document.body.removeEventListener('keydown', hears)
-    expect(found).toEqual([before.doc])
+    const kinds = ['keydown', 'paste', 'cut', 'pointerdown']
+    for (const kind of kinds) document.body.addEventListener(kind, hears)
+    const [first, next] = [make(), make()]
+    document.body.dispatchEvent(first)
+    expect([ended, found, first.defaultPrevented]).toEqual([1, [], true])
+    expectAsBefore(before)
+    document.body.dispatchEvent(next)
+    for (const kind of kinds) document.body.removeEventListener(kind, hears)
+    expect([found, next.defaultPrevented]).toEqual([[before.doc], false])
     expect(found[0]).toBe(before.doc)
     expectAsBefore(before)
   })
@@ -273,6 +287,152 @@ describe.each(['changed', 'just opened'] as const)('a replay on a drawing that t
   })
 })
 
+describe('a replay and the rest of looking', () => {
+  const rest = (): unknown => restOf(useUI.getState())
+
+  it('shows readable names as the take had them from its first frame, and the phase in hand, show only and the layers in focus from their times on: in the theme of the person, with no word in what the browser keeps', () => {
+    const take = stage('changed')
+    const before = person()
+    begin(take)
+    expect([useUI.getState().theme, useUI.getState().names, rest()]).toEqual(['dark', false, SEEN.press])
+    frameAt(119)
+    expect(rest()).toEqual(SEEN.press)
+    frameAt(120)
+    expect(rest()).toEqual(SEEN.phase)
+    frameAt(180)
+    expect([rest(), useUI.getState().theme, kept()]).toEqual([SEEN.focus, 'dark', before.kept])
+    frameAt(300)
+    expectAsBefore(before)
+  })
+
+  it('plays a take that holds no rest of looking as before: what the person looks at stays theirs from the first frame to the last', () => {
+    const take = stage('changed')
+    const plain = (look: TakeLook): TakeLook => ({ flat: look.flat, projection: look.projection })
+    const before = lookingOf(useUI.getState())
+    begin({ ...take, head: undefined, look: plain(take.look), looks: take.looks.map((look) => ({ ms: look.ms, is: plain(look.is) })) })
+    for (const ms of [0, 120, 180, 250]) {
+      frameAt(ms)
+      expect(lookingOf(useUI.getState()), `at ${ms}`).toEqual(before)
+    }
+    expect(ended).toBe(0)
+  })
+
+  it('lays once more what a keeper of the store turned in answer: after a replay that moved the phase in hand the story in hand is the person’s', () => {
+    const take = stage('changed')
+    useUI.setState({ scenarioId: 'night-shift' })
+    const before = person()
+    // As the keeper of phases does: a phase in hand that moves takes the story that fits it.
+    stops.push(useUI.subscribe((state, previous) => void (state.phaseAt !== previous.phaseAt && useUI.setState({ scenarioId: `fits ${state.phaseAt}` }))))
+    begin(take)
+    frameAt(120)
+    expect(useUI.getState().scenarioId).toBe('fits spring')
+    frameAt(300)
+    expect(ended).toBe(1)
+    expectAsBefore(before)
+  })
+
+  it('gives readable names back where another drawing came, and leaves the rest of looking to that drawing', () => {
+    const take = stage('changed')
+    begin(take)
+    frameAt(120)
+    useDoc.getState().setDocument(createDocument('Another'))
+    expect([ended, useUI.getState().theme, useUI.getState().names, rest()]).toEqual([1, 'dark', true, SEEN.phase])
+  })
+})
+
+describe('the press of the pointer that ends a replay', () => {
+  /** The rest of a press, in an order in which a browser sends it. */
+  const REST = ['contextmenu', 'pointerup', 'click']
+  /** Ends a replay by a press on the page; then says which of `kinds`, sent to the page in turn, reach it. */
+  function afterThePress(kinds: string[], between: () => void = () => undefined): string[] {
+    begin(stage('changed'))
+    frameAt(100)
+    const until = ended
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }))
+    expect(ended).toBe(until + 1)
+    between()
+    const heard: string[] = []
+    const hears = (event: Event): void => void heard.push(event.type)
+    for (const kind of new Set(kinds)) document.body.addEventListener(kind, hears)
+    for (const kind of kinds) document.body.dispatchEvent(kind === 'click' ? new MouseEvent(kind, { bubbles: true, cancelable: true, detail: 1 }) : new Event(kind, { bubbles: true, cancelable: true }))
+    for (const kind of new Set(kinds)) document.body.removeEventListener(kind, hears)
+    return heard
+  }
+
+  it('is spent whole: its pointerup, its click and its menu reach nobody, so it never presses the button that came under it', () => {
+    expect(afterThePress(['pointerup', 'click'])).toEqual([])
+    expect(afterThePress(['contextmenu', 'pointerup'])).toEqual([])
+    expect(afterThePress(['pointerup', 'contextmenu'])).toEqual([])
+  })
+
+  it('is over with its click: the click after it reaches the page', () => {
+    expect(afterThePress(['pointerup', 'click', 'click'])).toEqual(['click'])
+  })
+
+  it('is not a click that a key or the page made: such a click reaches the page while the rest of the press is still waited for', () => {
+    let made = 0
+    const hears = (): void => void (made += 1)
+    document.body.addEventListener('click', hears)
+    stops.push(() => document.body.removeEventListener('click', hears))
+    const rest = afterThePress(['pointerup', 'click'], () => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+    expect([made, rest]).toEqual([1, []])
+  })
+
+  it('is over when the turn of its pointerup is: a drag that ends with no click leaves the next click to the page', () => {
+    vi.useFakeTimers()
+    stops.push(() => vi.useRealTimers())
+    const heard = afterThePress(['pointerup'])
+    vi.advanceTimersByTime(0)
+    expect([heard, afterThePress(REST, () => (document.body.dispatchEvent(new Event('pointerup', { bubbles: true })), vi.advanceTimersByTime(0)))]).toEqual([[], REST])
+  })
+
+  it('is over at the next press: that press and all that follows it are the page’s', () => {
+    expect(afterThePress(['pointerdown', ...REST])).toEqual(['pointerdown', ...REST])
+  })
+
+  it('is over after two seconds at the latest: a pointerup that never came does not leave the page deaf', () => {
+    vi.useFakeTimers()
+    stops.push(() => vi.useRealTimers())
+    expect(afterThePress(REST, () => vi.advanceTimersByTime(1_999))).toEqual([])
+    expect(afterThePress(REST, () => vi.advanceTimersByTime(2_000))).toEqual(REST)
+  })
+})
+
+describe('a key that is held down and a replay', () => {
+  it('presses nothing: its repeats neither press a button of the replay nor end it, and after the end they are spent until the key is let go', () => {
+    const take = stage('changed')
+    const own = ownButton()
+    begin(take, (event) => event.target === own)
+    frameAt(100)
+    const heard: string[] = []
+    const hears = (event: KeyboardEvent): void => void heard.push(event.key)
+    own.addEventListener('keydown', hears)
+    stops.push(() => own.removeEventListener('keydown', hears))
+    /** One more repeat of Enter on the button: whether it was spent. */
+    const repeat = (): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+      own.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect([repeat(), repeat(), ended, heard]).toEqual([true, true, 0, []])
+    // The take runs out with the key still down.
+    ;[200, 300].forEach(frameAt)
+    expect([ended, repeat(), repeat(), heard]).toEqual([1, true, true, []])
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }))
+    expect([repeat(), heard]).toEqual([false, ['Enter']])
+  })
+
+  it('is the next key’s own again: after a replay a key that is pressed anew repeats as ever', () => {
+    const take = stage('changed')
+    begin(take).end()
+    const fresh = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    const again = new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, bubbles: true, cancelable: true })
+    document.body.dispatchEvent(fresh)
+    document.body.dispatchEvent(again)
+    expect([fresh.defaultPrevented, again.defaultPrevented]).toEqual([false, false])
+  })
+})
+
 describe('a replay and what is not its own', () => {
   it('leaves another drawing that comes to the stage as it came, lays nothing on it and gives the camera and the flag back', () => {
     const take = stage('changed')
@@ -332,6 +492,23 @@ describe('a replay and what is not its own', () => {
     expectAsBefore(before)
   })
 
+  it('with no clock of its own shows what it is asked for, in any order, asks the page for no frame and says when it has ended', () => {
+    const take = stage('changed')
+    const before = person()
+    const replay = play(take, { stepped: true, ended: () => void (ended += 1) })
+    if (!replay) throw new Error('the replay did not begin')
+    expect([frames.length, useUI.getState().exporting, useDoc.getState().inGesture()]).toEqual([0, true, true])
+    const shows = (ms: number) => [replay.at(ms), said(onStage())]
+    expect(shows(150)).toEqual([true, said(take.states[0].is)])
+    expect(shows(0)).toEqual([true, said(take.drawing)])
+    // Past its length it shows its last moment, and goes on until it is told to end.
+    expect(shows(take.length * 9)).toEqual([true, said(take.states[1].is)])
+    expect([frames.length, ended]).toEqual([0, 0])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q' }))
+    expect([replay.at(100), ended]).toEqual([false, 1])
+    expectAsBefore(before)
+  })
+
   it('does not begin while a drag or a capture holds the drawing, and touches nothing then', () => {
     const take = stage('changed')
     const before = person()
@@ -341,6 +518,15 @@ describe('a replay and what is not its own', () => {
     useUI.setState({ exporting: true })
     expect(play(take, { now: () => clock })).toBeNull()
     useUI.setState({ exporting: false })
+    expect([frames.length, input, poses]).toEqual([0, [], []])
+    expectAsBefore(before)
+  })
+
+  it.each([false, true])('does not begin while the stage holds another drawing than the one of the take (stepped by its caller: %s), and touches nothing then', (stepped) => {
+    const take = stage('changed')
+    useDoc.getState().setDocument(createDocument('Another drawing'))
+    const before = person()
+    expect(play(take, { now: () => clock, stepped })).toBeNull()
     expect([frames.length, input, poses]).toEqual([0, [], []])
     expectAsBefore(before)
   })

@@ -1,0 +1,193 @@
+import { hearEnds, onItsDrawing, play } from '../record/player'
+import type { Replay } from '../record/player'
+import { stateAt } from '../record/take'
+import type { Take, TakeMoment } from '../record/take'
+import { bridge } from '../scene/bridge'
+import { useUI } from '../store/uiStore'
+import { CANNOT_WRITE_MP4, NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
+import type { CaptureSession, PixelSize } from './capture'
+import { downloadBlob, exportFileName } from './download'
+import { STORY_LIMITS } from './filmLimits'
+import type { VideoPlan } from './video'
+
+/**
+ * The film of a take (../record/take.ts): an MP4 of the canvas alone, drawn again from the take and never
+ * captured while a person works. For each picture of the film the take says what stood at that millisecond
+ * (`stateAt`), the player of takes lays it on the stage on its loan of the drawing (../record/player.ts), and
+ * the stage draws it with its frame loop stopped, as it draws every clip. So the same take gives the same
+ * pictures every time, at any speed of the machine (the encoder may write them as other bytes), and the film
+ * holds what a picture of the stage holds: no grid, no handle, no bar and no pointer.
+ *
+ * THE DRAWING IS THE PLAYER'S LOAN. Everything that ends a replay ends the film: its end, `signal`, a key or a
+ * press anywhere on the page, a move between diagrams, another drawing that comes, an error. Whichever it is, the capture
+ * ends, the drawing is the person's again as the player gives it back, and no file is made of a film that was
+ * not drawn to its last picture.
+ *
+ * IT HEARS FROM THE TURN IT IS ASKED FOR. Before the loan the film waits: for the encoder, for another capture,
+ * for a diagram that moves. What ends a replay stops the film in that time too and is spent as the player
+ * spends it (`hearEnds`), so a key that was meant for the film never works on the drawing.
+ *
+ * The plan is pure. What encodes and what captures is asked for when a film is made, not when this file is read.
+ */
+
+/** A film of a take: its pictures a second (the rate a take is recorded at), its longest side, its least side. */
+export const TAKE_FILM = { fps: 30, side: 1920, least: 16 } as const
+
+/** What is said of a take that is longer than a film may be. */
+export const takeTooLong = `A take of more than ${STORY_LIMITS.seconds / 60} minutes cannot be saved as MP4.`
+
+export interface TakeFilmPlan extends PixelSize {
+  readonly fps: number
+  readonly frames: number
+}
+
+/** Why a take of this length, in milliseconds, is no film, as a sentence; null where it is one. */
+export function takeRefused(length: number): string | null {
+  if (!(length > 0)) return NOTHING_RECORDED
+  return length > STORY_LIMITS.seconds * 1000 ? takeTooLong : null
+}
+
+/**
+ * The film of a take of `length` milliseconds on a canvas of this size in drawn pixels: the shape of the canvas,
+ * never larger than it, its longest side `TAKE_FILM.side` at the most and both sides even; one picture for each
+ * thirtieth of a second of the take.
+ */
+export function planTakeFilm(length: number, canvas: PixelSize): TakeFilmPlan {
+  const scale = Math.min(1, TAKE_FILM.side / Math.max(canvas.width, canvas.height, 1))
+  const even = (side: number): number => Math.max(TAKE_FILM.least, 2 * Math.floor((side * scale) / 2))
+  return { width: even(canvas.width), height: even(canvas.height), fps: TAKE_FILM.fps, frames: Math.max(1, Math.round((length / 1000) * TAKE_FILM.fps)) }
+}
+
+/** The millisecond of the take that the picture `index` of its film shows. */
+export function frameMs(plan: TakeFilmPlan, index: number): number {
+  return (index * 1000) / plan.fps
+}
+
+export interface FilmHears {
+  /** Told how far the film is, from 0 to 1. */
+  progress?: (fraction: number) => void
+  /** Aborting it stops the film, which then rejects with an `AbortError`. */
+  signal?: AbortSignal
+}
+
+/** Longest a picture waits for the names of the shapes that came in it. */
+const NAMES_PATIENCE = 600
+
+/** The plan as the encoder reads it: a still camera, the drawing's own background, nothing of a run. */
+function asClip(plan: TakeFilmPlan): VideoPlan {
+  return { ...plan, format: 'mp4', duration: plan.frames / plan.fps, orbit: 0, flow: false, spread: false, dive: false, background: 'document', quality: 'high', playback: null, run: true }
+}
+
+/**
+ * Makes the film of `take`: an MP4 with one video track and no sound. Rejects with a sentence where the take is
+ * no film, where this browser cannot write MP4, where another drawing has taken the stage since the press or
+ * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
+ * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
+ * drawing, its steps of Undo, its mark, the view and the selection are the person's again in every case.
+ */
+export async function filmTake(take: Take, { progress, signal }: FilmHears = {}): Promise<Blob> {
+  const refused = takeRefused(take.length)
+  if (refused) throw new Error(refused)
+  const over = new AbortController()
+  const stop = (): void => over.abort()
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  // No button is spared, before the loan as on it: a key or a press anywhere on the page ends the film, on its
+  // own button too.
+  const unhear = hearEnds(stop)
+  try {
+    const [video, capture] = await Promise.all([import('./video'), import('./capture')])
+    if (!(await video.canRecord('mp4'))) throw new Error(CANNOT_WRITE_MP4)
+
+    return await capture.withCaptureLock(async () => {
+      over.signal.throwIfAborted()
+      await capture.whenDiagramIsSteady(over.signal)
+      const root = bridge.root
+      if (!root) throw new Error(STAGE_IS_HELD)
+      const dpr = root.viewport.dpr || 1
+      const plan = planTakeFilm(take.length, { width: root.size.width * dpr, height: root.size.height * dpr })
+      // Made first: a browser that cannot encode this size says so before the stage is touched.
+      const sink = await video.createVideoSink(root.gl.domElement, asClip(plan), 'mp4')
+      let session: CaptureSession | null = null
+      let replay: Replay | null = null
+      /** The capture ends, then the loan; and the flag of a capture is off as before the film (the capture found it set by the loan, and sets it so again as it ends). */
+      const back = (): void => {
+        session?.end()
+        replay?.end()
+        if (useUI.getState().exporting) useUI.getState().setExporting(false)
+      }
+      try {
+        over.signal.throwIfAborted()
+        // Asked here, after every wait: the film begins on the drawing that stands on the stage now.
+        if (!onItsDrawing(take)) throw new Error(SAVES_ON_ITS_DRAWING)
+        // The player hears from here. Whatever ends the loan ends the film, and the stage is whole in the same turn.
+        unhear()
+        replay = play(take, { stepped: true, ended: () => (stop(), back()) })
+        if (!replay) throw new Error(STAGE_IS_HELD)
+        try {
+          session = await capture.beginCapture({ width: plan.width, height: plan.height })
+          over.signal.throwIfAborted()
+          if (session.width !== plan.width || session.height !== plan.height) {
+            throw new Error(`The graphics card cannot draw a picture of ${plan.width} × ${plan.height} pixels.`)
+          }
+          let last: TakeMoment | null = null
+          for (let index = 0; index < plan.frames; index++) {
+            const ms = frameMs(plan, index)
+            const moment = stateAt(take, ms)
+            const came = last === null || moment.state !== last.state || moment.look !== last.look
+            last = moment
+            replay.at(ms)
+            // React commits what the state brought, and the page takes a press or a key.
+            await video.breathe()
+            over.signal.throwIfAborted()
+            session.render(1 / plan.fps)
+            if (came) {
+              // A state or a way of looking came with this picture: the camera follows a way of looking a frame
+              // later, and the names of the shapes that came are laid out before the picture is kept.
+              replay.at(ms)
+              const deadline = performance.now() + NAMES_PATIENCE
+              while (bridge.root && capture.textBeingLaidOut(bridge.root.scene) && performance.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 30))
+                over.signal.throwIfAborted()
+                session.render(0)
+              }
+              over.signal.throwIfAborted()
+              session.render(0)
+            }
+            // No await between drawing and this call: the canvas keeps its picture only until the task ends.
+            await sink.add(index)
+            progress?.(((index + 1) / plan.frames) * 0.96)
+          }
+        } finally {
+          back()
+        }
+        // Every picture is kept: what ends the loan from here on ends no film.
+        const film = await sink.finish()
+        progress?.(1)
+        return film
+      } catch (error) {
+        await sink.cancel().catch(() => undefined)
+        throw error
+      }
+    })
+  } finally {
+    unhear()
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+/** True of what `filmTake` rejects with where the film was ended before its last picture. */
+export function filmWasEnded(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
+}
+
+/**
+ * Save: the film of `take` is made and handed to the browser as a download named after the drawing. Where
+ * `signal` was aborted while the file was finished, after the last picture, nothing is handed over: it rejects
+ * as a film that was ended.
+ */
+export async function saveTakeFilm(take: Take, drawing: string, hears: FilmHears = {}): Promise<void> {
+  const film = await filmTake(take, hears)
+  hears.signal?.throwIfAborted()
+  downloadBlob(film, exportFileName(drawing, 'mp4'))
+}

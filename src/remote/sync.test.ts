@@ -32,6 +32,8 @@ import { NAME, TECH } from '../name.mjs'
 import { AT_REVIEWER } from '../factory/bottleneck/testkit'
 import { summarize } from '../factory/engine'
 import { openScenario, useRun } from '../factory/runStore'
+import { play } from '../record/player'
+import type { Take } from '../record/take'
 import { useTake } from '../record/takeSession'
 import { groundOf } from '../factory/waits'
 import type { TriedRun } from '../factory/waits'
@@ -785,6 +787,54 @@ describe('a preview that a drag only shows, in a linked tab', () => {
   })
 })
 
+describe('a capture that takes the stage, in a linked tab', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [], exporting: false })
+  })
+
+  afterEach(() => {
+    if (useDoc.getState().inGesture()) useDoc.getState().cancel()
+    previewHeld(false)
+    useUI.setState({ exporting: false })
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['a replay of a take', false],
+    ['the replay that a saving films, stepped by it', true],
+  ])('sends what waits to be sent the moment %s begins: the drawing as the person left it, and no state of the take while it runs or after', async (_, stepped) => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useDoc.getState().renameDocument('Renamed, not sent yet')
+    const mine = useDoc.getState().doc
+    const take: Take = {
+      drawing: mine,
+      pose: null,
+      look: { flat: true, projection: 'perspective' },
+      states: [{ ms: 100, is: { ...mine, name: 'A state of the take' } }],
+      poses: [],
+      looks: [],
+      length: 300,
+      full: false,
+    }
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+
+    const replay = play(take, { now: () => 0, stepped })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Renamed, not sent yet'])
+    expect(replay?.at(100)).toBe(true)
+    expect(useDoc.getState().doc.name).toBe('A state of the take')
+    await vi.advanceTimersByTimeAsync(10_000)
+    replay?.end()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([server.saved.length, useDoc.getState().doc === mine, useDoc.getState().dirty]).toEqual([1, true, false])
+  })
+})
+
 describe('a drag that brings everything back before it ends, in a linked tab', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -864,7 +914,7 @@ describe('what a linked tab says it is looking at', () => {
     expect(told.at(-1)?.selection).toEqual({ shapes: [], connectors: [] })
   })
 
-  it('says nothing of its view while a take is played on the stage, and says what the person looks at once the replay is over', async () => {
+  it.each(['playing', 'saving'] as const)('says nothing of its view while a take is on the stage (%s), and says what the person looks at once the drawing is back', async (shown) => {
     fakeServer(workspaceDiagram())
     const told = reports()
     expect(await openWorkspaceDiagram('checkout')).toBe(true)
@@ -875,7 +925,7 @@ describe('what a linked tab says it is looking at', () => {
     const before = told.length
     expect(before).toBeGreaterThan(0)
 
-    useTake.setState({ phase: 'playing' })
+    useTake.setState({ phase: shown })
     useUI.getState().setViewMode(mode)
     await vi.advanceTimersByTimeAsync(500)
     expect(told.length).toBe(before)

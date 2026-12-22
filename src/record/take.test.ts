@@ -37,6 +37,18 @@ describe('what a take shows at a time', () => {
     expect([stateAt(one, 249).look, stateAt(one, 250).look]).toEqual([FLAT, SOLID])
   })
 
+  it('shows the rest of looking from its time on, and none in a take that was made before it was noted', () => {
+    const none = { phaseAt: null, phaseHolds: null, shownNodeIds: null, shownBy: null, focusLayerIds: [] }
+    const phase = { ...none, phaseAt: 'spring', phaseHolds: { phase: 'spring', shapes: ['a'], gone: [] }, shownNodeIds: ['a'], shownBy: 'phase' as const }
+    const focus = { ...phase, focusLayerIds: ['yard'] }
+    const told: Take = { ...take([], [], [{ ms: 100, is: { ...FLAT, rest: phase } }, { ms: 200, is: { ...SOLID, rest: focus } }]), look: { ...FLAT, rest: none } }
+    expect([0, 99, 100, 199, 200, 5_000].map((ms) => stateAt(told, ms).look.rest)).toEqual([none, none, phase, phase, focus, focus])
+    expect(stateAt(told, 100).look.rest).toBe(phase)
+    expect([stateAt(one, 0).look.rest, stateAt(one, 250).look.rest]).toEqual([undefined, undefined])
+    // Two looks are one where the rest of looking holds the same under other objects, and two where one of its fields differs.
+    expect([sameLook({ ...FLAT, rest: phase }, { ...FLAT, rest: structuredClone(phase) }), sameLook({ ...FLAT, rest: phase }, { ...FLAT, rest: focus }), sameLook(FLAT, { ...FLAT, rest: none })]).toEqual([true, false, false])
+  })
+
   it('is the press itself at a time before it, and in a take with no change at every time', () => {
     const still = take([], [])
     expect(stateAt(one, -50).state).toBe(one.drawing)

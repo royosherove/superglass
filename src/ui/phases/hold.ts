@@ -343,7 +343,8 @@ export function startHolding(): void {
   // The drawing may be on the stage already as the app starts (a reload brings it back before the commands are made).
   if (useUI.getState().phaseAt === null) useUI.getState().showPhase(phaseKeptFor(useDoc.getState().doc))
   useUI.subscribe((state, prev) => {
-    if (state.phaseAt !== prev.phaseAt) rememberPhase(useDoc.getState().doc.id, state.phaseAt)
+    // The phase that a film or a replay shows is not the person's: kept is the one in hand when no capture runs.
+    if (!state.exporting && (state.phaseAt !== prev.phaseAt || prev.exporting)) rememberPhase(useDoc.getState().doc.id, state.phaseAt)
     const moved = state.phaseAt !== prev.phaseAt || state.appMode !== prev.appMode || state.factoryView !== prev.factoryView || state.presenting !== prev.presenting
     if (moved || state.shownNodeIds !== prev.shownNodeIds) keep()
     if (state.phaseAt !== prev.phaseAt) takeStoryThatFits()
