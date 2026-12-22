@@ -84,11 +84,44 @@ describe('one finger on a diagram in a page', () => {
     }
   }
 
+  /** The rules of the sheet that a page adopted last, one to a line. */
+  const rulesOf = (page: Document): string[] => (page.adoptedStyleSheets.at(-1) as unknown as Sheet).rules.split('\n')
+  /** The rule of the small frame, to the letter. */
+  const IN_THE_FRAME = '* { touch-action: pan-y !important }'
+
   it('is handed to the browser for its up and down by one sheet of the page, after the sheets that the page has', () => {
     const before = new Sheet()
     const page = pageWith(Sheet, [before])
     oneFingerScrollsThePage(page)
-    expect(page.adoptedStyleSheets).toEqual([before, { rules: '* { touch-action: pan-y !important }' }])
+    expect(page.adoptedStyleSheets).toEqual([before, expect.any(Sheet)])
+    expect(rulesOf(page)[0]).toBe(IN_THE_FRAME)
+  })
+
+  it('is the stage’s again on the whole screen: after the rule of the frame, the root that has the screen takes every touch', () => {
+    const page = pageWith(Sheet)
+    oneFingerScrollsThePage(page)
+    expect(rulesOf(page)).toEqual([IN_THE_FRAME, ':root:fullscreen { touch-action: none !important }', ':root:-webkit-full-screen { touch-action: none !important }'])
+  })
+
+  it('keeps the rule of the frame in a browser that knows no whole screen: no rule but its own names the screen, and each names it in one spelling', () => {
+    const page = pageWith(Sheet)
+    oneFingerScrollsThePage(page)
+    const [inTheFrame, ...onTheScreen] = rulesOf(page)
+    expect(inTheFrame).not.toMatch(/screen|,/)
+    // A browser drops a whole rule at a word of its selector that it does not know: two spellings in one rule would fall together.
+    expect(onTheScreen.map((rule) => rule.match(/screen|,/g))).toEqual([['screen'], ['screen']])
+  })
+
+  it('writes no style by script and hears nothing for the whole screen: the page is asked for its window and its sheets, once', () => {
+    const asked: string[] = []
+    const noted = <T extends object>(what: string, thing: T): T =>
+      new Proxy(thing, {
+        get: (within, key) => (asked.push(`${what}.${String(key)}`), Reflect.get(within, key)),
+        set: (within, key, value) => (asked.push(`${what}.${String(key)} =`), Reflect.set(within, key, value)),
+      })
+    const page = pageWith(Sheet)
+    oneFingerScrollsThePage(noted('page', Object.assign(page, { defaultView: noted('window', page.defaultView!) })))
+    expect(asked).toEqual(['page.defaultView', 'window.CSSStyleSheet', 'page.adoptedStyleSheets', 'page.adoptedStyleSheets ='])
   })
 
   it.each([

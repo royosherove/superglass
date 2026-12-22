@@ -136,4 +136,33 @@ describe('what the card of an embedded diagram says of a shape', () => {
     expect([...loaded.packages.keys()]).toEqual([])
     expect(loaded.files.filter((file) => /\.tsx$|^src\/(store|remote|scene)\//.test(file))).toEqual([])
   })
+
+  it('says a picture in the words of a person by what it shows and a list by its items, on one line', () => {
+    const doc = drawing(['vat'], [])
+    doc.explanations = {
+      how: {
+        id: 'how',
+        blocks: [
+          { block: 'text', runs: [{ text: 'Stirred by hand.' }] },
+          { block: 'picture', src: 'vat.png', alt: 'the vat at noon' },
+          { block: 'picture', alt: '' },
+          { block: 'list', ordered: true, items: [[{ text: 'madder' }], [{ text: 'then ' }, { text: 'alum', strong: true }]] },
+        ],
+      },
+    }
+    doc.nodes.vat = { ...doc.nodes.vat, explainedBy: 'how' }
+    expect(said(doc, 'vat').words).toBe('Stirred by hand. (picture: the vat at noon) (picture) madder then alum')
+  })
+
+  it('has no words for a shape whose explanation is named by a word that every object has, nor for a name that the drawing does not hold', () => {
+    const words = (explainedBy: string, explanations?: ArchDocument['explanations']): string => {
+      const doc = drawing(['vat'], [])
+      doc.nodes.vat = { ...doc.nodes.vat, explainedBy }
+      if (explanations) doc.explanations = explanations
+      return said(doc, 'vat').words
+    }
+    const how = { how: { id: 'how', blocks: [{ block: 'text' as const, runs: [{ text: 'Stirred by hand.' }] }] } }
+    expect(['constructor', '__proto__', 'toString'].flatMap((name) => [words(name), words(name, {}), words(name, how)])).toEqual(Array(9).fill(''))
+    expect([words('gone'), words('gone', how), words('how', how)]).toEqual(['', '', 'Stirred by hand.'])
+  })
 })

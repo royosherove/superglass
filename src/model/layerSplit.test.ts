@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createEdge } from './defaults'
 import { footprintBounds } from './geometry'
 import type { Rect2 } from './geometry'
+import { moveLayer } from './layerMove'
 import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from './layerSplit'
 import type { LayerSplit } from './layerSplit'
 import { keepSheet, keepSheetBox, keepSheetShape, sheetBoxKept } from './layerSheet'
 import { applyLayerMerge, nodesOnLayer, planLayerMerge } from './layers'
-import { keptSheetMargin, sheetBoxRect, sheetPlaces } from './sheetPlace'
+import { keptSheetMargin, sheetBoxRect, sheetPlaces, sheetsTakingIn } from './sheetPlace'
 import { storeyRuns } from './storey'
 import { layersNamed, stackOf } from './testing/storeyStack'
 import type { ArchDocument, ID } from './types'
@@ -48,11 +49,30 @@ function keptRect(doc: ArchDocument, layerId: ID): Rect2 {
   return sheetBoxRect(box)
 }
 
-/** Merges those layers into "mill" as the store does it for a person: the way back of a split, then the merge. */
-function mergedBack(doc: ArchDocument, ids: readonly ID[]): void {
-  const merge = planLayerMerge(doc.layers, ids, 'mill')!
+/** Merges those layers into `into` as the store does it for a person: the way back of a split, then the merge. */
+function mergedInto(doc: ArchDocument, ids: readonly ID[], into: ID): void {
+  const merge = planLayerMerge(doc.layers, ids, into)!
   letGoOfSplitBox(doc, merge.keep, merge.gone)
   applyLayerMerge(doc, merge)
+}
+
+/** Merges those layers into "mill" so. */
+const mergedBack = (doc: ArchDocument, ids: readonly ID[]): void => mergedInto(doc, ids, 'mill')
+
+/** The drawing with a count of how often its shapes are walked: each walk asks for the list of their ids once. */
+function counted(doc: ArchDocument): { doc: ArchDocument; walks: () => number } {
+  let walks = 0
+  const nodes = new Proxy(doc.nodes, { ownKeys: (target) => ((walks += 1), Reflect.ownKeys(target)) })
+  return { doc: { ...doc, nodes }, walks: () => walks }
+}
+
+/** Whole numbers from 0 up to a bound, the same row of them for the same seed. */
+function numbersOf(seed: number): (below: number) => number {
+  let state = seed >>> 0
+  return (below) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return Math.floor((state / 2 ** 32) * below)
+  }
 }
 
 const sharePoint = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
@@ -302,12 +322,195 @@ describe('a split and then a merge back into the layer that was split, with no s
     }
   })
 
+  it('let go of the box where one of the two was moved whole by whole steps of the grid: the layer has the sheet around its shapes', () => {
+    for (const moved of ['mill', 'half']) {
+      const doc = works()
+      split(doc, 'mill', ['box2'])
+      const grid = doc.settings.gridSize
+      expect(moveLayer(doc, moved, { x: 3 * grid, z: -2 * grid }, true)).toEqual({ x: 3 * grid, z: -2 * grid })
+      mergedBack(doc, ['half', 'mill'])
+      expect(sheetBoxKept(doc.layers[1])).toBeNull()
+      const sheet = sheetPlaces(doc, true).layers.get('mill')!
+      const shapes = nodesOnLayer(doc, 'mill').map((node) => footprintBounds(node))
+      expect(shapes.every((shape) => shape.minX > sheet.minX && shape.maxX < sheet.maxX && shape.minZ > sheet.minZ && shape.maxZ < sheet.maxZ)).toBe(true)
+    }
+  })
+
   it('a merge of layers of two storeys lets go of no box, whatever the box says', () => {
     const doc = works()
     split(doc, 'mill', ['box2'])
     const kept = sheetBoxKept(doc.layers[1])
     mergedBack(doc, ['loft', 'mill'])
     expect(sheetBoxKept(doc.layers[1])).toEqual(kept)
+  })
+})
+
+describe('a layer that still has the half of an earlier split beside it, split again and the new half merged back', () => {
+  it.each([
+    ['with no shape', []],
+    ['with a shape inside its sheet', ['box3']],
+    ['with a shape at the rim of its sheet', ['box1']],
+  ])('is to the byte the layer of before the second split, the box of the first split with it: a second split %s', (_, selected) => {
+    const doc = works()
+    split(doc, 'mill', ['box5'], 'first')
+    const before = serializeDocument(doc)
+    split(doc, 'mill', selected, 'second')
+    mergedBack(doc, ['second', 'mill'])
+    expect(serializeDocument(doc)).toBe(before)
+  })
+})
+
+describe('a layer beside another layer of its storey, split and merged back', () => {
+  /** "mill" with its five shapes and "barn" beside it with one; neither keeps a box. */
+  const farm = (): ArchDocument => stackOf(['yard', 'mill', 'barn+', 'loft'], [['yard', 40], ['mill', 40], ['mill', 40], ['mill', 40], ['mill', 40], ['mill', 40], ['barn', 40]])
+
+  it('is to the byte what it was where the shapes that went change its sheet: it keeps no box as before', () => {
+    const doc = farm()
+    const before = serializeDocument(doc)
+    split(doc, 'mill', ['box5'])
+    mergedBack(doc, ['half', 'mill'])
+    expect(serializeDocument(doc)).toBe(before)
+  })
+
+  it.each([
+    ['an empty half', []],
+    ['a half of shapes that lay inside the sheet', ['box3']],
+  ])('keeps the box of the split, the sheet where it lay: %s does not say whether the box stood before', (_, selected) => {
+    const doc = farm()
+    const lay = sheetPlaces(doc, true).layers.get('mill')
+    split(doc, 'mill', selected)
+    mergedBack(doc, ['half', 'mill'])
+    expect(keptRect(doc, 'mill')).toEqual(lay)
+    expect(names(doc)).toEqual([['yard'], ['mill', 'barn'], ['loft']])
+  })
+})
+
+describe('a layer split several times and its halves merged back', () => {
+  /** Splits "mill" three times, each time with a shape at the rim of its sheet, then merges the three halves back at once. */
+  function thriceAndBack(doc: ArchDocument): void {
+    for (const [at, shape] of ['box5', 'box1', 'box4'].entries()) split(doc, 'mill', [shape], `half${at}`)
+    mergedBack(doc, ['mill', 'half0', 'half1', 'half2'])
+  }
+
+  it('in one merge is to the byte the layer of before the first split: it keeps no box where it kept none, with a square sheet and with a round one', () => {
+    for (const outline of [undefined, 'circle']) {
+      const doc = works()
+      keepSheetShape(doc.layers[1], outline)
+      const before = serializeDocument(doc)
+      thriceAndBack(doc)
+      expect(serializeDocument(doc)).toBe(before)
+    }
+  })
+
+  it('one by one, the last half first, is to the byte the layer of before the first split, and keeps the box of the first split until its half is back', () => {
+    const doc = works()
+    const before = serializeDocument(doc)
+    split(doc, 'mill', ['box5'], 'first')
+    const box = sheetBoxKept(doc.layers[1])
+    split(doc, 'mill', ['box1'], 'second')
+    split(doc, 'mill', ['box4'], 'third')
+    for (const half of ['third', 'second']) {
+      mergedBack(doc, [half, 'mill'])
+      expect(sheetBoxKept(doc.layers[1])).toEqual(box)
+    }
+    mergedBack(doc, ['first', 'mill'])
+    expect(serializeDocument(doc)).toBe(before)
+  })
+
+  it('in one merge keeps the box that it kept before the first split', () => {
+    const doc = works()
+    keepSheetBox(doc.layers[1], { x: 300, z: -40, width: 1600, depth: 900 })
+    const before = serializeDocument(doc)
+    thriceAndBack(doc)
+    expect(serializeDocument(doc)).toBe(before)
+  })
+
+  it('in one merge is to the byte the layer of before after as many splits as a drawing has room for layers, on 300 shapes, the shapes that go drawn by a seed, with a square sheet and with a round one', () => {
+    const back = [11, 12, 13, 14].filter((seed) => {
+      const pick = numbersOf(seed)
+      const doc = stackOf(['yard', 'mill', 'loft'], Array.from({ length: 300 }, (): readonly [ID, number] => ['mill', 40]))
+      for (const node of Object.values(doc.nodes)) node.position = { ...node.position, x: (pick(200) - 100) * 20, z: (pick(200) - 100) * 20 }
+      if (seed % 2 === 0) keepSheetShape(doc.layers[1], 'circle')
+      const before = serializeDocument(doc)
+      const halves = Array.from({ length: LIMITS.layers - doc.layers.length }, (_, at) => `half${at}`)
+      for (const half of halves) {
+        const left = idsOn(doc, 'mill')
+        split(doc, 'mill', left.length > 3 ? Array.from({ length: pick(3) }, () => left[pick(left.length)]) : [], half)
+      }
+      expect(doc.layers).toHaveLength(LIMITS.layers)
+      mergedBack(doc, ['mill', ...halves])
+      return serializeDocument(doc) === before
+    })
+    expect(back).toEqual([11, 12, 13, 14])
+  })
+
+  it('walks the shapes once for the way back and once for the merge, where 198 layers of one storey become one on 2,000 shapes', () => {
+    const made = stackOf(['yard', 'mill', 'loft'], Array.from({ length: 2000 }, (): readonly [ID, number] => ['mill', 40]))
+    const before = serializeDocument(made)
+    const halves = Array.from({ length: 197 }, (_, at) => `half${at}`)
+    for (const [at, half] of halves.entries()) split(made, 'mill', [`box${at * 10}`, `box${1999 - at}`], half)
+    const { doc, walks } = counted(made)
+    mergedBack(doc, ['mill', ...halves])
+    expect([walks(), doc.layers.length]).toEqual([2, 3])
+    expect(serializeDocument(doc)).toBe(before)
+  })
+})
+
+describe('500 made drawings, each with one layer split and its half merged back', () => {
+  /** Two to five layers with up to six shapes each at places drawn by the seed; some layers keep a box, some have a round sheet. */
+  function hamlet(pick: (below: number) => number): ArchDocument {
+    const tiers = Array.from({ length: 2 + pick(4) }, (_, at) => `tier${at}`)
+    const doc = stackOf(tiers, tiers.flatMap((tier) => Array.from({ length: pick(7) }, (): readonly [ID, number] => [tier, 40])))
+    for (const node of Object.values(doc.nodes)) node.position = { ...node.position, x: (pick(40) - 20) * 20, z: (pick(40) - 20) * 20 }
+    for (const layer of doc.layers) {
+      if (pick(5) < 2) keepSheetBox(layer, { x: (pick(20) - 10) * 20, z: (pick(20) - 10) * 20, width: 2400 + pick(40) * 20, depth: 2400 + pick(40) * 20 })
+      if (pick(10) < 3) keepSheetShape(layer, 'circle')
+    }
+    return doc
+  }
+
+  /** Some of the shapes of a layer, each by the toss of a coin. */
+  const someOn = (doc: ArchDocument, layerId: ID, pick: (below: number) => number): ID[] => idsOn(doc, layerId).filter(() => pick(2) === 0)
+
+  it('the sheets that a layer would have with the shapes of other layers taken in are its sheets in a drawing where those shapes are its own', () => {
+    let sheets = 0
+    for (let seed = 1; seed <= 500; seed += 1) {
+      const doc = hamlet(numbersOf(seed))
+      const [layer, ...others] = doc.layers.map((one) => one.id)
+      const taken = sheetsTakingIn(doc, layer, others)
+      keepSheetBox(doc.layers[0], null)
+      for (const [count, sheet] of taken.entries()) {
+        for (const node of Object.values(doc.nodes)) if (node.layerId === others[count - 1]) node.layerId = layer
+        expect(sheet).toEqual(sheetPlaces(doc, true).layers.get(layer))
+        sheets += 1
+      }
+    }
+    expect(sheets).toBe(1465)
+  })
+
+  it('give the bytes of before in every drawing whose split is not refused, a fifth of them with a half beside by an earlier split', () => {
+    let [taken, back, beside] = [0, 0, 0]
+    for (let seed = 1; seed <= 500; seed += 1) {
+      const pick = numbersOf(seed)
+      const doc = hamlet(pick)
+      if (seed % 5 === 0) {
+        const early = planLayerSplit(doc, 'tier0', someOn(doc, 'tier0', pick))
+        if (!('refusal' in early)) applyLayerSplit(doc, early, 'early')
+      }
+      const before = serializeDocument(doc)
+      const tier = `tier${pick(doc.layers.filter((layer) => layer.id !== 'early').length)}`
+      const plan = planLayerSplit(doc, tier, someOn(doc, tier, pick))
+      if ('refusal' in plan) {
+        expect(serializeDocument(doc)).toBe(before)
+        continue
+      }
+      applyLayerSplit(doc, plan, 'half')
+      mergedInto(doc, [tier, 'half'], tier)
+      taken += 1
+      if (tier === 'tier0' && doc.layers.some((layer) => layer.id === 'early')) beside += 1
+      if (serializeDocument(doc) === before) back += 1
+    }
+    expect({ taken, back, beside }).toEqual({ taken: 425, back: 425, beside: 22 })
   })
 })
 
@@ -383,13 +586,6 @@ describe('a split in a drawing that holds as many layers as it may', () => {
 })
 
 describe('a split of a layer of 2,000 shapes', () => {
-  /** The drawing with a count of how often its shapes are walked: each walk asks for the list of their ids once. */
-  function counted(doc: ArchDocument): { doc: ArchDocument; walks: () => number } {
-    let walks = 0
-    const nodes = new Proxy(doc.nodes, { ownKeys: (target) => ((walks += 1), Reflect.ownKeys(target)) })
-    return { doc: { ...doc, nodes }, walks: () => walks }
-  }
-
   it('walks the shapes once to plan it and once to carry it out, however many go', () => {
     const boxes = Array.from({ length: 2000 }, (): readonly [ID, number] => ['mill', 40])
     for (const goes of [0, 1, 1999]) {

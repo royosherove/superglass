@@ -270,6 +270,27 @@ describe('mergeLayers after a split', () => {
     expect(results[1]).toMatchObject({ id: 'bak', removedLayers: ['half'] })
   })
 
+  it.each([
+    ['with none', {}],
+    ['with a shape inside its sheet', { shapes: ['sieve'] }],
+    ['with a shape at the rim of its sheet', { shapes: ['oven'] }],
+  ])('leaves the file of a layer that still has the half of an earlier split beside it as it was, in one batch and in two: a second split %s', (_, fields) => {
+    const { doc } = applyOps(bakery(), [{ op: 'splitLayer', layer: 'bak', shapes: ['ladle'], id: 'first' }])
+    const again = { op: 'splitLayer', layer: 'bak', id: 'half', ...fields }
+    const before = serializeDocument(doc)
+    expect(serializeDocument(applyOps(doc, [again, mergeBack]).doc)).toBe(before)
+    expect(serializeDocument(applyOps(applyOps(doc, [again]).doc, [mergeBack]).doc)).toBe(before)
+  })
+
+  it('leaves the file as it was after three splits of one layer and one merge of all its halves, in one batch and in two', () => {
+    const doc = bakery()
+    const splits = ['ladle', 'oven', 'churn'].map((shape, at) => ({ op: 'splitLayer', layer: 'bak', shapes: [shape], id: `half${at}` }))
+    const merge = { op: 'mergeLayers', layers: ['bak', 'half0', 'half1', 'half2'], into: 'bak' }
+    const before = serializeDocument(doc)
+    expect(serializeDocument(applyOps(doc, [...splits, merge]).doc)).toBe(before)
+    expect(serializeDocument(applyOps(applyOps(doc, splits).doc, [merge]).doc)).toBe(before)
+  })
+
   it('leaves the file of a layer with a round sheet as it was', () => {
     const doc = bakery()
     keepSheetShape(doc.layers[1], 'circle')

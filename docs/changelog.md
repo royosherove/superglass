@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- The card of a shape in a diagram that stands in a web page now shows the words that the author
+  wrote about the shape, in a row under its state: plain text, at most 160 letters and six lines.
+  A link in them reads as its words and cannot be pressed, and a picture reads as what it shows. A
+  shape that has only a name and such words has a card now. A screen reader is told the name and
+  the kind of the shape, and not these words. To try it on this computer, give a shape an
+  explanation and rest the mouse on it as the entry below on the card says. The viewer file grew by
+  126 bytes packed (223 as written).
+- A layer that you split more than once comes back as it was. Split a layer two or three times, then
+  merge the new layers back into it, all in one go or one by one with the newest first, and the layer
+  is what it was before the first split. While one of the new layers still stands beside it, the layer
+  keeps its sheet where it lay. `splitLayer` and `mergeLayers` do the same for your agent.
+- A zone with a dashed or dotted outline keeps it when you copy or cut it and paste it. Select the
+  zone, press Ctrl+C and Ctrl+V (Cmd+C and Cmd+V on a Mac), and the copy arrives with its dashes or
+  its dots, alone or with the shapes that stand on it, in the same drawing, in another tab or in
+  another drawing. Before, a pasted zone arrived with a solid outline; Duplicate already kept the
+  dashes.
 - The answers of one batch of operations may be 100 million characters long together (`results`
   and `warnings`). A batch whose answers would be longer is refused whole and nothing is changed:
   the message names the operation where they pass that length, so send the operations before it

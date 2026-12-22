@@ -9,6 +9,7 @@ const KINDS: readonly MarkKind[] = ['drawing', 'run', 'parts']
 
 /** The other kinds, each with what it adds behind the word. */
 const TAILS: ReadonlyArray<[kind: MarkKind, tail: string]> = [
+  ['recording', '-recording'],
   ['extension', '-extension'],
   ['pack', '-pack'],
   ['origin', '-pack-origin'],
@@ -88,7 +89,7 @@ describe('the marks inside a file', () => {
     expect(['k.t', 'q+b', 'kit', 'qqb'].map((mark) => whole.test(mark))).toEqual([true, true, false, false])
   })
 
-  it('gives an extension, a pack’s small file and a note of origin the word with their tail, a kept chat’s head and a starter theirs, and a reference, a fragment and the key beside the spans the word alone', () => {
+  it('gives a recording, an extension, a pack’s small file and a note of origin the word with their tail, a kept chat’s head and a starter theirs, and a reference, a fragment and the key beside the spans the word alone', () => {
     for (const [kind, tail] of TAILS) {
       expect(marksRead(kind)).toEqual([`${TODAYS}${tail}`, `${EARLIER}${tail}`])
       expect(marksRead(kind)).toContain(markWritten(kind))
@@ -96,9 +97,13 @@ describe('the marks inside a file', () => {
     // A pack's mark is no note's of origin and no extension's, and a note's is no pack's.
     expect([markWritten('origin'), markWritten('extension')].map((mark) => isMark('pack', mark))).toEqual([false, false])
     expect(isMark('origin', markWritten('pack'))).toBe(false)
+    // A recording's mark is no drawing's and no run's, and theirs are no recording's.
+    expect(['drawing', 'run'].map((kind) => isMark(kind as MarkKind, markWritten('recording')))).toEqual([false, false])
+    expect([markWritten('drawing'), markWritten('run')].map((mark) => isMark('recording', mark))).toEqual([false, false])
+    expect(new RegExp(`"${marksPattern('drawing')}"`).test(`"${markWritten('recording')}"`)).toBe(false)
   })
 
-  it('writes the other eight with the earlier word while the form waits and with today’s once it has turned, and reads every word’s', async () => {
+  it('writes the other nine with the earlier word while the form waits and with today’s once it has turned, and reads every word’s', async () => {
     const waiting = await madeUp(['fileMark'])
     const turned = await madeUp([])
     for (const [kind, tail] of TAILS) {

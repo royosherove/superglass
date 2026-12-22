@@ -205,7 +205,9 @@ export const WORLD = 1_000_000
 /** Largest footprint side, height or lift. */
 export const EXTENT = 100_000
 /** Furthest a saved camera may sit from the origin. */
-const CAMERA = 10_000_000
+export const CAMERA = 10_000_000
+/** The least zoom of a saved camera. */
+export const CAMERA_LEAST_ZOOM = 0.0001
 
 /**
  * The limits of the AI factory parts of a document (docs/design/ai-factory-core.md, 2.5, and the first revision,
@@ -2364,7 +2366,7 @@ function readPose(r: Reader, key: string, noun: string): { pose: CameraPose; rea
     position,
     target,
     projection: p.required('projection', choice(PROJECTIONS), 'perspective'),
-    zoom: p.required('zoom', number(0.0001, WORLD), 1),
+    zoom: p.required('zoom', number(CAMERA_LEAST_ZOOM, WORLD), 1),
   }
   return { pose, reader: p }
 }

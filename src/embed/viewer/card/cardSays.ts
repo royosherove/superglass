@@ -18,8 +18,8 @@ import { stateSaid } from '../../../ui/whatIs/stateWords'
 
 /*
  * What the card of an embedded diagram says of a shape, as plain text: the head and the state as the card of
- * the app says them, the row of the diagram inside the shape, and the two sides of the small map of its
- * neighbours. It reads a drawing and writes nothing: no store, no component, no clock. Every word is the app's
+ * the app says them, the words that a person wrote about the shape (a link by its words, a picture by what it
+ * shows), the row of the diagram inside the shape, and the two sides of the small map of its neighbours. It reads a drawing and writes nothing: no store, no component, no clock. Every word is the app's
  * (src/ui/whatIs, src/ui/neighbours); what a stranger wrote is handed on as its letters, on one line and cut,
  * for whoever shows it to write as text.
  */

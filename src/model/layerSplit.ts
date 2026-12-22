@@ -1,9 +1,9 @@
 import { createLayer } from './defaults'
 import type { Rect2 } from './geometry'
 import { addLayerBeside } from './layerList'
-import { keepSheetBox, layerCopied, sheetBoxKept, withoutSheetBox } from './layerSheet'
+import { keepSheetBox, layerCopied, sheetBoxKept } from './layerSheet'
 import type { SheetBox } from './layerSheet'
-import { rectSheetBox, sheetPlaces } from './sheetPlace'
+import { rectSheetBox, sheetPlaces, sheetsTakingIn } from './sheetPlace'
 import { storeyPlaces } from './storey'
 import type { ArchDocument, ID, Layer } from './types'
 import { EXTENT, LIMITS, WORLD } from './validate'
@@ -13,8 +13,9 @@ import { EXTENT, LIMITS, WORLD } from './validate'
  * storey (./storey), and with none selected the new layer is empty. Each of the two keeps a box of its sheet
  * from then on, so the two sheets lie apart whatever a sheet is set to fit, and neither shifts when a shape of
  * the other moves. A merge of the two (./layers) is the way back: whoever merges for a person lets go first of
- * the box that the split wrote on the layer that was split (`letGoOfSplitBox`), so the layer is then the layer
- * that it was.
+ * the box that a split wrote on the layer that was split (`letGoOfSplitBox`), so the layer is then the layer
+ * that it was, after one split and after several. While a half of an earlier split still stands beside it, the
+ * layer keeps the box of that split.
  *
  * What a split writes is what a file keeps: a name no longer than a name may be, a box no wider than a sheet may
  * be and inside the world, and no layer more than a drawing may hold.
@@ -173,18 +174,37 @@ export function applyLayerSplit(diagram: Split, split: LayerSplit, id: ID): void
 
 /**
  * The way back, before a merge (./layers, which cannot ask where a sheet lies: ./geometry reads it) moves a
- * shape: where the layer that stays takes in a layer of its own storey and keeps the very box that a split
- * writes on a layer that kept none (the sheet around its own shapes), it lets go of that box. So a split and a
- * merge back, with no sheet moved or sized between, leave the layer that was split as it was. A box that says
- * anything else stays: a person moved or sized that sheet.
+ * shape: where the layer that stays takes in layers of its own storey, it lets go of a box that a split wrote on
+ * it. So splits and a merge back, with no sheet moved or sized between, leave the layer that was split as it
+ * was.
+ *
+ * A split writes, on a layer that kept no box, the sheet around the shapes that stay, and puts the new half next
+ * after the layer. So the box of a first split is the sheet around the shapes of the layer with those of the
+ * halves that were split off later, which stand in the list between the layer and its first half. The box is let
+ * go where it is that sheet for the layers that go: the sheet around the shapes of the layer alone, or with
+ * those of the first one, two and so on of the layers that go and stand after it, but not with those of all of
+ * them. A box that says anything else stays: a person moved or sized that sheet, or a half that is not merged
+ * holds shapes of it.
+ *
+ * Where another layer of the storey stays beside, the box may have stood before the split to keep the two
+ * sheets apart, and no word of the file says which. It is let go only where the merge would change the sheet,
+ * which a box written before a split with those shapes inside it does not allow; where the layers that go bring
+ * nothing that changes the sheet (an empty half, shapes that lay inside the sheet), the box stays.
+ *
+ * One walk of the shapes, however many layers go.
  */
 export function letGoOfSplitBox(diagram: Split, keep: ID, gone: readonly ID[]): void {
   const at = diagram.layers.findIndex((layer) => layer.id === keep)
   const kept = at < 0 ? null : sheetBoxKept(diagram.layers[at])
-  if (!kept || !storeyPlaces(diagram.layers)[at].run.some((mate) => gone.includes(mate.id))) return
-  const layer = diagram.layers[at]
-  const alone = { layers: [withoutSheetBox(layer)], nodes: diagram.nodes, settings: diagram.settings }
-  const written = boxToKeep(sheetPlaces(alone, true).layers.get(keep)!)
-  const same = written.x === kept.x && written.z === kept.z && written.width === kept.width && written.depth === kept.depth
-  if (same) keepSheetBox(layer, null)
+  if (!kept) return
+  const { run, at: here } = storeyPlaces(diagram.layers)[at]
+  const going = new Set(gone)
+  const goingOf = (mates: readonly Layer[]): ID[] => mates.filter((mate) => going.has(mate.id)).map((mate) => mate.id)
+  const [after, before] = [goingOf(run.slice(here + 1)), goingOf(run.slice(0, here))]
+  if (after.length + before.length === 0) return
+  const sheets = sheetsTakingIn(diagram, keep, [...after, ...before]).map(boxToKeep)
+  const isKept = (box: SheetBox): boolean => box.x === kept.x && box.z === kept.z && box.width === kept.width && box.depth === kept.depth
+  const ofSplit = sheets.slice(0, Math.max(1, after.length)).some(isKept)
+  const besideStill = run.length - 1 > after.length + before.length
+  if (ofSplit && !(besideStill && isKept(sheets[sheets.length - 1]))) keepSheetBox(diagram.layers[at], null)
 }

@@ -6,6 +6,7 @@ export const hasNeighbours = ({ map }: CardSays): boolean => SIDES.some((side) =
 
 /**
  * True where the card has more to say of a shape than its name, which the shape shows itself: a kind, a state,
- * a diagram inside it, or a neighbour. A shape with none of them has no card.
+ * words that a person wrote about it, a diagram inside it, or a neighbour. A shape with none of them has no
+ * card; words that show nothing are none.
  */
-export const worthACard = (says: CardSays): boolean => says.kind !== '' || says.state !== '' || says.inside !== null || hasNeighbours(says)
+export const worthACard = (says: CardSays): boolean => says.kind !== '' || says.state !== '' || says.words !== '' || says.inside !== null || hasNeighbours(says)

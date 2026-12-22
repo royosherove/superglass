@@ -43,6 +43,7 @@ import type {
   NodeSim,
   NodeStyle,
   Sankey,
+  ShapeDash,
   ShapeKind,
   Size3,
   SubDiagram,
@@ -280,12 +281,19 @@ function defined<T extends object>(value: T): Partial<T> {
   return out
 }
 
+/** The dashes or the dots of a shape's outline, read as a file reads them: a solid outline is no dash, and the style then has no such word. */
+function outlineDash(value: unknown): ShapeDash | undefined {
+  const dash = oneOf(value, DASHES)
+  return dash === 'solid' ? undefined : dash
+}
+
 function nodeStyle(raw: unknown): Partial<NodeStyle> {
   if (!isRecord(raw)) return {}
   return defined<Partial<NodeStyle>>({
     fill: color(raw.fill),
     stroke: autoColor(raw.stroke),
     strokeWidth: finite(raw.strokeWidth, 0, 100),
+    dash: outlineDash(raw.dash),
     textColor: autoColor(raw.textColor),
     markColor: autoColor(raw.markColor),
     fontSize: finite(raw.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),

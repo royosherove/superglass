@@ -5,20 +5,20 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLayer, createNode } from '../../../model/defaults'
 import { drawing, storeys, wire } from '../../../model/testing/drawing'
-import type { ArchDocument, ID } from '../../../model/types'
+import type { ArchDocument, ExplanationBlock, ID } from '../../../model/types'
 import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { FROM_EDGE, UNDER_THE_BAR } from './cardPlace'
-import { cardSays } from './cardSays'
+import { cardSays, WORDS_AT_MOST } from './cardSays'
 import { CUT_SHORT, HOLDS, ShapeCard } from './shapeCard'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-/** Where the shapes stand in the frame, for want of a stage, and what runs after each picture of it. */
-const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>() }))
+/** Where the shapes stand in the frame, for want of a stage, what runs after each picture of it, and of how many rows each measuring of a card was. */
+const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>(), measured: [] as number[] }))
 vi.mock('./shapeInFrame', () => ({ shapeInFrame: () => stage.box }))
 vi.mock('@react-three/fiber', () => ({
   addAfterEffect: (run: () => void) => {
@@ -26,6 +26,16 @@ vi.mock('@react-three/fiber', () => ({
     return () => stage.afterPicture.delete(run)
   },
 }))
+
+vi.mock('./wholeRows', async (original) => {
+  const { rowsThatFit } = await original<typeof import('./wholeRows')>()
+  return {
+    rowsThatFit: (...given: Parameters<typeof rowsThatFit>) => {
+      stage.measured.push(given[0].length)
+      return rowsThatFit(...given)
+    },
+  }
+})
 
 let root: Root
 
@@ -61,6 +71,26 @@ function kilnOfMany(): ArchDocument {
   return doc
 }
 
+/** The address of a made-up page, in parts. */
+const WARP_SHEET = ['https:', '', 'weavers.example', 'warp'].join('/')
+/** What a weaver wrote about a loom: two paragraphs, the second with a link, and a list. */
+const CARE: ExplanationBlock[] = [
+  { block: 'text', runs: [{ text: 'Oiled each Monday.' }] },
+  { block: 'text', runs: [{ text: 'Thread it as ' }, { text: 'the warp sheet', link: WARP_SHEET }, { text: ' says.' }] },
+  { block: 'list', ordered: false, items: [[{ text: 'red first' }], [{ text: 'then blue' }]] },
+]
+/** A loom that is planned, which yarn leads to and which leads to cloth; with these words of a person about it, or with none. */
+function loomWith(blocks: ExplanationBlock[] | null): ArchDocument {
+  const doc = drawing(['yarn', 'loom', 'cloth'], [wire('y', 'yarn', 'loom'), wire('c', 'loom', 'cloth')])
+  doc.nodes.loom = { ...doc.nodes.loom, state: 'planned', ...(blocks ? { explainedBy: 'care' } : {}) }
+  if (blocks) doc.explanations = { care: { id: 'care', blocks } }
+  return doc
+}
+/** What the card of that loom says without the words of a person. */
+const LOOM = ['loom', 'State: planned', 'Comes in · 1', 'yarn', 'Goes out · 1', 'cloth']
+/** The row of the words of a person in the card of that loom: the one after the state. */
+const wordsRow = () => card()?.children[2] as HTMLElement | undefined
+
 /** The card over a frame of this size, with this drawing on its stage. */
 function mounted(doc: ArchDocument, frame = { width: 760, height: 480 }): void {
   Object.assign(window, { innerWidth: frame.width, innerHeight: frame.height })
@@ -90,6 +120,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   stage.box = { left: 300, top: 200, right: 380, bottom: 260 }
   stage.afterPicture.clear()
+  stage.measured.length = 0
   useUI.setState({ hoveredNodeId: null })
 })
 afterEach(() => {
@@ -367,5 +398,72 @@ describe('the card of a shape of an embedded diagram', () => {
     waits(HOVER_DELAY)
     expect([up, gone, stillGone, lines()]).toEqual([KILN, null, null, KILN])
     vi.unstubAllGlobals()
+  })
+
+  it('says the words that a person wrote about the shape in one row more, after the state and before the map, as the function of the card answers them', () => {
+    const doc = loomWith(CARE)
+    mounted(doc)
+    restsOn('loom')
+    const words = cardSays(doc, 'loom')?.words
+    expect(words).toBe('Oiled each Monday. Thread it as the warp sheet says. red first then blue')
+    expect(lines()).toEqual([...LOOM.slice(0, 2), words, ...LOOM.slice(2)])
+    act(() => root.unmount())
+    mounted(loomWith(null))
+    restsOn('loom')
+    expect(lines()).toEqual(LOOM)
+  })
+
+  it('lays the words as one text in an element of their own: nothing to press, nothing that is asked for, no attribute that says them, and the address of a link nowhere', () => {
+    mounted(loomWith(CARE))
+    restsOn('loom')
+    const [row, text] = [wordsRow(), wordsRow()?.firstElementChild]
+    expect([row?.tagName, row?.querySelectorAll('*').length, text?.tagName, text?.childNodes.length, text?.firstChild?.nodeType]).toEqual(['SPAN', 1, 'BDI', 1, Node.TEXT_NODE])
+    expect([[...(row?.attributes ?? [])].map(({ name }) => name), text?.attributes.length]).toEqual([['style'], 0])
+    expect(card()?.querySelectorAll('a, img, button, input, [href], [src], [title], [tabindex]').length).toBe(0)
+    expect([...(card()?.querySelectorAll('*') ?? [])].map(({ tagName }) => tagName).filter((tag) => tag !== 'SPAN' && tag !== 'BDI')).toEqual([])
+    expect([card()?.outerHTML.includes('weavers.example'), spoken()?.outerHTML.includes('weavers.example')]).toEqual([false, false])
+  })
+
+  it('writes hostile words as one text of 160 letters at the most: markup, a mark that turns, breaks of lines, 4,000 letters and a picture that is said by markup', () => {
+    const [less, more, turn, breaks] = [0x3c, 0x3e, 0x202e, 0x2028].map((mark) => String.fromCodePoint(mark))
+    const markup = `${less}img src=x onerror=alert(1)${more}`
+    const doc = loomWith([
+      { block: 'picture', alt: markup },
+      { block: 'text', runs: [{ text: `${turn}${markup}${breaks}\n${'w'.repeat(4000)}` }] },
+    ])
+    mounted(doc)
+    restsOn('loom')
+    const text = wordsRow()?.firstElementChild
+    const written = text?.textContent ?? ''
+    expect([wordsRow()?.querySelectorAll('*').length, text?.childNodes.length, text?.firstChild?.nodeType]).toEqual([1, 1, Node.TEXT_NODE])
+    expect([written, written.length]).toEqual([cardSays(doc, 'loom')?.words, WORDS_AT_MOST])
+    expect([written.startsWith(`(picture: ${markup}) ${markup}`), [turn, breaks, '\n'].some((mark) => written.includes(mark))]).toEqual([true, false])
+    expect(card()?.querySelectorAll('img, [onerror]').length).toBe(0)
+  })
+
+  it('tells a screen reader the same line with and without the words of a person: the head alone', () => {
+    mounted(loomWith(CARE))
+    restsOn('loom')
+    const withWords = spoken()?.textContent
+    act(() => root.unmount())
+    mounted(loomWith(null))
+    restsOn('loom')
+    expect([withWords, spoken()?.textContent]).toEqual(['loom', 'loom'])
+  })
+
+  it('measures its rows once for one answer, with the row of the words among them', () => {
+    mounted(loomWith(CARE))
+    restsOn('loom')
+    happens('resize', {}, window)
+    stage.afterPicture.forEach((run) => act(run))
+    expect([stage.measured, lines().length]).toEqual([[7], 7])
+  })
+
+  it('bounds the row of the words to six lines by its style alone, and a card that is too tall does not make the row lower', () => {
+    mounted(loomWith(CARE))
+    restsOn('loom')
+    const { style } = wordsRow()!
+    expect([style.getPropertyValue('-webkit-line-clamp'), style.display, style.overflow, style.flex || `${style.flexGrow} ${style.flexShrink} ${style.flexBasis}`]).toEqual(['6', '-webkit-box', 'hidden', '0 0 auto'])
+    expect([style.borderTopStyle, style.paddingTop]).toEqual(['solid', '4px'])
   })
 })

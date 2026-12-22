@@ -199,3 +199,50 @@ export function sheetPlaces(doc: Drawn, own: boolean): SheetPlaces {
   }
   return { whole, layers }
 }
+
+/**
+ * The sheets that the layer `layerId` would have if it kept no box and the shapes of some of the layers `taken`
+ * were its own: the first with its own shapes alone, the next with those of the first of `taken` too, and so on
+ * to the last, with those of all of them. Each is the sheet that `sheetPlaces` gives a layer that keeps no box
+ * under `own`. One walk of the shapes, however many layers are named; an outline of its own is reckoned anew
+ * over all the shapes so far only where a layer widens the box around them.
+ */
+export function sheetsTakingIn(doc: Drawn, layerId: ID, taken: readonly ID[]): Rect2[] {
+  const grid = doc.settings.gridSize
+  const outline = sheetShapeOf(doc.layers.find((layer) => layer.id === layerId) ?? {})
+  const turnOf = new Map<ID, number>()
+  for (const [turn, id] of [layerId, ...taken].entries()) if (!turnOf.has(id)) turnOf.set(id, turn)
+  const shapesOf: (Rect2 | null)[] = Array.from({ length: taken.length + 1 }, () => null)
+  const cornersOf: Vec2[][] = shapesOf.map(() => [])
+  let all: Rect2 | null = null
+  for (const node of Object.values(doc.nodes)) {
+    const footprint = footprintBounds(node)
+    all = rectUnion(all, footprint)
+    const turn = turnOf.get(node.layerId)
+    if (turn === undefined) continue
+    shapesOf[turn] = rectUnion(shapesOf[turn], footprint)
+    if (outline !== 'square') cornersOf[turn].push(...footprintCorners(node))
+  }
+  let shapes: Rect2 | null = null
+  let square: Rect2 | undefined
+  let sheet: Rect2 | undefined
+  const corners: Vec2[] = []
+  const within = (inner: Rect2, outer: Rect2): boolean => inner.minX >= outer.minX && inner.maxX <= outer.maxX && inner.minZ >= outer.minZ && inner.maxZ <= outer.maxZ
+  const worked = (): Rect2 => {
+    if (!all) return sheetAround(all, grid)
+    if (shapes) return sheetAround(shapes, grid, SHEET_MARGIN, OWN_LEAST)
+    const x = (all.minX + all.maxX) / 2
+    const z = (all.minZ + all.maxZ) / 2
+    return sheetAround({ minX: x, maxX: x, minZ: z, maxZ: z }, grid, 0, OWN_LEAST)
+  }
+  return shapesOf.map((more, turn) => {
+    // A layer that brings no shape leaves the sheet as it is.
+    if (sheet && !more) return sheet
+    for (const corner of cornersOf[turn]) corners.push(corner)
+    // Shapes inside the box around the others leave that box: its outline, which holds the others, grows for the new ones alone.
+    if (sheet && square && shapes && more && within(more, shapes)) return (sheet = rectUnion(sheet, holding(outline, square, cornersOf[turn], grid)))
+    if (more) shapes = rectUnion(shapes, more)
+    square = worked()
+    return (sheet = holding(outline, square, corners, grid))
+  })
+}

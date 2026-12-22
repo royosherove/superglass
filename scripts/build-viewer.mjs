@@ -49,6 +49,7 @@ const sourceOf = async (file) => (await runnerImport(from(file), { root: ROOT, c
 
 const { latePart, CUT_PART, SWAPPED_OUT } = await sourceOf('src/embed/build/viewerCuts.ts')
 const { styleModule } = await sourceOf('src/embed/build/styleText.ts')
+const { weightsOf, weightLines, WEIGHTS_HEAD } = await sourceOf('src/embed/build/weights.ts')
 const { writtenForAScript, asciiWhole, refusedIn, notForHandingOut, VIEWER_BUDGET } = await sourceOf('src/embed/build/stageText.ts')
 const { firstPage, FIRST_PAGE_FOLDER, FIRST_PAGE_FILE } = await sourceOf('src/embed/build/firstPage.ts')
 const { keptComment, licenceInShort } = await sourceOf('src/embed/build/keptComment.ts')
@@ -101,8 +102,9 @@ function cutsOfTheViewer() {
 }
 
 /**
- * One classic script of an entry, built in memory, with the names of the modules that the bundler wrote into it:
- * a module of which it wrote no letter is not inside, and a style sheet stands by its own path. It stops where
+ * One classic script of an entry, built in memory, with the modules that the bundler wrote into it, each by its
+ * name and the length of its text there: a module of which it wrote no letter is not inside, and a style sheet
+ * stands by its own path. It stops where
  * the build writes a second part that the text names.
  */
 async function oneScript(entry, more = {}) {
@@ -118,7 +120,7 @@ async function oneScript(entry, more = {}) {
   const [{ code, modules }] = scripts
   const asked = parts.filter((part) => part.type === 'asset' && code.includes(basename(part.fileName))).map((part) => part.fileName)
   if (asked.length > 0) stop(`The script of ${entry} asks for a file beside it: ${asked.join(', ')}.`)
-  return { code, modules: Object.entries(modules).filter(([, module]) => module.renderedLength !== 0).map(([id]) => (id.startsWith(LAID) ? id.slice(LAID.length, -'.js'.length) : id)) }
+  return { code, modules: Object.entries(modules).filter(([, module]) => module.renderedLength !== 0).map(([id, module]) => ({ id: id.startsWith(LAID) ? id.slice(LAID.length, -'.js'.length) : id, length: module.renderedLength })) }
 }
 
 /** The stage as the one script of the frame's page, with its hash as a policy names it, and the modules inside it. */
@@ -156,13 +158,15 @@ function insideTheFile(modules) {
 /**
  * Builds the viewer's file into a folder, and the first page with a copy of the file beside it into another
  * (or into the same), each copy with the notices file beside it. `entry` is the script of the frame; a browser case hands over one of its own that begins
- * with the viewer's. It answers what the file weighs.
+ * with the viewer's. It answers what the file weighs, and the table of what weighs in it (src/embed/build/weights.ts).
  */
 export async function buildViewer({ folder = from(FOLDER), firstPageIn = from(FIRST_PAGE_FOLDER), entry = 'src/embed/viewer/viewerFrame.tsx' } = {}) {
   forProduction()
   const { laid, modules: ofTheStage } = await stageLaid(entry)
   const { code: loader, modules: ofTheLoader } = await oneScript('src/embed/build/viewerStart.ts')
-  const { packages, files, list } = insideTheFile([...ofTheStage, ...ofTheLoader])
+  const inside = [...ofTheStage, ...ofTheLoader]
+  const { packages, files, list } = insideTheFile(inside.map(({ id }) => id))
+  const weights = orStop(() => weightsOf(inside, ROOT))
   const notices = orStop(() => noticesOfTheViewer({ top: ROOT, name: NAME.display, version: laid.version, kept: from(KEPT_TEXTS) }, packages, files, list))
   if (notices.includes(ROOT)) stop('The notices file names the folder that it was built in.')
   const whose = orStop(() => keptComment({ name: NAME.display, version: laid.version, licence: licenceInShort(readFileSync(from('LICENSE'), 'utf8')), notices: NOTICES_FILE }))
@@ -173,7 +177,7 @@ export async function buildViewer({ folder = from(FOLDER), firstPageIn = from(FI
     stop(`The file does not parse (${error.message}).`)
   }
   const weighs = { written: Buffer.byteLength(viewer), packed: gzipSync(viewer, { level: 6 }).length }
-  for (const how of ['written', 'packed']) if (weighs[how] > VIEWER_BUDGET[how]) stop(`The file weighs ${weighs[how]} bytes as ${how}, over its budget of ${VIEWER_BUDGET[how]} (src/embed/build/stageText.ts).`)
+  for (const how of ['written', 'packed']) if (weighs[how] > VIEWER_BUDGET[how]) stop(`The file weighs ${weighs[how]} bytes as ${how}, over its budget of ${VIEWER_BUDGET[how]} (src/embed/build/stageText.ts). The heaviest of it:\n${weightLines(weights, 5).slice(0, 5).join('\n')}`)
   const notFor = notForHandingOut(viewer, ROOT)
   if (notFor.length > 0) stop(`The file holds ${notFor.join(', ')}.`)
   for (const into of new Set([folder, firstPageIn])) {
@@ -182,10 +186,11 @@ export async function buildViewer({ folder = from(FOLDER), firstPageIn = from(FI
     writeFileSync(resolve(into, NOTICES_FILE), notices)
   }
   writeFileSync(resolve(firstPageIn, FIRST_PAGE_FILE), firstPage(JSON.parse(readFileSync(from('src/embed/build/firstPageDiagram.json'), 'utf8'))))
-  return { ...weighs, stage: Buffer.byteLength(laid.script), hash: laid.hash }
+  return { ...weighs, stage: Buffer.byteLength(laid.script), hash: laid.hash, weights: [WEIGHTS_HEAD, ...weightLines(weights, 20)] }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const built = await buildViewer()
   console.log(`${FOLDER}/${VIEWER_FILE}: ${built.written} bytes as written, ${built.packed} packed (the stage ${built.stage}, ${built.hash}); ${FIRST_PAGE_FOLDER}/${FIRST_PAGE_FILE} shows it.`)
+  console.log(built.weights.join('\n'))
 }

@@ -22,8 +22,10 @@ import { hasNeighbours, worthACard } from './worthACard'
 /**
  * The card of a shape of an embedded diagram: what the shape is, for a reader whose pointer rests on it. It
  * says what `cardSays` answers (./cardSays.ts) as text and nothing else: the name, the kind and its sentence,
- * the state, the small map of what comes in and what goes out (./cardMap.tsx), and a row for the diagram
- * inside the shape. A shape of which there is no more to say than its name has no card (./worthACard.ts). It
+ * the state, the words that a person wrote about the shape, the small map of what comes in and what goes out
+ * (./cardMap.tsx), and a row for the diagram inside the shape. The words of a person are one row of plain
+ * text under a rule, six lines at the most: a link in them reads as its words and is nothing to press, and a
+ * picture reads as what it shows. A shape of which there is no more to say than its name has no card (./worthACard.ts). It
  * stands in a corner of the frame, clear of the bar of the reader and of the plate that says where the reader is
  * (./cardPlace.ts, ./whatStands.ts). In a frame too low for all of it, it is cut at a whole row
  * and its last row says that more is there (./wholeRows.ts).
@@ -34,7 +36,8 @@ import { hasNeighbours, worthACard } from './worthACard'
  * again with no button held: a finger brings no card. At a turn of the wheel and at any move of the view it
  * goes and the rest begins anew, as on the canvas. It comes and goes at once, with no move. Nothing of it takes
  * a pointer or the keyboard. A screen reader is told the head of the card, its name and its kind, without
- * haste, by a line of its own: the card itself is in no region that is spoken.
+ * haste, by a line of its own: the card itself is in no region that is spoken, so the words of a person are
+ * not read aloud.
  */
 
 /** The whole frame, over the stage: no press meets it or what stands in it. */
@@ -64,6 +67,11 @@ const CARD: CSSProperties = {
 const NOT_PLACED: CSSProperties = { top: 0, left: 0, visibility: 'hidden' }
 const NAME: CSSProperties = { fontSize: '15px', fontWeight: 600 }
 const KIND: CSSProperties = { color: 'GrayText' }
+/**
+ * The words of a person: under a rule, which tells them from the rows of the app, and six lines at the most,
+ * cut at a whole line; a card that is too tall never makes the row lower.
+ */
+const WORDS: CSSProperties = { ...UNDER_A_RULE, flex: 'none', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 6, overflow: 'hidden' }
 
 /** What stands before the name of the diagram inside a shape. */
 export const HOLDS = 'Diagram inside'
@@ -83,6 +91,13 @@ function rowsOf(says: CardSays): ReactElement[] {
     ...(says.kind ? [<span key="kind" style={KIND}>{says.kind}</span>] : []),
     ...(says.sentence ? [<span key="sentence">{says.sentence}</span>] : []),
     ...(says.state ? [<span key="state">{says.state}</span>] : []),
+    ...(says.words
+      ? [
+          <span key="words" style={WORDS}>
+            <bdi>{says.words}</bdi>
+          </span>,
+        ]
+      : []),
     ...(hasNeighbours(says) ? mapRows(says.map) : []),
     ...(says.inside
       ? [

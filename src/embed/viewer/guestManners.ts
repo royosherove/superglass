@@ -3,6 +3,7 @@
  * diagram's, as on the canvas of the app: it zooms with no key held, and so do a pinch and the wheel with
  * Ctrl or Cmd. The page stands still meanwhile, at the two ends of the zoom too, and scrolls under a wheel
  * beside the diagram and under one finger. A right press that did not drag gives the menu of the browser.
+ * While the frame has the whole screen no page lies under the finger, and one finger moves the drawing.
  *
  * The stage itself takes every wheel and every right press for the drawing, as it must in the app. Nothing
  * of the stage changes here: each event is heard at the window of the frame on its way down, before the
@@ -43,19 +44,38 @@ export function beAGoodGuest(frame: FrameWindow): () => void {
   }
 }
 
+/** One finger in the small frame: all that stands in the frame hands the browser its up and down. */
+const IN_THE_FRAME = '* { touch-action: pan-y !important }'
+
+/**
+ * The root of the frame while it has the whole screen, in the two spellings that browsers have for it. A
+ * browser drops a whole rule at a word of its selector that it does not know, so each spelling is the
+ * selector of a rule of its own, and the rule of the small frame names neither.
+ */
+const HAS_THE_SCREEN = [':root:fullscreen', ':root:-webkit-full-screen'] as const
+
+/**
+ * One finger on the whole screen: every touch is the stage's again. The root alone says so. A browser gives
+ * a touch what the thing under it and all that it stands in allow together, up to the nearest thing that
+ * scrolls: the root's word holds for the stage, and a list that scrolls by itself keeps its up and down.
+ */
+const ON_THE_SCREEN = HAS_THE_SCREEN.map((root) => `${root} { touch-action: none !important }`)
+
 /**
  * Gives one finger back to the page: drawn up or down over the diagram it scrolls the page, and the browser
  * takes the touch from the stage. The camera of the stage asks for every touch, as a property of the box
  * that its canvas stands in; a style sheet of the frame's own says otherwise for all that stands in the
- * frame, and wins. Two fingers still reach the stage. In a browser that makes no style sheet by script the
- * touch stays the stage's, and the diagram is shown all the same.
+ * frame, and wins. Two fingers still reach the stage. While the frame has the whole screen the same sheet
+ * gives the one finger to the stage, by rules that the browser itself switches on and off: nothing listens
+ * for the screen and no style is written when it comes or goes. In a browser that makes no style sheet by
+ * script the touch stays the stage's, and the diagram is shown all the same.
  */
 export function oneFingerScrollsThePage(page: Document): void {
   try {
     const Sheet = page.defaultView?.CSSStyleSheet
     if (!Sheet) return
     const sheet = new Sheet()
-    sheet.replaceSync('* { touch-action: pan-y !important }')
+    sheet.replaceSync([IN_THE_FRAME, ...ON_THE_SCREEN].join('\n'))
     page.adoptedStyleSheets = [...page.adoptedStyleSheets, sheet]
   } catch {
     // Nothing to give back with.

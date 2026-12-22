@@ -83,6 +83,34 @@ describe('a layer split in the store', () => {
     }
   })
 
+  it.each([
+    ['no shape', 'none'],
+    ['a shape inside its sheet', 'scale'],
+    ['a shape at the rim of its sheet', 'crane'],
+  ] as const)('split again with %s while the half of an earlier split stands beside, and the new half merged back, is the drawing of before the second split; one Undo gives the new half back', (_, goes) => {
+    const shapes = harbour()
+    const { depot } = shapes
+    s().splitLayer(depot, [shapes.ramp])
+    const before = serializeDocument(s().doc)
+    const half = s().splitLayer(depot, goes === 'none' ? [] : [shapes[goes]])!
+    const halved = s().doc
+    expect(s().mergeLayers([half, depot], depot)).toBe(depot)
+    expect(serializeDocument(s().doc)).toBe(before)
+    s().undo()
+    expect(s().doc).toEqual(halved)
+  })
+
+  it('split three times and its three halves merged back in one merge is the drawing of before the first split; one Undo gives the halves back', () => {
+    const { depot, crane, gate, ramp } = harbour()
+    const before = serializeDocument(s().doc)
+    const halves = [ramp, crane, gate].map((shape) => s().splitLayer(depot, [shape])!)
+    const halved = s().doc
+    expect(s().mergeLayers([depot, ...halves], depot)).toBe(depot)
+    expect(serializeDocument(s().doc)).toBe(before)
+    s().undo()
+    expect(s().doc).toEqual(halved)
+  })
+
   it('and merged back after the layer was moved off the lines of the grid keeps the box of the sheet where it was moved to', () => {
     const { depot, crane } = harbour()
     const half = s().splitLayer(depot, [crane])!

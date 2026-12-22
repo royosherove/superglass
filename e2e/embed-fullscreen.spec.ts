@@ -189,3 +189,76 @@ test('the built text of the viewer draws no link that can be pressed and opens n
   expect(built.match(/\(\s*["'`](?:a|area)["'`]\s*,\s*[{\w]/g)).toBeNull()
   expect(built.match(/\b(?:window|self|globalThis|top|parent)\.open\s*\(/g)).toBeNull()
 })
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true })
+
+  /** A page that is taller than its window, so that there is a page to scroll under a finger. */
+  const longReport = (): string => report().replace(SCRIPT_LINE, `<p style="height: 1400px; margin: 0">The log of the night watch follows.</p>${SCRIPT_LINE}`)
+  /** How far the page has been scrolled down. */
+  const scrolled = (page: Page): Promise<number> => page.evaluate(() => Math.round(scrollY))
+  /** What script has written of style on the frame's root and on the box of its canvas, the count of the frame's sheets, and what the root says of a touch. */
+  const styled = (stage: Frame): Promise<{ written: (string | null | undefined)[]; sheets: number; root: string }> =>
+    stage.evaluate(() => ({
+      written: [document.documentElement.getAttribute('style'), document.querySelector('canvas')?.parentElement?.getAttribute('style')],
+      sheets: document.adoptedStyleSheets.length,
+      root: getComputedStyle(document.documentElement).touchAction,
+    }))
+
+  /** How far the drawing went on the screen between two views that look straight down, in pixels: the way of the camera over the ground by its zoom. */
+  const wentBy = ([zoom, x, , z]: number[], [, toX, , toZ]: number[]): number => Math.round((Math.hypot(toX - x, toZ - z) / 100) * (zoom / 100))
+  /** How far a finger is drawn up, in pixels, and in how many moves. */
+  const DRAWN = { by: 200, moves: 10 }
+
+  /** One finger laid on the middle of the frame, drawn up and lifted, as the browser's own door for touches makes it. */
+  async function fingerDrawnUp(page: Page, frame: Locator): Promise<void> {
+    const box = (await frame.boundingBox())!
+    const at = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+    const hand = await page.context().newCDPSession(page)
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    for (let move = 1; move <= DRAWN.moves; move += 1) await hand.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y - (move * DRAWN.by) / DRAWN.moves }] })
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await hand.detach()
+  }
+
+  test('one finger drawn up over the diagram scrolls the page while the frame is small and moves the drawing while the frame has the whole screen; the sheet of the frame says so alone', async ({ page }) => {
+    const said = heardOf(page)
+    await page.goto(written('tides-long.html', longReport()), { waitUntil: 'domcontentloaded' })
+    const { frame, stage } = await shownIn(page)
+    const small = { view: await atRest(stage), styled: await styled(stage) }
+    expect(small.styled.root).toBe('pan-y')
+
+    // In the small frame the finger is the page's: the page goes up, and the browser takes the touch from the stage after its first move.
+    await fingerDrawnUp(page, frame)
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(150)
+    expect(wentBy(small.view, await atRest(stage))).toBeLessThanOrEqual((2 * DRAWN.by) / DRAWN.moves)
+    await page.evaluate(() => scrollTo(0, 0))
+
+    await frame.hover()
+    await expect(bar(stage)).toHaveCSS('opacity', '1')
+    await screenControl(stage).click()
+    await expect.poll(() => onTheScreen(page)).toBe('IFRAME')
+    // The browser turned the rule of the root on: nothing was written on an element and no sheet came.
+    expect(await styled(stage)).toEqual({ ...small.styled, root: 'none' })
+    const filled = { view: await atRest(stage), scrolled: await scrolled(page) }
+
+    // On the whole screen the same finger is the stage's: the drawing goes with it the whole way and the page stays.
+    await fingerDrawnUp(page, frame)
+    await expect.poll(async () => wentBy(filled.view, await view(stage))).toBeGreaterThan(150)
+    expect(await scrolled(page)).toBe(filled.scrolled)
+
+    await frame.hover()
+    await expect(bar(stage)).toHaveCSS('opacity', '1')
+    await screenControl(stage).click()
+    await expect.poll(() => onTheScreen(page)).toBeNull()
+    expect(await styled(stage)).toEqual(small.styled)
+
+    // Small again, the finger is the page's again.
+    await page.evaluate(() => scrollTo(0, 0))
+    const back = await atRest(stage)
+    await fingerDrawnUp(page, frame)
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(150)
+    expect(wentBy(back, await atRest(stage))).toBeLessThanOrEqual((2 * DRAWN.by) / DRAWN.moves)
+    expect(said).toEqual([])
+  })
+})

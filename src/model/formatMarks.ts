@@ -2,8 +2,8 @@ import { TECH } from '../name.mjs'
 
 /**
  * The marks by which a file says inside what it is, made of the technical word of the declaration. Some are a
- * value: the "format" of a drawing, a run, an extension, a pack's small file and a note of where a pack came
- * from, and the "madeBy" of a starter's mark. The others are a key: the one under which a shape's parts say
+ * value: the "format" of a drawing, a run, a recording, an extension, a pack's small file and a note of where a
+ * pack came from, and the "madeBy" of a starter's mark. The others are a key: the one under which a shape's parts say
  * their form, a pattern's reference and a copied fragment say what they are, a recorded request holds what a
  * connection resolved, and a kept chat's head says its version. A mark is read under today's word and under
  * every earlier one, and is written as the declaration says. No other module asks which words a mark is read
@@ -11,12 +11,13 @@ import { TECH } from '../name.mjs'
  */
 
 /** The kinds of mark inside a file that follow the technical word. */
-export type MarkKind = 'drawing' | 'run' | 'parts' | 'extension' | 'pack' | 'origin' | 'reference' | 'fragment' | 'resolved' | 'chat' | 'starter'
+export type MarkKind = 'drawing' | 'run' | 'recording' | 'parts' | 'extension' | 'pack' | 'origin' | 'reference' | 'fragment' | 'resolved' | 'chat' | 'starter'
 
 /** What each kind adds behind the word. A drawing's "format" is the word alone, and so is each key but a chat's. */
 const TAILS: Record<MarkKind, string> = {
   drawing: '',
   run: '-run',
+  recording: '-recording',
   parts: '',
   extension: '-extension',
   pack: '-pack',

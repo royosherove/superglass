@@ -11,7 +11,8 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 // file beside it. A mouse that rests on a shape of the embedded diagram brings a card that says what the shape
 // is, with the small map of what comes in and what goes out; a plain shape that nothing joins has none. The card
 // goes when the mouse moves off, at a turn of the wheel, at a press, at a key and when the page scrolls the frame
-// out of its window; a frame too low for all of a card cuts it at a whole row; a frame too small for a card has
+// out of its window; the words that a person wrote about a shape stand in its card as plain text, six lines at the
+// most; a frame too low for all of a card cuts it at a whole row; a frame too small for a card has
 // none. The card stands clear of the bar of the reader and of the plate that says where the reader is. The page asks for its own file and the viewer's file and for nothing else. The build of
 // this file is the build of `npm run build:viewer` with one thing more: the script of its frame ends with a
 // handle that says where a shape stands in the frame, which shape the stage lights, what the function of the card
@@ -55,7 +56,7 @@ interface Handle {
   __lit: () => string | null
   __card: () => string[]
   /** What the function of the card answers for a shape of the drawing on the stage. */
-  __says: (id: string) => { name: string; kind: string; sentence: string; state: string } | undefined
+  __says: (id: string) => { name: string; kind: string; sentence: string; state: string; words: string } | undefined
   /** Where the marks of the shapes that hold a diagram are drawn in the frame. */
   __marks: () => Array<{ x: number; y: number }>
   /** The diagram inside a shape that is open, by its id; null at the top. */
@@ -273,6 +274,97 @@ test('a frame too low for all of a card cuts it at a whole row, and the last row
   // No row is drawn in part: each ends above the lower edge of the card, and the card ends above that of the frame.
   const { ends, edge } = await card.evaluate((el) => ({ ends: [...el.children].map((row) => row.getBoundingClientRect().bottom), edge: el.getBoundingClientRect().bottom }))
   expect([ends.every((end) => end <= edge - 8), edge <= 300 - 8]).toEqual([true, true])
+  expect(said).toEqual([])
+})
+
+/** The address of a made-up page, in parts. */
+const CRUST_NOTES = ['https:', '', 'crusts.example', 'notes'].join('/')
+const paragraph = (text: string): object => ({ block: 'text', runs: [{ text }] })
+/** Letters as wide as letters come, more of them than a card says. */
+const WIDE_WORDS = [paragraph('W'.repeat(400))]
+
+/** A copy of the bakehouse in which these shapes show words of a person, as a file holds them: an explanation of the drawing for each, which the shape names; `more` turns other things of a shape. */
+function withWords(words: Record<string, object[]>, more: Record<string, object> = {}): object {
+  const { nodes } = bakehouse as { nodes: Record<string, object> }
+  const named = Object.keys(words).map((shape) => ({ shape, id: `x_${shape}` }))
+  return {
+    ...bakehouse,
+    explanations: Object.fromEntries(named.map(({ shape, id }) => [id, { id, blocks: words[shape] }])),
+    nodes: { ...nodes, ...Object.fromEntries(named.map(({ shape, id }) => [shape, { ...nodes[shape], ...more[shape], explainedBy: id }])) },
+  }
+}
+
+test('the card says the words that a person wrote about a shape in a row after its state: a link reads as its words and nothing can be pressed; a shape with words alone has a card', async ({ page }) => {
+  const drawing = withWords({
+    n_oven: [
+      paragraph('Lit at four each morning.'),
+      { block: 'text', runs: [{ text: 'Crusts are judged by ' }, { text: 'the crust notes', link: CRUST_NOTES }, { text: '.' }] },
+      { block: 'list', ordered: false, items: [[{ text: 'rye first' }], [{ text: 'then wheat' }]] },
+      { block: 'picture', alt: 'the oven door' },
+    ],
+    n_bin: [paragraph('Emptied on Thursdays.')],
+  })
+  const { asked, may, said } = await opened(page, 'page-words.html', pageOf(760, 480, drawing))
+  const stage = await shown(page)
+  const card = stage.locator(CARD)
+  await pointAt(page, stage, 'n_oven')
+  await expect(card).toBeVisible()
+  const { words } = (await handle(stage, '__says', 'n_oven'))!
+  expect(words).toBe('Lit at four each morning. Crusts are judged by the crust notes. rye first then wheat (picture: the oven door)')
+  expect(await linesOf(card)).toEqual(['Oven', 'State: planned', words, 'Comes in · 1', 'Proofing room', 'Goes out · 1', 'Cooling rack loaves', 'Diagram inside: Inside Oven · 4 shapes'])
+  // Nothing in the frame is a link, nothing in the card is drawn from a file or can be pressed, and the address stands nowhere in the frame.
+  const address = await stage.evaluate((part) => document.documentElement.outerHTML.includes(part), 'crusts.example')
+  expect([await stage.locator('a').count(), await card.locator('img, svg, canvas, button, input, [href], [src], [title], [tabindex]').count(), address]).toEqual([0, 0, false])
+
+  // The bin, which nothing joins: its words alone bring a card.
+  await pointAt(page, stage, 'n_bin')
+  await expect(card).toBeVisible()
+  expect(await linesOf(card)).toEqual(['Bin', 'Emptied on Thursdays.'])
+
+  expect(asked()).toEqual(may)
+  expect(said).toEqual([])
+})
+
+/** The row of a card that says these words: how many there are, and how tall the words are and would be uncut, in lines of the card. */
+const wordsRows = (card: Locator, words: string): Promise<Array<{ lines: number; uncut: number }>> =>
+  card.locator('> *').evaluateAll(
+    (rows, text) =>
+      rows
+        .filter((row) => row.textContent === text)
+        .map((row) => {
+          const { paddingTop, lineHeight } = getComputedStyle(row)
+          return { lines: (row.clientHeight - parseFloat(paddingTop)) / parseFloat(lineHeight), uncut: (row.scrollHeight - parseFloat(paddingTop)) / parseFloat(lineHeight) }
+        }),
+    words,
+  )
+
+test('long words of a person take six lines of the card at the most, and no line is cut through', async ({ page }) => {
+  const { said } = await opened(page, 'page-words-wide.html', pageOf(760, 480, withWords({ n_oven: WIDE_WORDS })))
+  const stage = await shown(page)
+  const card = stage.locator(CARD)
+  await pointAt(page, stage, 'n_oven')
+  await expect(card).toBeVisible()
+  const { words } = (await handle(stage, '__says', 'n_oven'))!
+  const [row, ...others] = await wordsRows(card, words)
+  // 160 letters of the widest would take more lines than six: six whole lines of 19 px are drawn.
+  expect([words.length, others.length, row.lines, row.uncut > 6]).toEqual([160, 0, 6, true])
+  expect((await linesOf(card)).at(-1)).toBe('Diagram inside: Inside Oven · 4 shapes')
+  expect(said).toEqual([])
+})
+
+test('in a frame too low for long words under a long name the card is cut at a whole row: the row of the words is drawn whole or not at all', async ({ page }) => {
+  const low = withWords({ n_rack: WIDE_WORDS }, { n_rack: { state: 'planned', label: 'Rack that the night shift fills '.repeat(3).slice(0, 80) } })
+  const { said } = await opened(page, 'page-words-low.html', pageOf(500, 300, low))
+  const stage = await shown(page)
+  const card = stage.locator(CARD)
+  await pointAt(page, stage, 'n_rack')
+  await expect(card).toBeVisible()
+  const { words } = (await handle(stage, '__says', 'n_rack'))!
+  const rows = await linesOf(card)
+  expect([rows.at(-1), rows[0].length > 70, words.length]).toEqual(['… and more', true, 160])
+  const { ends, edge } = await card.evaluate((el) => ({ ends: [...el.children].map((row) => row.getBoundingClientRect().bottom), edge: el.getBoundingClientRect().bottom }))
+  expect([ends.every((end) => end <= edge - 8), edge <= 300 - 8]).toEqual([true, true])
+  expect((await wordsRows(card, words)).filter(({ lines }) => lines !== 6)).toEqual([])
   expect(said).toEqual([])
 })
 
