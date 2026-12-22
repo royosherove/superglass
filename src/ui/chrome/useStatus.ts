@@ -16,6 +16,7 @@ import { LOOP_POINT, pickedLoopPoints } from '../../scene/handles/loopPoints'
 import { BAND_BOW, bandStopSaid, useBandBowInHand, useBandDotInSight } from '../../scene/handles/bandBow'
 import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
+import { acrossBarSentence, useAcrossSays } from '../../scene/layerAcross/acrossSays'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
 import { useSideBeyond } from '../../scene/layerSize/sideBeyond'
@@ -204,6 +205,7 @@ function useHintContext(): HintContext {
   const loopPoints = useDoc(useShallow(pickedLoopPoints))
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
+  const layerAcross = useAcrossSays(acrossBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
   const firstTakesLoop = useFirstTakesLoop()
   const pulledOntoZone = useZoneAimedAt()
@@ -292,6 +294,7 @@ function useHintContext(): HintContext {
     loopBends,
     layerCarry,
     dropInto,
+    layerAcross,
     firstTakesLoop,
     pulledOntoZone,
     adding,

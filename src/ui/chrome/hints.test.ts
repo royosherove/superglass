@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { acrossJoinedSays, acrossKeptSays, acrossLockedSays } from '../../commands/layerSend'
 import type { Gestures } from '../../pointer/gestures'
 import type { GestureKind, Tool } from '../../store/uiStore'
 import { contextHint, homeLoopRefusalSays, LOOP_END_WENT_BACK, loopEndRefusalSays, loopPassesNoLongerSays, statusHint } from './hints'
@@ -351,6 +352,25 @@ describe('contextHint', () => {
     expect(contextHint(held)).toBe(says)
     expect(statusHint(held, { view: 'The view speaks.' })).toBe(says)
     expect(contextHint(ctx({ gesture: 'move', dropInto: null, selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe('Hold Shift to stay on one axis, Option to duplicate, Cmd to move freely.')
+  })
+
+  it('says which layer a dragged thing is on once it has joined the layer beside, in place of the move\'s own sentence; going inside another shape speaks first', () => {
+    const says = acrossJoinedSays({ name: 'Data' }, { name: 'Web' }, 'Ctrl')
+    for (const onlyKind of ['box', 'zone'] as const) {
+      const held = ctx({ gesture: 'move', viewMode: '3d', layerAcross: says, selection: { nodes: 1, edges: 0, onlyKind } })
+      expect(contextHint(held)).toBe(says)
+      expect(statusHint(held, { view: 'The view speaks.' })).toBe(says)
+      const inside = 'Let go to put Evals inside CI pipeline. Esc cancels.'
+      expect(contextHint({ ...held, dropInto: inside })).toBe(inside)
+    }
+  })
+
+  it('says of the layers of a drag no more letters than a dragged zone is told, whatever the names and the keyboard', () => {
+    const long = { name: 'A layer whose name runs on and on. '.repeat(9) }
+    for (const keys of [keyNames(true), keyNames(false)]) {
+      const zoneTold = contextHint(ctx({ gesture: 'move', keys, selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
+      for (const sentence of [acrossJoinedSays(long, long, keys.mod), acrossKeptSays(long, keys.mod), acrossLockedSays(long, long)]) expect(sentence.length).toBeLessThanOrEqual(zoneTold.length)
+    }
   })
 
   it('says how a connector end is moved (section 4.14) while one connector is selected', () => {

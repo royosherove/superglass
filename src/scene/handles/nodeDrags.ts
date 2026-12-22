@@ -9,6 +9,9 @@ import { sizedByHandles } from '../../solid/solid'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { screenToVertical, worldToScreen } from '../bridge'
+import { barStopsOf } from '../interaction/gestures/barStops'
+import { acrossFrom, landAcross, stepAcross } from '../layerAcross/across'
+import type { Across } from '../layerAcross/across'
 import { shapesMoved } from '../shapesMoved'
 import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axisMath'
 import { releaseBesideMoved, sameWaypoints } from './bendRemoval'
@@ -249,6 +252,8 @@ interface PlanMovers {
   bends: Map<ID, Vec2[]>
   /** Whether the move counts from the phase in hand on (`movesFromPhaseOn`): asked once, as the movers are read. */
   fromPhaseOn: boolean
+  /** How the move joins another layer of its floor (scene/layerAcross), by where its first shape stands; null where it never does. */
+  across: Across | null
 }
 
 /** The shapes to move and where they start. With `carry` off, exactly these: nothing rides along. */
@@ -266,7 +271,10 @@ function planMovers(nodeIds: readonly ID[], carry = true): PlanMovers | null {
       bends.set(edge.id, edge.waypoints.map((w) => ({ ...w })))
     }
   }
-  return { base: positions(ids), passengers: positions(riders), anchor: { ...doc.nodes[ids[0]].position }, bends, fromPhaseOn }
+  const file = useDoc.getState().doc
+  // One bar of a Sankey keeps to its Sankey, as it does under a drag by the body.
+  const across = barStopsOf(file, moving, () => {}) ? null : acrossFrom(file, [...moving], ids[0], fromPhaseOn)
+  return { base: positions(ids), passengers: positions(riders), anchor: { ...doc.nodes[ids[0]].position }, bends, fromPhaseOn, across }
 }
 
 /**
@@ -329,8 +337,12 @@ function steppedFrom(start: Vec2, by: Vec2 | null): Vec2 {
  * their shapes do. With `carry` off, zone contents go back to where they started. Bend points that stand where
  * the step puts them are left as they are, so that a step that moves nothing leaves the document the one it was.
  * With no `delta` nothing has moved: the pointer is back where the handle was pressed.
+ *
+ * The shapes are then on the layer of their floor whose sheet the first of them has come onto, as under a drag by
+ * the body (scene/layerAcross). They are on the layer they began on with no `delta`, with `keepLayer` (the key
+ * that turns snapping off), and where a zone moves without what stands in it.
  */
-function applyPlanMove(movers: PlanMovers, delta: Vec2 | null, carry: boolean): void {
+function applyPlanMove(movers: PlanMovers, delta: Vec2 | null, carry: boolean, keepLayer: boolean): void {
   // A move from the phase in hand on writes into the drawing of that phase, which is read there.
   const standing = movers.fromPhaseOn ? null : useDoc.getState().doc.edges
   /** The step of what stays behind while the rest moves. */
@@ -356,20 +368,23 @@ function applyPlanMove(movers: PlanMovers, delta: Vec2 | null, carry: boolean): 
       if (!sameWaypoints(standing?.[id]?.waypoints ?? edge.waypoints, bends)) edge.waypoints = bends
     }
   }, movers.fromPhaseOn)
+  // A write of its own, after the step: the routes are told that the step moved shapes and nothing else.
+  if (movers.across) stepAcross(movers.across, !delta || keepLayer || !carry)
 }
 
 /** The pointer is back where the handle was pressed (`DragInput.back`): no snap is asked, and nothing has moved. */
 function standAsBegun(option: ReturnType<typeof optionOnGizmo>, input: DragInput): void {
   const movers = option.movers(input.alt)
-  if (movers) applyPlanMove(movers, null, option.carry(input.alt))
+  if (movers) applyPlanMove(movers, null, option.carry(input.alt), input.mod)
 }
 
 /**
  * The release of a move by an arrow or by the square. A bend point beside a shape that moved alone is given back
  * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended. A move
- * from the phase in hand on then leaves the file as a file is read (`settleDragged`). A drag that is let go
- * back where the handle was pressed, or whose copies all stand on their originals, is cancelled instead:
- * nothing is given back, said or settled.
+ * from the phase in hand on then leaves the file as a file is read (`settleDragged`). Shapes that are let go on
+ * another layer of their floor make that layer the one in hand, and that is said. A drag that is let go back
+ * where the handle was pressed, or whose copies all stand on their originals, is cancelled instead: nothing is
+ * given back, said or settled.
  */
 function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragInput): DragOutcome {
   shapesMoved.end()
@@ -377,6 +392,7 @@ function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragIn
   if (input.back || (movers && option.copied() && copiesOnOriginals(movers.base, movers.fromPhaseOn))) return 'cancel'
   const outcome = releaseBesideMoved(movers, option.carry(input.alt))
   if (movers) settleDragged(movers.fromPhaseOn, movers.base)
+  if (movers?.across) landAcross(movers.across, option.copied())
   return outcome
 }
 
@@ -406,7 +422,7 @@ export function startAxisMove(
       const movers = option.movers(input.alt)
       if (!movers) return
       const travel = snappedTravel(movers.anchor[axis], along - grab, snapStep(input.mod))
-      applyPlanMove(movers, axis === 'x' ? { x: travel, z: 0 } : { x: 0, z: travel }, option.carry(input.alt))
+      applyPlanMove(movers, axis === 'x' ? { x: travel, z: 0 } : { x: 0, z: travel }, option.carry(input.alt), input.mod)
     },
     ending: shapesMoved.end,
     release: (input) => releasePlanMove(option, input),
@@ -442,6 +458,7 @@ export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID
           z: lockZ ? 0 : snappedTravel(movers.anchor.z, raw.z, step),
         },
         option.carry(input.alt),
+        input.mod,
       )
     },
     ending: shapesMoved.end,

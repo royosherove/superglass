@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { dropEmptyLayers } from '../../model/layersLeft'
+import { keepBeside } from '../../model/storey'
 import type { ArchDocument, ID, Layer } from '../../model/types'
 import { stackSheet } from '../stage/sheets/sheetBox'
 import { layerChanges, layersBack, stackChanges, stackUnclosed } from './changes'
@@ -91,6 +92,15 @@ describe('which shapes an act sent to another layer', () => {
     const before = hidden(stack(), 'top')
     expect(layerChanges(before, sent(before, 'mid', 'top')).travels).toEqual([])
     expect(layerChanges(sent(before, 'mid', 'top'), before).travels).toEqual([])
+  })
+
+  it('names no shape that joins the layer beside its own, at the height it stood at; one that comes up to that layer from the floor beneath travels', () => {
+    const before = stack()
+    const beside = createLayer('Services 2', 2, 'mid2')
+    keepBeside(beside, true)
+    before.layers.splice(2, 0, beside)
+    expect(layerChanges(before, sent(before, 'mid', 'mid2')).travels).toEqual([])
+    expect(layerChanges(before, sent(before, 'low', 'mid2')).travels).toEqual([{ id: 'low', from: 0, to: 240, layers: 1 }])
   })
 
   it('names nothing for a change of lift alone, for a shape that is new and for one that is gone', () => {

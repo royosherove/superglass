@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { splitDefs } from '../../commands/meta'
 import { aboutRow, paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
-import { registerCommands, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { acrossJoinedSays, acrossKeptSays, acrossLockedSays } from '../../commands/layerSend'
+import { keyWord, registerCommands, setSingleKeysEnabled, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { closedWithChanges, notOpenAgain } from '../../docTabs/words'
 import { bringsItBack, MENU, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, TYPE_ADDS_A_SHAPE } from '../../factory/words/leanLines'
@@ -268,6 +269,17 @@ describe('a sentence that is read outside the two lines, through the door the fo
       ['Opens the chat, ready to type. Again puts it away', 'Opens the chat, ready to type. Again puts it away'],
       ['Press More on the card or open the page “Simulate” first', 'Grid size, shadows, labels and the icon set, in Properties. Press More on the card or open the page “Simulate” first.'],
     ])
+  })
+})
+
+describe('what a drag says while it holds a thing over the layer beside', () => {
+  it('reads in the simple UI as it is written, to the letter, on the tool line and on the foot line, for a Mac and for any other keyboard', () => {
+    const [web, data] = [{ name: 'Web' }, { name: 'Data' }]
+    for (const key of [keyWord('Mod', 'mac'), keyWord('Mod', 'other')]) {
+      for (const says of [acrossJoinedSays(data, web, key), acrossKeptSays(web, key), acrossLockedSays(data, web)]) {
+        expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
+      }
+    }
   })
 })
 

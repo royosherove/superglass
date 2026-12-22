@@ -138,6 +138,11 @@ export interface HintContext {
    */
   dropInto?: string | null
   /**
+   * What a drag over the floor of a layer is doing to the layer of its shapes (scene/layerAcross): they have joined
+   * the layer beside, a held key keeps them, or the layer beside is locked. Null or absent otherwise.
+   */
+  layerAcross?: string | null
+  /**
    * While a connection is drawn: whether the shape it starts from can be connected to itself (`takesLoop` of
    * scene/interaction/create.ts: a zone cannot). Absent while none is drawn: the Connect tool's hint then speaks
    * of the loop, as it does on every shape that takes one.
@@ -227,6 +232,7 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       if (ctx.loopPoint) return LOOP_POINT_DRAGGED
       if (ctx.layerCarry) return ctx.layerCarry
       if (ctx.dropInto) return ctx.dropInto
+      if (ctx.layerAcross) return ctx.layerAcross
       // The handles of a connector (its ends and bends) report their drags as moves too. A shape is only ever
       // moved with a shape selected, so a move with nothing but connectors selected is one of those handles.
       if (nodes === 0 && edges > 0) {

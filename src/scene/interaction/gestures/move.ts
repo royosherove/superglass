@@ -3,7 +3,7 @@ import type { Rect2 } from '../../../model/geometry'
 import { pressPicks } from '../../../model/group'
 import { isNodeEditable, layerElevation, nodesOnLayer } from '../../../model/layers'
 import { drawnInHand } from '../../../model/phases'
-import type { ID, Selection, Vec2, Vec3 } from '../../../model/types'
+import type { ArchDocument, ID, Selection, Vec2, Vec3 } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
@@ -19,6 +19,8 @@ import type { PointerSample, PressInfo } from '../pointer'
 import { nodeReacts } from '../reach'
 import { shapesMoved } from '../../shapesMoved'
 import { heldOverAShape } from '../../dropInto/heldOver'
+import { acrossFrom, landAcross, stepAcross } from '../../layerAcross/across'
+import type { Across } from '../../layerAcross/across'
 import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
 import { clearGuides, showGuides } from '../visuals'
@@ -82,6 +84,17 @@ function followFrom(press: PointerSample, centre: Vec2, planeY: number): Follow 
   return rail
 }
 
+/**
+ * What the moving shapes line up with: the shapes of that layer that stand still. Whoever asks is on that layer,
+ * which reacts (the shape on it was just grabbed, or took the shape in hand), so nothing on a layer that is out
+ * of focus or a ghost is ever a snapping reference; nor is anything that "show only" has taken off the stage.
+ */
+function standingOn(doc: ArchDocument, layerId: ID, moving: ReadonlyMap<ID, unknown>): Rect2[] {
+  return nodesOnLayer(doc, layerId)
+    .filter((n) => !moving.has(n.id) && isNodeShown(n.id))
+    .map(footprintBounds)
+}
+
 /** Everything fixed at the moment the pointer passes the click threshold and the shapes start to follow it. */
 interface Drag {
   /** Whether the drag counts from the phase in hand on (`movesFromPhaseOn`): asked once, as it begins. */
@@ -95,6 +108,7 @@ interface Drag {
   /** Whether Option was held when the drag took this form (a copy, or a zone without what is in it). */
   alt: boolean
   movingStart: Rect2[]
+  /** What the moving shapes line up with: the shapes of the layer that the shape in hand is on. */
   targets: Rect2[]
   toleranceX: number
   toleranceZ: number
@@ -106,6 +120,8 @@ interface Drag {
   restore: Selection | null
   /** How far the one bar of a Sankey among the moving shapes goes; null where there is none, or several. */
   stops: BarStops | null
+  /** How the drag joins another layer of its floor (scene/layerAcross); null where it never does. */
+  across: Across | null
 }
 
 /**
@@ -233,7 +249,6 @@ export function createMoveGesture(
     }
 
     const doc = moveStartsIn(fromPhaseOn)
-    const moving = new Set(ids)
     const grab = doc.nodes[grabId]
     const starts = new Map(ids.map((id) => [id, { ...doc.nodes[id].position }]))
     const bends = new Map(bendsWithin(doc, ids).map((edge) => [edge.id, edge.waypoints.map((w) => ({ ...w }))]))
@@ -243,6 +258,7 @@ export function createMoveGesture(
     const block = sameLayer.length > 1 ? footprintUnion(sameLayer) : null
     if (block) movingStart.push(block)
     const scale = unitsPerPixelAt({ x: grab.position.x, y: layerElevation(doc, grab.layerId), z: grab.position.z })
+    const stops = barStopsOf(doc, ids, (sentence) => useUI.getState().toast(sentence))
 
     drag = {
       fromPhaseOn,
@@ -252,19 +268,16 @@ export function createMoveGesture(
       follow,
       alt: p.mods.alt,
       movingStart,
-      // Shapes line up only with shapes on the grabbed one's own layer. That layer reacts (the shape on it was
-      // just grabbed), so nothing on a layer that is out of focus or a ghost is ever a snapping reference; nor
-      // is anything that "show only" has taken off the stage.
-      targets: nodesOnLayer(doc, grab.layerId)
-        .filter((n) => !moving.has(n.id) && isNodeShown(n.id))
-        .map(footprintBounds),
+      targets: standingOn(doc, grab.layerId, starts),
       toleranceX: Math.min(MAX_ALIGN_UNITS, ALIGN_PIXELS * (scale?.x ?? 1)),
       toleranceZ: Math.min(MAX_ALIGN_UNITS, ALIGN_PIXELS * (scale?.z ?? 1)),
       guidesY: layerElevation(doc, grab.layerId),
       applied: { x: 0, z: 0 },
       back: false,
       restore,
-      stops: barStopsOf(doc, ids, (sentence) => useUI.getState().toast(sentence)),
+      stops,
+      // A bar keeps to the room of its Sankey.
+      across: stops ? null : acrossFrom(doc, ids, grabId, fromPhaseOn),
     }
     useUI.getState().setGesture('move')
   }
@@ -336,7 +349,17 @@ export function createMoveGesture(
     }, held.fromPhaseOn)
   }
 
-  /** The pointer is back where it pressed: no snap is asked, and everything stands where it began, to the last digit. */
+  /**
+   * The moving block is on the layer of its floor whose sheet the shape in hand has come onto, or with `keep` on
+   * the layer it began on, and lines up with the shapes of that layer from then on. Asked after every step, and
+   * where the pointer is still: the key that keeps the layer counts the moment it is pressed or let go.
+   */
+  const cross = (held: Drag, keep: boolean): void => {
+    const joined = held.across && stepAcross(held.across, keep)
+    if (joined) held.targets = standingOn(getDoc(), joined, held.starts)
+  }
+
+  /** The pointer is back where it pressed: no snap is asked, and everything stands where it began, to the last digit, on the layer it began on. */
   const standAsBegun = (held: Drag): void => {
     clearGuides()
     if (held.back) return
@@ -344,6 +367,15 @@ export function createMoveGesture(
     held.applied = { x: 0, z: 0 }
     held.stops?.step(held.applied)
     put(held, (start) => start)
+    cross(held, true)
+  }
+
+  /** The drag ends with what it moved: one step of Undo, and where it left the shapes on another layer of their floor, that is said. */
+  const land = (held: Drag): void => {
+    settleDragged(held.fromPhaseOn, held.starts)
+    useDoc.getState().commit()
+    if (held.across) landAcross(held.across, held.restore !== null)
+    clearGuides()
   }
 
   const update = (p: PointerSample): void => {
@@ -381,9 +413,11 @@ export function createMoveGesture(
     const delta = drag.stops?.step(asked) ?? asked
     if (delta === asked) showGuides(guides, drag.guidesY)
     else clearGuides()
-    if (delta.x === drag.applied.x && delta.z === drag.applied.z) return
-    drag.applied = delta
-    put(drag, (start) => ({ x: tidy(start.x + delta.x), z: tidy(start.z + delta.z) }))
+    if (delta.x !== drag.applied.x || delta.z !== drag.applied.z) {
+      drag.applied = delta
+      put(drag, (start) => ({ x: tidy(start.x + delta.x), z: tidy(start.z + delta.z) }))
+    }
+    cross(drag, p.mods.mod)
   }
 
   /** The drag as a rest over another shape needs it (scene/dropInto): none before it begins, under a marquee or once dead. */
@@ -426,9 +460,7 @@ export function createMoveGesture(
         const gone = giveBackBesideMoved(drag.starts)
         if (gone > 0) useUI.getState().toast(movedShapeSays(gone))
         drag.stops?.dropped()
-        settleDragged(drag.fromPhaseOn, drag.starts)
-        useDoc.getState().commit()
-        clearGuides()
+        land(drag)
         return 'done'
       }
       if (dragging || dead || !wasSelected || options.clickSelects === false) return 'done'
@@ -461,9 +493,7 @@ export function createMoveGesture(
       } else if (drag && stepIsOpen() && !madeNothing(drag)) {
         // The shapes stay where they were last seen, as one undo step.
         shapesMoved.end()
-        settleDragged(drag.fromPhaseOn, drag.starts)
-        useDoc.getState().commit()
-        clearGuides()
+        land(drag)
       }
       drag = null
       dead = true

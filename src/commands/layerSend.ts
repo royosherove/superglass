@@ -5,7 +5,7 @@ import { movableIds } from '../scene/interaction/zones'
 import { useDoc } from '../store/docStore'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
-import { NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
+import { NAME_ROOM, NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
 import { currentDoc, goToLayer, keyHint, pruneSelection, toast, transact } from './context'
 import { shortcutLabel } from './registry'
 import { isSoloed, showOnlyLayer } from './solo'
@@ -15,6 +15,7 @@ import { isSoloed, showOnlyLayer } from './solo'
  * and for the carry with the pointer in the 3D view (scene/layerCarry). `planSend` says what would happen,
  * `sendShapes` does exactly that, and every sentence either of them says is written here: before the move
  * (`layerCarrySays`, for the plate beside the carried shape and for the status bar) and after it (`sendSays`).
+ * So is what a drag over a floor says of the layer beside (scene/layerAcross): while it is held and as it lands.
  *
  * The other doors to a layer keep rules of their own and are named here for the clean-up list: `moveToLayer`
  * (ui/inspector/edits.ts), `moveSelectionTo` (ui/layers/layerOps.ts), `moveToLayerItems`
@@ -25,8 +26,9 @@ import { isSoloed, showOnlyLayer } from './solo'
 
 /* ------------------------------------------------------------ said of layers */
 
-export function named(layer: Pick<Layer, 'name'>): string {
-  return `“${shortName(layer.name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer'}”`
+/** A layer by its name in a sentence; `room`: the letters it has there, fewer where the sentence holds two names. */
+export function named(layer: Pick<Layer, 'name'>, room = NAME_ROOM_ALONE): string {
+  return `“${shortName(layer.name.trim(), room) || 'Unnamed layer'}”`
 }
 
 export function plural(count: number, one: string): string {
@@ -245,7 +247,25 @@ function sendSays(plan: SendPlan, made: Pick<Layer, 'name'> | null): string {
   }
   if (made) return `Made the layer ${named(made)} and moved ${shapes} to it.`
   const on = plan.groups[0]?.on
-  return on && on !== 'new' ? `Moved ${shapes} to ${named(on)}.${shownAgainSays(plan)}` : ''
+  return on && on !== 'new' ? `${movedToSays(movedBy(plan), on)}${shownAgainSays(plan)}` : ''
+}
+
+/** "Moved 3 shapes to “Data”.": so many shapes are on that layer now. */
+function movedToSays(count: number, layer: Pick<Layer, 'name'>): string {
+  return `Moved ${plural(count, 'shape')} to ${named(layer)}.`
+}
+
+/**
+ * A drag over a floor was let go with so many of its shapes on another layer of that floor (scene/layerAcross):
+ * that layer is the one in hand, as after every send, and the Layers pane shows what went or one sentence says it.
+ * Where the shapes are copies that the drag made (`copies`) nothing is said, as nothing is said of copies that a
+ * drag leaves on their own layer.
+ */
+export function landedOn(layerId: ID, count: number, copies: boolean): void {
+  const layer = layerById(currentDoc(), layerId)
+  if (!layer) return
+  activate(layerId)
+  if (!copies) announce(movedToSays(count, layer))
 }
 
 /**
@@ -325,4 +345,27 @@ export function carryKeysSay(): string | null {
 export function fromAboveSays(): string {
   const keys = sendKeys()
   return `From above a drag cannot change the layer. Tilt the view${keys ? `, or press ${keys.up} or ${keys.down}` : ''}.`
+}
+
+/* ------------------------------------------------------------ said while a drag is held over the layer beside */
+
+/*
+ * What the status bar says while a drag over a floor is held (scene/layerAcross). `key` is the word of the key that
+ * keeps the thing on the layer it was pressed on, as the keyboard in front of the person prints it. Each is shorter
+ * than what a dragged zone is told, whatever the names.
+ */
+
+/** The thing has joined the layer `on`: where it is now, the key that keeps it on the layer it came `from`, and the way back. */
+export function acrossJoinedSays(on: Pick<Layer, 'name'>, from: Pick<Layer, 'name'>, key: string): string {
+  return `On ${named(on, NAME_ROOM)} now. Hold ${key} to keep it on ${named(from, NAME_ROOM)}. Esc puts it back.`
+}
+
+/** That key is held where the layer beside would take the thing: it stays on the layer it came `from`. */
+export function acrossKeptSays(from: Pick<Layer, 'name'>, key: string): string {
+  return `Stays on ${named(from)} while ${key} is held.`
+}
+
+/** The thing is over the sheet of a layer beside that is locked: why it stays on the layer it is `on`. */
+export function acrossLockedSays(locked: Pick<Layer, 'name'>, on: Pick<Layer, 'name'>): string {
+  return `${named(locked, NAME_ROOM)} is locked: it stays on ${named(on, NAME_ROOM)}.`
 }

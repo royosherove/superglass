@@ -8,9 +8,9 @@ import { whileTheStoreRefuses } from '../store/testing/refuses'
 import { useUI } from '../store/uiStore'
 import { registerAllCommands } from './defs'
 import { doc, node, resetApp, toasts, ui } from './defs/testkit'
-import { carryBarSays, carryKeysSay, fromAboveSays, heightToBe, layerCarrySays, planSend, sendShapes } from './layerSend'
+import { acrossJoinedSays, acrossKeptSays, acrossLockedSays, carryBarSays, carryKeysSay, fromAboveSays, heightToBe, layerCarrySays, planSend, sendShapes } from './layerSend'
 import type { SendPlan } from './layerSend'
-import { setSingleKeysEnabled, shortcutLabel } from './registry'
+import { keyWord, setSingleKeysEnabled, shortcutLabel } from './registry'
 import { toggleSolo } from './solo'
 
 vi.mock('../export', async () => (await import('./defs/standIns')).exportStandIn())
@@ -420,5 +420,32 @@ describe('what a carry says before the button is let go', () => {
     setSingleKeysEnabled(false)
     expect(carryKeysSay()).toBeNull()
     expect(fromAboveSays()).toBe('From above a drag cannot change the layer. Tilt the view.')
+  })
+})
+
+describe('what a drag says while it holds a thing over the layer beside', () => {
+  const KEYS = [keyWord('Mod', 'mac'), keyWord('Mod', 'other')]
+  const web = { name: 'Web' }
+  const data = { name: 'Data' }
+
+  it('once the thing has joined that layer: the layer it is on now, the key of the keyboard that keeps it on its own, and what Esc does', () => {
+    expect(KEYS.map((key) => acrossJoinedSays(data, web, key))).toEqual([
+      'On “Data” now. Hold Cmd to keep it on “Web”. Esc puts it back.',
+      'On “Data” now. Hold Ctrl to keep it on “Web”. Esc puts it back.',
+    ])
+  })
+
+  it('with that key held: that it stays on its layer while the key is held', () => {
+    expect(KEYS.map((key) => acrossKeptSays(web, key))).toEqual(['Stays on “Web” while Cmd is held.', 'Stays on “Web” while Ctrl is held.'])
+  })
+
+  it('over a layer that is locked: that it is locked, and the layer the thing stays on', () => {
+    expect(acrossLockedSays(data, web)).toBe('“Data” is locked: it stays on “Web”.')
+  })
+
+  it('gives each of two names the room of sixteen letters and a name with no letter its words', () => {
+    const long = { name: 'Customer data platform' }
+    expect(acrossJoinedSays(long, { name: '  ' }, 'Ctrl')).toBe('On “Customer data p…” now. Hold Ctrl to keep it on “Unnamed layer”. Esc puts it back.')
+    expect(acrossLockedSays(long, long)).toBe('“Customer data p…” is locked: it stays on “Customer data p…”.')
   })
 })

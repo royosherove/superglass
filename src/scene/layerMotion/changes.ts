@@ -1,5 +1,5 @@
 import { footprintUnion, nodeBaseY } from '../../model/geometry'
-import { layerElevation, layerStorey, visibleNodes } from '../../model/layers'
+import { layerById, layerElevation, layerStorey, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, Layer, NodeItem, Vec2 } from '../../model/types'
 import { layerSheet } from '../stage/sheets/sheetBox'
 
@@ -70,8 +70,14 @@ function storey(doc: ArchDocument, layerId: ID): number {
   return layerStorey(doc, layerId)
 }
 
+/** Whether a drawing has both layers, on one floor. */
+function ofOneFloor(doc: ArchDocument, one: ID, other: ID): boolean {
+  return layerById(doc, one) !== undefined && layerById(doc, other) !== undefined && storey(doc, one) === storey(doc, other)
+}
+
 /**
- * The shapes that are in both documents, are drawn in both (their layer is shown) and name another layer. Pure.
+ * The shapes that are in both documents, are drawn in both (their layer is shown) and name another layer that
+ * is not beside their own at the same height. Pure.
  * Nothing where the two are not the same diagram of the same document, and nothing where the spread of the
  * layers differs: its slider is held, and what a hand holds does not lag.
  */
@@ -85,7 +91,10 @@ export function layerChanges(before: ArchDocument, after: ArchDocument): LayerCh
     if (was === is || was === undefined || was.layerId === is.layerId) continue
     drawn ??= { before: new Set(visibleNodes(before)), after: new Set(visibleNodes(after)) }
     if (!drawn.before.has(was) || !drawn.after.has(is)) continue
-    travels.push({ id, from: nodeBaseY(before, was), to: nodeBaseY(after, is), layers: storey(after, is.layerId) - storey(before, was.layerId) })
+    const travel = { id, from: nodeBaseY(before, was), to: nodeBaseY(after, is), layers: storey(after, is.layerId) - storey(before, was.layerId) }
+    // On a layer beside its own a shape stands at the height it stood at: it has no way to go, and the view has nothing to follow.
+    const beside = travel.from === travel.to && (ofOneFloor(before, was.layerId, is.layerId) || ofOneFloor(after, was.layerId, is.layerId))
+    if (!beside) travels.push(travel)
   }
   return { travels }
 }

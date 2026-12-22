@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Drag a shape, a zone or a group onto the layer beside it. In the 3D view with the sheets shown,
+  layers that stand side by side each have a sheet. Drag a thing until its middle is over the sheet
+  of the other layer and it joins that layer while you still hold it, with the shapes that stand in
+  a zone and the rest of a group; the sheet it left goes back to where it was. Hold Cmd on a Mac, or
+  Ctrl on Windows and Linux, to keep it on its layer: the sheet of that layer then grows after it.
+  Escape puts it back and one Undo takes the move back. A shape whose middle already lies over the
+  sheet of the other layer joins that layer as soon as you drag it: Undo puts it back. A drag that
+  holds only some shapes of a group stays on its layer, so the group stays whole. Where Settings
+  has "A layer sheet fits" on "The whole drawing", a layer with no box of its own has that one
+  sheet, so a drag does not leave it: use "Move to layer" in the menu of the shape.
 - Record, a first step. In the simple interface, in Basic, a tab Record stands after Basic; in the
   classic top bar the switch has a third part, Record. With it on, one button stands at the top
   right of the canvas: press Record, work on the drawing, press Stop, then Play to watch the take
