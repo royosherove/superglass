@@ -3,6 +3,7 @@ import type { Run } from '../../art/run'
 import type { SignMark, StateMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
 import type { CableOfStrand } from '../../geometry/bundles'
+import type { TwoLines } from '../../model/lineAtRest'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
 import type { PathCommand, Pt } from './path'
@@ -373,6 +374,13 @@ export interface FlatConnector {
   color: Color
   width: number
   dash: DashStyle
+  /**
+   * The line is drawn as two thin lines side by side with the page between them, as the stage draws a connector
+   * that means trust: how wide the pair is and how much of that is the gap in its middle (`twoLines`,
+   * src/model/lineAtRest.ts). `width` stays the width it has as one line: its heads and its dashes go by that.
+   * Absent on every other connector, and on one that fades toward a layer that is not on the page.
+   */
+  pair?: TwoLines
   /** 0..1 */
   opacity: number
   startHead: ArrowHead

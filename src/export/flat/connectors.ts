@@ -1,3 +1,4 @@
+import type { TwoLines } from '../../model/lineAtRest'
 import type { ArrowHead, DashStyle, EdgeStyle, NodeItem, Vec3 } from '../../model/types'
 import { barSeat } from '../../ui/connectors/look/barFacing'
 import { polygon, ellipse } from './path'
@@ -272,4 +273,125 @@ export function dashPattern(dash: DashStyle, width: number): number[] | null {
   // Near-zero dashes with round caps draw as round dots.
   if (dash === 'dotted') return [0.01, w * 2.2]
   return null
+}
+
+/* ------------------------------------------------------- a pair of lines */
+
+/** A pair as a writer lays it: how wide each of its two lines is, and how far apart their middles lie. */
+export function pairMeasure(pair: TwoLines): { line: number; apart: number } {
+  const line = (pair.whole - pair.gap) / 2
+  return { line, apart: pair.gap + line }
+}
+
+/**
+ * How far the two lines of a pair are pulled back from the tip of a line end, so that both end inside it: at
+ * an arrowhead where the head is as wide as the pair, and where their ends are round (`roundEnds`) as wide as
+ * the rounds reach; never less than a single line is pulled back, never past the base of the head. A dot and a
+ * bar are wider than the pair where a single line ends in them.
+ */
+export function pairInset(kind: ArrowHead, width: number, pair: TwoLines, roundEnds: boolean): number {
+  const size = headSize(kind, width)
+  if (kind !== 'arrow') return size.inset
+  const round = roundEnds ? (pairMeasure(pair).line / 2) * (Math.hypot(size.length, size.halfWidth) / size.length - 1) : 0
+  return Math.max(size.inset, Math.min(size.length, ((pair.whole / 2 + round) * size.length) / size.halfWidth))
+}
+
+/**
+ * How far past the end of its stretch the outer line of a pair runs on to meet the next at a point, in half
+ * distances of the two lines: a turn of up to 120 degrees keeps its point, which then lies two half distances
+ * from the corner at the most. A sharper corner is cut off straight.
+ */
+const MOST_JOIN = Math.sqrt(3)
+
+/** A stretch of a line moved to one side: where it begins, the unit way it runs and how far. */
+interface MovedStretch {
+  at: Pt
+  way: Pt
+  length: number
+}
+
+/** A stretch that has a part in the moved line: from where along it, and how many points stood before it began. */
+interface KeptStretch {
+  stretch: MovedStretch
+  from: number
+  before: number
+}
+
+/** How a stretch joins the one before it: the points of the join and from where along it the stretch goes on; or which of the two the cut leaves nothing of. */
+type Meeting = { points: Pt[]; from: number } | 'last' | 'next'
+
+const endOf = ({ at, way, length }: MovedStretch): Pt => ({ x: at.x + way.x * length, y: at.y + way.y * length })
+
+/** The stretches of a line that have a length, each moved `by` to its left (to its right below nought). */
+function movedStretches(points: readonly Pt[], by: number): MovedStretch[] {
+  const stretches: MovedStretch[] = []
+  let from: Pt | null = null
+  for (const to of points) {
+    if (!Number.isFinite(to.x + to.y)) continue
+    const length = from ? distance(from, to) : Infinity
+    if (from && length >= EPSILON && Number.isFinite(length)) {
+      const way = { x: (to.x - from.x) / length, y: (to.y - from.y) / length }
+      stretches.push({ at: { x: from.x - way.y * by, y: from.y + way.x * by }, way, length })
+    }
+    if (length >= EPSILON) from = to
+  }
+  return stretches
+}
+
+/**
+ * Where a moved stretch meets the one before it. On the inside of a corner the two cross and each is cut
+ * there; on the outside they run on until they meet, as far as `most`; two that run side by side, or that
+ * would meet farther out, are joined straight from the end of the one to the beginning of the other.
+ */
+function meeting({ stretch: last, from }: KeptStretch, next: MovedStretch, most: number): Meeting {
+  const end = endOf(last)
+  const straight: Meeting = { points: distance(end, next.at) < EPSILON ? [next.at] : [end, next.at], from: 0 }
+  const cross = last.way.x * next.way.y - last.way.y * next.way.x
+  if (Math.abs(cross) < 1e-9) return straight
+  const apart = { x: next.at.x - last.at.x, y: next.at.y - last.at.y }
+  // Where the two lines cross: `t` along the last stretch, `u` along the next one.
+  const t = (apart.x * next.way.y - apart.y * next.way.x) / cross
+  const u = (apart.x * last.way.y - apart.y * last.way.x) / cross
+  const crossing = { x: last.at.x + last.way.x * t, y: last.at.y + last.way.y * t }
+  if (t < last.length) {
+    if (t < from) return 'last'
+    if (u > next.length) return 'next'
+    return u >= 0 ? { points: [crossing], from: u } : straight
+  }
+  return u <= 0 && Math.max(t - last.length, -u) <= most ? { points: [crossing], from: 0 } : straight
+}
+
+/**
+ * A line moved `by` to one side, with a join at every corner (`meeting`). A stretch that the cut on the inside
+ * of a corner leaves nothing of is left out, so the moved line does not turn back on itself round a corner
+ * that is tighter than `by`. The line begins and ends square to `points`, beside their first and last point.
+ */
+function lineBeside(points: readonly Pt[], by: number): Pt[] {
+  const stretches = Number.isFinite(by) ? movedStretches(points, by) : []
+  if (stretches.length === 0) return []
+  const out: Pt[] = [stretches[0].at]
+  const kept: KeptStretch[] = [{ stretch: stretches[0], from: 0, before: 1 }]
+  const most = MOST_JOIN * Math.abs(by)
+  for (const next of stretches.slice(1)) {
+    let join = meeting(kept[kept.length - 1], next, most)
+    // Nothing is left of the stretch before: the next one meets the one before that. The first stays, as the beginning.
+    while (join === 'last' && kept.length > 1) {
+      out.length = kept[kept.length - 1].before
+      kept.pop()
+      join = meeting(kept[kept.length - 1], next, most)
+    }
+    if (join === 'last' || join === 'next') continue
+    kept.push({ stretch: next, from: join.from, before: out.length })
+    for (const point of join.points) out.push(point)
+  }
+  out.push(endOf(stretches[stretches.length - 1]))
+  return out
+}
+
+/**
+ * The two lines of a pair along `points`, their middles `apart`: the line moved to either side by half of
+ * that. Each has at most two points for a point of `points`, and none where `points` has no length.
+ */
+export function pairOfLines(points: readonly Pt[], apart: number): [Pt[], Pt[]] {
+  return [lineBeside(points, apart / 2), lineBeside(points, -apart / 2)]
 }

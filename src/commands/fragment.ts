@@ -10,7 +10,7 @@ import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, LABEL_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { isHexColor } from '../model/colors'
-import { sankeysCopied, storeysLacking } from '../model/copy'
+import { homeLoopsCopied, sankeysCopied, storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { NO_MARK_COLOUR } from '../model/drawn'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
@@ -20,6 +20,7 @@ import { readShapeFillRunWords } from '../model/fillRun'
 import { markKey, marksRead, markWritten } from '../model/formatMarks'
 import { footprintUnion } from '../model/geometry'
 import { HEADS_SAID } from '../model/headsSaid'
+import { homeLoopsOf } from '../model/homeLoop'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
@@ -38,6 +39,7 @@ import type {
   EdgeItem,
   EdgeStyle,
   Explanation,
+  HomeLoop,
   ID,
   NodeItem,
   NodeSim,
@@ -220,6 +222,8 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
   if (files) fragment.files = files
   const sankeys = sankeysCopied(doc, nodes, edges)
   if (sankeys) fragment.sankeyRecords = sankeys
+  const homeLoops = homeLoopsCopied(doc, nodes)
+  if (homeLoops) fragment.homeLoops = structuredClone(homeLoops)
   return fragment
 }
 
@@ -237,6 +241,7 @@ export function serializeFragment(fragment: ClipboardFragment): string {
     explanations: fragment.explanations,
     files: fragment.files,
     sankeyRecords: fragment.sankeyRecords,
+    homeLoops: fragment.homeLoops,
   })
 }
 
@@ -610,6 +615,8 @@ export function parseFragment(input: string): ClipboardFragment | null {
   const carried = [...records].filter(([id]) => named.has(id))
   if (carried.length > 0) fragment.sankeyRecords = Object.fromEntries(carried)
   if (unread) fragment.bandsUnread = true
+  const homeLoops = parseHomeLoops(raw.homeLoops, nodes)
+  if (homeLoops) fragment.homeLoops = homeLoops
   return fragment
 }
 
@@ -673,6 +680,27 @@ function readRunProperties(
     const factory = connectorIn(read.edges, edge.id)?.factory
     if (factory && Object.keys(factory).length > 0) edge.factory = factory
   }
+}
+
+/**
+ * Reads the loops that came with the shapes, by the reader of whole documents (model/validate.ts), as the loops
+ * of a document that holds a plain stand-in of every pasted shape: every rule and every bound that a file is
+ * held to is asked of a clipboard's text (the id of a loop, its colour, its width, the points that bend it, its
+ * texts, the shapes that it passes, a second loop of one pair, more loops than a diagram keeps), and a loop
+ * whose home or end is no pasted shape is not carried. A stand-in is a plain box: that a loop passes no zone is
+ * asked again where the copies are laid (`layCopies` of the model). Nothing where the text says no loop.
+ */
+function parseHomeLoops(raw: unknown, nodes: readonly NodeItem[]): Record<ID, HomeLoop> | undefined {
+  if (!isRecord(raw) || Object.keys(raw).length === 0) return undefined
+  let read: ArchDocument
+  try {
+    const shell = { ...emptyShell(), nodes: Object.fromEntries(nodes.map((node) => [node.id, createNode({ id: node.id, layerId: 'clipboard' })])), edges: {}, loops: raw }
+    read = parseDocument(shell).doc
+  } catch {
+    return undefined
+  }
+  const loops = homeLoopsOf(read)
+  return loops.length > 0 ? Object.fromEntries(loops.map((loop) => [loop.id, loop])) : undefined
 }
 
 /** Says which explanation a pasted shape or connector shows, as the reader of whole documents answered it: the name it found, or none. */

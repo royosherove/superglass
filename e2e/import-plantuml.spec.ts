@@ -23,6 +23,21 @@ const SEQUENCE = file('participant Buyer', 'Buyer -> Shop : order', 'Shop --> Bu
 const EVERYDAY = file('actor Buyer', 'database Orders', 'Buyer -> Orders : save', 'Orders --> Buyer : saved')
 /** What the sentence says of the story of the two messages. */
 const STORY_OF_TWO = 'Its 2 steps are a story: press Play to walk them, and open Story to read their words.'
+/** A PlantUML sequence diagram with a note of two lines, a divider and a block of two branches between its messages. */
+const PROOF = file(
+  'participant Typesetter',
+  'Typesetter -> Press : Lock the forme',
+  'note over Press',
+  'Ink is low',
+  'Fetch a tin',
+  'end note',
+  '== Proof ==',
+  'alt the proof is clean',
+  'Press --> Typesetter : Proof pulled',
+  'else a letter is turned',
+  'Press --> Typesetter : Reset line four',
+  'end',
+)
 const MACROS = file('!include /opt/kit/Container.puml', 'Kit_Person(buyer, "Buyer")', 'Kit_Box(shop, "Shop")', 'Kit_Line(buyer, shop, "orders")')
 
 const OPENED = 'Opened “orders.puml” as a new diagram, laid out by Superglass in its own colours. The PlantUML file stays as it is.'
@@ -385,6 +400,41 @@ test('a PlantUML sequence diagram opens as a new diagram, let go on the drawing 
   // Story counts the step in hand of the steps of the file.
   await page.keyboard.press('Shift+Digit2')
   await expect(page.getByText('Step 2 of 2').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the notes, the heads of the blocks and the dividers of a PlantUML sequence diagram are steps of its story: after the drop its captions stand in the order of the file, the key of Play walks them to the last, and Story counts the step in hand', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await viewAtRest(page)
+  await letGo(page, [{ name: 'proof.puml', text: PROOF }])
+  await expect(said(page, 'full', 'proof.puml')).toContainText('Its 7 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 block, read as one run of messages. The PlantUML file stays as it is.', { timeout: 60_000 })
+  const steps = () => page.evaluate(() => (window.__app.useDoc.getState().doc.factory?.scenarios ?? []).flatMap((story: { steps: Array<{ say: string; lights?: unknown[] }> }) => story.steps.map((step) => `${step.say} (${step.lights?.length ?? 0})`)))
+  // Each caption with the count of the shapes that it lights: the note its own shape, the divider and a head the sender of the next message.
+  expect(await steps()).toEqual([
+    'Typesetter to Press: Lock the forme (0)',
+    'Note at Press: Ink is low\nFetch a tin (1)',
+    'Proof (1)',
+    'If the proof is clean: (1)',
+    'Press to Typesetter: Proof pulled (0)',
+    'Else if a letter is turned: (1)',
+    'Press to Typesetter: Reset line four (0)',
+  ])
+
+  // The key of Play plays the story of the file: the run has a beat for each step, a caption too, and comes to the last.
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(
+    () => {
+      const run = window.__app.factory.useRun.getState()
+      return run.status === 'ready' && run.beats === 7 && run.beat === 6
+    },
+    null,
+    { timeout: 30_000 },
+  )
+
+  // Story counts the step in hand of the steps of the file.
+  await page.keyboard.press('Shift+Digit2')
+  await expect(page.getByText('Step 7 of 7').first()).toBeVisible()
   expect(errors).toEqual([])
 })
 

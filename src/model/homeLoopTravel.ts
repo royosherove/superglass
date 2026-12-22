@@ -5,9 +5,11 @@ import { count, LIMITS } from './validate'
 
 /**
  * Loops travel with their shapes: where shapes of one diagram go into another (a wrap, an Unwrap), a loop whose
- * home and end both go is moved with them, whole; a loop of which one of the two goes is let go. The one rule of
- * it, in two halves: `homeLoopsTravel` reckons and changes nothing, `carryHomeLoops` moves what was reckoned. And
- * the sentences that count what was let go, for the app and for the answer of an operation.
+ * home and end both go is moved with them, whole; a loop of which one of the two goes is let go. Where shapes are
+ * copied (./copy.ts), a loop whose home and end are both copied is copied with them, and its original stays. The
+ * one rule of it, in two halves: `homeLoopsTravel` reckons and changes nothing, `carryHomeLoops` moves what was
+ * reckoned. And the sentences that count what was let go or not copied, for the app and for the answer of an
+ * operation.
  */
 
 type Loops = Pick<DiagramContent, 'nodes' | 'loops'>
@@ -30,9 +32,11 @@ export interface HomeLoopsTravel {
  * named. `taking` is that diagram with the shapes that will stand in it beside those that come: its loops are
  * counted against them. A loop that the rules of a loop would refuse there (a second one of its home and end) is
  * let go with the split ones, and one that would be more than a file keeps of one diagram is let go as `full`:
- * the first that come are the ones kept.
+ * the first that come are the ones kept. With `copies` the loops that go are copies of loops that stay: each
+ * goes under a new id from `make`, and no more go than `copies.room`, the loops that the whole document still
+ * has room for: the rest are `full` too, and no id is made for them.
  */
-export function homeLoopsTravel(giving: Loops, taking: Loops | null, shapes: ReadonlyMap<ID, ID>, make: () => ID = () => newId('h')): HomeLoopsTravel {
+export function homeLoopsTravel(giving: Loops, taking: Loops | null, shapes: ReadonlyMap<ID, ID>, make: () => ID = () => newId('h'), copies?: { room: number }): HomeLoopsTravel {
   const travel: HomeLoopsTravel = { go: [], split: [], full: [] }
   const loops = homeLoopsOf(giving).filter((loop) => shapes.has(loop.home) || shapes.has(loop.end))
   if (loops.length === 0) return travel
@@ -43,9 +47,9 @@ export function homeLoopsTravel(giving: Loops, taking: Loops | null, shapes: Rea
     const home = shapes.get(loop.home)
     const end = shapes.get(loop.end)
     if (home === undefined || end === undefined || tally.whyNot(home, end) !== null) travel.split.push(loop.id)
-    else if (tally.held() >= LIMITS.loops) travel.full.push(loop.id)
+    else if (tally.held() >= LIMITS.loops || (copies !== undefined && travel.go.length >= copies.room)) travel.full.push(loop.id)
     else {
-      let id = loop.id
+      let id = copies ? make() : loop.id
       while (taken.has(id)) id = make()
       taken.add(id)
       travel.go.push({ from: loop.id, id })
@@ -92,6 +96,15 @@ const counted = (n: number, why: string, whyOfOne: string): string => (n === 0 ?
 export function homeLoopsLetGoSentence({ split, full }: Pick<HomeLoopsTravel, 'split' | 'full'>): string {
   const room = `a diagram keeps ${count(LIMITS.loops)} loops at the most`
   return [counted(split.length, 'their two shapes are no longer in one diagram', 'its two shapes are no longer in one diagram'), counted(full.length, room, room)].filter((said) => said !== '').join(' ')
+}
+
+/**
+ * What is said of the loops of copied shapes that were not copied because no room was left for them, by the app
+ * and in the answer of the operation: the originals keep theirs, so none is let go. Empty when all were copied.
+ */
+export function homeLoopsNotCopiedSentence(past: number): string {
+  const room = `a diagram keeps ${count(LIMITS.loops)} loops at the most, and a document ${count(LIMITS.loopsInAll)}`
+  return past === 0 ? '' : past === 1 ? `1 loop was not copied: ${room}.` : `${count(past)} loops were not copied: ${room}.`
 }
 
 /**

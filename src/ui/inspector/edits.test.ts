@@ -5,6 +5,7 @@ import { stepFontSize } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
 import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../../model/accountId'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { ABC_WITH_MARKS_THAT_GO, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
 import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { ArchDocument, CameraPose } from '../../model/types'
@@ -808,6 +809,13 @@ describe('toolbar actions', () => {
     expect(doc().nodes.a.style.fill).toBe('#ff6b63')
     expect(doc().nodes.c.style.fill).toBe('#ff6b63')
     expect(doc().nodes.b.style.fill).toBe('#ffffff')
+  })
+
+  it('duplicates two shapes with the loop between them', () => {
+    useDoc.getState().addHomeLoop({ home: 'a', end: 'b' })
+    select(['a', 'b'])
+    quick.duplicate()
+    expect(homeLoopsOf(doc()).map(({ home, end }) => [home, end])).toEqual([['a', 'b'], useUI.getState().selection.nodeIds])
   })
 
   it('duplicates shapes with the connectors between them and selects the copies', () => {

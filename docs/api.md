@@ -1739,6 +1739,9 @@ Duplicate does in the app. A copy has everything its original has (its look, its
 its explanation) and opens the same diagram inside. A copy is never locked. Copied bars of a Sankey with the
 bands between them are a Sankey of their own, and `say` gives its id. Where the diagram or the document can
 keep no more Sankeys, `say` tells you, and those bands are copied as plain connectors.
+A loop between two copied shapes is copied with them, as it is, under a new id; `say` tells you how many
+loops came with the copies, gives their ids, and counts those that found no room in the diagram or the
+document.
 
 Optional: `into` (the diagram the copies go to: the id or name of a diagram inside a shape, or `"root"` for
 the main diagram; default: the diagram the shapes are in), `layer` (every copy goes onto this layer of that

@@ -22,8 +22,8 @@ describe('the guide an agent is handed with a file', () => {
     expect(handedIds.length).toBeGreaterThan(60)
   })
 
-  it('stays under 10,500 characters', () => {
-    expect(GUIDE_UNDER).toBe(10_500)
+  it('stays under 13,000 characters', () => {
+    expect(GUIDE_UNDER).toBe(13_000)
     expect(text.length).toBeLessThan(GUIDE_UNDER)
   })
 

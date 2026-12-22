@@ -21,6 +21,7 @@ import { WordsWhenRead } from '../../nodes/WordsWhenRead'
 import { askHand } from '../handCursor'
 import { stageView } from '../viewState'
 import { followLayerPress } from './layerCut'
+import { MoreNames } from './MoreNames'
 import { keepHang, nameDragged } from './nameInHand'
 import type { Hang } from './nameInHand'
 import { namePlate } from './namePlate'
@@ -165,7 +166,8 @@ function whenClicked(down: PointerEvent, then: () => void): void {
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
  *
  * The names of layers whose sheets lie on one plane stand as a column at one corner, each under the one before
- * (`nameColumns` of namePlate.ts).
+ * (`nameColumns` of namePlate.ts). Under the lowest name of a column that leaves names out hangs the plate that
+ * says how many (MoreNames.tsx), in the frame of that tab.
  *
  * A name that is too long for the room of its plate (`NamePlate.room`: a sheet with a rim of its own) is laid with
  * the letters that the room holds and the mark of a cut, whole letters only. The room is counted out by the width
@@ -207,6 +209,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
   const text = useRef<TextMesh>(null)
   const paintedName = useRef<THREE.Group>(null)
   const hung = useRef<Hang | null>(null)
+  const more = useRef<THREE.Group>(null)
   const store = useStore()
   const [hovered, setHovered] = useState(false)
 
@@ -300,6 +303,8 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // The names of one plane stand as a column down the line of their letters: side by side they are longer than any picture is wide.
     const under = -drop - (hangs.down + HEIGHT) * growth
     tab.current.position.set(head.x + along.x * slide - right.x * back + up.x * under, -right.y * back + up.y * under, head.z + along.z * slide - right.z * back + up.z * under)
+    // Each plate of a column moves back by as much of its own width: the plate that counts ends where a name as wide as it would.
+    if (more.current) more.current.position.x = ((width - Number(more.current.userData.width)) * back) / (width * growth)
     // A layer that is moved across its plane goes in steps of the grid: its name goes as far as the pointer has.
     const travel = held ? layerMoveTravel() : null
     if (travel) {
@@ -353,6 +358,9 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
         const reachY = hitReach(pixelsAlong(onPlane, m[4], m[5], m[6], camera), HEIGHT)
         const { x, y } = inTab
         if (!onTab(x, y, width, HEIGHT, reachX, reachY)) return
+        // Near the plate, on the plate under it that counts the names left out: that one takes no press, and this name none there.
+        const count = more.current
+        if (count && onTab(x - count.position.x, y - count.position.y, Number(count.userData.width), HEIGHT, 0, 0)) return
         const point = onPlane.clone()
         // Near the plate but not on it, while the pointer is on another tab's plate: that tab's press, not this one's.
         if (!onTab(x, y, width, HEIGHT, 0, 0) && onAnotherPlate(layerId, raycaster)) return
@@ -434,6 +442,8 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       <TabEye layerId={layerId} at={[width, HEIGHT / 2, 0]} pointed={hovered} />
       {/* The tick of a ticked layer, between the name and its eye. */}
       <TabTick layerId={layerId} at={[width, HEIGHT / 2, 0]} />
+      {/* Under the lowest name of a column that leaves names out: how many more layers it holds. */}
+      {column.more !== undefined && <MoreNames ref={more} layerId={layerId} count={column.more} showing={showing} renderOrder={renderOrder} />}
       {/* Stopping the hover keeps shapes behind the tab from lighting up for a press that the tab would take. */}
       <group
         ref={sensor}

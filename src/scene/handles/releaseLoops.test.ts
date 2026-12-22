@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dragOfShapes, getRoutes, ROUTES_IN_PARTS } from '../../geometry/routing'
 import { built } from '../../geometry/testing/builtRoutes'
 import { makeDoc } from '../../geometry/testing/drawing'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { thereIn } from '../../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
 import { phasesFixtureScaleSays, SCALE_SAYS } from '../../model/testing/phaseEdits'
@@ -196,6 +197,16 @@ describe('many shapes moved by the 3D gizmo take the routes between them along',
       expect(routesOf(doc())).toBe(routesOf(JSON.parse(JSON.stringify(doc())) as ArchDocument))
     })
   }
+
+  it('Option pressed in a drag by the handle brings the loop between the two shapes into their copies', () => {
+    open(slidTiny(40))
+    useDoc.getState().addHomeLoop({ home: 'n_a', end: 'n_b' })
+    startPlaneMove(press(-200, 0), ['n_a', 'n_b'], { x: -200, y: 0, z: 0 })
+    fire('pointermove', -160, 0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }))
+    expect(homeLoopsOf(doc()).map(({ home, end }) => [home, end])).toEqual([['n_a', 'n_b'], useUI.getState().selection.nodeIds])
+    cancelHandleDrag()
+  })
 
   it('Option pressed while the pointer stands still lays a step: the copies stand where the shapes were moved to, the bend points between them too, and the shapes are back', () => {
     open(slidTiny(40))

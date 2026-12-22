@@ -291,4 +291,7 @@ export function homeLoopChangedLine(loop: HomeLoop, parts: HomeLoopParts, name: 
 /** More loops of one sort than the list of what changed says one by one. */
 export const homeLoopsCounted = (how: 'added' | 'removed' | 'changed', count: number): string => `${how} ${count} loops`
 
+/** What the answer of copyShapes says of the loops that came between the copies of their two shapes: how many, and their new ids as the operation lists ids. */
+export const homeLoopsCopiedSaid = (count: number, ids: string): string => (count === 1 ? `1 loop came with them: the new loop is ${ids}.` : `${counted(count)} loops came with them: the new loops are ${ids}.`)
+
 export const homeLoopRemoved = (id: ID, home: string, end: string): string => `Removed the loop from ${home} to ${end} (${id}).`

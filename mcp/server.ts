@@ -1232,7 +1232,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Undo the last change',
       description:
-        'Take back the last change to a diagram: a batch of operations, a layout, or an edit the user saved from the app. Call it again to go one more step back (the last 50 states are kept). Use it when a layout or a batch made the picture worse.',
+        'Take back the last change to a diagram: a batch of operations, a layout, or an edit the user saved from the app. Call it again to go one more step back (the last 50 states are kept). Use it when a layout or a batch made the picture worse. There is no redo: nothing brings an undone change forward again.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },

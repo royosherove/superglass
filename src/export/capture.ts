@@ -20,7 +20,7 @@ import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { groundPictureOnItsWay, hideGroundPicture } from '../scene/stage/sheets/groundPictureShown'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
-import { nameColumns, namePlate, plateCorners } from '../scene/stage/sheets/namePlate'
+import { MORE_NAMES, nameColumns, namePlate, plateCorners, platesOf } from '../scene/stage/sheets/namePlate'
 import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -462,7 +462,8 @@ export function stagePoints(
  * The corners of the plate of every layer's name that is in the picture, for a camera. A sheet's name hangs from
  * the rim of its sheet, outside it, and faces the camera, grown until it can be read
  * (scene/stage/sheets/namePlate.ts): its plate is counted where this camera sees it, and for a camera that goes
- * round (`turning`) at every stand of its turn.
+ * round (`turning`) at every stand of its turn. Under a column that leaves names out, the plate that counts them
+ * is counted as a name is (`platesOf`).
  */
 function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera: THREE.Camera; stage: PixelSize; turning?: { x: number; y: number } }): THREE.Vector3[] {
   const points: THREE.Vector3[] = []
@@ -474,14 +475,17 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
   const named = doc.layers.flatMap((layer, at) =>
     layer.visible && !absent.has(layer.id) ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : [],
   )
-  nameColumns(named).forEach(({ rect, widest, down, rim, leftOut }, index) => {
-    if (leftOut) return
-    const { y, width } = named[index]
+  nameColumns(named).forEach((column, index) => {
+    if (column.leftOut) return
+    const { rect, widest, rim } = column
+    const { y } = named[index]
     // Where the camera will stand on its turn is the clip's to say: there a name is as large as at the middle of its sheet.
     const middle = pixelsAt(camera, stage, (rect.minX + rect.maxX) / 2, y, (rect.minZ + rect.maxZ) / 2)
-    for (const axes of stands) {
-      const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest, rim)
-      for (const corner of plateCorners(plate, y, width, down)) points.push(new THREE.Vector3(corner.x, corner.y, corner.z))
+    for (const { width, down } of platesOf(column, named[index].width)) {
+      for (const axes of stands) {
+        const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest, rim)
+        for (const corner of plateCorners(plate, y, width, down)) points.push(new THREE.Vector3(corner.x, corner.y, corner.z))
+      }
     }
   })
   return points
@@ -776,12 +780,13 @@ export function shapeInPicture(doc: ArchDocument, shape: ID, camera: THREE.Camer
  * across the edge of the picture: there it is left out.
  *
  * Read from the drawing itself, for the camera as this drawing has it: a name is the group `sheet-tab`, which
- * says how wide and how high its plate is before it grows (scene/stage/sheets/NameTab.tsx).
+ * says how wide and how high its plate is before it grows (scene/stage/sheets/NameTab.tsx). The plate that
+ * counts the names that a column leaves out says the same of itself (`MORE_NAMES`), and is taken out as a name is.
  */
 export function hideCutNames(scene: THREE.Object3D, camera: THREE.Camera): THREE.Object3D[] {
   const cut: THREE.Object3D[] = []
   scene.traverseVisible((object) => {
-    if (object.name !== 'sheet-tab') return
+    if (object.name !== 'sheet-tab' && object.name !== MORE_NAMES) return
     const width = Number(object.userData.width)
     const height = Number(object.userData.height)
     const corners = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, 0, 0), new THREE.Vector3(width, height, 0), new THREE.Vector3(0, height, 0)]

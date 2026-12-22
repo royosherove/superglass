@@ -3,7 +3,7 @@ import { layerElevation } from '../../../model/layers'
 import { storeyPlaces } from '../../../model/storey'
 import { loadSample, SAMPLES } from '../../../samples'
 import { viewBasis } from '../math'
-import { nameColumns, namePlate, NAMES_IN_COLUMN, plateCorners } from './namePlate'
+import { moreNamesSays, nameColumns, namePlate, NAMES_IN_COLUMN, plateCorners, platesOf } from './namePlate'
 import type { SheetName } from './namePlate'
 import { layerSheet, nameRim } from './sheetBox'
 import { roughTabWidth, TAB, tabLabel } from './tabSlide'
@@ -136,11 +136,11 @@ describe('a column of more names than it draws', () => {
     expect(columns.filter((column) => column.leftOut)).toHaveLength(200 - NAMES_IN_COLUMN)
   })
 
-  it('is as tall and as wide as the plates that it draws, and hangs from the box around every sheet of it', () => {
+  it('is as tall and as wide as the plates that it draws, the one that counts among them, and hangs from the box around every sheet of it', () => {
     const drawn = nameColumns(wings()).filter((column) => !column.leftOut)
     expect(drawn.map((column) => column.down)).toEqual([...Array(NAMES_IN_COLUMN).keys()].map((place) => (NAMES_IN_COLUMN - 1 - place) * PITCH))
     for (const column of drawn) {
-      expect([column.tall, column.widest]).toEqual([(NAMES_IN_COLUMN - 1) * PITCH, 259])
+      expect([column.tall, column.widest]).toEqual([NAMES_IN_COLUMN * PITCH, 259])
       expect(column.rect).toEqual({ minX: 0, minZ: -100, maxX: 799, maxZ: 300 })
     }
   })
@@ -159,5 +159,66 @@ describe('a column of more names than it draws', () => {
     expect(drawnOf(flat)).toHaveLength(NAMES_IN_COLUMN)
     expect(drawnOf([...flat, { rect: WEST, y: 240, width: 40 }])).toEqual([...Array(NAMES_IN_COLUMN).keys()].map((place) => place + 1))
     expect(NAMES_IN_COLUMN).toBeGreaterThan(8)
+  })
+})
+
+describe('the names that a column leaves out are counted', () => {
+  /** So many huts of one storey, the lowest first, whose sheets lie over one another, with short names; `from` moves the group across the plane. */
+  const huts = (count: number, from = 0, inHand = -1): SheetName[] =>
+    [...Array(count).keys()].map((at) => ({ rect: { minX: from + at, minZ: 0, maxX: from + 500 + at, maxZ: 400 }, y: 480, width: 30 + at, floor: 2, ...(at === inHand ? { inHand: true } : {}) }))
+  const counts = (names: readonly SheetName[]) => nameColumns(names).flatMap((column, at) => (column.more === undefined ? [] : [[at, column.more]]))
+
+  it('says its words for one name and for more', () => {
+    expect([1, 2, 188].map(moreNamesSays)).toEqual(['1 more layer', '2 more layers', '188 more layers'])
+  })
+
+  it('on the one name whose plate hangs lowest: 188 of 200, and with the layer in hand low in the stack on the name of that layer', () => {
+    expect(counts(huts(200))).toEqual([[200 - NAMES_IN_COLUMN, 188]])
+    expect(counts(huts(200, 0, 5))).toEqual([[5, 188]])
+    const lowest = nameColumns(huts(200, 0, 5))[5]
+    expect(lowest.down).toBe(lowest.tall - PITCH)
+  })
+
+  it('one of thirteen', () => {
+    expect(counts(huts(NAMES_IN_COLUMN + 1))).toEqual([[1, 1]])
+  })
+
+  it.each([...Array(NAMES_IN_COLUMN).keys()].map((at) => at + 1))('a column of %d names counts nothing and is laid as it was: each plate a step under the one before, as tall as its names', (count) => {
+    const names = huts(count)
+    expect(nameColumns(names)).toStrictEqual(
+      names.map((_, at) => ({ rect: { minX: 0, minZ: 0, maxX: 499 + count, maxZ: 400 }, widest: 29 + count, down: (count - 1 - at) * PITCH, tall: (count - 1) * PITCH })),
+    )
+  })
+
+  it('by each column for itself: of two groups of one storey that lie apart, fifteen and three, the first counts three and the second nothing', () => {
+    expect(counts([...huts(15), ...huts(3, 5000)])).toEqual([[3, 3]])
+  })
+
+  it('makes its column one plate and one gap taller than its twelve names, and as wide as the words of the count where no name is wider', () => {
+    const drawn = nameColumns(huts(NAMES_IN_COLUMN + 1)).filter((column) => !column.leftOut)
+    expect(Math.max(...drawn.map((column) => column.down))).toBe((NAMES_IN_COLUMN - 1) * PITCH)
+    for (const column of drawn) expect([column.tall, column.widest]).toEqual([NAMES_IN_COLUMN * PITCH, roughTabWidth('1 more layer')])
+    expect(roughTabWidth('1 more layer')).toBeGreaterThan(30 + NAMES_IN_COLUMN)
+  })
+
+  it('brings one plate more into a picture, under the lowest name and as wide as its words; a column that leaves no name out brings none', () => {
+    const plates = (names: readonly SheetName[]) => nameColumns(names).flatMap((column, at) => (column.leftOut ? [] : platesOf(column, names[at].width)))
+    expect(plates(huts(200))).toHaveLength(NAMES_IN_COLUMN + 1)
+    expect(plates(huts(NAMES_IN_COLUMN))).toHaveLength(NAMES_IN_COLUMN)
+    expect(plates(huts(NAMES_IN_COLUMN + 1))[1]).toEqual({ width: roughTabWidth('1 more layer'), down: NAMES_IN_COLUMN * PITCH })
+  })
+
+  it('in no drawing that ships, at any Spread', () => {
+    let counted = 0
+    for (const { id } of SAMPLES) {
+      const doc = loadSample(id)!
+      const storeys = storeyPlaces(doc.layers)
+      for (const spread of [0, 120, 240, 480]) {
+        doc.settings.layerSpacing = spread
+        const names = doc.layers.map((layer, at) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }))
+        counted += counts(names).length
+      }
+    }
+    expect(counted).toBe(0)
   })
 })

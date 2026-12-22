@@ -21,6 +21,7 @@ import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import type { RunInSeat } from '../../model/fillRun'
 import { halfShownEdges } from '../../model/halfShown'
+import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import { labelWords } from '../../model/noteDocPlain'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
@@ -540,6 +541,8 @@ function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSiz
 
 /** What a connector is called and how its line looks, whatever its points are. */
 function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBackground: Color): Omit<FlatConnector, 'points' | 'label'> {
+  // The pair of a connector that means trust is as wide as the stage draws it at rest.
+  const pair = twoLines(edge, strokeWidth(edge.style.dash, ownWidth(edge)))
   return {
     id: edge.id,
     name: `${shapeName(source)} to ${shapeName(target)}`,
@@ -549,6 +552,7 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
     color: resolveEdgeColor(edge, inkBackground),
     width: edge.style.width,
     dash: edge.style.dash,
+    ...(pair && { pair }),
     opacity: edge.style.opacity,
     startHead: edge.style.arrowStart,
     endHead: edge.style.arrowEnd,
@@ -585,8 +589,11 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
   const sign = loopSign(edge, route.samples, source.position, inkBackground)
   // Where the drawing's lines are by hand the connector says what the pen needs; the writer asks the pen for what it writes.
   const cable = cableOf(route)
-  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, byHand(plan, 'head') && edge.style.dash === 'solid'), ...(byHand(plan, 'head') && { heads: true as const }), ...(cable && { cable }) } } : null
-  return { ...connectorLook(edge, source, target, inkBackground), points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
+  const look = connectorLook(edge, source, target, inkBackground)
+  // A pair is one pass of the pen with whole heads, as on the stage: its two lines follow the one wobble.
+  const penHeads = byHand(plan, 'head') && !look.pair
+  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: look.pair ? (1 as const) : plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, penHeads && edge.style.dash === 'solid'), ...(penHeads && { heads: true as const }), ...(cable && { cable }) } } : null
+  return { ...look, points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
 }
 
 /** The name of a layer on a page: what the title of the page of that layer says. */
@@ -643,7 +650,7 @@ export function connectorBox(connector: FlatConnector): Box {
   let box: Box | null = null
   for (const p of connector.points) box = unionBox(box, { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y })
   const reach = Math.max(
-    connector.width / 2,
+    (connector.pair?.whole ?? connector.width) / 2,
     headSize(connector.startHead, connector.width).halfWidth,
     headSize(connector.endHead, connector.width).halfWidth,
   )

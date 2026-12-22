@@ -29,6 +29,13 @@ export interface MessageReader {
 const OPENS: ReadonlyMap<string, BlockHead> = new Map(BLOCK_OPENS.map((head) => [head, head]))
 /** The words of a note: its lines run to `end` with the same word where it says no words on its own line. */
 const NOTE_WORDS: ReadonlySet<string> = new Set(['note', 'hnote', 'rnote'])
+/** The sides of a note, each with the most names that may stand after it: `left` and `right` take theirs after `of`. */
+const NOTE_SIDES: ReadonlyMap<string, number> = new Map([
+  ['left', 1],
+  ['right', 1],
+  ['over', 2],
+  ['across', 0],
+])
 /** The lines of the looks that only a sequence diagram writes: they draw nothing and are not counted. */
 const LOOKS_OF_ITS_OWN: ReadonlySet<string> = new Set(['mainframe', 'newpage'])
 /** The signs of a half arrowhead, which stand before or after the dashes: two at the most. */
@@ -38,6 +45,21 @@ const NONE = -1
 
 /** A kind that the walk counts: one of a sequence diagram, a note, or one that every format shares. */
 type Kind = SequenceKind | typeof NOTES | (typeof SHARED_KINDS)[number]
+
+/** Where a note stands, as its first line says it. `onMessage`: at the participants of the message before it, so it names none. */
+interface NoteHead {
+  names: string[]
+  onMessage: boolean
+  coloured: boolean
+}
+
+/** A note that says its words on the lines after its first: the lines so far, and how many signs of them one label still has room for. */
+interface Gathering {
+  head: NoteHead
+  ends: readonly string[]
+  lines: string[]
+  room: number
+}
 
 /** Where the signs that begin at `at` end: at a blank, at the sign `stop` or at the end of the line. */
 function afterSigns(line: string, at: number, stop = ''): number {
@@ -70,6 +92,33 @@ function nameAt(line: string, at: number): Term | null {
   return term.name.length > PLANTUML_LIMITS.name ? null : term
 }
 
+/**
+ * What the first line of a note says before its words: `left of` or `right of` one name, `over` one name or two
+ * with a comma between them, `left` or `right` alone, or `across`; a colour may stand after it. Nothing where
+ * the line is not written so.
+ */
+function noteHead(head: string): NoteHead | null {
+  const side = wordFrom(head, 0)
+  const most = NOTE_SIDES.get(side)
+  if (most === undefined || !wordAt(head, 0, side)) return null
+  let at = afterBlanks(head, side.length)
+  const of = most === 1 && wordAt(head, at, 'of')
+  const names: string[] = []
+  if (of || most > 1) {
+    if (of) at = afterBlanks(head, at + 'of'.length)
+    for (;;) {
+      const name = nameAt(head, at)
+      if (name === null || names.push(name.name) > most) return null
+      at = afterBlanks(head, name.next)
+      if (head[at] !== ',') break
+      at = afterBlanks(head, at + 1)
+    }
+  }
+  const coloured = head[at] === '#'
+  if (coloured) at = afterBlanks(head, afterSigns(head, at))
+  return at < head.length ? null : { names, onMessage: most === 1 && !of, coloured }
+}
+
 /** The signs of an arrow without the words in brackets inside it. */
 function withoutBrackets(arrow: string): string {
   const open = arrow.indexOf('[')
@@ -79,13 +128,13 @@ function withoutBrackets(arrow: string): string {
 /**
  * Reads the lines of a PlantUML sequence diagram into what it draws, a line at a time. A participant is a box, an
  * actor a person, each where the block first names it, and the messages are handed on in their order, with every
- * block head, divider, creation and destruction, to the one place that draws a sequence. A message inside a block
- * is read where it stands. One dash in an arrow is a solid line, two are a dotted one, and the sender of an arrow
- * that points left is the name at its right.
+ * note, block head, divider, creation and destruction, to the one place that draws a sequence. A message inside a
+ * block is read where it stands. One dash in an arrow is a solid line, two are a dotted one, and the sender of an
+ * arrow that points left is the name at its right.
  *
- * What the walk reads past is counted into `tally`: notes, activations, numbering, the other kinds of arrowhead,
- * colours, and each line that it does not read. No line of the preprocessor is run and no file that one names is
- * opened.
+ * What the walk reads past is counted into `tally`: a note that is not written as `noteHead` reads one,
+ * activations, numbering, the other kinds of arrowhead, colours, and each line that it does not read. No line of
+ * the preprocessor is run and no file that one names is opened.
  */
 export function messageReader(tally: Tally): MessageReader {
   const most = SEQUENCE_LIMITS.drawnOfEach
@@ -98,6 +147,10 @@ export function messageReader(tally: Tally): MessageReader {
   const pairs = new Set<number>()
   /** The lines that are passed over until one ends them. */
   let run: Run | null = null
+  /** The note whose words are being gathered until its end word. */
+  let gathering: Gathering | null = null
+  /** The sender and the receiver of the message that was read last. */
+  let lastMessage: readonly number[] = []
   /** How many blocks are open: each is closed by an `end`. */
   let open = 0
   /** The box that is open, by its place among the groups. */
@@ -250,10 +303,41 @@ export function messageReader(tally: Tally): MessageReader {
     return true
   }
 
-  /** A note: counted, with its lines to its end where it says its words on lines of their own. No word of it is kept. */
+  /** Hands a note on with its words: at the participants that it names, each made where its name is new, or at those of the message before it. */
+  function noted(head: NoteHead, written: string): void {
+    const at = head.onMessage ? lastMessage : head.names.map(participantAt)
+    events.push({ kind: 'note', words: kept(written), at: [...new Set(at)] })
+  }
+
+  /**
+   * A note. Its words stand after the first colon of its line, or on the lines that follow up to its end word,
+   * and it is handed on where they end. A note that is not written as `noteHead` reads one is counted, with its
+   * lines to its end, and no word of it is kept.
+   */
   function note(word: string, rest: string): boolean {
-    if (colonAt(rest) < 0) run = toLine(`end ${word}`, `end${word}`)
-    return counted(NOTES)
+    const colon = colonAt(rest)
+    const head = noteHead(colon < 0 ? rest : rest.slice(0, colon).trimEnd())
+    const ends = [`end ${word}`, `end${word}`]
+    if (head === null) {
+      if (colon < 0) run = toLine(...ends)
+      return counted(NOTES)
+    }
+    if (head.coloured) counts('styles')
+    if (colon < 0) gathering = { head, ends, lines: [], room: IMPORT_LIMITS.labelCharacters }
+    else noted(head, rest.slice(colon + 1).trim())
+    return true
+  }
+
+  /** A line of a note whose words are being gathered: its end word hands the note on, and any other line is copied while one label has room for its signs. */
+  function gathered(note: Gathering, line: string): void {
+    if (note.ends.includes(line)) {
+      gathering = null
+      noted(note.head, note.lines.join('\n'))
+    } else if (note.room > 0) {
+      const copied = firstSigns(line, note.room)
+      note.lines.push(copied)
+      note.room -= copied.length + 1
+    }
   }
 
   /** `ref over` participants: counted as not read, with its lines to `end ref` where it says its words on lines of their own. */
@@ -350,6 +434,7 @@ export function messageReader(tally: Tally): MessageReader {
     if (halves || (heads !== '>' && heads !== '<')) counts('arrowKinds')
     if (marks.coloured || signs !== written) counts('styles')
     if (sender !== receiver) pairs.add(sender * (most + 2) + receiver)
+    lastMessage = [sender, receiver]
     told = true
     return true
   }
@@ -364,6 +449,7 @@ export function messageReader(tally: Tally): MessageReader {
   function take(written: string): undefined {
     if (pastTheBound()) return
     const line = written.trim()
+    if (gathering !== null) return void gathered(gathering, line)
     if (run !== null) {
       if (passOver(run, line, tally)) run = null
       return
@@ -388,7 +474,9 @@ export function messageReader(tally: Tally): MessageReader {
   }
 
   function end(): Sequence | Refused {
-    if (run !== null) notRead()
+    // A note that never closes is counted, and keeps no word.
+    if (gathering !== null) counts(NOTES)
+    if (run !== null || gathering !== null) notRead()
     // A cast past the bound is refused as too many where the drawing is made, with or without a message.
     if (!told && participants.length <= most) return own(elsewhere ? 'macros' : 'sequence')
     return { participants, groups, events }

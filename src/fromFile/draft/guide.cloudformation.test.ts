@@ -53,9 +53,9 @@ function zoneOf(name: string): string | undefined {
 }
 
 describe('the guide’s paragraph for a CloudFormation template', () => {
-  it('stands second, after the paragraph of a CI workflow and before the line of another kind of file', () => {
+  it('stands second, after the paragraph of a CI workflow and before the paragraph of the next form', () => {
     const heads = guide().filter((line) => line.startsWith('If it is '))
-    expect(heads.map((line) => line.split(/[ (:]/).slice(0, 5).join(' '))).toEqual(['If it is a CI', 'If it is a CloudFormation', 'If it is another kind'])
+    expect(heads.slice(0, 2).map((line) => line.split(/[ (:]/).slice(0, 5).join(' '))).toEqual(['If it is a CI', 'If it is a CloudFormation'])
     const at = guide().indexOf(CLOUDFORMATION[0])
     expect(guide().slice(at, at + CLOUDFORMATION.length + 1)).toEqual([...CLOUDFORMATION, heads[2]])
   })
@@ -117,8 +117,8 @@ describe('the guide’s paragraph for a CloudFormation template', () => {
 
   it('is named beside a CI workflow where a page says which files the guide is written for', () => {
     const page = (name: string): string => readFileSync(path.join(import.meta.dirname, '../../../docs', name), 'utf8').replace(/\s+/g, ' ')
-    expect(page('agent.md')).toContain('written for a CI workflow and for a CloudFormation template')
-    expect(page('cli.md')).toContain('(a CI workflow or a CloudFormation template; any text an agent can tell)')
+    expect(page('agent.md')).toContain('written for a CI workflow, for a CloudFormation template and for a Terraform file')
+    expect(page('cli.md')).toContain('(a CI workflow, a CloudFormation template or a Terraform file; any text an agent can tell)')
   })
 
   it('is handed with a guide that takes nothing of a file', () => {

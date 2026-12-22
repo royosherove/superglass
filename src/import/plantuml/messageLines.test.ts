@@ -153,7 +153,7 @@ describe('the lines of a PlantUML sequence diagram, as the walk reads them', () 
     ])
   })
 
-  it('counts a note once in each of its spellings, with its lines to its end, and keeps no word of it', () => {
+  it('hands a note on once in each of its spellings, with its lines to its end, and reads no line of it as a message', () => {
     const made = sequenceOf(
       'Baker -> Oven: Heat',
       'note left: Mind the step',
@@ -169,8 +169,9 @@ describe('the lines of a PlantUML sequence diagram, as the walk reads them', () 
       'note across: Closed on Sunday',
     )
     expect(messages(made)).toEqual(['0>1: Heat'])
-    expect(others(made)).toEqual([])
-    expect(made.leftOut).toEqual({ notes: 6 })
+    expect(labels(made)).toEqual(['Baker', 'Oven', 'Oven: left'])
+    expect(others(made)).toEqual(Array.from({ length: 6 }, () => 'note'))
+    expect(made.leftOut).toEqual({})
   })
 
   it('counts an activation by its word, by the mark after a receiver and by the word that switches them on, and the numbering once for each of its lines', () => {

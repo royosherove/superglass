@@ -82,7 +82,7 @@ describe('what SECURITY.md says of a file of another diagram tool', () => {
     'Nothing in the file is run, and no link or address in it is opened.',
     'The file is never changed. What opens is a new diagram.',
     "An agent's tool reports how many shapes and connectors were made, how many steps a story has that came with the file, what was left out and the name of the file. Its report holds no text from inside the file.",
-    "An agent's tool takes only a file whose name ends as one of these formats, and follows no link to a file that ends otherwise. The diagram that it makes holds the file's words as labels, and the messages of a sequence diagram as the captions of its story, with the notes and the heads of the blocks of a Mermaid file, so an agent that may use the tool can read such files on this computer.",
+    "An agent's tool takes only a file whose name ends as one of these formats, and follows no link to a file that ends otherwise. The diagram that it makes holds the file's words as labels, and the messages of a sequence diagram as the captions of its story, with the notes and the heads of the blocks of a Mermaid or PlantUML file and the dividers of a PlantUML file, so an agent that may use the tool can read such files on this computer.",
   ])('says what holds for every format: "%s"', (said) => {
     expect(onOneLine(security)).toContain(`- ${said}`)
   })

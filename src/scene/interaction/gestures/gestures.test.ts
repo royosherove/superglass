@@ -14,6 +14,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../../../mo
 import type { NewNodeInput } from '../../../model/defaults'
 import { zoneOfNode } from '../../../model/factory'
 import { group } from '../../../model/group'
+import { homeLoopsOf } from '../../../model/homeLoop'
 import { bandsOf, sankeysOf, withSankey } from '../../../model/sankey'
 import { sankeyRecord } from '../../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../../model/types'
@@ -645,6 +646,16 @@ describe('connectors between shapes that move together', () => {
 })
 
 describe('Alt-drag', () => {
+  it('brings the loop between two dragged shapes into their copies', () => {
+    useDoc.getState().addHomeLoop({ home: 'a', end: 'b' })
+    select(['a', 'b'], ['ab'])
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(0, 200, { alt: true }))
+    const copies = selected()
+    g.release(at(0, 200, { alt: true }))
+    expect(homeLoopsOf(doc()).map(({ home, end }) => [home, end])).toEqual([['a', 'b'], copies])
+  })
+
   it('duplicates the selection with the connectors between the copies, and drags the copies', () => {
     select(['a', 'b'], ['ab'])
     const g = createMoveGesture(press(0, 0), 'a', null)

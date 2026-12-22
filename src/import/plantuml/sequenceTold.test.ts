@@ -80,7 +80,7 @@ describe('which PlantUML blocks are a sequence diagram', () => {
 
   it.each([
     ['alone', [], 0],
-    ['with a title, a note and a look', ['title Till', 'note over Buyer: Counts the change', 'hide footbox'], 0],
+    ['with a title, a look and a note, which is a step of the story', ['title Till', 'note over Buyer: Counts the change', 'hide footbox'], 1],
     ['with a message of a participant to itself and a delay', ['Till -> Till: Count', '...'], 1],
   ])('opens more messages than a drawing holds connectors, %s: one connector for each pair, the first steps told and the rest counted', async (_, lines, more) => {
     for (const messages of [SEQUENCE_LIMITS.drawnOfEach + 1, 49_000]) {

@@ -22,7 +22,7 @@ const HEADS: Partial<Record<BlockHead, { alone: string; before?: string }>> = {
  * that is not of the table says its own word with a capital, then a comma and its words.
  */
 export function headSays(head: BlockHead, words: string): string {
-  const { alone, before = `${alone}, ` } = HEADS[head] ?? { alone: `${head.charAt(0).toUpperCase()}${head.slice(1)}` }
+  const { alone, before = `${alone}, ` } = (Object.hasOwn(HEADS, head) ? HEADS[head] : undefined) ?? { alone: `${head.charAt(0).toUpperCase()}${head.slice(1)}` }
   return `${words === '' ? alone : `${before}${words}`}:`
 }
 

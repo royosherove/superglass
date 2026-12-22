@@ -262,14 +262,15 @@ describe('copyShapes within one diagram', () => {
     expect(Object.keys(doc.diagrams ?? {})).toEqual(Object.keys(given.diagrams ?? {}))
   })
 
-  it('leaves behind what a copy made by a person leaves: a loop out and back, the steps of a story and a decision stay with the originals', () => {
+  it('brings the loop between two copied shapes, as a copy made by a person does; the steps of a story and a decision stay with the originals', () => {
     const given = applyOps(start(), [
       { op: 'addLoop', id: 'around', home: 'a', end: 'b' },
       { op: 'setScenario', scenario: 'Checks', steps: [{ hop: 'ab', say: 'Lint hands it on.' }] },
       { op: 'setDecision', title: 'Lint first', why: 'It is the quickest check.', shapes: ['a'] },
     ]).doc
     const { doc } = applyOps(given, [{ op: 'copyShapes', shapes: ['a', 'b'] }])
-    expect(homeLoopsOf(doc)).toEqual(homeLoopsOf(given))
+    const [around] = homeLoopsOf(given)
+    expect(homeLoopsOf(doc)).toEqual([around, { ...around, id: 'h1', home: 'n1', end: 'n2' }])
     expect(doc.factory?.scenarios).toEqual(given.factory?.scenarios)
     expect(doc.decisions).toEqual(given.decisions)
   })

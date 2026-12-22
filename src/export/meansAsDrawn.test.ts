@@ -7,9 +7,9 @@ import { renderSvg } from './svg'
 import { withFileReader } from './testing/glbFile'
 
 /**
- * The files that are drawn by their own code (the SVG and the pages drawn like it, and the 3D model file) draw
- * a connector by its style and its route. What a connector means is not part of either: the pair of lines of
- * the stage (src/scene/edges/look.ts, `twoLines`) is asked by the stage alone.
+ * The files that are drawn by their own code. The SVG, and the pages drawn like it, draw a connector that means
+ * trust as the pair of lines of the stage (src/scene/edges/look.ts, `twoLines`). A slide (./pairInFiles.test.ts)
+ * and the 3D model file draw a connector by its style and its route alone: one line, whatever it means.
  */
 
 /** An account, a role and a ledger with two connectors, bent and straight. */
@@ -29,14 +29,36 @@ function withTheWord(doc: ArchDocument): ArchDocument {
   return { ...doc, edges: { ...doc.edges, trusts: { ...doc.edges.trusts, means: 'trusts' } } }
 }
 
+/** The lines of an SVG: those of the group of a connector, and all others. */
+function byGroup(svg: string, id: string): { group: string[]; others: string[] } {
+  const lines = svg.split('\n')
+  const from = lines.findIndex((line) => line.includes(`data-id="${id}"`))
+  const to = lines.findIndex((line, at) => at > from && line.trim() === '</g>')
+  expect(from).toBeGreaterThan(-1)
+  return { group: lines.slice(from, to + 1), others: [...lines.slice(0, from), ...lines.slice(to + 1)] }
+}
+
+const stroked = (lines: readonly string[]): string[] => lines.filter((line) => line.includes('fill="none"'))
+
 describe('a connector that means trusts in the files drawn by their own code', () => {
   withFileReader()
 
-  it('is drawn as the same connector without the word: the SVG and the 3D model file are the same bytes', async () => {
+  it('is two lines in the SVG where the same connector without the word is one, and every other group is the same bytes', () => {
     const plain = drawing()
     const said = withTheWord(plain)
     expect(twoLines(said.edges.trusts, said.edges.trusts.style.width)).not.toBeNull()
-    expect(renderSvg(said).svg).toBe(renderSvg(plain).svg)
+    const pair = byGroup(renderSvg(said).svg, 'trusts')
+    const single = byGroup(renderSvg(plain).svg, 'trusts')
+    expect(pair.others).toEqual(single.others)
+    expect(stroked(single.group)).toHaveLength(1)
+    expect(stroked(pair.group)).toHaveLength(2)
+    // The head stands where it stood.
+    expect(pair.group.filter((line) => !stroked(pair.group).includes(line))).toEqual(single.group.filter((line) => !stroked(single.group).includes(line)))
+  })
+
+  it('is drawn as the same connector without the word in the 3D model file: the same bytes', async () => {
+    const plain = drawing()
+    const said = withTheWord(plain)
     const bytes = async (doc: ArchDocument) => new Uint8Array(await (await buildGlb(doc, { base: false, sheets: false })).arrayBuffer())
     const model = await bytes(said)
     expect(model.length).toBeGreaterThan(1000)

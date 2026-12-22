@@ -4,7 +4,7 @@ import { rectUnion } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
 import { widestOf } from '../../../model/letters'
 import type { Vec2 } from '../../../model/types'
-import { TAB, tabGrowth } from './tabSlide'
+import { roughTabWidth, TAB, tabGrowth } from './tabSlide'
 
 /**
  * Where the plate of a layer's name hangs for a camera: the one rule that the stage, the fit and the frame of a
@@ -37,6 +37,10 @@ import { TAB, tabGrowth } from './tabSlide'
  * The layers of one storey lie on one plane by what they are: there only the names of sheets that touch stand as
  * a column, and a sheet that lies apart from its mates keeps its name at its own rim. Such a name is left of its
  * own sheet alone: it may lie over the sheet of a mate that the camera sees in front of it.
+ *
+ * A column draws so many names and no more (`NAMES_IN_COLUMN`). Where it leaves names out, one more plate hangs
+ * under its lowest name and says how many (`NameColumn.more`, `moreNamesSays`): the column is as tall and as wide
+ * with it, and the fit and the frame count its corners as they count those of a name (`platesOf`).
  */
 
 export interface Vec3 {
@@ -100,12 +104,14 @@ export interface NameColumn {
   widest: number
   /** How far under the first plate of its column the plate hangs. */
   down: number
-  /** How far under the first plate the last one hangs. */
+  /** How far under the first plate the last one hangs: the lowest name, or the plate that counts the names left out. */
   tall: number
   /** The rim that the plate hangs from: that of its own sheet, for a name alone in its column whose sheet has such a rim. */
   rim?: readonly Vec2[]
   /** No plate is drawn for this name: its column holds more names than it draws (`NAMES_IN_COLUMN`). */
   leftOut?: true
+  /** How many names its column leaves out, on the one name whose plate hangs lowest: the plate that says so hangs under that plate, at `tall`. */
+  more?: number
 }
 
 /**
@@ -115,6 +121,24 @@ export interface NameColumn {
  * than eight layers, so every column of those is drawn whole.
  */
 export const NAMES_IN_COLUMN = 12
+
+/** The name of the group of the plate that counts on the stage (MoreNames.tsx): no `sheet-tab`, so whoever walks the names of the layers meets no layer there. */
+export const MORE_NAMES = 'sheet-more'
+
+/** What the last plate of a column says of the names that the column leaves out. */
+export function moreNamesSays(count: number): string {
+  return count === 1 ? '1 more layer' : `${count} more layers`
+}
+
+/**
+ * The plates that a name brings into a picture, each by how wide it is before it grows and how far under the
+ * first plate of its column it hangs: its own, `width` wide, and with the lowest name of a column that leaves
+ * names out the plate that counts them, as wide as its words are reckoned before they are measured.
+ */
+export function platesOf(column: NameColumn, width: number): { width: number; down: number }[] {
+  const own = { width, down: column.down }
+  return column.more ? [own, { width: roughTabWidth(moreNamesSays(column.more)), down: column.tall }] : [own]
+}
 
 /** Whether two sheets share a point: one lies over a part of the other, or their edges touch. */
 const touch = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
@@ -169,7 +193,9 @@ function drawnOf(names: readonly SheetName[], column: readonly number[]): readon
  * of the box around their sheets: the name of the top layer first, each further one a plate's height and a gap
  * under the one before, so that no plate meets another and the column is no wider than its widest name. A column
  * hangs from the box around its sheets, whatever their outlines. It is as tall and as wide as the names that it
- * draws (`drawnOf`); a name that it leaves out says so (`leftOut`) and has no plate.
+ * draws (`drawnOf`); a name that it leaves out says so (`leftOut`) and has no plate. A column that leaves names
+ * out is one plate and one gap taller, and as wide as the words of that plate where they are the widest: its
+ * lowest name says how many are left out (`more`).
  */
 export function nameColumns(names: readonly SheetName[]): NameColumn[] {
   const planes = new Map<number, number[]>()
@@ -184,12 +210,15 @@ export function nameColumns(names: readonly SheetName[]): NameColumn[] {
     for (const column of columnsOf(names, plane)) {
       const rect = column.map((at) => names[at].rect).reduce(rectUnion)
       const drawn = drawnOf(names, column)
-      const widest = Math.max(...drawn.map((at) => names[at].width))
+      const more = column.length - drawn.length
+      const widest = Math.max(...drawn.map((at) => names[at].width), ...(more ? [roughTabWidth(moreNamesSays(more))] : []))
       const rim = column.length === 1 ? names[column[0]].rim : null
-      const tall = (drawn.length - 1) * pitch
+      // How far under the first plate the lowest name hangs; the plate that counts hangs one step under it.
+      const lowest = (drawn.length - 1) * pitch
+      const tall = lowest + (more ? pitch : 0)
       for (const at of column) laid[at] = { rect, widest, down: 0, tall, leftOut: true }
       drawn.forEach((at, below) => {
-        laid[at] = { rect, widest, down: tall - below * pitch, tall, ...(rim ? { rim } : {}) }
+        laid[at] = { rect, widest, down: lowest - below * pitch, tall, ...(rim ? { rim } : {}), ...(more && below === 0 ? { more } : {}) }
       })
     }
   }

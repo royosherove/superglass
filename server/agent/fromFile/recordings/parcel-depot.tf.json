@@ -1,0 +1,30 @@
+{
+  "comment": "A script for the stand-in agent of Superglass's tests, written by hand for the made-up file parcel-depot.tf (src/fromFile/draft/fixtures): no model said it. It is drawn as the guide says.",
+  "says": "This is a Terraform file of a parcel depot: a VPC with two subnets, a load balancer, a function that sorts parcels, a queue, a table, a bucket and a module of alarms.",
+  "leftOut": "1 aws_iam_role_policy, 1 aws_iam_role_policy_attachment, 1 aws_lambda_permission, 1 data source, 2 variables, 2 outputs.",
+  "couldNotTell": "how much work arrives, what it costs.",
+  "ops": [
+    {"op": "updateLayer", "layer": "Layer 1", "name": "Resources"},
+    {"op": "addShape", "concept": "AWS::EC2::VPC", "label": "aws_vpc.depot", "layer": "Resources", "kind": "zone", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_vpc.depot (judged from its name)", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::EC2::Subnet", "label": "aws_subnet.north", "layer": "Resources", "kind": "zone", "in": "aws_vpc.depot", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_subnet.north (judged from its name)", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::EC2::Subnet", "label": "aws_subnet.south", "layer": "Resources", "kind": "zone", "in": "aws_vpc.depot", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_subnet.south (judged from its name)", "Not known": "what it costs"}}},
+    {"op": "addShape", "kind": "roundedBox", "label": "random_id.suffix", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource random_id.suffix", "Not known": "what it runs on"}}},
+    {"op": "addShape", "concept": "AWS::S3::Bucket", "label": "aws_s3_bucket.labels", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_s3_bucket.labels (judged from its name)", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::SQS::Queue", "label": "aws_sqs_queue.parcels", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_sqs_queue.parcels (judged from its name)", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::DynamoDB::Table", "label": "aws_dynamodb_table.routes", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_dynamodb_table.routes (judged from its name)", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::IAM::Role", "label": "aws_iam_role.sorter", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_iam_role.sorter (judged from its name)", "Not known": "who does it"}}},
+    {"op": "addShape", "concept": "AWS::Logs::LogGroup", "label": "aws_cloudwatch_log_group.sorter", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_cloudwatch_log_group.sorter (judged from its name)", "Not known": "what it costs"}}},
+    {"op": "addShape", "concept": "AWS::Lambda::Function", "label": "aws_lambda_function.sorter", "layer": "Resources", "in": "aws_subnet.north", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_lambda_function.sorter (judged from its name)", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "concept": "AWS::ElasticLoadBalancingV2::LoadBalancer", "label": "aws_lb.front", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, resource aws_lb.front (judged from its name)", "Not known": "how much work arrives, what it costs"}}},
+    {"op": "addShape", "kind": "roundedBox", "label": "module.alarms", "layer": "Resources", "factory": {"facts": {"Made from": "parcel-depot.tf, module alarms", "Not known": "what it runs on, what it costs"}}},
+    {"op": "connect", "from": "aws_s3_bucket.labels", "to": "random_id.suffix", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "aws_iam_role.sorter", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "aws_sqs_queue.parcels", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "aws_dynamodb_table.routes", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "aws_s3_bucket.labels", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "module.alarms", "label": "refers to"},
+    {"op": "connect", "from": "aws_lambda_function.sorter", "to": "aws_cloudwatch_log_group.sorter", "label": "refers to"},
+    {"op": "connect", "from": "aws_lb.front", "to": "aws_subnet.north", "label": "refers to"},
+    {"op": "connect", "from": "aws_lb.front", "to": "aws_subnet.south", "label": "refers to"}
+  ]
+}

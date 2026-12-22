@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- The story of a PlantUML sequence diagram tells its notes, its blocks and its dividers too, where
+  they stand in the file. A note is a step that says where it stands, such as "Note at Press: Ink
+  is low", and lights its one or two shapes; a note of several lines keeps its lines. The head of
+  an `alt`, `opt`, `loop` or `par` block, and of each `else`, is a step that reads as a sentence:
+  "If the proof is clean:". A divider is a step that says its title. The message after opening
+  counts a note or a divider as left out only where the story does not tell it.
+- A connector that says "trusts" is a double line in a saved SVG and PDF too, as on the stage: two
+  thin lines with the page between them, round its bends, beside its label, with its dashes and
+  its arrowhead. Before, the saved file drew one plain line. Slides and the 3D model file still
+  draw one line. We looked at the SVG in Chrome and at the PDF as Ghostscript draws it.
+- A loop now comes with its two shapes when you copy them. Select two shapes that have a loop
+  between them and press Ctrl+D (Cmd+D on a Mac): the copies have the loop too, with its colour,
+  width, bends and texts. Copy and paste, and a drag that makes copies, do the same. A zone that
+  you copy with the shapes on it brings their loops, and so does a copy that an agent makes
+  (`copyShapes`). Before, the copies came without the loop.
+- In the 3D view, a column of layer names shows twelve names at most. When a column holds more, a
+  small plate under its last name now says how many more layers there are, such as "3 more
+  layers". The plate is not a name: clicking it does nothing. A view fitted from the usual corner
+  and a saved picture show it whole. Seen square from a side, a long column can still run below
+  the window after a fit: drag the drawing up to read it.
+- Add a Terraform file, such as `main.tf`, to a chat message and ask your agent to draw it: your
+  agent is now told how to draw that kind of file. The guide asks for one shape for each
+  resource, named by its address, a VPC and its subnets as zones around what stands in them, and
+  a connector from a resource to each other resource that it names. It asks the agent to count
+  variables, outputs and data sources in the note of the drawing, not to draw them, and to copy
+  no default or other value from the file. `superglass draw-from <path>` prints the same guide.
+- The agent in the chat is now told, from its first message on, which operation serves an
+  everyday ask: duplicating shapes or lining them up, splitting a layer, drawing a Sankey,
+  bringing another diagram to the front, starting from an example, recording the canvas. It is
+  also told that the dark look of a drawing is its to set, while dark or light of the app is
+  your own switch.
 - On the whole screen an embedded diagram takes three keys. L opens the list of Layers and closes
   it again, V does the same for Views, and inside a shape Backspace goes out one level, as the
   button Out does. L and V work while the bar has the word, and the tip of each word and of Out

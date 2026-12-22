@@ -124,7 +124,10 @@ function fadedLabel(whole: FlatConnector, stretch: Stretch): FlatLabel | null {
  * label where that lies on the stretch. Null where nothing of it is drawn: one shape over the other, or a
  * stretch too short to be a line.
  */
-export function fadingFrom(whole: FlatConnector, shown: EdgeEnd, route: RoutedEdge): FlatConnector | null {
+export function fadingFrom(laid: FlatConnector, shown: EdgeEnd, route: RoutedEdge): FlatConnector | null {
+  // A line that fades as it goes is one line, as on the stage: a pair is not said for it or for its pieces.
+  const whole: FlatConnector = { ...laid }
+  delete whole.pair
   const path = measurePath(route.samples, route.tangentAt(0))
   const rule = shownStretch(path, shown, FROM_ABOVE)
   if (!rule) return null

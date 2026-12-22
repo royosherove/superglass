@@ -4,10 +4,10 @@ import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
 import { runKey, runSvgUnder, sixDigits } from '../art/run'
 import { sha256 } from '../files/sha256'
-import type { ArchDocument, ID, NodeItem } from '../model/types'
+import type { ArchDocument, ArrowHead, ID, NodeItem } from '../model/types'
 import { artBox, buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
-import { dashPattern, endDirections, headPath, headSize, shortenPolyline } from './flat/connectors'
+import { dashPattern, endDirections, headPath, headSize, pairInset, pairMeasure, pairOfLines, shortenPolyline } from './flat/connectors'
 import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
@@ -17,6 +17,7 @@ import { lineAroundLabel, piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
 import { keyLabels } from './flat/key'
 import { fmt, polygon, toSvgPath } from './flat/path'
+import type { PathCommand, Pt } from './flat/path'
 import { artPictureKey } from './flat/pictures'
 import { picturesInOneColour } from './flat/runsOff'
 import { bandsInOneColour } from './flat/sankey'
@@ -586,10 +587,36 @@ function keySvg(key: FlatKey, ctx: Context): string[] {
 }
 
 /**
+ * The two lines of a pair for a line as it was written: each run of the pen, read back from its moves and
+ * lines, moved to either side (`pairOfLines`).
+ */
+function pairPaths(written: readonly PathCommand[], apart: number): [PathCommand[], PathCommand[]] {
+  const sides: [PathCommand[], PathCommand[]] = [[], []]
+  let run: Pt[] = []
+  const lay = () => {
+    pairOfLines(run, apart).forEach((line, side) => {
+      // One command at a time: a run may hold more commands than a call takes arguments.
+      for (const command of polygon(line, false)) sides[side].push(command)
+    })
+    run = []
+  }
+  for (const command of written) {
+    if (command.op === 'M') lay()
+    if (command.op === 'M' || command.op === 'L') run.push({ x: command.x, y: command.y })
+  }
+  lay()
+  return sides
+}
+
+/**
  * A connector: one group that holds one path for its line and one for each of its heads. The line stops at the
  * plate of the label and goes on after it, as on the stage: the one path has a move for each stretch
  * (`lineAroundLabel`). `labelled` is the connector whose label the line gives way to: itself, or for a piece
  * of a connector with one end on the page the connector that it is a piece of.
+ *
+ * A connector that says a pair (`FlatConnector.pair`) holds two paths for its line, each as wide as one line of
+ * the pair: the line as it was shortened for its heads, cut at its label and drawn by the pen, moved to either
+ * side. Both end inside their head (`pairInset`), and each carries the dashes of the one line from its own beginning.
  */
 function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConnector = connector): string[] {
   // With one end on the page it is drawn as its pieces, each a connector of one strength (flat/halfShown.ts).
@@ -599,7 +626,10 @@ function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConn
   // Under a set that draws lines by hand an arrowhead is two strokes of the pen, and the line runs to its tip (flat/freehand.ts).
   const openStart = headByHand(connector, 'start')
   const openEnd = headByHand(connector, 'end')
-  const line = shortenPolyline(points, openStart ? 0 : headSize(connector.startHead, width).inset, openEnd ? 0 : headSize(connector.endHead, width).inset)
+  const { pair } = connector
+  const roundEnds = connector.dash === 'dotted' || (connector.byHand !== undefined && connector.dash === 'solid')
+  const inset = (head: ArrowHead): number => (pair ? pairInset(head, width, pair, roundEnds) : headSize(head, width).inset)
+  const line = shortenPolyline(points, openStart ? 0 : inset(connector.startHead), openEnd ? 0 : inset(connector.endHead))
   const dash = dashPattern(connector.dash, width)
   // The plate of the label is the rect that `connectorLabelSvg` draws: the block as it is laid here and the room of its plate.
   const stretches = line
@@ -620,18 +650,22 @@ function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConn
     })}>`,
   )
   if (stretches.length > 0) {
-    out.push(
-      `  <path${attrs({
-        d: toSvgPath(stretches.flatMap(({ points: stretch }, i) => byHand[i] ?? polygon(stretch, false))),
-        fill: 'none',
-        stroke: color,
-        'stroke-width': width,
-        'stroke-linejoin': 'round',
-        // Round caps turn the near-zero dashes of a dotted line into dots, and end a solid stroke of the pen.
-        'stroke-linecap': connector.dash === 'dotted' || (byHand.some(Boolean) && connector.dash === 'solid') ? 'round' : null,
-        'stroke-dasharray': dash ? dash.map((n) => fmt(n)).join(' ') : null,
-      })}/>`,
-    )
+    const written = stretches.flatMap(({ points: stretch }, i) => byHand[i] ?? polygon(stretch, false))
+    const two = pair && pairMeasure(pair)
+    for (const drawn of two ? pairPaths(written, two.apart) : [written]) {
+      out.push(
+        `  <path${attrs({
+          d: toSvgPath(drawn),
+          fill: 'none',
+          stroke: color,
+          'stroke-width': two ? two.line : width,
+          'stroke-linejoin': 'round',
+          // Round caps turn the near-zero dashes of a dotted line into dots, and end a solid stroke of the pen.
+          'stroke-linecap': connector.dash === 'dotted' || (byHand.some(Boolean) && connector.dash === 'solid') ? 'round' : null,
+          'stroke-dasharray': dash ? dash.map((n) => fmt(n)).join(' ') : null,
+        })}/>`,
+      )
+    }
   }
   const start = openStart ?? headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width)
   const end = openEnd ?? headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width)

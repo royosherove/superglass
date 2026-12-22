@@ -13,7 +13,7 @@ import { shapesFramedAlone, shapesInSight } from '../fitNow'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBasis, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
 import { nameTabsOnStage } from '../sheets/nameTabs'
-import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../sheets/namePlate'
+import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners, platesOf } from '../sheets/namePlate'
 import { layerSheet, nameRim } from '../sheets/sheetBox'
 import { roughTabWidth, tabLabel } from '../sheets/tabSlide'
 import { shownSet } from './dive'
@@ -104,6 +104,7 @@ const BARS_BACK_OFF = 0.6
 /**
  * The four corners of the plate of every layer's name for a view of the stack: each where it hangs for that view
  * (sheets/namePlate.ts), from whichever side it looks, as wide as its name and as large as the view draws it.
+ * Under a column that leaves names out, those of the plate that counts them too (`platesOf`).
  */
 function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanHalf: number | null): THREE.Vector3[][] {
   const project = viewProjector(view, viewport, tanHalf)
@@ -115,22 +116,24 @@ function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanH
   const shown = doc.layers.flatMap((layer, at) => (layer.visible ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : []))
   nameColumns(shown).forEach((column, index) => {
     if (column.leftOut) return
-    const { y, width } = shown[index]
-    // A place behind the lens is not in the picture, and so no name is drawn there.
-    let inSight = true
-    const plate = namePlate(
-      axes,
-      column.rect,
-      width,
-      ({ head }) => {
-        const at = project(point.set(head.x, y, head.z))
-        inSight = at !== null
-        return at?.pixels ?? 1
-      },
-      column.widest,
-      column.rim,
-    )
-    if (inSight) plates.push(plateCorners(plate, y, width, column.down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z)))
+    const { y } = shown[index]
+    for (const { width, down } of platesOf(column, shown[index].width)) {
+      // A place behind the lens is not in the picture, and so no name is drawn there.
+      let inSight = true
+      const plate = namePlate(
+        axes,
+        column.rect,
+        width,
+        ({ head }) => {
+          const at = project(point.set(head.x, y, head.z))
+          inSight = at !== null
+          return at?.pixels ?? 1
+        },
+        column.widest,
+        column.rim,
+      )
+      if (inSight) plates.push(plateCorners(plate, y, width, down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z)))
+    }
   })
   return plates
 }

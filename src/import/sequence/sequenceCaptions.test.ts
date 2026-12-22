@@ -23,6 +23,11 @@ describe('what a note, the head of a block and a divider of a sequence diagram s
     for (const head of [...BLOCK_OPENS, ...BLOCK_BRANCHES]) expect(headSays(head, '')).toMatch(/^[A-Z][a-z ]+:$/)
   })
 
+  it('says a head that is no head of the table by its own word, a name that every object answers to too', () => {
+    const heads = ['constructor', 'toString', 'hasOwnProperty', '__proto__'] as unknown as BlockHead[]
+    expect(heads.map((head) => headSays(head, 'the oven is hot'))).toEqual(['Constructor, the oven is hot:', 'ToString, the oven is hot:', 'HasOwnProperty, the oven is hot:', '__proto__, the oven is hot:'])
+  })
+
   it('says a note by where it stands, so that it is told apart from a message of a shape to itself', () => {
     expect(noteSays(['Oven'], 'Still warm')).toBe('Note at Oven: Still warm')
     expect(noteSays(['Oven', 'Baker'], 'Still warm')).toBe('Note at Oven and Baker: Still warm')

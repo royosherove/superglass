@@ -9,7 +9,7 @@ import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
 import { followDecisions } from '../model/decisionsFollow'
-import { layCopies, sankeysCopied } from '../model/copy'
+import { homeLoopsCopied, layCopies, sankeysCopied } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
@@ -1384,8 +1384,10 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const before = get().doc
     // A fragment that brings no records is a copy of shapes of this drawing: the Sankeys of its bands are the drawing's.
     const sankeyRecords = fragment.sankeyRecords ?? sankeysCopied(before, fragment.nodes, fragment.edges)
+    // Likewise the loops between its shapes; a fragment that says its loops, even none, brings what it says.
+    const homeLoops = fragment.homeLoops ?? homeLoopsCopied(before, fragment.nodes)
     get().apply((d) => {
-      created = layCopies(d as ArchDocument, d, { ...fragment, sankeyRecords }, { ...opts, inHand: get().phaseForNew, id: newId })
+      created = layCopies(d as ArchDocument, d, { ...fragment, sankeyRecords, homeLoops }, { ...opts, inHand: get().phaseForNew, id: newId })
     })
     if (get().doc === before) return none
     if (gestureBase && created.sankeyIds.length > 0) startWithCopies = get().doc

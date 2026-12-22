@@ -83,8 +83,8 @@ import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
-import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
-import { layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
+import { homeLoopsLetGoSentence, homeLoopsNotCopiedSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
+import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { gridColourReads } from '../model/gridLook'
@@ -182,7 +182,7 @@ import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopsCopiedSaid, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -1490,7 +1490,8 @@ export interface OpResult {
    * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts). addLoop, updateLoop
    * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). copyShapes: always, how many shapes
    * and connectors were copied, where to, and the first of their new ids; for a named zone also how many shapes
-   * came with it ("contents") or stand in it and were not copied. moveToLayer: only where something stands in a
+   * came with it ("contents") or stand in it and were not copied; where loops came with the copies, how many, and
+   * the first of their new ids, and how many found no room. moveToLayer: only where something stands in a
    * named zone: how many shapes came with it ("contents") and which stayed, or how many stayed on their layer. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
@@ -6724,8 +6725,9 @@ function warnOfOwnDiagrams(c: Context, target: Scope, copies: readonly Pick<Node
  * Copies shapes as the app's Duplicate and Paste do: `layCopies` of the model is the one rule of a copy, the
  * store's `insertFragment` and this operation its two callers, and where no place is given the copies stand
  * where Duplicate lays them (`copyOffsetAmong` of src/geometry/copyBeside.ts), seeing every shape of a shown
- * layer in their way. `ids` are the new shapes in the order their originals were named, `connectors` the new
- * connectors. Where a "position" lays copies exactly on their originals the answer says how many lie so as the
+ * layer in their way. A loop between two copied shapes comes with them, between their copies, and the answer
+ * says how many came and their new ids. `ids` are the new shapes in the order their originals were named,
+ * `connectors` the new connectors. Where a "position" lays copies exactly on their originals the answer says how many lie so as the
  * batch ends (`copiesOnOriginalsSaid`).
  */
 const copyShapes: Handler = (c, f, scope) => {
@@ -6789,7 +6791,7 @@ const copyShapes: Handler = (c, f, scope) => {
   })
   if (elsewhere) warnOfOwnDiagrams(c, target, shapes)
   // An agent has no phase in hand: each copy keeps what its original says of phases.
-  const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between, sankeyRecords: sankeysCopied(scope.content, originals, between) }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix), sankeyId: () => c.ids.make('sk') })
+  const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between, sankeyRecords: sankeysCopied(scope.content, originals, between), homeLoops: homeLoopsCopied(scope.content, originals) }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix), sankeyId: () => c.ids.make('sk') })
   const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
   const ids = [...named, ...came.keys()].flatMap((node) => copyOf.get(node) ?? [])
   // The copies that the position laid exactly on their originals, each original beside its copy: asked of the copy as laid, since a shift too small to move a place leaves a copy there too.
@@ -6812,6 +6814,8 @@ const copyShapes: Handler = (c, f, scope) => {
     lines.push(`${made.full === 'diagram' ? `${target.where[0].toUpperCase()}${target.where.slice(1)}` : 'The document'} holds ${counted(made.full === 'diagram' ? SANKEY_LIMITS.sankeys : SANKEY_LIMITS.sankeysOfDocument)} Sankeys, which is the most: ${found}.`)
   }
   if (made.picturesPast) lines.push(`${picturesLeftOutOfCopies(made.picturesPast, LIMITS.explanationPictures)} Each is a picture that is gone in its copy.`)
+  if (made.homeLoopIds) lines.push(homeLoopsCopiedSaid(made.homeLoopIds.length, listed(made.homeLoopIds)))
+  if (made.homeLoopsPast) lines.push(homeLoopsNotCopiedSentence(made.homeLoopsPast))
   if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
   const opening = shapes.filter((node) => node.explodesTo).length
   if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)

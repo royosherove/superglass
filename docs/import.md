@@ -113,7 +113,8 @@ counts those shapes together with the links, as details.
 A PlantUML file opens when it holds a component, deployment, use case, class, object or entity relationship
 diagram. The file does not say where its shapes stand, so Superglass lays them out. Groups become zones. A
 class or an entity becomes one box, with its fields and methods as lines under its name, also when the file
-declares it more than once. Notes, colours and text styles are left out.
+declares it more than once. Notes, colours and text styles are left out, except the notes of a sequence
+diagram.
 
 If the file holds several diagrams, the first one that begins with `@startuml` opens. A `.puml` or `.plantuml`
 file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file opens only when it begins with
@@ -122,7 +123,8 @@ file with no `@startuml` line is read as one diagram. A `.pu` or `.iuml` file op
 A state diagram opens too: each state becomes a rounded box with its description under its name, a state that
 holds other states a zone, a choice a diamond, the start a small dot and the end a small dot with a ring.
 A sequence diagram opens as a drawing of who talks to whom, and its messages in their order are a story that
-Play walks. A file is a sequence diagram when it has messages and declares only participants: with
+Play walks. Its notes, the heads of its blocks and its dividers are steps of that story too. A file is a
+sequence diagram when it has messages and declares only participants: with
 `participant`, `actor`, `boundary`, `control`, `entity`, `database`, `collections` or `queue`, or not at all.
 An actor becomes a person; any other participant is a box. One connector runs from each sender to each of its
 receivers however many messages they exchange, so a long file of messages opens too.

@@ -126,7 +126,7 @@ describe('the answer and the rule for a secret', () => {
 })
 
 describe('the fixtures and the workflows of this repository', () => {
-  it.each(['ci.yml', 'orders.yml', 'notes.txt', '../draft/fixtures/deploy.yml', '../draft/fixtures/shop-stack.yml', '../draft/fixtures/shop-stack.json'])('answers yes for %s, a plain text with its text and no cut', (name) => {
+  it.each(['ci.yml', 'orders.yml', 'notes.txt', '../draft/fixtures/deploy.yml', '../draft/fixtures/shop-stack.yml', '../draft/fixtures/shop-stack.json', '../draft/fixtures/parcel-depot.tf'])('answers yes for %s, a plain text with its text and no cut', (name) => {
     expect(ask(name, fixture(name))).toEqual(goes(plainLines(new TextDecoder().decode(fixture(name)))))
   })
 

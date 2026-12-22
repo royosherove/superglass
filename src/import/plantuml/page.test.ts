@@ -26,13 +26,13 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     expect(most).toBe(`${MEGABYTES} MB, with ${OF_EACH} shapes and ${OF_EACH} connectors`)
   })
 
-  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, what bounds a sequence diagram and how many of its messages its story tells, and that nothing of the file is run, included or asked', () => {
+  it('SECURITY.md says the bounds of a file in the figures of the reader and no other figure, what bounds a sequence diagram and how many steps its story tells of its messages, notes, heads of blocks and dividers, and that nothing of the file is run, included or asked', () => {
     const [said] = rowOf('SECURITY.md', 'What Superglass reads from a file of another diagram tool')
     expect(said).toContain(`A file of up to ${MEGABYTES} MB and ${counted(PLANTUML_LIMITS.lines)} lines is read as text`)
     expect(said).toContain(`Up to ${OF_EACH} shapes and zones together and ${OF_EACH} connectors open`)
     expect(said).toContain('A sequence diagram draws one connector for each pair of a sender and a receiver, so these bounds hold its participants and those pairs, and the lines of the file alone bound its messages.')
     const steps = counted(FACTORY_LIMITS.steps)
-    expect(said).toContain(`The first ${steps} messages of a sequence diagram become the steps of its story; the messages after them are counted and left out of it.`)
+    expect(said).toContain(`The first ${steps} messages, notes, heads of blocks and dividers of a sequence diagram become the steps of its story; the messages, notes and dividers after them are counted and left out of it.`)
     expect(figuresIn(said).sort()).toEqual([MEGABYTES, counted(PLANTUML_LIMITS.lines), OF_EACH, OF_EACH, steps].sort())
     expect(said).toContain('No line of the preprocessor is run, no file that it names is included, and no address is asked.')
   })
@@ -53,5 +53,10 @@ describe('what the pages say of a PlantUML file, against the bounds of its reade
     expect(section).toContain('A C4 file that draws with the C4 macros, such as `Person`, `Container` and `Rel`, opens with the C4 shapes')
     expect(REFUSALS.macros.why).toContain('included files or macros')
     expect(figuresIn(section)).toEqual([])
+  })
+
+  it('the section of docs/import.md says that the notes, the heads of the blocks and the dividers of a sequence diagram are steps of its story, and that its notes are not left out', () => {
+    expect(section).toContain('and its messages in their order are a story that Play walks. Its notes, the heads of its blocks and its dividers are steps of that story too.')
+    expect(section).toContain('Notes, colours and text styles are left out, except the notes of a sequence diagram.')
   })
 })

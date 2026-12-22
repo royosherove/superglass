@@ -168,13 +168,17 @@ describe('the bounds of a PlantUML sequence diagram', () => {
     expect({ ...one, doc: { ...one.doc, id: '' } }).toEqual({ ...other, doc: { ...other.doc, id: '' } })
     expect(one.counts).toEqual({ parts: 1, shapes: 3, connectors: 4 })
     expect(Object.values(one.doc.nodes).map((node) => node.kind)).toEqual(['person', 'box', 'box'])
-    expect(one.storySteps).toBe(6)
+    expect(one.storySteps).toBe(10)
     expect(one.doc.factory?.scenarios?.[0]?.steps.map((step) => step.say)).toEqual([
       'Guest to Till: A table for two',
+      'If a table is free:',
       'Till to Ledger: Seat two',
       'Ledger to Till: Table 4',
+      'Else if the house is full:',
       'Till to Guest: Come back at nine',
+      'Note at Till: The floor decides',
       'Till: Count the covers',
+      'Later',
       'Till to Guest: This way',
     ])
     expect(readBack(one)).toMatchObject({ doc: one.doc, warnings: [] })

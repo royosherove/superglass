@@ -7,6 +7,7 @@ import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
 import { shapeIdsInAll } from '../model/held'
+import { homeLoopsNotCopiedSentence } from '../model/homeLoopTravel'
 import { newId } from '../model/ids'
 import { isNodeEditable, layerElevation } from '../model/layers'
 import { cleanText, cutTo, feedsAsBlanks } from '../model/line'
@@ -209,6 +210,11 @@ function sayPicturesPast(laid: CopiesLaid): void {
   if (laid.picturesPast) toast(picturesLeftOutOfCopies(laid.picturesPast, LIMITS.explanationPictures))
 }
 
+/** Says where loops of copied shapes were not copied because the diagram or the document has room for no more: once, in the sentence of the model. */
+function sayHomeLoopsPast(laid: CopiesLaid): void {
+  if (laid.homeLoopsPast) toast(homeLoopsNotCopiedSentence(laid.homeLoopsPast))
+}
+
 function plural(count: number, one: string): string {
   return `${count} ${count === 1 ? one : `${one}s`}`
 }
@@ -277,9 +283,10 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     keepCarriedFiles(fragment.files)
     const placed = retargetFragment(fragment, currentDoc(), layer.id)
     const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
-    const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {} }, { offset, fallbackLayerId: layer.id })
+    const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {}, homeLoops: copied.homeLoops ?? {} }, { offset, fallbackLayerId: layer.id })
     if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
     sayPicturesPast(created)
+    sayHomeLoopsPast(created)
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
   })
@@ -804,9 +811,10 @@ export function duplicateSelection(): boolean {
     delete copy.locked
     return copy
   })
-  const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId }))
+  const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {}, homeLoops: fragment.homeLoops ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId }))
   sayPlainBands(created)
   sayPicturesPast(created)
+  sayHomeLoopsPast(created)
   selectCreated(
     created,
     nodes.map((node) => node.id),

@@ -100,13 +100,13 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
       'end box',
       'return done',
     )
-    expect(sequenceOf(file).leftOut).toEqual({ preprocessor: 1, otherShapes: 1, notes: 1, activations: 1, numbering: 1, notRead: 1 })
+    expect(sequenceOf(file).leftOut).toEqual({ preprocessor: 1, otherShapes: 1, activations: 1, numbering: 1, notRead: 1 })
     const made = await opened(file)
     expect(made.leftOut).toEqual(
-      ['otherShapes', 'notRead', 'preprocessor', 'notes', 'activations', 'numbering', 'blocks', 'dividers', 'created', 'destroyed', 'groups'].map((kind) => ({ kind, count: 1 })),
+      ['otherShapes', 'notRead', 'preprocessor', 'activations', 'numbering', 'blocks', 'created', 'destroyed', 'groups'].map((kind) => ({ kind, count: 1 })),
     )
     expect(openedSays(plantuml, 'rounds.puml', made, importer)).toBe(
-      'Opened “rounds.puml” as a new diagram, laid out by Superglass in its own colours. Its 4 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 other shape, now a plain box; 1 other thing that was not read; 1 line of the preprocessor, not run; 1 note; 1 activation; the numbers of the messages; 1 block, read as one run of messages; 1 divider; 1 participant that is created on the way, drawn from the start; 1 participant that is destroyed on the way, drawn to the end; 1 group of participants. The PlantUML file stays as it is.',
+      'Opened “rounds.puml” as a new diagram, laid out by Superglass in its own colours. Its 8 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 other shape, now a plain box; 1 other thing that was not read; 1 line of the preprocessor, not run; 1 activation; the numbers of the messages; 1 block, read as one run of messages; 1 participant that is created on the way, drawn from the start; 1 participant that is destroyed on the way, drawn to the end; 1 group of participants. The PlantUML file stays as it is.',
     )
   })
 

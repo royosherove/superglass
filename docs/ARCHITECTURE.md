@@ -576,8 +576,11 @@ for no frame itself.
   stand as a column at one corner, each under the one before (`nameColumns`). Of the layers of one storey only
   those whose sheets touch stand as a column: a sheet that lies apart from its mates keeps its name at its own rim.
   A column draws twelve plates at the most (`NAMES_IN_COLUMN`): the names of its highest layers, and always that
-  of the active layer. A layer whose name is left out has no tab on the stage, and the fit and the frame of a
-  picture count the plates that are drawn. The active layer's name is drawn in
+  of the active layer. A layer whose name is left out has no tab on the stage. Under the lowest name of such
+  a column one more plate says how many names are left out, "3 more layers" (`MoreNames.tsx`; `nameColumns`
+  says the count on that name): a mark, not a tab, that takes no press and is not drawn while the name above
+  it is dragged. The fit and the frame of a picture count the plates that are drawn, that one among them
+  (`platesOf`), and a picture whose frame cuts it leaves it out. The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
@@ -730,7 +733,9 @@ are its own (`edgeTwoOurs`), so the gap stays open round a bend. `src/model/line
 of the pair in the drawing: `twoLines` answers whether a connector is a pair and how wide, to the stage through
 look.ts, and `widthInLane` answers a cable how much room a strand takes. The table `TWO_LINES` of look.ts adds
 the numbers of the screen: `twoLinesNow` keeps the pair at a width on the screen that reads as two and makes it
-one line when zoomed far out.
+one line when zoomed far out. A saved SVG, and the PDF made of it, write the pair as two paths by the same
+`twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide and the 3D model
+file draw one line.
 
 ### 4.5 Simulation (`src/sim/`, flow module)
 
@@ -1053,6 +1058,10 @@ from the settings or from what is kept.
 - Copy / cut / paste run from the browser's native `copy` / `cut` / `paste` events (no permission prompt, works
   across tabs). The commands `edit.copy|cut|paste` exist for menus and the palette and are registered with
   `passthrough: true` so the hotkey dispatcher leaves ⌘C / ⌘X / ⌘V to the browser.
+- A loop goes with its two shapes into a copy: `Fragment.homeLoops` (`src/model/copy.ts`) holds the loops whose
+  home and end are both copied, `layCopies` lays each between the two copies under a new id by the rule of
+  `src/model/homeLoopTravel.ts`, and the clipboard's text holds them as a file does, read back by the reader of
+  whole documents.
 - `addImageFromFile(file, at?)` in `src/commands/images.ts` turns an image file into an image shape (downscaling
   big pictures). Pasting an image and `insert.image` use it, and so does a picture dropped on the stage where the
   page has no server.

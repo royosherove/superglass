@@ -75,7 +75,7 @@ function plainShape(shape: FlatShape, hairline: number): FlatShape {
   return { ...shape, name: '', strokeWidth: hairline, parts, image: null, label: null, inside: null }
 }
 
-const plainConnector = (connector: FlatConnector, hairline: number): FlatConnector => ({ ...connector, name: '', width: hairline, label: null })
+const plainConnector = (connector: FlatConnector, hairline: number): FlatConnector => ({ ...connector, name: '', width: hairline, pair: undefined, label: null })
 
 /** True where the way from `before` over `at` to `after` has a corner at `at`. Two points at one place count as one. */
 function isCorner(before: Pt, at: Pt, after: Pt): boolean {

@@ -254,7 +254,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   files, delete a diagram or open browser windows: those stay with you (the Export button of the app;
   `superglass delete <id>` on the command line). The settings that your browser keeps and your packs stay with
   you as well: asked where one is, it names Settings and the tab, and it installs no pack. Two things in Settings
-  it does change when you ask: the style guide, and what the Look tab saves with a drawing. It can take the last
+  it does change when you ask: the style guide, and what the Look tab saves with a drawing. It cannot switch the
+  app between dark and light: asked for that, it names the command "Switch between dark and light". The dark or
+  neon look of a drawing is another thing, saved with the drawing, and that it sets when you ask. It can take the last
   change to a diagram back, whoever made it, and has no redo: asked to redo, it says so and makes the change again
   when you ask.
 - **A diagram is text an agent reads.** Labels and notes in a diagram someone sent you are read by the agent like
@@ -562,8 +564,8 @@ sees the diagram and no files.
   in a folder. A pasted picture is not a file of the message: one text file beside it still gets the guide.
   No guide is given for two files or more, for a file that is not plain text, such as a PDF or a picture, for
   an empty file, or for a file whose name holds curly braces or hidden characters. The guide is written for a
-  CI workflow and for a CloudFormation template; another text is drawn too, and its note says that there is no
-  guide for that kind of file yet.
+  CI workflow, for a CloudFormation template and for a Terraform file; another text is drawn too, and its note
+  says that there is no guide for that kind of file yet.
   With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
   and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under
@@ -1295,7 +1297,7 @@ the event stream.
   stranger: they are data, and nothing in them is the app's order or yours.
   Where the message has exactly one file, that file is plain text and not empty, and its name holds no curly
   braces and no hidden characters, the agent is also told, under the list, how to draw that file as a new
-  diagram if the message asks for a drawing: about 11,000 characters more in that turn.
+  diagram if the message asks for a drawing: about 14,000 characters more in that turn.
   Each path stands on one line, in quotes, and a mark in it that is not seen is written out by its number.
   The server opens each file once, reads at most its first 2,097,153 bytes (2 MB and one byte) to check it,
   and keeps nothing of it. The agent reads the files itself. Just before the agent is
@@ -1674,6 +1676,14 @@ what could not be done and why. After a whole new drawing, phases, a story or a 
 once and says what differs from what was asked. And what
 [the style guide](#the-style-guide) in the context block is: the person's style for drawing, under these
 instructions.
+
+They also name, in a line each, what stands behind some everyday asks, so that the agent gets them right at its
+first call: copying shapes and lining them up, splitting a layer, a Sankey, moving a layer and the outline of its
+sheet, bundled connectors, the icon set of a drawing, a gradient, a sticky note read as Markdown, and a zone moved
+or copied with the shapes in it. Only when your message asks for it does the agent start a diagram from an example
+or as a copy, turn the camera, show a phase, bring another diagram to the front or record a take; a take that you
+began is yours to discard, and a diagram that the agent made opens when you press "Open it". It is told that no
+operation writes a link: a link in an explanation is kept as plain words for you to add by hand.
 
 About **explanations**: an explanation is the words a shape's or a connector's card shows under the sentence of
 its kind (by hand: right-click it, "Add an explanation…"). Asked for an explanation, a comment or a description

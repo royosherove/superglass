@@ -465,8 +465,8 @@ export function countHomeLoops(doc: ArchDocument): HomeLoopCounts {
   }
 }
 
-/** How many loops every diagram of a document holds together. */
-function homeLoopsInAll(doc: ArchDocument): number {
+/** How many loops every diagram of a document holds together: each diagram walked once, none tallied. */
+export function homeLoopsInAll(doc: ArchDocument): number {
   return liveDiagrams(doc).reduce((sum, diagram) => sum + homeLoopsOf(diagram.content).length, 0)
 }
 
