@@ -12,11 +12,11 @@ import { enter, offered } from './tableStates'
 
 /*
  * WHAT LED BEFORE THE PACK “THREAT MODELLING” CAME STILL LEADS, BUT FOR THE WORDS THAT NAME ONE OF ITS SHAPES. Every beginning of the names and the labels
- * of its thirteen shapes, their everyday words and every beginning of every word of their hints, typed into the list of commands and into the Library.
+ * of its fourteen shapes, their everyday words and every beginning of every word of their hints, typed into the list of commands and into the Library.
  * Walked on the real registry, in the classic and the simple UI, in AI factory and in Basic, with the list opened for anything and by “/” to add a
  * shape. A typing leads to its first row, or to the first row that can run where the first is greyed; scattered letters alone lead to nothing.
  *
- * A whole name leads to its shape, and so do the word that names it (“asset”, “attack”), the pack's own word “threat”, “trust” for the Trust boundary and an everyday word of its own
+ * A whole name leads to its shape, and so do the word that names it (“asset”, “attack”, “stride”), the pack's own word “threat”, “trust” for the Trust boundary and an everyday word of its own
  * (“dfd”, “attacker”, “safeguard”, “subprocess”). “process” and “data store” typed whole lead where they led, and so do “step”, “external”, “entity”,
  * “control”, “security”, “actor”, “mark” and “model”, and “and”, “or”, “node”, “store” and “gate”; “legend” leads to the command that led for it in AI factory.
  */
@@ -54,6 +54,8 @@ const NAMED_BY: readonly [typed: string, shape: string][] = [
   ['attacker', 'threat-actor'],
   // The end of the name of the Trust boundary line: nothing led for the two words together.
   ['boundary line', 'threat-trust-line'],
+  // The word of the STRIDE mark, which begins its name: nothing led for it.
+  ['stride', 'threat-stride'],
 ]
 /** The everyday words of a shape of the pack, which the classic UI's list of Basic does not read: there they find no shape. */
 const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
@@ -70,7 +72,9 @@ const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
   ['pfd', 'threat-trust-line'],
   ['divider', 'threat-trust-line'],
 ]
-/** The words near the names of the thirteen that led to an older row in every list: each leads there still. */
+/** An everyday word of one shape that the hint of another says too: where everyday words are not read, nothing led for it, and the hint finds its shape. */
+const SAID_BY_A_HINT: Readonly<Record<string, string | undefined>> = { privilege: c('threat-stride') }
+/** The words near the names of the fourteen that led to an older row in every list: each leads there still. */
 const STILL_LEADS: Readonly<Record<string, string>> = {
   'data store': 'insert.cylinder',
   step: c('step'),
@@ -101,15 +105,15 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
   const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
 
-  it('holds the thirteen shapes of the pack', () => {
-    expect(THREAT).toHaveLength(13)
+  it('holds the fourteen shapes of the pack', () => {
+    expect(THREAT).toHaveLength(14)
   })
 
-  it.each(DOORS)('leads to each of the thirteen for its whole name, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('leads to each of the fourteen for its whole name, opened %s', (_door, toAddAShape) => {
     for (const shape of THREAT) expect(leads(nameOf(shape), toAddAShape), shape).toBe(c(shape))
   })
 
-  it.each(DOORS)('still leads where it led for the words near the names of the thirteen, “process”, “data store”, “step”, “external”, “and”, “or”, “node” and “store” among them, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('still leads where it led for the words near the names of the fourteen, “process”, “data store”, “step”, “external”, “and”, “or”, “node” and “store” among them, opened %s', (_door, toAddAShape) => {
     expect(Object.fromEntries(Object.keys(STILL_LEADS).map((word) => [word, leads(word, toAddAShape)]))).toEqual(STILL_LEADS)
   })
 
@@ -128,12 +132,12 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
 
   it.each(DOORS)('leads to a shape of the pack for the word that names it or an everyday word of its own: “asset”, “attack”, “threat”, “dfd”, “attacker”, “safeguard”, opened %s', (_door, toAddAShape) => {
     for (const [typed, shape] of NAMED_BY) expect(leads(typed, toAddAShape), typed).toBe(c(shape))
-    for (const [typed, shape] of EVERYDAY_WORDS) expect(leads(typed, toAddAShape), typed).toBe(readsEverydayWords ? c(shape) : undefined)
+    for (const [typed, shape] of EVERYDAY_WORDS) expect(leads(typed, toAddAShape), typed).toBe(readsEverydayWords ? c(shape) : SAID_BY_A_HINT[typed])
   })
 })
 
 const ofThePack = (command: Command): boolean => THREAT.map(c).includes(command.id)
-/** Every other shape came before these thirteen: the list as it was holds them all. */
+/** Every other shape came before these fourteen: the list as it was holds them all. */
 const nothingCameAfter = (): boolean => false
 const EVERYDAY = THREAT.flatMap((shape) => (conceptById(shape)?.words ?? '').split(' ').filter((word) => word !== ''))
 /** Every beginning of each name and each label, and of each of their later words alone (“actor mark”, “mark”), the everyday words whole, and every beginning of every word of the hints. */
@@ -167,7 +171,7 @@ const OF_THE_BOUNDARIES: readonly (readonly string[])[] = [TRUST, [], TRUST, [],
 const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...nodes, ...OF_THE_BOUNDARIES[at]])
 
 describe('the list of commands with the pack “Threat modelling”', () => {
-  it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the thirteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {
+  it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the fourteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {
     expect(ledElsewhere(ON_THE_WAY, ofThePack, shell, state, afterTheKey, nothingCameAfter).sort()).toEqual([...SAID_OF[at]].sort())
   }, AS_LONG_AS_IT_TAKES)
 })
@@ -193,7 +197,7 @@ const MOVED_BY_THE_DRAWN: Record<string, readonly string[]> = {
   steering: ['and'],
   'c4-deployment-node': ['or node'],
 }
-/** What the Library led to for the plain words near the names of the thirteen before the pack came: it leads there still. */
+/** What the Library led to for the plain words near the names of the fourteen before the pack came: it leads there still. */
 const LIBRARY_STILL_LEADS: Readonly<Record<string, string>> = {
   process: 'programs-process',
   'data store': 'database',
@@ -219,12 +223,16 @@ describe('the Library with the pack “Threat modelling”', () => {
     return found.entries[found.best]?.id
   }
 
-  it('leads with one of the thirteen only where nothing led before and for the typings said, each with the older shape that led', () => {
+  it('leads with one of the fourteen only where nothing led before and for the typings said, each with the older shape that led', () => {
     expect(ledInTheLibrary(ON_THE_WAY, (shape) => shape.startsWith('threat-'), nothingCameAfter)).toEqual({ ...MOVED_IN_THE_LIBRARY, ...MOVED_BY_THE_DRAWN })
   })
 
-  it('leads to each of the thirteen for its whole name', () => {
+  it('leads to each of the fourteen for its whole name', () => {
     for (const shape of THREAT) expect(leads(nameOf(shape)), shape).toBe(shape)
+  })
+
+  it('leads to the STRIDE mark for “stride”, the word that begins its name, and still to the Trust boundary for “privilege”, a word of the hint of the mark', () => {
+    expect([leads('stride'), leads('privilege')]).toEqual(['threat-stride', 'threat-trust-boundary'])
   })
 
   it('still leads where it led for “process” and “data store” typed whole, and for “step”, “external”, “control”, “security”, “model”, “actor”, “entity”, “data”, “store”, “or”, “node”, “gate” and “line”', () => {

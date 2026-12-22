@@ -293,6 +293,10 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+/* The line under a field while it says that the text was not kept: the colour of text, at the same size. */
+.settings__flag-not-kept {
+  color: var(--text);
+}
 
 /* The sentence under a greyed list names the agent too: the same word breaks there. */
 .settings__flag-row .k-field__hint {

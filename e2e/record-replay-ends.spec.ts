@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
 import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * A replay and a way out of a diagram, by the hand alone at 1280 x 720. A person stands in the diagram inside a
@@ -18,6 +19,11 @@ const BASIC = 'app=basic&sample=tiny&mode=2d&shell=lean'
 const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, exact: true })
 /** The buttons of the corner as they read, the time left out. */
 const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 
 /** The names of what stands inside the shape, the steps of Undo, the diagram that is open and who holds the drawing. */
 const stands = (page: Page, shape: string) =>
@@ -69,7 +75,7 @@ async function insideWithATake(page: Page): Promise<{ shape: string; before: Awa
     })
   }
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await draws(page, 'After Stop, one', 6)
   await draws(page, 'After Stop, two', 12)
   await viewAtRest(page)
@@ -89,7 +95,7 @@ test('Escape and a press on Play at once: the diagram is left from the drawing o
   await page.mouse.click(play.x + play.width / 2, play.y + play.height / 2)
 
   await expect.poll(() => stands(page, shape)).toEqual({ ...before, open: null })
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   expect(errors).toEqual([])
 })
 
@@ -113,7 +119,7 @@ for (const [what, command, after] of [
 
     await inMidReplay(page, shape, before.steps)
     await page.keyboard.press(chord)
-    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    await expect.poll(() => reads(page)).toEqual(HELD)
     expect(await stands(page, shape)).toEqual(before)
 
     await page.keyboard.press(chord)
@@ -134,14 +140,14 @@ test('Enter held down on Play starts the replay once: its repeats neither stop i
   for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
   expect([await reads(page), (await stands(page, shape)).capture]).toEqual([[STOP, DISCARD], true])
   // The take runs out with the key still down.
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
   expect(await stands(page, shape)).toEqual(before)
   await page.keyboard.up('Enter')
 
   await inMidReplay(page, shape, before.steps)
   const spent = await page.evaluate(() => !document.body.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() })))
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   expect([spent, await stands(page, shape)]).toEqual([true, before])
   expect(errors).toEqual([])
 })
@@ -157,7 +163,7 @@ test('a press of the pointer on a shape and on a button of the page in mid repla
   for (const press of [async () => page.mouse.click(...Object.values(await shapeOnPage(page, inside)) as [number, number]), () => turn3D.click()]) {
     await inMidReplay(page, shape, before.steps)
     await press()
-    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    await expect.poll(() => reads(page)).toEqual(HELD)
     expect([await looks(), await stands(page, shape)]).toEqual([[0, '2d'], before])
   }
   await turn3D.click()
@@ -209,7 +215,7 @@ test('a press on a phase and a layer put in focus while recording are in the tak
   const inTake = await looksAt(page)
   expect(inTake.phase).not.toBe(atPress.phase)
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
 
   // Before Play the person looks at the first phase again, with the layer still in focus.
   await phase(page, 'Today').click()
@@ -224,7 +230,7 @@ test('a press on a phase and a layer put in focus while recording are in the tak
   await replayShows(page, inTake.phase, 1)
   expect(await looksAt(page)).toMatchObject({ onStage: inTake.phase, shown: inTake.shown, focus: inTake.focus })
 
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   expect(await looksAt(page)).toEqual(beforePlay)
   await expect(phase(page, 'Today')).toBeChecked()
   expect(errors).toEqual([])

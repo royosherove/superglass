@@ -1,0 +1,12 @@
+{
+  "name": "STRIDE mark",
+  "label": "?",
+  "hint": "Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#7048e8" },
+  "size": { "width": 56, "depth": 28, "height": 12 },
+  "run": { "role": "none" },
+  "order": 4655
+}

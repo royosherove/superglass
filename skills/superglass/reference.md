@@ -548,6 +548,10 @@ The list is a selection: the catalogue has every concept of each section, and mo
 model, Azure, Google Cloud and others): `superglass catalogue --packs` / `get_catalogue {"packs": true}`
 lists them, `--pack c4` / `{"pack": "c4"}` says one. When an id is refused, the message suggests the nearest one.
 
+To say which kinds of threat (STRIDE) are named at a shape of a threat model, `addShape` a mark with the concept
+`threat-stride` and the kinds as its `label` (letters with blanks between, as `S E`, or names with commas between, as
+`Tampering, Denial of service`), then `groupShapes` the mark with that shape.
+
 **AWS's services** and their parts are concepts too: 346 in AWS's 24 categories, each drawn with AWS's own icon in
 every shape theme that has pictures (100 by 100 there; its basic shape in `classic`), but the zone AWS account,
 which is a region: the stage, a picture of it, an SVG, a PDF, a deck and the 3D model file draw AWS's icon

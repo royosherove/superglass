@@ -10,8 +10,8 @@ import { entry, factsOf } from '../files/table'
 import type { DocFile } from '../files/table'
 import { fileWords } from '../files/words'
 import { useUI } from '../store/uiStore'
-import { useCanvasPicture } from './files'
-import type { CanvasPicture } from './files'
+import { useCanvasPicture, useSeatPicture } from './files'
+import type { CanvasPicture, PictureSeatSays } from './files'
 import { useRemote } from './status'
 
 /**
@@ -133,5 +133,38 @@ describe('a canvas picture whose bytes are inside the drawing', () => {
     useRemote.setState({ connected: false })
     expect(await shownOf(stored('weave.png', pngHead(66, 32)), null)).toEqual([{ src: undefined, says: fileWords.canvasNotDrawn('weave.png', 'not-here'), notHere: true }])
     expect(askings).toBe(0)
+  })
+})
+
+describe('the same door for another seat of a picture', () => {
+  /** The sentence of a seat that is not the canvas. */
+  const seatSays: PictureSeatSays = (name, why) => `${name} is not drawn on its seat: ${why}`
+
+  /** What the seat is handed for the entry, as it stands at last. */
+  async function seatShown(file: DocFile): Promise<CanvasPicture> {
+    let last: CanvasPicture = { src: undefined }
+    function Seat() {
+      last = useSeatPicture(file, seatSays)
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    await act(async () => root.render(<Seat />))
+    root.unmount()
+    return last
+  }
+
+  it('hands over the picture that its first bytes prove', async () => {
+    const file = inside('reeds.png', pngHead(64, 32))
+    expect(await seatShown(file)).toEqual({ src: file.data })
+  })
+
+  it('says the sentence of the seat where the bytes prove no picture and where the file is not here', async () => {
+    useRemote.setState({ connected: false })
+    expect(await seatShown(inside('claimed.png', PAGE))).toEqual({ src: undefined, says: 'claimed.png is not drawn on its seat: no-picture' })
+    expect(await seatShown(stored('reeds.png', pngHead(67, 32)))).toEqual({ src: undefined, says: 'reeds.png is not drawn on its seat: not-here', notHere: true })
+  })
+
+  it('says a bound in the words of a picture shape, whatever the seat', async () => {
+    expect(await seatShown(inside('vast.png', pngHead(60_000, 60_000)))).toEqual({ src: undefined, says: notDrawnSays(['too-many-pixels'], 'of the drawing', MOST_PIXELS_OF_A_SHAPE) })
   })
 })

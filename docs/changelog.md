@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- Threat modelling has one more shape, the STRIDE mark: a small violet plate that says which kind
+  of threat is meant. A new mark shows a question mark. Type a letter over it, S, T, R, I, D or E,
+  or the name of a kind: Spoofing, Tampering, Repudiation, Information disclosure, Denial of
+  service or Elevation of privilege. Letters with spaces between them, such as S E, say several
+  kinds. Drop the mark beside a shape, select the two and group them: the kinds are then said of
+  that shape. Find the mark in the Library and under "Shape…" in Threat modelling, or type
+  stride after "/". An agent adds it as the concept `threat-stride`. The app works out no kind
+  by itself, and `superglass threats` says nothing of the marks.
+- A shape can wear a picture on its top. When the file of a drawing names a picture on a box, a
+  rounded box, an ellipse, a hexagon, a diamond or a parallelogram (`picture` on the style of the
+  shape, with `pictureTile` for the width of one tile, 40 when none is given), the picture
+  repeats across the top of the shape, cut to its outline, and turns with the shape. You see it
+  in 3D and in the flat view, in an embedded diagram and in Present. Icons, picture shapes, text,
+  figures, 3D model shapes and zones keep their colour. A shape that also has a gradient shows
+  the picture and no gradient. No menu sets a picture on a shape yet: it shows when the file
+  says it. The viewer file grew by 5,313 bytes (1,909 packed).
+- A recording is kept when you press Stop. With Record on, open More and choose Recordings… (or
+  find it in the list of commands) to see the kept recordings: the drawing's name, the day and the
+  length, each with Forget. The list says where they are kept: the folder `.recordings` of your
+  workspace. Discard removes the kept recording too; Close lets the take go and leaves it kept.
+  Recordings are kept when Superglass runs from its own server on your computer; a page with no
+  such server records, plays and saves, shows no list and sends no recording anywhere. We tried it
+  in Chrome only.
+- In Settings, Agent's style guide, when the app's server is slow to answer: where two saves of
+  one text are answered out of their order, the line under the field no longer says "Not kept" of
+  a text that is the file, and a refusal there is drawn in the colour of text instead of grey.
+  While an earlier save of your text is still out past its time, "Keep what is there now" is
+  greyed. If you press "Put back the app's own" and close Settings before the server answers,
+  the text that stood in the field at that press is not sent after it.
+- Select a Human step and the part About it of its panel has two more rows: Owner, for who holds
+  the step, and Tracker, for the system the work is kept in. A holder that you had typed there
+  as a fact of your own named owner stands in the row Owner. Amazon SageMaker Ground Truth, which
+  runs as a human step, has the two rows too.
 - The story of a PlantUML sequence diagram tells its notes, its blocks and its dividers too, where
   they stand in the file. A note is a step that says where it stands, such as "Note at Press: Ink
   is low", and lights its one or two shapes; a note of several lines keeps its lines. The head of

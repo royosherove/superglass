@@ -301,7 +301,7 @@ export function PictureOf({ node, children }: { node: NodeItem; children: (shown
   return children(refused ? { src: undefined, says: refused.says } : pictureShown(asked))
 }
 
-/** What the canvas draws of the picture that a drawing names for it, and the one sentence that the page says where it draws none. */
+/** What a seat (the canvas, the tops of shapes) draws of the picture that a drawing names for it, and the one sentence that the page says where it draws none. */
 export interface CanvasPicture {
   src: string | undefined
   says?: string
@@ -311,36 +311,53 @@ export interface CanvasPicture {
 
 const NO_CANVAS_PICTURE: CanvasPicture = { src: undefined }
 
-/** The sentence of a canvas picture whose bytes prove no picture to draw: a bound in the words of a picture shape. */
-function notProvenSays(name: string, why: NotProven): string {
-  return why === 'no-picture' ? fileWords.canvasNotDrawn(name, why) : notDrawnSays([why], 'of the drawing', MOST_PIXELS_OF_A_SHAPE)
+/**
+ * How a seat of a picture says, in one sentence, that the picture of the file `name` is not drawn there: its
+ * file is not here, or its bytes prove no picture. The canvas says `fileWords.canvasNotDrawn`.
+ */
+export type PictureSeatSays = (name: string, why: 'not-here' | 'no-picture') => string
+
+/** The sentence of a picture whose bytes prove no picture to draw: of its seat, or a bound in the words of a picture shape. */
+function notProvenSays(name: string, why: NotProven, says: PictureSeatSays): string {
+  return why === 'no-picture' ? says(name, why) : notDrawnSays([why], 'of the drawing', MOST_PIXELS_OF_A_SHAPE)
 }
 
 /**
- * The address that the canvas draws for the whole picture of its entry, once its first bytes have proven a PNG,
- * a JPEG, a GIF or a WebP within the bound of a picture shape; else the sentence. `stored`: what the bytes of
- * the store proved, where the entry keeps none inside.
+ * The address that a seat draws for the whole picture of its entry, once its first bytes have proven a PNG, a
+ * JPEG, a GIF or a WebP within the bound of a picture shape; else the sentence. `stored`: what the bytes of the
+ * store proved, where the entry keeps none inside. `says`: the sentence of the seat.
  */
-export function canvasPictureOf(file: DocFile, whole: string, stored: Proof | undefined): CanvasPicture {
-  if (file.data === undefined) return stored?.type === undefined ? { src: undefined, says: notProvenSays(file.name, stored?.why ?? 'no-picture') } : { src: whole }
+function seatPictureOf(file: DocFile, whole: string, stored: Proof | undefined, says: PictureSeatSays): CanvasPicture {
+  if (file.data === undefined) return stored?.type === undefined ? { src: undefined, says: notProvenSays(file.name, stored?.why ?? 'no-picture', says) } : { src: whole }
   const proven = provenAddress(whole, MOST_PIXELS_OF_A_SHAPE)
-  if (proven.address === undefined) return { src: undefined, says: notProvenSays(file.name, proven.why) }
+  if (proven.address === undefined) return { src: undefined, says: notProvenSays(file.name, proven.why, says) }
   const bound = brokenFor(proven.address, MOST_PIXELS_OF_A_SHAPE)
   return bound === null ? { src: proven.address } : { src: undefined, says: notDrawnSays([bound], 'of the drawing', MOST_PIXELS_OF_A_SHAPE) }
 }
 
+/** What the canvas draws of its entry: `seatPictureOf` with the sentence of the canvas. */
+export function canvasPictureOf(file: DocFile, whole: string, stored: Proof | undefined): CanvasPicture {
+  return seatPictureOf(file, whole, stored, fileWords.canvasNotDrawn)
+}
+
 /**
- * What the canvas draws of the picture that a drawing names for it (`file`: the entry, src/model/pictureFill.ts),
- * through the door of a picture shape: the whole picture or nothing, never its small picture. A stored picture
- * that got no address was said by the door; one that is not here, and one whose bytes prove no picture, is said
- * in one sentence, which whoever draws the canvas says once.
+ * What a seat draws of the picture that a drawing names for it (`file`: the entry, src/model/pictureFill.ts),
+ * through the door of a picture shape: the whole picture or nothing, never its small picture, and nothing
+ * before its first bytes have proven it. A stored picture that got no address was said by the door; one that is
+ * not here, and one whose bytes prove no picture, is said in one sentence of the seat (`says`: the same
+ * function at every call), which whoever draws the seat says once.
  */
-export function useCanvasPicture(file: DocFile | undefined): CanvasPicture {
+export function useSeatPicture(file: DocFile | undefined, says: PictureSeatSays): CanvasPicture {
   const { asked, refused } = usePictureOf(file)
   const { src, notHere } = canvasShown(asked)
   return useMemo(() => {
     if (file === undefined || refused) return NO_CANVAS_PICTURE
-    if (src === undefined) return notHere ? { src: undefined, says: fileWords.canvasNotDrawn(file.name, 'not-here'), notHere } : NO_CANVAS_PICTURE
-    return canvasPictureOf(file, src, proofs.get(file.hash))
-  }, [file, refused, src, notHere])
+    if (src === undefined) return notHere ? { src: undefined, says: says(file.name, 'not-here'), notHere } : NO_CANVAS_PICTURE
+    return seatPictureOf(file, src, proofs.get(file.hash), says)
+  }, [file, refused, src, notHere, says])
+}
+
+/** What the canvas draws of the picture that a drawing names for it: `useSeatPicture` with the sentence of the canvas. */
+export function useCanvasPicture(file: DocFile | undefined): CanvasPicture {
+  return useSeatPicture(file, fileWords.canvasNotDrawn)
 }

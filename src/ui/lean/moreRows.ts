@@ -217,6 +217,8 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
       // A drawing has phases in Basic too: the two small lists of the place Phases.
       phasesChanged,
       phasesWindow,
+      // The kept recordings, while Record is on and a folder keeps them: the row says the command's own title.
+      { command: 'view.recordings', whileItCanRun: true },
     ],
   },
 }

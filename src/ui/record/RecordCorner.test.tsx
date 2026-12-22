@@ -6,12 +6,13 @@ import { useRecordingEntry } from '../../export/dialog/recordingEntry'
 import * as recording from '../../export/recording'
 import { createDocument } from '../../model/defaults'
 import { saveTake, useTake } from '../../record/takeSession'
+import { doorRefuses, folderStandIn, keepingSettled, listsOneTake } from '../../record/takesKeptTestkit'
 import { CUBE_CORNER } from '../../scene/stage/constants'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { ModesOnStage } from '../modes/mount'
-import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED } from './recordWords'
+import { NOT_KEPT, NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED } from './recordWords'
 
 let page: ReturnType<typeof placeInPage>
 let clock = 0
@@ -169,5 +170,59 @@ describe('the corner of Record', () => {
     press('Cancel')
     await act(async () => undefined)
     expect([stopped?.aborted, useTake.getState().phase, reads(), useUI.getState().toasts.map((toast) => toast.message)]).toEqual([true, 'taken', ['Play', 'Save…', 'Discard'], [SAVING_STOPPED]])
+  })
+})
+
+describe('the corner of a take that is kept', () => {
+  const settled = () => act(async () => void (await keepingSettled()))
+  const toasts = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+  /** A take of 1.4 s, held after Stop, and the answer of the folder taken in. */
+  const recorded = async (): Promise<void> => {
+    act(() => useUI.setState({ record: true, toasts: [] }))
+    await loaded()
+    press('Record')
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3)))
+    frameAt(1_400)
+    press('Stop')
+    await settled()
+  }
+
+  // What a row before this one began has ended before the stand-in of a row stands.
+  beforeEach(() => keepingSettled())
+
+  it('reads Close after Discard once the take is kept, and not while the take plays; Close lets the take go and forgets nothing', async () => {
+    const folder = folderStandIn()
+    await recorded()
+    expect(reads()).toEqual(['Play', 'Save…', 'Discard', 'Close'])
+    clock = 20_000
+    press('Play')
+    expect(reads()).toEqual(['Stop0:00', 'Discard'])
+    press('Stop')
+    press('Close')
+    await settled()
+    expect([reads(), useTake.getState().take, folder.at('forget').length, folder.kept.size, toasts()]).toEqual([['Record'], null, 0, 1, []])
+  })
+
+  it('Discard forgets the kept take: one forget of its name', async () => {
+    const folder = folderStandIn()
+    await recorded()
+    const [name] = folder.kept.keys()
+    press('Discard')
+    await settled()
+    expect([reads(), folder.at('forget').map((one) => one.take), folder.kept.size]).toEqual([['Record'], [name], 0])
+  })
+
+  it('the corner leaving the page with the tab forgets nothing: the take stays kept', async () => {
+    const folder = folderStandIn()
+    await recorded()
+    act(() => useUI.setState({ record: false }))
+    await settled()
+    expect([corner(), useTake.getState().take, folder.at('forget').length, folder.kept.size]).toEqual([null, null, 0, 1])
+  })
+
+  it('a full folder: one sentence, the take in hand, and Discard alone beside Play and Save', async () => {
+    folderStandIn({ keep: () => doorRefuses(507, 'full'), list: listsOneTake })
+    await recorded()
+    expect([reads(), toasts(), useTake.getState().take === null]).toEqual([['Play', 'Save…', 'Discard'], [NOT_KEPT.full], false])
   })
 })

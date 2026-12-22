@@ -760,3 +760,4 @@ Azure Queue Storage	azure-queue-storage
 Azure Disk Storage	azure-disk-storage
 Azure Database for PostgreSQL	azure-database-for-postgresql
 Azure Database for MySQL	azure-database-for-mysql
+STRIDE mark	threat-stride

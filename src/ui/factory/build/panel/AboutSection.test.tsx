@@ -61,6 +61,17 @@ describe('About it', () => {
     expect(labels()).toEqual(['Stands for', 'Status', 'Runs', 'Editable', 'Notes'])
   })
 
+  it('has a row for where a human step is tracked and one for who holds it, and a holder that was typed as a fact of the person’s own stands in its row', () => {
+    const step = useDoc.getState().addNode({ concept: 'human-step', label: 'Ring the night desk', layerId: useDoc.getState().doc.layers[0].id })
+    useDoc.getState().updateNode(step, { factory: { facts: { owner: 'Night desk' } } })
+    show(step)
+    open()
+    expect(labels()).toEqual(['Stands for', 'Status', 'Tracker', 'Owner', 'Notes'])
+    expect(text('Owner').value).toBe('Night desk')
+    expect(text('Tracker').value).toBe('')
+    expect(host.querySelector('[aria-label="Remove the fact owner"]')).toBeNull()
+  })
+
   it('has no status until the person says, stores the one chosen, and a second press takes it off', () => {
     show('coder')
     open()

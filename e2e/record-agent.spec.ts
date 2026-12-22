@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CANCEL, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { CANCEL, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * Record as a program drives it, on a tab that a person has open in Basic at 1280 x 720. The action reaches the
@@ -26,6 +27,11 @@ const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', 
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 /** The buttons of the corner as they read, the time left out. */
 const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 
 /** One word of record, as a program sends it: what the page answers. */
 const agentSends = (page: Page, word: string) => page.evaluate(async (does) => ((await window.__app.remote.applyAndTell([{ type: 'record', do: does }])) as Array<{ did: string }>)[0].did, word)
@@ -75,7 +81,7 @@ test('a program starts a take, adds a shape, stops, plays and discards; the corn
   await page.waitForTimeout(1500)
 
   expect(await agentSends(page, 'stop')).toMatch(/^Stopped: a take of \d+(\.\d)? s is held\. Send "play" to show it or "discard" to forget it\. The person saves it as a film with Save beside Play\.$/)
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   const held = await take(page)
   expect(held?.state).toBe('held')
   expect(held?.seconds).toBeGreaterThanOrEqual(2)
@@ -97,7 +103,7 @@ test('a program starts a take, adds a shape, stops, plays and discards; the corn
   await page.keyboard.press('Escape')
   await expect.poll(async () => (await take(page))?.state).toBe('held')
   expect(await shapes(page)).toBe(before)
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
 
   expect(await agentSends(page, 'discard')).toBe('Discarded: no take is held. Send "start" to record again.')
   expect(await reads(page)).toEqual([RECORD])
@@ -136,7 +142,7 @@ test('a program ends the replay that it started; a list in the middle of a repla
   expect(stopped.took).toBeLessThan(1000)
   expect(stopped.state).toBe('held')
   expect(await drawing(page)).toEqual(mine)
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   expect(await hand(page)).toBe('free')
   await page.screenshot({ path: test.info().outputPath('agent-stopped-replay.png') })
 
@@ -182,7 +188,7 @@ test('a program’s stop cancels the film that is being made of the take: no fil
   expect(await agentSends(page, 'stop')).toMatch(/^Stopped the saving: nothing was saved\. The take of \d+(\.\d)? s is held\. Send "play" to show it or "discard" to forget it\.$/)
   // The window stands with its choices again, as after the person's own key: the hand is in a dialog until it is closed.
   expect([await hand(page), (await take(page))?.state]).toEqual(['in a dialog', 'held'])
-  expect((await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(async () => (await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))).toEqual(HELD)
   expect(await drawing(page)).toEqual(mine)
   await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
   await exportWindow(page).getByRole('button', { name: /^Cancel/ }).click()
@@ -208,7 +214,7 @@ test('a take that the person began is theirs to forget: a program’s discard an
   await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
   await page.waitForTimeout(2500)
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   const before = await drawing(page)
 
   expect(await agentSends(page, 'discard')).toBe(`refused: The person began this take, so a program does not discard it. ${theirs}`)
@@ -216,7 +222,7 @@ test('a take that the person began is theirs to forget: a program’s discard an
   expect(await agentSendsList(page, leaveAndComeBack)).toEqual([LEAVING_REFUSED, LEAVING_REFUSED])
   await expect(tab(page, RECORD)).toHaveAttribute('aria-selected', 'true')
   expect((await take(page))?.state).toBe('held')
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await page.screenshot({ path: test.info().outputPath('persons-take-kept.png') })
 
   // Play still plays it, by the person's press and by a program's word; no answer offers the word discard.
@@ -307,13 +313,13 @@ test('a take that the person begins by their own presses while a list of poses i
   await corner(page).getByRole('button', { name: RECORD }).click()
   await page.waitForTimeout(500)
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   expect(await listSaid()).toBeNull()
 
   await expect.poll(listSaid, { timeout: 20_000 }).toEqual(['done', 'done', 'done', 'done', LEAVING_REFUSED])
   await expect(tab(page, RECORD)).toHaveAttribute('aria-selected', 'true')
   expect((await take(page))?.state).toBe('held')
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await page.screenshot({ path: test.info().outputPath('take-in-mid-list-kept.png') })
   expect(errors).toEqual([])
 })

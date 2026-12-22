@@ -9,16 +9,19 @@ import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } fro
 import { askedPart, openSettingsAt } from './openAt'
 import type { SettingsPart } from './part'
 import {
+  chooseMine,
+  chooseThere,
   choiceStands,
   closedOverRefusal,
   closingSendsAgain,
   draftRefused,
-  dropStyleDraft,
   forgetStyle,
   keepInBound,
   keepStyle,
   keepStyleDraft,
+  keepThereRests,
   onStyleRefused,
+  ownAskedOverDraft,
   readStyle,
   sendAgainOverWhatStood,
   styleOutOfSight,
@@ -55,12 +58,15 @@ let standing = 0
  * the part with the text. Over a text that was refused already Settings stays closed: the text is held. Where
  * a closing by a door would send it once more (./styleDraftHeld.ts `closingSendsAgain`), the part asks as a door
  * does (`sendAgainOverWhatStood`): a door that asked in this opening has the answer already, and no second
- * asking goes out. Settings opened again before the answer: that opening sees to the text.
+ * asking goes out. Settings opened again before the answer: that opening sees to the text. While the app's own
+ * text, asked back over the typed one, is on its way (`ownAskedOverDraft`), nothing is sent: the typed text is
+ * not sent behind the press that put it away, and it stays held where the server refuses that keep.
  */
 function goneWithSettings(): void {
   const held = useStyleHeld.getState()
   styleOutOfSight()
   if (held.draft === null) return held.onItsWay ? undefined : forgetStyle()
+  if (ownAskedOverDraft(held)) return
   if (!draftRefused(held)) {
     return void keepStyle(held.draft).then((kept) => {
       if (!kept && useUI.getState().dialog !== 'settings') openSettingsAt(AGENT_STYLE_PART_ID)
@@ -145,17 +151,18 @@ function AgentStylePart() {
           if (text !== held.text && text !== refusal?.text) void keepStyle(text)
         }}
       />
-      <p className="settings__flag-whose" role="status">
+      {/* A refusal is read as text, not as a note under the field. */}
+      <p className={refusal ? 'settings__flag-whose settings__flag-not-kept' : 'settings__flag-whose'} role="status">
         {refusal?.says ?? styleSays(held)}
       </p>
       {/* The choice is over what the server holds now: it comes once the server has said so since Settings opened. */}
       {read && choiceStands({ draft, refusal }) && (
         <span className="settings__answers settings__flag-reset">
-          {/* While an answer is on its way the two rest, greyed as the button under them: the field then holds what the server answers. */}
-          <Button size="sm" aria-disabled={resting || undefined} onClick={() => !resting && void keepStyle(draft, true)}>
+          {/* While an answer is on its way the two rest, greyed as the button under them: the field then holds what the server answers. A press asks the holder whether it rests. */}
+          <Button size="sm" aria-disabled={resting || undefined} onClick={chooseMine}>
             {KEEP_MINE}
           </Button>
-          <Button size="sm" aria-disabled={resting || undefined} onClick={() => !resting && dropStyleDraft()}>
+          <Button size="sm" aria-disabled={keepThereRests({ draft, onItsWay }) || undefined} onClick={chooseThere}>
             {KEEP_THERE}
           </Button>
         </span>

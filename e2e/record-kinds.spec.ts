@@ -2,8 +2,9 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CANCEL, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { CANCEL, DISCARD, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * The kinds and the sizes of the film of a take, in the Export window on The recording, by a real pointer at
@@ -22,6 +23,11 @@ const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, ex
 /** The corner as it stands in the page, under the Export window too. */
 const cornerInPage = (page: Page) => page.locator('.record-corner')
 const reads = async (page: Page) => (await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', exact: true })
 const exportButton = (page: Page) => exportWindow(page).getByRole('button', { name: /^Export / })
@@ -58,7 +64,7 @@ async function take(page: Page, rest = 700): Promise<number> {
   await page.waitForTimeout(rest)
   await corner(page).getByRole('button', { name: STOP }).click()
   const length = Date.now() - began
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   return length
 }
@@ -168,7 +174,7 @@ test('A GIF in Full HD is 1920 by 1080 with fifteen pictures a second, as long a
   expect(Math.abs(said.pictures - (length / 1000) * 15)).toBeLessThan(2 + length / 10_000)
   expect(Math.abs(said.ms - length)).toBeLessThan(length / 10)
   await expect(exportWindow(page)).toBeHidden()
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
   keepForALook(await download.path(), 'take.gif', { ...said, bytes: bytes.length, takeMs: length, madeInMs: made })
@@ -257,7 +263,7 @@ for (const format of ['gif', 'webm'] as const) {
       expect(JSON.parse(await person(page))).toMatchObject({ held: true })
       if (ends === 'Cancel') await exportWindow(page).getByRole('button', { name: /^Cancel/ }).click()
       else await page.evaluate(() => window.__app.useUI.getState().openDialog(null))
-      await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+      await expect.poll(() => reads(page)).toEqual(HELD)
       await expect.poll(saysStopped).toBe(true)
       await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
       await viewAtRest(page)
@@ -322,7 +328,7 @@ test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds
   await page.mouse.up()
   await page.waitForTimeout(900)
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
 
   const tick = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
@@ -332,7 +338,7 @@ test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds
     await exportButton(page).click()
     const path = await (await coming).path()
     await expect(exportWindow(page)).toBeHidden()
-    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    await expect.poll(() => reads(page)).toEqual(HELD)
     return { bytes: readFileSync(path), path }
   }
   await openOnTake(page)

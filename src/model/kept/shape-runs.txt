@@ -402,6 +402,7 @@ threat-trust-line {"role":"none","takes":0.2,"varies":0.3}
 threat-asset {"role":"none","takes":0.2,"varies":0.3}
 threat-control {"role":"none","takes":0.2,"varies":0.3}
 threat-actor {"role":"none","takes":0.2,"varies":0.3}
+threat-stride {"role":"none","takes":0.2,"varies":0.3}
 threat-legend {"role":"none","takes":0.2,"varies":0.3}
 threat-and {"role":"none","takes":0.2,"varies":0.3}
 threat-or {"role":"none","takes":0.2,"varies":0.3}

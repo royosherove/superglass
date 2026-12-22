@@ -1,7 +1,8 @@
 import { nameInMarks, nameInMarksWhole } from '../../api/labelSaid'
 import type { Slides } from '../../commands/slides'
 import { PLAY_KEY } from '../../factory/words/playKey'
-import { RECORD } from '../record/recordWords'
+import { NAME } from '../../name.mjs'
+import { RECORD, RECORDINGS } from '../record/recordWords'
 
 /**
  * The words of the modes a person can put the window in (the factory on the whole screen, presenting, and
@@ -166,3 +167,9 @@ export function leaveBuildOnlyFirst(key: string): string {
 export const RECORD_KEYWORDS = 'take film'
 /** Why it is greyed in AI factory. */
 export const RECORD_IN_BASIC = 'Record belongs to the Basic interface'
+
+/** The command that opens the list of the kept recordings, what the palette finds it by beside its title, and why it is greyed. */
+export const RECORDINGS_COMMAND = { command: 'view.recordings', title: RECORDINGS } as const
+export const RECORDINGS_KEYWORDS = 'takes kept'
+export const RECORDINGS_WITH_RECORD = 'Turn Record on to see its recordings'
+export const RECORDINGS_NEED_SERVER = `Recordings are kept when ${NAME.display} runs from its own server on this computer`

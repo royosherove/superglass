@@ -401,6 +401,7 @@ threat-trust-line 67607c8717bc459b
 threat-asset c5cd0d178e8d7a1b
 threat-control f6818c40a2283444
 threat-actor c2962195f46d6d69
+threat-stride ee74583c43d4c960
 threat-legend e5559cc9e43ee8dd
 threat-and c710a7e24fb2e2ee
 threat-or 6d88444dbd7b1951

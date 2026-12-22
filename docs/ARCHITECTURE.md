@@ -429,7 +429,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | inside | `src/model/insideEnds.ts`, `src/scene/inside/*`, `src/ui/inside/*` | the ways in and out of a diagram inside a shape: the shape inside that an end of a connector says (`EdgeEnd.inside`) and the place on that shape's outline where its arrow stands when a person put it there (`EdgeEnd.insideAt`), the end marks and the rim arrows the stage draws of it, and the lists that set it |
 | diagrams in tabs | `src/docTabs/*`, `src/ui/docTabs/*` | several diagrams open at once, each in a tab: the pure rules of the strip, of where an opening lands and of what is remembered beyond the page; the strip, its commands and the keeper of what a tab holds while it is not in front (§4.7) |
 | a linked diagram | `src/model/linkedDiagram.ts`, `src/model/linkAddress.ts`, `src/scene/linkFollower.ts`, `src/ui/docTabs/linked.ts`, `src/ui/linkedDiagram/*`, `src/ui/linked/*`, `src/remote/linked.ts`, `server/linked.ts`, `server/outside.ts` | the Diagram shape, which links to another diagram by a path in the workspace or by an https address: the one reader of a link, who follows it, the question a person is asked before an address is downloaded, and the server's one way out to an address that a request names (§4.10) |
-| kept recordings | `server/recordings.ts`, `server/recordingsRoute.ts`, `server/keptFolder.ts` | the folder `.recordings` of a workspace, where the server keeps recordings of the canvas: each as the bytes that came, under a name that the server makes, with a small head beside it (the drawing's name, when it was made, its length, and the weight as the server counted it); 100 recordings, 50 MB each and 500 MB together, and nothing is removed until one is forgotten; the four addresses `POST /api/recordings/keep`, `list`, `read` and `forget`, which answer only the app's own page (`pressRefusal` of `server/ownPage.ts`); the server counts the bytes of a recording as they arrive and never reads what it holds; `server/keptFolder.ts` has what every folder that the server keeps in a workspace needs: made for this user alone and out of git, each file written through a temporary name, read to a bound and never through a link, and counted |
+| kept recordings | `server/recordings.ts`, `server/recordingsRoute.ts`, `server/keptFolder.ts` | the folder `.recordings` of a workspace, where the server keeps recordings of the canvas: each as the bytes that came, under a name that the server makes, with a small head beside it (the drawing's name, when it was made, its length, and the weight as the server counted it); 100 recordings, 50 MB each and 500 MB together, and nothing is removed until one is forgotten; the four addresses `POST /api/recordings/keep`, `list`, `read` and `forget`, which answer only the app's own page (`pressRefusal` of `server/ownPage.ts`); the page asks `keep`, `list` and `forget` in one file, `src/record/takesKept.ts`, which reads every answer field by field and has a take written as bytes by a worker (`src/record/takesKept.worker.ts`), and `src/record/keptTakeBounds.ts` holds what the server and the page both read: the folder's name, the weight of a head and the letters of a name; the server counts the bytes of a recording as they arrive and never reads what it holds; `server/keptFolder.ts` has what every folder that the server keeps in a workspace needs: made for this user alone and out of git, each file written through a temporary name, read to a bound and never through a link, and counted |
 | packs | `builtin/*`, `src/packs/*`, `src/art/shippedSets.ts`, `src/model/runRow.ts`, `src/model/simRow.ts`, `src/model/kept/*`, `src/art/kept/*`, `scripts/shape-files.mjs`, `src/extend/packs/*`, `server/packs.ts` | folders that bring shapes and icon sets: the packs that come with the app, which hold every shape of the catalogue and every icon set; their one loader and the one reader of a shape's file; the kept lists that hold the catalogue as it is; and a pack a person copies into a workspace, read by the server (§4.21, "Packs") |
 | wrap | `src/model/wrap.ts`, `src/model/unwrap.ts`, `src/ui/wrap/*` | "Wrap the selection in a new shape" and "Unwrap this shape": a plan first, so that a dialog can say beforehand what would be done, then the edit; the dialog and the two commands |
 | connectors | `src/ui/connectors/*` | connectors in a person's hand: "Tidy the connectors" and "Arrange the shapes" (`arrange/`), the commands of a connector's bend points and the rule that no gesture leaves a right-angled connector looping back on itself (`handling/`), the look that follows what a connector is in a run, a bar as an end and where a label stands along its line (`look/`) |
@@ -3780,6 +3780,39 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
     `src/files/pack.ts` has its bytes in hand for them; where they are not here the export says the sentence
     of the canvas, not that a shape lacks a picture. The picture of chosen shapes alone leaves the group of
     the sheets out, and the canvas picture with it.
+- **A picture on the top of a shape** (`src/scene/nodes/ShapeFace.tsx`). The style of a shape may name a
+  picture of the table of files (`picture`, with `pictureTile` for the width of one tile, 40 where none is
+  said). `shapeFacePicture` of `src/model/pictureFill.ts` is the one function that answers which shape draws
+  it on the stage: a box, a rounded box, an ellipse, a hexagon, a diamond and a parallelogram. An icon, a
+  picture shape, a text, a figure, a model shape and a zone keep the word and show their colour. No menu and
+  no operation lays the word yet: a file that holds it is drawn.
+  - `NodeMesh.tsx` mounts one `ShapeFace` beside the body of such a shape (`wornPicture.ts` reads the entry
+    and the tile). Once the picture is drawn the face is one flat mesh of the piece that `flatTop` of
+    `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by
+    hand and under the name. It is not lit, takes no pointer, throws no shadow and is as faint as its shape
+    (`usePresencePaint`). The colour of the shape shows through the see-through parts of the picture.
+  - The repeat stands in the coordinates of the piece (`shapeFacePiece.ts`): a point `x` units east and `z`
+    units south of the corner of the shape at the least x and the least z stands `x / tile` tiles across and
+    `z / (tile / proportion)` tiles down. So the tiles turn with the shape, a shape of any width has the
+    triangles of a small one, and the texture is never told a repeat. Shapes of one kind, size, tile and
+    proportion share one piece, which leaves the card with the last of them.
+  - The shapes of one stage that wear one picture share everything else (`shapeFaceTable.ts`). One of them
+    holds the picture for all: it asks the bytes through `useSeatPicture` of `src/remote/files.ts`, the door
+    of the canvas picture with the sentence of the seat handed in, so the first bytes prove a PNG, a JPEG, a
+    GIF or a WebP within the bound of a picture shape before anything is drawn. It loads the picture once,
+    asks the count of picture shapes once a frame (`useFacePictureShare`: in hand where one of its shapes is
+    selected, as far as the nearest), and takes its turn to be drawn. The others draw the one twin that it
+    says (`holdSharedTwin` of `imageTextures.ts`). 2,000 shapes of one picture are one texture, one weight
+    in the count and one claim a frame. When the holder goes, another shape holds the picture and what was
+    drawn stays meanwhile.
+  - Where the picture is not drawn (its file is not here, its bytes prove no picture, it breaks a bound, it
+    cannot be read, the stage gives it no share) the shapes show their colour and the page says one sentence
+    a picture, however many shapes wear it (`shapeFaceSays.ts`).
+  - A shape that says a picture and a gradient draws the picture alone: `NodeMesh.tsx` hands its body no
+    run, whether the bytes have come or not, and the file keeps both words.
+  - The embedded viewer and Present mount the same shapes, so they draw the face too. Tests:
+    `src/scene/nodes/ShapeFace.test.tsx`, `shapeFaceSays.test.ts`, the last rows of
+    `src/model/pictureFill.test.ts` and of `src/remote/files.canvas.test.tsx`, and `e2e/shape-face.spec.ts`.
 - **Tests**: beside the code (`src/model/startView.test.ts`, the tests of `src/ui/canvas`,
   `src/scene/overlay/canvasRows.test.tsx`, `src/commands/defs/canvas.test.ts`), and
   `server/render.startView.test.ts` for a picture the server takes of a drawing that has a start view. The

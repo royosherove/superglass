@@ -2,8 +2,9 @@ import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
+import { PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * Record keeps the data flow, by a real pointer at 1280 x 720. A person records while the flow plays, pauses the
@@ -30,6 +31,11 @@ async function savedFilm(page: Page) {
 }
 
 const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 /** Play and Pause of the data flow, on its bar. */
 const playOfFlow = (page: Page) => page.locator('[data-testid="flow-bar"] button[aria-keyshortcuts="Space"]')
 
@@ -107,7 +113,7 @@ test('a take keeps the data flow: Play of the take shows the packets moving, sta
   await page.waitForTimeout(900)
   await corner(page).getByRole('button', { name: STOP }).click()
   const length = Date.now() - began
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
 
   // The person goes on with their own flow and pauses it: that is what they must find again.
   await page.waitForTimeout(400)
@@ -146,7 +152,7 @@ test('a take keeps the data flow: Play of the take shows the packets moving, sta
   })
   if (writes) {
     const download = await savedFilm(page)
-    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    await expect.poll(() => reads(page)).toEqual(HELD)
     await viewAtRest(page)
     expect(await flowOfPerson(page)).toBe(before)
     // The film itself, for a look at it, where the run names a folder for it: with the times of the pause and of the play after it.
@@ -156,7 +162,7 @@ test('a take keeps the data flow: Play of the take shows the packets moving, sta
       console.log(`said: paused at ${paused} ms, played on at ${played} ms, a take of ${length} ms`)
       // A second film of the same take, to hold beside the first.
       copyFileSync(await (await savedFilm(page)).path(), join(look, 'take-again.mp4'))
-      await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+      await expect.poll(() => reads(page)).toEqual(HELD)
     }
   }
   expect(errors).toEqual([])

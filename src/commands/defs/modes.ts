@@ -1,3 +1,4 @@
+import { takeListOpens, toggleTakeList, useTakesListed } from '../../record/takesListed'
 import { useUI } from '../../store/uiStore'
 // Loading it also starts what follows the store's flag and closes the windows of the distraction-free build.
 import { beginBuildOnly, leaveBuildOnly } from '../../ui/modes/buildOnly'
@@ -13,6 +14,10 @@ import {
   MODES,
   RECORD_IN_BASIC,
   RECORD_KEYWORDS,
+  RECORDINGS_COMMAND,
+  RECORDINGS_KEYWORDS,
+  RECORDINGS_NEED_SERVER,
+  RECORDINGS_WITH_RECORD,
 } from '../../ui/modes/words'
 import { toast, untoast } from '../context'
 import { inFactory, onlyIn } from '../interface'
@@ -98,6 +103,7 @@ function commands(): CommandDef[] {
     },
     ...onlyIn('factory', [buildOnly()]),
     record(),
+    recordings(),
   ]
 }
 
@@ -118,6 +124,23 @@ function record(): CommandDef {
     enabled: () => inBasic() && !useUI.getState().presenting,
     checked: () => useUI.getState().record,
     meta: { only: 'basic', unavailable: () => (inBasic() ? BUILD_ONLY_WHILE_PRESENTING : RECORD_IN_BASIC) },
+  }
+}
+
+/**
+ * The list of the kept recordings, open and, run again, closed (src/ui/record/TakeList.tsx). It runs while the
+ * tab Record is on and a folder of recordings answers the page. It has no key.
+ */
+function recordings(): CommandDef {
+  return {
+    id: RECORDINGS_COMMAND.command,
+    title: RECORDINGS_COMMAND.title,
+    group: 'View',
+    keywords: RECORDINGS_KEYWORDS,
+    run: toggleTakeList,
+    enabled: takeListOpens,
+    checked: () => useTakesListed.getState().open,
+    meta: { only: 'basic', unavailable: () => (useUI.getState().record ? RECORDINGS_NEED_SERVER : RECORDINGS_WITH_RECORD) },
   }
 }
 

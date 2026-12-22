@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { accessSync, constants, rmSync } from 'node:fs'
 import path from 'node:path'
+import { HEAD_MOST_BYTES, NAME_MOST_LETTERS, RECORDINGS_FOLDER } from '../src/record/keptTakeBounds'
 import { TAKE_MOST_MS } from '../src/record/take'
 import { TAKE_MOST_BYTES } from '../src/record/takeWritten'
 import { bytesOf, countOf, folderMade, inFolderHeld, isOwnFile, layFile, lookAt, namesOf, ownFolderAt, seenAt, textOf } from './keptFolder'
@@ -37,8 +38,8 @@ import type { FolderCount, FolderNames } from './keptFolder'
  * arrive together never pass a bound together.
  */
 
-/** The folder's name in the workspace. */
-export const RECORDINGS_FOLDER = '.recordings'
+/** The folder's name in the workspace, the weight of a head and the letters of a name: the page reads them too. */
+export { HEAD_MOST_BYTES, NAME_MOST_LETTERS, RECORDINGS_FOLDER }
 
 /** How much the folder keeps. */
 export interface Bounds {
@@ -51,12 +52,6 @@ export interface Bounds {
 }
 
 export const BOUNDS: Bounds = { takes: 100, takeBytes: TAKE_MOST_BYTES, folderBytes: 500 * 1024 * 1024 }
-
-/** The most the head that comes beside a recording may weigh, in bytes. */
-export const HEAD_MOST_BYTES = 512
-
-/** How many letters of a drawing's name the head keeps. */
-export const NAME_MOST_LETTERS = 80
 
 const VERSION = 1
 

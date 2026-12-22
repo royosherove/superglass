@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasGlyph } from '../glyphs'
-import { CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS, runsLike } from './defaults'
-import type { NewNodeInput } from './defaults'
+import { AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS, layCopiedConcepts, runsLike } from './defaults'
+import type { ConceptSpec, NewNodeInput } from './defaults'
 import {
   AUTO_SOURCE,
   BUILT_IN_SCENARIOS,
@@ -19,6 +19,7 @@ import {
   FAMILY_FACTS,
   isBadOutcome,
   kindsOf,
+  layCopiedRuns,
   LINK_ROLE_STYLE,
   nodeFactoryDefaults,
   OUTCOME_TONES,
@@ -37,6 +38,7 @@ import OLD_DELIVERY from '../persistence/testing/old/dev-workflow.arch3d.json?ra
 import { NAMED_AGENTS } from '../testing/namedAgents'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, LinkRole, NodeFactory, NodeItem, Scenario, ShapeKind, WhatIf } from './types'
 import { itByTheClock } from '../testing/time'
+import { copiedShapeId } from '../packs/id'
 
 /*
  * The specification is docs/design/ai-factory-core.md, section 2.4, as docs/design/ai-factory-spec.md 3.2 revises
@@ -120,7 +122,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['ci-fixer-agent', { takes: min(5), tokens: 30_000, cost: 0.45, laps: 3 }],
   ['verifier-agent', { takes: min(5), tokens: 40_000, cost: 0.6, outcomes: { passed: 0.85, failed: 0.15 }, flaws: 0, catches: 0.6 }],
   ['watchdog', { takes: 30, tokens: 2_000, cost: 0.03, flaws: 0 }],
-  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox e2b docker-sandboxes factory-stage boundary tenant identity kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group net-site net-rack net-vlan open-factory-configuration open-factory-scorer open-factory-benchmark gauge metric counter rate threshold programs-config-file programs-data-file programs-log-file programs-environment-variable data-lake threat-external-entity threat-process threat-multi-process threat-data-store threat-trust-boundary threat-trust-line threat-asset threat-control threat-actor threat-legend threat-and threat-or threat-step', { role: 'none' }],
+  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox e2b docker-sandboxes factory-stage boundary tenant identity kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group net-site net-rack net-vlan open-factory-configuration open-factory-scorer open-factory-benchmark gauge metric counter rate threshold programs-config-file programs-data-file programs-log-file programs-environment-variable data-lake threat-external-entity threat-process threat-multi-process threat-data-store threat-trust-boundary threat-trust-line threat-asset threat-control threat-actor threat-stride threat-legend threat-and threat-or threat-step', { role: 'none' }],
   ['spawn-sub-agents', { sends: 'all' }],
   ['agent-session', { by: 'system', tokens: 0, cost: 0, takes: 0 }],
   ['tool-call', { by: 'system', tokens: 0, cost: 0, takes: 2 }],
@@ -1886,6 +1888,41 @@ describe('the facts to say about a shape', () => {
     expect(of({ concept: 'reviewer' })).toEqual(keys('People'))
     expect(of({ kind: 'person' })).toEqual(keys('People'))
     expect(of({ kind: 'roundedBox' })).toEqual(['status', 'notes'])
+  })
+
+  /** The concepts that are said things about as another family than the one they run as, and that family. */
+  const SAID_AS: Readonly<Record<string, keyof typeof FAMILY_FACTS>> = { 'agent-step': 'Agents', 'human-step': 'Work and code' }
+  const offered = (concept: string) => factsFor(alone({ concept }).node)
+
+  it('offers a human step the rows of a piece of work: where it is tracked and who holds it', () => {
+    expect(offered('human-step').map((fact) => fact.label)).toEqual(['Tracker', 'Owner', 'Status', 'Notes'])
+    expect(offered('human-step')).toBe(FAMILY_FACTS['Work and code'])
+  })
+
+  it('offers the same to a shape whose file says that it is like a human step', () => {
+    const warden = copiedShapeId('drills', 'fire-warden')!
+    const lay = (shapes: ConceptSpec[]) => {
+      layCopiedConcepts(shapes)
+      layCopiedRuns(new Map())
+    }
+    lay([{ ...conceptById('human-step')!, id: warden, name: 'Fire warden', group: 'People', like: 'human-step' }])
+    try {
+      expect(offered(warden)).toBe(offered('human-step'))
+    } finally {
+      lay([])
+    }
+    expect(offered(warden).map((fact) => fact.key)).toEqual(['status', 'notes'])
+  })
+
+  it('offers every other shape of the catalogue what the family that it runs as offers', () => {
+    const catalogue = [...CONCEPTS, ...AWS_CONCEPTS]
+    for (const { id, group } of catalogue) {
+      const like = runsLike(id)
+      const family = Object.hasOwn(SAID_AS, like) ? SAID_AS[like] : (CONCEPT_DEFAULTS[like]?.as ?? group)
+      expect(offered(id), id).toBe(FAMILY_FACTS[family as keyof typeof FAMILY_FACTS])
+    }
+    // The two, and the one shape of AWS that is like a human step: people label data there.
+    expect(catalogue.filter(({ id }) => Object.hasOwn(SAID_AS, runsLike(id))).map(({ id }) => id)).toEqual(['agent-step', 'human-step', 'aws-sagemaker-ground-truth'])
   })
 })
 

@@ -73,8 +73,10 @@ import { IDLE_FLAGS, useNodeFlags } from './nodeState'
 import { noteOnStage, noteRing, ringLeftWith } from './onStage'
 import type { NodeFlags } from './nodeState'
 import { createPresence, PresenceContext, setPresence } from './presence'
+import { ShapeFace } from './ShapeFace'
 import { STACK_STEP, stackRank } from './stacking'
 import { wireByHand, wiredByHand } from './wireLine'
+import { useWornPicture } from './wornPicture'
 
 /**
  * A shape that can be pointed at is solid: whatever the press on it turns out to mean (a selection, the start
@@ -319,11 +321,17 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     step()
   })
 
+  // The picture that the file says for the flat top of a plain shape: drawn by a piece of its own beside the body.
+  const worn = useWornPicture(node)
+
   // The run of a fill that runs from one colour into another, asked when one of its words changes and of the shape
   // as it stands here: a fill that a step of a story or a later phase gives is in it. A style with no fill has none.
   const { fill, fillFrom, fillTo, fillDirection } = style
+  // A shape that wears a picture on its top draws the picture and no run: its body and its rounded edge show the
+  // one fill, whether the bytes of the picture have come or not, so nothing changes when they come.
+  const tiled = worn !== null
   // oxlint-disable-next-line react/exhaustive-deps -- of `style` the four words alone are read
-  const run = useMemo(() => (typeof fill === 'string' ? shapeFillRun({ kind, style }) : undefined), [kind, fill, fillFrom, fillTo, fillDirection])
+  const run = useMemo(() => (typeof fill === 'string' && !tiled ? shapeFillRun({ kind, style }) : undefined), [kind, fill, fillFrom, fillTo, fillDirection, tiled])
 
   const { selected, hovered } = flags
   // The shape that a view starts at is outlined as a selected one is, in the colour of the start; a selection of a person's own comes first.
@@ -382,6 +390,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
         {wire && <NodeWire wire={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture nodeId={node.id} src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
+        {worn && <ShapeFace nodeId={id} kind={kind} size={size} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} />}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
         {/*
           Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes.

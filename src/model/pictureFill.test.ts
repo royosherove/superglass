@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileTable } from '../files/table'
 import { DEFAULT_NODE_STYLE, DEFAULT_SETTINGS } from './defaults'
-import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture } from './pictureFill'
+import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapeFacePicture, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture } from './pictureFill'
 import type { DocSettings, NodeStyle, ShapeKind } from './types'
 
 const HASH = 'ab'.repeat(32)
@@ -205,5 +205,26 @@ describe('withCanvasPicture: the two words of the canvas, laid and taken off', (
     withCanvasPicture(given, undefined)
     withCanvasPicture(given, 'f7', 90)
     expect(JSON.stringify(given)).toBe(before)
+  })
+})
+
+describe('shapeFacePicture: the picture that a shape draws on its top on the stage', () => {
+  /** A shape of a kind that says the picture of the table and a tile of 60. */
+  const wearing = (kind: ShapeKind, more: Partial<NodeStyle> = {}) => ({ kind, ...shape({ picture: 'f1', pictureTile: 60, ...more }) })
+
+  it.each<ShapeKind>(['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram'])('a %s draws the picture that its style names', (kind) => {
+    expect(shapeFacePicture(doc, wearing(kind))).toEqual({ id: 'f1', entry: FILES.f1, tile: 60 })
+  })
+
+  it.each<ShapeKind>(['zone', 'art', 'image', 'text', 'cylinder', 'cloud', 'person', 'note'])('a %s keeps the word and draws none', (kind) => {
+    const worn = wearing(kind)
+    expect(shapeFacePicture(doc, worn)).toBeUndefined()
+    expect(worn.style.picture).toBe('f1')
+  })
+
+  it('draws none where the style names no picture, an entry that is not there, or a file that is no picture', () => {
+    expect(shapeFacePicture(doc, { kind: 'box', ...shape({}) })).toBeUndefined()
+    expect(shapeFacePicture(doc, wearing('box', { picture: 'f9' }))).toBeUndefined()
+    expect(shapeFacePicture(doc, wearing('box', { picture: 'f2' }))).toBeUndefined()
   })
 })

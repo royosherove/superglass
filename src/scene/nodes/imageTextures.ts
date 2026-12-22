@@ -228,6 +228,14 @@ export function pixelsOnCard({ texture }: LoadedImage): number {
   return width * height
 }
 
+/** A copy of a texture that repeats along both sides: it shares the decoded picture with the texture it was made of. */
+function repeatingCopyOf(texture: Texture): Texture {
+  const made = texture.clone()
+  made.wrapS = made.wrapT = RepeatWrapping
+  made.needsUpdate = true
+  return made
+}
+
 /**
  * A twin of the texture of a picture that has loaded, which repeats along both sides: for a picture that fills
  * the canvas in tiles. It shares the decoded picture with the texture it was made of, and is a copy of its own on
@@ -235,13 +243,32 @@ export function pixelsOnCard({ texture }: LoadedImage): number {
  * name of its own. Let go when its picture changes and when whoever asked goes away. Null for no picture.
  */
 export function useRepeatingTwin(image: LoadedImage | null): Texture | null {
-  const twin = useMemo(() => {
-    if (image === null) return null
-    const made = image.texture.clone()
-    made.wrapS = made.wrapT = RepeatWrapping
-    made.needsUpdate = true
-    return made
-  }, [image])
+  const twin = useMemo(() => (image === null ? null : repeatingCopyOf(image.texture)), [image])
   useEffect(() => () => twin?.dispose(), [twin])
   return twin
+}
+
+/** The one twin of a texture that all who lay its picture by coordinates of their own share, and how many hold it. */
+const sharedTwins = new WeakMap<Texture, { twin: Texture; holders: number }>()
+
+/**
+ * The repeating twin of the picture `image` that every holder shares: one, however many hold it, made for the
+ * first. Nobody writes a repeat or an offset into it: a holder lays the repeat in the coordinates of what it
+ * draws. Each holder gives it back once (`giveBackSharedTwin`).
+ */
+export function holdSharedTwin(image: LoadedImage): Texture {
+  const kept = sharedTwins.get(image.texture) ?? { twin: repeatingCopyOf(image.texture), holders: 0 }
+  kept.holders += 1
+  sharedTwins.set(image.texture, kept)
+  return kept.twin
+}
+
+/** Said once by each holder of the shared twin of `image`: the twin leaves the card with its last holder. */
+export function giveBackSharedTwin(image: LoadedImage): void {
+  const kept = sharedTwins.get(image.texture)
+  if (kept === undefined) return
+  kept.holders -= 1
+  if (kept.holders > 0) return
+  sharedTwins.delete(image.texture)
+  kept.twin.dispose()
 }

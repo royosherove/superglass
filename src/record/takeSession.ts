@@ -3,28 +3,35 @@ import { filmWasEnded, saveTakeFilm } from '../export/recording'
 import type { TakeFilmChoice } from '../export/recording'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { SAVING_STOPPED } from '../ui/record/recordWords'
+import { NOT_KEPT, SAVING_STOPPED } from '../ui/record/recordWords'
+import { RECORDINGS_FOLDER } from './keptTakeBounds'
 import { onItsDrawing, play } from './player'
 import type { Replay } from './player'
 import { record } from './recorder'
 import type { Recording } from './recorder'
 import type { Take } from './take'
+import { askForget, askKeep, askKeptList, folderAnswers, headOf, MOST_LISTED, takeWrittenAside } from './takesKept'
+import type { KeptWhy } from './takesKept'
 
 /**
  * The take in hand while the tab Record is on: none yet, being recorded, taken, being played, or being saved as
- * a film. One take at the most, in memory alone: Discard, leaving the tab and a reload end it, and nothing of it
- * is kept but the film that a saving hands to the browser.
+ * a film. One take at the most. When its recording ends, the server of the app keeps a copy of it in the folder
+ * of recordings of the workspace, where one answers: a take is sent nowhere before the folder has answered this
+ * page. Discard ends the take and forgets that copy; Close, leaving the tab and a reload end the take in hand,
+ * and the copy stays kept.
  */
 
 export type TakePhase = 'idle' | 'recording' | 'taken' | 'playing' | 'saving'
 
 interface TakeSession {
   phase: TakePhase
-  /** The take, from Stop until it is discarded. */
+  /** The take, from Stop until it leaves the hand. */
   take: Take | null
+  /** The name that the server gave the kept copy of the take; null while none is kept. */
+  kept: string | null
 }
 
-export const useTake = create<TakeSession>(() => ({ phase: 'idle', take: null }))
+export const useTake = create<TakeSession>(() => ({ phase: 'idle', take: null, kept: null }))
 
 let recording: Recording | null = null
 let replay: Replay | null = null
@@ -32,17 +39,83 @@ let replay: Replay | null = null
 let saving: AbortController | null = null
 /** Stops the watch for the tab being left; null while no take is in hand. */
 let stopWatchingTab: (() => void) | null = null
+/** The takes that were discarded: one whose keeping is on its way is forgotten the moment the server has named it. */
+const discarded = new WeakSet<Take>()
+
+/**
+ * True where forgetting recordings makes no room in a full folder: it lists no take, or it holds more names
+ * than are looked at while it lists fewer takes than it keeps. What fills it is not the app's to forget.
+ */
+async function othersFillIt(): Promise<boolean> {
+  const listed = await askKeptList()
+  return listed !== null && 'takes' in listed && (listed.takes.length === 0 || (listed.more && listed.takes.length < MOST_LISTED))
+}
+
+/** The name of the kept copy of a take whose keep brought no answer: the take that the list says was made at that time; null where it lists none. */
+async function keptUnanswered(made: number): Promise<string | null> {
+  const listed = await askKeptList()
+  return (listed !== null && 'takes' in listed && listed.takes.find((one) => one.made === made)?.take) || null
+}
+
+/** What is said where a folder answered and the take was not kept; null where no folder answers. */
+async function notKeptSaid(why: KeptWhy): Promise<string | null> {
+  if (why === 'no-folder') return null
+  if (why === 'full') return (await othersFillIt()) ? NOT_KEPT.fullOfOthers(RECORDINGS_FOLDER) : NOT_KEPT.full
+  if (why === 'too-large') return NOT_KEPT.tooLarge
+  if (why === 'cannot-keep') return NOT_KEPT.cannotWrite(RECORDINGS_FOLDER)
+  return NOT_KEPT.other
+}
+
+/**
+ * The take as the server names its kept copy; or the sentence why none is kept, null where nothing is to be
+ * said. The name that goes with it is of the drawing as the take left it. Nothing of the take is sent, and
+ * nothing is said, where no folder has answered this page, or once the take is discarded. Where the keep brings
+ * no answer, the list says whether the folder kept the take.
+ */
+async function sentToBeKept(take: Take): Promise<{ take: string } | { said: string | null }> {
+  const made = Date.now()
+  const { name } = take.states.at(-1)?.is ?? take.drawing
+  // The corner turns to Play before the take is written.
+  await new Promise((turned) => setTimeout(turned, 0))
+  if (discarded.has(take) || !(await folderAnswers())) return { said: null }
+  const bytes = await takeWrittenAside({ take, made })
+  if ('why' in bytes) return { said: bytes.why || NOT_KEPT.other }
+  if (discarded.has(take)) return { said: null }
+  const answer = await askKeep(bytes, headOf(name, made, take.length))
+  if (answer !== null && 'take' in answer) return answer
+  if (answer !== null && answer.status !== 0) return { said: await notKeptSaid(answer.why) }
+  const kept = await keptUnanswered(made)
+  return kept === null ? { said: NOT_KEPT.other } : { take: kept }
+}
+
+/**
+ * The recording has ended: the take is kept, with nothing to press. A take of no length is not kept. Nothing
+ * is said where it was kept, and nothing where no folder answers; one sentence where a folder answered and the
+ * take was not kept, also where its answer did not come. It holds nothing back: the take is played, saved, closed and discarded meanwhile. A take
+ * that was discarded meanwhile is forgotten the moment the server has named it.
+ */
+async function keepAtStop(take: Take): Promise<void> {
+  if (take.length <= 0) return
+  const answer = await sentToBeKept(take)
+  if ('take' in answer) {
+    if (discarded.has(take)) void askForget(answer.take)
+    else if (useTake.getState().take === take) useTake.setState({ kept: answer.take })
+  } else if (answer.said !== null && !discarded.has(take)) {
+    useUI.getState().toast(answer.said)
+  }
+}
 
 /** Record: a take begins. Nothing where one is in hand. */
 export function startTake(): void {
   if (useTake.getState().phase !== 'idle') return
   stopWatchingTab = useUI.subscribe((ui) => {
-    if (!ui.record) discardTake()
+    if (!ui.record) closeTake()
   })
   useTake.setState({ phase: 'recording', take: null })
   recording = record((take) => {
     recording = null
     useTake.setState({ phase: 'taken', take })
+    void keepAtStop(take)
   })
 }
 
@@ -117,12 +190,24 @@ export async function saveTake(choice: TakeFilmChoice, progress?: (fraction: num
   }
 }
 
-/** Discard: the take is gone, whatever was being done with it. The drawing stays as the person has it. */
-export function discardTake(): void {
+/**
+ * Close, and the tab or the corner leaving the page: the take leaves the hand, whatever was being done with it.
+ * Its kept copy stays in the folder. The drawing stays as the person has it.
+ */
+export function closeTake(): void {
   stopTake()
   stopWatchingTab?.()
   stopWatchingTab = null
-  useTake.setState({ phase: 'idle', take: null })
+  useTake.setState({ phase: 'idle', take: null, kept: null })
+}
+
+/** Discard: the take is gone, and its kept copy with it. */
+export function discardTake(): void {
+  stopTake()
+  const { take, kept } = useTake.getState()
+  if (take) discarded.add(take)
+  if (kept !== null) void askForget(kept)
+  closeTake()
 }
 
 /** Milliseconds to say beside the button: of the take that is being recorded, of the replay, or the length of the take. */

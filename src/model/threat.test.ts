@@ -19,8 +19,8 @@ import { restyleNode } from './themes'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
- * The shapes of the pack "Threat modelling" (builtin/threat). Six are plain: an external entity, a process, three
- * small marks (an asset, a security control, a threat actor) and an attack step. In every icon set each is its
+ * The shapes of the pack "Threat modelling" (builtin/threat). Seven are plain: an external entity, a process, four
+ * small marks (an asset, a security control, a threat actor, a kind of threat) and an attack step. In every icon set each is its
  * outline in its own colour, so a shape of a threat model holds its words whatever set the diagram uses. Five
  * the pack draws itself, a picture beside the shape's file: a multi-process, a data store, the two nodes of an
  * attack tree, AND and OR, and the Trust boundary line that flows cross. Two are zones, a region in every icon
@@ -35,6 +35,7 @@ const SHAPES = [
   { id: 'threat-asset', name: 'Asset mark', label: 'A01', kind: 'box', size: MARK, fill: '#ffd23f' },
   { id: 'threat-control', name: 'Security control mark', label: 'C01', kind: 'box', size: MARK, fill: '#2fc55e' },
   { id: 'threat-actor', name: 'Threat actor mark', label: 'TA01', kind: 'box', size: MARK, fill: '#c92a2a' },
+  { id: 'threat-stride', name: 'STRIDE mark', label: '?', kind: 'box', size: MARK, fill: '#7048e8' },
   { id: 'threat-step', name: 'Attack step', label: 'Step', kind: 'box', size: { width: 150, depth: 90 }, fill: '#dfe5ee' },
 ] as const
 /** The four that the pack draws itself, each at the size of its picture, its name on its face. */
@@ -50,9 +51,9 @@ const BOUNDARY = { id: 'threat-trust-boundary', name: 'Trust boundary', label: '
 const FRAME = { fill: '#e5383b', stroke: '#e5383b', dash: 'dashed', opacity: 0.05 } as const
 /** The boundary that flows cross: a tall, thin arc of dashes in the red of a line. */
 const LINE = { id: 'threat-trust-line', name: 'Trust boundary line', label: 'Boundary', size: { width: 40, depth: 260 }, fill: '#e5383b' } as const
-const MARKS: readonly string[] = ['threat-asset', 'threat-control', 'threat-actor']
+const MARKS: readonly string[] = ['threat-asset', 'threat-control', 'threat-actor', 'threat-stride']
 const PLAIN: readonly string[] = SHAPES.map((shape) => shape.id)
-/** The thirteen in the order of their files: what a data flow diagram is drawn with, the boundary as a frame and as a line, the marks and their legend, then the nodes of an attack tree over its step. */
+/** The fourteen in the order of their files: what a data flow diagram is drawn with, the boundary as a frame and as a line, the marks and their legend, then the nodes of an attack tree over its step. */
 const IDS: readonly string[] = [
   'threat-external-entity',
   'threat-process',
@@ -83,13 +84,13 @@ const AWAY = 'x-nowhere'
 const everySet = () => [...shapeThemes().map((set) => set.id), AWAY]
 
 describe('the shapes of the pack "Threat modelling"', () => {
-  it('are the files of the pack, in its order: External entity, Process, Multi-process, Data store, the Trust boundary, the Trust boundary line, the marks of an asset, a security control and a threat actor, the legend, AND node, OR node, Attack step', () => {
+  it('are the files of the pack, in its order: External entity, Process, Multi-process, Data store, the Trust boundary, the Trust boundary line, the marks of an asset, a security control, a threat actor and a kind of threat, the legend, AND node, OR node, Attack step', () => {
     expect(pack()?.name).toBe('Threat modelling')
     expect(pack()?.shapes.map((shape) => shape.id).sort()).toEqual([...IDS].sort())
     expect(CONCEPTS.filter((spec) => spec.id.startsWith('threat-')).map((spec) => spec.id)).toEqual(IDS)
   })
 
-  it('come with a pack that says what it is, when to use it and how its thirteen shapes go together', () => {
+  it('come with a pack that says what it is, when to use it and how its fourteen shapes go together', () => {
     expect(pack()?.about).toBe('The shapes of a threat model: data flow diagrams with trust boundaries, process flow diagrams and attack trees.')
     expect(pack()?.use).toBe('To find what can go wrong in a system: where data crosses a trust boundary and how an attacker could reach a goal. For a freer drawing, see Architecture.')
     expect(pack()?.together).toBe('Flows join Processes, Data stores and External entities and cross a Trust boundary, a dashed frame, or a Trust boundary line. Marks stand on shapes; the Legend explains them. An attack tree\'s goal needs all under it (AND) or any one (OR).')
@@ -109,7 +110,7 @@ describe('the shapes of the pack "Threat modelling"', () => {
     expect(architecture.slice(architecture.indexOf('edelbyte-lake-table') + 1).slice(0, IDS.length)).toEqual(IDS)
   })
 
-  it('are no shape of a family of the left bar: the pack stays off the bar, and no button of the bar holds one of the thirteen', () => {
+  it('are no shape of a family of the left bar: the pack stays off the bar, and no button of the bar holds one of the fourteen', () => {
     expect(factoryFamilies().flatMap((family) => family.concepts.map((spec) => spec.id)).filter((id) => IDS.includes(id))).toEqual([])
   })
 
@@ -121,13 +122,13 @@ describe('the shapes of the pack "Threat modelling"', () => {
     }
   })
 
-  it('a new mark is a small chip that carries an id to be typed over: A01 an asset, C01 a security control, TA01 a threat actor, in yellow, green and red', () => {
-    expect(MARKS.map((id) => placed(id).label)).toEqual(['A01', 'C01', 'TA01'])
-    expect(MARKS.map((id) => placed(id).style.fill)).toEqual(['#ffd23f', '#2fc55e', '#c92a2a'])
+  it('a new mark is a small chip that carries letters to be typed over: A01 an asset, C01 a security control, TA01 a threat actor and a question mark a kind of threat, in yellow, green, red and violet', () => {
+    expect(MARKS.map((id) => placed(id).label)).toEqual(['A01', 'C01', 'TA01', '?'])
+    expect(MARKS.map((id) => placed(id).style.fill)).toEqual(['#ffd23f', '#2fc55e', '#c92a2a', '#7048e8'])
     expect(MARKS.map((id) => concept(id).size)).toEqual(MARKS.map(() => expect.objectContaining(MARK)))
   })
 
-  it('none takes part when a diagram runs: every file says so, and a run gives no work to any of the thirteen', () => {
+  it('none takes part when a diagram runs: every file says so, and a run gives no work to any of the fourteen', () => {
     for (const shape of pack()?.shapes ?? []) expect(shape.run, shape.id).toEqual({ role: 'none' })
     for (const id of IDS) expect(runOf(id), id).toEqual({ ...runOf(IDS[0]), role: 'none' })
   })

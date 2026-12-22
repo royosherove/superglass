@@ -550,6 +550,7 @@ const WAYS: AgentWayTable['ways'] = {
   'view.windowBack': { person: 'hand' },
   'view.buildOnly': { person: 'hand' },
   'view.record': { person: 'hand' },
+  'view.recordings': { person: 'hand' },
   'view.shell.lean': { person: 'hand' },
   'view.shell.full': { person: 'hand' },
   'view.shell.more': { person: 'hand' },

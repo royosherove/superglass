@@ -7,8 +7,13 @@ import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { SAVING_STOPPED } from '../ui/record/recordWords'
-import { discardTake, playTake, saveTake, startTake, stopTake, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
+import { NOT_KEPT, SAVING_STOPPED } from '../ui/record/recordWords'
+import { HEAD_MOST_BYTES, RECORDINGS_FOLDER } from './keptTakeBounds'
+import { closeTake, discardTake, playTake, saveTake, startTake, stopTake, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
+import { doorRefuses, doorSays, folderStandIn, keepingSettled, listsOneTake, NO_FOLDER } from './takesKeptTestkit'
+import type { DoorAsked } from './takesKeptTestkit'
+import { readTake } from './takeWritten'
+import { filmOf } from './takeWrittenTestkit'
 
 const depot = (): ArchDocument => applyOps(createDocument('Depot'), [{ op: 'addShape', id: 'crane', kind: 'box', label: 'Crane' }]).doc
 const move = (): void => useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3))
@@ -195,5 +200,237 @@ describe('the take in hand, saved as a film', () => {
     discardTake()
     startTake()
     expect([phase(), takeIsShown()]).toEqual(['recording', false])
+  })
+})
+
+/** A take of 900 ms with one move in it, held after Stop. */
+function taken(): void {
+  const press = clock
+  startTake()
+  frameAt(press + 400)
+  move()
+  frameAt(press + 900)
+  stopTake()
+}
+
+const toasts = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+
+const doors = (asked: DoorAsked[]): string[] => asked.map((one) => one.door)
+/** The name of the take of a folder that keeps what it is sent and whose answer does not reach the page. */
+const UNHEARD = 'e'.repeat(32)
+const keepsUnheard = () => {
+  let lose = (): void => {}
+  const folder = folderStandIn({
+    keep: () => {
+      const head = JSON.parse(folder.at('keep').at(-1)?.head ?? '{}') as { name: string; made: string; ms: number }
+      folder.kept.set(UNHEARD, { ...head, bytes: 9 })
+      return new Promise((_, reject) => void (lose = () => reject(new TypeError('Failed to fetch'))))
+    },
+  })
+  return { folder, lose: (): void => lose() }
+}
+
+describe('a take is kept when its recording ends', () => {
+  beforeEach(async () => {
+    // What a row before this one began has ended before the stand-in of this row stands.
+    await keepingSettled()
+    useUI.setState({ toasts: [] })
+  })
+
+  it('Stop asks the list and sends one keep: its bytes read back show the same film, and its head holds the name of the drawing, the time and the length; the session remembers the name that the server gave, and nothing is said', async () => {
+    const folder = folderStandIn()
+    taken()
+    expect([phase(), useTake.getState().kept]).toEqual(['taken', null])
+    await keepingSettled()
+    const [keep] = folder.at('keep')
+    const read = readTake(new TextDecoder().decode(keep.bytes ?? undefined))
+    expect([doors(folder.asked), read.ok && filmOf(read.take)]).toEqual([['list', 'keep'], filmOf(useTake.getState().take!)])
+    expect(JSON.parse(keep.head ?? '')).toEqual({ name: 'Depot', made: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/), ms: 900 })
+    expect([useTake.getState().kept, toasts()]).toEqual([[...folder.kept.keys()][0], []])
+  })
+
+  it('a drawing with a name of 200 letters beyond the first plane: one keep, whose head weighs no more than the server takes', async () => {
+    const folder = folderStandIn()
+    useDoc.getState().setDocument({ ...depot(), name: String.fromCodePoint(0x1f6a7).repeat(200) })
+    taken()
+    await keepingSettled()
+    expect([folder.at('keep').length, new TextEncoder().encode(folder.at('keep')[0].head ?? '').length <= HEAD_MOST_BYTES, folder.kept.size]).toEqual([1, true, 1])
+  })
+
+  it('a take of no length is not kept', async () => {
+    const folder = folderStandIn()
+    startTake()
+    stopTake()
+    await keepingSettled()
+    expect([phase(), useTake.getState().take?.length, folder.asked.length]).toEqual(['taken', 0, 0])
+  })
+
+  it.each(NO_FOLDER)('a host whose list answers as no folder does (%s): Stop sends no take, at the first Stop and at the second, and nothing is said', async (_kind, answer) => {
+    const folder = folderStandIn({ list: answer, keep: answer, forget: answer })
+    taken()
+    await keepingSettled()
+    closeTake()
+    taken()
+    await keepingSettled()
+    expect([folder.at('keep').length, phase(), useTake.getState().kept, takePlays(), toasts()]).toEqual([0, 'taken', null, true, []])
+  })
+
+  it('a folder of the app: two Stops are one asking of the list and two keeps', async () => {
+    const folder = folderStandIn()
+    taken()
+    await keepingSettled()
+    closeTake()
+    taken()
+    await keepingSettled()
+    expect([doors(folder.asked), folder.kept.size]).toEqual([['list', 'keep', 'keep'], 2])
+  })
+
+  it.each(NO_FOLDER.filter(([kind]) => kind !== 'no answer at all'))('a keep that is answered as no folder answers (%s): nothing is said, and the take is in hand as it was', async (_kind, answer) => {
+    folderStandIn({ keep: answer })
+    taken()
+    await keepingSettled()
+    expect([phase(), useTake.getState().kept, takePlays(), toasts()]).toEqual(['taken', null, true, []])
+  })
+
+  it('a keep that no answer comes to, of a take that the folder does not list: the list is read once and one sentence says that the take was not kept', async () => {
+    const folder = folderStandIn({ keep: () => Promise.reject(new TypeError('Failed to fetch')) })
+    taken()
+    await keepingSettled()
+    expect([doors(folder.asked), phase(), useTake.getState().kept, takePlays(), toasts()]).toEqual([['list', 'keep', 'list'], 'taken', null, true, [NOT_KEPT.other]])
+  })
+
+  it('a keep whose answer is lost, of a take that the folder kept: the list names it by its time, nothing is said, and Discard forgets it', async () => {
+    const { folder, lose } = keepsUnheard()
+    taken()
+    await keepingSettled()
+    lose()
+    await keepingSettled()
+    expect([doors(folder.asked), useTake.getState().kept, toasts()]).toEqual([['list', 'keep', 'list'], UNHEARD, []])
+    discardTake()
+    await keepingSettled()
+    expect([folder.at('forget').map((one) => one.take), folder.kept.size]).toEqual([[UNHEARD], 0])
+  })
+
+  it('Discard before the answer of a keep is lost: the take that the folder kept is forgotten once the list has named it, and nothing is said', async () => {
+    const { folder, lose } = keepsUnheard()
+    taken()
+    await keepingSettled()
+    discardTake()
+    lose()
+    await keepingSettled()
+    expect([folder.at('forget').map((one) => one.take), folder.kept.size, phase(), toasts()]).toEqual([[UNHEARD], 0, 'idle', []])
+  })
+
+  it('Discard while the take is being written: the take is not sent', async () => {
+    let written = (): void => {}
+    vi.stubGlobal(
+      'Worker',
+      class {
+        addEventListener(kind: string, hears: (event: unknown) => void): void {
+          if (kind === 'message') written = () => hears({ data: new Uint8Array([123, 125]) })
+        }
+        postMessage(): void {}
+        terminate(): void {}
+      },
+    )
+    const folder = folderStandIn()
+    taken()
+    await keepingSettled()
+    discardTake()
+    written()
+    await keepingSettled()
+    expect(doors(folder.asked)).toEqual(['list'])
+  })
+
+  it.each([
+    ['full', NOT_KEPT.full],
+    ['take-too-large', NOT_KEPT.tooLarge],
+    ['cannot-keep', NOT_KEPT.cannotWrite(RECORDINGS_FOLDER)],
+    ['busy', NOT_KEPT.other],
+  ])('a folder that answers %s: one sentence of the page, the take still in hand and not kept', async (code, said) => {
+    folderStandIn({ keep: () => doorRefuses(507, code), list: listsOneTake })
+    taken()
+    await keepingSettled()
+    expect([phase(), useTake.getState().kept, takePlays(), toasts()]).toEqual(['taken', null, true, [said]])
+  })
+
+  it.each([
+    ['says that it holds more than was looked at, beside 14 recordings', 14, { passedOver: 86, more: true }, NOT_KEPT.fullOfOthers(RECORDINGS_FOLDER)],
+    ['lists its hundred beside 3 other files', 100, { passedOver: 3, more: false }, NOT_KEPT.full],
+    ['lists its hundred and holds more', 100, { passedOver: 0, more: true }, NOT_KEPT.full],
+    ['lists 20 recordings beside one other file', 20, { passedOver: 1, more: false }, NOT_KEPT.full],
+  ])('a full folder that %s: the sentence names what makes room', async (_kind, count, rest, said) => {
+    const takes = Array.from({ length: count }, (_, n) => ({ take: n.toString(16).padStart(32, '0'), name: 'Kiln', made: '2031-05-17T09:30:00.000Z', ms: 900, bytes: 9 }))
+    folderStandIn({ keep: () => doorRefuses(507, 'full'), list: () => doorSays(200, { takes, ...rest }) })
+    taken()
+    await keepingSettled()
+    expect(toasts()).toEqual([said])
+  })
+
+  it('a full folder that lists no recording: the sentence says that its files are removed by hand', async () => {
+    folderStandIn({ keep: () => doorRefuses(507, 'full') })
+    taken()
+    await keepingSettled()
+    expect(toasts()).toEqual([NOT_KEPT.fullOfOthers(RECORDINGS_FOLDER)])
+  })
+
+  it('Discard after a keep sends one forget of that name, and the folder keeps nothing', async () => {
+    const folder = folderStandIn()
+    taken()
+    await keepingSettled()
+    const [name] = folder.kept.keys()
+    discardTake()
+    await keepingSettled()
+    expect([folder.at('forget').map((one) => one.take), folder.kept.size, phase(), useTake.getState().kept]).toEqual([[name], 0, 'idle', null])
+  })
+
+  it('Discard while the keep is on its way: a take that was not sent yet is not sent, and one that was is forgotten the moment the server has named it; nothing is said', async () => {
+    let answer = (): void => {}
+    const named = 'c'.repeat(32)
+    const folder = folderStandIn({ keep: () => new Promise((resolve) => void (answer = () => resolve(doorSays(201, { take: { take: named } })))) })
+    taken()
+    discardTake()
+    await keepingSettled()
+    expect(folder.asked.length).toBe(0)
+    taken()
+    await keepingSettled()
+    expect([folder.at('keep').length, useTake.getState().kept]).toEqual([1, null])
+    discardTake()
+    answer()
+    await keepingSettled()
+    expect([folder.at('forget').map((one) => one.take), phase(), toasts()]).toEqual([[named], 'idle', []])
+  })
+
+  it('Close and leaving the tab send no forget: the take leaves the hand and stays kept', async () => {
+    const folder = folderStandIn()
+    taken()
+    await keepingSettled()
+    closeTake()
+    taken()
+    await keepingSettled()
+    useUI.setState({ record: false })
+    await keepingSettled()
+    expect([folder.at('forget').length, folder.kept.size, phase(), useTake.getState().kept]).toEqual([0, 2, 'idle', null])
+  })
+
+  it('a recording that ends because the tab is left sends one keep, and the take stays kept', async () => {
+    const folder = folderStandIn()
+    startTake()
+    frameAt(clock + 400)
+    move()
+    frameAt(clock + 500)
+    useUI.setState({ record: false })
+    await keepingSettled()
+    expect([phase(), folder.at('keep').length, folder.at('forget').length, folder.kept.size]).toEqual(['idle', 1, 0, 1])
+  })
+
+  it('the keeping holds nothing back: the take plays before the server has answered', async () => {
+    folderStandIn()
+    taken()
+    clock += 5_000
+    playTake()
+    expect(phase()).toBe('playing')
+    await keepingSettled()
+    expect([phase(), useTake.getState().kept === null]).toEqual(['playing', false])
   })
 })

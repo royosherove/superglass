@@ -10,6 +10,8 @@ export const PLAY = 'Play'
 export const DISCARD = 'Discard'
 /** Beside Play: the Export window opens on the take, where it becomes a film that the browser downloads. The dots say that a window follows. */
 export const SAVE = 'Save…'
+/** After Stop, beside Discard, where the take is kept: the take leaves the corner and stays in the folder. */
+export const CLOSE = 'Close'
 /** On the one button while the film is made: the word of the Export window. */
 export const CANCEL = 'Cancel'
 /** Over the bar of the Export window while the film is made. */
@@ -29,3 +31,38 @@ export const NOTHING_RECORDED = 'Nothing was recorded'
 export const STAGE_IS_HELD = 'The drawing is in use. Try Save again in a moment.'
 /** Said where the film was ended before its end and the take is still in hand. */
 export const SAVING_STOPPED = 'Saving stopped. Nothing was saved.'
+
+/** The list of the kept recordings, as its command and its row name it. The dots say that a list follows. */
+export const RECORDINGS = 'Recordings…'
+/** Said after Stop where the folder of recordings answered and the take was not kept. The take is still in hand. */
+export const NOT_KEPT = {
+  full: `The recordings folder is full, so this recording was not kept. To make room, forget recordings in ${RECORDINGS}`,
+  /** The same where forgetting recordings makes no room: what fills the folder is not the app's to forget. */
+  fullOfOthers: (folder: string): string => `The folder “${folder}” of the workspace is full of files that are not recordings, so this recording was not kept. Remove them by hand in that folder.`,
+  tooLarge: 'This recording is too large to keep. You can still play and save it.',
+  cannotWrite: (folder: string): string => `The folder “${folder}” of the workspace cannot be written, so this recording was not kept.`,
+  other: 'This recording could not be kept. You can still play and save it.',
+}
+
+/** The words of the list of the kept recordings. */
+export const TAKE_LIST = {
+  /** The name of the list, for a screen reader. */
+  name: 'Recordings',
+  /** In the place of the name of a drawing that has none. */
+  untitled: 'Untitled diagram',
+  /** The one thing to press in a row, and the two answers of its question: the second holds the keyboard. */
+  forget: 'Forget',
+  forgetIt: 'Forget it',
+  keepIt: 'Keep it',
+  /** In the place of the rows while nothing is kept. */
+  none: 'A recording is kept when you press Stop.',
+  /** In the place of the rows where the folder answered and could not be read. */
+  notRead: 'The recordings could not be read just now.',
+  /** Said where the folder could not remove a recording. */
+  notRemoved: 'The recording could not be removed from its folder.',
+  /** Under the rows: where the recordings are kept. */
+  where: (folder: string): string => `Kept in the folder “${folder}” of the workspace.`,
+  /** Under the rows where the folder holds what the app cannot forget: how many, where the folder looked at all of them; no number (0) where it holds more than it looked at. */
+  notRecordings: (count: number): string =>
+    count === 1 ? '1 file in that folder is not a recording. Remove it by hand in that folder.' : `${count > 1 ? `${count} files` : 'Files'} in that folder are not recordings. Remove them by hand in that folder.`,
+}

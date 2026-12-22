@@ -2,8 +2,9 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CANCEL, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { CANCEL, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * Save…, in the corner of Record, by a real pointer at 1280 x 720: the Export window opens on The recording
@@ -36,6 +37,11 @@ async function openOnTake(page: Page): Promise<void> {
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 /** The buttons of the corner as they read, the time left out. */
 const reads = async (page: Page) => (await cornerInPage(page).locator('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 
 /** Where the stage has the first shape of the drawing, and how far the camera is zoomed in. */
 const seen = (page: Page) =>
@@ -101,7 +107,7 @@ async function take(page: Page, rest = 900): Promise<number> {
   await page.waitForTimeout(rest)
   await corner(page).getByRole('button', { name: STOP }).click()
   const length = Date.now() - began
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   return length
 }
@@ -157,7 +163,7 @@ test('Save opens the Export window on The recording with MP4 lit, and its button
 
   // The film is handed over: the window is gone, the corner is as after Stop, and everything of the person is as before.
   await expect(exportWindow(page)).toBeHidden()
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   const after = await person(page)
   expect(after).toBe(before)
@@ -196,7 +202,7 @@ test('Escape in the middle of a saving ends it: no file, the drawing is the pers
   await expect(cornerInPage(page)).toHaveText(CANCEL)
   expect(JSON.parse(await person(page))).toMatchObject({ held: true, look: ['2d', expect.any(String), true] })
   await page.keyboard.press('Escape')
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   // The key was spent on the saving: the window stands, with its choices again.
   await expect(exportButton(page)).toBeEnabled()
   expect(await person(page)).toBe(before)
@@ -211,7 +217,7 @@ test('Escape in the middle of a saving ends it: no file, the drawing is the pers
   await exportButton(page).click()
   expect((await coming).suggestedFilename()).toMatch(/\.mp4$/)
   await expect(exportWindow(page)).toBeHidden()
-  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
   expect(errors).toEqual([])
@@ -245,7 +251,7 @@ for (const [what, key] of [
     await page.mouse.click(save.x + save.width / 2, save.y + save.height / 2)
     await page.keyboard.press(key)
     await expect(page.getByText(SAVING_STOPPED).first()).toBeVisible()
-    await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD])
+    await expect.poll(() => reads(page)).toEqual(HELD)
     expect(await person(page)).toBe(before)
     // The key came before the film took the stage: no state of the take ever stood there.
     expect(await page.evaluate(() => (window as unknown as { tookStage?: boolean }).tookStage)).toBe(false)

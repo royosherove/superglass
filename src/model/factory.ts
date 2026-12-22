@@ -386,8 +386,11 @@ export const FAMILY_FACTS: Readonly<Record<ConceptGroup, readonly FactSpec[]>> =
   Architecture: EVERY_FAMILY,
 })
 
-/** Concepts that have the facts of another family than the one they run as: an agent step is said things about as an agent is. */
-const FACTS_AS: Readonly<Record<string, ConceptGroup>> = { 'agent-step': 'Agents' }
+/**
+ * Concepts that have the facts of another family than the one they run as: an agent step is said things about
+ * as an agent is, a human step as a piece of work is (where it is tracked and who holds it).
+ */
+const FACTS_AS: Readonly<Record<string, ConceptGroup>> = { 'agent-step': 'Agents', 'human-step': 'Work and code' }
 
 /* ------------------------------------------------- what a shape is by default */
 

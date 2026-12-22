@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NPM_PACKAGE } from '../src/name.mjs'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
+import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
  * Record in Basic, in the simple interface, by a real pointer at 1280 x 720: the tab after "Basic" puts one
@@ -19,6 +20,11 @@ const tabs = (page: Page) => page.getByRole('tablist', { name: 'Interface', exac
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 /** The buttons of the corner as they read, the time left out. */
 const reads = async (page: Page) => (await corner(page).getByRole('button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
+/** What the corner reads while a take is held after Stop: Close too, where the app's server keeps the take. */
+let HELD: string[] = []
+test.beforeEach(async ({ request }) => void (HELD = await heldAfterStop(request)))
+// No case leaves a kept take behind.
+test.afterEach(({ page }) => forgetKeptTakes(page))
 
 /** The first shape of the drawing. */
 const firstShape = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0])
@@ -98,7 +104,7 @@ test('Record stands after “Basic”; a take of a dragged shape and a zoom play
   await page.waitForTimeout(400)
 
   await corner(page).getByRole('button', { name: STOP }).click()
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   const before = await person(page)
   expect(JSON.parse(before)).toMatchObject({ itself: true, steps: 1, dirty: true, held: false, look: ['2d', expect.any(String), false] })
@@ -112,7 +118,7 @@ test('Record stands after “Basic”; a take of a dragged shape and a zoom play
   expect(await reads(page)).toEqual([STOP, DISCARD])
 
   // The take ends by itself: the drawing, Undo, the mark, the view, the selection and the browser's keys are the person's.
-  await expect.poll(() => reads(page), { timeout: 30_000 }).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page), { timeout: 30_000 }).toEqual(HELD)
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
 
@@ -149,7 +155,7 @@ test('a key ends a replay before it does anything: Escape ends it alone, and the
   await corner(page).getByRole('button', { name: PLAY }).click()
   expect(JSON.parse(await person(page))).toMatchObject({ itself: false, held: true })
   await page.keyboard.press('Escape')
-  expect(await reads(page)).toEqual([PLAY, SAVE, DISCARD])
+  await expect.poll(() => reads(page)).toEqual(HELD)
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
   // The tab is still on: Escape ended the replay and nothing else.

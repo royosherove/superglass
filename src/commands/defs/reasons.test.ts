@@ -423,6 +423,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // The two interfaces (ai-factory-core.md, 1.5 and 7.1): each side's commands say whose they are on the other.
   [/^Data flow belongs to the Basic interface$/, inFactory],
   [/^Record belongs to the Basic interface$/, inFactory],
+  [/^Turn Record on to see its recordings$/, () => !useUI.getState().record],
+  [/^Recordings are kept when .+ runs from its own server on this computer$/, () => useUI.getState().record],
   [/^This belongs to the AI factory interface$/, () => !inFactory()],
   [/^Go to Story first( \(.+\))?$/, () => inFactory() && ui().factoryView !== 'story'],
   [/^This is the fastest a scenario plays$/, () => inFactory() && useRun.getState().speed === RUN_SPEEDS.at(-1)],

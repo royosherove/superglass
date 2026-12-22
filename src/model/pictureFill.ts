@@ -27,8 +27,11 @@ export interface PictureFill {
   tile?: number
 }
 
+/** The kinds of shape that have a flat top for a picture: each is drawn as a plain body, never from parts, artwork or a stored model. */
+const FLAT_TOPPED: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram'])
+
 /** The kinds of shape that have a flat top or a floor for a picture. Any other kind keeps the words and draws its colour. */
-const WEARS: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram', 'zone'])
+const WEARS: ReadonlySet<ShapeKind> = new Set<ShapeKind>([...FLAT_TOPPED, 'zone'])
 
 /** Whether a shape of this kind draws the picture that its style names. */
 export function wearsPicture(kind: ShapeKind): boolean {
@@ -80,6 +83,14 @@ function fillOf(doc: { files?: FileTable }, { id, tile }: PictureWords): Picture
 /** The picture that a shape or a zone wears: see `fillOf`. */
 export function shapePictureFill(doc: { files?: FileTable }, shape: Pick<NodeItem, 'style'>): PictureFill | undefined {
   return fillOf(doc, shapeWords(shape))
+}
+
+/**
+ * The picture that a shape draws on its flat top on the stage: the one that its style names, where its kind has
+ * a flat top. A zone keeps the word and draws its floor in its colour; so does every kind that wears none.
+ */
+export function shapeFacePicture(doc: { files?: FileTable }, shape: Pick<NodeItem, 'kind' | 'style'>): PictureFill | undefined {
+  return FLAT_TOPPED.has(shape.kind) ? shapePictureFill(doc, shape) : undefined
 }
 
 /** The picture that the canvas of a drawing wears: see `fillOf`. */

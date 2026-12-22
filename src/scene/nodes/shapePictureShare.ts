@@ -178,6 +178,20 @@ export function useCanvasPictureShare(src: string | undefined, place: RefObject<
   return usePictureShare(src, CANVAS_TWIN, place, beforeEveryShape)
 }
 
+/** The name under which a stage weighs the twin that the tops of its shapes share for the picture `src`: one a picture. */
+const faceTwinNamed = (src: string): string => `the repeating twin on shapes of ${src}`
+
+/**
+ * The share of the picture `src` that shapes wear on their tops, asked ONCE a frame for all of them by whoever
+ * holds it at `place`. `stands`: where the nearest of those shapes stands before the count. Their texture is a
+ * twin that repeats, one for all of them (imageTextures.ts `holdSharedTwin`): it is weighed once, under a name of
+ * its own, beside the same picture on a picture shape.
+ */
+export function useFacePictureShare(src: string | undefined, place: RefObject<Object3D | null>, stands: (holder: Object3D, camera: Camera) => PageClaim): PictureShare {
+  const name = useMemo(() => (src === undefined ? undefined : faceTwinNamed(src)), [src])
+  return usePictureShare(src, name, place, stands)
+}
+
 /** What whoever asks is told of its share, and how it says the weight of its picture: see `useShapePictureShare`. */
 export interface PictureShare {
   share: ShapeShare

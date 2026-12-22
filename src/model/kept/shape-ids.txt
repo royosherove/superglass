@@ -401,6 +401,7 @@ threat-trust-line
 threat-asset
 threat-control
 threat-actor
+threat-stride
 threat-legend
 threat-and
 threat-or
