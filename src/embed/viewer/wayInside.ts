@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { canEnter, contentOf, subDiagramsOf } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
-import { clicksInsideAreAnsweredBy } from '../../scene/clickGoesInside'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
 import { handToTheStage } from '../../scene/readersStage'
 import { useDoc } from '../../store/docStore'
@@ -17,7 +16,9 @@ import { byATask, routesPastTheBound } from './stillRoutes'
 
 /**
  * The way of a reader into the diagram inside a shape, and out of it: the one place of the still stage that
- * answers a press which goes inside.
+ * answers a press which goes inside. It is handed to the stage (`readerGoesInside`), and the press of a person
+ * asks for it there before anything else (src/ui/linked/goInside.ts): the mark in the corner of a shape and
+ * the small model over it both end here.
  *
  * The drawing is held read only, and the two moves change the place in it alone (`holdReadOnly`). A diagram
  * is never made: a shape that holds none, and a shape that links to a diagram which the drawing does not
@@ -63,14 +64,14 @@ function unopenedBecause(line: string): false {
 let fromStart = true
 
 /**
- * Has the still stage answer a press on the mark that a shape with a diagram inside wears, from here on.
+ * Has the still stage answer a press that goes inside a shape, from here on.
  * `asked` is the view that the block asks: it holds inside too, so no start view of a diagram inside is taken
  * then, and the diagram is framed in the view that stands.
  */
 export function readerGoesInside(asked?: ViewMode): void {
   fromStart = asked === undefined
-  clicksInsideAreAnsweredBy((_click, nodeId) => void goInside(nodeId))
   handToTheStage({
+    goesInside: goInside,
     showsInside: async (doc, nodeId, waits) => (await insideWouldShow(doc, nodeId, waits)) === 'shown',
     pointerLeaves: (left) => hearTheFrame(window, { away: left }),
     stands: () => boxesThatStand(document),

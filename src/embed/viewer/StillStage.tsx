@@ -32,7 +32,8 @@ import { trackPointer } from './stillHand'
  * is read only from then on. A press is the reader's and no thing of the drawing takes it (./readerPress.ts);
  * the left drag is the camera's: it moves the view as on the canvas of the app, flat or 3D, wherever it begins,
  * and the right drag turns the 3D one. A mouse or a pen at rest on a shape with a diagram inside is answered,
- * in the 3D view, by the small model of that diagram.
+ * in the 3D view, by the small model of that diagram; a click on the model goes into that diagram, as a click
+ * on the mark in the shape's corner does, and a press that travels is the camera's drag.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */

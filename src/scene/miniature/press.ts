@@ -4,7 +4,6 @@ import type { Intersection, Raycaster } from 'three'
 import type { ID } from '../../model/types'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { interaction } from '../interaction'
-import { stageIsAReaders } from '../readersStage'
 import { NO_RAY_MS, PRESS_FROM } from './measures'
 
 /**
@@ -42,8 +41,9 @@ export interface ModelPress {
 
 /**
  * The pointer on the small model over a shape. A click goes inside the shape by the door of the mark in its
- * corner, and makes no diagram; on the stage of a reader it opens nothing. While the model is the first thing under the pointer its shape is the one
- * pointed at and nothing behind the model is; `says` hears when that begins and ends.
+ * corner, and makes no diagram; on the stage of a reader that door is the reader's way in. While the model is
+ * the first thing under the pointer its shape is the one pointed at and nothing behind the model is; `says`
+ * hears when that begins and ends.
  */
 export function createModelPress(nodeId: ID, says: (onModel: boolean) => void): ModelPress {
   let on = false
@@ -58,8 +58,7 @@ export function createModelPress(nodeId: ID, says: (onModel: boolean) => void): 
     handlers: {
       onPointerDown(e) {
         // A press the stage does not hand over (the Hand tool, a busy stage) goes on to what is behind.
-        // On the stage of a reader the click opens nothing: the way in there is the mark in the shape's corner.
-        if (interaction.takePress(e, () => void (stageIsAReaders() || goInsideByPress(nodeId, { create: false })))) own = e.nativeEvent
+        if (interaction.takePress(e, () => void goInsideByPress(nodeId, { create: false }))) own = e.nativeEvent
       },
       onClick: (e) => e.stopPropagation(),
       onDoubleClick: (e) => e.stopPropagation(),

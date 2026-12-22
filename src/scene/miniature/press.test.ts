@@ -1,10 +1,9 @@
+import { readFileSync } from 'node:fs'
 import type { ThreeEvent } from '@react-three/fiber'
 import { BoxGeometry, Group, Mesh, Raycaster, Vector3 } from 'three'
 import type { Intersection } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const stage = vi.hoisted(() => ({ readers: false }))
-vi.mock('../readersStage', () => ({ stageIsAReaders: () => stage.readers }))
 vi.mock('../interaction', () => ({ interaction: { takePress: vi.fn(), nodePointerEnter: vi.fn(), nodePointerLeave: vi.fn() } }))
 vi.mock('../../ui/linked/goInside', () => ({ goInsideByPress: vi.fn(() => Promise.resolve(true)) }))
 
@@ -33,7 +32,6 @@ const press = () => createModelPress('agent', (on) => said.push(on))
 
 beforeEach(() => {
   said = []
-  stage.readers = false
   vi.clearAllMocks()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -48,14 +46,8 @@ describe('a press on the small model', () => {
     expect(model.owns(event.nativeEvent)).toBe(true)
   })
 
-  it('on the stage of a reader a click on the model opens nothing; on the stage of the app it opens the diagram once', () => {
-    stageTakes(true)
-    stage.readers = true
-    press().handlers.onPointerDown(onBox(down()))
-    expect(goInsideByPress).toHaveBeenCalledTimes(0)
-    stage.readers = false
-    press().handlers.onPointerDown(onBox(down()))
-    expect(goInsideByPress).toHaveBeenCalledTimes(1)
+  it('asks nothing of the stage itself: whose stage it is, the door of every press answers', () => {
+    expect(readFileSync(new URL('./press.ts', import.meta.url), 'utf8')).not.toContain('readersStage')
   })
 
   it('a press that travels opens nothing', () => {

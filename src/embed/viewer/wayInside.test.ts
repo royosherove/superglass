@@ -9,8 +9,9 @@ import { serializeDocument } from '../../model/validate'
 import { goInsideByClick } from '../../scene/clickGoesInside'
 import { openDiagramOf, whenDiagramSteady } from '../../scene/diagramTransition'
 import { addressesAreAskedBy, linksAreFollowedBy } from '../../scene/linkFollower'
-import { handedToTheStage } from '../../scene/readersStage'
+import { aReaderLooks, handedToTheStage } from '../../scene/readersStage'
 import { holdReadOnly, useDoc } from '../../store/docStore'
+import { goInsideByPress } from '../../ui/linked/goInside'
 import { useUI } from '../../store/uiStore'
 import { SENTENCES } from '../loader/viewerSentences.ts'
 import { INSIDE_WORDS } from './insideWords'
@@ -105,6 +106,7 @@ beforeEach(() => {
   addressesAreAskedBy(asked)
   held(drawingOfTwoLevels())
   useUI.getState().clearSelection()
+  aReaderLooks()
   readerGoesInside()
   takeBack()
 })
@@ -115,14 +117,38 @@ afterEach(() => {
 })
 
 describe('the way of a reader into the diagram inside a shape', () => {
-  it('answers a press on the mark of a shape: the place changes and the drawing does not', async () => {
+  /** The doors of the viewer that go inside, each as its file calls the press of a person, and a door that asks for a diagram to be made. */
+  const DOORS: [string, (shape: string) => Promise<boolean>][] = [
+    ['the mark in the corner of a shape', (shape) => new Promise((answer) => goInsideByClick(undefined, shape, () => void goInsideByPress(shape).then(answer)))],
+    ['the small model over a shape', (shape) => goInsideByPress(shape, { create: false })],
+    ['a door that asks for a diagram to be made', (shape) => goInsideByPress(shape, { create: true })],
+  ]
+
+  it.each(DOORS)('answers a press by %s: the place changes and the drawing does not', async (_door, pressed) => {
     const before = file()
-    const plain = vi.fn()
-    goInsideByClick(undefined, MILL, plain)
-    await vi.waitFor(() => expect(openDiagram()).toBe(IN_THE_MILL))
+    expect(await pressed(MILL)).toBe(true)
+    expect(openDiagram()).toBe(IN_THE_MILL)
     await whenDiagramSteady()
-    expect(plain).not.toHaveBeenCalled()
+    expect(vi.mocked(openDiagramOf).mock.calls).toEqual([[MILL, { create: false, fromStart: true }]])
     expect(file()).toBe(before)
+  })
+
+  it.each(DOORS)('holds a press by %s to the bound of the still stage and makes nothing: no diagram in a shape that holds none, no move into one that is too large, nobody asked about a link', async (_door, pressed) => {
+    const before = file()
+    expect(await Promise.all([SACKS, ELSEWHERE, 'n_nowhere'].map(pressed))).toEqual([false, false, false])
+    expect([file(), openDiagram()]).toEqual([before, null])
+    held(withTooMuchInTheMill())
+    expect(await pressed(MILL)).toBe(false)
+    expect(said()).toBe(SENTENCES['too long'])
+    expect(openDiagramOf).not.toHaveBeenCalled()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('a press by a door is answered before the question of a rest: the rest that is over fails, and the press behind it goes in', async () => {
+    const rest = insideWouldShow(useDoc.getState().doc, MILL, () => false)
+    const press = DOORS[1][1](MILL)
+    await expect(rest).rejects.toThrow('Nobody waits')
+    expect(await press).toBe(true)
   })
 
   it('goes two levels in and two out, one level a press', async () => {
@@ -456,8 +482,8 @@ describe('the one question about the diagram inside a shape: whether the still s
     await expect(handedToTheStage().showsInside?.(now(), MILL, () => false)).rejects.toThrow('Nobody waits')
   })
 
-  it('the stage is handed the leave of the frame and the boxes of what stands over it with the question', () => {
-    expect(Object.keys(handedToTheStage()).sort()).toEqual(['pointerLeaves', 'showsInside', 'stands'])
+  it('the stage is handed the way in, the leave of the frame and the boxes of what stands over it with the question', () => {
+    expect(Object.keys(handedToTheStage()).sort()).toEqual(['goesInside', 'pointerLeaves', 'showsInside', 'stands'])
   })
 })
 

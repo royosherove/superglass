@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In a diagram that stands in a web page, click the small 3D model beside a shape to go into the
+  diagram inside it, as in the app. Before, only the mark in the corner of the shape went
+  inside. A drag that starts on the model still moves the drawing, and the right button on the
+  model opens nothing. "Out" on the plate brings you back. We tried it in Chrome only, with a
+  mouse. The viewer file grew by 567 bytes (301 packed).
+- In an embedded diagram, layers no longer fade or go away as you zoom in, in 3D and in the flat
+  view, in the small frame and on the whole screen. A layer is off the stage only when you clear
+  its tick in Layers, when the drawing hides it, or when a saved view leaves it out. The viewer
+  file grew by 125 bytes (131 packed).
 - A saved recording can show the mouse pointer. In the Export window, on The recording, turn on
   Pointer. The video then shows an arrow where the pointer was over the canvas, and a ring at each
   press. Pointer is off until you turn it on, and the browser remembers your choice. It shows only

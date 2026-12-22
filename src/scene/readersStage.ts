@@ -20,6 +20,12 @@ export const stageIsAReaders = (): boolean => readers
  */
 export interface HandedToTheStage {
   /**
+   * The way of the reader into the diagram inside that shape of the open diagram. On the stage of a reader
+   * every press of a person that goes inside is answered by it and by nothing else
+   * (src/ui/linked/goInside.ts). Answers whether the stage now shows the diagram.
+   */
+  goesInside?: (nodeId: ID) => Promise<boolean>
+  /**
    * Whether the stage of the reader would show the diagram inside that shape of the drawing. Nothing is made
    * of a diagram that it would not show. The answer is for whoever asks: the reader is told nothing. `waits`
    * says whether whoever asked still waits for the answer: once it says no, the work on the answer stops where

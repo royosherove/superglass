@@ -13,6 +13,7 @@ import {
   setDiveFollowsCamera,
   snapshotDive,
   stepDive,
+  zoomEffects,
 } from '../../layerDive'
 import type { DiveSnapshot, ZoomDirection } from '../../layerDive'
 import { aimedLayers } from './aim'
@@ -110,8 +111,10 @@ export interface DiveFrame {
  * draws: shapes, connectors, packets and sheets read the presences in their own frame callbacks.
  */
 export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): void {
-  diving = frame.dive
-  revealing = frame.reveal
+  // The zoom aims by what runs on this stage, as the fade does: on the stage of a reader neither effect.
+  const on = zoomEffects(frame)
+  diving = on.dive
+  revealing = on.reveal
   const ui = useUI.getState()
   const doc = diagramAsDrawn()
   const eye = camera.active.position
@@ -132,7 +135,7 @@ export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): v
   // half way through starts out as it should look, though.
   const frozen = ui.diagramTransition !== null && !whole
   const step = whole ? WHOLE_STEP : Math.min(delta, settled ? FIRST_STEP : MAX_STEP)
-  const moving = stepDive(doc, { y: eye.y, forwardY, ...optics }, { dive: frame.dive, reveal: frame.reveal }, step, {
+  const moving = stepDive(doc, { y: eye.y, forwardY, ...optics }, on, step, {
     zoom: frame.zoom,
     clean: cleanDue,
     pinned: pinnedNow(doc, ui),

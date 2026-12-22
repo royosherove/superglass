@@ -11,7 +11,7 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 // its file address with the viewer's file beside it. In the 3D view a mouse at rest on a shape with a diagram
 // inside brings the model of that diagram beside the shape, whole inside the frame, and it turns. It goes at
 // once when the mouse leaves the frame and comes again only for a mouse that has moved in the frame and rested
-// anew; a press on it takes it away and opens nothing, and the menu of the browser does not open on it. It stands
+// anew; a click on it goes into the diagram, a drag that begins on it moves the drawing, and the menu of the browser does not open on it. It stands
 // clear of the bar of the reader, and a frame whose only room is under the bar shows none. The flat view brings none, and neither does a diagram
 // inside that holds more than the still stage is given: no route of it is worked out. The page asks for its own
 // file and the viewer's file and for nothing else. The work for a rest ends when the mouse leaves the frame, and
@@ -220,8 +220,12 @@ test('the model goes at once when the mouse leaves the frame, and comes again on
   await expect.poll(() => handle(stage, '__model')).toBeNull()
 })
 
-test('the menu of the browser does not open on the model; a press on the model takes it away and opens nothing: the open diagram is still the top one', async ({ page }) => {
-  const { said } = await opened(page, 'page-3d.html', pageOf(1200, 760, '3d'))
+/** The plate that says where the reader is while a diagram inside is open, and its button. */
+const plate = (stage: Frame): Locator => stage.getByRole('group', { name: /^Inside / })
+const out = (stage: Frame): Locator => stage.getByRole('button', { name: 'Out', exact: true })
+
+test('the menu of the browser does not open on the model and the other button opens nothing; a click on the model goes into the diagram: the plate says where the reader is, and Out comes back to the top', async ({ page }) => {
+  const { asked, may, said } = await opened(page, 'page-3d.html', pageOf(1200, 760, '3d'))
   const stage = await shown(page)
   await restOn(page, stage, KILN)
   const model = await modelStands(stage)
@@ -233,11 +237,35 @@ test('the menu of the browser does not open on the model; a press on the model t
   await page.mouse.click(frame.x + (model.left + model.right) / 2, frame.y + (model.top + model.bottom) / 2, { button: 'right' })
   await expect.poll(() => stage.evaluate(() => (window as unknown as { __menuKeptAway?: boolean }).__menuKeptAway)).toBe(true)
   expect(await handle(stage, '__model')).not.toBeNull()
+  expect(await handle(stage, '__open')).toBeNull()
   await page.mouse.down()
   await page.mouse.up()
-  await expect.poll(() => handle(stage, '__model')).toBeNull()
-  expect(await handle(stage, '__open')).toBeNull()
+  await expect.poll(() => handle(stage, '__open')).toBe('g_kiln')
+  await expect(plate(stage)).toHaveText('Inside KilnOut')
+  expect(await handle(stage, '__model')).toBeNull()
+  await out(stage).click()
+  await expect.poll(() => handle(stage, '__open')).toBeNull()
+  await expect(plate(stage)).toHaveCount(0)
+  expect(asked()).toEqual(may)
   expect(said).toEqual([])
+})
+
+test('a press on the model that is let go a few pixels on is a click still: the drawing of the first page goes into its oven so, and Out comes back', async ({ page }) => {
+  const { said } = await opened(page, 'page-first.html', pageOf(1200, 760, '3d', bakery))
+  const stage = await shown(page)
+  await restOn(page, stage, OVEN)
+  const model = await modelStands(stage)
+  const frame = (await frameIn(page).boundingBox())!
+  const on = { x: frame.x + (model.left + model.right) / 2, y: frame.y + (model.top + model.bottom) / 2 }
+  await page.mouse.move(on.x, on.y, { steps: 4 })
+  await page.mouse.down()
+  await page.mouse.move(on.x + 2, on.y + 2)
+  await page.mouse.up()
+  await expect(plate(stage)).toHaveText(/^Inside .+Out$/)
+  expect(await handle(stage, '__open')).not.toBeNull()
+  await out(stage).click()
+  await expect(plate(stage)).toHaveCount(0)
+  expect([await handle(stage, '__open'), said]).toEqual([null, []])
 })
 
 test('a left drag that begins on the model takes the model away and pans the view, as a drag from anywhere else: nothing turns and no diagram is opened', async ({ page }) => {

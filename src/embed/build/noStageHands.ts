@@ -5,6 +5,8 @@
  *
  * - the claim: a press and a double press of a reader are claimed before the things of the drawing hear them
  *   (src/embed/viewer/readerPress.ts), and a claimed press is nobody's;
+ * - the click of a press that a thing which is not the drawing's own hands on (`takePress`): it is run where
+ *   the press ends without having travelled, and nothing else is done with the press;
  * - the hover: of the shapes and connectors that the pointer entered, the one in front, by the rule of the
  *   app (`frontmostHover`) and the app's word on what reacts;
  * - the probes of whoever draws work, loops and bands: nothing asks them here, so none is kept, and no loop
@@ -16,8 +18,11 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { dragOfShapes } from '../../geometry/routing'
 import type { ID } from '../../model/types'
+import { stillAClick } from '../../pointer/gestures'
 import type * as App from '../../scene/interaction/controller'
 import { frontmostHover } from '../../scene/interaction/pick'
+import { isPrimaryPress, sampleOf, travelled } from '../../scene/interaction/pointer'
+import type { PointerSample } from '../../scene/interaction/pointer'
 import { edgeReacts, nodeReacts } from '../../scene/interaction/reach'
 import { getDoc } from '../../store/docStore'
 import { isLayerInert } from '../../store/selectors'
@@ -29,11 +34,15 @@ const cannot = stillCannot('take a thing of the drawing in hand')
 
 /** The press or the double press that the reader claimed last. */
 let claimed: Event | null = null
+/** The press whose end is waited for, to run its click: `abort` ends the wait. */
+let awaited: AbortController | null = null
 const enteredNodes = new Set<ID>()
 const enteredEdges = new Set<ID>()
 
 export const claimPointer: typeof App.claimPointer = (e) => {
   claimed = 'nativeEvent' in e ? e.nativeEvent : e
+  // A press whose end was never heard (it was let go outside the page) is over by the next one.
+  awaited?.abort()
 }
 
 /** A press or a double press that a thing of the drawing forwards: the claim of the reader ended it. */
@@ -48,9 +57,34 @@ export const edgeDoubleClick: typeof App.edgeDoubleClick = endedByTheClaim
 export const homeLoopTextPointerDown: typeof App.homeLoopTextPointerDown = endedByTheClaim
 export const homeLoopTextDoubleClick: typeof App.homeLoopTextDoubleClick = endedByTheClaim
 
-/** A press on what is not the drawing's own (a miniature, the far half of a connector) is not there for the taking once it is claimed. */
-export const takePress: typeof App.takePress = (e) => {
-  if (('nativeEvent' in e ? e.nativeEvent : e) !== claimed) cannot()
+/**
+ * Runs `click` where a press ends without having travelled: let go, with no move between, no further from
+ * where it went down than a click of a mouse may be (`stillAClick`). The wait ends with the press, let go or
+ * called off, and with the next claim. Nothing else is heard and no event is stopped.
+ */
+function clickOf(press: PointerEvent, click: (at: PointerSample) => void): void {
+  const wait = new AbortController()
+  awaited = wait
+  let still = true
+  const hear = (type: 'pointermove' | 'pointerup' | 'pointercancel', then: (e: PointerEvent) => void): void =>
+    window.addEventListener(type, (e) => void (e.pointerId === press.pointerId && then(e)), { capture: true, signal: wait.signal })
+  hear('pointermove', (e) => void (still &&= stillAClick(travelled(press, e))))
+  hear('pointercancel', () => wait.abort())
+  hear('pointerup', (e) => {
+    wait.abort()
+    if (still && stillAClick(travelled(press, e))) click(sampleOf(e))
+  })
+}
+
+/**
+ * A press on what is not the drawing's own (a miniature, the far half of a connector) is not there for the
+ * taking once it is claimed: whatever asked goes as for a press elsewhere, and the camera has the drag. Of the
+ * main button's press the click alone is run.
+ */
+export const takePress: typeof App.takePress = (e, onClick) => {
+  const press = 'nativeEvent' in e ? e.nativeEvent : e
+  if (press !== claimed) cannot()
+  if (onClick && isPrimaryPress(press)) clickOf(press, onClick)
   return false
 }
 

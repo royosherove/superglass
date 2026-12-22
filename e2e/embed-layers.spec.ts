@@ -16,6 +16,8 @@ import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
 // drawing is the same after all of it. The build of this file is the build of `npm run build:viewer` with one
 // thing more: the script of its frame ends with a handle that says how much of each layer the stage draws,
 // what the drawing is as a file, where the camera stands, and that goes inside a shape as a press on its mark does.
+// Zooming takes no layer away: in the 3D view the handle also says with what opacity the scene draws each shape
+// and each sheet, which is the same at every step of a deep zoom by the wheel as at the start.
 
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 } })
@@ -34,6 +36,19 @@ Object.assign(window, {
   __drawn: () => Object.fromEntries(useDoc.getState().doc.layers.map((layer) => [layer.id, Math.round(layerPresence(layer.id) * 100)])),
   __file: () => serializeDocument(useDoc.getState().doc),
   __inside: (shape) => goInside(shape),
+  __solid: () => {
+    const solid = {}
+    bridge.store.getState().scene.traverse((part) => {
+      const shape = part.name.startsWith('node:')
+      if (!shape && part.name !== 'layer-sheet') return
+      const pieces = []
+      part.traverse((piece) => {
+        for (const material of [piece.material ?? []].flat()) pieces.push(piece.visible ? Math.round(material.opacity * 100) : 0)
+      })
+      solid[shape ? part.name : 'sheet:' + part.userData.layerId] = (part.visible ? pieces : []).join(' ')
+    })
+    return solid
+  },
   __view: () => {
     const { camera } = bridge.store.getState()
     return [camera.zoom, ...camera.position.toArray()].map((part) => Math.round(part * 100))
@@ -97,6 +112,7 @@ async function opened(page: Page, shown: object): Promise<{ frame: Locator; stag
 interface Handle {
   __drawn: () => Record<string, number>
   __file: () => string
+  __solid: () => Record<string, string>
   __view: () => number[]
 }
 const handle = <Read extends keyof Handle>(stage: Frame, read: Read): Promise<ReturnType<Handle[Read]>> =>
@@ -140,6 +156,44 @@ async function turnTheScreen(page: Page, stage: Frame, frame: Locator, to: 'IFRA
   await expect.poll(() => onTheScreen(page)).toBe(to)
   await expect(screenControl(stage)).toHaveAttribute('aria-pressed', String(to !== null))
 }
+
+/** How many turns of the wheel a deep zoom is: the camera ends under the upper layer of the first page, just over the lower one. */
+const DEEP = 8
+/** The turn at which the picture of the stage is taken: the upper layer is larger than the frame, the camera still above it. */
+const CLOSE = 3
+/** A place of the frame, as shares of its width and height, where the 3D view of the first page shows ground and no shape. */
+const GROUND = { across: 0.5, down: 0.5 }
+
+test('in the 3D view a deep zoom by the wheel takes no layer away: every shape and both sheets are drawn at each step as at the start, and after Fit', async ({ page }) => {
+  const { frame, stage, strange, said } = await opened(page, diagram)
+  await frame.hover()
+  await stage.locator('[data-control="space"]').click()
+  await expect(stage.locator('[data-control="flat"]')).toHaveAttribute('aria-pressed', 'false')
+  const views = [(await atRest(stage)).join()]
+  const start = { drawn: await handle(stage, '__drawn'), solid: await handle(stage, '__solid') }
+  expect(start.drawn).toEqual({ l_bakehouse: 100, l_sales: 100 })
+  expect(Object.keys(start.solid).sort()).toEqual([...Object.keys(diagram.nodes).map((id) => `node:${id}`), 'sheet:l_bakehouse', 'sheet:l_sales'].sort())
+
+  // The wheel turns over the ground beside the shapes, where a zoom is aimed at no thing of a layer.
+  const box = (await frame.boundingBox())!
+  await page.mouse.move(box.x + box.width * GROUND.across, box.y + box.height * GROUND.down)
+  const steps: object[] = []
+  for (let step = 1; step <= DEEP; step++) {
+    await page.mouse.wheel(0, -240)
+    views.push((await atRest(stage)).join())
+    steps.push({ drawn: await handle(stage, '__drawn'), solid: await handle(stage, '__solid') })
+    if (step === CLOSE) await page.screenshot({ path: join(FOLDER, 'close-3d.png') })
+  }
+  // Each turn of the wheel moved the camera, and none took anything of a layer away.
+  expect(new Set(views).size).toBe(DEEP + 1)
+  expect(steps).toEqual(Array(DEEP).fill(start))
+
+  await stage.locator('[data-control="fit"]').click()
+  await atRest(stage)
+  expect({ drawn: await handle(stage, '__drawn'), solid: await handle(stage, '__solid') }).toEqual(start)
+  expect(strange()).toEqual([])
+  expect(said).toEqual([])
+})
 
 test('in the small frame the bar has no word for layers; on the whole screen a tick takes a layer off the stage, Show all brings it back, the keyboard reaches each tick, and leaving puts all back with the drawing as it was', async ({ page }) => {
   const { frame, stage, strange, said } = await opened(page, diagram)

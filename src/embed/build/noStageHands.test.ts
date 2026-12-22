@@ -5,6 +5,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import { sankeysOf } from '../../model/sankey'
 import type { ArchDocument, ID } from '../../model/types'
+import { CLICK_TRAVEL } from '../../pointer/gestures'
 import { loadSample, SAMPLES } from '../../samples'
 import * as controller from '../../scene/interaction/controller'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -210,6 +211,69 @@ describe('the stand-in of the controller of the stage', () => {
     const doors = [noStageHands.nodePointerDown, noStageHands.edgePointerDown, noStageHands.nodeDoubleClick, noStageHands.edgeDoubleClick, noStageHands.homeLoopTextPointerDown, noStageHands.homeLoopTextDoubleClick, noStageHands.takePress, ...OF_THE_EDITOR] as ((e: unknown, id: string) => unknown)[]
     for (const door of doors) expect(() => door(event, 'a-shape')).toThrow(/^The viewer shows a still drawing: it cannot [a-z ]+\.$/)
     expect(told.mock.calls).toEqual(doors.map(() => ['The viewer shows a still drawing: it cannot take a thing of the drawing in hand.']))
+    told.mockRestore()
+  })
+})
+
+/** An event of a pointer on the page, at a place of the window. */
+function pointerEvent(type: string, x: number, more: { button?: number; pointerId?: number } = {}): PointerEvent {
+  return Object.assign(new MouseEvent(type, { button: more.button ?? 0, clientX: x, clientY: 40, bubbles: true }), { pointerId: more.pointerId ?? 1 }) as PointerEvent
+}
+
+/** A press that the reader claimed and a thing of the scene hands on as taken, with its click. */
+function takenPress(more: { button?: number } = {}) {
+  const press = pointerEvent('pointerdown', 100, more)
+  const event = { nativeEvent: press, stopPropagation: vi.fn() } as unknown as ThreeEvent<PointerEvent>
+  const click = vi.fn()
+  noStageHands.claimPointer(press)
+  return { press, event, click, answered: noStageHands.takePress(event, click) }
+}
+
+describe('a taken press on the still stage', () => {
+  const sends = (...events: PointerEvent[]): void => events.forEach((event) => window.dispatchEvent(event))
+
+  it(`runs its click once where the press of the main button is let go no more than ${CLICK_TRAVEL} px from where it went down, with the place of the release`, () => {
+    const { click, answered } = takenPress()
+    expect(answered).toBe(false)
+    expect(click).not.toHaveBeenCalled()
+    sends(pointerEvent('pointermove', 100 + CLICK_TRAVEL - 1), pointerEvent('pointerup', 100 + CLICK_TRAVEL), pointerEvent('pointerup', 100))
+    expect(click.mock.calls).toEqual([[{ clientX: 100 + CLICK_TRAVEL, clientY: 40, mods: { shift: false, alt: false, mod: false } }]])
+  })
+
+  it.each<[string, { button?: number }, () => PointerEvent[]]>([
+    ['a press that travelled and came back to where it went down', {}, () => [pointerEvent('pointermove', 100 + CLICK_TRAVEL + 1), pointerEvent('pointerup', 100)]],
+    ['a press that is let go far from where it went down', {}, () => [pointerEvent('pointerup', 100 + CLICK_TRAVEL + 1)]],
+    ['a press that the browser called off', {}, () => [pointerEvent('pointercancel', 100), pointerEvent('pointerup', 100)]],
+    ['a press of the other button', { button: 2 }, () => [pointerEvent('pointerup', 100, { button: 2 })]],
+    ['a press whose end was not heard before the next press of the reader', {}, () => [pointerEvent('pointerup', 100)]],
+    ['the release of another pointer', {}, () => [pointerEvent('pointerup', 100, { pointerId: 2 }), pointerEvent('pointermove', 300)]],
+  ])('runs no click for %s', (what, button, then) => {
+    const { click } = takenPress(button)
+    if (what.includes('next press')) noStageHands.claimPointer(pointerEvent('pointerdown', 100))
+    sends(...then(), pointerEvent('pointerup', 100))
+    expect(click).not.toHaveBeenCalled()
+  })
+
+  it('does nothing else: the press is taken from nobody and no event is stopped, nothing is selected, hovered or taken in hand, and after the click it hears no pointer more', () => {
+    holdStill(DRAWINGS[0][1]())
+    const before = JSON.stringify([useUI.getState().selection, useUI.getState().gesture, useUI.getState().hoveredNodeId, useVisuals.getState()])
+    const { press, event, click, answered } = takenPress()
+    const release = pointerEvent('pointerup', 100)
+    sends(release)
+    expect(answered).toBe(false)
+    expect(event.stopPropagation).not.toHaveBeenCalled()
+    expect([press.defaultPrevented, release.defaultPrevented]).toEqual([false, false])
+    expect(JSON.stringify([useUI.getState().selection, useUI.getState().gesture, useUI.getState().hoveredNodeId, useVisuals.getState()])).toBe(before)
+    sends(pointerEvent('pointermove', 100), pointerEvent('pointerup', 100))
+    expect(click).toHaveBeenCalledTimes(1)
+  })
+
+  it('a press that no reader claimed runs no click', () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const click = vi.fn()
+    expect(() => noStageHands.takePress(pointerEvent('pointerdown', 100), click)).toThrow('The viewer shows a still drawing')
+    sends(pointerEvent('pointerup', 100))
+    expect(click).not.toHaveBeenCalled()
     told.mockRestore()
   })
 })

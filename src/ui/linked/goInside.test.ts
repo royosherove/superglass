@@ -6,11 +6,15 @@ import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ID } from '../../model/types'
 import { openDiagramOf } from '../../scene/diagramTransition'
 import { addressesAreAskedBy } from '../../scene/linkFollower'
+import { handToTheStage } from '../../scene/readersStage'
 import { useDoc } from '../../store/docStore'
 import { fileOf, importsOf, sourcesOf } from '../../testing/imports'
 import { goInsideByPress } from './goInside'
 
 vi.mock('../../scene/diagramTransition', () => ({ openDiagramOf: vi.fn(async () => true) }))
+/** Whether the stage is a reader's: the stage of the app, unless a row says so. */
+const stage = vi.hoisted(() => ({ readers: false }))
+vi.mock('../../scene/readersStage', async (theStages) => ({ ...(await theStages<typeof import('../../scene/readersStage')>()), stageIsAReaders: () => stage.readers }))
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const asked = vi.fn<(address: LinkAddress, shape: ID) => void>()
@@ -29,6 +33,8 @@ beforeEach(() => {
   asked.mockClear()
   vi.mocked(openDiagramOf).mockClear()
   addressesAreAskedBy(asked)
+  stage.readers = false
+  handToTheStage({ goesInside: undefined })
 })
 
 describe('a person’s own press to go inside a shape', () => {
@@ -71,6 +77,38 @@ describe('a person’s own press to go inside a shape', () => {
     show('payments.superglass.json')
     await goInsideByPress('plain', { create: false })
     expect(vi.mocked(openDiagramOf).mock.calls).toEqual([['plain', { create: false, fromStart: true }]])
+  })
+
+  it.each([
+    ['a shape with a diagram inside it', 'holds', undefined],
+    ['a shape for which the handler asks a diagram to be made', 'plain', { create: true }],
+    ['a Diagram shape that links to the web', 'sheet', { create: false }],
+    ['a shape that is not there', 'gone', undefined],
+  ])('on the stage of a reader the way in that was handed to the stage answers, and nothing else does, for %s', async (_what, id, said) => {
+    show(ADDRESS)
+    stage.readers = true
+    const wayIn = vi.fn(async () => true)
+    handToTheStage({ goesInside: wayIn })
+    expect(await goInsideByPress(id, said)).toBe(true)
+    expect(wayIn.mock.calls).toEqual([[id]])
+    expect(openDiagramOf).not.toHaveBeenCalled()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('on the stage of a reader that was handed no way in a press opens nothing and asks nobody', async () => {
+    show(ADDRESS)
+    stage.readers = true
+    expect(await Promise.all(['holds', 'plain', 'sheet'].map((id) => goInsideByPress(id, { create: true })))).toEqual([false, false, false])
+    expect(openDiagramOf).not.toHaveBeenCalled()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('on the stage of the app a way in that was handed is not asked', async () => {
+    show(ADDRESS)
+    const wayIn = vi.fn(async () => false)
+    handToTheStage({ goesInside: wayIn })
+    expect(await goInsideByPress('plain')).toBe(true)
+    expect(wayIn).not.toHaveBeenCalled()
   })
 })
 

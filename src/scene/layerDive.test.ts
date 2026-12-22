@@ -34,6 +34,7 @@ import {
   stepDive,
   unrevealedLayerIds,
   withoutCut,
+  zoomEffects,
   zoomTargets,
 } from './layerDive'
 import type { DiveLatch, PinState } from './layerDive'
@@ -67,6 +68,13 @@ beforeEach(() => {
   setLayerCut({ layers: [] }, null)
   resetDive()
   setDiveFollowsCamera(false)
+})
+
+describe('zoomEffects', () => {
+  it('on the canvas of the app each effect runs as it is switched', () => {
+    const switches = [true, false].flatMap((dive) => [true, false].map((reveal) => ({ dive, reveal })))
+    expect(switches.map(zoomEffects)).toEqual(switches)
+  })
 })
 
 describe('presenceTargets', () => {

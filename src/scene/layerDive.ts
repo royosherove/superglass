@@ -3,6 +3,7 @@ import { layerHeights } from '../model/layerRoom'
 import { asDrawn } from '../model/stageGaps'
 import { storeyRuns, storeySpan } from '../model/storey'
 import type { ArchDocument, ID, Layer } from '../model/types'
+import { stageIsAReaders } from './readersStage'
 import { stackSheet } from './stage/sheets/sheetBox'
 import { stepBackShare } from './stage/sheets/stepBack'
 
@@ -593,11 +594,29 @@ function revealableLayers(doc: ArchDocument): Set<ID> {
   )
 }
 
+/** The two effects of zooming: layers fade as the camera zooms through them, lower layers appear as it zooms in. */
+export interface ZoomEffects {
+  dive: boolean
+  reveal: boolean
+}
+
+const NEITHER: ZoomEffects = { dive: false, reveal: false }
+
+/**
+ * Which of the effects that are switched on run on this stage. On the stage of a reader neither does, ever: a
+ * reader has no switch for them, so no layer fades or stays out of sight because they zoomed. The cut is no
+ * effect of zooming and stands there as anywhere.
+ */
+export function zoomEffects(switchedOn: ZoomEffects): ZoomEffects {
+  return stageIsAReaders() ? NEITHER : switchedOn
+}
+
 /**
  * Advances the live presences toward their targets. Call once per rendered frame with the frame `delta`.
  * `enabled` says which effects are on: `dive` (layers fade as the camera zooms through them) and `reveal`
  * (lower layers appear as the camera zooms in); a plain boolean means the dive alone. An effect that is off
- * (2D view, orthographic camera, or switched off by the user) eases every layer back to fully there.
+ * (2D view, orthographic camera, switched off by the user, or the stage of a reader: `zoomEffects`) eases every
+ * layer back to fully there.
  * Returns true while anything is still moving, so the caller can keep the canvas rendering.
  *
  * WITHOUT `latch` the fade follows the camera: the targets are the plain rule for the camera it is given
@@ -616,12 +635,12 @@ function revealableLayers(doc: ArchDocument): Set<ID> {
 export function stepDive(
   doc: ArchDocument,
   camera: DiveCamera,
-  enabled: boolean | { dive: boolean; reveal: boolean },
+  enabled: boolean | ZoomEffects,
   delta: number,
   latch?: DiveLatch,
   now: number = clock(),
 ): boolean {
-  const on = typeof enabled === 'boolean' ? { dive: enabled, reveal: false } : enabled
+  const on = zoomEffects(typeof enabled === 'boolean' ? { dive: enabled, reveal: false } : enabled)
   const k = 1 - Math.exp(-Math.max(0, delta) * EASE_RATE)
   let fadeTargets: Map<ID, number> | null = null
   let shownTargets: Map<ID, number> | null = null

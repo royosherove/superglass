@@ -8,7 +8,9 @@ import { latePart, SWAPPED_OUT } from '../build/viewerCuts.ts'
  * Every way that opens a diagram inside a shape, held to the stage of a reader. The still stage of the viewer
  * has one way in, ./wayInside.ts, which holds a diagram inside to the bounds of the stage before the move. A
  * file that the viewer takes and that opens a diagram in another way asks whether the stage is a reader's
- * (src/scene/readersStage.ts) and opens nothing there.
+ * (src/scene/readersStage.ts) and opens nothing there. The press of a person is such a file
+ * (src/ui/linked/goInside.ts): it asks the stage before anything else and hands the press of a reader to the
+ * way in, so whatever calls it (the mark in a shape's corner, the small model) is held with it.
  */
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
@@ -32,14 +34,17 @@ function roadOfTheViewer(): string[] {
   return [...taken].sort()
 }
 
-/** A call of a move that opens a diagram inside a shape: the move itself, the press of a person, the step of the store. */
-const OPENS = /\b(?:openDiagramOf|goInsideByPress|enterDiagram)\(/
+/** A call of a move that opens a diagram inside a shape: the move itself, the step of the store. */
+const OPENS = /\b(?:openDiagramOf|enterDiagram)\(/
 
 /** The way in of a reader, which asks the bounds before the move. */
 const THE_WAY_IN = 'src/embed/viewer/wayInside.ts'
 
+/** The press of a person, where every handler of a press meets. */
+const THE_PRESS = 'src/ui/linked/goInside.ts'
+
 /** The files that are the moves themselves: each opens what its caller asks, and its callers are held here. */
-const THE_MOVES = ['src/scene/diagramTransition.ts', 'src/ui/linked/goInside.ts', 'src/store/docStore.ts']
+const THE_MOVES = ['src/scene/diagramTransition.ts', 'src/store/docStore.ts']
 
 /**
  * The files whose calls the build leaves out of the file that is handed out, each with what they are for:
@@ -57,6 +62,21 @@ describe('every way that opens a diagram inside a shape, in the files that the v
   it('is the way in of a reader, or stands in a file that asks whether the stage is a reader’s', () => {
     expect(opening).toContain(THE_WAY_IN)
     expect(opening.filter((file) => file !== THE_WAY_IN && !Object.hasOwn(LEFT_OUT_BY_THE_BUILD, file) && !textOf(file).includes('stageIsAReaders()'))).toEqual([])
+  })
+
+  it('the press of a person asks the stage before it reads the shape, and on the stage of a reader calls what was handed to the stage and nothing more', () => {
+    const press = textOf(THE_PRESS)
+    const body = press.slice(press.indexOf('export function goInsideByPress('))
+    const [first, second] = body.split('\n').slice(1)
+    expect(first).toMatch(/^  if \(stageIsAReaders\(\)\) return handedToTheStage\(\)\.goesInside\?\.\(asked\[0\]\) \?\? Promise\.resolve\(false\)$/)
+    expect(body.indexOf(second)).toBeLessThan(body.indexOf('openDiagramOf('))
+    expect(opening).toContain(THE_PRESS)
+  })
+
+  it('the way in is handed to the stage by the viewer, which says no answerer of a click of its own', () => {
+    const way = textOf(THE_WAY_IN)
+    expect(way).toMatch(/handToTheStage\(\{\n\s+goesInside: goInside,/)
+    expect(way).not.toContain('clicksInsideAreAnsweredBy')
   })
 
   it('every file that the table excuses still opens a diagram and asks nothing of the stage', () => {
