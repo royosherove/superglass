@@ -6,9 +6,10 @@ import { bodyOf, HOSTILE } from '../../../embed/block/blockTestkit'
 import { makeBlock } from '../../../embed/block/makeBlock'
 import type { BlockMade } from '../../../embed/block/makeBlock'
 import { readBlock } from '../../../embed/block/readBlock'
+import { CONNECTORS_BOUND, SHAPES_BOUND } from '../../../embed/viewer/stillBound'
 import type { DocFile } from '../../../files/table'
 import { sizeWords } from '../../../files/words'
-import { createDocument, createNode } from '../../../model/defaults'
+import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { contentOf, flattenToRoot, newSubDiagram } from '../../../model/diagrams'
 import type { ArchDocument } from '../../../model/types'
 import { serializeDocument } from '../../../model/validate'
@@ -65,8 +66,8 @@ describe('the words of the row and of its panel', () => {
   })
 
   it('are sentences that end, and names of rows and buttons that do not', () => {
-    const { lead, loads, holds, ...names } = EMBED_WORDS
-    for (const sentence of [lead, loads, holds]) expect(sentence).toMatch(/^[A-Z].*\.$/)
+    const { lead, loads, holds, pastViewer, ...names } = EMBED_WORDS
+    for (const sentence of [lead, loads, holds, pastViewer]) expect(sentence).toMatch(/^[A-Z].*\.$/)
     for (const name of Object.values(names)) expect(name).toMatch(/^[A-Z][A-Za-z ]+$/)
   })
 })
@@ -161,17 +162,45 @@ describe('a drawing past the bound of a block', () => {
   })
 })
 
-describe('pictures whose bytes are stored outside the drawing', () => {
+describe('pictures and 3D models whose bytes are stored outside the drawing', () => {
   /** An entry of the table whose bytes are not in the drawing, under a made-up hash. */
   const stored = (name: string, type: DocFile['type'], digit: string): DocFile => ({ name, type, bytes: 5120, hash: digit.repeat(64) })
+  /** The entry of a 3D model that a custom shape stands as. */
+  const model = (name: string, digit: string): DocFile => ({ ...stored(name, 'model/gltf-binary', digit), solid: { triangles: 12, box: [2, 1, 3] } })
 
-  /** A made-up drawing with a table of files and a picture shape for each entry. */
+  /** A made-up drawing with a table of files and a shape for each entry: a custom shape for a 3D model, a picture shape for any other. */
   function album(files: Record<string, DocFile>): ArchDocument {
     const doc = orchard(1, 'Album')
     doc.files = files
-    for (const [index, id] of Object.keys(files).entries()) doc.nodes[`leaf_${id}`] = { ...createNode({ id: `leaf_${id}`, kind: 'image', layerId: doc.layers[0].id, x: index * 4 }), file: id }
+    for (const [index, [id, file]] of Object.entries(files).entries()) doc.nodes[`leaf_${id}`] = { ...createNode({ id: `leaf_${id}`, kind: file.solid ? 'art' : 'image', layerId: doc.layers[0].id, x: index * 4 }), file: id }
     return doc
   }
+
+  it('count a 3D model in the singular for one', () => {
+    expect(made(album({ f_mill: model('mill.glb', '4') })).lines).toEqual([
+      '1 3D model that this diagram shows is stored outside the diagram and is not in the block: the embedded diagram shows its place without the 3D model.',
+    ])
+  })
+
+  it('count 3D models in the plural for two', () => {
+    expect(made(album({ f_mill: model('mill.glb', '4'), f_weir: model('weir.glb', '5') })).lines).toEqual([
+      '2 3D models that this diagram shows are stored outside the diagram and are not in the block: the embedded diagram shows their places without the 3D models.',
+    ])
+  })
+
+  it('count pictures and 3D models in one sentence, each by its name', () => {
+    expect(made(album({ f_pear: stored('pear.png', 'image/png', '1'), f_mill: model('mill.glb', '4'), f_weir: model('weir.glb', '5') })).lines).toEqual([
+      '1 picture and 2 3D models that this diagram shows are stored outside the diagram and are not in the block: the embedded diagram shows their places without them.',
+    ])
+  })
+
+  it('do not count a 3D model whose bytes are in the drawing, nor one that no shape stands as', () => {
+    const inside: DocFile = { ...model('mill.glb', '4'), data: 'data:model/gltf-binary;base64,Z2xURg==' }
+    expect(made(album({ f_mill: inside })).lines).toEqual([])
+    const unused = album({ f_weir: model('weir.glb', '5') })
+    delete unused.nodes.leaf_f_weir
+    expect(made(unused).lines).toEqual([])
+  })
 
   it('are not said where there is none: a stored file that is no picture is not counted', () => {
     expect(made(album({ f_notes: stored('notes.pdf', 'application/pdf', '3') })).lines).toEqual([])
@@ -187,6 +216,44 @@ describe('pictures whose bytes are stored outside the drawing', () => {
     expect(made(album({ f_pear: stored('pear.png', 'image/png', '1'), f_plum: stored('plum.jpg', 'image/jpeg', '2') })).lines).toEqual([
       '2 pictures that this diagram shows are stored outside the diagram and are not in the block: the embedded diagram shows their places without the pictures.',
     ])
+  })
+})
+
+describe('a drawing past what the embedded viewer draws', () => {
+  /** The orchard with a connector from each tree to the next, up to so many. */
+  function joined(shapes: number, connectors: number): ArchDocument {
+    const doc = orchard(shapes)
+    for (let index = 0; index < connectors; index++) doc.edges[`path_${index}`] = createEdge({ id: `path_${index}`, source: `tree_${index % shapes}`, target: `tree_${(index + 1) % shapes}` })
+    return doc
+  }
+
+  it('is not said of a drawing at the two counts of the viewer', () => {
+    expect(made(orchard(3)).pastViewer).toBe(false)
+    expect(made(orchard(SHAPES_BOUND)).pastViewer).toBe(false)
+  })
+
+  it('is said of one shape more than the viewer draws, and the block is the block of the maker all the same', () => {
+    const doc = orchard(SHAPES_BOUND + 1)
+    expect(made(doc)).toMatchObject({ pastViewer: true, block: ofTheMaker(doc).block })
+  })
+
+  it('is said of one connector more than the viewer draws', () => {
+    expect(made(joined(40, CONNECTORS_BOUND)).pastViewer).toBe(false)
+    expect(made(joined(40, CONNECTORS_BOUND + 1)).pastViewer).toBe(true)
+  })
+
+  it('is asked of the main diagram, which the viewer draws, whichever diagram is open', () => {
+    const [large, small] = [orchard(SHAPES_BOUND + 1), orchard(2)]
+    const within = (root: ArchDocument, held: ArchDocument): ArchDocument => {
+      const inner = { ...newSubDiagram('Under the bark', 'g_bark'), nodes: held.nodes }
+      return { ...root, diagrams: { g_bark: inner }, ...contentOf(inner), openDiagramId: 'g_bark', trail: [{ ...contentOf(root), diagramId: null, viaNodeId: 'tree_0' }] }
+    }
+    expect(made(within(large, small)).pastViewer).toBe(true)
+    expect(made(within(small, large)).pastViewer).toBe(false)
+  })
+
+  it('names no number', () => {
+    expect(EMBED_WORDS.pastViewer).toMatch(/^[^0-9]+\.$/)
   })
 })
 

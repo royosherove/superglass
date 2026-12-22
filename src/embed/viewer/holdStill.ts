@@ -7,6 +7,7 @@ import type { ViewMode } from '../../store/uiStore'
 import { honourStartViews } from '../../ui/canvas/startView'
 import { poseViewMode } from '../../ui/inspector/views'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
+import { openingViewFollows } from './openingView'
 
 /**
  * Puts a drawing on the still stage, for the life of the page. Called once, before the stage is drawn.
@@ -14,8 +15,9 @@ import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
  * The document goes into the store and the door closes behind it (`holdReadOnly`): from here on nothing
  * changes it. The stage presents: the name tabs of the layers take no pointer and the marks of the editor are
  * not drawn. An SVG picture of the drawing is drawn in a frame apart from the page, and the drawing opens with
- * its own start view, both as in the app. A shape that links to another diagram is drawn with what it says
- * itself: no server is asked for the names of a workspace.
+ * its own start view, both as in the app; that view follows the size of the frame until the reader moves it
+ * (./openingView.ts). A shape that links to another diagram is drawn with what it says itself: no server is
+ * asked for the names of a workspace.
  *
  * Where a view is asked, as the block of an embedded diagram may, the stage is in that mode from here on, so
  * it is mounted in it. The start view of the drawing is honoured where it is of the asked mode, camera and
@@ -43,4 +45,5 @@ export function holdStill(doc: ArchDocument, asked?: ViewMode): void {
   const start = startViewOf(useDoc.getState().doc.views)
   const startIsOfTheOtherMode = asked !== undefined && start !== undefined && poseViewMode(start.pose) !== asked
   honourStartViews({ namesViewMode: startIsOfTheOtherMode, namesWorkspaceDiagram: false })
+  openingViewFollows(window)
 }

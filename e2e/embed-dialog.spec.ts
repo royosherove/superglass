@@ -6,11 +6,12 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { build } from 'vite'
 import { VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
 import { EMBED_WORDS } from '../src/export/dialog/embed/embedWords.ts'
 import { openApp } from './helpers.ts'
 import { pressChord } from './keys.ts'
@@ -241,3 +242,118 @@ test('a name with markup is drawn as text and copied to the letter, and the bloc
   expect(JSON.stringify(heldBy(await copyBlock()).diagram)).toContain('Lighthouse')
   expect(errors).toEqual([])
 })
+
+test('a drawing of more shapes than the embedded viewer draws is said in a sentence above the block, and the block is copied all the same', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page)
+  const { dialog, field, copyBlock } = await rowInHand(page, NAME)
+  const sentence = dialog.getByText(words.pastViewer, { exact: true })
+  await expect(sentence).toHaveCount(0)
+
+  // As many shapes more as the viewer draws at the most, laid under the open panel in rows of fifty.
+  await page.evaluate((count) => {
+    const { useDoc } = (window as unknown as App).__app
+    const layerId = useDoc.getState().doc.layers[0].id
+    for (let index = 0; index < count; index++) useDoc.getState().addNode({ kind: 'box', layerId, x: (index % 50) * 6, z: 6 + Math.floor(index / 50) * 6, label: '' })
+  }, SHAPES_BOUND)
+  await expect(sentence).toBeVisible()
+  const [said, block] = [(await sentence.boundingBox())!, (await field.boundingBox())!]
+  expect(said.y + said.height).toBeLessThanOrEqual(block.y)
+  await page.screenshot({ path: test.info().outputPath('past-the-viewer.png') })
+  const held = heldBy(await copyBlock()).diagram as { nodes: object }
+  expect(Object.keys(held.nodes)).toHaveLength(SHAPES_BOUND + 3)
+  expect(errors).toEqual([])
+})
+
+/** The windows in which the panel is short of room, each with the text size that the person keeps. */
+const SHORT_OF_ROOM = [
+  { width: 1280, height: 720, text: '150' },
+  { width: 760, height: 720, text: '150' },
+  { width: 520, height: 720, text: '150' },
+  { width: 520, height: 720, text: '100' },
+] as const
+
+type Box = { x: number; y: number; width: number; height: number }
+
+/** The pixels over which the foot of the panel fades while more stands under it (xd-cut of the stylesheet of the window). */
+const FADE = 28
+
+/** Whether two boxes share no pixel. */
+const apart = (a: Box, b: Box): boolean => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+
+/** For each part, whether its words are whole: every run of its text lies inside the box of the part, and nothing inside it cuts what it holds. */
+const textsWhole = (parts: Locator): Promise<boolean[]> =>
+  parts.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect()
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const run = range.getBoundingClientRect()
+        if (run.left < box.left - 1 || run.right > box.right + 1 || run.top < box.top - 1 || run.bottom > box.bottom + 1) return false
+      }
+      const cuts = (inner: Element) => getComputedStyle(inner).overflowX !== 'visible' && inner.scrollWidth > inner.clientWidth + 1
+      return ![element, ...element.querySelectorAll('*')].some(cuts)
+    }),
+  )
+
+/** The box of the words of each part: what the part holds, without its own padding and lines. */
+const wordBoxes = (parts: Locator): Promise<Box[]> =>
+  parts.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const { x, y, width, height } = range.getBoundingClientRect()
+      return { x, y, width, height }
+    }),
+  )
+
+/** Whether the pixel at the middle of a part, and at each end of its middle line, is drawn by the part itself. */
+const onTop = (part: Locator): Promise<boolean> =>
+  part.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const across = [box.left + 2, box.left + box.width / 2, box.right - 2]
+    return across.every((x) => element.contains(document.elementFromPoint(x, box.top + box.height / 2)))
+  })
+
+for (const { width, height, text } of SHORT_OF_ROOM) {
+  test(`in a window of ${width} by ${height} with text at ${text} in a hundred, the sentence under Height is in sight and the words of the switch and of the buttons are whole`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), text)
+    const errors = await openApp(page)
+    if (text !== '100') await expect(page.locator('html')).toHaveAttribute('data-text-size', text)
+    const { dialog, field } = await rowInHand(page, NAME)
+    await dialog.getByRole('textbox', { name: words.height }).fill('4001')
+    const sentence = dialog.getByText(fieldsAsk({ view: 'own', height: '4001' }).underHeight!.says, { exact: true })
+    await expect(sentence).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath(`short-of-room-${width}-${text}.png`) })
+    const [said, block] = [(await sentence.boundingBox())!, (await field.boundingBox())!]
+    await test.info().attach('boxes', { body: JSON.stringify({ sentence: said, block }) })
+
+    // The sentence: whole in the window, under no other box, and clear of the field of the block.
+    await expect.soft(sentence).toBeInViewport({ ratio: 1 })
+    expect.soft(apart(said, block)).toBe(true)
+    expect.soft(await onTop(sentence)).toBe(true)
+    // Where more of the panel stands under the sentence, the sentence is clear of the fade at the foot.
+    const panel = dialog.getByRole('group', { name: words.row })
+    const atItsEnd = await panel.evaluate((scrolls) => scrolls.scrollTop + scrolls.clientHeight >= scrolls.scrollHeight - 1)
+    const room = (await panel.boundingBox())!
+    expect.soft(atItsEnd || said.y + said.height <= room.y + room.height - FADE + 1).toBe(true)
+
+    // The words of Opens in: each inside its own choice, and none over the words of another.
+    const choices = panel.getByRole('radio')
+    await expect(choices).toHaveCount(3)
+    expect.soft(await textsWhole(choices)).toEqual([true, true, true])
+    const boxes = await wordBoxes(choices)
+    expect.soft([apart(boxes[0], boxes[1]), apart(boxes[1], boxes[2]), apart(boxes[0], boxes[2])]).toEqual([true, true, true])
+
+    // The names of the three buttons.
+    for (const name of [words.copyBlock, words.copyScriptLine, words.copyDiv]) {
+      const button = dialog.getByRole('button', { name, exact: true })
+      await button.scrollIntoViewIfNeeded()
+      expect.soft(await textsWhole(button), name).toEqual([true])
+    }
+    expect(errors).toEqual([])
+  })
+}

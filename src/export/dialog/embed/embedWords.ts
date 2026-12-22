@@ -16,6 +16,7 @@ export const EMBED_WORDS = {
   holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
   opensIn: 'Opens in',
   height: 'Height',
+  pastViewer: 'This diagram is too large for the embedded viewer: a page with this block shows a sentence in place of the diagram.',
   field: 'The block to paste',
   copyBlock: 'Copy the block',
   copyScriptLine: 'Copy the script line',

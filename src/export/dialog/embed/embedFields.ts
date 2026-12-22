@@ -33,7 +33,8 @@ const HEIGHT = BLOCK_OPTIONS.find((option) => option.name === 'height')!
 /** The options that the fields set. A height that the block does not take is said under the field and is not written. */
 export function fieldsAsk(fields: EmbedFields): FieldsAsk {
   const view: BlockOptions = fields.view === 'own' ? {} : { view: fields.view }
-  const typed = fields.height.trim()
+  // Code fills the store as well as the field: what it lays there that is no text is no height.
+  const typed = typeof fields.height === 'string' ? fields.height.trim() : ''
   if (typed === '') return { options: view, underHeight: { says: `Empty: ${HEIGHT.default}.`, refused: false } }
   const height = /^\d+$/.test(typed) ? Number(typed) : Number.NaN
   if (HEIGHT.holds(height)) return { options: { ...view, height } }

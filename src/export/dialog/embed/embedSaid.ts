@@ -1,11 +1,13 @@
 import { BLOCK_BOUND } from '../../../embed/block/blockForm'
 import type { BlockOptions } from '../../../embed/block/blockOptions'
 import { makeBlock } from '../../../embed/block/makeBlock'
+import { overTheBound } from '../../../embed/viewer/stillBound'
 import { isPicture } from '../../../files/kinds'
 import { usedFiles } from '../../../files/refs'
 import { entryOf } from '../../../files/table'
 import { sizeWords } from '../../../files/words'
 import { flattenToRoot } from '../../../model/diagrams'
+import { homeLoopsOf } from '../../../model/homeLoop'
 import type { ArchDocument } from '../../../model/types'
 import { serializeDocument } from '../../../model/validate'
 
@@ -33,6 +35,8 @@ export interface EmbedMade {
   scriptLine: string
   length: number
   lines: string[]
+  /** The diagram is past what the embedded viewer draws: a page with the block shows a sentence in its place. */
+  pastViewer: boolean
 }
 
 /** No block: the sentence that says why and what is lighter. */
@@ -52,25 +56,30 @@ function pastTheBound(length: number): string {
   return size === most ? `a little more than ${most}` : size
 }
 
-/** How many pictures the drawing shows whose bytes are not in it: the block holds what the drawing holds, so their entries without the bytes. */
-function picturesOutside(doc: ArchDocument): number {
-  const outside = (id: string): boolean => {
-    const file = entryOf(doc, id)
-    return file !== undefined && isPicture(file.type) && file.data === undefined
-  }
-  return [...usedFiles(doc)].filter(outside).length
+/** What the drawing shows of files whose bytes are not in it, by the name of each kind: the block holds what the drawing holds, so their entries without the bytes. */
+function shownFromOutside(doc: ArchDocument): Array<[count: number, name: string]> {
+  const outside = [...usedFiles(doc)].flatMap((id) => entryOf(doc, id) ?? []).filter((file) => file.data === undefined)
+  const kinds: Array<[number, string]> = [
+    [outside.filter((file) => isPicture(file.type)).length, 'picture'],
+    [outside.filter((file) => file.solid !== undefined).length, '3D model'],
+  ]
+  return kinds.filter(([count]) => count > 0)
 }
 
-function outsideSaid(count: number): string {
-  const [pictures, are, places, without] = count === 1 ? ['picture', 'is', 'its place', 'the picture'] : ['pictures', 'are', 'their places', 'the pictures']
-  return `${count} ${pictures} that this diagram shows ${are} stored outside the diagram and ${are} not in the block: the embedded diagram shows ${places} without ${without}.`
+function outsideSaid(kinds: Array<[count: number, name: string]>): string {
+  const named = kinds.map(([count, name]) => `${count} ${name}${count === 1 ? '' : 's'}`)
+  const one = kinds.length === 1 && kinds[0][0] === 1
+  const [are, places] = one ? ['is', 'its place'] : ['are', 'their places']
+  const without = kinds.length > 1 ? 'them' : `the ${named[0].slice(named[0].indexOf(' ') + 1)}`
+  return `${named.join(' and ')} that this diagram shows ${are} stored outside the diagram and ${are} not in the block: the embedded diagram shows ${places} without ${without}.`
 }
 
 /**
  * The block of a document: the whole document as its file holds it, with its main diagram on top whichever
  * diagram is open, written on one line and handed to the maker with the options that the panel sets. The text on
  * one line is what is held against the bound of a block: where it alone is longer, the maker is not asked, for a
- * block holds that text and more.
+ * block holds that text and more. Whether the viewer draws the diagram is asked as its frame asks: of the main
+ * diagram, with the loops that are drawn.
  */
 export function embedSaid(doc: ArchDocument, options: BlockOptions = {}): EmbedMade | EmbedRefused {
   const whole = flattenToRoot(doc)
@@ -78,9 +87,9 @@ export function embedSaid(doc: ArchDocument, options: BlockOptions = {}): EmbedM
   if (written.length > BLOCK_BOUND) return { refused: tooLongSaid(`more than ${sizeWords(written.length)}`) }
   const made = makeBlock(JSON.parse(written) as object, options)
   if ('refused' in made) return { refused: tooLongSaid(pastTheBound(made.length)) }
-  const outside = picturesOutside(whole)
-  const lines = [...(made.length >= HEAVY_FROM ? [heavySaid(made.length)] : []), ...(outside > 0 ? [outsideSaid(outside)] : [])]
-  return { block: made.block, div: made.div, scriptLine: made.scriptLine, length: made.length, lines }
+  const outside = shownFromOutside(whole)
+  const lines = [...(made.length >= HEAVY_FROM ? [heavySaid(made.length)] : []), ...(outside.length > 0 ? [outsideSaid(outside)] : [])]
+  return { block: made.block, div: made.div, scriptLine: made.scriptLine, length: made.length, lines, pastViewer: overTheBound(whole, homeLoopsOf(whole).length) }
 }
 
 /** What the field draws of a div: all of it, or its head and its foot with one line between that says what is not drawn. */

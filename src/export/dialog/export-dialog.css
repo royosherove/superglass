@@ -529,6 +529,13 @@
   line-height: 1.45;
 }
 
+/* The two fields are never squeezed: what stands under one keeps its room, and the block yields. One that is
+   scrolled into sight stands clear of the 28px over which the head and the foot of the panel fade (xd-cut). */
+.xd__embed-ask {
+  flex: none;
+  scroll-margin-block: 28px;
+}
+
 /* The block to paste: it takes the room that the panel has left, and scrolls. */
 .xd__embed-field {
   flex: 1 1 72px;
@@ -568,6 +575,19 @@
 
 .xd__embed-buttons {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+/* A name that has no room on one line goes onto a second: it is never cut. */
+.xd__embed-buttons .k-btn {
+  height: auto;
+  min-height: var(--control-h);
+  padding-block: 3px;
+}
+
+.xd__embed-buttons .k-btn__label {
+  overflow: visible;
+  white-space: normal;
 }

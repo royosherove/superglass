@@ -45,4 +45,8 @@ describe('Height', () => {
   it('of spaces alone is an empty field', () => {
     expect(fieldsAsk({ ...FIELDS_AT_REST, height: '   ' })).toEqual(fieldsAsk(FIELDS_AT_REST))
   })
+
+  it.each([480, null, undefined])('that is no text (%j) is an empty field', (held) => {
+    expect(fieldsAsk({ ...FIELDS_AT_REST, height: held as unknown as string })).toEqual(fieldsAsk(FIELDS_AT_REST))
+  })
 })

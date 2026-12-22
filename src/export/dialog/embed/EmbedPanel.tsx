@@ -1,5 +1,5 @@
 import { Check, Copy, TriangleAlert } from 'lucide-react'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useDoc } from '../../../store/docStore'
 import { Button, Field, Segmented, TextField } from '../../../ui/kit'
 import { useCopy } from '../../../ui/kit/useCopy'
@@ -21,6 +21,11 @@ export const COPIES_THE_BLOCK = 'data-embed-copies-block'
  * changes nothing. The field of the block draws a long div by its head and its foot; the buttons always copy the
  * whole. Where the clipboard refuses, the part of the pressed button is selected in that field, unless it draws
  * that part cut: a cut text is never offered as the block.
+ *
+ * Where the panel is short of room the field of the block yields and then the panel scrolls: the two fields keep
+ * their height, so what stands under Height is never covered, and a refusal is scrolled into sight. Each field
+ * has its label above it, so a narrow panel gives its whole width to the choices of Opens in, which go onto a
+ * second row there, and to the sentence under Height; a name of a button goes onto a second line.
  */
 export function EmbedPanel() {
   const doc = useDoc((s) => s.doc)
@@ -37,17 +42,26 @@ export function EmbedPanel() {
   const block = useCopy(made?.block ?? '', whole ? field : undefined)
   const scriptLine = useCopy(made?.scriptLine ?? '', scriptPart)
   const div = useCopy(made?.div ?? '', whole ? divPart : undefined)
+  const heightRow = useRef<HTMLDivElement>(null)
+  const refused = asked.underHeight?.refused === true
+  // Why a height is not written is brought into sight when it is said: a short panel scrolls, and it may stand under the fold.
+  useEffect(() => {
+    if (refused) heightRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [refused])
   return (
     <div className="xd__options" role="group" aria-label={EMBED_WORDS.row}>
       <p className="xd__lead">{EMBED_WORDS.lead}</p>
       <p className="xd__embed-says">{EMBED_WORDS.loads}</p>
       <p className="xd__embed-says">{EMBED_WORDS.holds}</p>
-      <Field label={EMBED_WORDS.opensIn}>
-        <Segmented size="sm" fill disabled={!made} value={fields.view} options={[...VIEW_CHOICES]} onChange={(chosen) => useEmbedRow.getState().fill({ view: chosen })} />
+      <Field label={EMBED_WORDS.opensIn} className="xd__embed-ask" stack>
+        <Segmented size="sm" wrap disabled={!made} value={fields.view} options={[...VIEW_CHOICES]} onChange={(chosen) => useEmbedRow.getState().fill({ view: chosen })} />
       </Field>
-      <Field label={EMBED_WORDS.height} hint={asked.underHeight?.says}>
-        <TextField size="sm" inputMode="numeric" disabled={!made} invalid={asked.underHeight?.refused} value={fields.height} onChange={(typed) => useEmbedRow.getState().fill({ height: typed })} />
-      </Field>
+      <div ref={heightRow} className="xd__embed-ask">
+        <Field label={EMBED_WORDS.height} hint={asked.underHeight?.says} stack>
+          <TextField size="sm" inputMode="numeric" disabled={!made} invalid={refused} value={fields.height} onChange={(typed) => useEmbedRow.getState().fill({ height: typed })} />
+        </Field>
+      </div>
+      {made?.pastViewer && <p className="xd__embed-says">{EMBED_WORDS.pastViewer}</p>}
       {made && shown ? (
         <div ref={field} className="xd__embed-field" role="textbox" aria-readonly aria-multiline aria-label={EMBED_WORDS.field} tabIndex={0}>
           {'whole' in shown ? (

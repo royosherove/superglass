@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BLOCK_BOUND } from '../../../embed/block/blockForm'
 import { HOSTILE } from '../../../embed/block/blockTestkit'
 import { makeBlock } from '../../../embed/block/makeBlock'
+import { SHAPES_BOUND } from '../../../embed/viewer/stillBound'
 import { createDocument, createNode } from '../../../model/defaults'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
@@ -74,6 +75,7 @@ beforeEach(() => {
     return Promise.resolve()
   }
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  Element.prototype.scrollIntoView ??= () => {}
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -160,9 +162,46 @@ describe('the two fields of the panel', () => {
     expect(clipboard.held).toBe(bare.block)
   })
 
+  it('stand with a height in the store that is no text: it is read as an empty field and the block is drawn', () => {
+    const made = draw(quay())
+    act(() => useEmbedRow.getState().fill({ height: 480 as unknown as string }))
+    expect(underHeight()!.textContent).toBe(fieldsAsk(FIELDS_AT_REST).underHeight!.says)
+    expect(field()!.textContent).toBe(made.div + made.scriptLine)
+  })
+
+  it('bring what is said of a refused height into sight, once for as long as it is said, and nothing for a height that is written', () => {
+    draw(quay())
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    type('480')
+    expect(scrolled).not.toHaveBeenCalled()
+    type('4001')
+    type('40011')
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    expect((scrolled.mock.contexts[0] as Element).contains(underHeight())).toBe(true)
+    scrolled.mockRestore()
+  })
+
   it('rest where the drawing has no block', () => {
     draw(quay('k'.repeat(BLOCK_BOUND)))
     expect([choices().map((choice) => choice.disabled), height().disabled]).toEqual([[true, true, true], true])
+  })
+})
+
+describe('a drawing past what the embedded viewer draws', () => {
+  it('is said in one sentence above the block, and the block is shown and copied all the same', async () => {
+    const doc = quay()
+    for (let index = 0; index <= SHAPES_BOUND; index++) doc.nodes[`buoy_${index}`] = createNode({ id: `buoy_${index}`, kind: 'box', layerId: doc.layers[0].id, x: index })
+    const made = draw(doc)
+    const places = [...host.querySelectorAll('p:not(.k-field__hint), .k-field, [role="textbox"]')].map((part) => [part.className.split(' ')[0], part.textContent])
+    expect(places.slice(3).map(([place]) => place)).toEqual(['k-field', 'k-field', 'xd__embed-says', 'xd__embed-field'])
+    expect(places[5][1]).toBe(EMBED_WORDS.pastViewer)
+    await press(0)
+    expect(clipboard.held).toBe(made.block)
+  })
+
+  it('is not said of a small drawing', () => {
+    draw(quay())
+    expect(sentences()).not.toContain(EMBED_WORDS.pastViewer)
   })
 })
 

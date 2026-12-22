@@ -50,8 +50,15 @@ describe('the names on the still stage', () => {
 })
 
 describe('the viewer and the app', () => {
-  it('nothing that the app loads, at once or later, is a file of the viewer', () => {
-    expect(loadedWith('src/main.tsx').files.filter((file) => file.startsWith('src/embed/viewer/'))).toEqual([])
+  // The app asks the bound of the still stage where it makes a block, so that the bound is said in one place. The file imports nothing: the app loads no other file of the viewer with it.
+  const BOUND = 'src/embed/viewer/stillBound.ts'
+
+  it('nothing that the app loads, at once or later, is a file of the viewer, but for the bound of the still stage', () => {
+    expect(loadedWith('src/main.tsx').files.filter((file) => file.startsWith('src/embed/viewer/') && file !== BOUND)).toEqual([])
+  })
+
+  it('the bound of the still stage, which the app may load, imports nothing', () => {
+    expect(importsOf(BOUND)).toEqual([])
   })
 
   it('the page of the app names no file of the viewer', () => {

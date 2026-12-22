@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A diagram in a page of your own grows and shrinks with its box. A diagram that opens with its
+  start view shows the same part of the drawing in a larger box, only larger, and in a smaller box,
+  only smaller. Once you zoom it, move it or press Fit, it keeps its size, as in a window of the
+  app. A diagram without a start view fills its box at every size. To try it on this computer: run
+  `node scripts/build-viewer.mjs`, put `dist/v1/viewer.min.js` next to your page, and make the box
+  of the diagram wider or narrower. The viewer's file is 593 bytes larger when packed.
 - A diagram can stand in a web page of your own, and you no longer write its block by hand. Open
   Export (in the File menu, or by a right click on an empty place of the drawing), choose "Embed in
   HTML" at the foot of the list of formats, press "Copy the block" and paste it into your page. Two
