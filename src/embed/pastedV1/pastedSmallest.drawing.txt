@@ -1,0 +1,25 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_keptsmallest",
+  "name": "Nothing drawn yet",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_1gcdshzp", "name": "Layer 1", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_1gcdshzp",
+  "views": [],
+  "nodes": {},
+  "edges": {}
+}

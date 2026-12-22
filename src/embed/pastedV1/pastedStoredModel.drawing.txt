@@ -1,0 +1,96 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_keptstoredmodel",
+  "name": "Harbour at night",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_n25obbia", "name": "Layer 1", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_n25obbia",
+  "views": [],
+  "nodes": {
+    "lantern": {
+      "id": "lantern",
+      "layerId": "l_n25obbia",
+      "kind": "art",
+      "label": "Lantern",
+      "position": { "x": -20, "z": 0 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffffff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      },
+      "file": "f1"
+    },
+    "quay": {
+      "id": "quay",
+      "layerId": "l_n25obbia",
+      "kind": "roundedBox",
+      "label": "Quay",
+      "position": { "x": 260, "z": 0 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffffff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    }
+  },
+  "edges": {
+    "e1": {
+      "id": "e1",
+      "source": { "nodeId": "lantern", "side": "auto" },
+      "target": { "nodeId": "quay", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "lights",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    }
+  },
+  "files": {
+    "f1": {
+      "name": "lantern.glb",
+      "type": "model/gltf-binary",
+      "bytes": 588,
+      "hash": "3f52315cae1dcc695076ab6775af47e3c4dc4183e48de4bd6bd1dcb10b43388c",
+      "data": "data:model/gltf-binary;base64,Z2xURgIAAABMAgAA6AEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwic2NlbmUiOjAsInNjZW5lcyI6W3sibm9kZXMiOlswXX1dLCJub2RlcyI6W3sibWVzaCI6MH1dLCJtZXNoZXMiOlt7InByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjB9LCJpbmRpY2VzIjoxfV19XSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6NzJ9XSwiYnVmZmVyVmlld3MiOlt7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6MCwiYnl0ZUxlbmd0aCI6NDgsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0Ijo0OCwiYnl0ZUxlbmd0aCI6MjQsInRhcmdldCI6MzQ5NjN9XSwiYWNjZXNzb3JzIjpbeyJidWZmZXJWaWV3IjowLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NCwidHlwZSI6IlZFQzMiLCJtaW4iOlswLDAsMF0sIm1heCI6WzEsMSwxXX0seyJidWZmZXJWaWV3IjoxLCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6MTIsInR5cGUiOiJTQ0FMQVIifV19IEgAAABCSU4AAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAACAAEAAAABAAMAAAADAAIAAQACAAMA",
+      "solid": {
+        "triangles": 4,
+        "box": [1, 1, 1]
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_keptdiagraminside",
+  "name": "Lighthouse",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_bnu4anc4", "name": "Layer 1", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_bnu4anc4",
+  "views": [],
+  "nodes": {
+    "lamp": {
+      "id": "lamp",
+      "layerId": "l_bnu4anc4",
+      "kind": "roundedBox",
+      "label": "Lamp room",
+      "position": { "x": 260, "z": 0 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffffff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      },
+      "explodesTo": "g1"
+    },
+    "keeper": {
+      "id": "keeper",
+      "layerId": "l_bnu4anc4",
+      "kind": "roundedBox",
+      "label": "Keeper",
+      "position": { "x": -20, "z": 0 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffffff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    }
+  },
+  "edges": {
+    "e1": {
+      "id": "e1",
+      "source": { "nodeId": "keeper", "side": "auto" },
+      "target": { "nodeId": "lamp", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "lights at dusk",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    }
+  },
+  "diagrams": {
+    "g1": {
+      "id": "g1",
+      "name": "Inside the lamp room",
+      "layers": [
+        { "id": "l1", "name": "Layer 1", "visible": true, "locked": false, "color": "#5b8cff" }
+      ],
+      "groundLayerId": "l1",
+      "views": [],
+      "nodes": {
+        "lens": {
+          "id": "lens",
+          "layerId": "l1",
+          "kind": "roundedBox",
+          "label": "Lens",
+          "position": { "x": 260, "z": 0 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffffff",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        },
+        "motor": {
+          "id": "motor",
+          "layerId": "l1",
+          "kind": "roundedBox",
+          "label": "Turning motor",
+          "position": { "x": -20, "z": 0 },
+          "lift": 0,
+          "size": { "width": 160, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffffff",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          }
+        }
+      },
+      "edges": {
+        "e2": {
+          "id": "e2",
+          "source": { "nodeId": "motor", "side": "auto" },
+          "target": { "nodeId": "lens", "side": "auto" },
+          "routing": "orthogonal",
+          "label": "turns",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          }
+        }
+      }
+    }
+  }
+}

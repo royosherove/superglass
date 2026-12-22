@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:server": "vitest run --config server/vitest.config.ts",
     "test:mcp": "node mcp/smoke.mjs && node mcp/built.mjs",
+    "test:pasted": "vitest run src/embed/block/pastedBlocksKept.test.ts",
     "e2e": "playwright test",
     "e2e:install": "playwright install --with-deps chromium",
     "e2e:browser": "playwright install chromium",

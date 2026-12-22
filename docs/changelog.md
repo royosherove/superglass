@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The workflow that publishes the viewer of embedded diagrams can be started on main between
+  releases, not only on the tag of a release. A start by hand is a dry run unless its box is
+  cleared, and the settings of the repository decide which branches and tags may publish. Before a
+  viewer is published, blocks kept from earlier are read again, so a block that stands in a page
+  goes on showing its diagram.
 - Dropping a great many files on the editor of a sticky note no longer holds the page. The editor
   tries the first eight picture files, says that the rest were not tried, and stops when you close
   it.

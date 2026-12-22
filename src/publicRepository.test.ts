@@ -9,6 +9,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
 
 interface Package {
+  version: string
   author: string
   homepage: string
   repository: { url: string }
@@ -238,11 +239,43 @@ describe('the workflow that lays the viewer of embedded diagrams on the site of 
   const WHERE_IT_DEPLOYS = 'if [ "$DEPLOY" = true ]; then'
   const SAYS_THAT_IT_MAY = 'echo "deploy=true" >> "$GITHUB_OUTPUT"'
   const SAYS_THAT_IT_MAY_NOT = 'echo "deploy=false" >> "$GITHUB_OUTPUT"'
-  /** The two questions of that step that only a deploying run is asked. */
-  const NOT_THE_TAG = 'if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "v$version" ]; then'
+  /** The two questions of that step that only a deploying run is asked: whether it was started on one of the two refs, and whether main holds its commit. */
+  const ON_NEITHER_REF = 'if ! on_main && ! on_the_tag; then'
   const NOT_ON_MAIN = 'if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then'
+  /** How a step stops, and the first question of that step: whether the checkout is the commit of the run. */
+  const STOPS = 'stop() { echo "::error::$1"; exit 1; }'
+  const THE_CHECKOUT_IS_THE_COMMIT = '[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || stop "The checkout is at $(git rev-parse HEAD), not at the commit $GITHUB_SHA of this run."'
+  /** Whether a line of that step is one of the two questions about the ref: `on_main() { … }`, `on_the_tag() { … }`. */
+  const asksForTheRef = (line: string) => ['on_main() { ', 'on_the_tag() { '].some((question) => line.startsWith(question))
+  /** How that step reads main, and the question that it asks of what the fetch brought: whether it is the branch of that name. */
+  const FETCHES_MAIN = 'git fetch --quiet origin refs/heads/main'
+  const WHAT_WAS_FETCHED = 'fetched=$(cut -f 3 "$(git rev-parse --git-path FETCH_HEAD)")'
+  const NOT_THE_BRANCH_MAIN = `[ "\${fetched%% of *}" = "branch 'main'" ]`
+  /** What a run says of the ref that it was started on, as the runner hands it to the step. */
+  interface Started {
+    GITHUB_REF: string
+    GITHUB_REF_TYPE: string
+    GITHUB_REF_NAME: string
+  }
+  const startedOn = (type: 'branch' | 'tag', name: string): Started => ({ GITHUB_REF: `refs/${type === 'tag' ? 'tags' : 'heads'}/${name}`, GITHUB_REF_TYPE: type, GITHUB_REF_NAME: name })
+  /**
+   * Whether a run is on a ref, as the step asks it: by the line of the step that begins with the name,
+   * `name() { … }`, whose tests `[ "$VARIABLE" = word ]` are joined by `&&`. A line of another form holds for no run.
+   */
+  function isOn(name: string, run: Started): boolean {
+    const [, tests = ''] = may.find((line) => line.startsWith(`${name}() { `))?.match(/\{ (.*); \}$/) ?? []
+    return tests.split(' && ').every((test) => {
+      const [, variable, word = ''] = test.match(/^\[ "\$(\w+)" = "?([^"\s]+)"? \]$/) ?? []
+      return variable !== undefined && run[variable as keyof Started] === word.replace('$version', PACKAGE.version)
+    })
+  }
+  /** Whether the step lets a deploying run go on: it refuses a run that is on neither ref. */
+  const goesOn = (run: Started): boolean => isOn('on_main', run) || isOn('on_the_tag', run)
   /** How the step that lays the site lists the entries of a folder that it refuses: each name as the log may show it. */
   const LISTS_THE_ENTRIES = "find site -mindepth 1 -print0 | shown | tr '\\0' '\\n' | LC_ALL=C sort"
+  /** How a step turns a name into what the log may show, and how it reads the ref that the run was started on: through that. */
+  const SHOWN = "shown() { LC_ALL=C tr -c 'A-Za-z0-9._/\\0-' '?'; }"
+  const THE_REF_SHOWN = 'ref=$(printf %s "$GITHUB_REF" | shown)'
   /** How that step walks the files of the site that are not its own line: each by its own name. */
   const EACH_BUILT_FILE = 'for file in "$FOLDER/$VIEWER" "$FOLDER/$NOTICES"; do'
 
@@ -304,27 +337,83 @@ describe('the workflow that lays the viewer of embedded diagrams on the site of 
     expect(pages.valuesOf('NODE')).toEqual(workflowAt('.github/workflows/check.yml').valuesOf('NODE'))
     expect(pages.valuesOf('node-version')).toEqual(['${{ env.NODE }}'])
     // What a step runs in one line; a step of several lines is the workflow's own shell, held by the rows below.
-    expect(pages.valuesOf('run').filter((command) => command !== '|')).toEqual(['npm ci --ignore-scripts', 'npm run build:viewer'])
+    expect(pages.valuesOf('run').filter((command) => command !== '|')).toEqual(['npm ci --ignore-scripts', 'npm run build:viewer', 'npm run test:pasted'])
     expect(PACKAGE.scripts['build:viewer']).toBeDefined()
   })
 
-  it('refuses to deploy from anything but the tag of the version of package.json, and from a commit that main does not hold, before it says that it may', () => {
-    const refusals = [NOT_THE_TAG, 'git fetch --quiet origin refs/heads/main', NOT_ON_MAIN]
+  it('reads the blocks that were pasted before by one script, after the build and before the site is laid, in a dry run too', () => {
+    expect(PACKAGE.scripts['test:pasted']).toBe('vitest run src/embed/block/pastedBlocksKept.test.ts')
+    expect(existsSync(join(ROOT, 'src/embed/block/pastedBlocksKept.test.ts'))).toBe(true)
+    const built = build.lines.indexOf('run: npm run build:viewer')
+    const laid = build.lines.findIndex((line) => line.startsWith('name: Lay the site'))
+    // Nothing but a comment stands between the three: the step is asked of every run.
+    expect(build.lines.slice(built, laid).filter((line) => !line.startsWith('#'))).toEqual(['run: npm run build:viewer', 'run: npm run test:pasted'])
+  })
+
+  it('refuses to deploy from anything but the branch main and the tag of the version of package.json, and from a commit that main does not hold, before it says that it may', () => {
+    const refusals = [ON_NEITHER_REF, FETCHES_MAIN, NOT_THE_BRANCH_MAIN, NOT_ON_MAIN]
     expect(may).toContain(`version=$(node -p "require('./package.json').version")`)
-    const places = [WHERE_IT_DEPLOYS, ...refusals, SAYS_THAT_IT_MAY].map((line) => may.indexOf(line))
+    const places = [WHERE_IT_DEPLOYS, ...refusals, SAYS_THAT_IT_MAY].map((asked) => may.findIndex((line) => line.startsWith(asked)))
     expect(places.every((place) => place > 0)).toBe(true)
     expect(places).toEqual(places.toSorted((a, b) => a - b))
     expect(pages.valuesOf('fetch-depth')).toEqual(['0'])
     expect(build.valuesOf('deploy')).toEqual(['${{ steps.may.outputs.deploy }}'])
   })
 
+  it.each([
+    ['the branch main', startedOn('branch', 'main')],
+    ['the tag of the version of package.json', startedOn('tag', `v${PACKAGE.version}`)],
+  ])('lets a run go on that was started on %s', (_what, run) => {
+    expect(goesOn(run)).toBe(true)
+  })
+
+  it.each([
+    ['a branch of another name', startedOn('branch', 'mainline')],
+    ['a branch whose name ends as main does', startedOn('branch', 'next/main')],
+    ['a tag spelled main', startedOn('tag', 'main')],
+    ['the tag of another version', startedOn('tag', 'v0.0.1')],
+    ['a branch spelled as the tag of the version', startedOn('branch', `v${PACKAGE.version}`)],
+    ['the ref of a pull request', { GITHUB_REF: 'refs/pull/7/merge', GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: '7/merge' }],
+  ])('refuses a run that was started on %s', (_what, run) => {
+    expect(goesOn(run)).toBe(false)
+  })
+
+  it('refuses in one sentence that names both refs and says the whole ref that the run was started on, as the log may show a name', () => {
+    expect(may[may.indexOf(ON_NEITHER_REF) + 1]).toBe('stop "The viewer is deployed from the branch main or from the tag v$version, not from $ref: start the workflow on one of the two."')
+  })
+
+  it('reads the ref through one function, of one text in each of its two steps: but for that, the two questions alone read the ref or its name', () => {
+    expect([may, lays].map((step) => step.filter((line) => line.startsWith('shown()')))).toEqual([[SHOWN], [SHOWN]])
+    expect(pages.lines.filter((line) => /GITHUB_REF(_NAME)?\b/.test(line) && !asksForTheRef(line))).toEqual([THE_REF_SHOWN, THE_REF_SHOWN])
+  })
+
+  it('is said by the page of the command line as it is: a start by hand is a dry run unless its box is cleared, and the environment of the repository decides what may publish', () => {
+    const page = read('docs/cli.md').replace(/\s+/g, ' ')
+    expect(pages.valuesOf('default')).toEqual(['true'])
+    expect(page).toContain('A start by hand is a dry run unless its box is cleared: it builds and checks the viewer and publishes nothing.')
+    expect(page).toContain('The `github-pages` environment of the repository decides which branches and tags may publish.')
+    expect(page).not.toContain('a dry run comes first')
+  })
+
+  it('says at its head who decides which refs may deploy: the environment of the repository, and the file itself', () => {
+    const head = pages.workflow.split('\nname: ')[0].split('\n').map((line) => line.replace(/^# ?/, '')).join(' ')
+    expect(head).toContain('The environment `github-pages` of the repository decides which refs may deploy: this file itself refuses all but the branch main and the tag of the release.')
+  })
+
   it('reads main as the branch, by its whole name, and fetches nothing else', () => {
-    expect(may.filter((line) => line.includes('git fetch'))).toEqual(['git fetch --quiet origin refs/heads/main'])
+    expect(may.filter((line) => line.includes('git fetch'))).toEqual([FETCHES_MAIN])
+  })
+
+  it('stops unless what it fetched is the branch main itself: where a repository has no such branch, a branch or a tag whose name ends so is not taken for it', () => {
+    const fetches = may.indexOf(FETCHES_MAIN)
+    expect(may.slice(fetches + 1, fetches + 3)).toEqual([WHAT_WAS_FETCHED, `${NOT_THE_BRANCH_MAIN} || stop "The repository has no branch main: the viewer is deployed from a commit of that branch."`])
+    // What the fetch brought is read by these two lines and by the question after them, and no line writes it but the fetch.
+    expect(may.filter((line) => /FETCH_HEAD|fetched/.test(line))).toEqual([...may.slice(fetches + 1, fetches + 3), NOT_ON_MAIN])
   })
 
   it('stops where the checkout is not the commit of the run, in a dry run too, and says both commits', () => {
-    const asks = may.indexOf('[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || stop "The checkout is at $(git rev-parse HEAD), not at the commit $GITHUB_SHA of this run."')
-    expect(asks).toBeGreaterThan(may.indexOf('stop() { echo "::error::$1"; exit 1; }'))
+    const asks = may.indexOf(THE_CHECKOUT_IS_THE_COMMIT)
+    expect(asks).toBeGreaterThan(may.indexOf(STOPS))
     expect(asks).toBeLessThan(may.indexOf(WHERE_IT_DEPLOYS))
   })
 
@@ -336,12 +425,52 @@ describe('the workflow that lays the viewer of embedded diagrams on the site of 
     expect(may.filter((line) => line.includes('$DEPLOY'))).toEqual([WHERE_IT_DEPLOYS])
   })
 
-  it('stops the step at each of its six refusals, with an error', () => {
-    const STOPS = 'stop() { echo "::error::$1"; exit 1; }'
+  it('defines each function of the step that refuses once, and names the two questions about the ref where they are defined and where they are asked, and nowhere else', () => {
+    expect(may.filter((line) => /^(function\b|\w+\s*\(\))/.test(line)).map((line) => line.split('(')[0])).toEqual(['stop', 'on_main', 'on_the_tag', 'shown'])
+    expect(may.filter((line) => /\bon_(main|the_tag)\b/.test(line) && !asksForTheRef(line))).toEqual([ON_NEITHER_REF])
+  })
+
+  it('sets nothing that the runner or the start hands it: every name of the runner stands behind a dollar, in both steps, and the version and the word of the start are each set once', () => {
+    expect([...may, ...lays].filter((line) => /(?<!\$)GITHUB_/.test(line))).toEqual([])
+    const setsOrNames = (name: string) => may.filter((line) => new RegExp(`(?<!\\$)\\b${name}\\b`).test(line))
+    expect(setsOrNames('version')).toEqual([`version=$(node -p "require('./package.json').version")`])
+    expect(setsOrNames('DEPLOY')).toEqual([`DEPLOY: ${pages.valuesOf('DEPLOY')[0]}`])
+  })
+
+  it('says that the run may deploy by one way alone: the step is these lines in this order, and no sentence of a refusal runs a command but the one that reads the checkout', () => {
+    /** A line of the step without what other rows hold of it: the sentence of a refusal, and the tests of a question about the ref. */
+    const inShort = (line: string) => (asksForTheRef(line) ? line.split('(')[0] : line.replace(/stop ".*"$/, 'stop'))
+    expect(may.slice(may.indexOf('run: |') + 1).map(inShort)).toEqual([
+      `version=$(node -p "require('./package.json').version")`,
+      STOPS,
+      'on_main',
+      'on_the_tag',
+      SHOWN,
+      THE_REF_SHOWN,
+      inShort(THE_CHECKOUT_IS_THE_COMMIT),
+      WHERE_IT_DEPLOYS,
+      ON_NEITHER_REF,
+      'stop',
+      'fi',
+      FETCHES_MAIN,
+      WHAT_WAS_FETCHED,
+      `${NOT_THE_BRANCH_MAIN} || stop`,
+      NOT_ON_MAIN,
+      'stop',
+      'fi',
+      SAYS_THAT_IT_MAY,
+      'else',
+      SAYS_THAT_IT_MAY_NOT,
+      'fi',
+    ])
+    expect(may.filter((line) => /stop ".*(\$\(|`)/.test(line))).toEqual([THE_CHECKOUT_IS_THE_COMMIT])
+  })
+
+  it('stops the step at each of its seven refusals, with an error', () => {
     expect([may, lays].map((step) => step.filter((line) => line.startsWith('stop()')))).toEqual([[STOPS], [STOPS]])
     /** What asks for each stop of a step: the question in front of it on its line, or the line above it. */
     const asked = (step: string[]) => step.flatMap((line, at) => (line.startsWith('stop "') ? [step[at - 1]] : line.includes(' || stop "') ? [line.split(' || stop "')[0]] : []))
-    expect(asked(may)).toEqual(['[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]', NOT_THE_TAG, NOT_ON_MAIN])
+    expect(asked(may)).toEqual(['[ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]', ON_NEITHER_REF, NOT_THE_BRANCH_MAIN, NOT_ON_MAIN])
     expect(asked(lays)).toEqual(['[ -d "site/$FOLDER" ] && [ ! -L "site/$FOLDER" ]', 'plain "site/$file"', LISTS_THE_ENTRIES])
     expect(lays[lays.indexOf(LISTS_THE_ENTRIES) - 1]).toBe('if [ "$entries" -ne 4 ]; then')
   })
@@ -387,10 +516,14 @@ describe('the workflow that lays the viewer of embedded diagrams on the site of 
     expect(lays.filter((line) => line.includes('mkdir'))).toEqual(['mkdir site'])
   })
 
-  it('writes the ref and the name of the repository as the log may show a name, into the line at the root and into the summary, and reads neither anywhere else', () => {
-    expect(lays).toContain("shown() { LC_ALL=C tr -c 'A-Za-z0-9._/\\0-' '?'; }")
-    expect(lays.filter((line) => /GITHUB_(REF_NAME|REPOSITORY)/.test(line))).toEqual(['ref=$(printf %s "$GITHUB_REF_NAME" | shown)', 'repository=$(printf %s "$GITHUB_REPOSITORY" | shown)'])
+  it('writes the whole ref and the name of the repository as the log may show a name, into the line at the root and into the summary, and reads neither anywhere else', () => {
+    expect(lays).toContain(SHOWN)
+    expect(lays.filter((line) => /GITHUB_(REF|REPOSITORY)/.test(line))).toEqual([THE_REF_SHOWN, 'repository=$(printf %s "$GITHUB_REPOSITORY" | shown)'])
     expect(lays).toContain('"$repository" "$repository" "$FOLDER/$VIEWER" "$ref" "$GITHUB_SHA" > site/index.html')
+  })
+
+  it('says the ref and the commit that it was built at, and calls neither a release: the ref may be the branch', () => {
+    expect(lays.filter((line) => /release/i.test(line))).toEqual([])
   })
 
   it('lays the notices file beside the viewer, under the name that the build gives it', () => {

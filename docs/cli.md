@@ -553,6 +553,12 @@ page of your own alike, unless the browser has kept the viewer.
 The viewer is not published yet. Until it is, a page with the block shows one line of text in place of the
 diagram.
 
+The viewer is published by hand, by the Pages workflow of the repository: on the tag of a release, or on main
+between releases. A start by hand is a dry run unless its box is cleared: it builds and checks the viewer and
+publishes nothing. The `github-pages` environment of the repository decides which branches and tags may
+publish. A viewer that is published goes on showing the blocks that were pasted before, so a block that stands
+in a page need not be made again.
+
 A picture whose bytes a workspace stores outside the diagram is not in the block, and neither is a 3D model
 that a shape stands by. A note on standard error says how many of each there are: the embedded diagram shows
 the places of such pictures without the pictures, and the shapes of such models without the models.

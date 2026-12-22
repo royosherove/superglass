@@ -1,16 +1,22 @@
-# Builds the viewer of embedded diagrams from the sources of a release and lays it on the Pages site of the
+# Builds the viewer of embedded diagrams from the sources of one commit and lays it on the Pages site of the
 # repository: the viewer and its notices file under the folder and the names below, and one line at the root of
-# the site that says which release it was built at. It is started by hand, on the tag of a release (`v` and the version). A start
-# by hand is a dry run unless its box is cleared: it builds, lays the folder of the site and checks what was
-# laid, and nothing is uploaded or deployed. A pull request that changes this file runs the same dry run. It
-# runs in a public repository only.
+# the site that says which ref and which commit it was built at. It is started by hand, on the branch main or on
+# the tag of a release (`v` and the version): the viewer can be laid between releases, and a run makes and needs
+# no release, no tag and no package. A start by hand is a dry run unless its box is cleared: it builds, reads the
+# kept blocks, lays the folder of the site and checks what was laid, and nothing is uploaded or deployed. A pull
+# request that changes this file runs the same dry run. It runs in a public repository only.
 #
 # It takes no secret. The job that builds may read the repository and no more. The job that deploys is handed
 # the built site and no repository: it may write to the site and sign the deployment, and no more.
 #
-# It refuses to deploy: from anything but the tag `v` and the version of package.json; from a commit that main
-# does not hold; and where the folder of the site holds anything but the line at its root, the viewer and its
-# notices file. It stops, in a dry run too, where the checkout is not the commit of the run.
+# It refuses to deploy: from anything but the branch main and the tag `v` and the version of package.json; from
+# a commit that the branch main does not hold, or where the repository has no such branch; and where the folder
+# of the site holds anything but the line at its root, the viewer and its notices file. It stops, in a dry run
+# too, where the checkout is not the commit of the run, and where a block that was pasted into a page before is
+# no longer read as it was.
+#
+# The environment `github-pages` of the repository decides which refs may deploy: this file itself refuses all
+# but the branch main and the tag of the release.
 #
 # Each deployment replaces the whole site: what a run does not lay is no longer served. Where Pages is not
 # switched on for the repository, the deployment fails and nothing is served.
@@ -75,16 +81,25 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           stop() { echo "::error::$1"; exit 1; }
+          # The two refs that may deploy: the branch, by its whole name, and the tag of the release.
+          on_main() { [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF" = refs/heads/main ]; }
+          on_the_tag() { [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" = "v$version" ]; }
+          # The ref as a sentence of this step says it: a mark that is no letter, digit, dot, dash, underscore or slash is shown as a question mark.
+          shown() { LC_ALL=C tr -c 'A-Za-z0-9._/\0-' '?'; }
+          ref=$(printf %s "$GITHUB_REF" | shown)
 
           # What is built is the checkout: it is the commit that the run names, whatever the run is for.
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || stop "The checkout is at $(git rev-parse HEAD), not at the commit $GITHUB_SHA of this run."
 
           if [ "$DEPLOY" = true ]; then
-            if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "v$version" ]; then
-              stop "The viewer is deployed from the tag v$version, not from $GITHUB_REF_NAME: start the workflow on that tag."
+            if ! on_main && ! on_the_tag; then
+              stop "The viewer is deployed from the branch main or from the tag v$version, not from $ref: start the workflow on one of the two."
             fi
             # The branch, by its whole name.
             git fetch --quiet origin refs/heads/main
+            # Where a repository has no branch main, git takes a branch or a tag whose name ends so. What the fetch brought is said in the third field of its file: the branch main alone is taken.
+            fetched=$(cut -f 3 "$(git rev-parse --git-path FETCH_HEAD)")
+            [ "${fetched%% of *}" = "branch 'main'" ] || stop "The repository has no branch main: the viewer is deployed from a commit of that branch."
             if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
               stop "main does not hold the commit $GITHUB_SHA: the viewer is deployed from a commit of main."
             fi
@@ -95,6 +110,8 @@ jobs:
       # By the lock file, and without the install scripts of the packages: the build needs none of them.
       - run: npm ci --ignore-scripts
       - run: npm run build:viewer
+      # A viewer that is laid goes on showing the blocks that were pasted before: the kept blocks are read by the reader that the viewer is built from.
+      - run: npm run test:pasted
       - name: Lay the site, and refuse a folder that holds anything but the line at its root, the viewer and its notices file
         run: |
           stop() { echo "::error::$1"; exit 1; }
@@ -104,8 +121,8 @@ jobs:
 
           mkdir site
           cp -R "dist/$FOLDER" "site/$FOLDER"
-          # The line at the root: whose viewer this is and which release it was built at. A dry run says its own ref.
-          ref=$(printf %s "$GITHUB_REF_NAME" | shown)
+          # The line at the root: whose viewer this is, and the ref and the commit that it was built at. A ref is said whole: a branch and a tag of one spelling read apart.
+          ref=$(printf %s "$GITHUB_REF" | shown)
           repository=$(printf %s "$GITHUB_REPOSITORY" | shown)
           printf '<!doctype html><meta charset="utf-8"><title>%s</title><p>The viewer of the embedded diagrams of %s is served here as %s, built at %s from the commit %s.</p>\n' \
             "$repository" "$repository" "$FOLDER/$VIEWER" "$ref" "$GITHUB_SHA" > site/index.html
