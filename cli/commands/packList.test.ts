@@ -473,8 +473,9 @@ describe('superglass pack remove', () => {
 
   it('moves in the workspace of the app that answers on this computer, and refuses a server whose workspace is on another one', async () => {
     const dir = workspaceWith('hello')
-    const stood = holds(dir)
     await served(dir, async (url) => {
+      // What the workspace holds once the server stands: its start makes the empty folders that are its own.
+      const stood = holds(dir)
       vi.mocked(onThisComputer).mockReturnValueOnce(false)
       const far = await pack(['remove', 'hello', '--server', url, '--yes'])
       expect([far.code, far.out]).toEqual([EXIT.refused, ''])

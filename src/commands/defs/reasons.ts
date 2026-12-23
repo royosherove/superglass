@@ -61,7 +61,7 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^view\.(orbit\.|projection$)/, SWITCH_TO_3D],
   [/^view\.pan\./, 'With a shape selected the arrows nudge it instead'],
   [/^view\.saved\./, 'No view has been saved in this place yet'],
-  [/^file\.(export\.|copyImage$)/, 'An export is still being made'],
+  [/^file\.(export\.|copyImage$|embed$)/, 'An export is still being made'],
   [/^agent\.stop$/, 'No agent is working on this diagram'],
 ]
 

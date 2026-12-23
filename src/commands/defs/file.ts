@@ -1,5 +1,8 @@
 import { copyImageToClipboard, quickExport } from '../../export'
 import type { ExportFormat } from '../../export'
+import { useEmbedRow } from '../../export/dialog/embed/embedRow'
+import { EMBED_WORDS } from '../../export/dialog/embed/embedWords'
+import { useExportRun } from '../../export/dialog/run'
 import { FORMATS } from '../../import/formats'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { NAME } from '../../name.mjs'
@@ -56,6 +59,9 @@ function exportCommand(entry: (typeof EXPORTS)[number]): CommandDef {
     meta: { hint: 'With the usual settings, straight to a download' },
   }
 }
+
+/** True while the Export window would show a run in the place of its rows: a picture is being taken, or a run of the window has begun. */
+const exportUnderWay = () => useUI.getState().exporting || useExportRun.getState().phase === 'running'
 
 /** Why there is nothing to reopen and nothing to clear: the list has no diagram but the one on the stage. */
 const NO_OTHER_YET = 'No other diagram has been open here yet'
@@ -322,6 +328,18 @@ export function fileCommands(): CommandDef[] {
       allowInInputs: true,
       run: () => useUI.getState().openDialog('export'),
       meta: { hint: 'Choose a format and its options' },
+    },
+    {
+      id: 'file.embed',
+      title: EMBED_WORDS.row,
+      group: 'File',
+      keywords: 'iframe',
+      run: () => {
+        useEmbedRow.getState().take()
+        useUI.getState().openDialog('export')
+      },
+      enabled: () => !exportUnderWay(),
+      meta: { hint: 'The block to paste into a page of your own, in the Export window' },
     },
     ...EXPORTS.map(exportCommand),
     ...recoveryCommands(),

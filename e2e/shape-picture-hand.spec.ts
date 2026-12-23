@@ -108,6 +108,9 @@ const faces = (page: Page): Promise<string[]> =>
 
 const menuRow = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
 const FILL = 'Fill with a picture…'
+/** What a listener hears of the two controls of the row Picture of the Design tab. */
+const TILE_OF_SHAPES = 'Tile size of the picture on the selected shapes'
+const REMOVE_FROM_SHAPES = 'Remove the picture from the selected shapes'
 
 /** Selects these shapes by clicks on them, the second and every later one with Shift held. */
 async function selectByClicks(page: Page, ids: readonly string[]): Promise<void> {
@@ -155,7 +158,7 @@ test('a right click on two selected plain shapes, More, Fill with a picture…: 
   expect(await kept(page)).toEqual(before)
 })
 
-test('the command "Fill with a picture…" of the list of commands lays the chosen PNG on the selected plain shapes in one step', async ({ page }) => {
+test('the command "Fill with a picture…" of the list of commands lays the chosen PNG on the selected plain shapes in one step, and the row Picture of the Design tab sets its tile and removes it', async ({ page }) => {
   await openApp(page)
   await layShapes(page)
   await selectByClicks(page, PLAIN)
@@ -175,6 +178,31 @@ test('the command "Fill with a picture…" of the list of commands lays the chos
   expect(after.entries).toHaveLength(before.entries.length + 1)
   expect(after.steps).toBe(before.steps + 1)
   expect(after.words['kiln-sign']).toEqual([null, null])
+
+  // The row Picture of the Design tab stands under Fill while the selected shapes name the picture: the name of
+  // its file, the width of a tile, and Remove.
+  const [id] = after.entries.filter((entry) => !before.entries.includes(entry))
+  await page.getByRole('tab', { name: 'Design' }).click()
+  const bar = page.getByTestId('inspector')
+  // The colours of a shape that does work in a run stand under the folds "More" and "Look" of the right bar.
+  await bar.getByRole('button', { name: 'More', exact: true }).click()
+  await bar.getByRole('button', { name: 'Look', exact: true }).first().click()
+  const width = bar.getByRole('spinbutton', { name: TILE_OF_SHAPES })
+  // The name is the one of the entry: the door of a picture names the file by the kind that it keeps.
+  const name = bar.getByText(/^clay-bricks\.\w+$/)
+  await expect(name).toBeVisible()
+  await expect(width).toHaveValue('40')
+
+  await width.fill('60')
+  await width.press('Enter')
+  await expect.poll(async () => (await kept(page)).words).toEqual({ 'kiln-wall': [id, 60], 'kiln-door': [id, 60], 'kiln-sign': [null, null] })
+  expect((await kept(page)).steps).toBe(after.steps + 1)
+
+  await bar.getByRole('button', { name: REMOVE_FROM_SHAPES }).click()
+  await expect.poll(() => faces(page)).toEqual([])
+  expect(await kept(page)).toEqual({ ...before, entries: after.entries, steps: after.steps + 2 })
+  await expect(name).toHaveCount(0)
+  await expect(width).toHaveCount(0)
 })
 
 test('an icon shape alone has no row "Fill with a picture…" under More', async ({ page }) => {

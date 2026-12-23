@@ -56,6 +56,7 @@ import type { PartView } from './partNames'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import { ARTWORK_FILL, DASHES, NODE_ROLES, NODE_ROUTINGS, ZONE_DASHES } from './options'
 import { FigurePicture } from './FigurePicture'
+import { PictureFillRow } from './PictureFillRow'
 import { PictureStrip, ShapePicture } from './pictures'
 import { ReadyStates } from './ReadyStates'
 import { replaceArtwork } from './replaceArtwork'
@@ -257,6 +258,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
           />
         </Field>
       )}
+      <PictureFillRow nodes={nodes} ids={ids} />
       {!allArtwork && (
         <Field label="Border">
           <ColorField

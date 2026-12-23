@@ -83,6 +83,28 @@ check finds none, the answer has no such lines. A file that was not read is neve
 the file of a worker could not be read, or you left one out with `--leave-out`, no worker is said to be
 missing, and so it is for a runner. The spec asks for more across files than these five.
 
+## In the app
+
+You can open a factory folder without the command line, while Superglass serves the app
+(`superglass start` or `superglass serve`):
+
+1. Copy the folder into `open-factory` in your workspace. Superglass makes that empty folder when it
+   starts. The folder that you copy has `factory.yaml` at its top.
+2. In the classic interface, open File, Open a factory folder (Open Factory Spec)….
+3. Choose a folder with the arrow keys and press Enter, or click it.
+
+The drawing opens in a new tab with every file of the folder kept in it, and the diagram that was in
+front stays in its own tab. When the tab in front is empty and unchanged, the drawing takes that tab.
+With 8 tabs open, the most there can be, it takes the tab in front and says so: the diagram that was
+there is kept under File, Reopen previous. It is the drawing that `superglass new --from-open-factory`
+makes. The folder is not changed.
+
+The window lists 40 folders at the most. It says when it could not count the files of a folder, and
+how many folders it does not list because of their names: a name that begins with a dot, is longer than
+80 characters, begins or ends with a blank, or holds a line break or one of the other unseen marks that
+Superglass knows. When a folder is not drawn, the window says why and names the first file that stopped it. When the server cannot list the folders at all, the window shows its reason in place of the list. A folder with a file that looks like it holds a secret is not drawn here: open it
+with the command line and leave that file out with `--leave-out`.
+
 ## What is drawn
 
 - The factory itself is one shape, "Factory configuration", with the factory's name.

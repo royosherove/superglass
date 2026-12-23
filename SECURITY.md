@@ -191,6 +191,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `SUPERGLASS_MAX_FILES` says otherwise. |
 | `extensions/` | The views and icon sets you added, with their earlier states. |
 | `packs/` | The packs of icons and shapes, each a folder of its own: the ones you copy in and the ones you install. Superglass makes the empty folder when it starts. It writes there only when you run `superglass pack install` or `superglass pack remove`, or for a request of the app's own page that installs packs from GitHub (`POST /api/pack-install`). A pack arrives complete or not at all. For a pack installed from a GitHub address, Superglass also writes one small file, `packs/.origin/<id>.json`, with the repository, the folder, the commit, the time and the SHA-256 of each file, and that file moves to `packs/.removed/` with its pack. `superglass pack list` repeats what that file says: it is a record, not proof of where a pack came from. A pack that you replace or remove is moved to `packs/.removed/`. It is never deleted, and that folder only grows: empty it yourself. During an install a pack is in `packs/.incoming-<12 hex>/`. If Superglass is stopped mid-install, that folder stays. A later install moves it to `packs/.removed/` once it is an hour old. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
+| `open-factory/` | The factory folders (Open Factory Spec) that you copy in to open them in the app. Superglass makes the empty folder when it starts. It reads what you copy there for the app's own page and writes nothing into it: [What Superglass reads from a factory folder](#what-superglass-reads-from-a-factory-folder). |
 | `.superglass-started.json` | The address of the app that `start` last started for this folder. `start` also writes the same address to a second file, under the file's earlier name. A command follows the note only to an address of this computer. |
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
@@ -529,6 +530,30 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   could not be read, the path of a file that names what is not in the folder and each key of a thing that the
   spec refuses are cut after 200 characters, and the keys
   of one such thing are no more than 200 characters together.
+- **What the app's own page is handed.** The server lists the factory folders that you copied into
+  `open-factory` of the workspace: each folder there that is no link and holds a plain `factory.yaml` at its
+  top, by its name and the count of its files. For the page it draws one, by the same steps and within the
+  same bounds as the command, and hands the drawing over: it makes no diagram in the workspace and writes
+  nothing. The empty `open-factory` is made when the server starts, never through a link and never where
+  something stands under that name already. A request names a folder by its name and never by a
+  path, and the name is looked up among the names that the server listed for that request. On Linux the
+  server holds `open-factory` open for a whole question, so what is put under its name meanwhile is not
+  looked at. On macOS and Windows a link that is put under its name in the middle of one question is
+  followed. This was tried on Linux alone. A page of another site or of another port of this computer is
+  refused before the folder is looked at. A drawing holds the files of the folder, so it is handed only to a
+  request that names the app's own page as where it comes from: the app that this server serves, or a
+  program of this computer that names that page. A folder with a file that
+  looks like it holds a secret is not drawn. The server looks at 1,000 names of `open-factory`, lists 40
+  folders, looks at 1,000 names of a folder for its count and lists a name of 80 characters at the most; what
+  is past one of these is said. A folder whose name is longer than that, begins with a dot, begins or ends
+  with a blank, or holds a line break or one of the other unseen marks that the app knows is not listed: the
+  list says how many such folders there are and why, never their names. The app knows most marks that no
+  person sees, but not all: a joiner stays, for Persian and Hindi are written with one, and so do a few
+  rarer marks and blanks, so two listed names can still look alike.
+  To list a folder the server steps into it and back, in one go. It looks at no
+  folder while its temporary folder or its home is not written from the top, for it could then read the disk
+  by a path that is not whole meanwhile; and it looks at none again once it could not step back to the
+  folder that it was started in.
 
 ## What Superglass reads from a file of another diagram tool
 

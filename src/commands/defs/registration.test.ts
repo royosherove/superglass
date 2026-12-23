@@ -369,6 +369,8 @@ describe('the command set', () => {
         ...Object.values(COLOUR_NAMES).flatMap((name) => name.split(/\s+/)),
         // The product's own name, word by word.
         ...NAME.display.split(/\s+/),
+        // The Open Factory Spec's own name, as the title of "Open a factory folder" writes it: in brackets, before the three dots.
+        ...'(Open Factory Spec)…'.split(/\s+/),
       ]
       expect(
         capitalised.filter((w) => !names.includes(w)),

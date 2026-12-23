@@ -57,6 +57,7 @@ import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, nowShowsS
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
 import type { ExtensionShelf } from './extensions'
+import { factoryDoorRoute, makeOpenFactoryFolder, OPEN_FACTORY_FOLDER } from './factoryDoor'
 import { fileRoute } from './files'
 import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
@@ -623,6 +624,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'extensions') return extensionRoute(req, res, parts.slice(1), query, clientOf(req))
     if (first === 'packs') return packRoute({ req, res, parts: parts.slice(1), query, dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'linked') return linkedRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
+    if (first === OPEN_FACTORY_FOLDER && factoryDoorRoute({ req, res, parts: parts.slice(1), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })) return
     if (first === 'recordings') return recordingsRoute({ req, res, parts: parts.slice(1), query, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send })
     if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
@@ -1057,6 +1059,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     await workspace.watch()
     // The workspace's folder stands now: the folder a person copies a pack into is made in it.
     makePacksFolder(workspace.dir)
+    // And the folder a person copies a factory folder into.
+    makeOpenFactoryFolder(workspace.dir)
   }
   // The server stands: the wait for its first question is begun, and nothing waits for the answer.
   newer.start()

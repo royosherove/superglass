@@ -550,8 +550,9 @@
   white-space: nowrap;
 }
 
-/* The name of the canvas picture takes the room that "Remove" leaves, and is cut inside its chip where it is longer. */
-.insp-canvas-picture__name {
+/* The name of the canvas picture, and of a picture on shapes, takes the room that "Remove" leaves, and is cut inside its chip where it is longer. */
+.insp-canvas-picture__name,
+.insp-picture-fill__name {
   flex: 1 1 0;
   min-width: 0;
 }

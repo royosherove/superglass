@@ -430,6 +430,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | diagrams in tabs | `src/docTabs/*`, `src/ui/docTabs/*` | several diagrams open at once, each in a tab: the pure rules of the strip, of where an opening lands and of what is remembered beyond the page; the strip, its commands and the keeper of what a tab holds while it is not in front (§4.7) |
 | a linked diagram | `src/model/linkedDiagram.ts`, `src/model/linkAddress.ts`, `src/scene/linkFollower.ts`, `src/ui/docTabs/linked.ts`, `src/ui/linkedDiagram/*`, `src/ui/linked/*`, `src/remote/linked.ts`, `server/linked.ts`, `server/outside.ts` | the Diagram shape, which links to another diagram by a path in the workspace or by an https address: the one reader of a link, who follows it, the question a person is asked before an address is downloaded, and the server's one way out to an address that a request names (§4.10) |
 | kept recordings | `server/recordings.ts`, `server/recordingsRoute.ts`, `server/keptFolder.ts` | the folder `.recordings` of a workspace, where the server keeps recordings of the canvas: each as the bytes that came, under a name that the server makes, with a small head beside it (the drawing's name, when it was made, its length, and the weight as the server counted it); 100 recordings, 50 MB each and 500 MB together, and nothing is removed until one is forgotten; the four addresses `POST /api/recordings/keep`, `list`, `read` and `forget`, which answer only the app's own page (`pressRefusal` of `server/ownPage.ts`); the page asks `keep`, `list` and `forget` in one file, `src/record/takesKept.ts`, which reads every answer field by field and has a take written as bytes by a worker (`src/record/takesKept.worker.ts`), and `src/record/keptTakeBounds.ts` holds what the server and the page both read: the folder's name, the weight of a head and the letters of a name; the server counts the bytes of a recording as they arrive and never reads what it holds; `server/keptFolder.ts` has what every folder that the server keeps in a workspace needs: made for this user alone and out of git, each file written through a temporary name, read to a bound and never through a link, and counted |
+| factory folders in the app | `server/factoryDoor.ts`, `src/ui/openFactory/*` | the folder `open-factory` of a workspace, which the server makes empty at its start, and the two addresses `GET /api/open-factory` and `POST /api/open-factory/:name/open` that list the factory folders copied there and draw one by the reader of the command line (`cli/factoryFolder.ts`), taking no path, following no link and writing nothing; the window File, Open a factory folder, which asks them, cleans and bounds every word that comes back and opens the drawing in a tab through the reader of a file; its command stands in no list of commands, and its row of the File menu is the one entry that bears `thoughHidden` |
 | packs | `builtin/*`, `src/packs/*`, `src/art/shippedSets.ts`, `src/model/runRow.ts`, `src/model/simRow.ts`, `src/model/kept/*`, `src/art/kept/*`, `scripts/shape-files.mjs`, `src/extend/packs/*`, `server/packs.ts` | folders that bring shapes and icon sets: the packs that come with the app, which hold every shape of the catalogue and every icon set; their one loader and the one reader of a shape's file; the kept lists that hold the catalogue as it is; and a pack a person copies into a workspace, read by the server (§4.21, "Packs") |
 | wrap | `src/model/wrap.ts`, `src/model/unwrap.ts`, `src/ui/wrap/*` | "Wrap the selection in a new shape" and "Unwrap this shape": a plan first, so that a dialog can say beforehand what would be done, then the edit; the dialog and the two commands |
 | connectors | `src/ui/connectors/*` | connectors in a person's hand: "Tidy the connectors" and "Arrange the shapes" (`arrange/`), the commands of a connector's bend points and the rule that no gesture leaves a right-angled connector looping back on itself (`handling/`), the look that follows what a connector is in a run, a bar as an end and where a label stands along its line (`look/`) |
@@ -902,7 +903,9 @@ Exports in the AI factory interface (§4.20):
   `src/export/dialog/formats.ts`), which have no Markdown. Under the diagram's formats stands one row that is
   no format, Embed in HTML (`src/export/dialog/embed`): in hand, the dialog shows the block that puts the open
   document into a page of a person's own, made by `src/embed/block`, and its buttons copy it; two fields
-  set the options of the block, the view that it opens in and its height (`embedFields.ts`). The dialog
+  set the options of the block, the view that it opens in and its height (`embedFields.ts`). The command
+  `file.embed` of the list of commands takes that row in hand before it opens the dialog, which then opens
+  on the diagram whatever the view. Otherwise the dialog
   opens on the entry of the view that is open (`entryOnOpen` in `src/export/dialog/settings.ts`: Build the
   diagram, Story the story, Simulate the results, Observe the trace, Bottleneck the bottleneck, Movie the
   movie where the document has one, Phases the diagram; a view that was added has none and opens on the
@@ -3802,7 +3805,14 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   `src/ui/canvas/canvasPicture.ts`) and writes the two words of every selected shape that draws one through
   `withShapePicture`, the one writer of them, in the undo step that lays the entry: one Undo takes the picture
   off every shape. The shapes are those that were selected when the chooser opened and still stand when the
-  store has answered. No operation lays the word yet.
+  store has answered. While a selected shape names a picture, the Design tab shows the rows "Picture" and
+  "Tile size" right under "Fill" (`src/ui/inspector/PictureFillRow.tsx`, mounted by `ShapeColours`): the name
+  of the file, "Remove" (both words off every selected shape) and the width of one tile (5 to 100,000, on
+  the shapes that name a picture), each in one undo step through `withShapePicture`. The name reads "Mixed"
+  where the shapes differ or some name none; the rows say "File not here" by the answer that the stage got
+  (`useSeatPicture`) and where the word names no picture of the table; over a kind that draws no picture
+  they say that the shape shows its colour and offer "Remove" without a width. Their words stand in
+  `src/commands/defs/pictureFillWords.ts`. No operation lays the word yet.
   - `NodeMesh.tsx` mounts one `ShapeFace` beside the body of such a shape (`wornPicture.ts` reads the entry
     and the tile). Once the picture is drawn the face is one flat mesh of the piece that `flatTop` of
     `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by
@@ -5016,7 +5026,8 @@ src/ui/phases/actions.ts).
 
 **File** `file.new` Alt+Mod+N · `file.open` Mod+O · `file.save` Mod+S · `file.saveAs` Shift+Mod+S ·
 `file.reopenPrevious` Alt+Mod+Z (the diagram that was open before the last New, Open or example) ·
-`file.recent.1…9` · `file.examples` Alt+Mod+O · `file.export` Mod+E · `file.export.<format>` (png has
+`file.recent.1…9` · `file.examples` Alt+Mod+O · `file.export` Mod+E · `file.embed` (no chord: the Export
+dialog opened on its row Embed in HTML) · `file.export.<format>` (png has
 Shift+Mod+E) · `file.copyImage` Alt+Shift+C · `file.copyImage.selection` Alt+Shift+Mod+C (the selected shapes
 alone, with the connectors between them) · `file.rename` · `file.downloadSetAside` (a copy this browser
 kept and could not open at all) · `file.downloadAsFound` (the diagram as it was before the repairs: enabled

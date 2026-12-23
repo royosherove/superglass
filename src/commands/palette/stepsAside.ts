@@ -1304,6 +1304,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: THE_LABEL_OF_A_SHAPE_STEPS_ASIDE,
   },
+  {
+    aside: 'file.embed',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['embed', 'html', 'in html'],
+    inBasicToo: true,
+    why: 'The command that opens the Export window on the row Embed in HTML has a title that begins with "embed" and goes on with "in HTML": it took the first row for "emb" and "embed" from the shape Embedding model, for "ht" from the hand tool and for "in h" from a shape of the library. Those rows lead again and it stands right under them. A letter typed after "embed" is on its way to the title, and leads with it. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'file.embed',
+    for: 'deliver.document.save',
+    when: 'while the other can run',
+    upTo: ['html', 'in html'],
+    inBasicToo: true,
+    why: 'The command that saves the document of a design is found by "html" and led that word, standing behind for every word but its own, before the command with HTML in its title came: no row under the new command is one that led, so the pair names it. While it can run it leads "html" again and the new command stands right under it. In Basic too: the command is new there as well.',
+  },
 ]
 
 /**

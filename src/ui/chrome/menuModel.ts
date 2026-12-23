@@ -399,7 +399,8 @@ export function resolveMenu(entries: MenuEntry[], ctx: MenuContext): MenuRow[] {
         if ((!command && entry.optional) || listed.has(entry.id)) break
         // A command that is kept out of the palette is kept out of the menu too: it is nobody's yet ("Play the
         // whole stream" before the view it plays in has its tab), as a view's own hidden command has no row.
-        if (command?.hidden) break
+        // The one row that says otherwise of itself is that command's only door (`thoughHidden`).
+        if (command?.hidden && !entry.thoughHidden) break
         if (entry.whenAvailable && !(command && isEnabled(command))) break
         listed.add(entry.id)
         const title = entry.label ?? command?.title ?? entry.fallback

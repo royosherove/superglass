@@ -55,6 +55,7 @@ import { WrapDialog } from './ui/wrap/WrapDialog'
 import { BlockDialog } from './ui/blocks/BlockDialog'
 import { TeamMenu } from './ui/teams/TeamMenu'
 import { MoveIntoDialog } from './ui/moveInto/MoveIntoDialog'
+import { FactoryFoldersDialog } from './ui/openFactory/FactoryFoldersDialog'
 import { AllRecentDialog } from './ui/recentAll/AllRecentDialog'
 import { PutInMenu } from './ui/putIn/PutInMenu'
 import { SetStateMenu } from './ui/setState/SetStateMenu'
@@ -426,6 +427,7 @@ export default function App() {
         <BlockDialog />
         <MoveIntoDialog />
         <AllRecentDialog />
+        <FactoryFoldersDialog />
         <MyShapesDialog />
         <TraceDialog />
         <TutorialsDialog />

@@ -2928,6 +2928,28 @@ const THE_BUNDLING_OF_CONNECTORS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'zones', [c('aws-local-zones'), 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
 ]
 
+const EMBED_STATES = ['B0', 'BASIC', 'SIM'] as const
+const UNDER_WHAT_LED_FOR_THE_EMBED = 'steps aside for the row under it: what led before the command that opens the block of an embedded diagram came leads, in Basic too'
+const THE_EMBEDS_TITLE = 'a letter typed after “embed” is on its way to the title of the command, and leads with it'
+const UNDER_THE_DOCUMENT_OF_A_DESIGN = 'steps aside for the command that saves the document of a design, which led “html” and can run, in Basic too'
+const FOUND_ALONE_BY_ITS_KEYWORD = 'the keyword finds the command alone: no row that can run was found by the whole word before it came'
+const AN_EMBEDDED_DIAGRAM: FirstRows[] = [
+  ...inStates(EMBED_STATES, 'e', [c('email'), c('evals'), 'file.export'], AS_IT_WAS),
+  ...inStates(EMBED_STATES, 'em', [c('email'), 'file.embed'], 'the shape leads as it did; the command by the start of its title, under it'),
+  ...inStates(EMBED_STATES, 'emb', [c('embedding-model'), 'file.embed'], UNDER_WHAT_LED_FOR_THE_EMBED),
+  ...inStates(EMBED_STATES, 'embed', [c('embedding-model'), 'file.embed'], UNDER_WHAT_LED_FOR_THE_EMBED),
+  ...inStates(EMBED_STATES, 'embed in', ['file.embed', c('embedding-model')], THE_EMBEDS_TITLE),
+  ...inStates(EMBED_STATES, 'embed in html', ['file.embed'], THE_EMBEDS_TITLE, { whole: true }),
+  ...inStates(EMBED_STATES, 'in h', [c('human-in-the-loop'), 'file.embed'], UNDER_WHAT_LED_FOR_THE_EMBED),
+  ...inStates(EMBED_STATES, 'ht', ['tool.hand', 'file.embed'], UNDER_WHAT_LED_FOR_THE_EMBED),
+  ...inStates(EMBED_STATES, 'html', ['deliver.document.save', 'file.embed', 'deliver.document'], UNDER_THE_DOCUMENT_OF_A_DESIGN),
+  ...inStates(EMBED_STATES, 'in html', ['deliver.document.save', 'file.embed', 'deliver.document'], UNDER_THE_DOCUMENT_OF_A_DESIGN),
+  ...inStates(EMBED_STATES, 'iframe', ['file.embed'], FOUND_ALONE_BY_ITS_KEYWORD, { whole: true }),
+  ...inStates(EMBED_STATES, 'ifr', ['file.embed'], 'the start of the keyword finds the command alone, where letters scattered over other names found rows before', { whole: true }),
+  ...inStates(EMBED_STATES, 'web page', [c('cloudflare-pages')], AS_IT_WAS),
+  { typed: 'page', state: 'BASIC', first: ['file.export.pdf', 'file.embed'], rule: 'the export leads as it did; the command by a word of its hint, under it' },
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2985,6 +3007,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_FIELDS_OF_A_SHAPES_PHASES,
   ...THE_GRADIENT_OF_A_FILL,
   ...A_PICTURE_ON_SHAPES,
+  ...AN_EMBEDDED_DIAGRAM,
   ...THE_HANDOFFS,
   ...THE_ICON_SETS,
   ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM,

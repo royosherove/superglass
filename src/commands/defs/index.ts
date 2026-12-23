@@ -69,6 +69,7 @@ import { explainCommands } from '../../ui/explain/commands'
 import { noteDocCommands } from '../../ui/noteDoc/noteDocCommands'
 import { whatIsCommands } from '../../ui/whatIs/commands'
 import { traceCommands } from '../../ui/factory/traces/commands'
+import { factoryFolderCommands } from '../../ui/openFactory/factoryFolderCommands'
 import { lucksCommands } from '../../ui/factory/lucks/commands'
 import { connectorArrangeCommands } from '../../ui/connectors/arrange/commands'
 import { connectorHandlingCommands, connectorKeyCommands } from '../../ui/connectors/handling/commands'
@@ -212,6 +213,8 @@ export function commandDefs(): CommandDef[] {
     ...lucksCommands(),
     // "Open a recorded run…" (docs/traces.md): a command of the AI factory interface, from every view of it.
     ...traceCommands(),
+    // "Open a factory folder (Open Factory Spec)…": the factory folders of the workspace, one drawn in a new tab (docs/open-factory.md).
+    ...factoryFolderCommands(),
     // The recorded request of AWS played as live events, with no account.
     ...awsBarCommands(),
     // The way to a shape's row "Stands for" by the words a person would type (docs/live-aws.md, "The binding").

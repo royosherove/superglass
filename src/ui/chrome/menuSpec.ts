@@ -48,6 +48,11 @@ export interface CommandEntry {
    * the row is there only while its command can run. Greyed out it would be a riddle.
    */
   whenAvailable?: boolean
+  /**
+   * The row is there though its command is kept out of the list of commands: for a command whose only door is
+   * this row until it has its place in that list. It goes again when the command has that place.
+   */
+  thoughHidden?: boolean
   /** Greyed, this row says why its command cannot run (see `MenuSpec.saysWhy`) in a menu that does not otherwise. */
   saysWhy?: boolean
   /**
@@ -216,6 +221,8 @@ const FILE: MenuSpec = {
     cmd('file.examples', 'Browse examples'),
     // A trace file from a real system, shown in Observe (docs/traces.md): a row Basic never shows.
     inFactory('run.open', 'Open a recorded run…'),
+    // The factory folders that were copied into the workspace (docs/open-factory.md): there only while a server of the app stands behind the page.
+    { ...cmd('file.openFactoryFolder', 'Open a factory folder (Open Factory Spec)…'), optional: true, whenAvailable: true, thoughHidden: true },
     // Every diagram that was open lately, each with where it lives and when; whatever was open before is kept
     // and can be opened again, so nothing here ever asks "are you sure?".
     sub('Recent diagrams', [list('recentDiagrams')]),

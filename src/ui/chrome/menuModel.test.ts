@@ -19,7 +19,7 @@ import { toMenuItems } from './menuItems'
 import { commandIdsIn, menusOnBar, resolveMenu } from './menuModel'
 import type { CommandLookup, CommandRow, FactoryPlace, MenuContext, MenuRow, SubmenuRow } from './menuModel'
 import { FACTORY_MENUS, FROM_A_FILE, MENUS, menusFor, PHASES_MENU, staticCommandIds, STEPPING_MENU, VIEWS_MENU } from './menuSpec'
-import type { MenuEntry, MenuSpec } from './menuSpec'
+import type { CommandEntry, MenuEntry, MenuSpec } from './menuSpec'
 
 const POSE: CameraPose = { position: [0, 100, 100], target: [0, 0, 0], projection: 'perspective', zoom: 1 }
 
@@ -406,6 +406,25 @@ describe('the File menu: recent diagrams, save as, and the ways out of trouble',
     expect(findCommand(file, 'file.downloadSetAside')).toMatchObject({ title: 'Download the diagram that could not be opened', enabled: true })
     expect(commandIdsIn(file)).not.toContain('file.repairs')
     expectTidy(file)
+  })
+
+  it('holds the row of a factory folder under Browse examples while its command can run and not otherwise, though the list of commands leaves that command out', () => {
+    const noServer = [command('file.examples'), command('file.openFactoryFolder', { hidden: true, enabled: () => false })]
+    expect(commandIdsIn(resolveMenu(menu('file'), context(noServer)))).not.toContain('file.openFactoryFolder')
+    expect(commandIdsIn(resolveMenu(menu('file'), context()))).not.toContain('file.openFactoryFolder')
+
+    const served = [command('file.examples'), command('file.openFactoryFolder', { title: 'Open a factory folder (Open Factory Spec)…', hidden: true })]
+    const file = resolveMenu(menu('file'), context(served))
+    expect(findCommand(file, 'file.openFactoryFolder')).toMatchObject({ title: 'Open a factory folder (Open Factory Spec)…', enabled: true })
+    const ids = commandIdsIn(file)
+    expect(ids.indexOf('file.openFactoryFolder')).toBe(ids.indexOf('file.examples') + 1)
+    expectTidy(file)
+  })
+
+  it('gives a row to a hidden command for one entry of all the menus, the row of a factory folder: a second one is asked for first', () => {
+    const everyEntry = (entries: MenuEntry[]): CommandEntry[] => entries.flatMap((entry) => (entry.type === 'command' ? [entry] : entry.type === 'submenu' ? everyEntry(entry.entries) : []))
+    const though = [...new Set([...MENUS, ...FACTORY_MENUS])].flatMap((spec) => everyEntry(spec.entries)).filter((entry) => entry.thoughHidden)
+    expect(though.map((entry) => entry.id)).toEqual(['file.openFactoryFolder'])
   })
 })
 

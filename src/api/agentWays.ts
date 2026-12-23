@@ -474,6 +474,8 @@ const WAYS: AgentWayTable['ways'] = {
   'file.export.gif': { tool: 'export_diagram', chat: false },
   'file.export.glb': { tool: 'export_diagram', chat: false },
   'file.export.json': { tool: 'export_diagram', chat: false },
+  // Opens the Export window on the block to paste into a page; an agent makes the block by a tool, which the chat of the app does not have.
+  'file.embed': { tool: 'embed_diagram', chat: false },
   // One action frames, zooms and pans, sets the flat or the 3D view and a viewpoint, and goes to a saved view.
   'view.fit': { view: 'view' },
   'view.fitSelection': { view: 'view' },
@@ -904,6 +906,7 @@ const OWED: AgentWayTable['owed'] = {
   // No action opens a window of the app on the page of the person: the Export window, the examples, Settings.
   'file.export': 'open',
   'file.examples': 'open',
+  'file.openFactoryFolder': 'open',
   'file.settings': 'open',
   'file.patterns': 'unplanned',
   // No action sets dark or light on the page of the person.

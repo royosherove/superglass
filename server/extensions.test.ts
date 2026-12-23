@@ -108,8 +108,8 @@ describe('GET /api/extensions', () => {
     expect(body.builtIn.map((member: { kind: string; id: string }) => `${member.kind} ${member.id}`)).toEqual(expect.arrayContaining(['view build', 'view story', 'view simulate', 'view observe', 'view bottleneck']))
     expect(body.extensions).toEqual([])
     expect(body.takenOut).toEqual([])
-    // Asking makes no folder: `packs` is the server's own, made when it started.
-    expect(await names(dir)).toEqual(['flow.superglass.json', 'packs'])
+    // Asking makes no folder: `open-factory` and `packs` are the server's own, made when it started.
+    expect(await names(dir)).toEqual(['flow.superglass.json', 'open-factory', 'packs'])
   })
 
   it('lists each extension with who made it and when, whether it is added and on, which ways are open, and a mark of what is kept', async () => {
@@ -154,8 +154,8 @@ describe('PUT /api/extensions/:id', () => {
     expect(Object.keys(file)).toEqual(['format', 'version', 'id', 'kind', 'contract', 'name', 'about', 'by', 'made', 'changed', 'accepted', 'on', 'content'])
     expect(Date.parse(file.made)).toBeGreaterThanOrEqual(before - 1000)
     expect(file.changed).toBe(file.made)
-    // Nothing was written anywhere else in the workspace: `packs` is there from the server's start.
-    expect(await names(dir)).toEqual(['extensions', 'flow.superglass.json', 'packs'])
+    // Nothing was written anywhere else in the workspace: `open-factory` and `packs` are there from the server's start.
+    expect(await names(dir)).toEqual(['extensions', 'flow.superglass.json', 'open-factory', 'packs'])
     expect(await names(folder)).toEqual(['x-costs.superglass-ext.json'])
   })
 
@@ -227,7 +227,7 @@ describe('PUT /api/extensions/:id', () => {
       expect((await call('POST', `${address}/state`, { on: false })).status, id).toBe(404)
       expect((await call('POST', `${address}/undo`)).status, id).toBe(409)
     }
-    expect(await names(dir)).toEqual(['flow.superglass.json', 'packs'])
+    expect(await names(dir)).toEqual(['flow.superglass.json', 'open-factory', 'packs'])
   })
 
   it('tries without keeping: the kind\'s sentence for the card and, on a diagram, what it would show', async () => {

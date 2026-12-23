@@ -1,0 +1,18 @@
+/*
+ * "Open a factory folder": the sentences under the rows. The rows themselves are the two-line rows of "All recent
+ * diagrams" (../recentAll/recentAll.css), which this window reads.
+ */
+.factory-folders__said,
+.factory-folders__refused {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Why a folder was not drawn is told apart from what is only said: the colour of the text, with a line at its left. */
+.factory-folders__refused {
+  color: var(--text);
+  border-left: 2px solid var(--danger);
+  padding-left: var(--sp-2);
+}

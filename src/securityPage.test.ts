@@ -5,6 +5,7 @@ import { REGISTRY_HOST } from '../cli/update/check'
 import { asksByItself, DAY_MS, FIRST_MS } from '../cli/update/daily'
 import type { ServerFacts } from '../cli/update/daily'
 import { DEEPEST, LONGEST_MS, MOST_NAMES } from '../server/agent/find'
+import { FACTORY_DOOR_LIMITS } from '../server/factoryDoor'
 import { AT_MOST } from '../server/linked'
 import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
 import { SHOWN_AT_MOST, SHOWN_FOR_MS } from '../server/packInstall/installShown'
@@ -189,6 +190,10 @@ const FOLDER_BOUNDS = [
   `${counted(LONGEST_SHOWN)} characters of it at the most`,
   `cut after ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
   `no more than ${counted(FACTORY_FOLDER_LIMITS.path)} characters together`,
+  `looks at ${counted(FACTORY_DOOR_LIMITS.names)} names of \`open-factory\``,
+  `lists ${counted(FACTORY_DOOR_LIMITS.folders)} folders`,
+  `looks at ${counted(FACTORY_DOOR_LIMITS.countedNames)} names of a folder for its count`,
+  `lists a name of ${counted(FACTORY_DOOR_LIMITS.name)} characters at the most`,
 ]
 
 /** Each bound of a pack as the page says it, with the figure read from the constant that holds it. */
@@ -403,6 +408,14 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
     'A name that not every disk can hold, such as `nul` or one that ends with a dot, is not written.',
     'Where a write fails on the way, the answer names what was written and how many files were not.',
   ])('says what the writing of a factory folder does and never does: "%s"', (said) => {
+    expect(part).toContain(said)
+  })
+
+  it.each([
+    'On Linux the server holds `open-factory` open for a whole question, so what is put under its name meanwhile is not looked at. On macOS and Windows a link that is put under its name in the middle of one question is followed. This was tried on Linux alone.',
+    "A drawing holds the files of the folder, so it is handed only to a request that names the app's own page as where it comes from: the app that this server serves, or a program of this computer that names that page.",
+    'what is past one of these is said. A folder whose name is longer than that, begins with a dot, begins or ends with a blank, or holds a line break or one of the other unseen marks that the app knows is not listed: the list says how many such folders there are and why, never their names. The app knows most marks that no person sees, but not all: a joiner stays, for Persian and Hindi are written with one, and so do a few rarer marks and blanks, so two listed names can still look alike.',
+  ])('says of the list for the app\'s own page what holds on Linux alone, who is handed a drawing and what is said of a folder that is not listed: "%s"', (said) => {
     expect(part).toContain(said)
   })
 

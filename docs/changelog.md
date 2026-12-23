@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Get the embed block of a diagram in a few keys. Open the list of commands (Ctrl+K, or Cmd+K on a
+  Mac), type "embed" and choose "Embed in HTML": the Export window opens on the block, with the
+  keyboard on the button that copies it.
+- See and change the picture of shapes in the Design tab. While a selected shape has a picture, a
+  row Picture under Fill shows the name of its file with Remove, and Tile size sets how wide one
+  tile is, from 5 to 100,000 units. Over several shapes Remove takes the picture off all of them,
+  and the row says Mixed where they differ.
+- File, Open a factory folder (Open Factory Spec)… opens a factory folder in the app, in the
+  classic interface, while Superglass serves the app. Copy the folder into "open-factory" in
+  your workspace, choose it in the window, and its drawing opens in a new tab, or in the tab in
+  front when that one is empty and unchanged or 8 tabs are open.
 - A Mermaid entity relationship diagram with a stray `end` on a line of its own opens as the
   drawing that its other lines say: that `end` is no longer a box named end. The message after
   opening counts it as a thing that was not read.

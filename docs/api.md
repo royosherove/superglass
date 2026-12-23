@@ -21,6 +21,7 @@ Three thin layers sit on top of the API:
 - [Exports](#exports)
 - [Extensions](#extensions)
 - [Packs](#packs)
+- [Factory folders](#factory-folders)
 - [Events](#events)
 - [Live events](#live-events): a way in for an agent or a script on this computer
 - [Speech](#speech)
@@ -3947,6 +3948,21 @@ Both requests:
 - Every answer, a refusal too, carries `X-Content-Type-Options: nosniff` and
   `Cross-Origin-Resource-Policy: same-origin`: a card holds a stranger's words, and they leave as text
   inside JSON.
+
+## Factory folders
+
+The app's own page lists the factory folders ([Open Factory Spec](open-factory.md)) that you copied into
+`<workspace>/open-factory/` and draws one in a tab (File, Open a factory folder). A script draws a folder
+with `superglass new --from-open-factory`; these two routes are for the page.
+
+| Route | Does | Refuses |
+| --- | --- | --- |
+| `GET /api/open-factory` | `{ "path", "folders": [{ "name", "files" }], "said": [sentence] }`: the folders of `open-factory` that have a `factory.yaml` at their top, in the order of their names, 40 at the most. `files` is the count of the files that are read, or `null` where they were not counted; `said` says why, and how many folders are not listed because of their names. `path` is where the folders lie | `403` a page of another site or of another local port; `503` where the server cannot look at folders, with the reason |
+| `POST /api/open-factory/:name/open` | `{ "name", "file", "shapes", "lines", "layers", "kept", "said": [sentence] }`: the drawing of that folder, as `superglass new --from-open-factory` makes it. `file` is the text of a diagram file; the page opens it in a tab. The request has no body and names a folder of the list, never a path | `403` a request that does not name the app's page as where it comes from; `404` no such folder in the list; `422` a folder that is not drawn (a file that could not be read whole, a file that looks like it holds a secret, a drawing that would be too large), with the reason; `503` as above |
+
+Both routes only read: nothing is written to the workspace or to the folder, no link is followed, and a
+folder is read anew at every request. The server makes the empty folder `open-factory` when it starts.
+[SECURITY.md](../SECURITY.md) says what is read and what is passed over.
 
 ## Events
 
