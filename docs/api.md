@@ -1716,7 +1716,9 @@ canvas colour, and a style: `"dots"` draws a dot where the lines would cross in 
 and `null` takes either off the drawing. Lines is the usual grid, so `"lines"` leaves no key in the file either.
 A colour too close to the canvas colour to show is kept, the usual grid is drawn, and the answer says so. In the
 app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines, Dots or
-Scanlines, and a colour swatch whose "Auto" is the usual colour.
+Scanlines, and a colour swatch whose "Auto" is the usual colour. A person also chooses the style under
+"Canvas properties" of the right-click menu of the canvas, or with the commands "Grid: lines", "Grid: dots"
+and "Grid: scanlines".
 
 `backgroundPicture` lays a picture on the canvas, over the canvas colour: a PNG, JPEG, GIF or WebP. Send the id
 of a file of the drawing (`"f3"`), or the card an upload answered (`hash`, `bytes`, `type`, `name`; with `data`

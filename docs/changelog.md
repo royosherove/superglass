@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The style of the grid can be chosen without the Design tab. Right-click the empty canvas, open
+  Canvas properties and then Grid style: Lines, Dots or Scanlines, with a tick on the one in use.
+  The list of commands has the same three as "Grid: lines", "Grid: dots" and "Grid: scanlines".
+  Choosing a style while the grid is hidden shows the grid, and one Undo takes the choice back.
+- A zone can wear a picture on its floor. When the file of a drawing names a picture on a zone
+  (`picture` on its style, with `pictureTile` for the width of one tile), the picture repeats
+  across the floor, as faint as the zone, in 3D and in the flat view. Shapes, connectors and names
+  inside the zone stay in front of it. A zone that also has a gradient shows the picture and no
+  gradient. The title of such a zone lies on a small plate in the colour of the canvas, so the
+  picture does not cross the words. With such a zone selected, the Design tab shows the row
+  Picture: the name of the file, Remove and the tile size.
 - The bars of a Sankey now lie where their bands run level, so fewer bands cross the picture on a
   slant. A funnel keeps its shape. A bar that you place stays where you put it and the others settle
   around it. A Sankey that you saved opens in the new arrangement, with every bar that you placed
@@ -429,7 +440,7 @@
   shape, with `pictureTile` for the width of one tile, 40 when none is given), the picture
   repeats across the top of the shape, cut to its outline, and turns with the shape. You see it
   in 3D and in the flat view, in an embedded diagram and in Present. Icons, picture shapes, text,
-  figures, 3D model shapes and zones keep their colour. A shape that also has a gradient shows
+  figures and 3D model shapes keep their colour. A shape that also has a gradient shows
   the picture and no gradient. The name of such a shape lies on a small plate in the colour of
   the shape, so the picture does not cross the words. Pictures that cannot be drawn get one
   message that counts them and names the first, not one message each. The viewer file grew by

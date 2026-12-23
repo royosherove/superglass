@@ -172,13 +172,13 @@ describe('which shape wears its picture on the stage', () => {
     expect(facesUnder(state().scene).length).toBe(1)
   })
 
-  it('an icon, a picture shape, a text, a zone and a cylinder with the word mount none, and the word stays in the document', async () => {
-    const others: Laid[] = [{ id: 'icon', art: 'tiles/planning' }, { id: 'photo', kind: 'image' }, { id: 'words', kind: 'text' }, { id: 'area', kind: 'zone' }, { id: 'drum', kind: 'cylinder' }]
+  it('an icon, a picture shape, a text and a cylinder with the word mount none, and the word stays in the document', async () => {
+    const others: Laid[] = [{ id: 'icon', art: 'tiles/planning' }, { id: 'photo', kind: 'image' }, { id: 'words', kind: 'text' }, { id: 'drum', kind: 'cylinder' }]
     lay(others)
     mount(others.map(({ id }) => id))
     await frames()
     expect(facesUnder(state().scene)).toEqual([])
-    expect(others.map(({ id }) => useDoc.getState().doc.nodes[id].style.picture)).toEqual(['f1', 'f1', 'f1', 'f1', 'f1'])
+    expect(others.map(({ id }) => useDoc.getState().doc.nodes[id].style.picture)).toEqual(['f1', 'f1', 'f1', 'f1'])
     expect(loads).not.toHaveBeenCalled()
   })
 

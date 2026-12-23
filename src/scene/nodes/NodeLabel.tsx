@@ -92,8 +92,10 @@ export interface NodeLabelProps {
   asDocument?: boolean
   /** The pictures that such a note holds: a line of its text that names one by its number is that picture. */
   pictures?: readonly string[]
-  /** The picture that the shape wears on its top, where it wears one: while the stage draws it, a name that lies on the top lies on a plate. */
+  /** The picture that the shape wears on its top, or the zone on its floor, where it wears one: while the stage draws it, a name that lies on it lies on a plate. */
   picture?: DocFile
+  /** The canvas of the drawing that the shape stands in: the colour of the plate under the title of a zone, whose ink is read against it. */
+  canvas?: Color
 }
 
 /** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
@@ -439,26 +441,31 @@ function NamePlate({ block, fontSize, strokeWidth, fill, stroke, opacity, middle
 
 interface PlateOnPictureProps extends NodeLabelProps {
   picture: DocFile
-  /** Where the middle of the words lies. */
+  /** Where the middle of the words lies; with `fromCorner`, where their first row begins: its top left corner. */
   at: [number, number, number]
+  fromCorner?: boolean
+  /** How wide the border is that the edge of the plate follows, where it is not the shape's own: 0 for a plate with no edge. */
+  edge?: number
   /** The size the words are drawn at, and the width they wrap at. */
   fontSize: number
   maxWidth: number
 }
 
 /**
- * The plate under a name that lies on a top which draws a picture, so that the lines of the picture do not
- * cross the words: the plate of a floating name, lying flat between the picture and the words. It comes with
- * the picture and goes with it: a top that draws no picture has none.
+ * The plate under a name that lies on a top or a floor which draws a picture, so that the lines of the picture
+ * do not cross the words: the plate of a floating name, lying flat between the picture and the words. It comes
+ * with the picture and goes with it: a top that draws no picture has none.
  */
-function PlateOnPicture({ picture, at, label, fontSize, maxWidth, style, fill, stroke, opacity }: PlateOnPictureProps) {
+function PlateOnPicture({ picture, at, fromCorner = false, edge, label, fontSize, maxWidth, style, fill, stroke, opacity }: PlateOnPictureProps) {
   const drawn = useFaceDrawn(picture)
   const variant = fontVariant(style.bold, style.italic)
   const block = useMemo(() => layoutText(label, fontSize, maxWidth, variant, style.font), [label, fontSize, maxWidth, variant, style.font])
   if (!drawn) return null
+  // Words that turn half round to their reader turn about the middle of their block: the plate stays under them.
+  const middle: [number, number, number] = fromCorner ? [at[0] + block.width / 2, at[1], at[2] + block.height / 2] : at
   return (
-    <group position={at} rotation={FLAT}>
-      <NamePlate block={block} fontSize={fontSize} strokeWidth={style.strokeWidth} fill={fill} stroke={stroke} opacity={opacity} middle={0} behind={PLATE_UNDER} onTop />
+    <group position={middle} rotation={FLAT}>
+      <NamePlate block={block} fontSize={fontSize} strokeWidth={edge ?? style.strokeWidth} fill={fill} stroke={stroke} opacity={opacity} middle={0} behind={PLATE_UNDER} onTop />
     </group>
   )
 }
@@ -605,14 +612,15 @@ function Caption(props: NodeLabelProps) {
   )
 }
 
-/** A zone's title, inside its north-west corner. */
+/**
+ * A zone's title, inside its north-west corner. Where the floor of the zone draws a picture the title lies on a
+ * plate with no edge, in the colour of the canvas that its ink is read against, as solid as the title is.
+ */
 function CornerTitle(props: NodeLabelProps) {
-  const { label, size, style, color, opacity } = props
+  const { label, size, style, color, opacity, picture, canvas } = props
   const corner = cornerTitle(size, style.fontSize, props.signWidth)
-  return handedOver(
-    props,
-    style.fontSize,
-    true,
+  const at: [number, number, number] = [corner.x, size.height + LABEL_LIFT, corner.z]
+  const title = (
     <FlatText
       text={label}
       style={style}
@@ -622,10 +630,23 @@ function CornerTitle(props: NodeLabelProps) {
       maxWidth={corner.width}
       anchorX="left"
       anchorY="top"
-      position={[corner.x, size.height + LABEL_LIFT, corner.z]}
+      position={at}
       turn={turnOf(props)}
       pickable
-    />,
+    />
+  )
+  return handedOver(
+    props,
+    style.fontSize,
+    true,
+    picture === undefined || canvas === undefined ? (
+      title
+    ) : (
+      <>
+        <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={corner.width} />
+        {title}
+      </>
+    ),
   )
 }
 

@@ -7,10 +7,12 @@ import { viewCommands } from '../../commands/defs/view'
 import { splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
 import { isSingleKey, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { closeCanvasColour, useCanvasColour } from '../../ui/canvas/colourPanel'
+import { gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { Chip } from '../../ui/kit'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { bridge } from '../bridge'
@@ -41,9 +43,13 @@ function row(items: readonly MenuItem[], label: string): MenuActionItem {
 const labels = (items: readonly MenuItem[]) => items.map((item) => (item.type === 'separator' ? '-' : item.label))
 const colours = () => row(canvasRows(AT), 'Canvas colour').submenu!
 const switches = () => row(canvasRows(AT), 'Canvas properties').submenu!
-/** The rows of the ready-made colours, and of the four switches: what stands before each submenu's line. */
+/** The rows of the ready-made colours, and of the four switches by their commands, wherever they stand before the line of “Canvas properties”. */
 const presets = () => colours().slice(0, BACKGROUNDS.length) as MenuActionItem[]
-const four = () => switches().slice(0, 4) as MenuActionItem[]
+const SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
+const four = () => switches().filter((item): item is MenuActionItem => item.type !== 'separator' && item.type !== 'label' && SWITCHES.includes(item.id))
+/** The list that “Grid style” opens, and the commands of its rows. */
+const styles = () => row(switches(), 'Grid style').submenu as MenuActionItem[]
+const STYLE_IDS = GRID_STYLES.map(gridStyleCommand)
 /** The three commands that lead on from the submenus. */
 const MORE = ['view.background.custom', 'view.background.picture', 'view.canvas']
 
@@ -137,12 +143,12 @@ describe('“Canvas colour”', () => {
 
 describe('“Canvas properties”', () => {
   it('lists the four switches under their commands’ own words, and after a line “More canvas properties…”', () => {
-    expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows', '-', 'More canvas properties…'])
+    expect(labels(switches())).toEqual(['Show grid', 'Grid style', 'Snap to grid', 'Show layer sheets', 'Show shadows', '-', 'More canvas properties…'])
   })
 
   it('lists the four switches alone, with no line, while “More canvas properties…” is not registered', () => {
     unregisterCommands(MORE)
-    expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows'])
+    expect(labels(switches())).toEqual(['Show grid', 'Grid style', 'Snap to grid', 'Show layer sheets', 'Show shadows'])
   })
 
   it('“More canvas properties…” leaves nothing selected and shows the Design tab', () => {
@@ -172,6 +178,55 @@ describe('“Canvas properties”', () => {
     const named = four().map((item) => item.shortcut)
     expect(named.filter((chord) => chord !== undefined && isSingleKey(chord))).toEqual([])
     expect(named).toEqual([undefined, undefined, 'Alt+U', undefined])
+  })
+})
+
+describe('“Grid style”, right under “Show grid”', () => {
+  it('opens a list of the three styles under the words of the Design tab, in their order, and runs nothing itself', () => {
+    const item = row(switches(), 'Grid style')
+    expect(labels(styles())).toEqual(['Lines', 'Dots', 'Scanlines'])
+    expect([item.onSelect, item.disabled, item.shortcut, item.description]).toEqual([undefined, false, undefined, undefined])
+  })
+
+  it('ticks the one style that the drawing says, whether or not the grid shows', () => {
+    expect(styles().map((item) => item.checked)).toEqual([true, false, false])
+    useDoc.getState().updateSettings({ gridStyle: 'scanlines', showGrid: false })
+    expect(styles().map((item) => item.checked)).toEqual([false, false, true])
+  })
+
+  it('shows no key, no reason and no second line on a row, and greys none while the grid is hidden', () => {
+    useDoc.getState().updateSettings({ showGrid: false })
+    expect(styles().map((item) => [item.shortcut, item.description, item.disabled])).toEqual(Array.from({ length: 3 }, () => [undefined, undefined, false]))
+  })
+
+  it('“Dots” draws the grid in dots in one undo step, and the tick follows', () => {
+    row(styles(), 'Dots').onSelect?.()
+    expect(settings().gridStyle).toBe('dots')
+    expect(styles().map((item) => item.checked)).toEqual([false, true, false])
+    useDoc.getState().undo()
+    expect('gridStyle' in settings()).toBe(false)
+  })
+
+  it('“Scanlines” shows a hidden grid in the same step', () => {
+    useDoc.getState().updateSettings({ showGrid: false })
+    const steps = useDoc.getState().past.length
+    row(styles(), 'Scanlines').onSelect?.()
+    expect([settings().gridStyle, settings().showGrid, useDoc.getState().past.length]).toEqual(['scanlines', true, steps + 1])
+  })
+
+  it.each(STYLE_IDS.map((id, at) => [id, at] as const))('loses the row of %s while that command is not registered', (id, at) => {
+    unregisterCommands([id])
+    expect(labels(styles())).toEqual(['Lines', 'Dots', 'Scanlines'].filter((_, place) => place !== at))
+  })
+
+  it('is gone while none of the three is registered: the list is the four switches and the row that leads on', () => {
+    unregisterCommands(STYLE_IDS)
+    expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows', '-', 'More canvas properties…'])
+  })
+
+  it('stands in the list while “Show grid” is not registered', () => {
+    unregisterCommands(['view.grid'])
+    expect(labels(switches()).slice(0, 2)).toEqual(['Grid style', 'Snap to grid'])
   })
 })
 

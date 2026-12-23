@@ -1,6 +1,8 @@
+import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { Color } from '../../model/types'
 import { moveCanvasColour } from '../../ui/canvas/colourPanel'
+import { GRID_STYLE, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { Chip } from '../../ui/kit'
 import type { MenuActionItem } from '../../ui/kit'
 import { ofRegistry, present, SEPARATOR, submenu } from './menuRows'
@@ -16,11 +18,14 @@ import { CANVAS_COLOUR } from './showProperties'
  * of the View menu and of the palette, and nothing about the canvas is written a second time. Each submenu ends,
  * after a line, with the rows that lead on from it: "More colours…" (any colour, in a panel where the canvas was
  * clicked) and "A picture…" (a file from the person's computer, repeated behind the drawing), and "More canvas
- * properties…" (the Design tab).
+ * properties…" (the Design tab). "Grid style" stands right under "Show grid", as in the Design tab: it opens the
+ * list of the styles and runs nothing itself.
  */
 
 /** The canvas's switches, as the ids of their commands, in the order the menu lists them. */
 const CANVAS_SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
+/** The switch that "Grid style" stands under. */
+const SHOWS_THE_GRID = 'view.grid'
 
 /** A row with a sample of a colour before its words: how every menu of the stage shows a colour to choose. A row that is left out stays out. */
 export function withSample(row: MenuActionItem | undefined, color: Color): MenuActionItem | undefined {
@@ -66,11 +71,22 @@ function group(id: string, label: string, rows: MenuActionItem[], more: Array<Me
   return onward.length > 0 && rows.length > 0 ? { ...item, submenu: [...rows, SEPARATOR, ...onward] } : item
 }
 
+/** "Grid style": the styles of the grid, each the command that draws it under the name of its style. Left out while none of them is registered. */
+function gridStyles(at: Point): MenuActionItem | undefined {
+  const styles = present(GRID_STYLES.map((style) => ofRegistry(gridStyleCommand(style), at, { label: GRID_STYLE_NAMES[style] })))
+  return styles.length > 0 ? submenu('gridStyle', GRID_STYLE, styles) : undefined
+}
+
+/** The switches, with "Grid style" right under the one that shows the grid. */
+function switchRows(at: Point): MenuActionItem[] {
+  return present(CANVAS_SWITCHES.flatMap((id) => (id === SHOWS_THE_GRID ? [ofRegistry(id, at), gridStyles(at)] : [ofRegistry(id, at)])))
+}
+
 /** The canvas's rows for a right click at `at`; none while none of their commands is registered. */
 export function canvasRows(at: Point): MenuActionItem[] {
   return present([
     group('canvasColour', CANVAS_COLOUR, colourRows(at), [moreColours(at), aPicture(at)]),
-    group('canvasProperties', 'Canvas properties', present(CANVAS_SWITCHES.map((id) => ofRegistry(id, at))), [ofRegistry('view.canvas', at)]),
+    group('canvasProperties', 'Canvas properties', switchRows(at), [ofRegistry('view.canvas', at)]),
     ofRegistry('view.startView', at),
   ])
 }

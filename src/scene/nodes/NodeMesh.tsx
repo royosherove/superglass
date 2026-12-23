@@ -324,7 +324,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     step()
   })
 
-  // The picture that the file says for the flat top of a plain shape: drawn by a piece of its own beside the body.
+  // The picture that the file says for the flat top of a plain shape or the floor of a zone: drawn by a piece of its own beside the body.
   const worn = useWornPicture(node)
 
   // The run of a fill that runs from one colour into another, asked when one of its words changes and of the shape
@@ -394,7 +394,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
         {wire && <NodeWire wire={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture nodeId={node.id} src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
-        {worn && <ShapeFace nodeId={id} kind={kind} size={size} radius={radius} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} />}
+        {worn && <ShapeFace nodeId={id} kind={kind} size={size} radius={radius} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} rank={rank} />}
         {pickable && <NodePickTarget kind={kind} size={size} radius={radius} footprint={footprint} top={standing} />}
         {/*
           Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes.
@@ -419,6 +419,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             in3d={in3d}
             billboard={billboardLabels}
             picture={worn?.file}
+            canvas={background}
             asDocument={readsAsMarkdown(node)}
             pictures={node.pictures}
             opacity={dim}

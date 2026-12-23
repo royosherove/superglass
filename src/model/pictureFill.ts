@@ -38,7 +38,7 @@ export function wearsPicture(kind: ShapeKind): boolean {
   return WEARS.has(kind)
 }
 
-/** Whether a shape of this kind draws a picture on its flat top on the stage today: what a person is offered a picture for. */
+/** Whether a shape of this kind has a flat top for a picture: what a person is offered a picture for. A zone is not offered one yet. */
 export function drawsPictureOnTop(kind: ShapeKind): boolean {
   return FLAT_TOPPED.has(kind)
 }
@@ -91,11 +91,11 @@ export function shapePictureFill(doc: { files?: FileTable }, shape: Pick<NodeIte
 }
 
 /**
- * The picture that a shape draws on its flat top on the stage: the one that its style names, where its kind has
- * a flat top. A zone keeps the word and draws its floor in its colour; so does every kind that wears none.
+ * The picture that the stage draws on a shape: the one that its style names, on the flat top of a plain shape
+ * and on the floor of a zone. A shape of any other kind keeps the word and shows its colour.
  */
 export function shapeFacePicture(doc: { files?: FileTable }, shape: Pick<NodeItem, 'kind' | 'style'>): PictureFill | undefined {
-  return drawsPictureOnTop(shape.kind) ? shapePictureFill(doc, shape) : undefined
+  return wearsPicture(shape.kind) ? shapePictureFill(doc, shape) : undefined
 }
 
 /** The picture that the canvas of a drawing wears: see `fillOf`. */

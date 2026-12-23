@@ -3778,7 +3778,7 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   drawing that arrives is shown with its start view (`whenADrawingArrives`). What is remembered of the
   drawings that left is for this page only. Write no second listener for that moment: ask this one.
 - **The right click on the canvas** (`src/scene/overlay/canvasRows.tsx`). The empty stage's menu has "Canvas
-  colour", "Canvas properties" and "Set this view as the start view", in Basic as in AI factory. **The rule a
+  colour", "Canvas properties" and "Set this view as the start view", in Basic as in AI factory. Under "Canvas properties" the row "Grid style" (`gridStyles` of `src/scene/overlay/canvasRows.tsx`) stands right under "Show grid" and lists the commands `view.gridStyle.<style>` under the names of `src/ui/canvas/gridStyleSaid.ts`; it runs nothing itself. **The rule a
   maintainer keeps: every row is a command that exists and nothing else** (`ofRegistry` of `menuRows.ts`): its tick
   is the command's, its chord the one that works, and a command that is not registered leaves its row out, so
   nothing about the canvas is written a second time. "More colours…" runs `view.background.custom`, the panel of
@@ -3838,11 +3838,13 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
 - **A picture on the top of a shape** (`src/scene/nodes/ShapeFace.tsx`). The style of a shape may name a
   picture of the table of files (`picture`, with `pictureTile` for the width of one tile, 40 where none is
   said). `shapeFacePicture` of `src/model/pictureFill.ts` is the one function that answers which shape draws
-  it on the stage: a box, a rounded box, an ellipse, a hexagon, a diamond and a parallelogram. An icon, a
-  picture shape, a text, a figure, a model shape and a zone keep the word and show their colour. A person
+  it on the stage, the kinds that `wearsPicture` names: a box, a rounded box, an ellipse, a hexagon, a diamond
+  and a parallelogram on their tops, and a zone on its floor. An icon, a picture shape, a text, a figure and
+  a model shape keep the word and show their colour. A person
   lays it by "Fill with a picture…" (`style.picture`, of the group Style, with no key; a row under "More" of
   the right click on a shape, there only while a selected shape draws a picture on its top, which
-  `drawsPictureOnTop` answers): `src/ui/canvas/shapePictureHand.ts` opens a file chooser for one picture,
+  `drawsPictureOnTop` answers: the six plain kinds; a zone gets its picture from its file):
+  `src/ui/canvas/shapePictureHand.ts` opens a file chooser for one picture,
   sends the file the way of the canvas picture (`storedForDrawing`, then `layPicture`, of
   `src/ui/canvas/canvasPicture.ts`) and writes the two words of every selected shape that draws one through
   `withShapePicture`, the one writer of them, in the undo step that lays the entry: one Undo takes the picture
@@ -3860,6 +3862,16 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
     `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by
     hand and under the name. It is not lit, takes no pointer, throws no shadow and is as faint as its shape
     (`usePresencePaint`). The colour of the shape shows through the see-through parts of the picture.
+  - On a zone the face lies on the floor: the whole slab inside its rounded edge, so the picture reaches
+    under the see-through wall, repeated from the corner of the zone and turning with it. It is drawn as the
+    floor is: as faint as the zone (its opacity, times its dimming and its presence), blended, and never
+    writing depth, at an opacity of 1 too, so no shape, connector or name inside the zone is hidden by it.
+    Its order is half a step (`ZONE_WALL.orderStep`) after the floor and the wall of its own zone
+    (`zoneWallOrders(rank).wall`, the rank handed by `NodeMesh.tsx` as the body gets it): before the floor of
+    a zone stacked on it, before every line of a zone and before everything at 0. From rank 49 on, where the
+    zones share the last step, it is after its own floor and before every line. With walls not shown the
+    floor is drawn at 0 and the picture keeps its number under 0. The face of a plain shape keeps the order 0
+    and writes depth at an opacity of 1.
   - The repeat stands in the coordinates of the piece (`shapeFacePiece.ts`): a point `x` units east and `z`
     units south of the corner of the shape at the least x and the least z stands `x / tile` tiles across and
     `z / (tile / proportion)` tiles down. So the tiles turn with the shape, a shape of any width has the
@@ -3883,11 +3895,15 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
     share is counted only once no picture of the stage still asks for its share, its bytes or its turn.
   - A name that lies on a top which draws a picture lies on a plate in the colour of the shape, so the
     picture does not cross the words (`PlateOnPicture` of `NodeLabel.tsx`: the plate of a floating name,
-    lying flat between the picture and the words). It comes with the picture and goes with it.
-  - A shape that says a picture and a gradient draws the picture alone: `NodeMesh.tsx` hands its body no
-    run, whether the bytes have come or not, and the file keeps both words.
+    lying flat between the picture and the words). It comes with the picture and goes with it. The title
+    in the corner of a zone whose floor draws a picture lies on the same plate with no edge, one mesh, in
+    the colour of the canvas that `NodeMesh.tsx` hands the name (the ink of the title is read against the
+    canvas), as large as the words and their padding and as solid as the title. A title that stands up
+    and faces the camera has no plate.
+  - A shape or a zone that says a picture and a gradient draws the picture alone: `NodeMesh.tsx` hands its
+    body no run, whether the bytes have come or not, and the file keeps both words.
   - The embedded viewer and Present mount the same shapes, so they draw the face too. Tests:
-    `src/scene/nodes/ShapeFace.test.tsx`, `shapeFaceSays.test.ts`, the last rows of
+    `src/scene/nodes/ShapeFace.test.tsx`, `zoneFloorPicture.test.tsx`, `shapeFaceSays.test.ts`, the last rows of
     `src/model/pictureFill.test.ts` and of `src/remote/files.canvas.test.tsx`, and `e2e/shape-face.spec.ts`.
 - **Tests**: beside the code (`src/model/startView.test.ts`, the tests of `src/ui/canvas`,
   `src/scene/overlay/canvasRows.test.tsx`, `src/commands/defs/canvas.test.ts`), and

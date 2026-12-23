@@ -4,6 +4,7 @@ import type { RefObject } from 'react'
 import { BufferGeometry } from 'three'
 import type { Camera, Group, Mesh, MeshBasicMaterial, Object3D } from 'three'
 import type { DocFile } from '../../files/table'
+import { ZONE_WALL, zoneWallOrders } from '../../geometry/zoneWall'
 import type { ID, ShapeKind, Size3 } from '../../model/types'
 import { useSeatPicture } from '../../remote/files'
 import { useUI } from '../../store/uiStore'
@@ -29,6 +30,22 @@ const FACE_LIFT = 0.02
 
 /** What a mesh draws until its piece is laid: nothing. */
 const NO_PIECE = new BufferGeometry()
+
+/**
+ * The picture on the floor of a zone is blended and leaves the depth alone at every opacity, as the wall of the
+ * zone does: no shape, connector or name inside the zone is hidden by it.
+ */
+const ON_A_FLOOR = { transparent: true, depthWrite: false } as const
+
+/**
+ * When the picture on the floor of a zone is drawn (`rank`: how many zones the zone is stacked on): half a step
+ * after its own floor and wall, so before the floor of a zone that is stacked on it, before every line of a
+ * zone and before everything at 0. Walls that are not shown change nothing of it: the floor is then drawn at 0,
+ * over the picture, and what stands in the zone after both.
+ */
+function floorPictureOrder(rank: number): number {
+  return zoneWallOrders(rank).wall + ZONE_WALL.orderStep / 2
+}
 
 /**
  * Holds the picture of `file` for every shape of the stage that wears it: the bytes through the door of the
@@ -76,17 +93,24 @@ interface FaceTilesProps {
   tile: number
   twin: FaceTwin
   opacity: number
+  rank: number
 }
 
 /**
- * The tiles on the top of one shape: one flat mesh of the piece that shapes of its kind, size and tile share,
- * with the twin that every top of the picture shares. It is not lit, takes no pointer and throws no shadow; the
- * colour of the shape shows through the see-through parts of the picture; it is as faint as its shape.
+ * The tiles on the top of one shape, or on the floor of one zone: one flat mesh of the piece that shapes of its
+ * kind, size and tile share, with the twin that every seat of the picture shares. It is not lit, takes no
+ * pointer and throws no shadow; the colour of the shape shows through the see-through parts of the picture; it
+ * is as faint as its shape. On a floor it is drawn in the turn of that floor and never writes depth.
  */
-function FaceTiles({ kind, size, radius, tile, twin, opacity }: FaceTilesProps) {
+function FaceTiles({ kind, size, radius, tile, twin, opacity, rank }: FaceTilesProps) {
   const mesh = useRef<Mesh>(null)
   const material = useRef<MeshBasicMaterial>(null)
-  usePresencePaint((shown) => paintOpacity(material.current, opacity * shown, true))
+  const onFloor = kind === 'zone'
+  usePresencePaint((shown) => {
+    const faint = opacity * shown
+    if (!onFloor) paintOpacity(material.current, faint, true)
+    else if (material.current && material.current.opacity !== faint) material.current.opacity = faint
+  })
   const { width, depth, height } = size
   const { aspect } = twin
   useLayoutEffect(() => {
@@ -99,8 +123,8 @@ function FaceTiles({ kind, size, radius, tile, twin, opacity }: FaceTilesProps) 
     return held?.giveBack
   }, [kind, width, depth, height, tile, aspect, radius])
   return (
-    <mesh ref={mesh} name={SHAPE_FACE} geometry={NO_PIECE} raycast={noRaycast}>
-      <meshBasicMaterial ref={material} map={twin.map} toneMapped={false} {...ON_THE_TOP} />
+    <mesh ref={mesh} name={SHAPE_FACE} geometry={NO_PIECE} renderOrder={onFloor ? floorPictureOrder(rank) : 0} raycast={noRaycast}>
+      <meshBasicMaterial ref={material} map={twin.map} toneMapped={false} {...ON_THE_TOP} {...(onFloor ? ON_A_FLOOR : null)} />
     </mesh>
   )
 }
@@ -111,19 +135,22 @@ export interface ShapeFaceProps extends WornPicture {
   size: Size3
   /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
   radius?: number
-  /** 1, or less when the shape is dimmed or translucent. */
+  /** 1, or less when the shape is dimmed or translucent: the wash of a zone, times its dimming. */
   opacity: number
+  /** For a zone: how many zones it is stacked on (`stackRank`), as its body is told. */
+  rank?: number
 }
 
 /**
- * The picture that a plain shape wears on its flat top: repeated from the corner of the shape at the least x
- * and the least z, cut to the outline of the top inside its rounded edge, turning with the shape. One flat mesh
- * once the picture is drawn and none before; where it is not drawn the shape shows its colour.
+ * The picture that a plain shape wears on its flat top, or a zone on its floor: repeated from the corner of the
+ * shape at the least x and the least z, cut to the outline of the top inside its rounded edge, turning with the
+ * shape. One flat mesh once the picture is drawn and none before; where it is not drawn the shape shows its
+ * colour. The floor of a zone is the whole slab inside its rounded edge: the picture reaches under the wall.
  *
  * The shapes of one stage that wear one picture share its texture, its weight in the count of the stage and
  * its one sentence (shapeFaceTable.ts): one of them holds the picture for all.
  */
-export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, radius, file, tile, opacity }: ShapeFaceProps) {
+export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, radius, file, tile, opacity, rank = 0 }: ShapeFaceProps) {
   const stage = useThree((state) => state.scene)
   const faces = useMemo(() => shapeFacesOn(stage), [stage])
   const place = useRef<Group>(null)
@@ -134,7 +161,7 @@ export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, radius, f
   return (
     <group ref={place}>
       {holds && <FaceHolder file={file} faces={faces} place={place} />}
-      {twin !== null && <FaceTiles kind={kind} size={size} radius={radius} tile={tile} twin={twin} opacity={opacity} />}
+      {twin !== null && <FaceTiles kind={kind} size={size} radius={radius} tile={tile} twin={twin} opacity={opacity} rank={rank} />}
     </group>
   )
 })

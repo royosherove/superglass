@@ -30,7 +30,7 @@ const FILES: Record<ID, DocFile> = {
 type Words = Pick<NodeStyle, 'picture' | 'pictureTile'>
 
 /** The shapes of the workshop by their id: the kind of each and the words of a picture on its style. */
-const KINDS: Record<ID, ShapeKind> = { bench: 'box', stool: 'ellipse', tray: 'hexagon', crate: 'box', sign: 'text' }
+const KINDS: Record<ID, ShapeKind> = { bench: 'box', stool: 'ellipse', tray: 'hexagon', crate: 'box', sign: 'text', yard: 'zone' }
 const SEAL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle fill="#0369a1" cx="12" cy="12" r="9"/></svg>'
 
 let host: HTMLDivElement
@@ -193,6 +193,35 @@ describe('the row "Picture" of the Design tab', () => {
     open({ bench: { picture: 'f1', pictureTile: 64 }, sign: { picture: 'f1', pictureTile: 64 } })
     expect(field(PICTURE_ROW)?.textContent).toContain(showsItsColour(1, 2))
     expect(showsItsColour(1, 2)).not.toBe(showsItsColour(1, 1))
+    expect(tileField()?.value).toBe('64')
+  })
+
+  it('over a zone, which draws the picture on its floor: the name, the width and Remove, and no sentence about a colour', () => {
+    open({ yard: { picture: 'f1', pictureTile: 64 } })
+    expect(field(PICTURE_ROW)?.textContent).toContain('basket-weave.png')
+    expect(field(PICTURE_ROW)?.querySelector('.k-field__hint')).toBeNull()
+    expect(tileField()?.value).toBe('64')
+    const before = steps()
+    typeTile('80')
+    expect(style('yard')).toMatchObject({ picture: 'f1', pictureTile: 80 })
+    expect(steps()).toBe(before + 1)
+    act(() => removeButton()!.click())
+    expect(Object.keys(style('yard'))).not.toEqual(expect.arrayContaining(['picture']))
+  })
+
+  it('over a zone and a plain shape: no sentence about a colour, and a width typed is written on both in one step', () => {
+    open({ yard: { picture: 'f1', pictureTile: 64 }, bench: { picture: 'f1', pictureTile: 64 } })
+    expect(field(PICTURE_ROW)?.querySelector('.k-field__hint')).toBeNull()
+    const before = steps()
+    typeTile('70')
+    expect(style('yard').pictureTile).toBe(70)
+    expect(style('bench').pictureTile).toBe(70)
+    expect(steps()).toBe(before + 1)
+  })
+
+  it('over a zone and a shape whose kind draws none: the sentence counts that shape alone, and the width stands', () => {
+    open({ yard: { picture: 'f1', pictureTile: 64 }, seal: { picture: 'f1', pictureTile: 64 } })
+    expect(field(PICTURE_ROW)?.querySelector('.k-field__hint')?.textContent).toBe(showsItsColour(1, 2))
     expect(tileField()?.value).toBe('64')
   })
 

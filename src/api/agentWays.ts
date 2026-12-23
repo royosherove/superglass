@@ -530,6 +530,10 @@ const WAYS: AgentWayTable['ways'] = {
   'view.startView.slowTurn': { op: 'saveView' },
   // The grid, the sheets, the shadows, how labels lie and the colour of the canvas are settings of the drawing.
   'view.grid': { op: 'setSettings' },
+  // The style of the grid is the setting "gridStyle": null says lines again.
+  'view.gridStyle.lines': { op: 'setSettings' },
+  'view.gridStyle.dots': { op: 'setSettings' },
+  'view.gridStyle.scanlines': { op: 'setSettings' },
   'view.snap': { op: 'setSettings' },
   'view.sheets': { op: 'setSettings' },
   'view.bundles': { op: 'setSettings' },

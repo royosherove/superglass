@@ -2,7 +2,7 @@ import { PICTURE_ROW, PICTURES_DIFFER, REMOVE_SHAPE_PICTURE, SHAPE_TILE_SIZE, sh
 import { entryOf } from '../../files/table'
 import { fileWords } from '../../files/words'
 import { insideCurlyMarks } from '../../model/line'
-import { PICTURE_TILE, drawsPictureOnTop, shapePictureFill, shapePictureId, withShapePicture } from '../../model/pictureFill'
+import { PICTURE_TILE, shapePictureFill, shapePictureId, wearsPicture, withShapePicture } from '../../model/pictureFill'
 import type { ID, NodeItem } from '../../model/types'
 import { useSeatPicture } from '../../remote/files'
 import { faceNotDrawn } from '../../scene/nodes/shapeFaceSays'
@@ -20,9 +20,9 @@ interface RowProps {
 }
 
 /**
- * The rows of the picture that the shown shapes name for their tops: the name of its file with "Remove", and the
- * width of one tile. The name reads "Mixed" where the shapes name unlike pictures or some name none, and the
- * width where they say unlike widths. "Remove" takes the picture off every shown shape; a width is written on
+ * The rows of the picture that the shown shapes name, for the top of a plain shape and the floor of a zone: the
+ * name of its file with "Remove", and the width of one tile. The name reads "Mixed" where the shapes name unlike
+ * pictures or some name none, and the width where they say unlike widths. "Remove" takes the picture off every shown shape; a width is written on
  * the shapes that name a picture and on no other. Both go through the one writer of the two words
  * (`withShapePicture`), in one step of the store.
  *
@@ -30,12 +30,13 @@ interface RowProps {
  * stage draws the colour because the file is in no store that this page can ask: in the answer that the stage
  * itself got (`useSeatPicture` with the sentence of the tops asks a picture once, whoever shows it). A shape of
  * a kind that draws no picture keeps the words that its file says: the rows then say that it shows its colour,
- * and the width is offered only while a shown shape draws the picture.
+ * and the width is offered only while a shown shape draws the picture. Which kinds draw one is the stage's own
+ * question (`wearsPicture`).
  */
 function Standing({ nodes, ids }: RowProps) {
   const files = useDoc((s) => s.doc.files)
   const named = nodes.filter((node) => shapePictureId(node) !== undefined)
-  const drawn = named.filter((node) => drawsPictureOnTop(node.kind))
+  const drawn = named.filter((node) => wearsPicture(node.kind))
   const fills = named.map((node) => shapePictureFill({ files }, node))
   const id = common(nodes, shapePictureId)
   const name = entryOf({ files }, unmix(id, undefined))?.name
@@ -76,7 +77,7 @@ function Standing({ nodes, ids }: RowProps) {
   )
 }
 
-/** The Design tab's rows of a picture on the tops of shapes, right under "Fill": there only while a shown shape names a picture. */
+/** The Design tab's rows of a picture on shapes and zones, right under "Fill": there only while a shown shape names a picture. */
 export function PictureFillRow({ nodes, ids }: RowProps) {
   return nodes.some((node) => shapePictureId(node) !== undefined) ? <Standing nodes={nodes} ids={ids} /> : null
 }

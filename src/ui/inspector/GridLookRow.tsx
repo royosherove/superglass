@@ -5,18 +5,18 @@ import { gridStyleOf } from '../../model/gridLook'
 import type { GridStyle } from '../../model/types'
 import { gridColors, gridColourReads } from '../../scene/stage/sheets/palette'
 import { useDoc } from '../../store/docStore'
+import { GRID_STYLE, GRID_STYLE_NAMES } from '../canvas/gridStyleSaid'
 import { ColorField, Field, Row, Segmented } from '../kit'
 import type { SegmentedOption } from '../kit'
 import { oneUndoStep } from './bind'
 import { patchSettings } from './edits'
 
-export const GRID_STYLE = 'Grid style'
+export { GRID_STYLE }
 export const GRID_COLOUR = 'Grid colour'
 /** Said under the row while the colour of the drawing is too near the canvas colour for the stage to draw it. */
 export const COLOUR_NOT_DRAWN = 'This colour is too close to the canvas colour to show, so the usual grid is drawn.'
 
-const STYLE_NAMES: Record<GridStyle, string> = { lines: 'Lines', dots: 'Dots', scanlines: 'Scanlines' }
-const STYLES: Array<SegmentedOption<GridStyle>> = GRID_STYLES.map((value) => ({ value, label: STYLE_NAMES[value] }))
+const STYLES: Array<SegmentedOption<GridStyle>> = GRID_STYLES.map((value) => ({ value, label: GRID_STYLE_NAMES[value] }))
 
 /**
  * The row "Grid style" of the Diagram panel, there while the grid is shown: lines, dots or scanlines, and at its end the

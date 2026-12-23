@@ -1863,4 +1863,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['state'],
     why: 'The command that sets the state of the selected shapes has the shortest title that begins with "set": it led "set" where the command that sets a breakpoint led, "set s" where the one that sets a start point led, and "set st" where the one that sets the start view led. A new command takes no leading row from a typing that led before it came. It stands behind until "state" is typed whole; for "state" alone its pair above says who leads.',
   },
+  {
+    commands: ['view.gridStyle.lines', 'view.gridStyle.dots', 'view.gridStyle.scanlines'],
+    words: ['scanlines', 'scanline'],
+    why: 'The three commands that draw the grid as lines, as dots or as scanlines have titles that begin with "Grid" and second lines that say "usual", "dot", "lines" and "cross": they led "grid", "lines" and "grid dots", where Show grid led, "dots", where a shape led, and "style", "usual" and "crossing", where other commands led. A new command takes no leading row from a typing that led before it came: they stand behind until "scanlines" or "scanline" is typed whole, and lead a typing that found nothing before, as "grid style" and their titles typed with the colon.',
+  },
 ]

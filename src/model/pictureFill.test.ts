@@ -208,7 +208,7 @@ describe('withCanvasPicture: the two words of the canvas, laid and taken off', (
   })
 })
 
-describe('shapeFacePicture: the picture that a shape draws on its top on the stage', () => {
+describe('shapeFacePicture: the picture that a shape draws on its top, or a zone on its floor, on the stage', () => {
   /** A shape of a kind that says the picture of the table and a tile of 60. */
   const wearing = (kind: ShapeKind, more: Partial<NodeStyle> = {}) => ({ kind, ...shape({ picture: 'f1', pictureTile: 60, ...more }) })
 
@@ -216,7 +216,12 @@ describe('shapeFacePicture: the picture that a shape draws on its top on the sta
     expect(shapeFacePicture(doc, wearing(kind))).toEqual({ id: 'f1', entry: FILES.f1, tile: 60 })
   })
 
-  it.each<ShapeKind>(['zone', 'art', 'image', 'text', 'cylinder', 'cloud', 'person', 'note'])('a %s keeps the word and draws none', (kind) => {
+  it('a zone draws the picture that its style names: the entry and the width of a tile', () => {
+    expect(shapeFacePicture(doc, wearing('zone'))).toEqual({ id: 'f1', entry: FILES.f1, tile: 60 })
+    expect(shapeFacePicture(doc, { kind: 'zone', ...shape({ picture: 'f1' }) })).toStrictEqual({ id: 'f1', entry: FILES.f1 })
+  })
+
+  it.each<ShapeKind>(['art', 'image', 'text', 'cylinder', 'cloud', 'person', 'note'])('a %s keeps the word and draws none', (kind) => {
     const worn = wearing(kind)
     expect(shapeFacePicture(doc, worn)).toBeUndefined()
     expect(worn.style.picture).toBe('f1')
@@ -226,10 +231,18 @@ describe('shapeFacePicture: the picture that a shape draws on its top on the sta
     expect(shapeFacePicture(doc, { kind: 'box', ...shape({}) })).toBeUndefined()
     expect(shapeFacePicture(doc, wearing('box', { picture: 'f9' }))).toBeUndefined()
     expect(shapeFacePicture(doc, wearing('box', { picture: 'f2' }))).toBeUndefined()
+    expect(shapeFacePicture(doc, wearing('zone', { picture: 'f9' }))).toBeUndefined()
+    expect(shapeFacePicture(doc, wearing('zone', { picture: 'f2' }))).toBeUndefined()
+  })
+
+  it('is what wearsPicture names: a shape of such a kind that names a picture draws it, and no other does', () => {
+    for (const kind of ['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram', 'zone', 'cylinder', 'art', 'image', 'text', 'cloud', 'person', 'note'] as const) {
+      expect(shapeFacePicture(doc, { kind, ...shape({ picture: 'f1' }) }) !== undefined, kind).toBe(wearsPicture(kind))
+    }
   })
 })
 
-describe('drawsPictureOnTop: the kinds of shape that draw a picture on their top', () => {
+describe('drawsPictureOnTop: the kinds of shape that a person is offered a picture for', () => {
   it.each<[ShapeKind, boolean]>([
     ['box', true],
     ['roundedBox', true],
@@ -246,10 +259,11 @@ describe('drawsPictureOnTop: the kinds of shape that draw a picture on their top
     expect(drawsPictureOnTop(kind)).toBe(draws)
   })
 
-  it('is the one answer of what the stage draws: a shape of such a kind that names a picture has a face, and no other has', () => {
-    for (const kind of ['box', 'zone', 'cylinder'] as const) {
+  it('names a kind that the stage draws a picture on, and not the zone, which draws one on its floor', () => {
+    for (const kind of ['box', 'cylinder'] as const) {
       expect(shapeFacePicture(doc, { kind, ...shape({ picture: 'f1' }) }) !== undefined, kind).toBe(drawsPictureOnTop(kind))
     }
+    expect([drawsPictureOnTop('zone'), wearsPicture('zone')]).toEqual([false, true])
   })
 })
 

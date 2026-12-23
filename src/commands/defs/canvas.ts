@@ -1,5 +1,8 @@
+import { GRID_STYLES } from '../../model/choices'
 import { isInsideSubDiagram } from '../../model/diagrams'
+import { gridStyleOf } from '../../model/gridLook'
 import { START_VIEW_NAME, startViewOf } from '../../model/startView'
+import type { GridStyle } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { MENU_COMMAND, openMenuByKey } from '../../scene/overlay/menuByKey'
 import { showCanvasProperties } from '../../scene/overlay/showProperties'
@@ -7,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { chooseCanvasPicture } from '../../ui/canvas/canvasPicture'
 import { openCanvasColour } from '../../ui/canvas/colourPanel'
+import { GRID_STYLE_DRAWS, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { currentDoc, toast } from '../context'
@@ -14,7 +18,7 @@ import type { CommandDef } from '../meta'
 import { ICON_SET, OLD_WORDS } from './themeWords'
 
 /**
- * The canvas's own commands: the view a drawing opens with, any colour and a picture for the canvas, the way to
+ * The canvas's own commands: the view a drawing opens with, any colour and a picture for the canvas, the style of its grid, the way to
  * the rest of its properties, and its right-click menu from the keyboard. "View" in "start view" is the camera (flat or 3D,
  * its place and its zoom), never Build or Story. The canvas's ready-made colours and its switches are commands
  * of ./view.ts.
@@ -51,6 +55,31 @@ function removeStartView(): void {
   if (!before) return
   useDoc.getState().setStartView(null)
   toast(`${opening()} no longer opens with “${shortName(before.name, NAME_ROOM_ALONE)}”. That saved view is still there.`, 'success')
+}
+
+/**
+ * Draws the grid in a style, as the row "Grid style" of the Design tab does: lines are the usual grid, so the drawing then says no
+ * style. A hidden grid is shown in the same step: who chooses how the grid looks asks to see it. Where the shown grid is drawn so
+ * already nothing is written, and a word that is no style of this app stays until another style is chosen.
+ */
+function drawGridIn(style: GridStyle): void {
+  const { showGrid, gridStyle } = currentDoc().settings
+  const drawn = gridStyleOf(gridStyle) === style
+  if (drawn && showGrid) return
+  useDoc.getState().updateSettings({ showGrid: true, ...(drawn ? {} : { gridStyle: style === 'lines' ? undefined : style }) })
+}
+
+/** The command that draws the grid in one style: ticked by the style of the drawing, whether or not the grid shows. */
+function gridStyleDef(style: GridStyle): CommandDef {
+  return {
+    id: gridStyleCommand(style),
+    title: `Grid: ${GRID_STYLE_NAMES[style].toLowerCase()}`,
+    group: 'View',
+    keywords: 'style',
+    run: () => drawGridIn(style),
+    checked: () => gridStyleOf(currentDoc().settings.gridStyle) === style,
+    meta: { hint: GRID_STYLE_DRAWS[style] },
+  }
 }
 
 export function canvasCommands(): CommandDef[] {
@@ -96,6 +125,7 @@ export function canvasCommands(): CommandDef[] {
       enabled: stageIsUp,
       meta: { hint: 'A picture from your computer, repeated behind the drawing' },
     },
+    ...GRID_STYLES.map(gridStyleDef),
     {
       id: 'view.canvas',
       title: 'More canvas properties…',
