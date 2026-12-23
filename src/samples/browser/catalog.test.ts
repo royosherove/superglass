@@ -115,7 +115,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Cloud', ['one-server-to-two-regions', 'moving-to-the-cloud']],
       ['Network', ['stations-on-the-network']],
       ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
-      ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key', 'ransomware-in-a-cloud-account']],
+      ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key', 'ransomware-in-a-cloud-account', 'data-leaves-through-a-staff-account']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],
       ['Sankey', ['household-budget', 'energy-balance', 'shop-funnel', 'agent-run-tokens']],

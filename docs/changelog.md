@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- File, Browse examples has a third incident response playbook on the tab "Security": "Data
+  leaves through a staff account", for what is often called an insider threat. It is drawn with
+  the shapes of the pack Incident response: an Incident with a STRIDE mark that says I R, for
+  information disclosure and repudiation, four Response phases, Response actions for the steps
+  that change the system, and one Evidence. It shows a response that keeps evidence before
+  anything is paused or switched off, and for how long: a quarter of an hour at most while data
+  is leaving or nobody can tell, two hours when it has clearly stopped. The pause is narrow: one
+  staff account loses its access to the data that is leaving and keeps the rest of its work.
+  Legal counsel and the HR lead are told in writing at the minute of a pause. Legal counsel
+  confirms it or has it lifted and names the day when it is asked again, and the HR lead says
+  what the person is told. Legal counsel and the HR lead stand above as roles and decide whether
+  all access ends. Every word says what a staff account did, never what a person did. In the
+  Story view Space plays it, with notes for whoever leads the exercise. It follows the public
+  incident response playbooks of AWS samples in our own words, except in one place that the note
+  on the drawing names: the response lead looks at the alarm and may pause the access to data
+  that is leaving, or may be, before legal counsel says yes; data that has clearly stopped waits
+  for that yes. That it is a case of information disclosure and repudiation is our own reading,
+  and the app runs no step of a playbook. The three incident response examples together show all
+  six kinds of STRIDE.
 - A short connector between two shapes that stand close together reads as an arrow. Its arrowhead
   or dot stays wide enough to see and the line makes room for it, on the drawing and in a saved
   SVG or PDF.

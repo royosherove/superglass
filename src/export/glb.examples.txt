@@ -30,6 +30,7 @@ data-flows/model 392748 d5115301fcb8eeba
 ride-request/model 112740 cf76c2abcae0b4be
 stolen-access-key/model 826016 4a9f59af999bdcd8
 ransomware-in-a-cloud-account/model 605816 68586097810d8a43
+data-leaves-through-a-staff-account/model 644392 b82a48ac10c2aa97
 c4-three-levels/model 83560 6bea351f492c4949
 c4-deployment/model 290448 319d7aedd87921fa
 c4-in-layers/model 1814828 a2a00622ffce0588

@@ -38,6 +38,7 @@ import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
+import { dataLeavesThroughAStaffAccount } from './response/insider'
 import { ransomware } from './response/ransomware'
 import { stolenAccessKey } from './response/stolenKey'
 import { householdBudget } from './sankey/budget'
@@ -398,6 +399,15 @@ const REGISTRY: Sample[] = [
     // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
     opens: { mode: '2d' },
     build: ransomware,
+  },
+  {
+    id: 'data-leaves-through-a-staff-account',
+    name: 'Data leaves through a staff account',
+    description: 'An incident response playbook for data that leaves through a staff account (an insider threat), a case of information disclosure and repudiation: what is kept as evidence before anything is switched off, and who decides.',
+    category: 'security',
+    // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
+    opens: { mode: '2d' },
+    build: dataLeavesThroughAStaffAccount,
   },
   {
     id: 'c4-three-levels',
