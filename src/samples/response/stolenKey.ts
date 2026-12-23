@@ -172,8 +172,8 @@ export function stolenAccessKey(theme?: string): ArchDocument {
 
   d.shape('response', 'alarm', { concept: 'alarm', label: 'Key seen in public', at: [X.west, Z.first], factory: { every: DAY } })
   d.shape('response', 'incident', { concept: INCIDENT, label: 'Stolen access key', at: [X.west, Z.second] })
-  d.shape('response', 'kinds', { concept: STRIDE_MARK, label: KINDS.map((kind) => kind.letter).join(' '), at: [X.west, Z.second + 80], ...MARK })
-  d.shape('response', 'note', { kind: 'note', label: NOTE, at: [X.west, Z.third], size: { width: 240, depth: 180 } })
+  d.shape('response', 'kinds', { concept: STRIDE_MARK, label: KINDS.map((kind) => kind.letter).join(' '), at: [X.west, Z.second + 120], ...MARK })
+  d.shape('response', 'note', { kind: 'note', label: NOTE, at: [X.west, Z.third + 40], size: { width: 240, depth: 180 } })
 
   d.shape('response', 'triage', step('triage', 'Triage the alarm', [X.detect, Z.first]))
   d.shape('response', 'used', fork('used', 'Is the key stolen?', [X.detect, Z.second], ['yes', 'cannot tell']))

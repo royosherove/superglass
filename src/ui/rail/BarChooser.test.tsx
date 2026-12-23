@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
+import { packPictureId } from '../../art/registry'
 import { useKeeping } from '../../persistence/status'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { PACKS_SAID_OFF_THE_BAR } from '../../testing/plainPacks'
@@ -268,11 +269,16 @@ describe('the picture before each name of the list “On the left bar”', () =>
     }
   })
 
-  it('is in Classic shapes the outline of a shape in its colour, with no mark, as on that bar', () => {
+  it('is in Classic shapes the outline of a shape in its colour, with no mark, as on that bar; a shape that wears the picture of its own pack shows that picture there too', () => {
     iconSet(CLASSIC_THEME)
+    // A picture of a pack's own stands in every icon set (the Incident of the pack Incident response): the bar shows it in Classic shapes as well.
+    const ownPicture = (name: string) => packPictureId(face(name)?.dataset.shows ?? '') !== null
+    expect(PACKS.some((pack) => ownPicture(pack.group))).toBe(true)
+    expect(PACKS.some((pack) => !ownPicture(pack.group))).toBe(true)
     for (const pack of PACKS) {
-      expect(face(pack.group)?.querySelector('.shape-icon'), pack.group).not.toBeNull()
-      expect(face(pack.group)?.querySelector('.art-icon, [data-family-mark]'), pack.group).toBeNull()
+      const [drawn, never] = ownPicture(pack.group) ? ['.art-icon', '.shape-icon, [data-family-mark]'] : ['.shape-icon', '.art-icon, [data-family-mark]']
+      expect(face(pack.group)?.querySelector(drawn), pack.group).not.toBeNull()
+      expect(face(pack.group)?.querySelector(never), pack.group).toBeNull()
     }
   })
 

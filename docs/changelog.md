@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An Incident and an Evidence of the pack Incident response now show what they are. An Incident has
+  a broken tile on its red face, so it reads apart from the Alarm beside it. An Evidence has a tag
+  on its pale face. Their names now stand beside the slab, not on it, as with a Response action.
+  See both in the three incident response examples on the tab "Security" of File, Browse examples.
+  In "A stolen access key" the STRIDE mark stands a little lower than before, to leave room for
+  the name.
 - A long text that is cut to its length keeps a flag of England, Scotland or Wales whole or leaves
   it out in five more places: a text typed in the side panel, the texts of a story, the name of a
   copy of a drawing, the sentence that "Draw from a file…" shows of an agent’s answer, and what
@@ -118,10 +124,10 @@
   face. In a run a person does it, as a Human step. Evidence is something kept as proof. Find them
   in the Library and under "Shape…" in Incident response, or type incident, evidence, response phase
   or response action after "/". "Put in…" offers the Response phase when an Incident, an Evidence or
-  a Response action is selected. The Incident, the Response phase and the Evidence are plain
-  outlines with no picture of their own. The other steps, forks, signals and people of a playbook
-  are shapes of the other packs. A STRIDE mark of Threat modelling, grouped with an Incident, says
-  its kind.
+  a Response action is selected. The Incident shows a broken tile on its face and the Evidence a
+  tag, each its own picture. The Response phase is a plain zone with no picture of its own. The
+  other steps, forks, signals and people of a playbook are shapes of the other packs. A STRIDE mark
+  of Threat modelling, grouped with an Incident, says its kind.
 - A large drawing whose shapes change size again and again, as when an agent lays it out anew,
   no longer makes the browser tab keep more and more memory during a long sitting.
 - In Settings, Agent's style guide, when the app's server is slow to answer: a text you type after
