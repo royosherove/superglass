@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Phases: a rename with a later phase shown counts from that phase on. Rename the shape on the
+  stage or in "Name" in its options: it has the new name in that phase and in the phases after
+  it, and earlier phases keep the name they had. Both fields show the name of the phase shown,
+  and the status bar says so the first time. The shape's options say 'From "Pilot" on: renamed.'
+  with "Take it back", and the roadmap lists the shape under "Changed". A drawing file says such
+  a name as "label" in an entry of the shape's "later". A sticky note, a zone and a connector
+  keep one text in every phase.
 - Your agent, a script or `superglass apply` can make a shape or a connector glow and take the glow
   off again by one word, `glow`, in its style, and the outline says how strongly each one glows. The
   pages for agents show how to make a line that glows on a dark canvas.

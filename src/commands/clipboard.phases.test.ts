@@ -439,13 +439,13 @@ describe('a copy of a shape that stands in another place from a later phase on',
     expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
   })
 
-  it('reads of a pasted text a place that is two numbers and a size within the bounds, and no name or colour', () => {
+  it('reads of a pasted text a place that is two numbers, a name and a size within the bounds, and no colour', () => {
     select([REVIEW])
     const text = JSON.parse(copySelection()!) as { nodes: Array<Record<string, unknown>> }
     const laterOf = (later: unknown): unknown => parseFragment(JSON.stringify({ ...text, nodes: text.nodes.map((written) => ({ ...written, later })) }))?.nodes[0].later
     expect(laterOf(FIXTURE_MOVED.later)).toEqual(FIXTURE_MOVED.later)
     // A size from a phase on is read at a paste as at a file: within the bounds it stands beside the place, out of them the place stands alone.
-    expect(laterOf([{ from: PILOT, position: FROM_PILOT, label: 'Read', size: { width: 9 }, style: { fill: '#112233' } }])).toEqual([{ ...FIXTURE_MOVED.later[0], size: { width: 9 } }])
+    expect(laterOf([{ from: PILOT, position: FROM_PILOT, label: 'Read', size: { width: 9 }, style: { fill: '#112233' } }])).toEqual([{ ...FIXTURE_MOVED.later[0], label: 'Read', size: { width: 9 } }])
     for (const width of [0, 100_001, '9']) expect(laterOf([{ from: PILOT, position: FROM_PILOT, size: { width } }])).toEqual(FIXTURE_MOVED.later)
     const none: unknown[] = ['here', 7, null, true, [1, 2], { x: 1 }, { x: '1', z: 2 }, { x: 1, z: null }, { x: 1_000_001, z: 0 }, JSON.parse('{"__proto__":{"x":1,"z":2}}')]
     for (const position of none) expect(laterOf([{ from: PILOT, position }])).toBeUndefined()

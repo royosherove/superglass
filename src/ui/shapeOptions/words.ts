@@ -30,11 +30,12 @@ export const CLOSE_WITHOUT = 'Close without it'
 export const notKept = (row: string | null): string => (row ? `“${row}” does not take what you typed.` : 'A field does not take what you typed.')
 
 /**
- * The dialog's title: "Developer: options"; a shape with no name by its kind, in the word the button "Kind" says
- * it in beside the title; several as "3 shapes: options".
+ * The dialog's title: "Developer: options", by the name that the phase in hand draws (`named`: the one that the
+ * Name field under the title shows; the name of the file where none is given); a shape with no name by its kind,
+ * in the word the button "Kind" says it in beside the title; several as "3 shapes: options".
  */
-export function optionsTitle(nodes: readonly NodeItem[]): string {
-  const whose = nodes.length === 1 ? (firstLine(nodes[0].label) ?? kindName(nodes[0])) : selectionTitle(nodes.length, 0)
+export function optionsTitle(nodes: readonly NodeItem[], named?: string | null): string {
+  const whose = nodes.length === 1 ? (firstLine(named ?? nodes[0].label) ?? kindName(nodes[0])) : selectionTitle(nodes.length, 0)
   return titled(whose)
 }
 

@@ -34,9 +34,9 @@ phases has one window at the top of the drawing, named "Phases". The phase in ha
   once, except an example with phases that you open from "Browse examples": it opens on its first phase.
 - **The phase in hand** is not in the file and not undone: the browser tab keeps it through a reload.
 - **What the phase brings**, in one line under the names: "Pilot: 6 new, 1 taken away". The first phase says what
-  the drawing starts with: "Today: 5 shapes and 4 connectors". A shape that changes shape or is resized from a
-  phase on counts as changed there, once: "Pilot: 6 new, 1 taken away, 1 changed". A shape that only moves is
-  not counted.
+  the drawing starts with: "Today: 5 shapes and 4 connectors". A shape that changes shape, is resized or is
+  renamed from a phase on counts as changed there, once: "Pilot: 6 new, 1 taken away, 1 changed". A shape that
+  only moves is not counted.
 - **The story in hand**, in AI factory. A story belongs to no phase, and a step of it may cross a connector that
   a phase leaves out: the window then says so and names a story that fits, if one does. "Switch to that story"
   takes it, and pressing a phase takes it by itself where no other can be meant.
@@ -105,12 +105,19 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   as it was.' Undo takes the resize back. A pull on a side or a corner also moves the middle of the shape, from
   that phase on. The fields show the size of the phase shown. A zone and a bar of a Sankey have one size in
   every phase, and a turn shows in every phase; the status bar says that the first time too.
-- **A shape has one name and look.** A change of one shows in every phase. With a later phase in hand the
-  status bar says so the first time: '"Review" changed in every phase: a shape has one name and look.'
-- **Take a change of one phase back.** The options of a shape that moves, changes shape or has another size in
-  a later phase say so under "About it", one line for each such phase: 'From "Pilot" on: moved.', or 'From
-  "Pilot" on: moved and resized.' Press "Take it back" beside the line: from that phase on the shape is drawn as
-  the phase before draws it. Undo puts the change back.
+- **Rename with a later phase shown counts from that phase on.** Rename the shape on the stage, or type into
+  "Name" in its options: the shape has that name in that phase and in every phase after it until one gives it
+  another name, and earlier phases keep the name they had. The status bar says so the first time: '"Second
+  look" renamed from "Pilot" on. Earlier phases keep it as it was.' Undo takes the rename back. Both fields show
+  the name of the phase shown. Type the earlier name again in that phase and the shape has one name in every
+  phase again. A sticky note, a zone and a connector have one text in every phase.
+- **A shape has one look.** A change of its colours or its lines shows in every phase, and so does a change of
+  a zone or of the text of a sticky note. With a later phase in hand the status bar says so the first time:
+  '"Review" changed in every phase: looks, zones and the text of a sticky note do not change by phase.'
+- **Take a change of one phase back.** The options of a shape that moves, changes shape, has another size or
+  has another name in a later phase say so under "About it", one line for each such phase: 'From "Pilot" on:
+  moved.', 'From "Pilot" on: moved and resized.', or 'From "Pilot" on: renamed.' Press "Take it back" beside
+  the line: from that phase on the shape is drawn as the phase before draws it. Undo puts the change back.
 - **Take changes back for several shapes, or keep them for every phase.** Select the shapes and open the list of
   commands with Ctrl+K (Cmd+K on a Mac), or right-click one of them and open "More". "Take back what changes in
   this phase" draws them, from the phase shown on, as the phase before draws them. "Draw the selected shapes the
@@ -133,6 +140,13 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   stays as it was. An older copy of the app does not know "size" there: it says so when it opens the file, draws
   the shape in the size it starts with in every phase, and a save from it leaves that size out. A resize made
   in the app with that phase shown writes such a size.
+- **A drawing file can give a shape another name from a later phase on.** In the file, add "label" to an entry
+  of the shape's "later": `"later": [{ "from": "p_pilot", "label": "Second review" }]`. With that phase shown,
+  and with every phase after it until one gives another name, the shape has that name, on the stage and in the
+  pictures of that phase. Every earlier phase draws the name it starts with. A sticky note and a zone keep one
+  text in every phase. An older copy of the app does not know "label" there: it says so when it opens the file,
+  draws the name the shape starts with in every phase, and a save from it leaves the other name out. A rename
+  made in the app with that phase shown writes such a name.
 
 ## Rename, reorder and remove a phase
 
@@ -159,7 +173,9 @@ phase: "Done" by the [working day](business-case.md#what-each-row-is), "Lead tim
 the shape where work waits longest. Each number is held against the phase before: "better", "worse" or "the same".
 
 Under "Changed" a phase lists the numbers it changes, every shape that changes shape in it ("Review: changed to
-Database") and every shape that is resized from it on ("Build: resized").
+Database"), every shape that is resized from it on ("Build: resized") and every shape that is renamed from it
+on, by the name it had before ("Build: renamed"). A shape with several of these is one line: "Build: resized
+and renamed".
 
 - In the view "Phases" the table stands in the panel under the drawing: the key Y hides and shows it, and
   "Roadmap" in the window opens it. Press a row to see its phase. Every phase is run with the scenario chosen in

@@ -1,5 +1,5 @@
 import { anotherSort, canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
-import { differing, LATER_LETS_IN, laterWritten, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
+import { differing, LATER_LETS_IN, laterWritten, laterWrittenOf, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
 import type { DifferFields, DifferThing } from './shapeDiffers'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, EdgeItem, ID, KindChoice, LaterShape, NodeItem } from './types'
@@ -104,9 +104,12 @@ function shapeWritten(own: NodeItem, was: NodeItem, now: NodeItem): NodeItem {
   return withDiffers(withChanges(own, was, now), differing(was, now).differs)
 }
 
-/** The entry of a phase that says this change of sort and each thing that `later` lets in and in which `now` differs from `was`. Undefined where it would say nothing. */
-function saidFrom(phase: ID, was: NodeItem, now: NodeItem, sort?: KindChoice): LaterShape | undefined {
-  return laterWritten({ from: phase, ...sort, ...differing(was, now).differs })
+/**
+ * The entry of a phase that says this change of sort and each thing in which `now` differs from `was` and that
+ * `later` lets in for the shape of the file (`own`). Undefined where it would say nothing.
+ */
+function saidFrom(phase: ID, own: NodeItem, was: NodeItem, now: NodeItem, sort?: KindChoice): LaterShape | undefined {
+  return laterWrittenOf(own, { from: phase, ...sort, ...differing(was, now).differs })
 }
 
 const sameSort = (a: NodeItem, b: NodeItem): boolean => !anotherSort(a, b)
@@ -189,14 +192,15 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
     const sort = sortGiven(was, now)
     // A zone is one in every phase, and so is a shape that the edit makes what no shape can be from a later phase on.
     const ofEveryPhase = isZone(own) || (!sameSort(was, now) && !(sort && canBeLater(sort)))
-    const mayCatch = !ofEveryPhase && (sort !== undefined || saidFrom(phase, was, now) !== undefined)
+    // No entry says the name of a sticky note: it goes into the shape of the file with all else that no entry says.
+    const mayCatch = !ofEveryPhase && (sort !== undefined || saidFrom(phase, own, was, now) !== undefined)
     if (!mayCatch || !earlier().shapes.has(id)) return shapeWritten(own, was, now)
     // What the edit left is held against the shape as the phase draws it with that change of sort alone.
     const that = sort ? shapeAsOf(edited, withEntry(theme, own, { from: phase, ...sort }, ranks), phase) : was
-    const said = saidFrom(phase, that, now, sort)
+    const said = saidFrom(phase, own, that, now, sort)
     if (said === undefined) return shapeWritten(own, was, now)
     caught.shapes.push({ id, things: thingsOf(said), sort: sort !== undefined })
-    return withEntry(theme, shapeWritten(own, that, withDiffers(now, saidFrom(phase, now, that) ?? {})), said, ranks)
+    return withEntry(theme, shapeWritten(own, that, withDiffers(now, saidFrom(phase, own, now, that) ?? {})), said, ranks)
   })
   const edges = written(edited.edges, drawn.edges, doc.edges, (id, now, was, own) => {
     const bent = !same(now.waypoints, was.waypoints)

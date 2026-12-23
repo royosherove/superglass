@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
-import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, emptyName, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
+import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterLetsIn, laterWritten, laterWrittenOf, laysOn, emptyName, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
 import type { DifferFields, ShapeDiffers } from './shapeDiffers'
 import { STATE_MAX_LENGTH } from './shapeState'
 import type { LaterShape, NodeItem } from './types'
@@ -149,18 +149,32 @@ describe('an entry taken apart and put together', () => {
 })
 
 describe('what a shape says of a later phase', () => {
-  it('lets in a place and a size and nothing else of what may differ', () => {
-    expect(LATER_LETS_IN).toEqual(['position', 'size'])
-    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position', 'size'])
+  it('lets in a place, a name and a size and nothing else of what may differ', () => {
+    expect(LATER_LETS_IN).toEqual(['position', 'label', 'size'])
+    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position', 'label', 'size'])
   })
 
   it('is written by its own keys in one order and by nothing else that is held there', () => {
     const held = { more: 1, size: { height: 3, girth: 4, width: 9 }, position: { z: 2, y: 9, x: 1 }, label: 'Read', style: { fill: '#112233' }, kind: 'box', from: 'p' }
-    expect(JSON.stringify(laterWritten(held))).toBe('{"from":"p","kind":"box","position":{"x":1,"z":2},"size":{"width":9,"height":3}}')
+    expect(JSON.stringify(laterWritten(held))).toBe('{"from":"p","kind":"box","position":{"x":1,"z":2},"label":"Read","size":{"width":9,"height":3}}')
+    expect(JSON.stringify(laterWritten({ label: '', from: 'p' }))).toBe('{"from":"p","label":""}')
+    expect(JSON.stringify(laterWrittenOf({ kind: 'note' }, held))).toBe('{"from":"p","kind":"box","position":{"x":1,"z":2},"size":{"width":9,"height":3}}')
+    expect(laterWrittenOf({ kind: 'note', concept: 'database' }, held)).toEqual(laterWritten(held))
+  })
+
+  it('lays a name on every shape but a sticky note: the entry itself, or the entry without its name', () => {
+    const entry: LaterShape = { from: 'p', position: { x: 1, z: 2 }, label: 'Read' }
+    expect(laysOn({ kind: 'box' }, entry)).toBe(entry)
+    expect(laysOn({ kind: 'note', concept: 'database' }, entry)).toBe(entry)
+    expect(laysOn({ kind: 'note' }, entry)).toEqual({ from: 'p', position: { x: 1, z: 2 } })
+    const noName: LaterShape = { from: 'p', position: { x: 1, z: 2 } }
+    expect(laysOn({ kind: 'note' }, noName)).toBe(noName)
+    expect(laterLetsIn({ kind: 'note' })).toEqual(['position', 'size'])
+    expect(laterLetsIn({ kind: 'box' })).toBe(LATER_LETS_IN)
   })
 
   it('is not written where it names no phase or would say nothing beside it', () => {
-    const held: unknown[] = [null, 7, 'x', [], {}, { from: 'p' }, { from: 7, kind: 'box' }, { from: 'p', concept: 7 }, { from: 'p', concept: 'database', kind: 'box' }, { from: 'p', position: { x: 1 } }, { from: 'p', position: { x: 1, z: Number.NaN } }, { from: 'p', label: 'Read' }]
+    const held: unknown[] = [null, 7, 'x', [], {}, { from: 'p' }, { from: 7, kind: 'box' }, { from: 'p', concept: 7 }, { from: 'p', concept: 'database', kind: 'box' }, { from: 'p', position: { x: 1 } }, { from: 'p', position: { x: 1, z: Number.NaN } }, { from: 'p', label: 7 }, { from: 'p', state: 'Read' }]
     for (const entry of held) expect(laterWritten(entry)).toBeUndefined()
   })
 

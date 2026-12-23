@@ -60,6 +60,7 @@ const ui = () => useUI.getState()
 const node = (id: ID): NodeItem => useDoc.getState().doc.nodes[id]
 const dialogs = () => document.querySelectorAll('[role="dialog"]').length
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!
+const title = () => dialog().querySelector('h2')?.textContent
 const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
 const tab = (words: string) => tabs().find((each) => each.textContent === words)!
 const shown = () => tabs().find((each) => each.getAttribute('aria-selected') === 'true')?.textContent
@@ -150,6 +151,28 @@ describe('a press that turns the phase while the options are open', () => {
     press(named('Draft'))
     await settle()
     expect(place()).toEqual(HOME)
+  })
+
+  it('titles the options of a shape with the name that the phase shown draws, as their Name field says it, and with the first name after a press back', async () => {
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes[SORTER].later = [{ from: PHASES.trial, label: 'Sifter' }])))
+    const nameField = () => dialog().querySelector<HTMLTextAreaElement>('[data-part~="name"] textarea')!
+    open({ nodeIds: [SORTER] })
+    expect([title(), nameField().value]).toEqual(['Sorter: options', 'Sorter'])
+    press(named('Trial'))
+    await settle()
+    expect([title(), nameField().value]).toEqual(['Sifter: options', 'Sifter'])
+    press(named('Wide'))
+    await settle()
+    expect(title()).toBe('Sifter: options')
+    press(named('Draft'))
+    await settle()
+    expect(title()).toBe('Sorter: options')
+  })
+
+  it('titles the options of several shapes by their number whatever the phase names them', async () => {
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes[SORTER].later = [{ from: PHASES.trial, label: 'Sifter' }])))
+    open({ nodeIds: [SORTER, 'n_intake'] }, PHASES.trial)
+    expect(title()).toBe('2 shapes: options')
   })
 
   it('keeps a number typed and not left for the phase that was shown, as one step of Undo, and then shows the place of the phase pressed', async () => {

@@ -8,7 +8,7 @@ import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { arrived, inViewOfPhases } from './hold'
-import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, ownColoursSays, resizedFromPhaseOnSays, resizedInEveryPhaseSays, RUN_OF_ALL, turnedInEveryPhaseSays } from './words'
+import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, ownColoursSays, renamedFromPhaseOnSays, resizedFromPhaseOnSays, resizedInEveryPhaseSays, RUN_OF_ALL, turnedInEveryPhaseSays } from './words'
 
 /**
  * WHAT THE STATUS LINE SAYS OF PHASES. Where no phase holds the stage nothing of phases stands over the drawing,
@@ -121,6 +121,15 @@ export function resizedFromPhaseOn(was: ArchDocument, now: ArchDocument, inHand:
   return fromPhaseOn(was, now, inHand, resized)
 }
 
+/**
+ * The shapes of the open diagram whose name counts from the phase in hand on (`fromPhaseOn`): the phase in hand
+ * draws them, the same sort of shape, with another name than it did. A step that made the shape another sort,
+ * which may give it the name of that sort, did not rename it.
+ */
+export function renamedFromPhaseOn(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): ID[] {
+  return fromPhaseOn(was, now, inHand, (drew, draws) => !anotherSort(drew, draws) && drew.label !== draws.label)
+}
+
 const sameColours = (was: NodeItem['style'], now: NodeItem['style']): boolean => was.fill === now.fill && was.stroke === now.stroke && was.textColor === now.textColor
 
 /**
@@ -146,10 +155,11 @@ interface Changed {
 }
 
 /**
- * The shapes of the open diagram that have another name or look than they did, and its connectors that
- * have another name or look or join other shapes, each there as of a phase before the one in hand: a thing has
- * one of each, so such a change is of every phase and not of that phase alone. None with no later phase in hand,
- * for another drawing or diagram, and for a thing that came in with the phase in hand.
+ * The shapes of the open diagram that have another name or look in the file than they did, and its connectors
+ * that have another name or look or join other shapes, each there as of a phase before the one in hand: such a
+ * change is of every phase and not of that phase alone. A shape renamed from the phase in hand on keeps the name
+ * of the file and is not among them (`renamedFromPhaseOn`); a zone and a sticky note have one name. None with
+ * no later phase in hand, for another drawing or diagram, and for a thing that came in with the phase in hand.
  */
 export function changedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): Changed {
   if (!mayBeOfEveryPhase(was, now, inHand)) return { shapes: [], connectors: [] }
@@ -221,8 +231,8 @@ const FROM_THE_FIRST: SaidOnce = {
 
 /**
  * A sentence of the shapes that a step changed in one way with a later phase in hand: `which` answers them, and
- * `says` is handed the name of the first, how many they are and the name of the phase in hand. The phase in hand
- * is asked as the makers ask it: with the first in hand, with none, and where no phase holds the stage, nothing is said.
+ * `says` is handed the name of the first as the phase in hand now draws it, how many they are and the name of
+ * the phase in hand. The phase in hand is asked as the makers ask it: with the first in hand, with none, and where no phase holds the stage, nothing is said.
  */
 function ofShapes(which: (was: ArchDocument, now: ArchDocument, inHand: ID | undefined) => ID[], says: (name: string, shapes: number, phase: string) => string): SaidOnce {
   return {
@@ -231,7 +241,7 @@ function ofShapes(which: (was: ArchDocument, now: ArchDocument, inHand: ID | und
       const was = beforeTheStep(now, before)
       const inHand = phaseForNew()
       const shapes = was ? which(was, now.doc, inHand) : []
-      return shapes.length === 0 ? null : says(now.doc.nodes[shapes[0]].label, shapes.length, phasesOf(now.doc).find((phase) => phase.id === inHand)?.name ?? '')
+      return shapes.length === 0 ? null : says(shapeAsOf(now.doc, now.doc.nodes[shapes[0]], inHand ?? null).label, shapes.length, phasesOf(now.doc).find((phase) => phase.id === inHand)?.name ?? '')
     },
   }
 }
@@ -240,6 +250,7 @@ const MOVED_IN_EVERY_PHASE = ofShapes(movedInEveryPhase, movedInEveryPhaseSays)
 const MOVED_FROM_PHASE_ON = ofShapes(movedFromPhaseOn, movedFromPhaseOnSays)
 const RESIZED_FROM_PHASE_ON = ofShapes(resizedFromPhaseOn, resizedFromPhaseOnSays)
 const RESIZED_IN_EVERY_PHASE = ofShapes(resizedInEveryPhase, resizedInEveryPhaseSays)
+const RENAMED_FROM_PHASE_ON = ofShapes(renamedFromPhaseOn, renamedFromPhaseOnSays)
 const TURNED_IN_EVERY_PHASE = ofShapes(turnedInEveryPhase, turnedInEveryPhaseSays)
 const OWN_COLOURS = ofShapes(tookOwnColours, ownColoursSays)
 
@@ -288,10 +299,11 @@ export function useFromTheFirstNotice(): string | null {
 
 /**
  * Said after a step, made with a later phase in hand, on things that were there in a phase before it: that their
- * move or their size counts from that phase on (`movedFromPhaseOn`, `resizedFromPhaseOn`) or is of every phase
- * (`movedInEveryPhase`, `resizedInEveryPhase`), that their turn (`turnedInEveryPhase`) and their other name,
- * look or pair of ends (`changedInEveryPhase`) are of every phase; and that a plain outline given where that
- * phase made the shape a ready-made one keeps the shape's own colours (`tookOwnColours`). Seven sentences, each
+ * move, their size or their name counts from that phase on (`movedFromPhaseOn`, `resizedFromPhaseOn`,
+ * `renamedFromPhaseOn`) or is of every phase (`movedInEveryPhase`, `resizedInEveryPhase`), that their turn
+ * (`turnedInEveryPhase`) and what else is the same in every phase (`changedInEveryPhase`) are of every phase;
+ * and that a plain outline given where that phase made the shape a ready-made one keeps the shape's own
+ * colours (`tookOwnColours`). Eight sentences, each
  * said once in a visit, on one road to the status line: the hook keeps the name it had when a move of every
  * phase was all it said.
  */
@@ -299,9 +311,10 @@ export function useMovedInEveryPhaseNotice(): string | null {
   const moved = useSaidOnce(MOVED_IN_EVERY_PHASE)
   const movedFrom = useSaidOnce(MOVED_FROM_PHASE_ON)
   const resizedFrom = useSaidOnce(RESIZED_FROM_PHASE_ON)
+  const renamedFrom = useSaidOnce(RENAMED_FROM_PHASE_ON)
   const changed = useSaidOnce(CHANGED_IN_EVERY_PHASE)
   const resized = useSaidOnce(RESIZED_IN_EVERY_PHASE)
   const turned = useSaidOnce(TURNED_IN_EVERY_PHASE)
   const ownColours = useSaidOnce(OWN_COLOURS)
-  return moved ?? movedFrom ?? resizedFrom ?? changed ?? resized ?? turned ?? ownColours
+  return moved ?? movedFrom ?? resizedFrom ?? renamedFrom ?? changed ?? resized ?? turned ?? ownColours
 }

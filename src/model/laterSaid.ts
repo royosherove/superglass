@@ -11,7 +11,7 @@ export interface ChangeFrom {
   phase: Phase
   /** The shape as that phase draws it, where it is another sort of shape than in the phase before. */
   sort?: NodeItem
-  /** What else it has otherwise, of what an entry of a later phase may say: where it stands, and a size that its sort there does not make by itself. */
+  /** What else it has otherwise, of what an entry of a later phase may say: where it stands, and a name and a size that its sort there does not make by itself. */
   differs: ShapeDiffers
 }
 

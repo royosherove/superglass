@@ -28,13 +28,13 @@ import type {
 import { movedSettled, settleSized, sizedApart } from '../../scene/handles/laterShape'
 import { moveSet } from '../../scene/interaction/zones'
 import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
-import { cleanLabel } from '../../scene/overlay/labelCommit'
+import { nameInHand, nameShapes, storedLabel } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
 import type { SettingsPatch } from '../../store/docStore'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { showsBends } from '../connectors/handling/shownBends'
 import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
-import { clampTo, EXTENT_LIMIT, POSITION_LIMIT, withinLabelLimit } from './limits'
+import { clampTo, EXTENT_LIMIT, POSITION_LIMIT } from './limits'
 import { NO_STATE } from './stateWords'
 
 /**
@@ -69,24 +69,18 @@ export function patchNodes(ids: readonly ID[], patch: NodePatch): void {
   if (ids.length > 0) useDoc.getState().updateNodes(ids, patch)
 }
 
-/**
- * A text as the document keeps it, whichever editor it was typed in: tidied the way the editor on the stage
- * tidies it (no stray line break at the end, no trailing spaces) and no longer than a file can hold.
- */
-export function storedLabel(text: string): string {
-  return cleanLabel(withinLabelLimit(text))
-}
+export { storedLabel }
 
 /**
- * Gives shapes a new text. Those that already say exactly that are left alone, so committing a field that
- * was not really changed (Enter, then leaving it) files no undo step.
+ * Gives shapes a new text, as the field on the stage gives one (`nameShapes`): with a later phase in hand they
+ * bear it from that phase on. Those that the phase in hand draws with exactly that text already are left alone,
+ * so committing a field that was not really changed (Enter, then leaving it) files no undo step.
  */
 export function setNodeLabel(ids: readonly ID[], text: string): void {
   const label = storedLabel(text)
-  const { doc } = useDoc.getState()
-  patchNodes(
-    ids.filter((id) => doc.nodes[id] && doc.nodes[id].label !== label),
-    { label },
+  nameShapes(
+    ids.filter((id) => ![null, label].includes(nameInHand(id))),
+    label,
   )
 }
 

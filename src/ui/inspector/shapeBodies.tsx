@@ -18,6 +18,7 @@ import { paintAsDrawn, patchByRule } from '../shapeColours/write'
 import { kindName } from '../../model/shapeWords'
 import type { Color, ID, Layer, NodeItem, NodeRole, NodeRouting } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
+import { nameInHand } from '../../scene/overlay/labelCommit'
 import { bodyParts, namesModel } from '../../solid/body'
 import { countedParts } from '../../solid/words'
 import { useDoc } from '../../store/docStore'
@@ -190,6 +191,8 @@ function AccountId({ nodes, ids }: GroupProps) {
 /** The first rows of "Look": what the shapes are, their name ("Text" for a text and a note: their words are all they are) and, in the right bar, their state and, of account zones, the id of their account. In the dialog Enter also closes, and the field of the name says so. */
 export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartView }) {
   const background = useDoc((s) => s.doc.settings.background)
+  // The name as the phase in hand draws it, asked anew at every change of the store: what the field writes counts from that phase on.
+  const name = useDoc(() => common(nodes, (n) => nameInHand(n.id) ?? n.label))
   // The name of artwork is a caption under it, unless the picture asks for it on its face: only the shape knows.
   const captioned = nodes.every((n) => nodeLabelPlacement(n) === 'below')
   return (
@@ -201,7 +204,7 @@ export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartVie
       <LabelField
         label={nodes.every(wordsAreAll) ? undefined : 'Name'}
         hint={view === 'dialog' ? LABEL_KEYS_CLOSING : undefined}
-        value={common(nodes, (n) => n.label)}
+        value={name}
         placeholder={captioned ? 'Name shown under the shape' : 'Text shown on the shape'}
         onCommit={(text) => setNodeLabel(ids, text)}
       />

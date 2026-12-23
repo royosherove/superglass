@@ -371,6 +371,22 @@ describe('the two commands of the selected shapes that change in a later phase',
     expectOneStep(before, BOTH)
   })
 
+  it('both hold for a name from a phase on: the first draws the name of the phase before, the second the name of the phase shown in every phase', () => {
+    const renamed = (): ArchDocument => {
+      const drawing = phasesFixture()
+      drawing.nodes[REVIEW].later = [{ from: PILOT, label: 'Looked over twice' }]
+      return drawing
+    }
+    const before = shown(renamed(), PILOT, [REVIEW])
+    runCommand(TAKE_BACK)
+    expect(doc().nodes[REVIEW]).toEqual(plain(before.nodes[REVIEW]))
+    expectOneStep(before, [REVIEW])
+    shown(renamed(), PILOT, [REVIEW])
+    runCommand(SAME)
+    expect(doc().nodes[REVIEW]).toEqual({ ...plain(before.nodes[REVIEW]), label: 'Looked over twice' })
+    expect(toasts().at(-1)).toBe(sameInEverySays(namesOf([REVIEW]), 'Pilot', undoKey()))
+  })
+
   it('the first names the phase while a later phase still changes one of the shapes, and that phase keeps what it says', () => {
     const before = shown(bothMoved(true), PILOT, BOTH)
     runCommand(TAKE_BACK)

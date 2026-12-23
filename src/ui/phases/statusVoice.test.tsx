@@ -13,6 +13,7 @@ import type { Block } from '../../model/block'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument, KindChoice } from '../../model/types'
 import { blockDocument } from '../../patterns/block'
+import { nameShapes } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
@@ -21,7 +22,7 @@ import type { HintContext } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { PhaseRows } from './marks'
-import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, resizedFromPhaseOn, resizedInEveryPhase, tookOwnColours, turnedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
+import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, renamedFromPhaseOn, resizedFromPhaseOn, resizedInEveryPhase, tookOwnColours, turnedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -34,7 +35,7 @@ const IN_SHORT = 'This run is of all phases at once.'
 const ONE_SHAPE = 'This shape is there from the first phase. Its options say “Comes in with”. To draw into a later phase, open the tab “Phases”.'
 const REVIEW_MOVED = '“Review” moved in every phase.'
 const REVIEW_MOVED_FROM_PILOT = '“Review” moved from “Pilot” on. Earlier phases keep it where it was.'
-const REVIEW_CHANGED = '“Second look” changed in every phase: a shape has one name and look.'
+const REVIEW_CHANGED = '“Second look” changed in every phase: looks, zones and the text of a sticky note do not change by phase.'
 const REVIEW_RESIZED_FROM_PILOT = '“Review” resized from “Pilot” on. Earlier phases keep it as it was.'
 const NOTHING = { shapes: [], connectors: [] }
 const OUTSIDE: readonly AnyView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added']
@@ -411,6 +412,42 @@ const CHANGES = [
   ['a change of look', () => useDoc.getState().updateNode('n_review', { style: { fill: '#123456' } }), { shapes: ['n_review'], connectors: [] }],
   ['a change of a connector’s ends', () => useDoc.getState().updateEdge('e_ticket_build', { target: { nodeId: 'n_review' } }), { shapes: [], connectors: ['e_ticket_build'] }],
 ] as const
+
+describe('a rename that counts from the phase in hand on, and how the app says it', () => {
+  // The first case of this file whose rename counts from the phase in hand on: the sentence is said once in a visit of the page, which a file's run is.
+  it('is said once in a visit, whole, after the step, by the name that the phase in hand now draws; a shape that came in with the phase in hand says nothing', () => {
+    vi.useFakeTimers()
+    takeInHand(PILOT)
+    act(() => nameShapes(['n_reviewer_agent'], 'Second reader'))
+    expect(said.moved).toBeNull()
+    act(() => nameShapes(['n_review'], 'Second look'))
+    expect(doc().nodes.n_review.label).toBe('Review')
+    expect(said.moved).toBe('“Second look” renamed from “Pilot” on. Earlier phases keep it as it was.')
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    expect(said.moved).toBeNull()
+    act(() => nameShapes(['n_review'], 'Third look'))
+    expect(said.moved).toBeNull()
+  })
+
+  it('sees the shapes that the phase in hand draws with another name while every earlier phase draws them as it did, and such a rename is not of every phase', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => nameShapes(['n_review', 'n_reviewer_agent'], 'Second look'))
+    expect(renamedFromPhaseOn(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(changedInEveryPhase(was, doc(), PILOT)).toEqual(NOTHING)
+    for (const inHand of [SCALE, TODAY, undefined]) expect(renamedFromPhaseOn(was, doc(), inHand)).toEqual([])
+    expect(renamedFromPhaseOn(was, { ...doc(), id: 'other' }, PILOT)).toEqual([])
+  })
+
+  it('sees no shape whose name was written into the file itself: that name is of every phase', () => {
+    // With no phase in hand nothing is said of the write: the sentence of every phase keeps its one time for its own case.
+    takeInHand(null)
+    const was = doc()
+    act(() => useDoc.getState().updateNode('n_review', { label: 'Second look' }))
+    expect(renamedFromPhaseOn(was, doc(), PILOT)).toEqual([])
+    expect(changedInEveryPhase(was, doc(), PILOT)).toEqual({ shapes: ['n_review'], connectors: [] })
+  })
+})
 
 describe('a rename, a change of look and of a connector’s ends made with a later phase in hand, and how the app says them', () => {
   // The first case of this file that makes such a change while a later phase is in hand: the sentence is said once in a visit of the page, which a file's run is.

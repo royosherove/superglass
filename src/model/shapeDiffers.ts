@@ -1,3 +1,4 @@
+import { isStickyNote } from './noteDoc'
 import { isState } from './shapeState'
 import type { ID, KindChoice, LaterShape, NodeItem, NodeRef, NodeStyle, ShapeKind, Size3, StepLook, Vec2 } from './types'
 
@@ -22,7 +23,18 @@ export const DIFFER_THINGS = ['position', 'label', 'state', 'size', ...DIFFER_CO
 export type DifferThing = (typeof DIFFER_THINGS)[number]
 
 /** What an entry of a shape's `later` may say beside its phase and its change of shape. */
-export const LATER_LETS_IN: readonly DifferThing[] = ['position', 'size']
+export const LATER_LETS_IN: readonly DifferThing[] = ['position', 'label', 'size']
+
+/** What an entry may say of a sticky note: all of it but a name. */
+const LATER_LETS_IN_ON_A_NOTE: readonly DifferThing[] = LATER_LETS_IN.filter((thing) => thing !== 'label')
+
+/**
+ * What an entry of `later` may say of this shape, asked of the shape as the file has it. A sticky note has one
+ * text in every phase: how that text is read and the pictures that it shows are worked out from it once.
+ */
+export function laterLetsIn(shape: Pick<NodeItem, 'kind' | 'concept'>): readonly DifferThing[] {
+  return isStickyNote(shape) ? LATER_LETS_IN_ON_A_NOTE : LATER_LETS_IN
+}
 
 /** What a look of a story step says of its shape: the name, the state and the fill colour. */
 export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'state', 'fill']
@@ -277,15 +289,32 @@ export function placesMoved(later: readonly LaterShape[], by: Vec2, within: numb
   })
 }
 
+/** The entry that says the phase of what is held, its change of shape and these things of it. Undefined where it names no phase or would say nothing beside it. */
+function entryOf(held: unknown, things: readonly DifferThing[]): LaterShape | undefined {
+  const from = own(held, 'from')
+  if (typeof from !== 'string') return undefined
+  return laterEntry(from, choiceOf(held as LaterShape), readDiffers(held, things, HELD).differs)
+}
+
 /**
  * An entry as a file holds it: its phase, its change of shape and what `later` lets in, each only as a value
  * that a file can hold, by its keys in one order and by nothing else that is held there. Undefined where it
  * names no phase or would say nothing beside it.
  */
 export function laterWritten(held: unknown): LaterShape | undefined {
-  const from = own(held, 'from')
-  if (typeof from !== 'string') return undefined
-  return laterEntry(from, choiceOf(held as LaterShape), readDiffers(held, LATER_LETS_IN, HELD).differs)
+  return entryOf(held, LATER_LETS_IN)
+}
+
+/** `laterWritten` with what an entry may say of this shape of the file (`laterLetsIn`): of a sticky note no name. */
+export function laterWrittenOf(shape: Pick<NodeItem, 'kind' | 'concept'>, held: unknown): LaterShape | undefined {
+  return entryOf(held, laterLetsIn(shape))
+}
+
+/** What an entry lays on this shape of the file beside its change of shape: all that it says, and on a sticky note all but a name (`laterLetsIn`). */
+export function laysOn(shape: Pick<NodeItem, 'kind' | 'concept'>, entry: LaterShape): ShapeDiffers {
+  if (laterLetsIn(shape).includes('label') || own(entry, 'label') === undefined) return entry
+  const { label: _name, ...rest } = entry
+  return rest
 }
 
 /**

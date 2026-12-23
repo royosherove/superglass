@@ -245,3 +245,41 @@ describe('the line of a shape that has another size from a later phase on', () =
     expect(sentences()).toEqual([changesFromSays('Pilot', undefined, false, true)])
   })
 })
+
+describe('the line of a shape that bears another name from a later phase on', () => {
+  const WIDER = { width: phasesFixture().nodes[REVIEW].size.width + 40 }
+  const NEW = 'Looked over twice'
+
+  it.each([
+    ['renamed, for a name alone', [{ from: PILOT, label: NEW }], 'From “Pilot” on: renamed.'],
+    ['moved and renamed', [{ from: PILOT, position: { ...ELSEWHERE }, label: NEW }], 'From “Pilot” on: moved and renamed.'],
+    ['resized and renamed', [{ from: PILOT, label: NEW, size: WIDER }], 'From “Pilot” on: resized and renamed.'],
+    ['the change of shape and renamed', [{ from: PILOT, concept: 'database', label: NEW }], 'From “Pilot” on: changed to Database and renamed.'],
+  ] as Array<[string, LaterShape[], string]>)('says %s', (_name, later, sentence) => {
+    mount(saying(later))
+    expect(sentences()).toEqual([sentence])
+    expect(buttons().map((button) => button.textContent)).toEqual([TAKE_IT_BACK])
+  })
+
+  it('does not say renamed for a change of shape alone that gives the shape the name of its new sort', () => {
+    const drawing = saying([{ from: PILOT, concept: 'database' }])
+    const { kind, concept, layerId } = drawing.nodes[REVIEW]
+    drawing.nodes[REVIEW].label = createNode({ kind, concept, layerId }).label
+    mount(drawing)
+    expect(shapeAsOf(doc(), doc().nodes[REVIEW], PILOT).label).not.toBe(doc().nodes[REVIEW].label)
+    expect(sentences()).toEqual([changesFromSays('Pilot', 'Database', false)])
+  })
+
+  it('a press on its button draws the name of the phase before in one step of Undo, and the line goes', () => {
+    mount(saying([{ from: PILOT, label: NEW }]))
+    const opened = text()
+    press(buttons()[0])
+    expect(doc().nodes[REVIEW].later).toBeUndefined()
+    expect(shapeAsOf(doc(), doc().nodes[REVIEW], PILOT).label).toBe(phasesFixture().nodes[REVIEW].label)
+    expect(sentences()).toEqual([])
+    expect(steps()).toBe(1)
+    act(() => useDoc.getState().undo())
+    expect(text()).toBe(opened)
+    expect(sentences()).toEqual([changesFromSays('Pilot', undefined, false, false, true)])
+  })
+})

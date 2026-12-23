@@ -1,7 +1,7 @@
 import { formatMoney, formatSpan } from '../factory/words/format'
 import { aDay } from '../factory/words/perDay'
 import { isNoMoment } from '../model/phases'
-import type { PhaseNews, PhaseNewsItem, PhaseNewsList, PhaseReshaped } from '../model/phases'
+import type { PhaseNews, PhaseNewsItem, PhaseNewsList, PhaseReshaped, PhaseResized } from '../model/phases'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, ID, Phase } from '../model/types'
 import { insideCurlyMarks, LONGEST_SHOWN } from './fields'
@@ -113,18 +113,34 @@ export function changedTo(sort: string): string {
 /** The one word of a shape that has another size from a phase on: under "Changed" and in the options of the shape. */
 export const RESIZED = 'resized'
 
-/** A shape that changes shape in a phase, as a line under "Changed": "Review: changed to Database", "Review: changed to Database and resized". */
+/** The one word of a shape that bears another name from a phase on: under "Changed" and in the options of the shape. */
+export const RENAMED = 'renamed'
+
+/** What one shape changes in a phase, each thing said once and in the one order (changed, moved, resized, renamed): "A", "A and B", "A, B and C". */
+export function changesInOrder(what: readonly string[]): string {
+  return what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0]
+}
+
+/** A line under "Changed": the shape, then what it changes in the phase. */
+const changesSaid = (shape: PhaseNewsItem, what: ReadonlyArray<string | false | undefined>): string => `${shape.name}: ${changesInOrder(what.filter((said) => typeof said === 'string'))}`
+
+/** A shape that changes shape in a phase: "Review: changed to Database", "Review: changed to Database, resized and renamed". */
 function reshapedSaid(shape: PhaseReshaped): string {
-  return `${shape.name}: ${changedTo(kindName(shape.drawn))}${shape.resized ? ` and ${RESIZED}` : ''}`
+  return changesSaid(shape, [changedTo(kindName(shape.drawn)), shape.resized && RESIZED, shape.renamed && RENAMED])
 }
 
-/** A shape that only has another size in a phase, as a line under "Changed": "Build: resized". */
-function resizedSaid(shape: PhaseNewsItem): string {
-  return `${shape.name}: ${RESIZED}`
+/** A shape that has another size in a phase and stays the sort it was: "Build: resized", "Build: resized and renamed". */
+function resizedSaid(shape: PhaseResized): string {
+  return changesSaid(shape, [RESIZED, shape.renamed && RENAMED])
 }
 
-/** How many shapes a phase changes: those that change shape and those that only have another size, each once. */
-const shapesChanged = (news: PhaseNews): number => news.reshaped.length + news.resized.length
+/** A shape that only bears another name in a phase: "Build: renamed". */
+function renamedSaid(shape: PhaseNewsItem): string {
+  return changesSaid(shape, [RENAMED])
+}
+
+/** How many shapes a phase changes: those that change shape, those that have another size and those that only bear another name, each once. */
+const shapesChanged = (news: PhaseNews): number => news.reshaped.length + news.resized.length + news.renamed.length
 
 /** What a phase brings under its three heads: how many, in words, and every name. */
 export interface NewsSaid {
@@ -133,9 +149,9 @@ export interface NewsSaid {
   names: string[]
 }
 
-/** Under "Changed": the numbers that the phase changes, then every shape that changes shape in it, then every shape that only has another size, a line each. */
+/** Under "Changed": the numbers that the phase changes, then every shape that changes shape in it, then every shape that has another size, then every shape that only bears another name, a line each. */
 export function newsSaid(row: RoadmapRow): NewsSaid[] {
-  const changed = [...row.changed, ...row.news.reshaped.map(reshapedSaid), ...row.news.resized.map(resizedSaid)]
+  const changed = [...row.changed, ...row.news.reshaped.map(reshapedSaid), ...row.news.resized.map(resizedSaid), ...row.news.renamed.map(renamedSaid)]
   return [
     { head: ROADMAP_HEADS.comes, count: thingsCounted(row.news.comes), names: namesOf(row.news.comes) },
     { head: ROADMAP_HEADS.changes, count: changed.length > 0 ? plural(changed.length, 'change') : 'Nothing', names: changed },
@@ -146,7 +162,7 @@ export function newsSaid(row: RoadmapRow): NewsSaid[] {
 /**
  * WHAT A PHASE BRINGS, IN SHORT: the one reader, for the phases' bar, the table before a room and the design
  * document. "6 new, 1 taken away, 1 changed" (shapes and connectors counted together, in every diagram; changed:
- * the numbers that the phase changes and the shapes that change shape or have another size in it); "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
+ * the numbers that the phase changes and the shapes that change shape, have another size or bear another name in it); "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
  * holds then, "5 shapes and 4 connectors"; "nothing yet".
  */
 export function phaseBrings(news: PhaseNews, first: boolean): string {

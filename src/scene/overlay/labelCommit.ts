@@ -1,10 +1,15 @@
+import { transact } from '../../commands/context'
 import { KINDS } from '../../model/defaults'
 import { homeLoopLabel, homeLoopLabelPatch, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import { isNodeEditable } from '../../model/layers'
 import { cleanText, feedsAsBlanks } from '../../model/line'
+import { ownEntry } from '../../model/ownEntry'
+import { shapeAsOf } from '../../model/phases'
+import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { EditingTarget } from '../../store/uiStore'
+import { withinLabelLimit } from '../../ui/inspector/limits'
 import { amountTyped, commitAmount } from './amountField'
 import type { AmountCommit } from './amountField'
 
@@ -23,29 +28,80 @@ export function cleanLabel(text: string): string {
     .trim()
 }
 
-/** The text an inline edit starts from, or null when the item no longer exists. */
+/**
+ * A text as the document keeps it, whichever editor it was typed in: no longer than a file can hold
+ * (`withinLabelLimit`), then tidied (`cleanLabel`). A save and a read give it back as it is.
+ */
+export function storedLabel(text: string): string {
+  return cleanLabel(withinLabelLimit(text))
+}
+
+/** What is typed for that thing, as the document keeps it: a shape's name is also cut to what a file can hold. */
+const asKept = (target: EditingTarget, text: string): string => (target.type === 'node' ? storedLabel(text) : cleanLabel(text))
+
+/**
+ * A shape's name as the phase in hand draws it (the store's `phaseForNew`, as the one writer of an edit under a
+ * later phase asks it): the name of the file with no later phase in hand. Never the look that a step of a story
+ * gives the shape: a rename is of the drawing. Null for a shape that is not there.
+ */
+export function nameInHand(id: ID): string | null {
+  const { doc, phaseForNew } = useDoc.getState()
+  const shape = ownEntry(doc.nodes, id)
+  return shape ? shapeAsOf(doc, shape, phaseForNew).label : null
+}
+
+/** The recipe that gives shapes a name. */
+const named = (ids: readonly ID[], label: string) => (draft: ArchDocument): void => {
+  for (const id of ids) {
+    const shape = ownEntry(draft.nodes, id)
+    if (shape) shape.label = label
+  }
+}
+
+/**
+ * Gives shapes a name, in one step of Undo. With a later phase in hand they bear it from that phase on and
+ * earlier phases keep the name that they had (the store's word `fromPhaseOn`): a name put back to what the phase
+ * before draws leaves nothing said of the phase, and a zone and a sticky note have one name in every phase. Each
+ * shape is then held to what a file is held to (the model's `shapesSettled`).
+ */
+export function nameShapes(ids: readonly ID[], label: string): void {
+  if (ids.length === 0) return
+  transact(() => {
+    const store = useDoc.getState()
+    store.apply(named(ids, label), { fromPhaseOn: true })
+    store.apply(shapesSettled(ids))
+  })
+}
+
+/** The text an inline edit starts from, or null when the item no longer exists. A shape's is its name as the phase in hand draws it (`nameInHand`). */
 export function currentLabel(target: EditingTarget): string | null {
   if (target.type === 'amount') return amountTyped(target.id)
+  if (target.type === 'node') return nameInHand(target.id)
   const { doc } = useDoc.getState()
   if (target.type === 'loop') {
     const loop = homeLoopsOf(doc).find((one) => one.id === target.id)
     return loop ? (homeLoopLabel(loop, target.trip) ?? '') : null
   }
-  const item = target.type === 'node' ? doc.nodes[target.id] : doc.edges[target.id]
-  return item ? item.label : null
+  const edge = doc.edges[target.id]
+  return edge ? edge.label : null
 }
 
-/** Writes a label without an undo step. */
+/**
+ * Writes a label without an undo step. A shape's name is written as every name of a shape is: from the phase
+ * in hand on (`nameShapes` says what that is). It is not yet held to what a file is held to: a later phase
+ * that says the very words typed so far keeps its own until the edit ends.
+ */
 function setLabelQuietly(target: EditingTarget, label: string): void {
   if (target.type === 'loop') {
     const loop = patchedHomeLoop(useDoc.getState().doc, target.id, homeLoopLabelPatch(target.trip, label))
     if (loop) useDoc.getState().apply((d) => putHomeLoop(d, loop), { history: false })
     return
   }
+  if (target.type === 'node') return useDoc.getState().apply(named([target.id], label), { history: false, fromPhaseOn: true })
   useDoc.getState().apply(
     (d) => {
-      const item = target.type === 'node' ? d.nodes[target.id] : d.edges[target.id]
-      if (item) item.label = label
+      const edge = d.edges[target.id]
+      if (edge) edge.label = label
     },
     { history: false },
   )
@@ -116,14 +172,15 @@ export interface CommitOptions {
 /**
  * Writes an edited label to the document as one undo step, and only when it really changed
  * (opening the editor and leaving it must not litter the undo history). The first name of a shape that was
- * only just made is no step of its own: it goes into the step that made the shape (`goesWithItsMaking`).
+ * only just made is no step of its own: it goes into the step that made the shape (`goesWithItsMaking`). A
+ * shape's name is held against the name that the phase in hand draws and counts from that phase on (`nameShapes`).
  *
  * A free-text shape is nothing but its text, so emptying one removes it (see `wouldRemove`). The text of a trip of
  * a loop that ends empty leaves no property in the loop. An amount is a number and has its own rules (./amountField.ts).
  */
 export function commitLabel(target: EditingTarget, text: string, options: CommitOptions = {}): CommitResult {
   if (target.type === 'amount') return commitAmount(target.id, text)
-  const label = cleanLabel(text)
+  const label = asKept(target, text)
   if (options.from !== undefined && currentLabel(target) !== null && currentLabel(target) !== options.from) {
     setLabelQuietly(target, options.from)
   }
@@ -161,9 +218,10 @@ export function commitLabel(target: EditingTarget, text: string, options: Commit
     store.removeNodes([node.id])
     return 'removed'
   }
-  if (text === node.label || label === node.label) return 'unchanged'
+  const drawn = nameInHand(node.id)
+  if (text === drawn || label === drawn) return 'unchanged'
   if (goesWithItsMaking(node.id)) nameWithItsMaking(target, label)
-  else store.updateNode(node.id, { label })
+  else nameShapes([node.id], label)
   return 'changed'
 }
 
@@ -177,7 +235,7 @@ export function commitLabel(target: EditingTarget, text: string, options: Commit
  */
 export function keepLabel(target: EditingTarget, text: string): boolean {
   if (target.type === 'amount') return false
-  const label = cleanLabel(text)
+  const label = asKept(target, text)
   const stored = currentLabel(target)
   if (stored === null || stored === label || stored === text || wouldRemove(target, text)) return false
   setLabelQuietly(target, label)

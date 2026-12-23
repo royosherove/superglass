@@ -9,8 +9,11 @@ import { openedToAddAShape } from '../../commands/palette/openedFor'
 import { nameKeptOpen } from '../../commands/palette/enterPassed'
 import { runRow } from '../../commands/palette/pickLands'
 import { listed } from '../../commands/palette/testkit'
+import { pressPhase } from '../../commands/phaseShownTestkit'
 import { allCommands, IS_MAC, installHotkeys, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { KINDS } from '../../model/defaults'
+import { shapeAsOf } from '../../model/phases'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { startStoreSync } from '../../store/sync'
@@ -20,6 +23,7 @@ import { useVisuals } from '../interaction/visuals'
 import { WHOLE_WORD_LETTERS } from '../nodes/labelText'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import { runEditorSession } from './editorSession'
+import { currentLabel } from './labelCommit'
 
 const store = () => useDoc.getState()
 const ui = () => useUI.getState()
@@ -32,7 +36,7 @@ function edit(target: EditingTarget, parent: HTMLElement = document.body): HTMLT
   const box = document.createElement('div')
   const input = document.createElement('textarea')
   // The field starts out holding the label, as LabelEditor's does.
-  input.value = (target.type === 'node' ? store().doc.nodes[target.id]?.label : store().doc.edges[target.id]?.label) ?? ''
+  input.value = (target.type === 'node' ? currentLabel(target) : store().doc.edges[target.id]?.label) ?? ''
   box.append(input)
   parent.append(box)
   ui().setEditing(target)
@@ -250,6 +254,63 @@ describe('a key pressed with Ctrl in the open name of a shape', () => {
     expect(store().past.length).toBe(steps + (IS_MAC ? 1 : 0))
     input.dispatchEvent(czechGreaterThan({ key: '.', ctrlKey: !IS_MAC, metaKey: IS_MAC, altKey: true }))
     expect(store().past.length).toBe(steps + 1)
+  })
+})
+
+describe('the open name of a shape while a later phase is shown', () => {
+  const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
+  const REVIEW = FIXTURE_TURNED.shape
+  const nameAt = (phase: string): string => shapeAsOf(store().doc, store().doc.nodes[REVIEW], phase).label
+
+  /** The drawing in three phases with Pilot shown, in which "Review", a shape of Today, is "Looked over twice" from Pilot on. */
+  const openRenamed = (): HTMLTextAreaElement => {
+    const made = phasesFixture()
+    made.nodes[REVIEW].later = [{ from: PILOT, label: 'Looked over twice' }]
+    store().setDocument(made)
+    pressPhase(PILOT)
+    return edit({ type: 'node', id: REVIEW })
+  }
+
+  afterEach(() => pressPhase(null))
+
+  it('opens with the name that the phase draws, and Enter writes what was typed from that phase on in one step of Undo', () => {
+    vi.useFakeTimers()
+    const input = openRenamed()
+    expect(input.value).toBe('Looked over twice')
+    type(input, 'Looked over')
+    vi.advanceTimersByTime(1000)
+    type(input, 'Looked over by four')
+    vi.advanceTimersByTime(1000)
+    press(input, 'Enter')
+    expect([TODAY, PILOT].map(nameAt)).toEqual(['Review', 'Looked over by four'])
+    expect(store().past.length).toBe(1)
+    store().undo()
+    expect([TODAY, PILOT].map(nameAt)).toEqual(['Review', 'Looked over twice'])
+  })
+
+  it('Escape keeps what was typed, from that phase on', () => {
+    const input = openRenamed()
+    type(input, 'Looked over by four')
+    press(input, 'Escape')
+    expect([TODAY, PILOT].map(nameAt)).toEqual(['Review', 'Looked over by four'])
+  })
+
+  it('Escape in a field that was emptied closes on the name that the phase drew, and leaves no undo step', () => {
+    vi.useFakeTimers()
+    const input = openRenamed()
+    type(input, 'L')
+    vi.advanceTimersByTime(1000)
+    type(input, '  ')
+    press(input, 'Escape')
+    expect([TODAY, PILOT].map(nameAt)).toEqual(['Review', 'Looked over twice'])
+    expect(store().past.length).toBe(0)
+  })
+
+  it('a field emptied on purpose and closed with Enter leaves the shape unnamed from that phase on', () => {
+    const input = openRenamed()
+    type(input, '')
+    press(input, 'Enter')
+    expect([TODAY, PILOT].map(nameAt)).toEqual(['Review', ''])
   })
 })
 

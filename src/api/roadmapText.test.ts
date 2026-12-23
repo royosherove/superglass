@@ -51,7 +51,7 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
   })
 
   it('says "nothing yet" of a first phase that holds nothing and "nothing new" of a later one that brings nothing', () => {
-    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
+    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [], renamed: [] }
     expect(phaseBrings(none, true)).toBe('nothing yet')
     expect(phaseBrings(none, false)).toBe('nothing new')
     expect(phaseBrings(newsOf(phasesFixture(), PILOT), false)).toBe('6 new, 1 taken away')
@@ -62,7 +62,7 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
     const atScale = phasesFixture()
     atScale.nodes.n_build.later = [{ from: SCALE, concept: 'database' }]
     expect(phaseBrings(newsOf(atScale, SCALE), false)).toBe('5 new, 5 taken away, 2 changed')
-    const alone = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: newsOf(phasesFixtureTurned(), PILOT).reshaped, resized: [] }
+    const alone = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: newsOf(phasesFixtureTurned(), PILOT).reshaped, resized: [], renamed: [] }
     expect(phaseBrings(alone, false)).toBe('1 changed')
   })
 
@@ -74,6 +74,22 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
     expect(rows.map(newsCounted)).toEqual(['5 shapes and 4 connectors', '6 new, 1 taken away, 2 changed', '5 new, 5 taken away, 1 changed'])
     expect(newsSaid(rows[1])[1]).toEqual({ head: 'Changed', count: '2 changes', names: ['Review: changed to Database and resized', 'Build: resized'] })
     expect(newsSaid(rows[2])[1].names).not.toContain('Build: resized')
+  })
+
+  it('counts a shape that bears another name from the phase on under "changed", once whatever else it changes there, and says each on a line in one order', () => {
+    const doc = phasesFixture()
+    doc.nodes.n_build.later = [{ from: PILOT, label: 'Assemble' }]
+    const alone = readRoadmap(doc).rows
+    expect(alone.map(newsCounted)).toEqual(['5 shapes and 4 connectors', '6 new, 1 taken away, 1 changed', '5 new, 5 taken away, 1 changed'])
+    expect(newsSaid(alone[1])[1]).toEqual({ head: 'Changed', count: '1 change', names: ['Build: renamed'] })
+    expect(newsSaid(alone[2])[1].names).not.toContain('Build: renamed')
+    doc.nodes.n_build.later = [{ from: PILOT, label: 'Assemble', size: { width: 222 } }]
+    doc.nodes.n_review.later = [{ from: PILOT, concept: 'database', label: 'Kept', size: { width: 222 } }]
+    const [, both] = readRoadmap(doc).rows
+    expect(newsCounted(both)).toBe('6 new, 1 taken away, 2 changed')
+    expect(newsSaid(both)[1].names).toEqual(['Review: changed to Database, resized and renamed', 'Build: resized and renamed'])
+    doc.nodes.n_review.later = [{ from: PILOT, concept: 'database', label: 'Kept' }]
+    expect(newsSaid(readRoadmap(doc).rows[1])[1].names).toContain('Review: changed to Database and renamed')
   })
 
   it('counts no shape that only stands elsewhere', () => {

@@ -8,10 +8,10 @@ import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
 import { changesFromSays, HINTS, NO_LATER_PHASE_SHOWN, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, TAKE_IT_BACK, takenBackSays } from './words'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, sizesFollowSay, sizesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, renamedFromPhaseOnSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, sizesFollowSay, sizesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
+const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [], renamed: [] }
 /** A removal that changes nothing: a case names the counts it is about. */
 const NOTHING_DELETED: PhaseNewsList = { shapes: [], connectors: [] }
 const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, sizesGone: [], sizesFollow: [], deleted: NOTHING_DELETED }
@@ -406,11 +406,25 @@ describe('what the status line says of a new shape and of a move', () => {
     expect(resizedInEveryPhaseSays('So \u201d on', 1)).toBe('“So ’ on” resized in every phase.')
   })
 
-  it('says that another name, look or pair of ends is of every phase: the one thing by its name, one with no name and several by their count, and what a connector has one of where connectors alone changed', () => {
-    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: a shape has one name and look.')
+  it('says that shapes were renamed from the phase in hand on: the one shape by its name, one with no name and several by their count, in 120 letters at the most', () => {
+    expect(renamedFromPhaseOnSays('Second look', 1, 'Pilot')).toBe('“Second look” renamed from “Pilot” on. Earlier phases keep it as it was.')
+    expect(renamedFromPhaseOnSays('', 1, 'Pilot')).toBe('1 shape renamed from “Pilot” on. Earlier phases keep it as it was.')
+    expect(renamedFromPhaseOnSays('Second look', 3, 'Pilot')).toBe('3 shapes renamed from “Pilot” on. Earlier phases keep them as they were.')
+    expect(renamedFromPhaseOnSays('N'.repeat(60), 1, 'P'.repeat(40)).length).toBe(120)
+    expect(renamedFromPhaseOnSays('A very long name of a shape '.repeat(20), 7, 'A very long name of a phase '.repeat(20)).length).toBeLessThanOrEqual(120)
+    const marks = String.fromCharCode(0x201d).repeat(60)
+    expect(renamedFromPhaseOnSays(marks, 1, marks).length).toBeLessThanOrEqual(120)
+  })
+
+  it('says that a change of what is the same in every phase is of every phase: the one thing by its name, one with no name and several by their count, and what a connector has one of where connectors alone changed; 120 letters at the most', () => {
+    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
+    expect(changedInEveryPhaseSays('', 1, 0)).toBe('1 shape changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
+    expect(changedInEveryPhaseSays('N'.repeat(60), 1, 0).length).toBe(120)
+    expect(changedInEveryPhaseSays('N'.repeat(200), 0, 1).length).toBe(120)
+    expect(changedInEveryPhaseSays(String.fromCharCode(0x201d).repeat(60), 1, 0).length).toBeLessThanOrEqual(120)
     expect(changedInEveryPhaseSays('calls', 0, 1)).toBe('“calls” changed in every phase: a connector has one name, look and pair of ends.')
     expect(changedInEveryPhaseSays('', 0, 1)).toBe('1 connector changed in every phase: a connector has one name, look and pair of ends.')
-    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: a shape has one name and look.')
+    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
   })
 })
 
@@ -531,6 +545,10 @@ describe('the lines of the options of a shape that changes from a later phase on
     expect(changesFromSays('Pilot', undefined, true, true)).toBe('From “Pilot” on: moved and resized.')
     expect(changesFromSays('Pilot', 'Database', false, true)).toBe('From “Pilot” on: changed to Database and resized.')
     expect(changesFromSays('Pilot', 'Database', true, true)).toBe('From “Pilot” on: changed to Database, moved and resized.')
+    expect(changesFromSays('Pilot', undefined, false, false, true)).toBe('From “Pilot” on: renamed.')
+    expect(changesFromSays('Pilot', undefined, true, false, true)).toBe('From “Pilot” on: moved and renamed.')
+    expect(changesFromSays('Pilot', undefined, false, true, true)).toBe('From “Pilot” on: resized and renamed.')
+    expect(changesFromSays('Pilot', 'Database', true, true, true)).toBe('From “Pilot” on: changed to Database, moved, resized and renamed.')
     const turned = phasesFixtureTurned()
     const [changed] = newsSaid(readRoadmap(turned).rows[1])[1].names
     expect(changed).toBe('Review: changed to Database')

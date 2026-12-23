@@ -1049,10 +1049,10 @@ export function problems(doc: ArchDocument): string[] {
   }
   // How a shape differs from a later phase on: 1 to 12 changes, each from a phase after the one before it (the
   // first after the phase the shape comes in with, the last before the phase it is gone from). Each says at least
-  // one of three things: a change of shape, into one of a ready-made shape and an outline and into something that
+  // one of four things: a change of shape, into one of a ready-made shape and an outline and into something that
   // the shape is not just before; a place, two numbers within the bounds that are not where the shape stands
-  // just before; and a size, one to three measures, each a number within the bounds of that measure of a shape.
-  // A zone has none and is none.
+  // just before; a name, a text of 10,000 characters at the most, never on a sticky note; and a size, one to
+  // three measures, each a number within the bounds of that measure of a shape. A zone has none and is none.
   const phaseOrder: unknown[] = [...phaseIds]
   const changesLater = (node: Raw, w: string) => {
     const later: unknown[] = Array.isArray(node.later) ? node.later : []
@@ -1063,10 +1063,11 @@ export function problems(doc: ArchDocument): string[] {
     const gone = 'until' in node ? phaseOrder.indexOf(node.until) : phaseOrder.length
     for (const [index, change] of later.entries()) {
       const c = `${w} change of shape ${index + 1}`
-      if (!plain(change, c, ['from'], ['concept', 'kind', 'position', 'size'])) continue
+      if (!plain(change, c, ['from'], ['concept', 'kind', 'position', 'label', 'size'])) continue
       const rank = phaseOrder.indexOf(change.from)
       check(rank > before.rank && rank < gone, `${c} is from a phase after the one before it and before the shape is gone`)
-      check('concept' in change || 'kind' in change || 'position' in change || 'size' in change, `${c} says something`)
+      check('concept' in change || 'kind' in change || 'position' in change || 'label' in change || 'size' in change, `${c} says something`)
+      if ('label' in change) check(typeof change.label === 'string' && change.label.length <= 10_000 && !(node.kind === 'note' && node.concept === undefined), `${c} name`)
       check(!('concept' in change && 'kind' in change), `${c} says at the most one of a ready-made shape and an outline`)
       // As on a shape, the id of a shape of a copied pack stands while its pack is away.
       if ('concept' in change) check((concept(change.concept) || isCopiedShapeId(change.concept as string)) && conceptById(change.concept as string)?.kind !== 'zone' && change.concept !== before.concept, `${c} concept`)

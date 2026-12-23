@@ -82,8 +82,8 @@ import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
-import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace, unknownInSize } from './shapeDiffers'
-import type { DifferFields } from './shapeDiffers'
+import { emptyName, LATER_KEYS, laterEntry, laterLetsIn, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace, unknownInSize } from './shapeDiffers'
+import type { DifferFields, DifferThing } from './shapeDiffers'
 import { isStickyNote, readsAsMarkdown } from './noteDoc'
 import { readNotePictures } from './noteDocPictures'
 import type { PictureRoom } from './noteDocPictures'
@@ -1778,10 +1778,15 @@ const LATER_FAULTS = {
   kind: ['1 change of shape named no outline that a shape can change into; removed it', (n: number) => `${n} changes of shape named no outline that a shape can change into; removed them`],
   zone: ['1 change of shape was into a zone, which is one shape in every phase; removed it', (n: number) => `${n} changes of shape were into a zone, which is one shape in every phase; removed them`],
   place: ['1 place from a phase on was not written as two numbers, x and z, within the bounds of a drawing; removed it', (n: number) => `${n} places from a phase on were not written as two numbers, x and z, within the bounds of a drawing; removed them`],
+  name: [`1 name from a phase on was not written as a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed it`, (n: number) => `${n} names from a phase on were not written as texts of ${count(LIMITS.label)} characters at the most, free of control characters; removed them`],
+  note: ['1 name from a phase on was on a sticky note, which has one text in every phase; removed it', (n: number) => `${n} names from a phase on were on a sticky note, which has one text in every phase; removed them`],
   size: ['1 size from a phase on was not written as numbers, a width, a depth or a height, within the bounds of a shape; removed what was not', (n: number) => `${n} sizes from a phase on were not written as numbers, a width, a depth or a height, within the bounds of a shape; removed what was not`],
 } as const
 
 type LaterFault = keyof typeof LATER_FAULTS
+
+/** The fault that a thing of an entry falls with where it is no such value. */
+const fellAs = (thing: DifferThing): LaterFault => (thing === 'size' ? 'size' : thing === 'label' ? 'name' : 'place')
 
 /** The change of shape that an entry writes: the change, why it cannot stand, or undefined where it writes none. */
 function laterChoice(written: Raw): KindChoice | LaterFault | undefined {
@@ -1797,11 +1802,12 @@ function laterChoice(written: Raw): KindChoice | LaterFault | undefined {
 
 /**
  * One entry as written, checked key by key: what stands of it, and why each thing that does not stand cannot.
- * What falls leaves standing what is written beside it: a change of shape, a place, a size, and of a size each
- * measure beside one that fell. A size that names none of its three measures has fallen too. `unknownKey` hears
- * each key of the entry that nobody knows, and each inside its place and inside its size.
+ * What falls leaves standing what is written beside it: a change of shape, a place, a name, a size, and of a
+ * size each measure beside one that fell. A size that names none of its three measures has fallen too, and so
+ * has a name where `lets` takes none (`laterLetsIn`). `unknownKey` hears each key of the entry that nobody
+ * knows, and each inside its place and inside its size.
  */
-function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterShape; faults: LaterFault[] } {
+function laterRead(written: unknown, lets: readonly DifferThing[], unknownKey: UnknownKey): { entry?: LaterShape; faults: LaterFault[] } {
   if (!isRecord(written)) return { faults: ['object'] }
   for (const key of Object.keys(written)) if (!LATER_KEYS.includes(key)) unknownKey(LATER_NOUN, key)
   for (const key of unknownInPlace(written)) unknownKey(LATER_PLACE_NOUN, key)
@@ -1809,9 +1815,10 @@ function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterSha
   const from = own(written, 'from')
   if (typeof from !== 'string') return { faults: ['phase'] }
   const choice = laterChoice(written)
-  const { differs, fell } = readDiffers(written, LATER_LETS_IN, UNMENDED_FIELDS)
+  const { differs, fell } = readDiffers(written, lets, UNMENDED_FIELDS)
   const noMeasure = own(written, 'size') !== undefined && differs.size === undefined && !fell.includes('size')
-  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map((thing): LaterFault => (thing === 'size' ? 'size' : 'place')), ...(noMeasure ? ['size' as const] : [])]
+  const onNote = !lets.includes('label') && own(written, 'label') !== undefined
+  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map(fellAs), ...(noMeasure ? ['size' as const] : []), ...(onNote ? ['note' as const] : [])]
   const entry = laterEntry(from, typeof choice === 'string' ? undefined : choice, differs)
   return entry ? { entry, faults } : { faults: faults.length > 0 ? faults : ['nothing'] }
 }
@@ -1821,9 +1828,11 @@ function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterSha
  * written: the first `LIMITS.phases` of a list are read and no more; an entry stays that is an object, names a
  * phase by a text and says at least one thing that stands: one of a ready-made shape that a shape may name and
  * an outline that a shape can change into, a place that is two numbers within the bounds of a shape's own
- * place, or a size of which at least one measure is a number within the bounds of that measure of a shape's own
- * size. A place and a measure are never mended. A zone keeps none. Each kind of repair is said once for the
- * shape, with its count; whether the phase exists is `cleanPhases`' to say. The shape is always kept.
+ * place, a name that the reader of a shape's own name takes as it is written (an empty one too), or a size of
+ * which at least one measure is a number within the bounds of that measure of a shape's own size. A place, a
+ * name and a measure are never mended. A zone keeps none, and a sticky note keeps no name. Each kind of repair
+ * is said once for the shape, with its count; whether the phase exists is `cleanPhases`' to say. The shape is
+ * always kept.
  */
 export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem, unknownKey: UnknownKey = () => undefined): void {
   const written = r.peek('later')
@@ -1834,7 +1843,8 @@ export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem,
   }
   if (written.length > LIMITS.phases) r.warn(`it had more than ${LIMITS.phases} changes from a phase on; read the first ${LIMITS.phases}.`)
   // Never more of it than is read: a list may only claim to be long.
-  const read = Array.from({ length: Math.min(written.length, LIMITS.phases) }, (_, index) => laterRead(written[index], unknownKey))
+  const lets = laterLetsIn(node)
+  const read = Array.from({ length: Math.min(written.length, LIMITS.phases) }, (_, index) => laterRead(written[index], lets, unknownKey))
   if (node.kind === 'zone') {
     if (read.length > 0) r.warn(read.length === 1 ? 'a zone is the same in every phase; removed its change from a phase on.' : `a zone is the same in every phase; removed its ${read.length} changes from a phase on.`)
     return

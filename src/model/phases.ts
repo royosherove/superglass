@@ -5,7 +5,7 @@ import type { ConceptSpec } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
 import { cutTo, insideCurlyMarks } from './line'
-import { asOne, choiceOf, differing, laterEntry, laterWritten, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
+import { asOne, choiceOf, differing, laterEntry, laterWritten, laysOn, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
 import { nameKey } from './shapeFilter'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
@@ -144,19 +144,23 @@ function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID
 
 /**
  * What a shape says up to and including the phase of rank `at`, in the order of the phases: each entry read as a
- * file holds it (`laterWritten`). Whatever memory holds under `later`: what is no entry is passed over.
+ * file holds it (`laterWritten`), with the object of memory that it was read from. Whatever memory holds under
+ * `later`: what is no entry is passed over.
  */
-function entriesUpTo(shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): LaterShape[] {
+function heldUpTo(shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): Array<{ entry: LaterShape; held: object }> {
   const later: unknown = shape.later
   if (!Array.isArray(later)) return []
-  const held: Array<[rank: number, entry: LaterShape]> = []
-  for (const one of later) {
-    const entry = laterWritten(one)
+  const found: Array<{ rank: number; entry: LaterShape; held: object }> = []
+  for (const held of later) {
+    const entry = laterWritten(held)
     const rank = entry === undefined ? undefined : ranks.get(entry.from)
-    if (entry !== undefined && rank !== undefined && rank > 0 && rank <= at) held.push([rank, entry])
+    if (entry !== undefined && rank !== undefined && rank > 0 && rank <= at) found.push({ rank, entry, held })
   }
-  return held.sort(([a], [b]) => a - b).map(([, entry]) => entry)
+  return found.sort((a, b) => a.rank - b.rank)
 }
+
+/** `heldUpTo`: the entries alone. */
+const entriesUpTo = (shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): LaterShape[] => heldUpTo(shape, at, ranks).map(({ entry }) => entry)
 
 /**
  * `shape` with these changes laid in order, each from the one before, by the rule every door has (`become`).
@@ -196,11 +200,11 @@ export function asItsSortMakes(theme: string, drew: NodeItem, drawn: NodeItem): 
 /**
  * THE ONE ORDER in which entries are laid, for a shape as of a phase and for the settler of memory: `shape` with
  * these entries laid whole, each from the one before, of each first its change of shape (`withSortAlone`), then
- * what else it says (`withDiffers`). The shape handed is never written, and the same object is answered where no
- * entry lays anything.
+ * what else it says of that shape (`laysOn`, `withDiffers`). The shape handed is never written, and the same
+ * object is answered where no entry lays anything.
  */
 function laidWhole(theme: string, shape: NodeItem, entries: readonly LaterShape[]): NodeItem {
-  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, choiceOf(entry)), entry), shape)
+  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, choiceOf(entry)), laysOn(shape, entry)), shape)
 }
 
 /** An answer of `laterAsOf` and what it was worked out from: the pictures there were, and each ready-made shape as the catalogue handed it. */
@@ -211,8 +215,20 @@ interface Remembered {
   concepts: ReadonlyArray<ConceptSpec | undefined>
 }
 
-/** The answers by the shape they are of (they go when the document goes), each under its shape theme and the entries laid: all that each says but its phase. */
+/** The answers by the shape they are of (they go when the document goes), each under its shape theme and the entries laid: the objects of memory, by their numbers. */
 const remembered = new WeakMap<NodeItem, Map<string, Remembered>>()
+
+/** A number for each object of memory that an entry was read from: a key names an entry by it and writes out nothing that the entry says. */
+const numbered = new WeakMap<object, number>()
+let numbers = 0
+
+function numberOf(held: object): number {
+  const had = numbered.get(held)
+  if (had !== undefined) return had
+  numbers += 1
+  numbered.set(held, numbers)
+  return numbers
+}
 
 /** The ready-made shape that a change of shape names, as the catalogue hands it now. */
 const conceptOf = (choice: KindChoice | undefined): ConceptSpec | undefined => (choice !== undefined && 'concept' in choice ? conceptById(choice.concept) : undefined)
@@ -224,9 +240,10 @@ const conceptOf = (choice: KindChoice | undefined): ConceptSpec | undefined => (
  */
 function laterAsOf(theme: string, shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): NodeItem {
   if (shape.later === undefined || shape.kind === 'zone') return shape
-  const entries = entriesUpTo(shape, at, ranks)
-  if (entries.length === 0) return shape
-  const key = [theme, ...entries.map((entry) => JSON.stringify({ ...entry, from: undefined }))].join('\n')
+  const held = heldUpTo(shape, at, ranks)
+  if (held.length === 0) return shape
+  const entries = held.map(({ entry }) => entry)
+  const key = [theme, ...held.map((one) => numberOf(one.held))].join('\n')
   const now = { themes: shapeThemesVersion(), official: officialArtVersion(), concepts: entries.map((entry) => conceptOf(choiceOf(entry))) }
   const answers = remembered.get(shape) ?? new Map<string, Remembered>()
   const had = answers.get(key)
@@ -459,6 +476,14 @@ export interface PhaseReshaped extends PhaseNewsItem {
   drawn: NodeItem
   /** It has a size there that its new sort does not make by itself. */
   resized?: true
+  /** It bears a name there that its new sort does not make by itself. */
+  renamed?: true
+}
+
+/** A shape that stays the sort it was and has another size in a phase. */
+export interface PhaseResized extends PhaseNewsItem {
+  /** It bears another name there too. */
+  renamed?: true
 }
 
 /** What a phase brings: "added, changed, taken away". */
@@ -470,7 +495,9 @@ export interface PhaseNews {
   /** The shapes that change shape in the phase, in the order in which shapes are listed. */
   reshaped: PhaseReshaped[]
   /** The shapes that stay the sort they were and have another size in the phase, in the same order. */
-  resized: PhaseNewsItem[]
+  resized: PhaseResized[]
+  /** The shapes that stay the sort and the size they were and bear another name in the phase, in the same order. */
+  renamed: PhaseNewsItem[]
 }
 
 function shapeName(node: NodeItem): string {
@@ -508,11 +535,13 @@ function newIn(content: Content, diagram: ID | null, now: ThereIn, before: There
  * in the two (`anotherSort`, as `changesFrom` asks it): what comes is new and not changed, and a shape that only
  * stands elsewhere is not listed. A shape that has another size in the two, which its sort does not make by
  * itself (`asItsSortMakes`), is `resized`, or says so in `reshaped` where its sort changes too. A shape that
- * says nothing of later phases costs one look.
+ * bears another name in the two is `renamed`, or says so in the first of the other two lists that has it: a shape
+ * is in one list. Each is named as the phase before draws it. A shape that says nothing of later phases costs one
+ * look.
  * An id that is no phase's: nothing.
  */
 export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
-  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
+  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [], renamed: [] }
   const phases = phasesOf(doc)
   const ranks = ranksOf(phases)
   const at = ranks.get(phaseId)
@@ -535,10 +564,13 @@ export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
       const shape = content.nodes[id]
       if (shape.later === undefined || !was.shapes.includes(id)) continue
       const [drawn, drew] = [laterAsOf(theme, shape, at, ranks), laterAsOf(theme, shape, at - 1, ranks)]
-      const of: PhaseNewsItem = { id, diagram, name: shapeName(shape) }
-      const resized = differing(asItsSortMakes(theme, drew, drawn), drawn).differs.size !== undefined
-      if (anotherSort(drawn, drew)) news.reshaped.push({ ...of, drawn, ...(resized && { resized }) })
-      else if (resized) news.resized.push(of)
+      const of: PhaseNewsItem = { id, diagram, name: shapeName(drew) }
+      const { size, label } = differing(asItsSortMakes(theme, drew, drawn), drawn).differs
+      const [resized, renamed] = [size !== undefined, label !== undefined]
+      const also = renamed ? { ...of, renamed } : of
+      if (anotherSort(drawn, drew)) news.reshaped.push({ ...also, drawn, ...(resized && { resized }) })
+      else if (resized) news.resized.push(also)
+      else if (renamed) news.renamed.push(of)
     }
   }
   news.changes = (phases[at].changes ?? []).map((change) => ({ change, name: targetName(diagrams, change.target) }))
@@ -794,6 +826,7 @@ const LATER_REPAIRS = {
   twice: ['it changes twice from the same phase; kept the first change', (n) => `it changes more than once from the same phase; kept the first change of each phase and removed ${n} others`],
   same: ['it changes into the shape that it already is; removed that change', (n) => `it changes ${n} times into the shape that it already is; removed those changes`],
   place: ['it moves from a phase on to the place where it stands already; removed that move', (n) => `it moves ${n} times from a phase on to the place where it stands already; removed those moves`],
+  name: ['it is renamed from a phase on to the name that it has already; removed that name', (n) => `it is renamed ${n} times from a phase on to the name that it has already; removed those names`],
   size: ['it is resized from a phase on to a width, a depth or a height that it has already; removed that value', (n) => `it is resized from a phase on to ${n} widths, depths or heights that it has already; removed those values`],
 } as const satisfies Record<string, LaterRepair>
 
@@ -854,22 +887,25 @@ interface LaterWent {
  * Of entries in the order of the phases, what of each makes the shape something that it is not already just
  * before: a change of shape into what the shape is goes; what else the entry says is held against the shape as
  * the change of shape that stays makes it by itself (`withSortAlone`, as `laidWhole` lays it), so a place where
- * it stands goes, and so does a measure of a size that it then has. An entry that is left saying nothing goes
- * whole, and one of which everything stays is the same object. With how many changes of shape went (`same`),
- * how many measures of a size (`sized`), and how many values of what else differs (`there`).
+ * it stands goes, and so do a name that it then has and a measure of a size that it then has. An entry that is
+ * left saying nothing goes whole, and one of which everything stays is the same object. With how many changes of
+ * shape went (`same`), how many names (`named`), how many measures of a size (`sized`), and how many values of
+ * what else differs (`there`).
  */
-export function thatChange(theme: string, shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number; sized: number } {
+export function thatChange(theme: string, shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number; named: number; sized: number } {
   const kept: LaterShape[] = []
   let [sort, drawn]: [Pick<NodeItem, 'concept' | 'kind'>, NodeItem] = [shape, shape]
-  let [same, there, sized] = [0, 0, 0]
+  let [same, there, named, sized] = [0, 0, 0, 0]
   for (const entry of entries) {
     const choice = choiceOf(entry)
     const changes = choice !== undefined && !isAlready(sort, choice) ? choice : undefined
     const made = withSortAlone(theme, drawn, changes)
     const { differs, went } = differing(made, entry)
     const measures = differing(made, { size: entry.size }).went
+    const names = differing(made, { label: entry.label }).went
     if (choice !== changes) same++
-    there += went - measures
+    there += went - measures - names
+    named += names
     sized += measures
     const left = laterEntry(entry.from, changes, differs)
     if (left === undefined) continue
@@ -877,7 +913,7 @@ export function thatChange(theme: string, shape: NodeItem, entries: readonly Lat
     if (changes) sort = 'concept' in changes ? { concept: changes.concept, kind: sort.kind } : { kind: changes.kind }
     drawn = withDiffers(made, differs)
   }
-  return { kept, same, there, sized }
+  return { kept, same, there, named, sized }
 }
 
 /** Writes the changes of shape that stay: a list that is left empty goes, and a list that says what it said is left as it is. */
@@ -894,8 +930,8 @@ function writeLater(shape: NodeItem, kept: LaterShape[]): void {
 function settleLater(theme: string, node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
   if (node.later === undefined) return
   const { early, standing, fell } = sortLater(node.later, node, ranks)
-  const { kept, same, there, sized } = thatChange(theme, node, standing)
-  const counts: Record<keyof typeof LATER_REPAIRS, number> = { none: fell.none.length, gone: fell.gone.length, twice: fell.twice.length, early: early.length, same, place: there, size: sized }
+  const { kept, same, there, named, sized } = thatChange(theme, node, standing)
+  const counts: Record<keyof typeof LATER_REPAIRS, number> = { none: fell.none.length, gone: fell.gone.length, twice: fell.twice.length, early: early.length, same, place: there, name: named, size: sized }
   for (const [repair, [one, several]] of Object.entries(LATER_REPAIRS) as Array<[keyof typeof LATER_REPAIRS, LaterRepair]>) {
     if (counts[repair] > 0) say(counts[repair] === 1 ? one : several(counts[repair]))
   }

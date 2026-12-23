@@ -4279,7 +4279,7 @@ As of a phase is a state of the window; the engine knows no phase: a run as of a
 | a phase | `changes?` | What is different in the numbers from this phase on, in the form of a what-if's changes: "Review: 6 at once". Each holds for the whole run: none has a `from` or an `until`. At most 40. |
 | a shape, a connector | `phase?` | The id of the phase it comes in with. Absent: it is there from the first. The first phase is never written. |
 | a shape, a connector | `until?` | The id of the phase it is gone from. Absent: it stays. Always a phase after the one it comes in with. |
-| a shape | `later?` | How the shape differs from a later phase on: a list of entries, one for a phase at the most, in the order of the phases. An entry says `from` and at least one of three things: a change of shape, `concept` (a ready-made shape) or `kind` (a basic outline), never both; `position`, an x and a z, where the shape stands from that phase on; and `size`, one or more of `width`, `depth` and `height`, its size from that phase on. `shapeAsOf` lays each entry whole: first its change of shape, then its place and its size. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is the same in every phase. |
+| a shape | `later?` | How the shape differs from a later phase on: a list of entries, one for a phase at the most, in the order of the phases. An entry says `from` and at least one of four things: a change of shape, `concept` (a ready-made shape) or `kind` (a basic outline), never both; `position`, an x and a z, where the shape stands from that phase on; `label`, its name from that phase on (never on a sticky note, which has one text in every phase); and `size`, one or more of `width`, `depth` and `height`, its size from that phase on. `shapeAsOf` lays each entry whole: first its change of shape, then its place, its name and its size. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is the same in every phase. |
 
 The two fields are on the shapes and connectors of every diagram, also of a diagram inside a shape; a phase's id
 is the document's.
@@ -4392,7 +4392,8 @@ An edit made while a later phase holds the stage can count from that phase on. A
 `fromPhaseOn` to `apply` (src/store/docStore.ts); the store then hands the recipe to `editFromPhase`
 (src/model/phaseEdit.ts), which runs it on the drawing as that phase draws it (`withShapesAsOf`, the same
 drawing the stage shows) and writes the result to the file in three ways. What an entry lets in
-(`LATER_LETS_IN`, src/model/shapeDiffers.ts: a place and a size) of a shape that an
+(`LATER_LETS_IN`, src/model/shapeDiffers.ts: a place, a name and a size; no entry says the name of a sticky
+note: `laterLetsIn`) of a shape that an
 earlier phase draws, and a change of its sort into something a shape can be from a later phase on, go into the
 shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
 connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
@@ -4418,6 +4419,13 @@ the word, because its Sankey lays its width, its depth and its place, and the wr
 phase by itself. A turn is of every phase and pivots on the middle where the stage draws the shape. The status
 line says once which shapes were resized from the phase on (`resizedFromPhaseOn`), and once each that a size
 written into the file itself and a turn are of every phase (`resizedInEveryPhase`, `turnedInEveryPhase`).
+A rename made by hand says the word too. The field on the stage and the field Name of the options ask one
+reader and one writer (`nameInHand`, `nameShapes`, src/scene/overlay/labelCommit.ts): both show the name as the
+phase in hand draws it, never the look that a step of a story lays over it, and both write a name that a file's
+reader takes as it is (`storedLabel`: cut to the most a file holds, then cleaned). The text that the field on
+the stage keeps while it is typed says the word as well; the shape is held to what a file is held to when the
+edit ends, in its one undo step. A zone, a sticky note and a connector have one name in every phase. The status
+line says once which shapes were renamed from the phase on (`renamedFromPhaseOn`).
 A change of shape made by hand says the word too: "Change shape…" and "Change shape to" ask one place
 (`changeShapes`, src/commands/changeShape.ts) and the store's one action `becomeShape`, whose recipe
 (`shapesBecome`, src/model/shapesBecome.ts) lays the new shape on what the phase before draws where the phase in

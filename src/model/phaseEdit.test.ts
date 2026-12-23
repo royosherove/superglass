@@ -110,8 +110,8 @@ describe('an edit made while a later phase is in hand', () => {
     const named = under(file, PILOT, (draft) => {
       draft.nodes[REVIEW].label = 'Checked'
     })
-    expect(named.doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], label: 'Checked' })
-    expect(named.caught).toEqual(NOTHING_CAUGHT)
+    expect(named.doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], later: [{ ...file.nodes[REVIEW].later?.[0], label: 'Checked' }] })
+    expect(named.caught.shapes).toEqual([{ id: REVIEW, things: ['label'], sort: false }])
     expect(otherThan(named.doc, file)).toEqual([REVIEW])
   })
 
@@ -264,7 +264,6 @@ describe('what an edit under a later phase writes for every phase', () => {
     ['a layer', { layerId: 'l_other' }],
     ['a lock', { locked: true }],
     ['a group', { groupId: 'g_one' }],
-    ['a name', { label: 'Checked' }],
   ] as const)('%s: the shape of the file has it, every phase draws it and nothing is caught', (_, patch) => {
     const file = phasesFixtureMoved()
     const { doc, caught } = under(file, PILOT, (draft) => {
@@ -406,13 +405,13 @@ describe('a change of sort made while a later phase is in hand', () => {
     expect(caught.shapes).toEqual([{ id: REVIEW, things: ['position'], sort: true }])
   })
 
-  it('writes a name that the same edit gave to the shape of the file, for every phase', () => {
+  it('writes a name that the same edit gave into the entry beside the change of sort, and the shape of the file keeps its name', () => {
     const file = phasesFixture()
     const { doc } = under(file, PILOT, (draft) => {
       becoming([REVIEW], { concept: 'database' })(draft)
       draft.nodes[REVIEW].label = 'Checked'
     })
-    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], label: 'Checked', later: [{ from: PILOT, concept: 'database' }] })
+    expect(doc.nodes[REVIEW]).toEqual({ ...file.nodes[REVIEW], later: [{ from: PILOT, concept: 'database', label: 'Checked' }] })
   })
 })
 

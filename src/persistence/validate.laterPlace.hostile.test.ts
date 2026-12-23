@@ -65,8 +65,8 @@ const FILES: Array<[name: string, written: string, kept: Kept]> = [
   ['a place with keys beside its two numbers', placed('{"x":120,"z":360,"y":9,"__proto__":{"x":5}}', false), [MOVED]],
   ['a place on a shape of a diagram inside', file(text([MOVED]), 'n_reviewer_agent_read'), [MOVED]],
   ['a place on the shape that holds a diagram', file(`[{"from":"${SCALE}","position":{"x":120,"z":360}}]`, 'n_reviewer_agent'), [{ from: SCALE, position: SOUTH }]],
-  ['a name, a size that is none and a colour beside a place', file(`[{"from":"${PILOT}","position":{"x":120,"z":360},"label":${text(LONG)},"size":{"width":1e999},"style":{"fill":${text(MARKUP)}}}]`), [MOVED]],
-  ['a name, a size that is none and a colour alone', file(`[{"from":"${PILOT}","label":${text(MARKUP)},"size":{"width":"9"},"style":{"fill":"#ff0000"}}]`), undefined],
+  ['a name that is too long, a size that is none and a colour beside a place', file(`[{"from":"${PILOT}","position":{"x":120,"z":360},"label":${text(LONG)},"size":{"width":1e999},"style":{"fill":${text(MARKUP)}}}]`), [MOVED]],
+  ['a name that is a list, a size that is none and a colour alone', file(`[{"from":"${PILOT}","label":[${text(MARKUP)}],"size":{"width":"9"},"style":{"fill":"#ff0000"}}]`), undefined],
   ['twelve entries that all say the place where the shape stands', file(text(Array.from({ length: 12 }, () => ({ from: PILOT, position: SOUND.nodes.n_build.position })))), undefined],
 ]
 

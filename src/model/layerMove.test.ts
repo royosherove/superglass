@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from './defaults'
 import { layerDistanceRefusal, layerMoveRefusal, layerMoveSet, moveLayer, moveLayerShapes, stayedSays } from './layerMove'
 import { keepSheetBox, sheetBoxKept } from './layerSheet'
+import { shapeAsOf } from './phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from './phasesFixture'
 import { rectSheetBox, sheetPlaces } from './sheetPlace'
 import type { ArchDocument, DiagramContent, NodeItem, Vec2 } from './types'
 import { EXTENT, WORLD, parseDocument, serializeDocument } from './validate'
@@ -42,6 +44,15 @@ describe('what a move of a layer across its plane takes', () => {
     expect(content.nodes.a.position).toEqual({ x: 20, z: -40 })
     expect(content.nodes.a.later).toEqual([{ from: 'p2', position: { x: 60, z: 40 } }, { from: 'p3', label: 'Renamed' }])
     expect(content.nodes.b.position).toEqual({ x: 220, z: -40 })
+  })
+
+  it('moves a shape as a later phase draws it, also where that phase was asked before the move', () => {
+    const doc = phasesFixtureMoved()
+    const shape = doc.nodes[FIXTURE_MOVED.shape]
+    const { x, z } = FIXTURE_MOVED.later[0].position
+    expect(shapeAsOf(doc, shape, FIXTURE_PHASES.pilot).position).toEqual({ x, z })
+    moveLayerShapes(doc, [shape.id], { x: 30, z: -10 })
+    expect(shapeAsOf(doc, shape, FIXTURE_PHASES.pilot).position).toEqual({ x: x + 30, z: z - 10 })
   })
 
   it('takes a bend between two moved shapes along, and leaves a bend to another layer and to a shape that stays', () => {

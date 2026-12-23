@@ -69,9 +69,11 @@ export function layerMoveRefusal(doc: Pick<DiagramContent, 'layers' | 'nodes'>, 
 export function moveLayerShapes(draft: Pick<DiagramContent, 'nodes' | 'edges'>, ids: readonly ID[], by: Vec2): void {
   applyMoves(draft, new Map(ids.map((id) => [id, by])))
   for (const id of ids) {
-    for (const entry of draft.nodes[id]?.later ?? []) {
-      if (entry.position) entry.position = { x: tidy(entry.position.x + by.x), z: tidy(entry.position.z + by.z) }
-    }
+    const later = draft.nodes[id]?.later ?? []
+    // A moved entry is laid as a new object: the answers kept for a shape as of a phase know an entry by its object.
+    later.forEach((entry, at) => {
+      if (entry.position) later[at] = { ...entry, position: { x: tidy(entry.position.x + by.x), z: tidy(entry.position.z + by.z) } }
+    })
   }
 }
 

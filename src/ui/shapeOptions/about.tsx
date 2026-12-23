@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import type { EdgeItem, NodeItem } from '../../model/types'
+import { nameInHand } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { allBands } from '../inspector/bands'
@@ -60,6 +61,8 @@ export function useAbout({ of, ids }: Subject): About {
   // (While they are, the dialog is drawn for them to the last: what is typed in a field is theirs, also in the
   // moment in which the selection has become another.)
   const whole = nodes.length + edges.length === ids.length
+  // Asked at every change of the store, as the Name field asks: the phase in hand is not of the drawing.
+  const named = useDoc(() => (of === 'shapes' && ids.length === 1 ? nameInHand(ids[0]) : null))
   if (of === 'connector') {
     return {
       whole,
@@ -72,7 +75,7 @@ export function useAbout({ of, ids }: Subject): About {
   }
   return {
     whole,
-    title: optionsTitle(nodes),
+    title: optionsTitle(nodes, named),
     description: (factory && selectionHint(nodes, NO_EDGES)) || undefined,
     head: HEAD_PARTS.map((part) => <PartBody key={part} part={part} selection={shapes} view="dialog" />),
     named: PART.name,
