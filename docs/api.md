@@ -132,6 +132,8 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/catalogue` | shape kinds, concepts, named colours, shape themes, op names (`?theme=` or `?diagram=`: sized for that theme) |
 | `GET` | `/api/diagrams` | list |
 | `POST` | `/api/diagrams` | create: empty, from a document, from ops |
+| `GET` | `/api/patterns` | the patterns: each draws a factory that runs, from the answers to a few questions |
+| `POST` | `/api/patterns/:id/make` | make the factory of a pattern and keep it as a diagram |
 | `GET` | `/api/diagrams/:id` | the document and its revision |
 | `PUT` | `/api/diagrams/:id` | replace (or create under that id) |
 | `DELETE` | `/api/diagrams/:id` | delete |
@@ -425,6 +427,68 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
 same batch moves it). `url` opens the diagram in the app. `tabsTold` is how many tabs of the app were told of
 the new diagram: an open app adds it as a tab, and it is 0 when no app is open. Errors: `400` (bad id, not a
 document, an op refused: nothing is created), `409` (the `id` is taken).
+
+### GET /api/patterns, POST /api/patterns/:id/make
+
+A pattern is a ready-made factory: a diagram of a process that the app can run. It asks a few questions, such
+as how much work arrives in a day, and draws the factory from your answers, with its story and its load.
+
+`GET /api/patterns` lists the patterns. `rows` holds each one with its `id`, its `questions` and its `parts`
+(the groups of shapes that it draws). Each question has an `id`; `offered` says in one sentence what may be
+answered, such as "work is a number from 5 to 400 in steps of 5" or "review is one of: person, agent,
+agent-first", and `usual` is the answer it gets when you give none. `text` says the same in lines. This call
+changes nothing.
+
+`POST /api/patterns/:id/make` makes the factory of one pattern and keeps it as a diagram.
+Body: `{ "answers"?, "name"?, "id"?, "theme"? }`, all optional.
+
+- no body, or `{}`: the pattern with its usual answers, under its own name;
+- `answers`: by the id of a question: a number (`400` or `"400"`) or the id of one choice (`"agent-first"`).
+  A question that is left out gets its usual answer. At most 7 answers; an answer given as text is at most
+  80 characters;
+- `name` and `id`: of the new diagram, as `POST /api/diagrams` takes them. Without `id` the id is made from
+  the name, with a number after it when it is taken: asking twice makes two diagrams;
+- `theme`: the shape theme to draw it in (default: the theme new diagrams start in).
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/patterns/ticket-to-production/make -H 'Content-Type: application/json' -d '{
+  "name": "Brick works to the shelf",
+  "answers": { "work": 400 }
+}'
+```
+
+`201 Created`, with `Location: /api/diagrams/brick-works-to-the-shelf` and `ETag: "1"`:
+
+```json
+{
+  "id": "brick-works-to-the-shelf", "name": "Brick works to the shelf", "revision": 1, "modified": "2026-12-23T11:30:59.780Z",
+  "warnings": [], "keptProperties": [], "keptPropertiesCount": 0,
+  "summary": { "name": "Brick works to the shelf", "shapeTheme": "tiles", "layers": 3, "shapes": 11, "connectors": 16, "views": 1,
+               "subDiagrams": 0, "totalShapes": 11, "totalConnectors": 16 },
+  "url": "http://127.0.0.1:4317/?doc=brick-works-to-the-shelf", "tabsTold": 0,
+  "says": "Made “Brick works to the shelf”: 400 tickets a day, an agent reviews first and a person the risky ones, 3 people to review and approve, a person lets a change into production.",
+  "answers": {"work": 400, "review": "agent-first", "reviewers": 3, "release": "gate"},
+  "toFix": [],
+  "verdict": "Falls behind at Approval: 9.8 an hour arrive there, 4 an hour leave.",
+  "standsOn": "It stands on what the people in it typically do: Developer, 1 at once, 10 min each; Reviewers, 3 at once, 20 min each, 20% sent back; Approval, 3 at once, 10 min each, 10% sent back.",
+  "text": "Made “Brick works to the shelf”: 400 tickets a day, an agent reviews first and a person the risky ones, 3 people to review and approve, a person lets a change into production.\nAnswers: work=400, review=agent-first, reviewers=3, release=gate.\nNothing to fix.\nFalls behind at Approval: 9.8 an hour arrive there, 4 an hour leave.\nIt stands on what the people in it typically do: Developer, 1 at once, 10 min each; Reviewers, 3 at once, 20 min each, 20% sent back; Approval, 3 at once, 10 min each, 10% sent back."
+}
+```
+
+The keys from `id` to `tabsTold` are the same as in the answer of `POST /api/diagrams`. `says` is what was
+made, `answers` the answers as used and `toFix` what is left to fix. `verdict` says whether the factory keeps
+up with the work that arrives, and `standsOn` gives the figures behind that; `text` says the five in lines.
+A factory that falls behind is made all the same: the status is `201` and `verdict` says where it falls behind.
+
+Errors, with nothing made: `404` (no such pattern: the answer lists the ids of the patterns), `400` (a body
+that is no JSON or no object, a key other than the four, anything after `?` in the address, more answers or a
+longer text than `answers` takes, a question that the pattern does not ask, an answer that is not offered, a
+`name` or a `theme` that is no text, an unknown theme, an `id` that no diagram can have), `405` (wrong
+method), `409` (the `id` is taken), `413` (a body of more than 64 KB).
+
+One factory is made at a time, in the same line as the runs. The server answers `503` with `Retry-After: 5`
+when sixteen requests are at work or wait there, or when this one has waited 60 seconds: send the request
+again after that many seconds.
 
 ### GET /api/diagrams/:id
 

@@ -117,6 +117,17 @@ export async function byApi(dir: string, asked: Asked['api']): Promise<Answered>
   }
 }
 
+/** One request over HTTP at a whole address under /api, to a server started on the folder for it: for a route that is of no diagram. */
+export async function byApiAt(dir: string, asked: { method: 'GET' | 'POST'; address: string; body?: unknown }): Promise<Answered> {
+  const server = await serverOn(dir)
+  try {
+    const answer = await http(server.url, asked.method, asked.address, asked.body)
+    return { ok: answer.ok, text: String((answer.ok ? answer.body?.text : answer.body?.error) ?? answer.body), body: answer.body }
+  } finally {
+    await server.close()
+  }
+}
+
 /** One command of the command line, run in this process on the folder. */
 export async function byCli(dir: string, asked: Asked['cli']): Promise<Answered> {
   const out: string[] = []

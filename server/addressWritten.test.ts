@@ -398,7 +398,7 @@ describe('the sentence of a route that is not there', () => {
       for (let at = text.indexOf('noRouteSaid('); at >= 0 && relative !== 'addressWritten.ts'; at = text.indexOf('noRouteSaid(', at + 1)) asked.push(relative)
     }
     expect(typed).toEqual(['addressWritten.ts'])
-    // The nine places where a route says that it is not there.
-    expect(asked.sort()).toEqual(['agent/index.ts', 'app.ts', 'app.ts', 'connect.ts', 'extensions.ts', 'linked.ts', 'packInstall/planRoute.ts', 'packs.ts', 'voice/index.ts'])
+    // The ten places where a route says that it is not there.
+    expect(asked.sort()).toEqual(['agent/index.ts', 'app.ts', 'app.ts', 'connect.ts', 'extensions.ts', 'linked.ts', 'packInstall/planRoute.ts', 'packs.ts', 'patternRoutes.ts', 'voice/index.ts'])
   })
 })

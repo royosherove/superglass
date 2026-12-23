@@ -4539,6 +4539,9 @@ or a drawing (`readReference`); `REFERENCES` ships empty. src/samples/standards.
 callable on any document (`drawingProblems`, `factoryProblems`); tests alone import it (it reads the scene's label
 layout). `superglass pattern` (cli/commands/patterns.ts) builds in its own process and hands the document to the
 workspace.
+The server lists the patterns and makes one over HTTP (server/patternRoutes.ts: `GET /api/patterns`,
+`POST /api/patterns/:id/make`): it builds with the same maker, holds what a request sends to bounds
+(src/patterns/sentAnswers.ts) and makes one factory at a time, in the line of runs.
 
 The Examples dialog has one strip of tabs (src/ui/patterns/GalleryTabs.tsx) and draws only the tab in front. The
 examples' tabs are src/samples/browser. Patterns, the last tab (src/ui/patterns), shows a

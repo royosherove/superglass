@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A script or an agent that has only HTTP can start a drawing from a pattern. `GET /api/patterns`
+  lists the patterns with their questions. `POST /api/patterns/ticket-to-production/make` makes the
+  factory and keeps it as a diagram; send `{ "answers": { "work": 60 } }` to answer a question
+  yourself, and every other question gets its usual answer. The answer tells what was made, the
+  answers used, whether the factory keeps up with its work, and the figures behind that.
+  docs/api.md has the details.
 - Phases: a rename with a later phase shown counts from that phase on. Rename the shape on the
   stage or in "Name" in its options: it has the new name in that phase and in the phases after
   it, and earlier phases keep the name they had. Both fields show the name of the phase shown,

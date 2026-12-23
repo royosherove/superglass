@@ -86,6 +86,9 @@ export const refusals = {
   drawingTakesNoAnswer: (reference: Reference): string => `${quoted(reference.name)} is a drawing of its signer’s own: it asks no question, so it takes no answer.`,
   noTheme: (id: string, themes: readonly string[]): string => `There is no shape theme ${quoted(id)}. The shape themes are: ${inARow(themes)}.`,
   answeredTwice: (id: string): string => `${quoted(id)} is answered twice: give each question one answer.`,
+  /** "answers" as a door was sent it that is no object of answers, or is past a bound. */
+  sentBounds: (most: { answers: number; letters: number; chosen: number }): string =>
+    `"answers" takes ${most.answers} answers at the most, by the id of a question: each a number, a text of ${most.letters} letters at the most or a list of ${most.chosen} such texts at the most.`,
   /** A reference's text that cannot be read, with what is wrong with it. */
   reference: (why: string): string => `This is not a reference factory: ${why}.`,
 }
