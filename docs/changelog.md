@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- The dry run of a factory folder (`superglass new --from-open-factory <folder> --dry-run`) now
+  heads the list of what it found across the files with
+  "The spec also asks for N things that this folder does not meet:". The list holds things that
+  are missing, such as a worker that a stage names, and things that are in the folder against a
+  rule, such as a task that a suite lists twice. The lines of the list, the exit codes and
+  `acrossFiles` of `--json` are unchanged. A script that reads the text is better off reading
+  `acrossFiles`.
+- Packs: a name with a joiner between two letters is shown as the pack wrote it, so a Persian or
+  a Hindi name of a pack you installed reads rightly in the Library. A sentence of a pack that is
+  longer than 120 characters now ends with … wherever it is said, so you can see that words were
+  left out. Characters that draw nothing no longer use up the length of a name or a sentence, and
+  a pack whose name is made of them alone goes by the name of its folder. A pack whose name reads
+  as Superglass once such characters are out is refused, like any pack named Superglass. At a
+  terminal and for your agent such a joiner is written by its number, as in `Kiln\u200cyard`, so
+  a name there is what it looks like. The viewer file grew by 1,432 bytes (496 packed).
 - The check for secrets stops a trace of OpenTelemetry in which an attribute named as a password, a
   secret, a token or a key holds a plain text. `superglass draw-from` refuses the file, and the chat
   stops the message once. Both name the line, never the value. To go on all the same, add

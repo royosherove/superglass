@@ -1086,7 +1086,7 @@ const KILN_LACKS_FIVE: Record<string, string> = {
   'scorers/gloss/scorer.md': KILN_SCORER,
 }
 const FIVE_SAID = [
-  'The spec also asks for 5 things that are not in this folder:',
+  'The spec also asks for 5 things that this folder does not meet:',
   '  factory.yaml, line 7: the transitions of the blueprint never lead from start to end.',
   '  factory.yaml, line 13: the worker "thrower" is named here, and the folder has no worker of that name.',
   '  factory.yaml, line 15: this transition goes to "yard". No stage at this level has that name, and it is not "end".',
@@ -1117,7 +1117,7 @@ const SHOP_PASSED_OVER: Record<string, string> = {
 }
 
 const SHOP_LACKS_SAID = [
-  'The spec also asks for 3 things that are not in this folder:',
+  'The spec also asks for 3 things that this folder does not meet:',
   '  factory.yaml, line 6: the runner ".spare-press" is named here, and the folder has no runner of that name.',
   '  workers/binder/worker.md, line 4: the worker ".night-shift" is named here, and the folder has no worker of that name.',
   '  benchmarks/proofs/suite.yaml, line 5: the task ".draft" is in this list, and the suite has no file of that name under tasks.',
@@ -1179,7 +1179,7 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     const files = { ...KILN_LACKS_FIVE, 'workers/glazer/worker.md': '---\ndescription: never closed\n' }
     const answer = await dryRun(await folderOf(files))
     expect(answer.exit).toBe(EXIT.refused)
-    expect(answer.out).toContain('The spec also asks for 4 things that are not in this folder:')
+    expect(answer.out).toContain('The spec also asks for 4 things that this folder does not meet:')
     expect(answer.out).not.toContain('the worker "')
   })
 
@@ -1190,7 +1190,7 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     const answer = await dryRun(folder)
     const lines = answer.out.split('\n')
     const from = lines.length - 6
-    expect([answer.exit, lines[from]]).toEqual([EXIT.ok, 'The spec also asks for 4 things that are not in this folder:'])
+    expect([answer.exit, lines[from]]).toEqual([EXIT.ok, 'The spec also asks for 4 things that this folder does not meet:'])
     for (const text of [answer.out, (await dryRun(folder, '--json')).out]) {
       expect(text).not.toContain(ESCAPE)
       expect(text).not.toContain(String.fromCharCode(0x202e))
@@ -1207,7 +1207,7 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     const folder = await folderOf({ ...KILN, 'factory.yaml': factory })
     const lines = (await dryRun(folder)).out.split('\n').slice(-(printed + 3))
     expect([lines[0], lines[1], lines[printed], lines[printed + 1], lines[printed + 2]]).toEqual([
-      'The spec also asks for 1,500 things that are not in this folder:',
+      'The spec also asks for 1,500 things that this folder does not meet:',
       '  factory.yaml, line 17: this transition goes to "yard-0". No stage at this level has that name, and it is not "end".',
       '  factory.yaml, line 36: this transition goes to "yard-19". No stage at this level has that name, and it is not "end".',
       '  and 1,480 more: --json names the first 1,000 of them.',
@@ -1222,11 +1222,11 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     const guide = await read('docs/open-factory.md')
     const { printed, kept } = SPEC_FINDINGS_LIMITS
     expect(guide).toContain(`Of these too the first ${printed} are printed and the rest are counted, and \`--json\` has the first ${kept.toLocaleString('en-US')}.`)
-    expect(guide).toContain('`acrossFiles`: with `--dry-run`, what the spec asks for that is not in the folder, as `{ found, things }`.')
+    expect(guide).toContain('`acrossFiles`: with `--dry-run`, what the spec asks for that the folder does not meet, as `{ found, things }`.')
     const { things } = JSON.parse((await dryRun(await folderOf(KILN_LACKS_FIVE), '--json')).out).acrossFiles
     for (const kind of new Set<string>(things.map((thing: { kind: string }) => thing.kind))) expect(guide).toContain(`\`${kind}\``)
-    expect(await read('SECURITY.md')).toContain('With `--dry-run`, so are the name of a stage, and the name that a file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for that is not in the folder.')
-    expect((await said(['new', '--help'])).out).toContain('what the spec asks for that is not in the folder, such\n')
+    expect(await read('SECURITY.md')).toContain('With `--dry-run`, so are the name of a stage, and the name that a file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for that the folder does not meet.')
+    expect((await said(['new', '--help'])).out).toContain('what the spec asks for that the folder does not meet, such\n')
   })
 
   it('says a worker, a runner and a task to be missing where a folder bears the name of their file', async () => {
@@ -1298,7 +1298,7 @@ const ORCHARD_LACKS: Record<string, string> = {
   'benchmarks/harvests/suite.yaml': orchardHarvests('stage: strain', ['early-apples', 'windfalls', 'early-apples'], 'loader'),
 }
 const ORCHARD_LACKS_SAID = [
-  'The spec also asks for 8 things that are not in this folder:',
+  'The spec also asks for 8 things that this folder does not meet:',
   '  factory.yaml, line 8: the worker "picker" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.',
   '  workers/picker/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.',
   '  automations/at-dawn/automation.md, line 3: the stage "cellar" is named here, and the blueprint has no stage of that name.',
@@ -1317,7 +1317,7 @@ const YARD_LACKS: Record<string, string> = {
   'benchmarks/harvests/suite.yaml': orchardHarvests('worker: picker', ['early-apples', 'late-pears']),
 }
 const YARD_LACKS_SAID = [
-  'The spec also asks for 2 things that are not in this folder:',
+  'The spec also asks for 2 things that this folder does not meet:',
   '  workers/picker/worker.md, line 5: the worker "carter" is named here, and the folder has no worker of that name.',
   '  automations/at-dawn/automation.md, line 3: the stage "strain" is named here, and factory.yaml has no blueprint with stages.',
 ]
@@ -1399,7 +1399,7 @@ describe('superglass new --from-open-factory <folder> --dry-run: the names that 
     const folder = await folderOf(ORCHARD_LACKS)
     const left = await dryRun(folder, '--leave-out', 'benchmarks/harvests/tasks/late-pears.yaml')
     expect(left.exit).toBe(EXIT.ok)
-    expect(left.out).toContain('The spec also asks for 6 things that are not in this folder:')
+    expect(left.out).toContain('The spec also asks for 6 things that this folder does not meet:')
     expect(left.out).not.toContain('has no file of that name under tasks')
     expect(left.out).not.toContain('this task file is not in the list')
     expect(left.out).toContain('the task "early-apples" is in this list more than once.')
@@ -1408,7 +1408,7 @@ describe('superglass new --from-open-factory <folder> --dry-run: the names that 
   it('says no worker to be missing where a worker was left out with --leave-out, and goes on saying the rest', async () => {
     const left = await dryRun(await folderOf(ORCHARD_LACKS), '--leave-out', 'workers/grower/worker.md')
     expect(left.exit).toBe(EXIT.ok)
-    expect(left.out).toContain('The spec also asks for 6 things that are not in this folder:')
+    expect(left.out).toContain('The spec also asks for 6 things that this folder does not meet:')
     expect(left.out).not.toContain('has no worker of that name')
     expect(left.out).toContain('the stage "cellar" is named here')
   })
@@ -1466,6 +1466,61 @@ describe('superglass new --from-open-factory <folder> --dry-run: the names that 
     expect(answer.out).toContain('Not read: 1 file whose content could not be read:')
     expect(answer.out).toContain('  benchmarks/proofs/tasks/second-proof.yaml')
     expect([answer.out.includes('The spec also asks'), answer.out.includes('has no file of that name under tasks')]).toEqual([false, false])
+  })
+})
+
+/** A made-up ferry whose files hold together: the skipper is its foreman, and a suite lists the two crossings of a day. */
+const ferryFactory = (runsTheBlueprint: string): string =>
+  ['schemaVersion: "0.1"', 'name: ferry', 'repositories: []', 'workerDefaults:', '  model: auto', '  runner: quay', 'blueprint:', `  worker: ${runsTheBlueprint}`, '  start:', '    to: load', '  stages:', '    load:', '      worker: deckhand', '      prompt: Load the cars.', '      to: end', ''].join('\n')
+/** The deckhand's file: `more` are its lines from 3 on. */
+const ferryDeckhand = (...more: string[]): string => ['---', 'description: Loads the cars.', ...more, '---', 'Load the cars.', ''].join('\n')
+/** The suite of the crossings: `tasks` are its lines from 5 on. */
+const ferryCrossings = (tasks: readonly string[]): string =>
+  ['name: crossings', 'description: Two crossings of a day.', 'stage: load', 'tasks:', ...tasks.map((task) => `  - ${task}`), 'configurations:', '  - name: usual', '    workers:', '      - worker: deckhand', '        model: auto', ''].join('\n')
+const ferryCrossing = (hour: string): string => `title: The ${hour} crossing\nprompt: Load the ${hour} crossing.\nsuccessCriteria: No car is left on the quay.\n`
+const FERRY: Record<string, string> = {
+  'factory.yaml': ferryFactory('skipper'),
+  'workers/skipper/worker.md': '---\ndescription: Steers the ferry.\nworkerRole: foreman\n---\nSteer the ferry.\n',
+  'workers/deckhand/worker.md': ferryDeckhand(),
+  'runners/quay.yaml': 'description: A quay in the harbour.\nplatform:\n  os: linux\n  linux:\n    dockerImage: ferry:1\n',
+  'benchmarks/crossings/suite.yaml': ferryCrossings(['morning-run', 'night-run']),
+  'benchmarks/crossings/tasks/morning-run.yaml': ferryCrossing('morning'),
+  'benchmarks/crossings/tasks/night-run.yaml': ferryCrossing('night'),
+}
+/** The ferry with four rules broken and nothing missing: every worker, stage, runner and task file that a file names is in the folder. */
+const FERRY_BREAKS_FOUR: Record<string, string> = {
+  ...FERRY,
+  'factory.yaml': ferryFactory('deckhand'),
+  'workers/deckhand/worker.md': ferryDeckhand('spawnableBy:', '  - skipper'),
+  'benchmarks/crossings/suite.yaml': ferryCrossings(['morning-run', 'morning-run']),
+}
+const FERRY_BREAKS_FOUR_SAID = [
+  'The spec also asks for 4 things that this folder does not meet:',
+  '  factory.yaml, line 8: the worker "deckhand" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.',
+  '  workers/deckhand/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.',
+  '  benchmarks/crossings/suite.yaml, line 6: the task "morning-run" is in this list more than once. The spec asks for each task once.',
+  '  benchmarks/crossings/tasks/night-run.yaml: this task file is not in the list of tasks of its suite.',
+]
+
+describe('superglass new --from-open-factory <folder> --dry-run: the heading over things that are in the folder', () => {
+  const dryRun = (folder: string, ...more: string[]): Promise<{ exit: number; out: string; err: string }> => said(['new', '--from-open-factory', folder, '--dry-run', ...more])
+
+  it('counts four things of a folder in which nothing is missing and calls none of them missing, as text and under --json', async () => {
+    expect((await dryRun(await folderOf(FERRY))).out.includes('The spec also asks')).toBe(false)
+    const folder = await folderOf(FERRY_BREAKS_FOUR)
+    const answer = await dryRun(folder)
+    expect([answer.exit, answer.out.split('\n').slice(-(FERRY_BREAKS_FOUR_SAID.length + 1))]).toEqual([EXIT.ok, [...FERRY_BREAKS_FOUR_SAID, NOTHING_WAS_MADE]])
+    expect(answer.out).not.toContain('not in this folder')
+    const json = (await dryRun(folder, '--json')).out
+    const { found, things } = JSON.parse(json).acrossFiles
+    expect([found, things.map((thing: { kind: string }) => thing.kind)]).toEqual([4, ['blueprintWorkerNotForeman', 'spawnableByWithBlueprint', 'taskListedTwice', 'taskNotListed']])
+    // The heading is of the text alone: the answer of --json has the count and the things.
+    expect([json.includes('does not meet'), json.includes('not in this folder')]).toEqual([false, false])
+  })
+
+  it('says one such thing as one', async () => {
+    const answer = await dryRun(await folderOf({ ...FERRY, 'workers/deckhand/worker.md': FERRY_BREAKS_FOUR['workers/deckhand/worker.md'] }))
+    expect([answer.exit, answer.out.split('\n').slice(-3)]).toEqual([EXIT.ok, ['The spec also asks for 1 thing that this folder does not meet:', FERRY_BREAKS_FOUR_SAID[2], NOTHING_WAS_MADE]])
   })
 })
 

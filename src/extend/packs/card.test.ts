@@ -124,10 +124,16 @@ describe('the card of a pack', () => {
     expect(cardLines(packCard({ ...ROW, left: ['A shape was left.'], faults: ['A fault.'] }, {}, [])).slice(1)).toEqual(['  Fault: A fault.', '  Left out: A shape was left.'])
   })
 
-  it('writes by their numbers the three marks that a terminal draws as nothing or as a blank', () => {
-    const [joiner, blank, selector] = [0x200d, 0x2800, 0xfe0f].map((code) => String.fromCodePoint(code))
-    const lines = cardLines(packCard({ ...ROW, name: `Hello${joiner}pack`, about: `Two${blank}shapes${selector}` }, { author: `A${joiner}da` }, SHAPES))
-    expect(lines.slice(0, 3)).toEqual(['"hello": "Hello\\u200dpack", release "1.0.0"', '  About: "Two\\u2800shapes\\ufe0f"', '  Says its author is "A\\u200dda".'])
+  it('writes by their numbers the four marks that a terminal draws as nothing or as a blank', () => {
+    const [joiner, blank, selector, nonJoiner] = [0x200d, 0x2800, 0xfe0f, 0x200c].map((code) => String.fromCodePoint(code))
+    const lines = cardLines(packCard({ ...ROW, name: `Hello${joiner}pack`, about: `Two${blank}shapes${selector}` }, { author: `A${joiner}da`, license: `M${nonJoiner}IT` }, SHAPES))
+    expect(lines.slice(0, 4)).toEqual(['"hello": "Hello\\u200dpack", release "1.0.0"', '  About: "Two\\u2800shapes\\ufe0f"', '  Says its author is "A\\u200dda".', '  Says its license is "M\\u200cIT".'])
+  })
+
+  it('writes the non-joiner of a name by its number, between two Latin letters and between the two parts of a Persian word', () => {
+    const [first, second, nonJoiner] = [String.fromCodePoint(0x06a9, 0x062a, 0x0627, 0x0628), String.fromCodePoint(0x0647, 0x0627), String.fromCodePoint(0x200c)]
+    const head = (name: string): string => cardLines(packCard({ ...ROW, name }, {}, SHAPES))[0]
+    expect([head(`Kiln${nonJoiner}yard`), head(`${first}${nonJoiner}${second}`)]).toEqual(['"hello": "Kiln\\u200cyard", release "1.0.0"', `"hello": "${first}\\u200c${second}", release "1.0.0"`])
   })
 
   it('keeps a pack\'s words inside quotation marks that they cannot close', () => {

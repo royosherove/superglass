@@ -1,9 +1,12 @@
 import { isMark, markWritten } from '../../model/formatMarks'
-import { cutTo, jsonOf, oneLine } from '../../model/line'
+import { cutTo, jsonOf, oneLine, withoutLoneHalves } from '../../model/line'
 import { NAME, TECH } from '../../name.mjs'
 import { isShapeId } from '../../packs/shape'
 import { describe, EXTENSION_LIMITS, isRecord } from '../format'
+import { boundedTo } from './sentence'
 import type { PackSource } from './source'
+import { drawnWithin } from './whatDraws'
+import type { Cut } from './whatDraws'
 
 /**
  * A pack: a folder a person copies into `packs/` of their workspace (docs/api.md, "Packs"). Its one small
@@ -233,24 +236,42 @@ export const PACK_ROWS_MOST = 2 * PACK_LIMITS.packs
 /**
  * The letters of a line that nobody sees: the second set of control characters, the soft hyphen, the zero-width
  * space and non-joiner, the line and paragraph separators, the word joiner and the byte order mark. Not the
- * zero-width joiner (U+200D): it makes one sign of several in a person's own text.
+ * zero-width joiner (U+200D): it makes one sign of several in a person's own text. The non-joiner (U+200C)
+ * stands apart from the rest: a pack's name and its sentence keep it between two letters, as Persian writes it.
  */
-const UNSEEN = /[\u0080-\u009f\u00ad\u200b\u200c\u2028\u2029\u2060\ufeff]/g
+const UNSEEN_BUT_NON_JOINER = String.raw`\u0080-\u009f\u00ad\u200b\u2028\u2029\u2060\ufeff`
+const UNSEEN = new RegExp(String.raw`[${UNSEEN_BUT_NON_JOINER}\u200c]`, 'g')
+const UNSEEN_WHEREVER_IT_STANDS = new RegExp(`[${UNSEEN_BUT_NON_JOINER}]`, 'g')
 
 /** A text of a pack as one line of what a person sees: no name looks empty, or like another, by letters that do not show. */
 export function seenLine(text: string): string {
   return oneLine(text.replace(UNSEEN, ''))
 }
 
-/** A text a file gives under `key`, as one line of `most` characters; empty where it gives none. */
-export function lineOf(raw: Record<string, unknown>, key: string, most: number, faults: string[]): string {
+/**
+ * A pack's name or its sentence as one line of what a person sees and of what draws, `most` characters at the
+ * most: half of a pair of surrogates, the letters that nobody sees and the signs that draw nothing are out before
+ * it is measured. A joiner stays where the signs beside it are drawn otherwise without it: between two letters
+ * and between the pictures of one emoji. `cut` says how a longer one is cut.
+ */
+export function wordsShown(text: string, most: number, cut: Cut): string {
+  return drawnWithin(oneLine(withoutLoneHalves(text).replace(UNSEEN_WHEREVER_IT_STANDS, '')), most, cut)
+}
+
+/** The text a file gives under `key`; empty where it gives none, and where what it gives is no text, which is a fault. */
+function textOf(raw: Record<string, unknown>, key: string, faults: string[]): string {
   const value = raw[key]
   if (value === undefined) return ''
   if (typeof value !== 'string') {
     faults.push(`"${key}" must be a text; it is ${describe(value)}.`)
     return ''
   }
-  return cutTo(seenLine(value), most).trim()
+  return value
+}
+
+/** A text a file gives under `key`, as one line of `most` characters; empty where it gives none. */
+export function lineOf(raw: Record<string, unknown>, key: string, most: number, faults: string[]): string {
+  return cutTo(seenLine(textOf(raw, key, faults)), most).trim()
 }
 
 /**
@@ -344,8 +365,8 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   const faults: string[] = []
   const left: string[] = []
   if (version !== PACK_VERSION) faults.push(`"version" must be ${PACK_VERSION}; it is ${describe(version)}.`)
-  const name = lineOf(raw, 'name', PACK_LIMITS.name, faults)
-  const about = lineOf(raw, 'about', EXTENSION_LIMITS.about, faults)
+  const name = wordsShown(textOf(raw, 'name', faults), PACK_LIMITS.name, cutTo)
+  const about = wordsShown(textOf(raw, 'about', faults), EXTENSION_LIMITS.about, boundedTo)
   const release = lineOf(raw, 'release', PACK_LIMITS.release, faults)
   const use = lineOrLeft(raw, 'use', PACK_LIMITS.use, left)
   const together = lineOrLeft(raw, 'together', PACK_LIMITS.together, left)

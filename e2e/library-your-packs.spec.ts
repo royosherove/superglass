@@ -379,4 +379,20 @@ test.describe('The packs of the workspace in the Library', () => {
     expect(boxes.withIsolate).toEqual(boxes.without)
     expect(errors).toEqual([])
   })
+
+  test('a pack with a Persian name of two parts and a sentence that the server cut says both as they came: the title of its section holds the name with its non-joiner, and a pointer at rest on it is told the sentence with the mark of a cut', async ({ page }) => {
+    const persian = String.fromCodePoint(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627)
+    const sentence = `${'Shelves of books and ladders. '.repeat(5).slice(0, 119)}…`
+    expect(sentence).toHaveLength(120)
+    await markedForPacks(page)
+    await packRoutes(page, { packs: [pack('shelf', persian, [], ['gate'], sentence)] })
+    const errors = await openApp(page)
+    await openLibrary(page)
+
+    const title = nameOf(page, 'packs/shelf')
+    expect(await title.locator('.rail-library__name').evaluate((name) => name.textContent)).toBe(persian)
+    await title.hover()
+    await expect(page.getByRole('tooltip')).toContainText(sentence)
+    expect(errors).toEqual([])
+  })
 })

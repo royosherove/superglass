@@ -291,7 +291,7 @@ Options
                          you give a name
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
                          what is not read, what version 0.1 of the spec refuses in the keys of
-                         its files, and what the spec asks for that is not in the folder, such
+                         its files, and what the spec asks for that the folder does not meet, such
                          as a worker that a stage names.
                          With --from-drawio: make nothing, and say what the file
                          holds and what would be left out. With --from: the same

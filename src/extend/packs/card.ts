@@ -212,10 +212,10 @@ export function asideLines({ left, redrawn = [] }: Pick<PackCard, 'left' | 'redr
 export const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
- * The joiner, the blank of braille and the selector of an emoji, each by its number: a command line lets them
- * through, a terminal draws them as nothing or as a blank, and on a card a name must be what it looks like.
+ * The two joiners, the blank of braille and the selector of an emoji, each by its number: a command line lets
+ * them through, a terminal draws them as nothing or as a blank, and on a card a name must be what it looks like.
  */
-const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
+const DRAWN_AS_NOTHING = /\u200c|\u200d|\u2800|\ufe0f/g
 
 /** "Brings 2 shapes and 3 pictures.", and with an icon set "Brings 2 shapes, 3 pictures and an icon set.". */
 function bringsLine(card: PackCard): string {

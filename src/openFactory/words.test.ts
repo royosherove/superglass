@@ -640,7 +640,7 @@ describe('what is said of what a folder lacks across its files', () => {
 
   it('says how many things, then each with its file, its line where it has one, and a sentence', () => {
     expect(acrossFilesSaid({ found: 5, kept: FIVE })).toEqual([
-      'The spec also asks for 5 things that are not in this folder:',
+      'The spec also asks for 5 things that this folder does not meet:',
       '  factory.yaml, line 7: the transitions of the blueprint never lead from start to end.',
       '  factory.yaml, line 13: the worker "thrower" is named here, and the folder has no worker of that name.',
       '  factory.yaml, line 15: this transition goes to "yard". No stage at this level has that name, and it is not "end".',
@@ -651,7 +651,7 @@ describe('what is said of what a folder lacks across its files', () => {
 
   it('says one thing as one, and the end of the stages inside a stage by the name of that stage', () => {
     expect(acrossFilesSaid({ found: 1, kept: [{ kind: 'endNotReached', file: 'factory.yaml', line: 22, stage: 'stack' }] })).toEqual([
-      'The spec also asks for 1 thing that is not in this folder:',
+      'The spec also asks for 1 thing that this folder does not meet:',
       '  factory.yaml, line 22: the transitions inside the stage "stack" never lead from start to end.',
     ])
   })
@@ -688,16 +688,16 @@ describe('what is said of what a folder lacks across its files', () => {
       '  benchmarks/harvests/suite.yaml, line 6: the task "early-apples" is in this list more than once. The spec asks for each task once.',
       '  benchmarks/harvests/tasks/late-pears.yaml: this task file is not in the list of tasks of its suite.',
     ]
-    expect(acrossFilesSaid({ found: 7, kept: SEVEN_MORE })).toEqual(['The spec also asks for 7 things that are not in this folder:', ...said])
+    expect(acrossFilesSaid({ found: 7, kept: SEVEN_MORE })).toEqual(['The spec also asks for 7 things that this folder does not meet:', ...said])
     expect(acrossFilesAnswer({ found: 7, kept: SEVEN_MORE }).things.map((thing) => `  ${thing.file}${thing.line === null ? '' : `, line ${thing.line}`}: ${thing.sentence}`)).toEqual(said)
     expect(acrossFilesAnswer({ found: 7, kept: SEVEN_MORE }).things.map((thing) => thing.kind)).toEqual(SEVEN_MORE.map((one) => one.kind))
   })
 
   it('prints the first 20 and counts the rest, and says how many of them --json names', () => {
     const all = acrossFilesSaid({ found: 25, kept: many(25) })
-    expect([all.length, all[0], all[21]]).toEqual([22, 'The spec also asks for 25 things that are not in this folder:', '  and 5 more: --json names them.'])
+    expect([all.length, all[0], all[21]]).toEqual([22, 'The spec also asks for 25 things that this folder does not meet:', '  and 5 more: --json names them.'])
     const cut = acrossFilesSaid({ found: 1_500, kept: many(1_000) })
-    expect([cut.length, cut[0], cut[21]]).toEqual([22, 'The spec also asks for 1,500 things that are not in this folder:', '  and 1,480 more: --json names the first 1,000 of them.'])
+    expect([cut.length, cut[0], cut[21]]).toEqual([22, 'The spec also asks for 1,500 things that this folder does not meet:', '  and 1,480 more: --json names the first 1,000 of them.'])
   })
 
   /** Names as a stranger could write them: a sentence on a line of its own with an escape of a terminal and a mark that turns the line, and 300 letters. */

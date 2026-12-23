@@ -4,7 +4,7 @@ import { askIconSet, askIcons, askPacks, askShapes, ICONS_A_REQUEST, PACKS_ADDRE
 import { withoutLoneHalves } from '../../model/line'
 import { ownSentenceShown } from '../../ui/myShapes/packs'
 import { EXTENSION_LIMITS } from '../format'
-import { lineOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+import { NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, readManifest } from './manifest'
 
 /** A page the server marked: all the tab's side asks of a document. */
 function markThePage(): void {
@@ -140,7 +140,11 @@ describe('the list of packs', () => {
 
   it('holds as it came every sentence that a server of the app sends: 3,000 seeded texts as the server reads them from the small file of a pack, and the sentence of a folder that has no small file', async () => {
     const random = seeded(2476)
-    const sent = [NO_MANIFEST, ...Array.from({ length: 3000 }, () => lineOf({ about: written(random, 400) }, 'about', EXTENSION_LIMITS.about, []))].filter((about) => about !== '')
+    const asRead = (about: string): string => {
+      const read = readManifest(JSON.stringify({ format: 'superglass-pack', version: 1, about, brings: { icons: { contract: 1 } } }))
+      return read.ok ? read.said.about : ''
+    }
+    const sent = [NO_MANIFEST, ...Array.from({ length: 3000 }, () => asRead(written(random, 400)))].filter((about) => about !== '')
     expect(sent.length).toBeGreaterThan(2500)
     expect(await keptOf(sent)).toEqual(sent)
   })

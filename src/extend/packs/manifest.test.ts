@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { NAME, TECH } from '../../name.mjs'
-import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
+import { lineOf, nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
@@ -266,5 +266,104 @@ describe('the icon set that a pack says it brings', () => {
     })
     expect(sets.map(([folder]) => folder).sort()).toEqual(['factory-floor', 'hand-drawn', 'notation', 'pictograms', 'schematic', 'silhouettes', 'slate', 'tiles'])
     for (const [, read] of sets) expect(read).toMatchObject({ ok: true, said: { brings: expect.arrayContaining(['iconSet']), left: [] } })
+  })
+})
+
+describe('the name and the sentence of a pack, as its small file writes them', () => {
+  const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+  const [NON_JOINER, JOINER, FILLER] = [sign(0x200c), sign(0x200d), sign(0x3164)]
+  const FAMILY = sign(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
+  /** A Persian word of two parts with the non-joiner between them, and a Hindi word with a joiner after its virama. */
+  const PERSIAN = sign(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627)
+  const HINDI = sign(0x0915, 0x094d, 0x200d, 0x0937)
+  /** What a pack writes with signs that draw nothing because its words draw as they are written only with them. */
+  const AS_WRITTEN: [what: string, written: string][] = [
+    ['an emoji of several pictures', FAMILY],
+    ['a heart drawn as a picture', sign(0x2764, 0xfe0f)],
+    ['a key cap', sign(0x32, 0xfe0f, 0x20e3)],
+    ['the flag of Wales', sign(0x1f3f4, 0xe0067, 0xe0062, 0xe0077, 0xe006c, 0xe0073, 0xe007f)],
+    ['a Hindi word with a joiner', HINDI],
+    ['a Mongolian word with its vowel separator', sign(0x1830, 0x1820, 0x1837, 0x180e, 0x1820)],
+    ['an ideograph with a selector of a variant', sign(0x845b, 0xe0100, 0x98fe)],
+    ['two words of braille with the pattern with no dot between them', sign(0x2813, 0x2811, 0x2800, 0x2807, 0x2815)],
+    ['a Persian word of two parts', PERSIAN],
+  ]
+  /** The name and the sentence that the reader says of a small file that writes `text` as both. */
+  const bothOf = (text: string): string[] => {
+    const { name, about } = taken(readManifest(file({ name: text, about: text })))
+    return [name, about]
+  }
+  const nameOfFile = (name: string): string => taken(readManifest(file({ name }))).name
+  const sentenceOf = (about: string): string => taken(readManifest(file({ about }))).about
+
+  it.each(AS_WRITTEN)('keep %s to the unit', (_, written) => {
+    expect(bothOf(`Yard ${written}`)).toEqual([`Yard ${written}`, `Yard ${written}`])
+  })
+
+  it('keep each of the two joiners between two letters, and lose it at an end, beside a blank and where three stand in a row', () => {
+    for (const joiner of [NON_JOINER, JOINER]) {
+      expect(bothOf(`a${joiner}b`)).toEqual([`a${joiner}b`, `a${joiner}b`])
+      expect([`${joiner}ab`, `ab${joiner}`, `a ${joiner}b`, `a${joiner} b`, `a${joiner.repeat(3)}b`].flatMap(bothOf)).toEqual(['ab', 'ab', 'ab', 'ab', 'a b', 'a b', 'a b', 'a b', 'ab', 'ab'])
+    }
+  })
+
+  it('hold no sign that draws nothing: of more than 4,000 such signs, each between two letters, before them and after them, none stays but the two joiners between the two letters', () => {
+    const DRAWS_NOTHING = /[\p{Default_Ignorable_Code_Point}\u2800\ufff9-\ufffb]/u
+    const stays: string[] = []
+    let signs = 0
+    for (let code = 0; code <= 0x10ffff; code += 1) {
+      if (code >= 0xd800 && code <= 0xdfff) continue
+      const one = sign(code)
+      if (!DRAWS_NOTHING.test(one)) continue
+      signs += 1
+      for (const [where, text] of [['between', `a${one}b`], ['before', `${one}ab`], ['after', `ab${one}`]]) {
+        const [name, about] = bothOf(text)
+        if (name !== 'ab' || about !== 'ab') stays.push(`${code.toString(16)} ${where}`)
+      }
+    }
+    expect(signs).toBeGreaterThan(4000)
+    expect(stays).toEqual(['200c between', '200d between'])
+  })
+
+  it('are measured without such signs: 39 letters, five fillers and a letter are a name of 40 letters, and 119 fillers before a word leave the word whole', () => {
+    expect(nameOfFile(`${'n'.repeat(39)}${FILLER.repeat(5)}m`)).toBe(`${'n'.repeat(39)}m`)
+    expect(sentenceOf(`${FILLER.repeat(119)}Lanterns`)).toBe('Lanterns')
+  })
+
+  it('are none where nothing of them draws: the pack then goes by the name of its folder', () => {
+    const said = taken(readManifest(file({ name: FILLER.repeat(40), about: `${FILLER} ${JOINER}` })))
+    expect([said.name, said.about]).toEqual(['', ''])
+    expect(nameOf(said, 'lantern-yard')).toBe('lantern-yard')
+  })
+
+  it('end a sentence that is cut with the mark of a cut inside its 120 characters, and leave one of 120 as it is', () => {
+    expect(sentenceOf('s'.repeat(121))).toBe(`${'s'.repeat(119)}…`)
+    expect(sentenceOf('s'.repeat(120))).toBe('s'.repeat(120))
+  })
+
+  it('end a sentence that is cut inside a joined emoji with a whole picture and the mark', () => {
+    expect(sentenceOf(`${'s'.repeat(116)}${FAMILY}`)).toBe(`${'s'.repeat(116)}${sign(0x1f468)}…`)
+  })
+
+  it('cut a name of more than 40 characters with no mark, and leave no joiner at its end', () => {
+    expect(nameOfFile('n'.repeat(41))).toBe('n'.repeat(40))
+    expect(nameOfFile(`${'n'.repeat(39)}${JOINER}mm`)).toBe('n'.repeat(39))
+  })
+
+  it('read 3,000 seeded names and sentences of plain letters, digits, blanks and marks as a line of the file is read, to the byte', () => {
+    const PLAIN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789      .,;:!?()[]<>&\'"/-_+=*#%@$^`~|\\{}'
+    let state = 2721
+    const below = (most: number): number => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      return Math.floor((state / 4294967296) * most)
+    }
+    const written = (most: number): string => Array.from({ length: 1 + below(most) }, () => PLAIN[below(PLAIN.length)]).join('')
+    const differs: string[] = []
+    for (let at = 0; at < 3000; at += 1) {
+      const [name, about] = [written(PACK_LIMITS.name), written(120)]
+      const said = taken(readManifest(file({ name, about })))
+      if (said.name !== lineOf({ name }, 'name', PACK_LIMITS.name, []) || said.about !== lineOf({ about }, 'about', 120, [])) differs.push(`${name} | ${about}`)
+    }
+    expect(differs).toEqual([])
   })
 })

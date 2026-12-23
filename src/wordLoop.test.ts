@@ -66,6 +66,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('a film or a GIF that plays again', ['docs/ui-kit.md', 'src/commands/defs/file.ts', 'src/export/dialog/OptionsPanel.tsx', 'src/export/dialog/formats.ts', 'src/export/dialog/settings.ts', 'src/ui/tutorials/Clip.tsx']),
   ...kept('a closed outline, as three.js and an STL file say it', ['src/scene/nodes/NodeHighlight.tsx', 'src/solid/model/testing/figures.ts']),
   ...kept('the map of the code: the check, a run, outlines, films and the loops of a program', ['docs/ARCHITECTURE.md']),
+  ...kept('what a pack that comes with the app says of itself: the cycle of an agent, and a person whom an agent waits on', ['src/extend/packs/shippedSmallFiles.kept.txt']),
   ...kept('the record of what changed: it may say which word a connector from a shape to itself gave up', [WRITTEN_ANEW]),
   ...kept('the loop itself, the line from a shape out to another and back: the picked one in the status line, why a hand makes none, and what is said while an end of one or a square of its width is dragged and after', ['src/ui/chrome/hints.ts'], /Loop from |a loop from |No more loops fit|No room for a loop |No loop between |to make the loop|makes a loop|the loop there|the loop at |of the loop is on |The loop no longer passes |a thinner loop/),
   ...kept('the loop itself, the line from a shape out to another and back: what the plate of a square that sets its width says where another one holds it', ['src/scene/handles/readoutText.ts'], /held by another loop/),

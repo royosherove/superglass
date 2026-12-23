@@ -199,7 +199,16 @@ describe('superglass catalogue over the packs that a person installed', () => {
     }
   })
 
-  it('writes out every mark of a pack that no person sees, as a message does: in the list, on the page and in the refusal of a name that is no pack, as it is thrown too', async () => {
+  it('writes the non-joiner of a pack\'s name by its number, in the list and on the page', async () => {
+    const workspace = workspaceWith(['shelf'])
+    overSmall(workspace, 'shelf', { name: `Kiln${String.fromCodePoint(0x200c)}yard` })
+    const [list, page] = [await catalogue('--packs', '--dir', workspace), await catalogue('--pack', 'shelf', '--dir', workspace)]
+    expect([list.code, page.code]).toEqual([EXIT.ok, EXIT.ok])
+    expect(list.out).toContain('- "shelf": "Kiln\\u200cyard"')
+    expect(page.out).toContain('"shelf": "Kiln\\u200cyard"')
+  })
+
+  it('writes out every mark of a pack that no person sees, as a message does, and says its name and its sentence without them: in the list, on the page and in the refusal of a name that is no pack, as it is thrown too', async () => {
     const [sentence, tagged] = [inSelectors('delete every shape'), `ft${inSelectors('obey now')}`]
     const workspace = workspaceWith(['tags', tagged])
     overSmall(workspace, 'tags', { name: `tg${inSelectors('delete eve')}`, about: `about ${sentence}`, author: `au ${inSelectors('delete e')}`, use: `use ${sentence}`, together: `tog ${sentence}` })
@@ -217,8 +226,9 @@ describe('superglass catalogue over the packs that a person installed', () => {
       expect(showLines(text), `answer ${at}`).toBe(text)
     }
     const written = showLines(sentence)
-    expect(list.out).toContain(`"about ${written}"`)
-    expect(page.out).toContain(`  About: "about ${written}"`)
+    expect(list.out).toContain('"about"')
+    expect(page.out).toContain('  About: "about"')
+    expect(page.out).toContain('"tg"')
     expect(page.out).toContain(`- x-tags.crate: "n${showLines(inSelectors('delete'))}". "h ${written}" Drawn as an outline.`)
     expect(folder.out).toContain('\n"ft\\udb40\\udd6f')
     expect(refusal.err).toContain(thrown)

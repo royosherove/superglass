@@ -11,10 +11,10 @@ import { shapeNameOf } from '../../drop/words'
 import { EXTENSION_LIMITS } from '../../extend/format'
 import { askIcons, ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
-import { AN_ICON_SET, seenLine } from '../../extend/packs/manifest'
+import { AN_ICON_SET, seenLine, wordsShown } from '../../extend/packs/manifest'
 import { boundedTo } from '../../extend/packs/sentence'
+import { shown, withoutEachThatDrawsNothing } from '../../extend/packs/whatDraws'
 import { cutTo } from '../../factory/traces/names'
-import { withoutLoneHalves } from '../../model/line'
 import type { OwnShape } from './bodies'
 
 /** How many characters of a pack's own name, and of its folder's, are shown. */
@@ -24,72 +24,11 @@ const NAME_MOST = 40
 const FOLDER_END = 20
 
 /**
- * The signs that draw nothing, as the inside of a character class: each is one that Unicode says is ignored where
- * it stands (the signs that join signs, the fillers of Hangul, the selectors of variation, the tags), the Braille
- * pattern with no dot (U+2800), which is a sign and no blank and draws nothing, or one of the three signs of an
- * annotation between lines (U+FFF9 to U+FFFB), which only say where such a note begins, turns and ends.
+ * A pack's own name as it is shown: one line of `NAME_MOST` characters at the most, read as the reader of a pack's
+ * small file reads it. A longer one is cut and says so by its last character.
  */
-const DRAWS_NOTHING = String.raw`\p{Default_Ignorable_Code_Point}\u2800\ufff9-\ufffb`
-
-/** A text of which nothing shows: each of its signs draws nothing or is a blank. */
-const SHOWS_NOTHING = new RegExp(String.raw`^[${DRAWS_NOTHING}\p{White_Space}]*$`, 'u')
-
-/** A text as it is, or none where nothing of it shows. */
-const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
-
-/** A letter that shows, an accent that shows, and a picture mark. */
-const LETTER = String.raw`(?![${DRAWS_NOTHING}])\p{L}`
-const LETTER_OR_ACCENT = String.raw`(?![${DRAWS_NOTHING}])[\p{L}\p{M}]`
-const PICTURE = String.raw`\p{Extended_Pictographic}`
-
-/**
- * Where a sign that draws nothing changes how the signs beside it are drawn, and so stays: what an honest pack
- * writes draws as it is written. Each line is one such sign, by what stands before it and after it.
- */
-const STAYS = [
-  // A joiner between two letters (Persian and Hindi write one) and between the pictures of one emoji.
-  String.raw`(?<=${LETTER_OR_ACCENT})[\u200c\u200d](?=${LETTER})`,
-  String.raw`(?<=[${PICTURE}\p{Emoji_Modifier}]\ufe0f?)\u200d(?=${PICTURE})`,
-  // The selector that draws a mark as a picture or as a letter, after a picture mark and in a key cap.
-  String.raw`(?<=${PICTURE})[\ufe0e\ufe0f]`,
-  String.raw`(?<=[0-9#*])\ufe0f(?=\u20e3)`,
-  // A selector of a variant after an ideograph; one after a Mongolian letter, and the vowel separator there.
-  String.raw`(?<=\p{Ideographic})\p{Variation_Selector}`,
-  String.raw`(?<=(?=\p{L})\p{Script=Mongolian})[\p{Variation_Selector}\u180e]`,
-  // The tag letters of a flag, after its black flag: a line keeps those of the three flags alone.
-  String.raw`(?<=\u{1f3f4}[\u{e0020}-\u{e007e}]{0,5})[\u{e0020}-\u{e007f}]`,
-  // The Braille pattern with no dot between two signs of braille: the blank between two words.
-  String.raw`(?<=[\u2801-\u28ff])\u2800(?=[\u2801-\u28ff])`,
-].join('|')
-
-const GOES = String.raw`(?!${STAYS})[${DRAWS_NOTHING}]`
-const BLANK = /\p{White_Space}/u
-
-/** A run of signs that go, with the blanks between them and after them. */
-const RUN_THAT_GOES = new RegExp(String.raw`(?:${GOES})+(?:\p{White_Space}*(?:${GOES})+)*\p{White_Space}*`, 'gu')
-
-/**
- * A line without the signs that draw nothing, wherever they stand. Where blanks stood in a run of them one blank
- * is left, and none after a blank or at an end of the line.
- */
-function withoutWhatDrawsNothing(line: string): string {
-  return line.replace(RUN_THAT_GOES, (run, at: number) => (BLANK.test(line[at - 1] ?? ' ') ? '' : (BLANK.exec(run)?.[0] ?? ''))).trim()
-}
-
-/**
- * A text of a pack as one line of what a person sees, `most` characters at the most: half of a pair of
- * surrogates and the signs that draw nothing are out before it is measured. A longer one is cut and says so by
- * its last character; a sign that stayed for the sake of what was cut after it goes too.
- */
-function lineShown(text: string, most: number): string {
-  const line = withoutWhatDrawsNothing(seenLine(withoutLoneHalves(text)))
-  const within = boundedTo(line, most)
-  return within === line ? line : withoutWhatDrawsNothing(within)
-}
-
-/** A pack's own name as it is shown: one line of `NAME_MOST` characters at the most. */
 export function ownNameShown(name: string): string {
-  return lineShown(name, NAME_MOST)
+  return wordsShown(name, NAME_MOST, boundedTo)
 }
 
 /**
@@ -97,7 +36,7 @@ export function ownNameShown(name: string): string {
  * a server sends. None where what came is no text.
  */
 export function ownSentenceShown(about: unknown): string {
-  return typeof about === 'string' ? lineShown(about, EXTENSION_LIMITS.about) : ''
+  return typeof about === 'string' ? wordsShown(about, EXTENSION_LIMITS.about, boundedTo) : ''
 }
 
 /**
@@ -119,13 +58,11 @@ function folderShown(folder: string): string {
   return `${cutTo(folder, NAME_MOST - FOLDER_END - 1)}…${/^[\udc00-\udfff]/.test(end) ? end.slice(1) : end}`
 }
 
-const EACH_THAT_DRAWS_NOTHING = new RegExp(`[${DRAWS_NOTHING}]`, 'gu')
-
 /**
  * A pack's name as it is held against another's: without the signs that draw nothing, also those that stay in
  * the name as it is shown, and in lower case. Two names that a person cannot tell apart are one name here.
  */
-const nameCompared = (pack: Pick<Pack, 'id' | 'name'>): string => packNameOf(pack).replace(EACH_THAT_DRAWS_NOTHING, '').toLowerCase()
+const nameCompared = (pack: Pick<Pack, 'id' | 'name'>): string => withoutEachThatDrawsNothing(packNameOf(pack)).toLowerCase()
 
 /**
  * What a pack is called among the packs listed with it: its name, and its folder's name after it where another

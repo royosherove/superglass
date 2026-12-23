@@ -69,7 +69,7 @@ the answer names the file and no line number:
 
 ```
 The keys of these 5 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
-The spec also asks for 5 things that are not in this folder:
+The spec also asks for 5 things that this folder does not meet:
   factory.yaml, line 7: the transitions of the blueprint never lead from start to end.
   factory.yaml, line 13: the worker "thrower" is named here, and the folder has no worker of that name.
   factory.yaml, line 15: this transition goes to "yard". No stage at this level has that name, and it is not "end".
@@ -85,7 +85,7 @@ no line number:
 
 ```
 The keys of these 9 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
-The spec also asks for 8 things that are not in this folder:
+The spec also asks for 8 things that this folder does not meet:
   factory.yaml, line 8: the worker "picker" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.
   workers/picker/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.
   automations/at-dawn/automation.md, line 3: the stage "cellar" is named here, and the blueprint has no stage of that name.
@@ -338,7 +338,7 @@ you left out.
   the top of a file. `kind` is `unknownKey`, `missingKey` or `otherValue`. A key is cut as a value of
   `factory` is. The keys of one thing are 200 characters together at the most: where they are longer, the
   keys nearest the top are left out and `keysLeftOut` counts them.
-- `acrossFiles`: with `--dry-run`, what the spec asks for that is not in the folder, as `{ found, things }`.
+- `acrossFiles`: with `--dry-run`, what the spec asks for that the folder does not meet, as `{ found, things }`.
   `found` is how many things were found: `found: 0` does not say that the spec takes the folder. `things`
   has the first 1,000, each as `{ file, line, kind, sentence }`. `kind` is `workerNotThere`, `runnerNotThere`,
   `wayOnToNoStage`, `endNotReached`, `noRubric`, `blueprintWorkerNotForeman`, `spawnableByWithBlueprint`,
@@ -357,7 +357,7 @@ you left out.
 
 | Exit code | Means |
 | --- | --- |
-| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted. What the spec refuses in the keys of the files, and what it asks for that is not in the folder, change no exit code |
+| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted. What the spec refuses in the keys of the files, and what it asks for that the folder does not meet, change no exit code |
 | 1 | failed: the command cannot come back to the folder that it was started in (run it from another folder), or that folder was moved or replaced meanwhile (run it again) |
 | 2 | the options do not go together |
 | 3 | there is no such folder |

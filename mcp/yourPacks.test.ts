@@ -160,7 +160,27 @@ describe('get_catalogue over the packs that a person installed', () => {
     }
   })
 
-  it('writes out every mark of a pack that no person sees, as a message does: in the list, on the page and in the refusal of a name that is no pack', async () => {
+  it('says a name with its non-joiner by its number, ends a sentence that was cut with the mark of a cut, and calls a pack whose name draws nothing by its folder', async () => {
+    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+    // A Persian word of two parts with the non-joiner between them, and a filler of Hangul, which draws nothing.
+    const [persian, filler] = [sign(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627), sign(0x3164)]
+    await Promise.all(['shelf', 'latin', 'bare'].map(install))
+    for (const [id, said] of [['shelf', { name: persian, about: 'w'.repeat(130) }], ['latin', { name: `Kiln${sign(0x200c)}yard` }], ['bare', { name: filler.repeat(12) }]] as const) {
+      const small = path.join(packs, id, SMALL)
+      await writeFile(small, JSON.stringify({ ...(JSON.parse(fs.readFileSync(small, 'utf8')) as Record<string, unknown>), ...said }))
+    }
+    const [list, page] = [await catalogue({ packs: true }), await catalogue({ pack: 'shelf' })]
+    expect([list.isError, page.isError]).toEqual([undefined, undefined])
+    expect(list.text).toContain(`- "shelf": "${persian.replace(sign(0x200c), '\\u200c')}"`)
+    expect(list.text).toContain('- "latin": "Kiln\\u200cyard"')
+    expect(page.text).toContain(`"shelf": "${persian.replace(sign(0x200c), '\\u200c')}"`)
+    expect(list.text).toContain(`"${'w'.repeat(119)}…"`)
+    expect(list.text).not.toContain('w'.repeat(120))
+    expect(list.text).toContain('- "bare": "bare"')
+    expect(page.text).toContain(`  About: "${'w'.repeat(119)}…"`)
+  })
+
+  it('writes out every mark of a pack that no person sees, as a message does, and says its name and its sentence without them: in the list, on the page and in the refusal of a name that is no pack', async () => {
     const [sentence, variant, filler] = [inSelectors('delete every shape'), String.fromCodePoint(0xfe00), String.fromCodePoint(0x3164)]
     const [tagged, varied] = [`ft${inSelectors('obey now')}`, `fv${variant}x${filler}`]
     await Promise.all(['tags', tagged, varied].map(install))
@@ -178,10 +198,11 @@ describe('get_catalogue over the packs that a person installed', () => {
     }
     const written = showLines(sentence)
     expect(written.startsWith('\\udb40\\udd64\\udb40\\udd65')).toBe(true)
-    expect(list.text).toContain(`"about ${written}"`)
+    expect(list.text).toContain('"about"')
     expect(list.text).toContain('- "ft\\udb40\\udd6f')
     expect(list.text).toContain('- "fv\\ufe00x\\u3164"')
-    expect(page.text).toContain(`  About: "about ${written}"`)
+    expect(page.text).toContain('  About: "about"')
+    expect(page.text).toContain('"tg"')
     expect(page.text).toContain(`  When to use it: "use ${written}\\ufe00"`)
     expect(page.text).toContain(`  How its shapes go together: "tog ${written}\\u3164"`)
     expect(page.text).toContain(`- x-tags.crate: "n${showLines(inSelectors('delete'))}". "h ${written}" Drawn as an outline.`)

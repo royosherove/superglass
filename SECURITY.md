@@ -524,13 +524,13 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   that is written twice and a mark that a text may not begin with, all but the `schemaVersion` between
   quotation marks even where they are plain. With `--dry-run`, so are the name of a stage, and the name that a
   file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for
-  that is not in the folder. With `--dry-run`, so are a key that the spec does not know and a
+  that the folder does not meet. With `--dry-run`, so are a key that the spec does not know and a
   value where the spec fixes another, with its key. So are the keys above them and above a key that is
   missing, such as the name of a stage or a gate. The files are judged against a copy of the spec's schemas,
   and no schema is read from a folder. No other text of a file is said. In the answer of `--json` a name
   stands whole, with the same marks written out; the factory's name, its `schemaVersion`, the path of what
-  could not be read, the path of a file that names what is not in the folder and each key of a thing that the
-  spec refuses are cut after 200 characters, and the keys
+  could not be read, the path of a file in which the folder does not meet what the spec asks and each key
+  of a thing that the spec refuses are cut after 200 characters, and the keys
   of one such thing are no more than 200 characters together.
 - **What the app's own page is handed.** The server lists the factory folders that you copied into
   `open-factory` of the workspace: each folder there that is no link and holds a plain `factory.yaml` at its

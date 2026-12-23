@@ -338,16 +338,17 @@ function lackSaid(finding: AcrossFinding): string {
 }
 
 /**
- * What a folder lacks across its files, as the answer prints it after the check of the keys: how many things,
- * then a line each for the first of them, then how many more there are and where they are named. Nothing where
- * the folder lacks nothing.
+ * What the spec asks for across the files of a folder and the folder does not meet, as the answer prints it
+ * after the check of the keys: how many things, then a line each for the first of them, then how many more
+ * there are and where they are named. A thing may be missing, or be in the folder against a rule. Nothing
+ * where nothing was found.
  */
 export function acrossFilesSaid({ found, kept }: AcrossFiles, limits: SpecFindingsLimits = SPEC_FINDINGS_LIMITS): string[] {
   if (found === 0) return []
   const printed = kept.slice(0, limits.printed)
   const more = found - printed.length
   return [
-    `The spec also asks for ${counted(found, 'thing')} that ${found === 1 ? 'is' : 'are'} not in this folder:`,
+    `The spec also asks for ${counted(found, 'thing')} that this folder does not meet:`,
     ...printed.map((finding) => `  ${unreadableSaid({ path: finding.file, line: finding.line, reason: lackSaid(finding) })}`),
     ...(more > 0 ? [`  and ${formatCount(more)} more: --json names ${found > kept.length ? `the first ${formatCount(kept.length)} of them` : 'them'}.`] : []),
   ]

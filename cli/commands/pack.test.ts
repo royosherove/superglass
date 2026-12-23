@@ -359,7 +359,7 @@ describe('superglass pack check', () => {
     expect(paged).toEqual({ ...plain, page: `${(await check(HELLO, '--page')).out}\n` })
   })
 
-  it('says with --json the page that --page prints, letter for letter, of a pack that has marks that nobody sees in its name, its author and the name of an icon', async () => {
+  it('says with --json the page that --page prints, letter for letter, of a pack that has marks that nobody sees in its name, its author and the name of an icon: written out in the author and the icon, left out of the name', async () => {
     // Made from their numbers: a selector of a variant, two fillers of Hangul and the mark that begins a note between lines.
     const unseen = [0xe0100, 0x115f, 0x3164, 0xfff9].map((code) => String.fromCodePoint(code)).join('')
     const folder = await copyOfHello('page-unseen', { name: `Un${unseen}seen`, author: `Some${unseen}one` })
@@ -368,7 +368,28 @@ describe('superglass pack check', () => {
     const { page } = JSON.parse((await check(folder, '--json', '--page')).out) as { page: string }
     expect(page).toBe(`${printed}\n`)
     expect(showLines(page)).toBe(page)
-    expect(page.split(showLines(unseen))).toHaveLength(4)
+    expect(page.split(showLines(unseen))).toHaveLength(3)
+    expect(page).toContain('Unseen')
+  })
+
+  it('says a name with its non-joiner by its number, ends a sentence that was cut with the mark of a cut, and calls a pack whose name draws nothing by its folder', async () => {
+    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+    // A Persian word of two parts with the non-joiner between them, and a filler of Hangul, which draws nothing.
+    const [persian, filler] = [sign(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627), sign(0x3164)]
+    const shelf = await check(await copyOfHello('shelf', { name: persian, about: 'w'.repeat(130) }))
+    expect(shelf.code).toBe(EXIT.ok)
+    expect(shelf.out).toContain(`"shelf": "${persian.replace(sign(0x200c), '\\u200c')}"`)
+    expect((await check(await copyOfHello('latin', { name: `Kiln${sign(0x200c)}yard` }))).out).toContain('"latin": "Kiln\\u200cyard"')
+    expect(shelf.out).toContain(`${'w'.repeat(119)}…`)
+    expect(shelf.out).not.toContain('w'.repeat(120))
+    const bare = await check(await copyOfHello('bare', { name: filler.repeat(12) }))
+    expect(bare.code).toBe(EXIT.ok)
+    expect(bare.out).toContain('"bare": "bare"')
+  })
+
+  it('refuses a pack whose name reads as the name of the app once the signs that draw nothing are out of it', async () => {
+    const named = await check(await copyOfHello('filled', { name: `Super${String.fromCodePoint(0x3164)}glass` }))
+    expect(named).toMatchObject({ code: EXIT.failed, out: '"filled": "Superglass", release "1.0.0"\n  Fault: Superglass is the app\'s own name. Give your pack another name.\nSuperglass does not take this pack: 1 fault.' })
   })
 
   it('says on the page how to open the example drawing only where a file of that name lies in the folder, and not where it is a link', async () => {

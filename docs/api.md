@@ -3767,7 +3767,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
   pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
   file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
-  `release` (20) are one line each and may be left out; `brings` may not. A pack may also say `use`, when to
+  `release` (20) are one line each and may be left out; `brings` may not. A longer `name` or `about` is cut,
+  and a cut `about` ends with `…`. Characters that draw nothing are left out of both before they are
+  measured; a joiner between two letters or between the pictures of one emoji stays. A pack may also say `use`, when to
   use it (160), and `together`, how its shapes go together (240): one line each. The packs that come with
   Superglass show them on their pages (`builtin/README.md`, "The packs"); of a pack in a workspace they are
   read and not shown. A pack may also say `author` (60) and `license` (40, a word such as `MIT`), one line each,

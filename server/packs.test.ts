@@ -285,6 +285,20 @@ describe('GET /api/packs', () => {
     expect(mark).toMatch(/^[0-9a-f]{16}$/)
   })
 
+  it('says a name with its joiner between two letters, ends a sentence that it cuts with the mark of a cut, and calls a pack whose name draws nothing by its folder', async () => {
+    const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+    // A Persian word of two parts with the non-joiner between them, and a filler of Hangul, which draws nothing.
+    const [persian, filler] = [sign(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627), sign(0x3164)]
+    const small = (said: Record<string, unknown>): string => JSON.stringify({ ...(JSON.parse(SMALL_FILE) as Record<string, unknown>), ...said })
+    await lay('shelf/superglass-pack.json', small({ name: persian, about: 'w'.repeat(130) }))
+    await lay('shelf/icons/crate.svg')
+    await lay('bare/superglass-pack.json', small({ name: filler.repeat(12) }))
+    await lay('bare/icons/crate.svg')
+    const [shelf, bare] = [await pack('shelf'), await pack('bare')]
+    expect([shelf.name, shelf.about, shelf.icons, shelf.faults]).toEqual([persian, `${'w'.repeat(119)}…`, ['crate'], []])
+    expect([bare.name, bare.icons, bare.faults]).toEqual(['bare', ['crate'], []])
+  })
+
   it('takes a folder of .svg files with no small file as a pack of icons under its folder\'s name', async () => {
     await lay('My icons/router.svg')
     await lay('My icons/Load balancer.SVG')

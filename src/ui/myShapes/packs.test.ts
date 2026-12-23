@@ -431,7 +431,7 @@ describe('the signs that draw nothing, in the name and the sentence of a pack', 
     ['two words of braille with the pattern with no dot between them', sign(0x2813, 0x2811, 0x2800, 0x2807, 0x2815)],
   ]
 
-  it('are left out wherever they stand: of more than 4,000 such signs, each between two letters, before them and after them, none stays in a name or a sentence but the joiner (U+200D) between the two letters', () => {
+  it('are left out wherever they stand: of more than 4,000 such signs, each between two letters, before them and after them, none stays in a name or a sentence but a joiner (U+200C, U+200D) between the two letters', () => {
     const signs = swept()
     expect(signs.length).toBeGreaterThan(4000)
     const stays: string[] = []
@@ -440,7 +440,7 @@ describe('the signs that draw nothing, in the name and the sentence of a pack', 
         for (const [what, said] of [['name', ownNameShown(text)], ['sentence', ownSentenceShown(text)]]) if (said !== 'ab') stays.push(`${one.codePointAt(0)!.toString(16)} ${where} in a ${what}`)
       }
     }
-    expect(stays).toEqual(['200d between in a name', '200d between in a sentence'])
+    expect(stays).toEqual(['200c between in a name', '200c between in a sentence', '200d between in a name', '200d between in a sentence'])
   })
 
   it.each(HONEST)('stay where an honest pack writes them: %s is shown as it is written', (_, written) => {
@@ -508,6 +508,16 @@ describe('the signs that draw nothing, in the name and the sentence of a pack', 
     ['a name of one joined picture', FAMILY, sign(0x1f468)],
   ])('call %s and a plain name beside it by their names alone', (_, honest, plain) => {
     expect(calledBeside(honest, plain)).toEqual([ownNameShown(honest), plain])
+  })
+
+  it('show a Persian word of two parts with the non-joiner between them to the unit, as a name and as a sentence', () => {
+    const persian = sign(0x06a9, 0x062a, 0x0627, 0x0628, 0x200c, 0x0647, 0x0627)
+    expect([ownNameShown(persian), ownSentenceShown(persian)]).toEqual([persian, persian])
+  })
+
+  it('tell two packs apart by their folders where their names differ by a non-joiner between two letters alone', () => {
+    const joined = `Kiln${sign(0x200c)}yard`
+    expect(calledBeside('Kilnyard', joined)).toEqual(['Kilnyard (one)', `${joined} (two)`])
   })
 })
 
