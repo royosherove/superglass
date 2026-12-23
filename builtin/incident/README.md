@@ -1,14 +1,14 @@
 # Incident response
 
-The shapes of an incident response playbook: what went wrong, the parts of the response and the evidence.
+The shapes of an incident response playbook: what went wrong, the parts of the response, the actions and the evidence.
 
 **When to use it.** To draw how a team answers a security incident and to walk it in an exercise. The steps, forks, signals and people are shapes of the other
 packs.
 
-**How the shapes go together.** An Incident stands before the first Response phase, and the phases follow in a row. Evidence is what is kept. A STRIDE mark of
-Threat modelling, grouped with an Incident, says its kind.
+**How the shapes go together.** An Incident stands before the first Response phase, and the phases follow in a row. A Response action is a step that changes the
+system. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.
 
-- Pack `incident`: 3 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `incident`: 4 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Incident response.
 - In the advanced UI: the Library, under Incident response.
 - From a terminal: `superglass catalogue --pack incident` prints this page.
@@ -20,12 +20,13 @@ Threat modelling, grouped with an Incident, says its kind.
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
-  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
+  the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Network](../network/README.md),
   [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
-- These 3 look the same in every [icon set](../README.md#an-icon-set): 2 are plain outlines with their names, and no set has a picture of the zone.
+- These 4 look the same in every [icon set](../README.md#an-icon-set): 3 are plain outlines with their names, and no set has a picture of the zone.
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
@@ -35,6 +36,8 @@ Threat modelling, grouped with an Incident, says its kind.
   - Outline: box. Takes no part when a diagram runs.
 - **Response phase** (`incident-phase`): One part of a response, such as containment: its steps stand inside.
   - Outline: zone, which holds other shapes.
+- **Response action** (`incident-action`): A step that changes the system, such as switching a key off.
+  - Outline: rounded box. Label: Action.
 - **Evidence** (`incident-evidence`): Something kept as proof of what happened.
   - Outline: box. Takes no part when a diagram runs.
 

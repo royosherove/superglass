@@ -2,9 +2,9 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Incident response",
-  "about": "The shapes of an incident response playbook: what went wrong, the parts of the response and the evidence.",
+  "about": "The shapes of an incident response playbook: what went wrong, the parts of the response, the actions and the evidence.",
   "use": "To draw how a team answers a security incident and to walk it in an exercise. The steps, forks, signals and people are shapes of the other packs.",
-  "together": "An Incident stands before the first Response phase, and the phases follow in a row. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.",
+  "together": "An Incident stands before the first Response phase, and the phases follow in a row. A Response action is a step that changes the system. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.",
   "bar": false,
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }

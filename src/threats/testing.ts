@@ -1,5 +1,7 @@
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
-import type { ArchDocument, ID } from '../model/types'
+import { group } from '../model/group'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { INCIDENT, STRIDE_MARK } from './stride'
 
 /** The concept of the pack's own trust boundary. */
 export const TRUST_BOUNDARY = 'threat-trust-boundary'
@@ -41,6 +43,37 @@ export function made(layers: readonly ID[] = ['ground']): Made {
       return id
     },
   }
+}
+
+/** A shape of a kind with its words, which a row says after the making. */
+export function laid(d: Made, id: ID, layer: ID, concept: string | undefined, label: string): NodeItem {
+  const shape = d.doc.nodes[d.shape(id, layer, 0, 0)]
+  shape.concept = concept
+  shape.label = label
+  return shape
+}
+
+/** A small lending library: a desk and a shelf in the hall, a catalogue in the back room. */
+export function library(): Made {
+  const d = made(['hall', 'back'])
+  d.shape('desk', 'hall', 0, 0)
+  d.shape('shelf', 'hall', 300, 0)
+  d.shape('catalogue', 'back', 0, 0)
+  return d
+}
+
+/** The library with four STRIDE marks: one at the desk, one with an Incident in its group, one in no group and one whose label names no kind. */
+export function markedLibrary(): Made {
+  const d = library()
+  laid(d, 'm1', 'hall', STRIDE_MARK, 'S T')
+  laid(d, 'loss', 'back', INCIDENT, 'Cards copied')
+  laid(d, 'm2', 'back', STRIDE_MARK, 'Spoofing')
+  laid(d, 'm3', 'hall', STRIDE_MARK, 'D')
+  laid(d, 'm4', 'hall', STRIDE_MARK, 'SE')
+  group(d.doc, ['desk', 'm1'], 'g')
+  group(d.doc, ['loss', 'm2'], 'h')
+  group(d.doc, ['shelf', 'm4'], 'k')
+  return d
 }
 
 /** Three layers, named from the lowest up, with a trust boundary and one shape in it on each, a flow down from each to the next and one back up. */

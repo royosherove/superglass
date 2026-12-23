@@ -23,7 +23,8 @@ const GROUPS: readonly { level: ThreatRow['level']; heading: string }[] = [
   { level: 'hint', heading: 'Ideas' },
 ]
 
-const counted = (count: number, one: string, several: string): string => `${count} ${count === 1 ? one : several}`
+/** A count with its word: "1 shape", "3 shapes". */
+export const counted = (count: number, one: string, several: string): string => `${count} ${count === 1 ? one : several}`
 
 /**
  * A shape or a level as a sentence of the list names it: its name, or its id where it has none, on one line,

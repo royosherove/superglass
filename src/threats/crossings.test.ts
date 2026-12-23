@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { contentOf } from '../model/diagrams'
 import type { ArchDocument, ID } from '../model/types'
+import { loadSample, SAMPLES } from '../samples'
 import { threatsAndFixes } from '../samples/bikeShare/threats'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
+import { drawingsOf } from './check'
 import { LEAST_TRUSTED_ON_TOP, readingOf, readingsOf } from './crossings'
 import type { Flow } from './crossings'
 import { lineIn } from './linesTesting'
-import { made } from './testing'
+import { INCIDENT } from './stride'
+import { made, notesOverLevels } from './testing'
 import type { Made } from './testing'
 
 /** The one flow of a drawing that has one connector. */
@@ -195,6 +198,90 @@ describe('the shipped example of threats and fixes', () => {
   it('every connector is read, and on its one layer every flow stays on its level', () => {
     expect(flows.map((flow) => flow.connector)).toEqual(Object.keys(drawing.edges))
     expect(new Set(flows.map((flow) => `${flow.move} ${flow.trust} ${flow.past.length}`))).toEqual(new Set(['stays same 0']))
+  })
+})
+
+describe('a line that begins or ends at an Incident', () => {
+  /** The kind of another shape of the Incident's own pack. */
+  const EVIDENCE = 'incident-evidence'
+
+  /** A trust boundary with a pump in it and, outside it, a shape of the kind given: a plain shape where none is. */
+  function struck(outside?: string): Made {
+    const d = made()
+    d.zone('cell', 'ground', [0, 0, 1000, 1000])
+    d.shape('pump', 'ground', 0, 0)
+    d.shape('leak', 'ground', 3000, 0)
+    if (outside !== undefined) d.doc.nodes.leak.concept = outside
+    return d
+  }
+
+  const connectors = (drawing: ArchDocument): ID[] => readingOf(drawing).flows.map((flow) => flow.connector)
+
+  it('is no flow of the reading, whichever of its ends the Incident is: into the boundary and out of it, nothing crosses', () => {
+    const d = struck(INCIDENT)
+    d.flow('leak', 'pump')
+    d.flow('pump', 'leak')
+    expect(readingOf(d.doc).flows).toEqual([])
+  })
+
+  it('the same line from a plain shape, and from the Evidence of the same pack, is a flow that goes into the boundary', () => {
+    for (const outside of [undefined, EVIDENCE]) {
+      const d = struck(outside)
+      d.flow('leak', 'pump')
+      expect(crossed(onlyFlow(d.doc)), outside).toEqual(['in cell'])
+    }
+  })
+
+  it('leaves every other flow, and the boundaries, as they are read with a plain shape in the place of the Incident', () => {
+    const read = (outside?: string) => {
+      const d = struck(outside)
+      d.shape('valve', 'ground', 200, 0)
+      d.shape('yard', 'ground', 3000, 2000)
+      for (const [from, to] of [['yard', 'pump'], ['leak', 'pump'], ['pump', 'valve'], ['valve', 'leak']]) d.flow(from, to)
+      return readingOf(d.doc)
+    }
+    const [plain, withIncident] = [read(), read(INCIDENT)]
+    expect(plain.flows.map((flow) => flow.connector)).toEqual(['yard>pump', 'leak>pump', 'pump>valve', 'valve>leak'])
+    expect(withIncident.flows).toEqual([plain.flows[0], plain.flows[2]])
+    expect(withIncident.boundaries.all).toEqual(plain.boundaries.all)
+  })
+
+  it('down from a layer of its own to the lowest layer is no flow that passes a level', () => {
+    const d = notesOverLevels()
+    expect(connectors(d.doc)).toEqual(['api>store', 'note>store'])
+    d.doc.nodes.note.concept = INCIDENT
+    expect(connectors(d.doc)).toEqual(['api>store'])
+  })
+
+  it('is left out of the reading of a diagram inside a shape as well', () => {
+    const [main, inner] = [struck(), struck(INCIDENT)]
+    for (const d of [main, inner]) d.flow('leak', 'pump')
+    main.doc.nodes.pump.explodesTo = 'within'
+    main.doc.diagrams = { within: { ...contentOf(inner.doc), id: 'within', name: 'Within the pump' } }
+    expect(readingsOf(main.doc).map(({ diagramId, flows }) => [diagramId, flows.length])).toEqual([[null, 1], ['within', 0]])
+  })
+
+  /** The lines of one diagram that begin or end at an Incident. */
+  const atAnIncident = ({ nodes, edges }: Pick<ArchDocument, 'nodes' | 'edges'>): ID[] =>
+    Object.values(edges).filter(({ source, target }) => [source.nodeId, target.nodeId].some((end) => Object.hasOwn(nodes, end) && nodes[end].concept === INCIDENT)).map(({ id }) => id)
+
+  const security = SAMPLES.filter(({ category }) => category === 'security').map(({ id }) => id)
+
+  it('stands in none of the six examples that the tab Security showed before the rule: each is read as it was', () => {
+    const six = ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request']
+    expect(security).toEqual(expect.arrayContaining(six))
+    expect(six.flatMap((id) => drawingsOf(loadSample(id)!).flatMap(({ content }) => atAnIncident(content)))).toEqual([])
+  })
+
+  it('in every example of the tab Security nothing else is left out: the flows are those read with each Incident as a plain shape, but for the lines at one', () => {
+    for (const id of security) {
+      for (const { diagramId, content, reading } of drawingsOf(loadSample(id)!)) {
+        const left = new Set(atAnIncident(content))
+        const nodes = Object.fromEntries(Object.entries(content.nodes).map(([shape, node]) => [shape, node.concept === INCIDENT ? { ...node, concept: undefined } : node]))
+        const plain = readingOf({ ...content, nodes })
+        expect(reading.flows, `${id}, ${diagramId ?? 'the main diagram'}`).toEqual(plain.flows.filter((flow) => !left.has(flow.connector)))
+      }
+    }
   })
 })
 

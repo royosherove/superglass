@@ -408,6 +408,7 @@ threat-or 6d88444dbd7b1951
 threat-step 5a944b5b65e6c19f
 incident-case cf463e997e5eb4b5
 incident-phase 33f22cb1551ccf1d
+incident-action 234bfb118396e2c5
 incident-evidence 6a9f8d7316bf5e7f
 azure-virtual-machines 58db1aae954e28a2
 azure-virtual-machine-scale-sets c7f904f6955bfdaa

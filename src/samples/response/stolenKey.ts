@@ -1,4 +1,6 @@
+import { group } from '../../model/group'
 import type { ArchDocument, NodeFactory } from '../../model/types'
+import { INCIDENT, STRIDE, STRIDE_MARK } from '../../threats/stride'
 import { linkSpec, orbitPose, startDiagram } from '../builder'
 import type { ShapeSpec } from '../builder'
 import { explain } from '../explain'
@@ -13,20 +15,22 @@ import { background, layerTint } from '../palette'
  * Three layers, three bands from north to south:
  *
  *   Who               the roles that hold the steps, never a name
- *   The response      the signal, and four parts in a row, the steps of each one under the other
- *                     (the signal stands west of the first part, with the note under it)
+ *   The response      four parts in a row, the steps of each one under the other; west of the first part
+ *                     the signal, under it the incident with its mark, and the note
  *   What is involved  the things the steps touch; the only layer that says the words of a cloud
  *
- * A part of the response is a zone that only frames its steps. A step is a Human step that says who holds it by
- * the fact `owner`, a role of the layer above, and its explanation opens with that role. A fork is a Decision
+ * The drawing wears the pack Incident response. A part of the response is a Response phase, which frames its
+ * steps. A step that changes the system is a Response action, and every other step a Human step: both say who
+ * holds them by the fact `owner`, a role of the layer above, and their explanations open with that role. The
+ * Incident says what went wrong, and the STRIDE mark in its group says its kinds of threat: the mark stands
+ * south of it, where the 3D view does not hide it. The Evidence is what is kept. A fork is a Decision
  * whose ways out are named by the answers to its question. A key that lay in the open goes on to containing
  * whatever the audit trail shows: only a use that nobody can explain leads to the call for help. A second way
  * leads there from the watch, once the way back to containing has been taken three times. The call for help is
  * no end: from it a stolen key goes on to containing, by a line that joins the first fork's own. Two things below
  * are still planned: they are what a team prepares before the day.
  *
- * Free on purpose: the cell under the signal, west of the first part, and the third row of "Contain" and of
- * "Afterwards".
+ * Free on purpose: the third row of "Afterwards".
  *
  * The one scenario is the story of one key, told along the way that a response usually takes: nothing is
  * checked, and every step works at all hours, so that the walk never waits for a morning. One step has a length
@@ -64,7 +68,14 @@ export const SOURCE = {
   commit: '6e2341d',
 } as const
 
-const NOTE = `Follows the playbook ${SOURCE.playbook} at ${SOURCE.address} (commit ${SOURCE.commit}) in our own words. That it is the playbook for a stolen key is our own reading. A sample, not official advice. Save a copy and make it yours.`
+/** The kinds of threat that the incident is a case of, by their letters in the order of the word. */
+const KINDS = STRIDE.filter((kind) => kind.letter === 'S' || kind.letter === 'E')
+const KINDS_NAMED = KINDS.map((kind) => kind.name.toLowerCase()).join(' and ')
+
+const NOTE = `Follows the playbook ${SOURCE.playbook} at ${SOURCE.address} (commit ${SOURCE.commit}) in our own words. That it is the playbook for a stolen key, a case of ${KINDS_NAMED}, is our own reading. A sample, not official advice. Save a copy and make it yours.`
+
+/** A mark as this drawing lays it: the pack's chip made larger evenly, with a bold letter, so that it is read while the whole sheet is in the window. */
+const MARK = { size: { width: 80, depth: 40 }, style: { bold: true } } as const
 
 export const ROLES = { lead: 'Response lead', account: 'Account owner', application: 'Application owner' } as const
 
@@ -84,7 +95,10 @@ const HELD_BY = {
 type Held = keyof typeof HELD_BY
 
 /** A step that a person does at any hour, held by a role, and what else it does in a run. */
-const step = (key: Held, label: string, at: readonly [number, number], run: Partial<NodeFactory> = {}): ShapeSpec => ({ concept: 'human-step', label, at, factory: { hours: 'always', ...run, facts: { owner: HELD_BY[key] } } })
+const step = (key: Held, label: string, at: readonly [number, number], run: Partial<NodeFactory> = {}, concept = 'human-step'): ShapeSpec => ({ concept, label, at, factory: { hours: 'always', ...run, facts: { owner: HELD_BY[key] } } })
+
+/** A step that changes the system: it runs as any other step does. */
+const action = (key: Held, label: string, at: readonly [number, number]): ShapeSpec => step(key, label, at, {}, 'incident-action')
 
 /** A role above and a thing below take no part in a run: no work comes to them, and no finding asks for a line to them. */
 const OUTSIDE_RUNS = { factory: { role: 'none' } } as const
@@ -109,6 +123,9 @@ const SAID: readonly Explained[] = [
   { shapes: ['application_owner'], says: ['Looks after the program that used the key, here the report job. Gives it a new key.'] },
   { shapes: ['contain'], says: ['Stop the harm: the key can do nothing more.'] },
   { shapes: ['recover'], says: ['Take out all that the stranger left, then get the work going again.'] },
+  { shapes: ['incident'], says: ['What went wrong, as the team names it: a stranger holds an access key of the account. The whole response is for this one thing, and the mark beside it says its kinds of threat.'] },
+  { shapes: ['kinds'], says: [`${KINDS.map((kind) => `${kind.name}: ${kind.means}`).join(' ')} Here a stranger signs in as the report job, and may use the key to get more rights.`] },
+  { shapes: ['evidence'], says: ['Kept as proof of what happened: the old key stays in place, switched off, until the timeline is written. Then it can be deleted.'] },
   { shapes: ['alarm'], says: ['A scanning tool, your cloud provider or a colleague reports an access key where anyone can read it, or a key that does things nobody expects. Either alarm starts the same response.'] },
   held('triage', 'Find out fast how bad it is. First see whether the key still works, then what it is allowed to do, in which accounts, and who has used it. Note each finding at once: the later steps need your notes.'),
   held('used', 'Yes, if the key lay where anyone can read it, used or not: you cannot tell who has copied it. Yes, if a stranger used it. Either way it is switched off now. Only a key that was never in the open, with a use nobody can explain, takes the other way: do not guess, call for help.'),
@@ -143,7 +160,7 @@ export function stolenAccessKey(theme?: string): ArchDocument {
   // A part is drawn before the steps it frames.
   const part = (key: string, label: string, x: number): void =>
     d.shape('response', key, {
-      kind: 'zone',
+      concept: 'incident-phase',
       label,
       at: [x, (Z.first - PART.north + Z.third + PART.south) / 2],
       size: { width: 2 * PART.half, depth: Z.third + PART.south - (Z.first - PART.north) },
@@ -154,18 +171,21 @@ export function stolenAccessKey(theme?: string): ArchDocument {
   part('after', 'Afterwards', X.after)
 
   d.shape('response', 'alarm', { concept: 'alarm', label: 'Key seen in public', at: [X.west, Z.first], factory: { every: DAY } })
+  d.shape('response', 'incident', { concept: INCIDENT, label: 'Stolen access key', at: [X.west, Z.second] })
+  d.shape('response', 'kinds', { concept: STRIDE_MARK, label: KINDS.map((kind) => kind.letter).join(' '), at: [X.west, Z.second + 80], ...MARK })
   d.shape('response', 'note', { kind: 'note', label: NOTE, at: [X.west, Z.third], size: { width: 240, depth: 180 } })
 
   d.shape('response', 'triage', step('triage', 'Triage the alarm', [X.detect, Z.first]))
   d.shape('response', 'used', fork('used', 'Is the key stolen?', [X.detect, Z.second], ['yes', 'cannot tell']))
   d.shape('response', 'help', step('help', 'Call for help', [X.detect, Z.third]))
 
-  d.shape('response', 'switch_off', step('switch_off', 'Switch the key off', [X.contain, Z.first]))
+  d.shape('response', 'switch_off', action('switch_off', 'Switch the key off', [X.contain, Z.first]))
   d.shape('response', 'watch', step('watch', 'Watch for 30 minutes', [X.contain, Z.second], { laps: ROUNDS, takes: 30 * MINUTE }))
+  d.shape('response', 'evidence', { concept: 'incident-evidence', label: 'Switched-off key', at: [X.contain, Z.third] })
 
-  d.shape('response', 'remove', step('remove', 'Remove what was added', [X.recover, Z.first]))
+  d.shape('response', 'remove', action('remove', 'Remove what was added', [X.recover, Z.first]))
   d.shape('response', 'gone', fork('gone', 'Is the stranger gone?', [X.recover, Z.second], ['yes', 'not yet']))
-  d.shape('response', 'new_key', step('new_key', 'Issue a new key', [X.recover, Z.third]))
+  d.shape('response', 'new_key', action('new_key', 'Issue a new key', [X.recover, Z.third]))
 
   d.shape('response', 'timeline', step('timeline', 'Write the timeline', [X.after, Z.first]))
   d.shape('response', 'review', step('review', 'Review without blame', [X.after, Z.second]))
@@ -232,5 +252,7 @@ export function stolenAccessKey(theme?: string): ArchDocument {
 
   d.view('overview', 'Overview', orbitPose([0, 100, 0], 24, 36, 2700))
 
-  return explain(d.build(), SAID)
+  const drawing = d.build()
+  if (group(drawing, ['n_incident', 'n_kinds'], 'kinds_of_incident').length === 0) throw new Error('The mark could not join the group of the incident')
+  return explain(drawing, SAID)
 }

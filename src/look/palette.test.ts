@@ -374,8 +374,10 @@ function unreadable(doc: ArchDocument): string[] {
  * nor the automatic colour is the look's to change.)
  */
 function leftUnreadable(before: ArchDocument, look: Look): string[] {
-  const known = new Set(unreadable(before))
-  return unreadable(applyLook(before, look).doc).filter((one) => !known.has(one))
+  // Held by what is under its bound, without its figure: a wash that a pack gives a zone of its own may be under the bound on every background, by another figure on each.
+  const named = (one: string): string => one.slice(0, one.lastIndexOf(':'))
+  const known = new Set(unreadable(before).map(named))
+  return unreadable(applyLook(before, look).doc).filter((one) => !known.has(named(one)))
 }
 
 describe.each(LOOKS)('the look "%s" on the examples', (look) => {

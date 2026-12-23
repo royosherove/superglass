@@ -1469,13 +1469,15 @@ const THREAT: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]
 ]
 
 /**
- * The three shapes of the pack "Incident response" (builtin/incident), each with the word that is its own: "incident" and "evidence", the whole
- * names of the Incident and the Evidence, which led with an Alarm and a Verifier agent. The Response phase has none: its whole name found nothing
- * before it came, and "response" and "phase" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ * The four shapes of the pack "Incident response" (builtin/incident), each with the word that is its own: "incident" and "evidence", the whole
+ * names of the Incident and the Evidence, which led with an Alarm and a Verifier agent. The Response phase and the Response action have none:
+ * the whole name of each found nothing before it came, and "response", "phase" and "action" lead with what they led with. IN THE PACK'S OWN
+ * ORDER, as the shapes of the pack "Network".
  */
 const INCIDENT_RESPONSE: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['case', ['incident']],
   ['phase', []],
+  ['action', []],
   ['evidence', ['evidence']],
 ]
 
@@ -1802,7 +1804,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([shape, words]): StandsBehind => ({
       commands: [`insert.concept.incident-${shape}`],
       words,
-      why: 'The names and the hints of the three shapes of the pack "Incident response" begin with letters and hold words that led with other rows before the pack came: "inc" with Incoming email, "inci" with Alarm, "evi" with Reviewer, "resp" and "response" with a service of AWS, "phase" with Stage and the phases of a drawing, "proof" with Verifier agent, "wrong" with Watchdog. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name is typed.',
+      why: 'The names and the hints of the four shapes of the pack "Incident response" begin with letters and hold words that led with other rows before the pack came: "inc" with Incoming email, "inci" with Alarm, "evi" with Reviewer, "resp" and "response" with a service of AWS, "phase" with Stage and the phases of a drawing, "action" with Production action, "proof" with Verifier agent, "wrong" with Watchdog. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name is typed.',
     }),
   ),
   {

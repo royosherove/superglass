@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { conceptById, SHIPPED_PACKS } from '../model/defaults'
 import { INCIDENT, kindsOfLabel, kindsSaid, STRIDE, STRIDE_MARK } from './stride'
-import { made, storeys } from './testing'
+import { made } from './testing'
 import type { Made } from './testing'
-import { threatModelTold } from './told'
 
 const lettersOf = (kinds: readonly { letter: string }[]): string => kinds.map((kind) => kind.letter).join('')
 
@@ -134,21 +133,5 @@ describe('the kinds said of the shapes of a diagram', () => {
     laid(d, 'm', 'floor', STRIDE_MARK, 'STRIDE', 'g')
     expect(saidOf(d)).toEqual([])
     expect(saidOf(bakery())).toEqual([])
-  })
-})
-
-describe('the reader of threats, which says no kind yet', () => {
-  /** Three storeys with one more shape in the group of "api": the mark, or a plain shape with the same words. */
-  const told = (concept: string | undefined): string => {
-    const d = storeys()
-    d.doc.nodes.api.groupId = 'g'
-    laid(d, 'm', 'services', concept, 'S E', 'g')
-    return threatModelTold(d.doc).text
-  }
-
-  it('answers a drawing with a STRIDE mark in a group as it answers the same drawing with a plain shape there', () => {
-    expect(told(STRIDE_MARK)).toBe(told(undefined))
-    expect(told(STRIDE_MARK)).toContain('"api"')
-    for (const { name } of STRIDE) expect(told(STRIDE_MARK), name).not.toContain(name)
   })
 })

@@ -27,7 +27,7 @@ const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'ra
 /** The sixteen shapes of the pack "Data platforms" (builtin/data-platforms), which came after the pack "Files and programs": their ids share no beginning, so they are read from the pack. */
 const DATA_PLATFORMS: ReadonlySet<string> = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
 /** The seven shapes of the pack "Threat modelling" (builtin/threat), which came after the pack "Data platforms": every id begins `threat-`. */
-/** The three shapes of the pack "Incident response" (builtin/incident), which came after the pack "Threat modelling": every id begins `incident-`. */
+/** The four shapes of the pack "Incident response" (builtin/incident), which came after the pack "Threat modelling": every id begins `incident-`. */
 const ofThePackThatCameLast = (shape: string): boolean =>
   shape.startsWith('net-') || MEASURES.has(shape) || shape.startsWith('programs-') || DATA_PLATFORMS.has(shape) || shape.startsWith('threat-') || shape.startsWith('incident-')
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)

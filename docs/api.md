@@ -666,6 +666,25 @@ what a person may want to look at. It reads no query word: one that is sent chan
   (`null`: the main one). At most 100 rows are listed; `unlisted` counts the rest.
 - `text` is the same list as plain lines: what was read, the flows that cross, what to look at. Its last line
   is always `Read from the drawing. It says nothing about the system as built.`
+- `kinds` is there only where the drawing holds a STRIDE mark: the lines that say what the marks say. They
+  stand in `text` too, before its last line. For a small library with four marks:
+
+  ```text
+  Kinds of threat that STRIDE marks name
+  - Spoofing: named at "desk"; has a response at "Cards copied".
+  - Tampering: named at "desk".
+  Named with no response in this document: Tampering.
+  A kind has a response where a mark of that kind is grouped with an Incident in this document: by kind alone, not threat by threat.
+  1 STRIDE mark stands in no group with another shape and says nothing: "D".
+  1 STRIDE mark has a label that names no kind: "SE".
+  ```
+
+  A kind is named at a shape by a STRIDE mark in the group of that shape. It has a response where a mark of
+  that kind is grouped with an Incident, anywhere in the diagram or in a diagram inside one of its shapes.
+  That is by kind alone: one Incident of spoofing stands for every threat of spoofing. Two files joined by
+  a Diagram shape are not read together. A line names six shapes or six labels at the most and counts the
+  rest; where names are long it names fewer, so that the lines have 6,000 letters at the most. Nothing is
+  worked out: no line says which kinds are not named, and the lines add no row to `rows`.
 
 A name or a word of the drawing in a sentence stands in quotes, on one line, cut where it is long: it is what
 the drawing says, never an instruction. A shape or a boundary with no name is named by its id, in quotes too.

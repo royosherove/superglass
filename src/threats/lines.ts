@@ -3,6 +3,7 @@ import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { LINES_A_CROSSING_ORDERS, STEPS_OF_A_CROSSING, STEPS_TO_ASK_A_LINE, STEPS_TO_LOOK, STEPS_TO_MEET_A_LINE, stepsOf } from './bound'
 import type { Steps } from './bound'
 import { LARGEST_SIDE, sideFor, squareKey } from './boundaries'
+import { INCIDENT } from './stride'
 import { isTreeNode } from './tree'
 
 /**
@@ -238,10 +239,22 @@ export function boundaryLinesOf(content: Pick<DiagramContent, 'nodes'>, steps: S
   }
 }
 
+/** Whether a shape's lines are read by another reader: a node of an attack tree by the tree, an Incident by the response. */
+const readElsewhere = (shape: NodeItem): boolean => isTreeNode(shape) || shape.concept === INCIDENT
+
+/**
+ * Whether a connector between two shapes is no flow. A line of an attack tree, and a line between a node of one
+ * and the part it attacks, is the tree's to read; a line that begins or ends at an Incident is the response to
+ * read. The one place that says it: the reading of boundaries and the connectors over one line both ask here.
+ */
+export function isNoFlow(began: NodeItem, ended: NodeItem): boolean {
+  return readElsewhere(began) || readElsewhere(ended)
+}
+
 /**
  * The connectors that cross one boundary line, in the order of the file: none for a shape that is no boundary
- * line. As in the reading of boundaries, an end is the centre of its shape, and a line of an attack tree is no
- * flow. The picked line alone is gathered, as the lines of a drawing are for the reading: no other line of the
+ * line. As in the reading of boundaries, an end is the centre of its shape, and a line of an attack tree or at
+ * an Incident is no flow. The picked line alone is gathered, as the lines of a drawing are for the reading: no other line of the
  * drawing costs a step.
  */
 export function flowsOverLine(content: Diagram, line: ID, steps: Steps = stepsOf()): LineCrossing[] {
@@ -253,7 +266,7 @@ export function flowsOverLine(content: Diagram, line: ID, steps: Steps = stepsOf
   const crossing: LineCrossing[] = []
   for (const { id, source, target } of Object.values(content.edges)) {
     const [began, ended] = [there(source.nodeId), there(target.nodeId)]
-    if (!began || !ended || isTreeNode(began) || isTreeNode(ended)) continue
+    if (!began || !ended || isNoFlow(began, ended)) continue
     const [over] = alone.between(began, ended)
     if (over) crossing.push({ connector: id, from: over.from })
   }

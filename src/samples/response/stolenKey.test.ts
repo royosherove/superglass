@@ -4,7 +4,10 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { adviseFactory } from '../../factory/advice'
 import { readFactory } from '../../factory/engine'
 import type { ArchDocument, NodeItem } from '../../model/types'
+import { groupsOf } from '../../model/group'
+import { INCIDENT, STRIDE, STRIDE_MARK, kindsSaid } from '../../threats/stride'
 import { threatModelTold } from '../../threats/told'
+import { SAMPLES } from '../index'
 import { drawingProblems, factoryProblems } from '../standards'
 import { themesUnderTest } from '../testThemes'
 import { ROLES, SOURCE, stolenAccessKey } from './stolenKey'
@@ -18,7 +21,9 @@ const on = (drawing: ArchDocument, layer: string): NodeItem[] => {
   return Object.values(drawing.nodes).filter((node) => node.layerId === id)
 }
 const labels = (shapes: readonly NodeItem[]): string[] => shapes.map((shape) => shape.label)
-const steps = (drawing: ArchDocument): NodeItem[] => Object.values(drawing.nodes).filter((node) => node.concept === 'human-step' || node.concept === 'decision')
+const STEPS = ['human-step', 'incident-action', 'decision']
+const steps = (drawing: ArchDocument): NodeItem[] => Object.values(drawing.nodes).filter((node) => STEPS.includes(node.concept ?? ''))
+const ofKind = (drawing: ArchDocument, concept: string): NodeItem[] => Object.values(drawing.nodes).filter((node) => node.concept === concept)
 
 /** The shapes that the connectors leaving a shape lead to. */
 const waysOut = (drawing: ArchDocument, id: string): NodeItem[] => Object.values(drawing.edges).filter((edge) => edge.source.nodeId === id).map((edge) => drawing.nodes[edge.target.nodeId])
@@ -43,23 +48,72 @@ describe('a stolen access key', () => {
     expect(labels(on(doc(), 'Who'))).toEqual(Object.values(ROLES))
   })
 
-  it('lays the response as an alarm, then four parts in a row that are zones and no concept, the steps of each one under the other, and one note under the alarm', () => {
+  it('lays the response as four Response phases in a row, the steps of each one under the other, with the evidence under the steps that contain', () => {
     const drawing = doc()
     const response = on(drawing, 'The response')
     const parts = response.filter((shape) => shape.kind === 'zone')
-    expect(parts.map((part) => [part.label, part.concept])).toEqual([['Detect and analyse', undefined], ['Contain', undefined], ['Eradicate and recover', undefined], ['Afterwards', undefined]])
+    expect(parts.map((part) => [part.label, part.concept])).toEqual([['Detect and analyse', 'incident-phase'], ['Contain', 'incident-phase'], ['Eradicate and recover', 'incident-phase'], ['Afterwards', 'incident-phase']])
     expect([...new Set(parts.map((part) => part.position.z))]).toHaveLength(1)
     const held = (part: NodeItem): string[] => labels(response.filter((shape) => shape.kind !== 'zone' && shape.position.x === part.position.x).sort((a, b) => a.position.z - b.position.z))
     expect(parts.map(held)).toEqual([
       ['Triage the alarm', 'Is the key stolen?', 'Call for help'],
-      ['Switch the key off', 'Watch for 30 minutes'],
+      ['Switch the key off', 'Watch for 30 minutes', 'Switched-off key'],
       ['Remove what was added', 'Is the stranger gone?', 'Issue a new key'],
       ['Write the timeline', 'Review without blame'],
     ])
-    expect(labels(response.filter((shape) => shape.concept === 'alarm'))).toEqual(['Key seen in public'])
-    const [alarm, note, ...others] = response.filter((shape) => shape.kind !== 'zone' && shape.position.x < parts[0].position.x)
-    expect([alarm.concept, note.kind, others.length]).toEqual(['alarm', 'note', 0])
-    expect(note.position.z).toBeGreaterThan(alarm.position.z)
+  })
+
+  it('stands the alarm, the incident with its mark and the note before the first phase, from north to south', () => {
+    const drawing = doc()
+    const response = on(drawing, 'The response')
+    const [first] = response.filter((shape) => shape.kind === 'zone')
+    const before = response.filter((shape) => shape.kind !== 'zone' && shape.position.x + shape.size.width / 2 < first.position.x - first.size.width / 2).sort((a, b) => a.position.z - b.position.z)
+    expect(before.map((shape) => shape.concept ?? shape.kind)).toEqual(['alarm', INCIDENT, STRIDE_MARK, 'note'])
+    expect(labels(before.slice(0, 3))).toEqual(['Key seen in public', 'Stolen access key', 'S E'])
+  })
+
+  it('says the kinds of threat at the incident and nowhere else: spoofing and elevation of privilege, which have a response', () => {
+    const drawing = doc()
+    const [incident, ...more] = ofKind(drawing, INCIDENT)
+    expect(more).toEqual([])
+    expect(kindsSaid(drawing).map((said) => [said.shape, said.kinds.map((kind) => kind.letter).join(' '), said.response])).toEqual([[incident.id, 'S E', true]])
+  })
+
+  it('lays one STRIDE mark, in a group with the incident alone, at 80 by 40 with a bold letter, south of the incident where the 3D view does not hide it', () => {
+    const drawing = doc()
+    const [incident] = ofKind(drawing, INCIDENT)
+    const marks = ofKind(drawing, STRIDE_MARK)
+    expect(marks).toHaveLength(1)
+    const [mark] = marks
+    expect(groupsOf(drawing)).toEqual([[incident.id, mark.id]])
+    expect([mark.size.width, mark.size.depth, mark.style.bold]).toEqual([80, 40, true])
+    expect(mark.position.z - mark.size.depth / 2).toBeGreaterThan(incident.position.z + incident.size.depth / 2)
+  })
+
+  it('explains the mark by the everyday sentence of each of its kinds, and says on the note and on the card that the kinds are a reading of our own', () => {
+    const drawing = doc()
+    const [mark] = ofKind(drawing, STRIDE_MARK)
+    const kinds = STRIDE.filter((kind) => ['S', 'E'].includes(kind.letter))
+    for (const kind of kinds) expect(said(drawing, mark)).toContain(`${kind.name}: ${kind.means}`)
+    const named = kinds.map((kind) => kind.name.toLowerCase()).join(' and ')
+    const [note] = Object.values(drawing.nodes).filter((node) => node.kind === 'note')
+    expect(note.label).toContain(`${named}, is our own reading`)
+    expect(SAMPLES.find((sample) => sample.id === 'stolen-access-key')?.description).toBe(`An incident response playbook for a stolen access key, a case of ${named}: who does what and in which order, to walk step by step as an exercise.`)
+  })
+
+  it('makes the three steps that change the system Response actions, which keep who is in charge and work at all hours as the other steps do', () => {
+    const drawing = doc()
+    const actions = ofKind(drawing, 'incident-action')
+    expect(labels(actions)).toEqual(['Switch the key off', 'Remove what was added', 'Issue a new key'])
+    expect(actions.map((action) => [action.factory?.facts?.owner, action.factory?.hours])).toEqual([[ROLES.account, 'always'], [ROLES.account, 'always'], [ROLES.application, 'always']])
+    expect(labels(ofKind(drawing, 'human-step'))).toEqual(['Triage the alarm', 'Call for help', 'Watch for 30 minutes', 'Write the timeline', 'Review without blame'])
+  })
+
+  it('keeps one evidence, explained by what it is and until when it is kept', () => {
+    const drawing = doc()
+    const evidence = ofKind(drawing, 'incident-evidence')
+    expect(labels(evidence)).toEqual(['Switched-off key'])
+    expect(said(drawing, evidence[0])).toMatch(/^Kept as proof\b.*\buntil\b/)
   })
 
   it('has every step and every fork held by a role of the layer above, by the fact owner', () => {
@@ -128,11 +182,11 @@ describe('a stolen access key', () => {
     expect(all.filter((word) => refused.some((pattern) => pattern.test(word)))).toEqual([])
   })
 
-  it('has at the most 24 shapes, no diagram inside, no shape that links to another drawing and no trust boundary', () => {
+  it('has at the most 27 shapes, no diagram inside, no shape that links to another drawing and of the threat shapes the one mark alone, so no trust boundary', () => {
     const drawing = doc()
-    expect(Object.keys(drawing.nodes)).toHaveLength(24)
+    expect(Object.keys(drawing.nodes)).toHaveLength(27)
     expect(drawing.diagrams).toBeUndefined()
-    expect(Object.values(drawing.nodes).filter((node) => node.concept === 'diagram' || node.concept?.startsWith('threat-') || node.explodesTo !== undefined)).toEqual([])
+    expect(Object.values(drawing.nodes).filter((node) => node.concept === 'diagram' || (node.concept?.startsWith('threat-') && node.concept !== STRIDE_MARK) || node.explodesTo !== undefined)).toEqual([])
   })
 
   it('leaves the roles and the things out of a run, so that Build lists no finding unasked: only the alarm, the steps and the forks take part', () => {
@@ -151,10 +205,13 @@ describe('a stolen access key', () => {
     expect([story.load, story.expects ?? []]).toEqual(['one', []])
   })
 
-  it('gives the reader of a threat model nothing worth fixing', () => {
-    const told = threatModelTold(doc())
+  it('gives the reader of a threat model nothing worth fixing, and no line begins or ends at the incident', () => {
+    const drawing = doc()
+    const told = threatModelTold(drawing)
     expect('notRead' in told).toBe(false)
     expect('rows' in told ? told.rows.filter((row) => row.level === 'warning') : null).toEqual([])
+    const [incident] = ofKind(drawing, INCIDENT)
+    expect(Object.values(drawing.edges).filter((edge) => edge.source.nodeId === incident.id || edge.target.nodeId === incident.id)).toEqual([])
   })
 
   it('keeps a view "Overview" for the 3D view', () => {

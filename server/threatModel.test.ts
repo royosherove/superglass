@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { threatsByTrust } from '../src/samples/bikeShare/threatsByTrust'
 import { NOT_READ } from '../src/threats/bound'
 import { checkThreatModel, ROWS_BOUND } from '../src/threats/check'
+import { kindsLines } from '../src/threats/kindsTold'
 import { knot } from '../src/threats/largeDrawings'
-import { made } from '../src/threats/testing'
+import { made, markedLibrary } from '../src/threats/testing'
 import type { RunningServer } from './app'
 import { standInServer } from './testing/standInServer'
 
@@ -41,6 +42,7 @@ beforeAll(async () => {
   running = await standInServer(root)
   await running.workspace.replace('storeys', threatsByTrust())
   await running.workspace.replace('plain', shopToApi('HTTP'))
+  await running.workspace.replace('marks', markedLibrary().doc)
 })
 
 afterAll(async () => {
@@ -100,6 +102,14 @@ describe('GET /api/diagrams/:id/threat-model', () => {
     const { body } = await asked('many/threat-model')
     expect([body.read.crossing, body.crossings.length]).toEqual([ROWS_BOUND + 7, ROWS_BOUND])
     expect(body.text.trimEnd().split('\n').slice(-3)).toEqual(['7 more flows that cross are not listed.', 'Nothing to look at.', LAST])
+  })
+
+  it('answers the lines about the STRIDE kinds as the key "kinds" and before the last line of the text, only where a STRIDE mark stands', async () => {
+    const kinds = kindsLines(markedLibrary().doc)
+    const { status, body } = await asked('marks/threat-model')
+    expect([status, body.kinds, body.rows]).toEqual([200, kinds, []])
+    expect(body.text.trimEnd().split('\n').slice(-kinds.length - 1)).toEqual([...kinds, LAST])
+    expect((await asked('plain/threat-model')).body).not.toHaveProperty('kinds')
   })
 
   it('answers a drawing whose reading passes its bound with one sentence, and no list beside it', async () => {

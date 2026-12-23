@@ -32,6 +32,13 @@ from outside its boundary. A flow that crosses a trust boundary skips a level wh
 and a layer it passes each hold a trust boundary; a layer without one is no level. 100 rows are listed at
 the most.
 
+Where the drawing holds STRIDE marks, the lines before the last say what the marks say: each kind of threat
+that is named and at which shapes, and where it has a response: a mark of that kind grouped with an Incident,
+anywhere in the diagram or in a diagram inside one of its shapes. Then the kinds that are named and have no
+response. One line counts the marks that stand in no group with another shape, and one the marks whose label
+names no kind, each with the labels. These lines are no rows to look at and change no exit code, and no line
+says which kinds are not named. A drawing with no STRIDE mark has none of them.
+
 Every name and word of the diagram stands in quotes, on one line: it is the drawing's, not the command's.
 The last line says what the list is: it is read from the drawing and says nothing about the system as built.
 
@@ -49,7 +56,8 @@ ${GLOBAL_HELP}
                          crossings: [{ diagramId, flow, sentence }],
                          rows: [{ code, name, level, sentence, diagramId, flows, boundaries }], unlisted },
                          with read.levels where the drawing shows levels of trust and
-                         read.levelsInside where a diagram inside a shape does;
+                         read.levelsInside where a diagram inside a shape does,
+                         and kinds, the lines about the STRIDE kinds, where a STRIDE mark stands;
                          a drawing that was not read: { notRead } and no list)
 
 Examples

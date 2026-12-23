@@ -1921,8 +1921,9 @@ describe('the facts to say about a shape', () => {
       const family = Object.hasOwn(SAID_AS, like) ? SAID_AS[like] : (CONCEPT_DEFAULTS[like]?.as ?? group)
       expect(offered(id), id).toBe(FAMILY_FACTS[family as keyof typeof FAMILY_FACTS])
     }
-    // The two, and the one shape of AWS that is like a human step: people label data there.
-    expect(catalogue.filter(({ id }) => Object.hasOwn(SAID_AS, runsLike(id))).map(({ id }) => id)).toEqual(['agent-step', 'human-step', 'aws-sagemaker-ground-truth'])
+    // The two, the Response action of the pack Incident response (a person does it, as a human step), and the one
+    // shape of AWS that is like a human step: people label data there.
+    expect(catalogue.filter(({ id }) => Object.hasOwn(SAID_AS, runsLike(id))).map(({ id }) => id)).toEqual(['agent-step', 'human-step', 'incident-action', 'aws-sagemaker-ground-truth'])
   })
 })
 

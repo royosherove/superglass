@@ -764,3 +764,4 @@ STRIDE mark	threat-stride
 Incident	incident-case
 Response phase	incident-phase
 Evidence	incident-evidence
+Response action	incident-action

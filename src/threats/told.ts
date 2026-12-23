@@ -2,19 +2,24 @@ import type { ArchDocument } from '../model/types'
 import { readOrNot } from './bound'
 import { checkThreatModel } from './check'
 import type { ThreatCheck } from './check'
+import { kindsLines } from './kindsTold'
 import { threatCheckLines } from './text'
 
 /**
  * What a door answers when it is asked for the threat model of a drawing: the list, and the same as one text.
  * A drawing whose reading passed its bound has no list: `notRead` is the one sentence that says so, and `text`
- * is that sentence.
+ * is that sentence. `kinds` are the lines about the STRIDE kinds, only where a STRIDE mark stands.
  */
-export type ThreatModelTold = (ThreatCheck & { text: string }) | { notRead: string; text: string }
+export type ThreatModelTold = (ThreatCheck & { kinds?: string[]; text: string }) | { notRead: string; text: string }
+
+/** The lines of an answer as one text, with the lines about the kinds before the last line. */
+const textOf = (lines: readonly string[], kinds: readonly string[] = []): string => `${[...lines.slice(0, -1), ...kinds, ...lines.slice(-1)].join('\n')}\n`
 
 export function threatModelTold(doc: ArchDocument): ThreatModelTold {
   const check = readOrNot(() => checkThreatModel(doc))
   if ('notRead' in check) return { notRead: check.notRead, text: `${check.notRead}\n` }
-  return { ...check.read, text: `${threatCheckLines(check.read).join('\n')}\n` }
+  const kinds = kindsLines(doc)
+  return { ...check.read, ...(kinds.length === 0 ? {} : { kinds }), text: textOf(threatCheckLines(check.read), kinds) }
 }
 
 /** The parts of the answer that can be asked for alone. */
@@ -32,7 +37,7 @@ const cutSaid = (flows: number, rows: number): string =>
  * Where nothing is cut, and for a drawing that was not read, it is the answer's own text.
  *
  * With `letters`, a text that is longer keeps as many whole entries as fit, the same number of both lists, and
- * one line counts what is not shown. What was read and the last line always stand.
+ * one line counts what is not shown. What was read, the lines about the kinds and the last line always stand.
  */
 export function threatModelCut(told: ThreatModelTold, { only, most, letters = Infinity }: { only?: ThreatPart; most: number; letters?: number }): string {
   if ('notRead' in told) return told.text
@@ -41,7 +46,7 @@ export function threatModelCut(told: ThreatModelTold, { only, most, letters = In
     const rows = told.rows.slice(0, only === 'crossings' ? 0 : entries)
     if (crossings.length === told.crossings.length && rows.length === told.rows.length) return told.text
     const unlisted = told.unlisted + told.rows.length - rows.length
-    return `${threatCheckLines({ read: told.read, crossings, rows, unlisted }, byLetters ? cutSaid(told.read.crossing - crossings.length, unlisted) : undefined).join('\n')}\n`
+    return textOf(threatCheckLines({ read: told.read, crossings, rows, unlisted }, byLetters ? cutSaid(told.read.crossing - crossings.length, unlisted) : undefined), told.kinds)
   }
   const byEntries = cutAt(most, false)
   if (byEntries.length <= letters) return byEntries

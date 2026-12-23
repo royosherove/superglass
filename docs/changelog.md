@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `superglass threats` and the agent tool `get_threat_model` say what the STRIDE marks of a
+  drawing say: each kind of threat that is named and at which shapes, which kinds have a response
+  (a mark of that kind grouped with an Incident, anywhere in the same drawing), and which are
+  named with none. A mark that is in no group with another shape, or whose label names no kind,
+  is counted with its label. The lines add nothing to look at and change no exit code. A drawing
+  with no STRIDE mark has no such lines.
 - With a later phase shown, a resize counts from that phase on. Pull a handle of a shape, press
   Make taller or Make shorter, choose Make the same size, or type into Width, Depth or Height in
   the options: the shape has that size in that phase and after it, and earlier phases keep it as
@@ -13,17 +19,22 @@
   under the other, and what is involved below. Press 3D in the bar to see the three layers apart.
   In the Story view Space plays it, and the keys ' and ; go a step on and back, with notes for
   whoever leads the exercise. Save a copy and make it yours: set the state of a step, change who
-  owns it, record a decision at a fork. It is drawn with the shapes of today and wears no STRIDE
-  mark yet. It follows the public incident response playbooks of AWS samples in our own words,
+  owns it, record a decision at a fork. It is drawn with the shapes of the pack Incident
+  response: its four parts are Response phases, the three steps that change the system are
+  Response actions, an Incident says what went wrong, and one Evidence is what is kept. A STRIDE
+  mark beside the Incident says S E, for spoofing and elevation of privilege, which is our own
+  reading. It follows the public incident response playbooks of AWS samples in our own words,
   and nothing of a playbook is run.
 - A new pack of shapes, Incident response, for drawing how a team answers a security incident.
-  It has three shapes. Incident is what went wrong, as the team names it. Response phase is a
-  zone for one part of the response, such as containment, with its steps inside. Evidence is
-  something kept as proof. Find them in the Library and under "Shape…" in Incident response, or
-  type incident, evidence or response phase after "/". "Put in…" offers the Response phase when
-  an Incident or an Evidence is selected. The three are plain outlines: none has a picture of
-  its own. The steps, forks, signals and people of a playbook are shapes of the other packs. A
-  STRIDE mark of Threat modelling, grouped with an Incident, says its kind.
+  It has four shapes. Incident is what went wrong, as the team names it. Response phase is a
+  zone for one part of the response, such as containment, with its steps inside. Response action
+  is a step that changes the system, such as switching a key off: a teal rounded box that says
+  Action. In a run a person does it, as a Human step. Evidence is something kept as proof. Find
+  them in the Library and under "Shape…" in Incident response, or type incident, evidence,
+  response phase or response action after "/". "Put in…" offers the Response phase when an
+  Incident, an Evidence or a Response action is selected. The four are plain outlines: none has
+  a picture of its own. The other steps, forks, signals and people of a playbook are shapes of
+  the other packs. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.
 - A large drawing whose shapes change size again and again, as when an agent lays it out anew,
   no longer makes the browser tab keep more and more memory during a long sitting.
 - In Settings, Agent's style guide, when the app's server is slow to answer: a text you type after
@@ -44,7 +55,7 @@
   kinds. Drop the mark beside a shape, select the two and group them: the kinds are then said of
   that shape. Find the mark in the Library and under "Shape…" in Threat modelling, or type
   stride after "/". An agent adds it as the concept `threat-stride`. The app works out no kind
-  by itself, and `superglass threats` says nothing of the marks.
+  by itself.
 - A shape can wear a picture on its top. When the file of a drawing names a picture on a box, a
   rounded box, an ellipse, a hexagon, a diamond or a parallelogram (`picture` on the style of the
   shape, with `pictureTile` for the width of one tile, 40 when none is given), the picture

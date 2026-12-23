@@ -7,8 +7,9 @@ import { serializeDocument } from '../src/model/validate'
 import { threatsByTrust } from '../src/samples/bikeShare/threatsByTrust'
 import { NOT_READ } from '../src/threats/bound'
 import { knot } from '../src/threats/largeDrawings'
+import { kindsLines } from '../src/threats/kindsTold'
 import { seededInLayers } from '../src/threats/seededTesting'
-import { made, notesOverLevels, STRAYS_OF_THREE, withStrayLayer } from '../src/threats/testing'
+import { made, markedLibrary, notesOverLevels, STRAYS_OF_THREE, withStrayLayer } from '../src/threats/testing'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { run } from './run'
@@ -131,6 +132,32 @@ describe('superglass threats', () => {
     expect(crossings).toEqual([{ diagramId: null, flow: rows[0].flows[0], sentence: '"shop" to "api" says "HTTP": into "dc".' }])
   })
 
+  it('says the STRIDE kinds before its last line where marks stand, with --json as the key "kinds", and exits as it would without them', async () => {
+    const marked = markedLibrary().doc
+    const { dir, file } = await workspaceOf(serializeDocument(marked))
+    expect(await threats(dir, file)).toEqual({
+      code: EXIT.ok,
+      out: [
+        'Read from the drawing: no trust boundary, 8 shapes, 0 flows. No flow crosses a boundary.',
+        'No zone of the drawing was read as a trust boundary.',
+        'Nothing to look at.',
+        'Kinds of threat that STRIDE marks name',
+        '- Spoofing: named at "desk"; has a response at "Cards copied".',
+        '- Tampering: named at "desk".',
+        'Named with no response in this document: Tampering.',
+        'A kind has a response where a mark of that kind is grouped with an Incident in this document: by kind alone, not threat by threat.',
+        '1 STRIDE mark stands in no group with another shape and says nothing: "D".',
+        '1 STRIDE mark has a label that names no kind: "SE".',
+        LAST,
+      ].join('\n'),
+    })
+    const json = await threats(dir, file, '--json')
+    expect(json.code).toBe(EXIT.ok)
+    expect(JSON.parse(json.out)).toMatchObject({ kinds: kindsLines(marked), rows: [], unlisted: 0 })
+    const plain = await workspaceOf(shopToApi('TLS'))
+    expect(JSON.parse((await threats(plain.dir, plain.file, '--json')).out)).not.toHaveProperty('kinds')
+  })
+
   it('says a drawing whose reading passes its bound in one sentence and exits with 4, with --json too', async () => {
     const { dir, file } = await workspaceOf(serializeDocument(knot(1_217)))
     expect(await threats(dir, file)).toEqual({ code: EXIT.refused, out: NOT_READ })
@@ -152,5 +179,8 @@ describe('superglass threats', () => {
     expect(out).toContain('read.levelsInside where a diagram inside a shape does')
     expect(out).toContain('Exits with 0 when nothing is worth fixing and with 4 when something is')
     expect(out).toContain('is not\nread: one sentence says so, nothing is listed, and the command exits with 4.')
+    expect(out).toContain('Where the drawing holds STRIDE marks, the lines before the last say what the marks say')
+    expect(out).toContain('These lines are no rows to look at and change no exit code')
+    expect(out).toContain('and kinds, the lines about the STRIDE kinds, where a STRIDE mark stands')
   })
 })

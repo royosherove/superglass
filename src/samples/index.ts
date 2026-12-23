@@ -383,7 +383,7 @@ const REGISTRY: Sample[] = [
   {
     id: 'stolen-access-key',
     name: 'A stolen access key',
-    description: 'An incident response playbook for a stolen access key: who does what and in which order, to walk step by step as an exercise.',
+    description: 'An incident response playbook for a stolen access key, a case of spoofing and elevation of privilege: who does what and in which order, to walk step by step as an exercise.',
     category: 'security',
     // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
     opens: { mode: '2d' },

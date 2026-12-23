@@ -4,11 +4,13 @@ import { applyOps } from '../api/ops'
 import { drawableConcepts } from '../art/grammar'
 import { registerShapeTheme, shapeThemes } from '../art/registry'
 import { factoryFamilies } from '../ui/rail/families'
+import { checkScenario, readFactory, simulate } from '../factory/engine'
+import { scenario, story } from '../factory/engine/testkit'
 import { cloudMakers } from './cloudMakers'
 import { contrast, inkFor, resolveStroke, resolveTextColor } from './colors'
-import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
+import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createEdge, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
-import { resolveNodeFactory } from './factory'
+import { callKind, CONCEPT_DEFAULTS, defaultLinkRole, factsFor, nodeFactoryDefaults, resolveNodeFactory } from './factory'
 import { kindsFor } from './putIn'
 import { restyleNode } from './themes'
 import { parseDocument, serializeDocument } from './validate'
@@ -17,17 +19,24 @@ import { parseDocument, serializeDocument } from './validate'
  * The shapes of the pack "Incident response" (builtin/incident). Two are plain: the Incident, what went wrong, in the red of the
  * Threat actor mark, and Evidence, something kept as proof, in a paper grey. In every icon set each is its outline in its own
  * colour. One is a zone, a region in every icon set: the Response phase, a thin whole line in teal with a faint wash of it,
- * never dashed, since dashes are the Trust boundary's. None takes part when a diagram runs.
+ * never dashed, since dashes are the Trust boundary's. None of these three takes part when a diagram runs. The fourth does: the
+ * Response action, a step that changes the system, a rounded box in a darker teal. It is like a Human step and says no run
+ * of its own, so it runs as a Human step runs and is offered what a Human step is offered.
  */
 const SHAPES = [
   { id: 'incident-case', name: 'Incident', kind: 'box', size: { width: 150, depth: 90 }, fill: '#c92a2a' },
   { id: 'incident-evidence', name: 'Evidence', kind: 'box', size: { width: 150, depth: 70 }, fill: '#e9e5dc' },
 ] as const
 const PHASE = { id: 'incident-phase', name: 'Response phase', label: 'Response phase' } as const
+const ACTION = { id: 'incident-action', name: 'Response action', label: 'Action', kind: 'roundedBox', fill: '#0f766e' } as const
+/** The shape that a Response action is like. */
+const HUMAN = 'human-step'
 const FRAME = { fill: '#0e9488', stroke: '#0e9488', opacity: 0.06, strokeWidth: 1 } as const
-const PLAIN: readonly string[] = SHAPES.map((shape) => shape.id)
-/** The three in the order of their files: what went wrong, the parts of the response, what is kept. */
-const IDS: readonly string[] = ['incident-case', PHASE.id, 'incident-evidence']
+const PLAIN: readonly string[] = [...SHAPES.map((shape) => shape.id), ACTION.id]
+/** The four in the order of their files: what went wrong, the parts of the response, a step that changes the system, what is kept. */
+const IDS: readonly string[] = ['incident-case', PHASE.id, ACTION.id, 'incident-evidence']
+/** The three that take no part when a diagram runs. */
+const STAND_STILL: readonly string[] = IDS.filter((id) => id !== ACTION.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === 'incident')
 const DRAWING = createDocument()
@@ -41,16 +50,16 @@ const AWAY = 'x-nowhere'
 const everySet = () => [...shapeThemes().map((set) => set.id), AWAY]
 
 describe('the shapes of the pack "Incident response"', () => {
-  it('are the three files of the pack, in its order: Incident, Response phase, Evidence', () => {
+  it('are the four files of the pack, in its order: Incident, Response phase, Response action, Evidence', () => {
     expect(pack()?.name).toBe('Incident response')
     expect(pack()?.shapes.map((shape) => shape.id).sort()).toEqual([...IDS].sort())
     expect(CONCEPTS.filter((spec) => spec.id.startsWith('incident-')).map((spec) => spec.id)).toEqual(IDS)
   })
 
   it('bring a small file whose three sentences are held to the letter: about, use and together', () => {
-    expect(pack()?.about).toBe('The shapes of an incident response playbook: what went wrong, the parts of the response and the evidence.')
+    expect(pack()?.about).toBe('The shapes of an incident response playbook: what went wrong, the parts of the response, the actions and the evidence.')
     expect(pack()?.use).toBe('To draw how a team answers a security incident and to walk it in an exercise. The steps, forks, signals and people are shapes of the other packs.')
-    expect(pack()?.together).toBe('An Incident stands before the first Response phase, and the phases follow in a row. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.')
+    expect(pack()?.together).toBe('An Incident stands before the first Response phase, and the phases follow in a row. A Response action is a step that changes the system. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.')
   })
 
   it('come in a pack that stays off the left bar and names no maker: it says no notice', () => {
@@ -58,18 +67,19 @@ describe('the shapes of the pack "Incident response"', () => {
     expect(cloudMakers().map((maker) => maker.id)).not.toContain('incident')
   })
 
-  it('stand in Architecture right after the shapes of the pack Threat modelling, the last that came before them, each under its name, which is its label, with the outline, the size and the colour its file says', () => {
+  it('stand in Architecture right after the shapes of the pack Threat modelling, the last that came before them, each under its name, which is its label, with the outline, the size and the colour its file says; the Response action under the label Action', () => {
     for (const { id, name, kind, size, fill } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, size, style: { fill } })
+    expect(concept(ACTION.id)).toMatchObject({ name: ACTION.name, label: ACTION.label, group: 'Architecture', kind: ACTION.kind, style: { fill: ACTION.fill } })
     expect(concept(PHASE.id)).toMatchObject({ ...PHASE, group: 'Architecture', kind: 'zone', style: FRAME })
     const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture').map((spec) => spec.id)
     expect(architecture.slice(architecture.indexOf('threat-step') + 1).slice(0, IDS.length)).toEqual(IDS)
   })
 
-  it('are no shape of a family of the left bar: the pack stays off the bar, and no button of the bar holds one of the three', () => {
+  it('are no shape of a family of the left bar: the pack stays off the bar, and no button of the bar holds one of the four', () => {
     expect(factoryFamilies().flatMap((family) => family.concepts.map((spec) => spec.id)).filter((id) => IDS.includes(id))).toEqual([])
   })
 
-  it('the words on a new Incident and on a new Evidence stand out from its colour by 4.5 to 1 or more, on every one of the five backgrounds of a drawing', () => {
+  it('the words on a new Incident, on a new Evidence and on a new Response action stand out from its colour by 4.5 to 1 or more, on every one of the five backgrounds of a drawing', () => {
     expect(BACKGROUNDS).toHaveLength(5)
     for (const id of PLAIN) {
       const shape = placed(id)
@@ -83,19 +93,20 @@ describe('the shapes of the pack "Incident response"', () => {
     expect(ofThreats).not.toContain(placed('incident-evidence').style.fill)
   })
 
-  it('none takes part when a diagram runs: every file says so, and a run gives no work to any of the three', () => {
-    expect(pack()?.shapes).toHaveLength(3)
-    for (const shape of pack()?.shapes ?? []) expect(shape.run, shape.id).toEqual({ role: 'none' })
-    for (const id of IDS) expect(runOf(id), id).toEqual({ ...runOf(IDS[0]), role: 'none' })
+  it('three take no part when a diagram runs: the file of each says so, and a run gives no work to any of the three', () => {
+    expect(pack()?.shapes).toHaveLength(4)
+    for (const shape of pack()?.shapes ?? []) if (shape.id !== ACTION.id) expect(shape.run, shape.id).toEqual({ role: 'none' })
+    for (const id of STAND_STILL) expect(runOf(id), id).toEqual({ ...runOf(IDS[0]), role: 'none' })
   })
 
-  it('say a size or a plain outline in no file of a zone, a picture and a sign in no file at all, and no everyday word', () => {
+  it('say a size or a plain outline in no file of a zone, a picture and a sign in no file at all, and no everyday word; the Response action says no size', () => {
+    expect(pack()?.shapes.find((shape) => shape.id === ACTION.id)?.size).toBeUndefined()
     const phase = pack()?.shapes.find((shape) => shape.id === PHASE.id)
     expect([phase?.plain, phase?.size, phase?.style]).toEqual([undefined, undefined, FRAME])
     expect(IDS.filter((id) => concept(id).glyph !== undefined || concept(id).words !== undefined)).toEqual([])
   })
 
-  it('are found by an agent that asks the catalogue, each among the first three by its whole name', () => {
+  it('are found by an agent that asks the catalogue, each among the first three found by its whole name', () => {
     for (const id of IDS) expect(findConcepts(concept(id).name).slice(0, 3).map((one) => one.id), id).toContain(id)
   })
 
@@ -135,7 +146,7 @@ describe('the Response phase', () => {
     }
   })
 
-  it('is offered by "Put in…" among the first kinds for an Incident or an Evidence, and under "more" for a shape of another pack', () => {
+  it('is offered by "Put in…" among the first kinds for an Incident, an Evidence or a Response action, and under "more" for a shape of another pack', () => {
     const doc = createDocument()
     const put = (id: string, x: number) => {
       const node = createNode({ concept: id, layerId: doc.layers[0].id, x, z: 0 })
@@ -152,6 +163,8 @@ describe('the Response phase', () => {
 describe('a plain shape of an incident response', () => {
   it('is its outline in its colour and its size in every icon set, and in a set the app does not have', () => {
     for (const theme of everySet()) {
+      const action = conceptLook(concept(ACTION.id), theme)
+      expect({ kind: action.kind, art: action.art, fill: action.style.fill, size: action.size }, `${ACTION.id} in ${theme}`).toEqual({ kind: ACTION.kind, art: undefined, fill: ACTION.fill, size: KINDS.roundedBox.size })
       for (const { id, kind, size, fill } of SHAPES) {
         const look = conceptLook(concept(id), theme)
         expect({ kind: look.kind, art: look.art, fill: look.style.fill }, `${id} in ${theme}`).toEqual({ kind, art: undefined, fill })
@@ -183,5 +196,66 @@ describe('a plain shape of an incident response', () => {
   it('is none of the concepts that a set can draw', () => {
     expect(PLAIN.map((id) => concept(id).plain)).toEqual(PLAIN.map(() => true))
     expect(drawableConcepts().filter((spec) => spec.id.startsWith('incident-'))).toEqual([])
+  })
+})
+
+/** A trigger, one step of the concept asked, and a place where the work ends: the same ids whatever the step is. */
+function smallDrawing(step: string) {
+  const doc = createDocument('One step')
+  const layerId = doc.groundLayerId
+  const shapes = [createNode({ id: 'start', concept: 'manual-run', layerId, x: 0, z: 0 }), createNode({ id: 'step', concept: step, layerId, x: 300, z: 0 }), createNode({ id: 'after', concept: 'step', layerId, x: 600, z: 0 })]
+  for (const shape of shapes) doc.nodes[shape.id] = shape
+  for (const [id, source, target] of [['in', 'start', 'step'], ['out', 'step', 'after']]) doc.edges[id] = createEdge({ id, source, target })
+  return doc
+}
+
+/** What the engine answers for the small drawing: what it says before a run, every piece of work with its end, every span, and what each shape came to. */
+function answersOf(step: string, hour: number) {
+  const doc = smallDrawing(step)
+  const graph = readFactory(doc)
+  const asked = scenario({ starts: [{ at: { node: 'start' }, when: 0, count: 3, kind: 'task' }], clock: { hour } })
+  const run = simulate(graph, asked)
+  return {
+    says: checkScenario(graph, asked),
+    work: run.items.map((item) => ({ fate: item.fate, born: item.born, ended: item.ended })),
+    stories: run.items.map((item) => story(run, item.id)),
+    stations: run.stations,
+    roles: Object.values(doc.edges).map((edge) => defaultLinkRole(doc, edge)),
+  }
+}
+
+describe('a Response action', () => {
+  it('is a rounded box of the usual size under the label Action, in a teal darker than the line of the Response phase and in no colour of a Human step', () => {
+    const action = placed(ACTION.id)
+    expect(action).toMatchObject({ kind: ACTION.kind, concept: ACTION.id, label: ACTION.label, size: KINDS.roundedBox.size, style: { fill: ACTION.fill } })
+    expect(contrast(ACTION.fill, '#ffffff')).toBeGreaterThan(contrast(FRAME.stroke, '#ffffff'))
+    expect([placed(HUMAN).style.fill, concept(HUMAN).style?.fill]).not.toContain(action.style.fill)
+  })
+
+  it('says in its file that it is like a Human step and says no run of its own: no row of the table of runs is its', () => {
+    const file = pack()?.shapes.find((shape) => shape.id === ACTION.id)
+    expect([file?.like, file?.run]).toEqual([HUMAN, undefined])
+    expect(concept(ACTION.id).like).toBe(HUMAN)
+    expect(Object.hasOwn(CONCEPT_DEFAULTS, ACTION.id)).toBe(false)
+  })
+
+  it('takes part in a run exactly as a Human step: a person does it, one at a time, in office hours, with the same call into it', () => {
+    expect(runOf(ACTION.id)).toEqual(runOf(HUMAN))
+    expect(runOf(ACTION.id)).toMatchObject({ role: 'work', by: 'person', workers: 1, hours: 'office' })
+    expect(nodeFactoryDefaults(DRAWING, placed(ACTION.id))).toEqual(nodeFactoryDefaults(DRAWING, placed(HUMAN)))
+    expect(callKind(DRAWING, placed(ACTION.id))).toBe(callKind(DRAWING, placed(HUMAN)))
+  })
+
+  it.each([['inside office hours, at nine', 9], ['after office hours, at six in the evening', 18]])('gets the same answers of the engine as a Human step for one small drawing with each, begun %s', (_when, hour) => {
+    const action = answersOf(ACTION.id, hour)
+    expect(action).toEqual(answersOf(HUMAN, hour))
+    expect(action.work.map((item) => item.fate)).toEqual(['done', 'done', 'done'])
+    expect(action.stories[0]).toContain('work step')
+  })
+
+  it('is offered what a Human step is offered, Status and Notes among it', () => {
+    const offered = factsFor(placed(ACTION.id))
+    expect(offered).toEqual(factsFor(placed(HUMAN)))
+    expect(offered.map((fact) => fact.label)).toEqual(expect.arrayContaining(['Status', 'Notes']))
   })
 })

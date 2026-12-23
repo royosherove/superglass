@@ -4,6 +4,7 @@ import { LINES_A_CROSSING_ORDERS, NotRead, STEPS_BOUND, STEPS_OF_A_CROSSING, STE
 import { readingOf } from './crossings'
 import { BOUNDARY_LINE, boundaryLinesOf, flowsOverLine, isBoundaryLine } from './lines'
 import { fiftyLinesCrossed, lineIn, linesAlong, linesOverAField, linesSideBySide, overLineAskedAlone, overLineGathered, rowWithLines, seededWithLines } from './linesTesting'
+import { INCIDENT } from './stride'
 import { made } from './testing'
 import type { Made } from './testing'
 import { TREE_STEP } from './tree'
@@ -123,6 +124,15 @@ describe('a flow crosses a boundary line', () => {
     d.flow('west', 'east')
     d.flow('east', 'west')
     expect(crossing(d)).toEqual([])
+  })
+
+  it('leaves out a line that begins or ends at an Incident, and lists the same line from a plain shape', () => {
+    const d = divided()
+    d.doc.nodes.west.concept = INCIDENT
+    d.flow('west', 'east')
+    d.flow('east', 'west')
+    d.flow('far west', 'east')
+    expect(crossing(d)).toEqual(['far west>east'])
   })
 
   it('has nothing for an id that is not there, for a shape that is no boundary line and for a connector whose end is gone', () => {

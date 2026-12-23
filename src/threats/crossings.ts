@@ -4,8 +4,7 @@ import { boundariesOf } from './boundaries'
 import { stepsOf } from './bound'
 import type { Steps } from './bound'
 import type { Boundaries } from './boundaries'
-import { boundaryLinesOf } from './lines'
-import { isTreeNode } from './tree'
+import { boundaryLinesOf, isNoFlow } from './lines'
 
 /**
  * Which trust boundaries each connector of a diagram crosses and which levels of trust it passes. A level of
@@ -46,7 +45,7 @@ export interface Reading {
   lines: readonly ID[]
   /** The levels of trust from the lowest up: the layers that hold a shape, in the order of the file. */
   levels: readonly ID[]
-  /** One for each connector whose two ends are there and are no nodes of an attack tree, in the order of the file. */
+  /** One for each connector whose two ends are there and are neither a node of an attack tree nor an Incident, in the order of the file. */
   flows: readonly Flow[]
 }
 
@@ -89,8 +88,8 @@ export function readingOf(content: Diagram, steps: Steps = stepsOf()): Reading {
     // An id may be any word: the drawing's own entries alone are asked.
     if (!Object.hasOwn(content.nodes, source.nodeId) || !Object.hasOwn(content.nodes, target.nodeId)) continue
     const [began, ended] = [content.nodes[source.nodeId], content.nodes[target.nodeId]]
-    // A line of an attack tree, and a line between a node of one and the part it attacks, is the tree's to read.
-    if (isTreeNode(began) || isTreeNode(ended)) continue
+    // The tree and the response read their own lines.
+    if (isNoFlow(began, ended)) continue
     const [from, to] = [began.layerId, ended.layerId]
     const { left, entered } = boundaries.between(source.nodeId, target.nodeId)
     const over = lines.between(began, ended)
