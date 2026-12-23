@@ -16,7 +16,7 @@ import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
 import { isStickyNote } from '../../model/noteDoc'
 import { phasesOf } from '../../model/phases'
-import { drawsPictureOnTop } from '../../model/pictureFill'
+import { wearsPicture } from '../../model/pictureFill'
 import { isNodeEditable, layerById } from '../../model/layers'
 import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
@@ -330,8 +330,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Every selected icon is in the colours it was drawn in$/, () => shapes().some((n) => asDrawn(n) !== null) && shapes().every((n) => asDrawn(n) === null || n.style.markColor === undefined)],
   // "Add a gradient to the fill" (./gradientCommand.ts) rests where no selected shape is of a kind that draws one: laid on any of them, a gradient is not drawn.
   [/^No selected shape takes a gradient: a plain shape, such as a box or an ellipse, does$/, () => shapes().length > 0 && shapes().every((n) => shapeFillRun({ kind: n.kind, style: withFillRun(n.style, { from: '#000000', to: '#ffffff' }) }) === undefined)],
-  // "Fill with a picture…" (./pictureFillCommand.ts) rests where no selected shape is of a kind that draws a picture on its top.
-  [/^No selected shape takes a picture: a plain shape, such as a box or an ellipse, does$/, () => shapes().length > 0 && !shapes().some((n) => drawsPictureOnTop(n.kind))],
+  // "Fill with a picture…" (./pictureFillCommand.ts) rests where no selected shape is of a kind that draws a picture: on its top, or on its floor as a zone does.
+  [/^No selected shape takes a picture: a plain shape or a zone does$/, () => shapes().length > 0 && !shapes().some((n) => wearsPicture(n.kind))],
   // The same command waits where the look of the drawing coloured the fill of a selected shape that draws a gradient: out of the look, that shape has another fill.
   [/^The look (Dark|Neon) coloured this fill: choose "Drawing look: As drawn" first, then add the gradient$/, () => shapes().some((n) => shapeFillRun({ kind: n.kind, style: withFillRun(n.style, { from: '#000000', to: '#ffffff' }) }) !== undefined && shapeOutOfLook(n, useDoc.getState().doc.settings).style.fill !== n.style.fill)],
   [/^The selected shape holds no picture$/, () => editable().length === 1 && !editable()[0].imageSrc],

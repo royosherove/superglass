@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
+import { isTour } from '../model/factory'
 import { saysNoWork } from '../model/saysNoWork'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
+import { lendingDesk } from '../samples/onlyTellsTestkit'
+import { ONLY_TELL } from '../samples/standards'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
 import { factoryDoc } from './engine/testkit'
 import { advancePlayback } from './playback'
-import { chipWaits, REDO_DELAY, takeRunOff, useRun } from './runStore'
+import { chipWaits, openScenario, REDO_DELAY, takeRunOff, useRun } from './runStore'
 
 /**
  * The load of a drawing in which nothing says how work runs (src/model/saysWork.ts), on the
@@ -89,12 +92,25 @@ describe('a view that plays the load, opened on a drawing in which nothing says 
     expect(QUIET.length).toBeGreaterThan(0)
   })
 
-  it.each(QUIET)('works the load of the example %s out', (id) => {
+  // An example that only tells has a tour in hand: a tour has no load, and the row below holds what the view shows of it.
+  it.each(QUIET.filter((id) => !ONLY_TELL.includes(id)))('works the load of the example %s out', (id) => {
     lay(example(id), 'nothing of work')
     open('simulate')
     expect(run().part).toBe('load')
     workOut()
     expect(run().run?.part).toBe('load')
+  })
+
+  it('keeps the lead over a drawing that only tells, a made-up one and each example of the kind, and its run starts no work', () => {
+    for (const doc of [lendingDesk(), ...ONLY_TELL.map(example)]) {
+      expect(saysNoWork(doc), doc.name).toBe(true)
+      lay(doc, 'nothing of work')
+      expect(isTour(openScenario()), doc.name).toBe(true)
+      open('simulate')
+      expect(run().part, doc.name).toBe('lead')
+      workOut()
+      expect([run().run?.part, run().run?.totals.started], doc.name).toEqual(['lead', 0])
+    }
   })
 
   it('plays the lead again in a view that plays the lead', () => {

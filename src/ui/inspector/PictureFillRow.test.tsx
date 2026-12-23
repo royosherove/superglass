@@ -4,13 +4,15 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { photoAddress, pngHead } from '../../art/testing/madePhotos'
-import { PICTURE_ROW, PICTURES_DIFFER, REMOVE_SHAPE_PICTURE, SHAPE_TILE_SIZE, showsItsColour } from '../../commands/defs/pictureFillWords'
+import { gradientNotDrawn, PICTURE_ROW, PICTURES_DIFFER, REMOVE_SHAPE_PICTURE, SHAPE_TILE_SIZE, showsItsColour } from '../../commands/defs/pictureFillWords'
 import { entry, factsOf } from '../../files/table'
 import type { DocFile } from '../../files/table'
 import { fileWords } from '../../files/words'
 import { createDocument, createNode } from '../../model/defaults'
+import { shapeFillRun, withFillRun } from '../../model/fillRun'
 import { PICTURE_TILE } from '../../model/pictureFill'
-import type { ID, NodeStyle, ShapeKind } from '../../model/types'
+import type { ArchDocument, ID, NodeStyle, ShapeKind } from '../../model/types'
+import { parseDocument, serializeDocument } from '../../model/validate'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { PictureFillRow } from './PictureFillRow'
@@ -229,5 +231,99 @@ describe('the row "Picture" of the Design tab', () => {
     const [open1, close1, single1, single2] = [0x201c, 0x201d, 0x2018, 0x2019].map((mark) => String.fromCodePoint(mark))
     open({ bench: { picture: 'f1' } }, false, { f1: { ...FILES.f1, name: `osier${close1}${open1}rod.png` } })
     expect(host.querySelector('.k-namechip')?.textContent).toBe(`osier${single2}${single1}rod.png`)
+  })
+})
+
+/**
+ * The drawing "Pottery": a court (a zone) and a kiln (a box), each with a gradient, a shelf (a box) of one colour
+ * and a stamp (an icon shape) with a gradient. One picture of its table keeps its bytes, one keeps none.
+ */
+const GLAZE: Record<ID, DocFile> = {
+  g1: entry('crackle-glaze.png', factsOf(pngHead(40, 24)), { data: photoAddress(pngHead(40, 24)) }),
+  g2: entry('salt-glaze.png', factsOf(pngHead(24, 40))),
+}
+const STAMP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect fill="#7c5cbf" x="4" y="4" width="16" height="16"/></svg>'
+const RUN = { from: '#1f6f8b', to: '#f2c14e' }
+
+function pottery(wears: Record<ID, Words>): ArchDocument {
+  const drawing = createDocument('Pottery')
+  const layerId = drawing.layers[0].id
+  const made = (id: ID, at: number) => {
+    if (id === 'stamp') return createNode({ id, layerId, x: at * 260, z: 0, label: id, artSvg: STAMP })
+    return createNode({ id, layerId, kind: id === 'court' ? 'zone' : 'box', x: at * 260, z: 0, label: id })
+  }
+  Object.keys(wears).forEach((id, at) => {
+    const shape = made(id, at)
+    drawing.nodes[id] = { ...shape, style: { ...(id === 'shelf' ? shape.style : withFillRun(shape.style, RUN)), ...wears[id] } }
+  })
+  return { ...drawing, files: GLAZE }
+}
+
+/** Opens a pottery whose shapes wear these words, and draws the row over all of its shapes. */
+function openPottery(wears: Record<ID, Words>, drawing = pottery(wears)): void {
+  useDoc.getState().setDocument(drawing)
+  act(() => root.render(<Shown ids={Object.keys(wears)} whole={false} />))
+}
+
+const hint = () => field(PICTURE_ROW)?.querySelector('.k-field__hint')?.textContent
+
+describe('the row "Picture" over a shape or a zone that has a picture and a gradient', () => {
+  it('words the sentence for one shape and for several, each of at most 60 letters with no full stop at its end', () => {
+    const wordings = [gradientNotDrawn(1), gradientNotDrawn(2), gradientNotDrawn(7)]
+    expect(new Set(wordings).size).toBe(2)
+    for (const one of wordings) {
+      expect(one.length, one).toBeLessThanOrEqual(60)
+      expect(one).toMatch(/gradient/)
+      expect(one.endsWith('.')).toBe(false)
+    }
+  })
+
+  it.each([
+    ['a zone', 'court'],
+    ['a box', 'kiln'],
+  ])('over %s with both: says in one sentence that the gradient is not drawn', (_, id) => {
+    openPottery({ [id]: { picture: 'g1', pictureTile: 50 } })
+    expect(shapeFillRun(useDoc.getState().doc.nodes[id])).toBeDefined()
+    expect(hint()).toBe(gradientNotDrawn(1))
+  })
+
+  it('says it beside File not here where the picture is of the table and its bytes are in no store: neither is drawn', () => {
+    openPottery({ court: { picture: 'g2' } })
+    expect(hint()).toBe(`${fileWords.notHere}. ${gradientNotDrawn(1)}`)
+  })
+
+  it('does not say it where the word names no picture of the table: the stage draws the gradient then', () => {
+    openPottery({ court: { picture: 'g7' } })
+    expect(hint()).toBe(fileWords.notHere)
+  })
+
+  it('does not say it over a picture with no gradient', () => {
+    openPottery({ shelf: { picture: 'g1' } })
+    expect(field(PICTURE_ROW)?.textContent).toContain('crackle-glaze.png')
+    expect(hint()).toBeUndefined()
+  })
+
+  it('over an icon shape with both: the sentence of its kind, and not this one', () => {
+    openPottery({ stamp: { picture: 'g1' } })
+    expect(hint()).toBe(showsItsColour(1, 1))
+  })
+
+  it('over a shape whose word names no entry, an icon shape and a zone with both: three sentences, each once', () => {
+    openPottery({ kiln: { picture: 'g7' }, stamp: { picture: 'g1' }, court: { picture: 'g1' } })
+    expect(hint()).toBe([fileWords.notHere, showsItsColour(1, 3), gradientNotDrawn(3)].join('. '))
+  })
+
+  it.each<[string, Record<ID, Words>, boolean]>([
+    ['a zone with a picture and a gradient', { court: { picture: 'g1', pictureTile: 50 } }, true],
+    ['a zone whose picture the table does not hold', { court: { picture: 'g7', pictureTile: 50 } }, false],
+    ['a zone with a picture beside an icon shape', { court: { picture: 'g1', pictureTile: 50 }, stamp: {} }, true],
+  ])('the file of a drawing with %s opens as its reader hands it, and showing the row writes nothing: 0 steps and the same bytes', (_, wears, rowStands) => {
+    // The reader takes a word off that names no picture of the table, as it did: the row then has nothing to show.
+    const read = parseDocument(serializeDocument(pottery(wears))).doc
+    const opened = serializeDocument(read)
+    openPottery(wears, read)
+    expect(field(PICTURE_ROW) !== undefined).toBe(rowStands)
+    expect(steps()).toBe(0)
+    expect(serializeDocument(useDoc.getState().doc)).toBe(opened)
   })
 })

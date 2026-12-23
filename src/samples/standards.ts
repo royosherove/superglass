@@ -1,12 +1,13 @@
 import { adviseFactory } from '../factory/advice'
 import { checkScenario, readFactory, readRun, simulate } from '../factory/engine'
 import type { FactoryGraph } from '../factory/engine'
+import { captionCut, cutWords } from '../factory/story/captionFit'
 import { getRoutes } from '../geometry/routing'
 import { conceptById } from '../model/defaults'
 import { subDiagramsOf } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, hasLoad, isTour, resolveEdgeFactory, resolveNodeFactory } from '../model/factory'
 import { footprintBounds } from '../model/geometry'
-import type { ArchDocument, DiagramContent, FactoryRun, ID, LinkRole, NodeItem, Scenario, ScenarioStep } from '../model/types'
+import type { ArchDocument, DiagramContent, FactoryRun, ID, LinkRole, NodeItem, NodeRef, Scenario, ScenarioStep } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { captionCrossings, everyDiagram, explodingProblems, missedBends, obstructedConnectors, overlappingShapes, placedBySankey, plannedRoute, slantedConnectors } from './quality'
 import type { DiagramView, PlanRoute } from './quality'
@@ -17,7 +18,8 @@ import type { DiagramView, PlanRoute } from './quality'
  *
  * `drawingProblems` asks how it is drawn (the relations `samples.test.ts` asks of every example in every shape
  * theme) and `factoryProblems` how it runs (the relations `factory/factory.test.ts` asks of every example with
- * scenarios of its own). Each answers sentences, none when the standard is met. What a pure check already
+ * scenarios of its own); `tellingProblems` asks what is asked of an example that only tells (the ones `ONLY_TELL`
+ * names). Each answers sentences, none when the standard is met. What a pure check already
  * says is asked of it (`quality.ts`, the engine, the advice); what stood only in a test's body is written here
  * once. No figure of a run is pinned here: what a load comes to is its example's own business.
  */
@@ -187,8 +189,11 @@ export function onlySays(content: DiagramContent, node: NodeItem): boolean {
   return !Object.values(content.edges).some((edge) => edge.source.nodeId === node.id || edge.target.nodeId === node.id)
 }
 
+/** The drawing and each diagram inside a shape. */
+const withDiagramsInside = (doc: ArchDocument): DiagramContent[] => [doc, ...Object.values(doc.diagrams ?? {})]
+
 function everyShapeAConcept(doc: ArchDocument): string[] {
-  return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) =>
+  return withDiagramsInside(doc).flatMap((content) =>
     Object.values(content.nodes).flatMap((node) => (conceptById(node.concept) || onlyFrames(content, node) || onlySays(content, node) ? [] : [`${node.id} is no concept of the catalogue.`])),
   )
 }
@@ -288,4 +293,65 @@ export const FACTORY_STANDARDS: readonly Standard[] = [
 /** What is wrong with how a document runs as a factory, in sentences; none when it meets the examples' standard. */
 export function factoryProblems(doc: ArchDocument): string[] {
   return FACTORY_STANDARDS.flatMap((standard) => standard.problems(doc))
+}
+
+/* ------------------------------------------------------------------ how it only tells */
+
+/**
+ * The examples that only tell, by their ids: a story of captions alone, over shapes that stay out of a run. An
+ * example is of this kind only by its id here. It is then asked `tellingProblems`, and no figure of a run.
+ */
+export const ONLY_TELL: readonly string[] = []
+
+/** The one relation of a factory that is not asked of a drawing that only tells: nothing travels on it. */
+export const NOT_ASKED_OF_A_TOUR = 'the built-in scenario plays'
+
+/** The most steps of a story that only tells. */
+const MOST_STEPS = 8
+
+function onlyTours(doc: ArchDocument): string[] {
+  const own = ownScenarios(doc)
+  return own.length === 0 ? ['It has no scenario of its own.'] : own.filter((scenario) => !isTour(scenario)).map((scenario) => `${of(scenario)} is no tour.`)
+}
+
+const holdsShape = (doc: ArchDocument, at: NodeRef | undefined): boolean => at !== undefined && (at.diagram === undefined ? doc : doc.diagrams?.[at.diagram])?.nodes[at.node] !== undefined
+
+function standsAtShapes(doc: ArchDocument, _graph: FactoryGraph, scenario: Scenario): string[] {
+  return scenario.steps.flatMap((step, index) => [...(holdsShape(doc, step.at) ? [] : [`step ${index + 1} stands at no shape of the drawing.`]), ...(step.hops.length > 0 ? [`step ${index + 1} has a hop.`] : [])])
+}
+
+function noShapeTakesPart(doc: ArchDocument): string[] {
+  return withDiagramsInside(doc).flatMap((content) => Object.values(content.nodes).flatMap((node) => (hasPartInRun(content, node) ? [`${node.id} takes part in a run.`] : [])))
+}
+
+function shownWhole(_doc: ArchDocument, _graph: FactoryGraph, scenario: Scenario): string[] {
+  const opening = captionCut(scenario.about)
+  return [...(opening ? [`its opening sentence will be cut after "…${opening.ends}".`] : []), ...scenario.steps.flatMap((step, index) => cutWords(index + 1, step))]
+}
+
+function builtInStartsNothing(doc: ArchDocument): string[] {
+  const graph = readFactory(doc)
+  return BUILT_IN_SCENARIOS.flatMap((builtIn) => {
+    const { started } = simulate(graph, builtIn, { part: 'lead' }).totals
+    return started === 0 ? [] : [`The built-in ${of(builtIn)} starts work: ${started} started.`]
+  })
+}
+
+/** What a drawing that only tells is, a relation at a time: the ones of its own, asked of each example that `ONLY_TELL` names. */
+export const TELLING_STANDARDS: readonly Standard[] = [
+  { name: 'it has a scenario of its own, and each is a tour', problems: onlyTours },
+  { name: 'every step stands at a shape of the drawing and has no hop', problems: ofEachScenario(standsAtShapes) },
+  { name: 'no scenario lists a start', problems: ofEachScenario((_doc, _graph, scenario) => (scenario.starts.length > 0 ? ['it lists a start.'] : [])) },
+  { name: 'no shape takes part in a run', problems: noShapeTakesPart },
+  { name: 'each scenario has eight steps at the most', problems: ofEachScenario((_doc, _graph, scenario) => (scenario.steps.length > MOST_STEPS ? [`it has ${scenario.steps.length} steps.`] : [])) },
+  { name: 'no caption, no title and no opening sentence is cut', problems: ofEachScenario(shownWhole) },
+  { name: 'each built-in scenario starts no work', problems: builtInStartsNothing },
+]
+
+/** Everything asked of a drawing that only tells: the relations of its own, and those of a factory but the one that needs work to travel. */
+const ASKED_OF_A_TOUR: readonly Standard[] = [...TELLING_STANDARDS, ...FACTORY_STANDARDS.filter((standard) => standard.name !== NOT_ASKED_OF_A_TOUR)]
+
+/** What is wrong with a document as a drawing that only tells, in sentences; none when it meets the standard of its kind. */
+export function tellingProblems(doc: ArchDocument): string[] {
+  return ASKED_OF_A_TOUR.flatMap((standard) => standard.problems(doc))
 }

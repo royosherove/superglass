@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileTable } from '../files/table'
 import { DEFAULT_NODE_STYLE, DEFAULT_SETTINGS } from './defaults'
-import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, drawsPictureOnTop, canvasPictureId, readShapePictureWords, shapeFacePicture, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture, withShapePicture } from './pictureFill'
+import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapeFacePicture, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture, withShapePicture } from './pictureFill'
 import type { DocSettings, NodeStyle, ShapeKind } from './types'
 
 const HASH = 'ab'.repeat(32)
@@ -239,31 +239,6 @@ describe('shapeFacePicture: the picture that a shape draws on its top, or a zone
     for (const kind of ['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram', 'zone', 'cylinder', 'art', 'image', 'text', 'cloud', 'person', 'note'] as const) {
       expect(shapeFacePicture(doc, { kind, ...shape({ picture: 'f1' }) }) !== undefined, kind).toBe(wearsPicture(kind))
     }
-  })
-})
-
-describe('drawsPictureOnTop: the kinds of shape that a person is offered a picture for', () => {
-  it.each<[ShapeKind, boolean]>([
-    ['box', true],
-    ['roundedBox', true],
-    ['ellipse', true],
-    ['hexagon', true],
-    ['diamond', true],
-    ['parallelogram', true],
-    ['zone', false],
-    ['cylinder', false],
-    ['art', false],
-    ['image', false],
-    ['text', false],
-  ])('%s: %s', (kind, draws) => {
-    expect(drawsPictureOnTop(kind)).toBe(draws)
-  })
-
-  it('names a kind that the stage draws a picture on, and not the zone, which draws one on its floor', () => {
-    for (const kind of ['box', 'cylinder'] as const) {
-      expect(shapeFacePicture(doc, { kind, ...shape({ picture: 'f1' }) }) !== undefined, kind).toBe(drawsPictureOnTop(kind))
-    }
-    expect([drawsPictureOnTop('zone'), wearsPicture('zone')]).toEqual([false, true])
   })
 })
 

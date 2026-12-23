@@ -111,11 +111,12 @@ describe.each<AppMode>(['basic', 'factory'])('the row of the gradient command in
     expect(actions(first).length).toBeLessThanOrEqual(FIRST_LEVEL_MOST)
   })
 
-  it('stands in the place of the picture row on a zone, which takes a gradient and no picture', () => {
-    expect(idOutline(under(['shore']))).not.toContain(PICTURE_FILL_COMMAND)
-    expect(idOutline(under(['lamp']))).toContain(PICTURE_FILL_COMMAND)
-    const [ofABox, ofAZone] = [idOutline(under(['lamp'])), idOutline(under(['shore']))]
-    expect(ofAZone[ofAZone.indexOf(GRADIENT_COMMAND) - 1]).toBe(ofABox[ofABox.indexOf(PICTURE_FILL_COMMAND) - 1])
+  it('stands right after the picture row on a zone as on a box: a zone takes a picture and a gradient', () => {
+    for (const selected of [['lamp'], ['shore']]) {
+      const more = idOutline(under(selected))
+      expect(more.filter((id) => id === PICTURE_FILL_COMMAND), selected[0]).toHaveLength(1)
+      expect(more[more.indexOf(GRADIENT_COMMAND) - 1], selected[0]).toBe(PICTURE_FILL_COMMAND)
+    }
   })
 
   it.each([

@@ -16,7 +16,7 @@ import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
 import { explodingProblems } from '../quality'
-import { onlyFrames, onlySays } from '../standards'
+import { ONLY_TELL, onlyFrames, onlySays } from '../standards'
 import { DAY } from './kit'
 
 /**
@@ -331,8 +331,8 @@ for (const sample of SAMPLES.filter((one) => !one.unlisted)) {
   }
 }
 
-/** Every listed example whose document has scenarios of its own: 7.4's A to E, and F once it has its two. */
-const FACTORIES = listed.filter((example) => example.own.length > 0)
+/** Every listed example whose document has scenarios of its own, but for those that only tell: 7.4's A to E, and F once it has its two. */
+const FACTORIES = listed.filter((example) => example.own.length > 0 && !ONLY_TELL.includes(example.id))
 
 const example = (id: string): Example => {
   const found = listed.find((one) => one.id === id)
@@ -554,12 +554,24 @@ describe('the AI factory examples in the list', () => {
   })
 
   it('leave every example that has no scenario of its own without an AI factory part: it plays the built-in scenario', () => {
-    const without = SAMPLES.filter((sample) => !FACTORIES.some((one) => one.id === sample.id) && !broken.some((line) => line.startsWith(`${sample.id}:`)))
+    const without = SAMPLES.filter((sample) => !listed.some((one) => one.id === sample.id && one.own.length > 0) && !broken.some((line) => line.startsWith(`${sample.id}:`)))
     expect(without.length).toBeGreaterThan(0)
     for (const sample of without) {
       const doc = loadSample(sample.id) as ArchDocument
       expect(doc.factory, sample.id).toBeUndefined()
       expect(scenariosOf(doc), sample.id).toBe(BUILT_IN_SCENARIOS)
+    }
+  })
+
+  it('hold the examples that only tell to no figure: each is a listed example with a scenario of its own, no step of it has a hop, and the built-in scenario starts no work on it', () => {
+    const withStory = listed.filter((one) => one.own.length > 0)
+    const telling = withStory.filter((one) => ONLY_TELL.includes(one.id))
+    expect(ONLY_TELL.filter((id) => !withStory.some((one) => one.id === id))).toEqual([])
+    expect(FACTORIES.filter((one) => ONLY_TELL.includes(one.id)).map((one) => one.id)).toEqual([])
+    expect([...FACTORIES, ...telling].map((one) => one.id).sort()).toEqual(withStory.map((one) => one.id).sort())
+    for (const { id, graph, own } of telling) {
+      expect(own.flatMap((scenario) => scenario.steps.flatMap((step) => step.hops)), id).toEqual([])
+      for (const builtIn of BUILT_IN_SCENARIOS) expect(simulate(graph, builtIn, { part: 'lead' }).totals.started, `${id}, ${builtIn.name}`).toBe(0)
     }
   })
 

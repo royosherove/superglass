@@ -324,7 +324,7 @@ function shapeMenu(at: Point): MenuItem[] {
       // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.
       ...(sankey.length > 0 ? turnInto : []),
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
-      // A picture on the top of the selected shapes, only while one of them draws one: the command's row, in its words.
+      // A picture on the selected shapes and zones, only while one of them draws one: the command's row, in its words.
       ...present([ofRegistry(PICTURE_FILL_COMMAND, at)]).filter((row) => !row.disabled),
       // A gradient on the fill of the selected shapes: the command's row, in its words, greyed with its reason where a
       // look of the drawing coloured the fill, and left out only where the command says that no selected shape takes one.

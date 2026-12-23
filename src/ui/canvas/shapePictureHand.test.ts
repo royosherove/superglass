@@ -368,3 +368,63 @@ describe('chooseShapePicture: the file chooser of the command', () => {
     expect(doc()).toBe(before)
   })
 })
+
+/** The drawing "Vineyard": a zone (the terrace), a box (the press) and an icon shape (the bell), which draws no picture. */
+function vineyard(): ArchDocument {
+  const drawing = createDocument('Vineyard')
+  const layerId = drawing.layers[0].id
+  const shapes = [
+    createNode({ id: 'terrace', kind: 'zone', layerId, x: 0, z: 0, label: 'terrace' }),
+    createNode({ id: 'press', kind: 'box', layerId, x: 0, z: 0, label: 'press' }),
+    createNode({ id: 'bell', art: 'tiles/planning', layerId, x: 600, z: 0, label: 'bell' }),
+  ]
+  return { ...drawing, nodes: Object.fromEntries(shapes.map((one) => [one.id, one])) }
+}
+
+describe('shapePictureFromFile: a zone takes the picture on its floor as a plain shape takes it on its top', () => {
+  const slate = (): File => new File(['\x89PNG slate'], 'slate.png', { type: 'image/png' })
+  beforeEach(() => useDoc.getState().setDocument(vineyard()))
+
+  it('a zone is among the shapes that a picture is laid on, and an icon shape is not', () => {
+    expect(shapesThatTakeAPicture(['bell', 'terrace', 'press'])).toEqual(['terrace', 'press'])
+  })
+
+  it('a zone alone: 1 entry and the two words on the zone in 1 step with 0 sentences, and 1 Undo leaves the bytes of before', async () => {
+    noServer()
+    const before = bytes()
+    expect(await lays(slate(), ['terrace'])).toBe(true)
+    expect(entries()).toHaveLength(1)
+    expect(words(['terrace'])).toEqual([[entries()[0], PICTURE_TILE.usual]])
+    expect(steps()).toBe(1)
+    expect(said()).toEqual([])
+    useDoc.getState().undo()
+    expect(bytes()).toBe(before)
+  })
+
+  it('a zone with a box and an icon shape: 1 entry, the two words on the zone and on the box, no word on the icon shape, 1 step; 1 Undo leaves the bytes of before', async () => {
+    noServer()
+    const before = bytes()
+    expect(await lays(slate(), ['terrace', 'press', 'bell'])).toBe(true)
+    expect(entries()).toHaveLength(1)
+    expect(words(['terrace', 'press'])).toEqual([[entries()[0], PICTURE_TILE.usual], [entries()[0], PICTURE_TILE.usual]])
+    expect(keyed('bell')).toBe(false)
+    expect(steps()).toBe(1)
+    useDoc.getState().undo()
+    expect(bytes()).toBe(before)
+    expect(['terrace', 'press'].some(keyed)).toBe(false)
+  })
+
+  it('a zone that said a width keeps it under a second picture, in 1 step more', async () => {
+    noServer()
+    await lays(slate(), ['terrace'])
+    const [first] = entries()
+    useDoc.getState().apply((draft) => void (draft.nodes.terrace.style.pictureTile = 85))
+    door.encode.mockResolvedValue(drawnAs(JPEG_ONE_PIXEL))
+    const stepsBefore = steps()
+    expect(await lays(new File(['\x89PNG gravel'], 'gravel.png', { type: 'image/png' }), ['terrace'])).toBe(true)
+    const second = entries().find((id) => id !== first)
+    expect(second).toBeDefined()
+    expect(words(['terrace'])).toEqual([[second, 85]])
+    expect(steps()).toBe(stepsBefore + 1)
+  })
+})

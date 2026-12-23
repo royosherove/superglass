@@ -27,20 +27,15 @@ export interface PictureFill {
   tile?: number
 }
 
-/** The kinds of shape that have a flat top for a picture: each is drawn as a plain body, never from parts, artwork or a stored model. */
-const FLAT_TOPPED: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram'])
+/**
+ * The kinds of shape that have a flat top or a floor for a picture: the six that are drawn as a plain body (never
+ * from parts, artwork or a stored model), and a zone. Any other kind keeps the words and draws its colour.
+ */
+const WEARS: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['box', 'roundedBox', 'ellipse', 'hexagon', 'diamond', 'parallelogram', 'zone'])
 
-/** The kinds of shape that have a flat top or a floor for a picture. Any other kind keeps the words and draws its colour. */
-const WEARS: ReadonlySet<ShapeKind> = new Set<ShapeKind>([...FLAT_TOPPED, 'zone'])
-
-/** Whether a shape of this kind draws the picture that its style names. */
+/** Whether a shape of this kind draws the picture that its style names: what the stage draws, and what a person is offered a picture for. */
 export function wearsPicture(kind: ShapeKind): boolean {
   return WEARS.has(kind)
-}
-
-/** Whether a shape of this kind has a flat top for a picture: what a person is offered a picture for. A zone is not offered one yet. */
-export function drawsPictureOnTop(kind: ShapeKind): boolean {
-  return FLAT_TOPPED.has(kind)
 }
 
 /** The two words of a picture as they stand in memory, whatever the table says of them. */

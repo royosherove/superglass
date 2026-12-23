@@ -27,7 +27,7 @@ beforeAll(() => {
   registerAllCommands()
 })
 
-/** A harbour of one layer: a box and a diamond, which draw a picture on their top, and a cylinder, a zone and an icon shape, which draw none. */
+/** A harbour of one layer: a box and a diamond, which draw a picture on their top, a zone, which draws one on its floor, and a cylinder and an icon shape, which draw none. */
 function harbour(): ArchDocument {
   const drawing = createDocument('Harbour')
   const layerId = drawing.layers[0].id
@@ -61,7 +61,9 @@ describe('the command "Fill with a picture…"', () => {
   it.each([
     ['one plain shape', ['quay']],
     ['two plain shapes', ['quay', 'buoy']],
-    ['a plain shape among shapes that draw none', ['tank', 'crane', 'buoy', 'basin']],
+    ['a plain shape among shapes that draw none', ['tank', 'crane', 'buoy']],
+    ['a zone alone', ['basin']],
+    ['a zone among shapes that draw none', ['tank', 'basin', 'crane']],
   ])('can run with %s selected', (_, selected) => {
     select(selected)
     expect(isEnabled(command())).toBe(true)
@@ -71,11 +73,20 @@ describe('the command "Fill with a picture…"', () => {
   it.each([
     ['nothing', [], NO_SHAPE_FOR_A_PICTURE],
     ['an icon shape', ['crane'], NO_PICTURE_HERE],
-    ['a cylinder, a zone and an icon shape', ['tank', 'basin', 'crane'], NO_PICTURE_HERE],
+    ['a cylinder and an icon shape', ['tank', 'crane'], NO_PICTURE_HERE],
   ])('is greyed with %s selected and says why in one sentence', (_, selected, why) => {
     select(selected)
     expect(isEnabled(command())).toBe(false)
     expect(commandUnavailable(PICTURE_FILL_COMMAND)).toBe(why)
+  })
+
+  it('says its second line and its reason within the room of their row: each at most 73 letters beside the title of 20', () => {
+    // The reckoning of the rows of the list (./rowsAndPlacing.test.ts): 492 px for a title at 6.1 px a letter and a line at 5.05 px a letter.
+    const room = Math.floor((492 - FILL_WITH_A_PICTURE.length * 6.1) / 5.05)
+    expect([FILL_WITH_A_PICTURE.length, room]).toEqual([20, 73])
+    for (const line of [PICTURE_FILL_HINT, NO_PICTURE_HERE]) expect(line.length, line).toBeLessThanOrEqual(room)
+    expect(NO_PICTURE_HERE).toMatch(/\bzone\b/)
+    expect(PICTURE_FILL_HINT).toMatch(/\bzone\b/)
   })
 
   it('greyed, a press opens no chooser and writes nothing', () => {

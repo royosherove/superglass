@@ -3844,8 +3844,8 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   and a parallelogram on their tops, and a zone on its floor. An icon, a picture shape, a text, a figure and
   a model shape keep the word and show their colour. A person
   lays it by "Fill with a picture…" (`style.picture`, of the group Style, with no key; a row under "More" of
-  the right click on a shape, there only while a selected shape draws a picture on its top, which
-  `drawsPictureOnTop` answers: the six plain kinds; a zone gets its picture from its file):
+  the right click on a shape or a zone, there only while a selected shape draws a picture, which the same
+  `wearsPicture` answers: the hand keeps no list of kinds of its own):
   `src/ui/canvas/shapePictureHand.ts` opens a file chooser for one picture,
   sends the file the way of the canvas picture (`storedForDrawing`, then `layPicture`, of
   `src/ui/canvas/canvasPicture.ts`) and writes the two words of every selected shape that draws one through
@@ -3857,8 +3857,11 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   the shapes that name a picture), each in one undo step through `withShapePicture`. The name reads "Mixed"
   where the shapes differ or some name none; the rows say "File not here" by the answer that the stage got
   (`useSeatPicture`) and where the word names no picture of the table; over a kind that draws no picture
-  they say that the shape shows its colour and offer "Remove" without a width. Their words stand in
-  `src/commands/defs/pictureFillWords.ts`. No operation lays the word yet.
+  they say that the shape shows its colour and offer "Remove" without a width. Where a shown shape or zone
+  wears a picture of the table and its style says a gradient that it would draw (`shapeFillRun`), they say
+  that the gradient is not drawn: the stage draws no gradient under a picture, whether the bytes of the
+  picture have come or not. Their words stand in `src/commands/defs/pictureFillWords.ts`. No operation lays
+  the word yet.
   - `NodeMesh.tsx` mounts one `ShapeFace` beside the body of such a shape (`wornPicture.ts` reads the entry
     and the tile). Once the picture is drawn the face is one flat mesh of the piece that `flatTop` of
     `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by

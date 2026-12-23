@@ -1,8 +1,9 @@
-import { PICTURE_ROW, PICTURES_DIFFER, REMOVE_SHAPE_PICTURE, SHAPE_TILE_SIZE, showsItsColour } from '../../commands/defs/pictureFillWords'
+import { gradientNotDrawn, PICTURE_ROW, PICTURES_DIFFER, REMOVE_SHAPE_PICTURE, SHAPE_TILE_SIZE, showsItsColour } from '../../commands/defs/pictureFillWords'
 import { entryOf } from '../../files/table'
 import { fileWords } from '../../files/words'
+import { shapeFillRun } from '../../model/fillRun'
 import { insideCurlyMarks } from '../../model/line'
-import { PICTURE_TILE, shapePictureFill, shapePictureId, wearsPicture, withShapePicture } from '../../model/pictureFill'
+import { PICTURE_TILE, shapeFacePicture, shapePictureFill, shapePictureId, wearsPicture, withShapePicture } from '../../model/pictureFill'
 import type { ID, NodeItem } from '../../model/types'
 import { useSeatPicture } from '../../remote/files'
 import { faceNotDrawn } from '../../scene/nodes/shapeFaceSays'
@@ -32,6 +33,11 @@ interface RowProps {
  * a kind that draws no picture keeps the words that its file says: the rows then say that it shows its colour,
  * and the width is offered only while a shown shape draws the picture. Which kinds draw one is the stage's own
  * question (`wearsPicture`).
+ *
+ * A shape or a zone that wears a picture of the table draws no gradient, whether the bytes of the picture have
+ * come or not, while the row "Fill" goes on showing the two colours that its style says: the rows then say that
+ * the gradient is not drawn. Whether a style says a gradient that its shape would draw is asked of
+ * `shapeFillRun`, the question of the stage.
  */
 function Standing({ nodes, ids }: RowProps) {
   const files = useDoc((s) => s.doc.files)
@@ -45,6 +51,7 @@ function Standing({ nodes, ids }: RowProps) {
   const says = [
     ...(fills.includes(undefined) || notHere ? [fileWords.notHere] : []),
     ...(drawn.length < named.length ? [showsItsColour(named.length - drawn.length, named.length)] : []),
+    ...(nodes.some((node) => shapeFacePicture({ files }, node) !== undefined && shapeFillRun(node) !== undefined) ? [gradientNotDrawn(nodes.length)] : []),
   ]
 
   return (

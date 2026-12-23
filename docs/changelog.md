@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- "Fill with a picture…" now takes a zone. Select a zone, alone or with plain shapes, choose the
+  command in the list of commands or under More of the right-click menu, and pick one picture from
+  your computer: it repeats across the floor of the zone, as faint as the zone. One Undo takes the
+  picture off every shape and zone that got it. Where a shape or a zone has a picture and a
+  gradient, the row Picture of the Design tab says that the gradient is not drawn.
 - The dry run of a factory folder (`superglass new --from-open-factory <folder> --dry-run`) now
   heads the list of what it found across the files with
   "The spec also asks for N things that this folder does not meet:". The list holds things that

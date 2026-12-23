@@ -4,10 +4,11 @@ import type { ArchDocument, NodeItem } from '../model/types'
 import { startDiagram } from './builder'
 import { KEEPS_ITS_IDS, READABLE_IDS } from './idsTestkit'
 import { loadSample, SAMPLES } from './index'
+import { lendingDesk, roundOf } from './onlyTellsTestkit'
 import { layerTint } from './palette'
 import { stolenAccessKey } from './response/stolenKey'
 import { withSankeyOf } from './sankey/kit'
-import { DRAWING_STANDARDS, FACTORY_STANDARDS, factoryProblems } from './standards'
+import { DRAWING_STANDARDS, FACTORY_STANDARDS, NOT_ASKED_OF_A_TOUR, ONLY_TELL, TELLING_STANDARDS, factoryProblems, tellingProblems } from './standards'
 import type { Standard } from './standards'
 import { themesUnderTest } from './testThemes'
 
@@ -28,8 +29,8 @@ describe.each(THEMES)('every listed example, in the %s theme', (theme) => {
     expect(heldTo(id).flatMap((standard) => standard.problems(load(id, theme)))).toEqual([])
   })
 
-  // A drawing with no scenario of its own is no factory: how it runs is asked of the ones that have one, as factory.test.ts does.
-  it.each(EXAMPLES.filter((id) => (load(id).factory?.scenarios ?? []).length > 0))('%s runs to the standard', (id) => {
+  // A drawing with no scenario of its own is no factory, and neither is one that only tells: how it runs is asked of the others, as factory.test.ts does.
+  it.each(EXAMPLES.filter((id) => (load(id).factory?.scenarios ?? []).length > 0 && !ONLY_TELL.includes(id)))('%s runs to the standard', (id) => {
     expect(factoryProblems(load(id, theme))).toEqual([])
   })
 })
@@ -283,5 +284,130 @@ describe('a bar of a Sankey', () => {
     const lifted = withSankey()
     lifted.nodes.n_lake.lift = 20
     expect(standard.problems(lifted)).toEqual(['n_lake is turned or lifted.'])
+  })
+})
+
+/* ------------------------------------------------------------------ a drawing that only tells */
+
+/** A caption of more words than the stage shows at its widest. */
+const TOO_LONG = Array.from({ length: 80 }, () => 'word').join(' ')
+
+/** For each relation of a drawing that only tells by its name, what spoils a copy of the made-up drawing so that it no longer holds. */
+const SPOILED_TOUR: Readonly<Record<string, (doc: ArchDocument) => void>> = {
+  'it has a scenario of its own, and each is a tour': (doc) => {
+    delete doc.factory
+  },
+  'every step stands at a shape of the drawing and has no hop': (doc) => {
+    roundOf(doc).steps[1].at = { node: 'n_cellar' }
+  },
+  'no scenario lists a start': (doc) => {
+    roundOf(doc).starts.push({ at: { node: 'n_desk' }, when: 0 })
+  },
+  'no shape takes part in a run': (doc) => {
+    shape(doc, 'lending').factory = { role: 'work' }
+  },
+  'each scenario has eight steps at the most': (doc) => {
+    const { steps } = roundOf(doc)
+    for (let more = 1; steps.length <= 8; more++) steps.push({ ...steps[0], id: `s_round_more_${more}` })
+  },
+  'no caption, no title and no opening sentence is cut': (doc) => {
+    roundOf(doc).steps[0].say = TOO_LONG
+  },
+  'each built-in scenario starts no work': (doc) => {
+    shape(doc, 'desk').factory = { role: 'source' }
+  },
+}
+
+/** The second half of a relation that asks two things, and the other two places where words are cut: each by what spoils a copy and the relation that then speaks. */
+const ALSO_SPOILS: Readonly<Record<string, { relation: string; spoil: (doc: ArchDocument) => void }>> = {
+  'a second scenario that is no tour': {
+    relation: 'it has a scenario of its own, and each is a tour',
+    spoil: (doc) => {
+      doc.factory?.scenarios.push({ ...roundOf(doc), id: 's_second', name: 'A second round', steps: [] })
+    },
+  },
+  'a step with a hop': {
+    relation: 'every step stands at a shape of the drawing and has no hop',
+    spoil: (doc) => {
+      roundOf(doc).steps[1].hops.push({ edge: 'e_desk_to_lending' })
+    },
+  },
+  'a title that is cut': {
+    relation: 'no caption, no title and no opening sentence is cut',
+    spoil: (doc) => {
+      roundOf(doc).steps[2].title = TOO_LONG
+    },
+  },
+  'an opening sentence that is cut': {
+    relation: 'no caption, no title and no opening sentence is cut',
+    spoil: (doc) => {
+      roundOf(doc).about = TOO_LONG
+    },
+  },
+}
+
+const telling = (name: string): Standard => TELLING_STANDARDS.find((one) => one.name === name) as Standard
+
+describe('a drawing that only tells', () => {
+  it.each(THEMES)('meets what is asked of its kind in the %s theme', (theme) => {
+    expect(tellingProblems(lendingDesk(theme))).toEqual([])
+  })
+
+  it('has one spoiled copy for each relation of its own, and the table names no relation that is gone', () => {
+    expect(Object.keys(SPOILED_TOUR).sort()).toEqual(TELLING_STANDARDS.map((standard) => standard.name).sort())
+    expect(TELLING_STANDARDS).toHaveLength(7)
+  })
+
+  it.each(Object.keys(SPOILED_TOUR))('"%s" holds of the drawing and says so of its spoiled copy', (name) => {
+    const doc = lendingDesk()
+    expect(telling(name).problems(doc)).toEqual([])
+    SPOILED_TOUR[name](doc)
+    expect(telling(name).problems(doc).length).toBeGreaterThan(0)
+  })
+
+  it.each(Object.keys(ALSO_SPOILS))('is told of %s', (other) => {
+    const doc = lendingDesk()
+    ALSO_SPOILS[other].spoil(doc)
+    expect(telling(ALSO_SPOILS[other].relation).problems(doc).length).toBeGreaterThan(0)
+  })
+
+  it('may stand with a step at a shape of a diagram inside a shape, and not at one of a diagram that the drawing does not hold', () => {
+    const stands = telling('every step stands at a shape of the drawing and has no hop')
+    const doc = lendingDesk()
+    roundOf(doc).steps[2].at = { node: 'n_shelves', diagram: 'g_stacks' }
+    expect(stands.problems(doc)).toEqual(['"A round of the desk": step 3 stands at no shape of the drawing.'])
+    doc.diagrams = { g_stacks: { ...structuredClone(doc), id: 'g_stacks', name: 'The stacks' } }
+    expect(stands.problems(doc)).toEqual([])
+  })
+
+  it('is asked every relation of a factory but one that stands: a shape that is no concept of the catalogue is said', () => {
+    expect(FACTORY_STANDARDS.filter((standard) => standard.name === NOT_ASKED_OF_A_TOUR)).toHaveLength(1)
+    const doc = lendingDesk()
+    delete shape(doc, 'shelves').concept
+    expect(TELLING_STANDARDS.flatMap((standard) => standard.problems(doc))).toEqual([])
+    expect(tellingProblems(doc)).toEqual(['n_shelves is no concept of the catalogue.'])
+  })
+
+  it('is told of a shape that takes part in a run', () => {
+    const doc = lendingDesk()
+    SPOILED_TOUR['no shape takes part in a run'](doc)
+    expect(tellingProblems(doc)).toContain('n_lending takes part in a run.')
+  })
+
+  it('is told of a second scenario that is no tour', () => {
+    const doc = lendingDesk()
+    ALSO_SPOILS['a second scenario that is no tour'].spoil(doc)
+    expect(tellingProblems(doc)).toContain('"A second round" is no tour.')
+  })
+})
+
+describe('the examples that only tell', () => {
+  it('are listed examples, each named once, with a scenario of their own, and meet what is asked of their kind in every theme', () => {
+    expect(ONLY_TELL.filter((id) => !EXAMPLES.includes(id))).toEqual([])
+    expect(ONLY_TELL.filter((id, index) => ONLY_TELL.indexOf(id) !== index)).toEqual([])
+    for (const id of ONLY_TELL) {
+      expect((load(id).factory?.scenarios ?? []).length, id).toBeGreaterThan(0)
+      for (const theme of THEMES) expect(tellingProblems(load(id, theme)), `${id} in the ${theme} theme`).toEqual([])
+    }
   })
 })

@@ -1,13 +1,14 @@
 import { deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /*
  * A person fills shapes with a picture: by a right click on selected plain shapes (More, Fill with a picture…) and
  * by the command of the same words in the list of commands. The file chooser takes one made PNG; the tops of the
  * selected plain shapes show it, the drawing holds one entry for it, and one Undo takes it off them all. An icon
- * shape draws no picture on its top: its menu has no such row. The page of these cases has no Superglass server.
+ * shape draws no picture on its top: its menu has no such row. A zone takes the picture on its floor, by both
+ * doors. The page of these cases has no Superglass server.
  */
 
 /** The sum that closes a part of a PNG. */
@@ -216,4 +217,105 @@ test('an icon shape alone has no row "Fill with a picture…" under More', async
   await selectByClicks(page, ['kiln-wall'])
   await moreOf(page, 'kiln-wall')
   await expect(menuRow(page, FILL)).toBeVisible()
+})
+
+/** A zone of the drawing, wide enough that its frame stands clear of its middle. */
+const YARD = { id: 'drying-yard', width: 520, depth: 320 }
+/** What the row Picture says under the name where the zone has a gradient too. */
+const GRADIENT_RESTS = 'The gradient is not drawn while this shape has a picture'
+
+/** The open drawing holds the zone `YARD` alone, the view has come to rest on it, and a click on its frame has selected it. */
+async function layYardAndSelectIt(page: Page): Promise<{ x: number; y: number }> {
+  const frame = await page.evaluate((yard) => {
+    const { useDoc, runCommand } = window.__app as unknown as {
+      useDoc: { setState: (change: (state: { doc: object }) => object) => void; getState: () => { doc: { layers: { id: string }[] }; addNode: (shape: object) => void } }
+      runCommand: (id: string) => void
+    }
+    useDoc.setState((state) => ({ doc: { ...state.doc, nodes: {}, edges: {} } }))
+    const store = useDoc.getState()
+    store.addNode({ id: yard.id, kind: 'zone', layerId: store.doc.layers[0].id, x: 0, z: 0, size: { width: yard.width, depth: yard.depth }, label: '' })
+    runCommand('view.fit')
+    // A zone answers the pointer on its frame: the middle of its north side.
+    return { x: 0, z: -yard.depth / 2 }
+  }, YARD)
+  await viewAtRest(page)
+  const spot = await onPage(page, frame)
+  await page.mouse.click(spot.x, spot.y)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([YARD.id])
+  return spot
+}
+
+test('the command "Fill with a picture…" lays the chosen PNG on the floor of a selected zone as one entry in one step, one Undo takes it off, and the row Picture says that the gradient rests, sets the tile and removes the picture', async ({ page }) => {
+  await openApp(page)
+  await layYardAndSelectIt(page)
+  await page.evaluate(() => window.__app.runCommand('style.gradient'))
+  const before = await kept(page)
+  expect(await faces(page)).toEqual([])
+
+  // The wait for the chooser starts before the list is opened, as in the case of the plain shapes.
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('ControlOrMeta+K')
+  await page.keyboard.type('fill with a picture')
+  await expect(page.getByRole('option', { name: /Fill with a picture…/ }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await (await chooser).setFiles({ name: 'yard-tiles.png', mimeType: 'image/png', buffer: madeBricks() })
+
+  await expect.poll(() => faces(page)).toEqual([YARD.id])
+  const after = await kept(page)
+  expect(after.entries).toHaveLength(before.entries.length + 1)
+  const [id] = after.entries.filter((entry) => !before.entries.includes(entry))
+  expect(after.words).toEqual({ [YARD.id]: [id, 40] })
+  expect(after.steps).toBe(before.steps + 1)
+
+  await page.evaluate(() => window.__app.runCommand('edit.undo'))
+  await expect.poll(() => faces(page)).toEqual([])
+  expect(await kept(page)).toEqual(before)
+  await page.evaluate(() => window.__app.runCommand('edit.redo'))
+  await expect.poll(() => faces(page)).toEqual([YARD.id])
+
+  await page.getByRole('tab', { name: 'Design' }).click()
+  const bar = page.getByTestId('inspector')
+  // The colours of a zone stand under the fold "Look" of the right bar.
+  await bar.getByRole('button', { name: 'Look', exact: true }).first().click()
+  const width = bar.getByRole('spinbutton', { name: TILE_OF_SHAPES })
+  await expect(bar.getByText(/^yard-tiles\.\w+$/)).toBeVisible()
+  await expect(bar.getByText(GRADIENT_RESTS, { exact: true })).toBeVisible()
+  await expect(width).toHaveValue('40')
+  await width.fill('75')
+  await width.press('Enter')
+  await expect.poll(async () => (await kept(page)).words).toEqual({ [YARD.id]: [id, 75] })
+
+  await bar.getByRole('button', { name: REMOVE_FROM_SHAPES }).click()
+  await expect.poll(() => faces(page)).toEqual([])
+  expect((await kept(page)).words).toEqual({ [YARD.id]: [null, null] })
+  await expect(bar.getByText(GRADIENT_RESTS, { exact: true })).toHaveCount(0)
+  await expect(width).toHaveCount(0)
+})
+
+test('a right click on a zone, More, Fill with a picture…: the row stands right before the row of the gradient, the chosen PNG shows on the floor of the zone, and one Undo takes it off', async ({ page }) => {
+  await openApp(page)
+  const spot = await layYardAndSelectIt(page)
+  const before = await kept(page)
+
+  await page.mouse.click(spot.x, spot.y, { button: 'right' })
+  await expect(menuRow(page, FILL)).toHaveCount(0)
+  await menuRow(page, 'More').click()
+  await expect(menuRow(page, 'Move to layer')).toBeVisible()
+  const under = await page.getByRole('menuitem').allTextContents()
+  expect(under.slice(under.indexOf(FILL), under.indexOf(FILL) + 2)).toEqual([FILL, 'Add a gradient to the fill'])
+  const chooser = page.waitForEvent('filechooser')
+  await menuRow(page, FILL).click()
+  const opened = await chooser
+  expect(opened.isMultiple()).toBe(false)
+  await opened.setFiles({ name: 'yard-tiles.png', mimeType: 'image/png', buffer: madeBricks() })
+
+  await expect.poll(() => faces(page)).toEqual([YARD.id])
+  const after = await kept(page)
+  expect(after.entries).toHaveLength(before.entries.length + 1)
+  expect(after.words[YARD.id]).toEqual([after.entries.find((entry) => !before.entries.includes(entry)), 40])
+  expect(after.steps).toBe(before.steps + 1)
+
+  await page.evaluate(() => window.__app.runCommand('edit.undo'))
+  await expect.poll(() => faces(page)).toEqual([])
+  expect(await kept(page)).toEqual(before)
 })

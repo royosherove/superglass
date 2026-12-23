@@ -62,70 +62,118 @@ interface Name {
   middle: number[]
 }
 
-/** The names of the layers as the stage draws them, bottom layer first, read from the letters themselves. */
-const names = (page: Page) =>
-  page.evaluate(() => {
-    const { bridge, useDoc } = window.__app
-    const { scene, camera, gl } = bridge.root
-    const stage = gl.domElement.getBoundingClientRect()
-    const layers: { id: string; name: string }[] = useDoc.getState().doc.layers
-    // oxlint-disable-next-line typescript/no-explicit-any
-    const onPage = (o: any, x: number, y: number): [number, number] => {
-      const p = o.position.clone().set(x, y, 0).applyMatrix4(o.matrixWorld).project(camera)
-      return [stage.left + ((p.x + 1) / 2) * stage.width, stage.top + ((1 - p.y) / 2) * stage.height]
-    }
-    const found: Name[] = []
-    // oxlint-disable-next-line typescript/no-explicit-any
-    scene.traverse((o: any) => {
-      if (o.name !== 'sheet-tab') return
-      for (let up = o; up; up = up.parent) if (!up.visible) return
-      o.updateWorldMatrix(true, true)
-      // oxlint-disable-next-line typescript/no-explicit-any
-      let letters: any = null
-      // oxlint-disable-next-line typescript/no-explicit-any
-      o.traverse((part: any) => void (letters === null && typeof part.text === 'string' && (letters = part)))
-      if (letters === null) return
-      const [fromX, fromY] = onPage(letters, 0, 0)
-      const [alongX, alongY] = onPage(letters, 1, 0)
-      const [upX, upY] = onPage(letters, 0, 1)
-      const { width, height } = o.userData
-      const corners = [onPage(o, 0, 0), onPage(o, width, 0), onPage(o, 0, height), onPage(o, width, height)]
-      const inSpace = (x: number, y: number): number[] => o.position.clone().set(x, y, 0).applyMatrix4(o.matrixWorld).toArray()
-      const [x, y] = onPage(o, width / 2, height / 2)
-      found.push({
-        id: o.userData.layerId,
-        name: layers.find((layer) => layer.id === o.userData.layerId)?.name ?? '',
-        x,
-        y,
-        end: onPage(o, width, height / 2),
-        line: [alongX - fromX, fromY - alongY],
-        tops: [upX - fromX, fromY - upY],
-        box: [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))],
-        quad: [corners[0], corners[1], corners[3], corners[2]],
-        corner: inSpace(0, height),
-        headEnd: inSpace(width, height),
-        middle: inSpace(width / 2, height / 2),
-      })
-    })
-    return found.sort((a, b) => layers.findIndex((layer) => layer.id === a.id) - layers.findIndex((layer) => layer.id === b.id))
-  }) as Promise<Name[]>
+/** How many frames in a row the stage has drawn the same names, for the camera where it stands, before they are at rest. */
+const FRAMES_THE_SAME = 3
+/** How many frames a wait looks at before it gives up and says so: five seconds at sixty frames a second. */
+const FRAMES_AT_MOST = 300
+/**
+ * How many frames the waits of one case may look at for each time it asks. A wait that ends with the view it waits
+ * for looks at a handful; one that lets a view stand for a time looks at more than this however slowly frames come.
+ */
+const FRAMES_A_WAIT = 24
 
-/** The names once the view rests and the stage has drawn the same three for a few frames. */
+/** By its page: how often a case has asked for the names at rest, how often of those the view was waited for first, and how many frames its waits looked at together. */
+const waited = new WeakMap<Page, { asked: number; behindTheView: number; frames: number }>()
+
+/**
+ * The names of the layers as the stage draws them, bottom layer first, read from the letters themselves in the
+ * frame in which they are at rest. The page is looked at in every frame until, for `same` frames in a row, the stage
+ * owes no drawing and lays out no text, no diagram is on its way, every name is turned as the camera of that frame
+ * is, and the camera and the names stand where they stood the frame before. It says how many frames it looked at,
+ * and gives up after `atMost` of them.
+ */
+const namesWhenDrawn = (page: Page) =>
+  page.evaluate(
+    ([same, atMost]) =>
+      new Promise<{ seen: Name[]; frames: number; rested: boolean }>((resolve) => {
+        const { bridge, exportApi, useDoc, useUI } = window.__app
+        const read = (): { seen: Name[]; forThisView: boolean } => {
+          const { scene, camera, gl } = bridge.root
+          const stage = gl.domElement.getBoundingClientRect()
+          const layers: { id: string; name: string }[] = useDoc.getState().doc.layers
+          const cameraTurn = camera.getWorldQuaternion(camera.quaternion.clone())
+          // oxlint-disable-next-line typescript/no-explicit-any
+          const onPage = (o: any, x: number, y: number): [number, number] => {
+            const p = o.position.clone().set(x, y, 0).applyMatrix4(o.matrixWorld).project(camera)
+            return [stage.left + ((p.x + 1) / 2) * stage.width, stage.top + ((1 - p.y) / 2) * stage.height]
+          }
+          const found: Name[] = []
+          let forThisView = true
+          // oxlint-disable-next-line typescript/no-explicit-any
+          scene.traverse((o: any) => {
+            if (o.name !== 'sheet-tab') return
+            for (let up = o; up; up = up.parent) if (!up.visible) return
+            o.updateWorldMatrix(true, true)
+            // oxlint-disable-next-line typescript/no-explicit-any
+            let letters: any = null
+            // oxlint-disable-next-line typescript/no-explicit-any
+            o.traverse((part: any) => void (letters === null && typeof part.text === 'string' && (letters = part)))
+            if (letters === null) return
+            // A name faces the camera that it was last drawn for: one that the camera has turned away from since is still to be drawn.
+            if (Math.abs(o.getWorldQuaternion(camera.quaternion.clone()).dot(cameraTurn)) < 1 - 1e-9) forThisView = false
+            const [fromX, fromY] = onPage(letters, 0, 0)
+            const [alongX, alongY] = onPage(letters, 1, 0)
+            const [upX, upY] = onPage(letters, 0, 1)
+            const { width, height } = o.userData
+            const corners = [onPage(o, 0, 0), onPage(o, width, 0), onPage(o, 0, height), onPage(o, width, height)]
+            const inSpace = (x: number, y: number): number[] => o.position.clone().set(x, y, 0).applyMatrix4(o.matrixWorld).toArray()
+            const [x, y] = onPage(o, width / 2, height / 2)
+            found.push({
+              id: o.userData.layerId,
+              name: layers.find((layer) => layer.id === o.userData.layerId)?.name ?? '',
+              x,
+              y,
+              end: onPage(o, width, height / 2),
+              line: [alongX - fromX, fromY - alongY],
+              tops: [upX - fromX, fromY - upY],
+              box: [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))],
+              quad: [corners[0], corners[1], corners[3], corners[2]],
+              corner: inSpace(0, height),
+              headEnd: inSpace(width, height),
+              middle: inSpace(width / 2, height / 2),
+            })
+          })
+          return { seen: found.sort((a, b) => layers.findIndex((layer) => layer.id === a.id) - layers.findIndex((layer) => layer.id === b.id)), forThisView }
+        }
+        let was = ''
+        let stood = 0
+        let frames = 0
+        const look = () => {
+          frames++
+          const { seen, forThisView } = read()
+          const arrived = forThisView && exportApi.stageHasArrived() && useUI.getState().diagramTransition === null
+          const now = JSON.stringify([bridge.camera.getPose(), seen])
+          stood = !arrived ? 0 : now === was ? stood + 1 : 1
+          was = now
+          if (stood >= same || frames >= atMost) resolve({ seen, frames, rested: stood >= same })
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+    [FRAMES_THE_SAME, FRAMES_AT_MOST],
+  )
+
+/**
+ * The names once the stage has drawn them for the view as it stands (`namesWhenDrawn`). A framing that is still the
+ * automatic one may yet follow a card of the interface that came or went, a turn of the rig's watch later: there
+ * the view is waited for first, as every case waits for it.
+ */
 async function namesAtRest(page: Page): Promise<Name[]> {
-  await viewAtRest(page)
-  let was = -1
-  await expect
-    .poll(async () => {
-      const count = (await names(page)).length
-      const still = count === was
-      was = count
-      return still && count
-    })
-    .toBe(NAMES.length)
-  await viewAtRest(page)
-  const seen = await names(page)
+  const automatic: boolean = await page.evaluate(() => window.__app.bridge.camera.framingIsAutomatic())
+  if (automatic) await viewAtRest(page)
+  const { seen, frames, rested } = await namesWhenDrawn(page)
+  const so = waited.get(page) ?? { asked: 0, behindTheView: 0, frames: 0 }
+  waited.set(page, { asked: so.asked + 1, behindTheView: so.behindTheView + Number(automatic), frames: so.frames + frames })
+  expect(rested, `the names of the layers stood still within ${FRAMES_AT_MOST} frames`).toBe(true)
   expect(seen.map((one) => one.name)).toEqual(NAMES)
   return seen
+}
+
+/** The waits of a case looked at few frames: each ended with the view it waited for, not after a time by the clock. The report of the case says how many. */
+function expectShortWaits(page: Page): void {
+  const { asked, behindTheView, frames } = waited.get(page)!
+  test.info().annotations.push({ type: 'waits for the names', description: `${asked} waits, ${behindTheView} of them behind the wait for the view, looked at ${frames} frames` })
+  expect(frames, `frames that the ${asked} waits for the names looked at together`).toBeLessThan(asked * FRAMES_A_WAIT)
 }
 
 /** The view a drawing opened with: every stand is taken round what it looks at, from as far. */
@@ -295,6 +343,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await lookFrom(page, home, 0, OPENING)
       expect((await lookFrom(page, home, 0, LEVEL)).map(stands)).toEqual([true, true, true])
+      expectShortWaits(page)
     })
 
     test('looked down on, each name hangs at the corner of its own sheet nearest the reader on the left and reads level from eight sides, and on a slow turn it goes to the next corner with no step', async ({ page }) => {
@@ -355,6 +404,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await lookFrom(page, home, 0, OPENING)
       const rested = await lookFrom(page, home, 90, OPENING)
       for (const [i, one] of rested.entries()) expect(near(one.corner[0], from[90][i].corner[0]) && near(one.corner[2], from[90][i].corner[2]), `${one.name} from the east with reduced motion`).toBe(true)
+      expectShortWaits(page)
     })
 
     test('a press follows a name to the corner it has gone to: a click, the other button and a held press land there, and a click where it hung a quarter turn earlier takes no layer in hand', async ({ page }) => {

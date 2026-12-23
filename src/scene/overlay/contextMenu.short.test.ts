@@ -183,6 +183,23 @@ describe('"Fill with a picture…" in the menu of shapes', () => {
     expect(actions(menu()).length).toBeLessThanOrEqual(FIRST_LEVEL_MOST)
   })
 
+  it('is one row under “More” for a zone alone, right before the row of the gradient as for a box, and never at the first level', () => {
+    useDoc.getState().apply((draft) => void (draft.nodes.paddock = createNode({ id: 'paddock', kind: 'zone', layerId: 'base', x: 960, z: 0, label: 'Paddock' })))
+    const outlineUnderMore = (id: string) => {
+      select([id])
+      return idOutline(rowsUnder(buildContextMenu({ type: 'node', id }, { x: 400, y: 300 }), MORE))
+    }
+    const [ofTheBox, ofTheZone] = [outlineUnderMore('a'), outlineUnderMore('paddock')]
+    for (const more of [ofTheBox, ofTheZone]) {
+      expect(more.filter((id) => id === PICTURE_FILL_COMMAND)).toHaveLength(1)
+      expect(more[more.indexOf(PICTURE_FILL_COMMAND) + 1]).toBe(GRADIENT_COMMAND)
+    }
+    const first = buildContextMenu({ type: 'node', id: 'paddock' }, { x: 400, y: 300 })
+    expect(actions(rowsUnder(first, MORE)).find((one) => one.id === PICTURE_FILL_COMMAND)).toMatchObject({ label: FILL_WITH_A_PICTURE, disabled: false })
+    expect(idOutline(first)).not.toContain(PICTURE_FILL_COMMAND)
+    expect(actions(first).length).toBeLessThanOrEqual(FIRST_LEVEL_MOST)
+  })
+
   it('is not there for a cylinder alone, which draws no picture on its top: the command cannot run', () => {
     select(['c'])
     expect(rows()).toEqual([])
