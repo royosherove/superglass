@@ -297,6 +297,14 @@ export function pairInset(kind: ArrowHead, width: number, pair: TwoLines, roundE
 }
 
 /**
+ * The middle line of a pair along `points`: the line pulled back at both line ends as far as its two lines end
+ * inside them (`pairInset`). Null where no length is left of it: such a connector has no room for a pair.
+ */
+export function pairLine(points: readonly Pt[], ends: { startHead: ArrowHead; endHead: ArrowHead; width: number }, pair: TwoLines, roundEnds: boolean): Pt[] | null {
+  return shortenPolyline(points, pairInset(ends.startHead, ends.width, pair, roundEnds), pairInset(ends.endHead, ends.width, pair, roundEnds))
+}
+
+/**
  * How far past the end of its stretch the outer line of a pair runs on to meet the next at a point, in half
  * distances of the two lines: a turn of up to 120 degrees keeps its point, which then lies two half distances
  * from the corner at the most. A sharper corner is cut off straight.

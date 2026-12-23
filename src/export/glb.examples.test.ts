@@ -11,7 +11,8 @@ import { PaintedSquare, withCanvas, withFileReader } from './testing/glbFile'
 /**
  * Every example as a 3D model file, held by its length and its hash against the file beside this one, which
  * was written before a model file had marks. The pictures of the marks are in hand here: an example in which
- * no shape wears a mark is written to the byte as it was.
+ * no shape wears a mark is written to the byte as it was. The one example with marks came after, and its line
+ * is of the file with them.
  */
 
 const square = () => new PaintedSquare() as unknown as MarkPicture
@@ -28,7 +29,7 @@ async function fileOf(doc: ArchDocument): Promise<string> {
 describe('the examples as a 3D model file', () => {
   withFileReader()
 
-  it('an example in which no shape wears a mark is the file that it was, to the byte', async () => {
+  it('an example in which no shape wears a mark is the file that it was, to the byte, and the one with marks is the file that it was with them', async () => {
     const lines: string[] = []
     const marked: string[] = []
     for (const { id } of SAMPLES) {
@@ -36,8 +37,8 @@ describe('the examples as a 3D model file', () => {
       if (Object.values(doc.nodes).some((node) => marksWritten(node, true).length > 0)) marked.push(id)
       lines.push(`${id}/model ${await fileOf(doc)}`)
     }
-    // No example wears a mark today. One that comes to wear one is named here, and its line is written anew.
-    expect(marked).toEqual([])
+    // One example wears marks: two of its shapes say a state. Another that comes to wear one is named here, and its line is written anew.
+    expect(marked).toEqual(['stolen-access-key'])
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./glb.examples.txt')
   }, 200_000)
 })

@@ -4,7 +4,7 @@ import { KINDS } from '../../model/defaults'
 import { footprintUnion, nodeTopY } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import { drawnInHand } from '../../model/phases'
-import type { ID, NodeItem, Selection, Vec2, Vec3 } from '../../model/types'
+import type { ArchDocument, ID, NodeItem, Selection, Vec2, Vec3 } from '../../model/types'
 import { sizedByHandles } from '../../solid/solid'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -19,7 +19,8 @@ import { copiesOnOriginals } from './copiesOnOriginals'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
-import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, resizeRefused, settleDragged } from './laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, settleDragged, settleSized, sizedApart, sizesFromPhaseOn } from './laterShape'
+import type { SizedPart } from './laterShape'
 import { layResizedTogether } from './layResized'
 import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
@@ -56,10 +57,21 @@ export function axisCursor(at: Vec3, axis: Vec3): string {
 
 /* ------------------------------------------------------------------ resize */
 
+/** The release of a pull that sized those shapes: what counted from the phase in hand on leaves the file as a file is read (`settleSized`), in the step of Undo of the pull. */
+function releaseSized(parts: readonly SizedPart[]): DragOutcome {
+  settleSized(parts)
+  return 'commit'
+}
+
+/**
+ * Sizes the shape from the side or the corner in hand. With a later phase shown the pull starts from the shape
+ * as the stage draws it and counts from that phase on (`sizesFromPhaseOn`): earlier phases keep the shape as it was.
+ */
 export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: ResizeHandle, cursor: string): void {
-  const doc = useDoc.getState().doc
+  const fromPhaseOn = sizesFromPhaseOn([nodeId])
+  const doc = moveStartsIn(fromPhaseOn)
   const start = doc.nodes[nodeId]
-  if (!start || resizeRefused(e, [nodeId], `resize:${handle.id}`, cursor) || placeRefusedAtHandle(e, [nodeId], 'resize', `resize:${handle.id}`, 'resize', cursor)) return
+  if (!start) return
   // Handles sit on the top face, so that is the plane the pointer is followed on.
   const planeY = nodeTopY(doc, start)
   const from = resizeHandlePoint(start, handle)
@@ -85,17 +97,28 @@ export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: Res
         aspect,
         fromCentre: input.alt,
       })
-      useDoc.getState().updateNode(nodeId, { position: next.position, size: sizedByHandles(start, { width: next.width, depth: next.depth }, input.shift, doc.files) })
+      const size = sizedByHandles(start, { width: next.width, depth: next.depth }, input.shift, doc.files)
+      useDoc.getState().apply(
+        (d) => {
+          const node = d.nodes[nodeId]
+          if (!node) return
+          Object.assign(node.position, next.position)
+          Object.assign(node.size, size)
+        },
+        { fromPhaseOn },
+      )
     },
+    release: () => releaseSized([{ ids: [nodeId], fromPhaseOn }]),
   })
 }
 
 /* ------------------------------------------------------------------ rotate */
 
+/** Turns the shape about its middle where the stage draws it. A turn is the shape's in every phase. */
 export function startRotate(e: ThreeEvent<PointerEvent>, nodeId: ID, cursor: string): void {
-  const doc = useDoc.getState().doc
+  const doc = moveStartsIn(true)
   const start = doc.nodes[nodeId]
-  if (!start || placeRefusedAtHandle(e, [nodeId], 'turn', 'rotate', 'rotate', cursor)) return
+  if (!start) return
   const planeY = nodeTopY(doc, start)
   const centre = start.position
   const down = planePoint(e.clientX, e.clientY, planeY)
@@ -128,9 +151,8 @@ export function startRotate(e: ThreeEvent<PointerEvent>, nodeId: ID, cursor: str
 
 /* ---------------------------------------------------------- height and lift */
 
-/** The shapes of a drag as they are at the press, those that still exist: every step is reckoned from them. */
-function shapesAtPress(nodeIds: readonly ID[]): NodeItem[] {
-  const { doc } = useDoc.getState()
+/** The shapes of a drag as that drawing has them at the press, those that still exist: every step is reckoned from them. */
+function shapesAtPress(nodeIds: readonly ID[], doc: ArchDocument = useDoc.getState().doc): NodeItem[] {
   return nodeIds.map((id) => doc.nodes[id]).filter((n): n is NodeItem => !!n)
 }
 
@@ -138,11 +160,13 @@ function shapesAtPress(nodeIds: readonly ID[]): NodeItem[] {
  * Makes the shapes taller or shorter, together, from their heights at the press (axisMath.ts `heightsFromDrag`:
  * the first is the shape the handle stands at). `at` is where the handle stands: the pointer is followed along
  * the upright through it. The drag is a hand's: a bar of a Sankey among the shapes stands as tall as it is left,
- * and the record of its Sankey says so (geometry/sankeySettle.ts).
+ * and the record of its Sankey says so (geometry/sankeySettle.ts). With a later phase shown the heights at the
+ * press are those that the stage draws, and the drag counts from that phase on but for a bar (`sizedApart`).
  */
 export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], at: Vec3, cursor: string): void {
-  const starts = shapesAtPress(nodeIds)
-  if (starts.length === 0 || resizeRefused(e, nodeIds, 'height', cursor) || placeRefusedAtHandle(e, nodeIds, 'resize', 'height', 'resize', cursor)) return
+  const starts = shapesAtPress(nodeIds, moveStartsIn(true))
+  if (starts.length === 0) return
+  const parts = sizedApart(starts.map((n) => n.id))
   const heights = starts.map((n) => n.size.height)
   const { x, z } = at
   const grabY = screenToVertical(e.clientX, e.clientY, x, z)
@@ -156,16 +180,20 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
       const y = screenToVertical(input.clientX, input.clientY, x, z)
       if (y === null || Math.abs(y - grabY) > MAX_REACH) return
       const next = heightsFromDrag(heights, y - grabY, snapStep(input.mod, 2))
-      useDoc.getState().apply(
-        (d) => {
-          starts.forEach((start, i) => {
-            const node = d.nodes[start.id]
-            if (node) node.size.height = next[i]
-          })
-        },
-        { byHand: true },
-      )
+      const to = new Map(starts.map((start, i) => [start.id, next[i]]))
+      for (const { ids, fromPhaseOn } of parts) {
+        useDoc.getState().apply(
+          (d) => {
+            for (const id of ids) {
+              const [node, height] = [d.nodes[id], to.get(id)]
+              if (node && height !== undefined) node.size.height = height
+            }
+          },
+          { byHand: true, fromPhaseOn },
+        )
+      }
     },
+    release: () => releaseSized(parts),
   })
 }
 
@@ -175,12 +203,17 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
  * and with Alt held the middle of the frame does. The pointer is followed on the sheet of their layer; no grid
  * holds it. The factor is how far along the line from the point that stays through the corner at the press the
  * pointer is now, so a pointer that leaves that line sideways does not resize.
+ *
+ * With a later phase shown the frame is round the shapes as the stage draws them and the pull counts from that
+ * phase on (`sizesFromPhaseOn`). With a bar of a Sankey among them it is of every phase and starts from the
+ * file: it then writes nothing where one of them stands elsewhere than the file has it, and says why.
  */
 export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], corner: ResizeHandle, cursor: string): void {
-  const starts = shapesAtPress(nodeIds)
+  const fromPhaseOn = sizesFromPhaseOn(nodeIds)
+  const doc = moveStartsIn(fromPhaseOn)
+  const starts = shapesAtPress(nodeIds, doc)
   const box = footprintUnion(starts)
-  if (!box || placeRefusedAtHandle(e, nodeIds, 'resize', `${FRAME}:${corner.id}`, 'resize', cursor)) return
-  const { doc } = useDoc.getState()
+  if (!box || (!fromPhaseOn && placeRefusedAtHandle(e, nodeIds, 'resize', `${FRAME}:${corner.id}`, 'resize', cursor))) return
   const planeY = layerElevation(doc, starts[0].layerId)
   const from = { x: corner.x > 0 ? box.maxX : box.minX, z: corner.z > 0 ? box.maxZ : box.minZ }
   const across = { x: box.minX + box.maxX - from.x, z: box.minZ + box.maxZ - from.z }
@@ -203,8 +236,9 @@ export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly 
       if (!next) return
       // Held at a larger factor than the pointer asks for: the first shape has reached its least size.
       useHandleState.setState({ atLeast: next.factor > factor })
-      useDoc.getState().apply((d) => layResizedTogether(d, starts, next, doc.files))
+      useDoc.getState().apply((d) => layResizedTogether(d, starts, next, doc.files), { fromPhaseOn })
     },
+    release: () => releaseSized([{ ids: starts.map((n) => n.id), fromPhaseOn }]),
     done: () => useHandleState.setState({ atLeast: false }),
   })
 }

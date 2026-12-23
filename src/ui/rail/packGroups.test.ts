@@ -33,6 +33,7 @@ const NAMES = [
   'Flow',
   'Google Cloud services',
   'Harnesses',
+  'Incident response',
   'Kiro',
   'Models',
   'Network',
@@ -61,7 +62,7 @@ describe('the packs as the Library groups them', () => {
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
       'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'data-platforms', 'decisions',
-      'environments', 'extensions', 'programs', 'flow', 'gcp', 'harnesses', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'threat', 'tools', 'triggers', 'work-and-code',
+      'environments', 'extensions', 'programs', 'flow', 'gcp', 'harnesses', 'incident', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'threat', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
@@ -120,7 +121,7 @@ describe('the packs on the left bar', () => {
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
-    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && name !== 'Network' && name !== 'Files and programs' && name !== 'Data platforms' && name !== 'Threat modelling' && !PACKS_OFF_THE_BAR.some((pack) => pack.name === name)).sort())
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && name !== 'Network' && name !== 'Files and programs' && name !== 'Data platforms' && name !== 'Threat modelling' && name !== 'Incident response' && !PACKS_OFF_THE_BAR.some((pack) => pack.name === name)).sort())
   })
 
   it('leave out a pack that holds zones alone, which go round shapes that stand already: “Cloud”', () => {
@@ -136,8 +137,8 @@ describe('the packs on the left bar', () => {
     for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloud'), theme.id).toBe('cloud-account')
   })
 
-  it('leave out each pack whose small file says that it stays off the bar: “Network”, “Files and programs”, “Data platforms”, “Threat modelling” and the packs of the cloud makers', () => {
-    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id).sort()).toEqual([...PACKS_OFF_THE_BAR.map((pack) => pack.folder), 'network', 'programs', 'data-platforms', 'threat'].sort())
+  it('leave out each pack whose small file says that it stays off the bar: “Network”, “Files and programs”, “Data platforms”, “Threat modelling”, “Incident response” and the packs of the cloud makers', () => {
+    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id).sort()).toEqual([...PACKS_OFF_THE_BAR.map((pack) => pack.folder), 'network', 'programs', 'data-platforms', 'threat', 'incident'].sort())
     for (const [folder, name] of [['network', 'Network'], ['programs', 'Files and programs'], ['data-platforms', 'Data platforms']]) {
       expect(SHIPPED_PACKS.find((pack) => pack.id === folder)?.bar, folder).toBe(false)
       expect(bar.map((one) => one.group)).not.toContain(name)

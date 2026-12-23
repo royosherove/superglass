@@ -5,6 +5,7 @@ import { startDiagram } from './builder'
 import { KEEPS_ITS_IDS, READABLE_IDS } from './idsTestkit'
 import { loadSample, SAMPLES } from './index'
 import { layerTint } from './palette'
+import { stolenAccessKey } from './response/stolenKey'
 import { withSankeyOf } from './sankey/kit'
 import { DRAWING_STANDARDS, FACTORY_STANDARDS, factoryProblems } from './standards'
 import type { Standard } from './standards'
@@ -87,7 +88,7 @@ const SPOILED: Readonly<Record<string, (doc: ArchDocument) => void>> = {
   'it opens from a saved copy with no repair': (doc) => {
     shape(doc, 'ci').size.width = -10
   },
-  'every shape is a concept of the catalogue, or a zone that only frames shapes': (doc) => {
+  'every shape is a concept of the catalogue, a zone that only frames shapes or a note that only says words': (doc) => {
     delete shape(doc, 'ci').concept
   },
   'there is nothing to fix': (doc) => {
@@ -150,7 +151,7 @@ describe('each standard', () => {
 /* ------------------------------------------------------------------ the one shape that needs no concept */
 
 describe('a zone that only frames shapes', () => {
-  const standard = ALL.find((one) => one.name === 'every shape is a concept of the catalogue, or a zone that only frames shapes') as Standard
+  const standard = ALL.find((one) => one.name === 'every shape is a concept of the catalogue, a zone that only frames shapes or a note that only says words') as Standard
   /** The example with such a zone: the frame round what its agents load on demand, with a connector that ends at it. */
   const WITH_FRAME = 'ai-software-factory'
   const frame = (doc: ArchDocument): NodeItem => shape(doc, 'extensions')
@@ -179,6 +180,43 @@ describe('a zone that only frames shapes', () => {
 
   it.each(Object.keys(OTHERS))('lets nothing else pass with no concept: %s', (other) => {
     const doc = load(WITH_FRAME)
+    OTHERS[other](doc)
+    expect(standard.problems(doc)).toEqual(SAID)
+  })
+})
+
+/* ------------------------------------------------------------------ the other shape that needs no concept */
+
+describe('a note that only says words', () => {
+  const standard = ALL.find((one) => one.name === 'every shape is a concept of the catalogue, a zone that only frames shapes or a note that only says words') as Standard
+  /** A drawing with such a note beside a story: it names the source that the drawing follows. */
+  const withNote = (): ArchDocument => stolenAccessKey(CLASSIC_THEME)
+  const note = (doc: ArchDocument): NodeItem => shape(doc, 'note')
+  const SAID = ['n_note is no concept of the catalogue.']
+
+  it('needs no concept of the catalogue: the note of the stolen access key is one', () => {
+    const doc = withNote()
+    expect([note(doc).kind, note(doc).concept]).toEqual(['note', undefined])
+    expect(standard.problems(doc)).toEqual([])
+  })
+
+  const OTHERS: Record<string, (doc: ArchDocument) => void> = {
+    'a box': (doc) => {
+      note(doc).kind = 'box'
+    },
+    'a note at which a connector ends': (doc) => {
+      doc.edges.e_timeline_to_review.target.nodeId = note(doc).id
+    },
+    'a note from which a connector leaves': (doc) => {
+      doc.edges.e_timeline_to_review.source.nodeId = note(doc).id
+    },
+    'a note with a part in a run': (doc) => {
+      note(doc).factory = { role: 'work' }
+    },
+  }
+
+  it.each(Object.keys(OTHERS))('lets nothing else pass with no concept: %s', (other) => {
+    const doc = withNote()
     OTHERS[other](doc)
     expect(standard.problems(doc)).toEqual(SAID)
   })

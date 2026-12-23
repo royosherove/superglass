@@ -38,6 +38,7 @@ import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
+import { stolenAccessKey } from './response/stolenKey'
 import { householdBudget } from './sankey/budget'
 import { energyBalance } from './sankey/energy'
 import { shopFunnel } from './sankey/funnel'
@@ -378,6 +379,15 @@ const REGISTRY: Sample[] = [
     // Every name and the words on every flow can be read in the flat view, so it opens there: its two layers stand in the 3D view.
     opens: { mode: '2d' },
     build: rideRequest,
+  },
+  {
+    id: 'stolen-access-key',
+    name: 'A stolen access key',
+    description: 'An incident response playbook for a stolen access key: who does what and in which order, to walk step by step as an exercise.',
+    category: 'security',
+    // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
+    opens: { mode: '2d' },
+    build: stolenAccessKey,
   },
   {
     id: 'c4-three-levels',

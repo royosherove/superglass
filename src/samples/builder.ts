@@ -5,6 +5,7 @@ import { DEFAULT_FACTORY_DOC, resolveEdgeFactory } from '../model/factory'
 import type { LoopLogic } from '../model/loopLogic'
 import { copyMarks, ranksOf, sortLater, thatChange } from '../model/phases'
 import type { Phased } from '../model/phases'
+import { isState } from '../model/shapeState'
 import { restyleNode } from '../model/themes'
 import type {
   AnchorSide,
@@ -104,6 +105,8 @@ export interface ShapeSpec extends ShapeStyle, PhasedSpec {
   moves?: readonly MoveSpec[]
   /** What the shape does in a run, where it differs from what its concept says. */
   factory?: Partial<NodeFactory>
+  /** Where the shape stands, in a short word as a drawing keeps it: planned, built. Left out: it says none. */
+  state?: string
 }
 
 export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'routing' | 'style' | 'flow'>, PhasedSpec {
@@ -425,13 +428,15 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       shape(layerKey, key, spec) {
         const layerId = layerIds.get(layerKey) ?? fail(`shape "${key}" is on the unknown layer "${layerKey}"${where}`)
         if (nodeIds.has(key)) fail(`shape "${key}" is defined twice${where}`)
-        const { at, factory, phase, until, moves, ...input } = spec
+        const { at, factory, state, phase, until, moves, ...input } = spec
+        if (state !== undefined && !isState(state)) fail(`shape "${key}" says the state "${state}", which a drawing does not keep as written${where}`)
         const marks = marksOf({ phase, until }, `shape "${key}"`, where)
         // Written for the basic shapes, then drawn in the document's theme the way a theme switch draws it
         // (see the note on shape themes at the top of this file). Shapes that are not concepts are untouched.
         const basic = createNode({ ...input, theme: CLASSIC_THEME, id: `n_${scope}${key}`, layerId, x: at[0], z: at[1] })
         const node = Object.assign(restyleNode(basic, CLASSIC_THEME, doc.settings.shapeTheme), marks)
         if (factory && Object.keys(factory).length > 0) node.factory = { ...factory }
+        if (state !== undefined) node.state = state
         if (moves !== undefined && moves.length > 0) node.later = placesOf(moves, node, `shape "${key}"`, where)
         nodeIds.set(key, claim(node.id))
         content.nodes[node.id] = node

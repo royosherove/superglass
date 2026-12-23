@@ -96,10 +96,16 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   to": the shape is the new one in that phase and in every phase after it until one makes it another shape, and
   earlier phases keep it as it was. A message says so: 'Review changed to Database from "Pilot" on. Earlier
   phases keep it as it was.' Undo turns it back. Pick the old shape again in that phase and the shape is the
-  same in every phase again. A change to or from a zone, or into a picture, shows in every phase. To resize such
-  a shape with its handles, show an earlier phase.
-- **A shape has one name, size and look.** A change of one shows in every phase. With a later phase in hand the
-  status bar says so the first time: '"Review" changed in every phase: a shape has one name, size and look.'
+  same in every phase again. A change to or from a zone, or into a picture, shows in every phase.
+- **Resize with a later phase shown counts from that phase on.** Pull a handle of the shape, press Make taller
+  or Make shorter, choose Make the same size, or type into Width, Depth or Height in the options: the shape has
+  that size in that phase and in every phase after it until one gives it another size, and earlier phases keep
+  it as it was. The status bar says so the first time: '"Review" resized from "Pilot" on. Earlier phases keep it
+  as it was.' Undo takes the resize back. A pull on a side or a corner also moves the middle of the shape, from
+  that phase on. The fields show the size of the phase shown. A zone and a bar of a Sankey have one size in
+  every phase, and a turn shows in every phase; the status bar says that the first time too.
+- **A shape has one name and look.** A change of one shows in every phase. With a later phase in hand the
+  status bar says so the first time: '"Review" changed in every phase: a shape has one name and look.'
 - **Take a change of one phase back.** The options of a shape that moves, changes shape or has another size in
   a later phase say so under "About it", one line for each such phase: 'From "Pilot" on: moved.', or 'From
   "Pilot" on: moved and resized.' Press "Take it back" beside the line: from that phase on the shape is drawn as
@@ -117,17 +123,15 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   again in every phase in which the shape stands where it starts. While such a connector is drawn on the route
   of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
   for an earlier phase. "All phases at once" draws it where it
-  starts. To turn or resize such a shape with its handles, or to arrange it with others, show an earlier phase.
+  starts. The handles of such a shape stand where it is drawn. To arrange it with others, show an earlier phase.
 - **A drawing file can give a shape another size from a later phase on.** In the file, add "size" with a
   "width", a "depth" or a "height", or several of them, to an entry of the shape's "later":
   `"later": [{ "from": "p_pilot", "size": { "width": 120 } }]`. With that phase shown, and with every phase
   after it until one gives another size, the shape is drawn in that size, on the stage and in the pictures of
   that phase. Every earlier phase draws it in the size it starts with, and a measure that the entry leaves out
   stays as it was. An older copy of the app does not know "size" there: it says so when it opens the file, draws
-  the shape in the size it starts with in every phase, and a save from it leaves that size out. The handles and
-  the fields Width, Depth and Height do not write such a size yet: a resize made with them changes the size the
-  shape starts with, also while a later phase is shown. A phase that gives that measure itself keeps its own,
-  so while such a phase is shown the shape on the stage does not change.
+  the shape in the size it starts with in every phase, and a save from it leaves that size out. A resize made
+  in the app with that phase shown writes such a size.
 
 ## Rename, reorder and remove a phase
 

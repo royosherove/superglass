@@ -90,10 +90,10 @@ describe('the search of the examples dialog', () => {
     expect(cards()).toEqual([])
   })
 
-  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request and the six examples that hold a shape of that name; the three, the attack tree, the data flows and the ride request by “threat”, a word of two names and of four sentences, and by “boundary” the data flows and the ride request, a word of their sentences, before the three, a word of the names of their zones', () => {
+  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request, the stolen access key and the six examples that hold a shape of that name; the three, the attack tree, the data flows and the ride request by “threat”, a word of two names and of four sentences, and by “boundary” the data flows and the ride request, a word of their sentences, before the three, a word of the names of their zones', () => {
     open()
     type('security')
-    expect([found(), shown()[0]]).toEqual(['12 examples match', 'threats-and-fixes'])
+    expect([found(), shown()[0]]).toEqual(['13 examples match', 'threats-and-fixes'])
     const three = ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust']
     for (const [word, finds] of [['threat', [...three, 'attack-tree', 'data-flows', 'ride-request']], ['boundary', ['data-flows', 'ride-request', ...three]]] as const) {
       press('Escape')

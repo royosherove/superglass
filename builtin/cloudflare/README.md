@@ -25,9 +25,9 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 - An LLM gateway here usually goes with: Model (`llm-inference`). A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
-  [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Models](../models/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md),
-  [Workflows](../workflows/README.md).
+  [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md),
+  [Models](../models/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md),
+  [Threat modelling](../threat/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

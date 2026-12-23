@@ -378,7 +378,9 @@ export interface FlatConnector {
    * The line is drawn as two thin lines side by side with the page between them, as the stage draws a connector
    * that means trust: how wide the pair is and how much of that is the gap in its middle (`twoLines`,
    * src/model/lineAtRest.ts). `width` stays the width it has as one line: its heads and its dashes go by that.
-   * Absent on every other connector, and on one that fades toward a layer that is not on the page.
+   * Absent on every other connector, on one that fades toward a layer that is not on the page, and on one so
+   * short that nothing would be written of its pair between its line ends and beside its label: that one is
+   * one line.
    */
   pair?: TwoLines
   /** 0..1 */

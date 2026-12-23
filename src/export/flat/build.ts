@@ -22,6 +22,7 @@ import { subDiagramsOf } from '../../model/diagrams'
 import type { RunInSeat } from '../../model/fillRun'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
+import type { TwoLines } from '../../model/lineAtRest'
 import { labelWords } from '../../model/noteDocPlain'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
@@ -39,6 +40,7 @@ import {
   distanceToPolyline,
   headSize,
   leaveShape,
+  pairLine,
   planPolyline,
   pointAlong,
   polylineLength,
@@ -47,7 +49,7 @@ import {
 import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
 import { fillLinesInFlat, isFillLines, lineByHandInFlat, partsByHand } from './freehand'
-import { fadingFrom } from './halfShown'
+import { fadingFrom, lineAroundLabel } from './halfShown'
 import { shapesHeldStill } from './heldStill'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import type { LineLabelMaker } from './homeLoops'
@@ -569,6 +571,18 @@ function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground:
   return lineLabel(text, anchor, color, plate, fontSize)
 }
 
+/**
+ * Whether anything is written of a pair: a length is left of its line between its line ends (`pairLine`), and
+ * not all of that lies under the plate of its label, as wide and as high as the label says it. `penned`: the
+ * line is the pen's, which ends a solid line round.
+ */
+function pairIsWritten(points: Pt[], look: Pick<FlatConnector, 'startHead' | 'endHead' | 'width' | 'dash'>, pair: TwoLines, penned: boolean, label: FlatLabel | null): boolean {
+  const line = pairLine(points, look, pair, look.dash === 'dotted' || (penned && look.dash === 'solid'))
+  if (!line) return false
+  const plate = (said: FlatLabel) => ({ width: said.width + 2 * (said.plate?.padX ?? 0), height: said.height + 2 * (said.plate?.padY ?? 0) })
+  return lineAroundLabel(line, { points, label }, plate).length > 0
+}
+
 function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number, plan: FreehandPlan | null): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
@@ -589,10 +603,13 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
   const sign = loopSign(edge, route.samples, source.position, inkBackground)
   // Where the drawing's lines are by hand the connector says what the pen needs; the writer asks the pen for what it writes.
   const cable = cableOf(route)
+  const penned = plan !== null && byHand(plan, 'connector')
   const look = connectorLook(edge, source, target, inkBackground)
+  // A pair that leaves no line to write between its line ends and beside its label is not said: the connector is one line, as one without the word.
+  if (look.pair && !pairIsWritten(points, look, look.pair, penned, label)) delete look.pair
   // A pair is one pass of the pen with whole heads, as on the stage: its two lines follow the one wobble.
   const penHeads = byHand(plan, 'head') && !look.pair
-  const pen = plan !== null && byHand(plan, 'connector') ? { byHand: { way: route.samples, passes: look.pair ? (1 as const) : plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, penHeads && edge.style.dash === 'solid'), ...(penHeads && { heads: true as const }), ...(cable && { cable }) } } : null
+  const pen = penned ? { byHand: { way: route.samples, passes: look.pair ? (1 as const) : plan.passes, pieces: mostPieces(edge, { [source.id]: source, [target.id]: target }), still: stillEnds(measurePath(route.samples), edge.style, penHeads && edge.style.dash === 'solid'), ...(penHeads && { heads: true as const }), ...(cable && { cable }) } } : null
   return { ...look, points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
 }
 

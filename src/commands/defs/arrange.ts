@@ -7,7 +7,7 @@ import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
-import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
+import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, settleSized, sizedApart, sizesFromPhaseOn } from '../../scene/handles/laterShape'
 import { layResizedTogether } from '../../scene/handles/layResized'
 import { resizeTogether } from '../../scene/handles/resizeMath'
 import { nodeReacts } from '../../scene/interaction/reach'
@@ -182,10 +182,15 @@ const ANY_CORNER = { x: 1, z: 1 } as const
  * its centre; a group that is selected whole is made larger or smaller as one, about the middle of its box, as
  * a drag of a corner of its frame with the middle held does, until its box fits within the first. A group whose
  * shapes cannot get that size stays as it is, whole, and one message says so.
+ *
+ * With a later phase in hand the sizes are those that the stage draws, and the blocks have the size of the first
+ * from that phase on: earlier phases keep them as they were. With a bar of a Sankey among the shapes the command
+ * is of every phase and reads the file (`sizesFromPhaseOn`).
  */
 function matchSize(): void {
-  const doc = currentDoc()
-  const blocks = selectedBlocks()
+  const fromPhaseOn = sizesFromPhaseOn(selectedBlocks().flat().map((node) => node.id))
+  const doc = moveStartsIn(fromPhaseOn)
+  const blocks = selectedBlocks(doc)
   const sizes = matchFootprints(blocks)
   const ids = Object.keys(sizes).filter((id) => isNodeEditable(doc, doc.nodes[id]))
   const answers = matchFactors(blocks).flatMap(({ shapes, factor }) => {
@@ -196,9 +201,15 @@ function matchSize(): void {
   const groups = answers.filter(({ next, asked }) => next.factor === asked)
   const stay = answers.filter(({ next, asked }) => next.factor !== asked)
   if (ids.length > 0 || groups.length > 0) {
-    useDoc.getState().apply((draft) => {
-      for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
-      for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
+    transact(() => {
+      useDoc.getState().apply(
+        (draft) => {
+          for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
+          for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
+        },
+        { fromPhaseOn },
+      )
+      settleSized([{ ids: [...ids, ...groups.flatMap(({ shapes }) => shapes.map((shape) => shape.id))], fromPhaseOn }])
     })
   }
   const small = stay.filter(({ asked }) => asked < 1).length
@@ -223,25 +234,32 @@ function sameSizeHint(): string {
 }
 
 /**
- * Changes one number on every editable selected shape; quick repeats are a single undo step. `byHand`: the
- * number is one that a hand sets on a bar of a Sankey too, and the record of its Sankey then says it.
+ * Changes one number on every editable selected shape; quick repeats are a single undo step. `sized`: the number
+ * is a size that a hand makes. It is then one that a hand sets on a bar of a Sankey too, and the record of its
+ * Sankey says it; and with a later phase in hand it is changed on the shape as the stage draws it and counts
+ * from that phase on, but for a bar (`sizedApart`), each shape then held to what a file is held to.
  */
-function step(name: string, change: (node: NodeItem, doc: ArchDocument) => void, applies?: (node: NodeItem) => boolean, byHand = false): void {
+function step(name: string, change: (node: NodeItem, doc: ArchDocument) => void, applies?: (node: NodeItem) => boolean, sized = false): void {
   const editable = editableSelection()
   if (editable.length === 0) return tellLocked()
   const ids = editable.filter((node) => !applies || applies(node)).map((node) => node.id)
   if (ids.length === 0) return
-  applyBurst(
-    `${name}:${ids.join(',')}`,
-    (draft) => {
-      for (const id of ids) {
-        const node = draft.nodes[id]
-        if (node) change(node, draft)
-      }
-    },
-    false,
-    byHand,
-  )
+  const key = `${name}:${ids.join(',')}`
+  const parts = sized ? sizedApart(ids) : [{ ids, fromPhaseOn: false }]
+  for (const part of parts) {
+    applyBurst(
+      key,
+      (draft) => {
+        for (const id of part.ids) {
+          const node = draft.nodes[id]
+          if (node) change(node, draft)
+        }
+      },
+      part.fromPhaseOn,
+      sized,
+    )
+  }
+  settleSized(parts, (recipe) => applyBurst(key, recipe))
 }
 
 /** Free text has no body to make taller. */
@@ -271,7 +289,8 @@ function heightUnseen(): HeightUnseen | null {
  * place of the one a press before left up.
  */
 function changeHeight(delta: number): void {
-  const heights = () => selectedNodes().map((node) => node.size.height)
+  // The heights that the stage draws: those are the ones that the press changes.
+  const heights = () => selectedNodes().map((node) => (moveStartsIn(true).nodes[node.id] ?? node).size.height)
   const before = heights()
   step('height', (node) => void (node.size.height = stepHeight(node.size.height, delta)), hasBody, true)
   const unseen = heightUnseen()

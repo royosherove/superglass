@@ -27,7 +27,7 @@ export interface MessageReader {
 }
 
 const OPENS: ReadonlyMap<string, BlockHead> = new Map(BLOCK_OPENS.map((head) => [head, head]))
-/** The words of a note: its lines run to `end` with the same word where it says no words on its own line. */
+/** The words of a note: its lines run to `end` with one of these words where it says no words on its own line. */
 const NOTE_WORDS: ReadonlySet<string> = new Set(['note', 'hnote', 'rnote'])
 /** The sides of a note, each with the most names that may stand after it: `left` and `right` take theirs after `of`. */
 const NOTE_SIDES: ReadonlyMap<string, number> = new Map([
@@ -53,12 +53,17 @@ interface NoteHead {
   coloured: boolean
 }
 
-/** A note that says its words on the lines after its first: the lines so far, and how many signs of them one label still has room for. */
+/** A note that says its words on the lines after its first: the lines so far, and how many signs of them one label still has room for. No head where the note is not read: no line of it is kept. */
 interface Gathering {
-  head: NoteHead
-  ends: readonly string[]
+  head: NoteHead | null
   lines: string[]
   room: number
+}
+
+/** Whether a line ends a note of several lines: `end`, then a word of a note, with blanks and tabs between the two or none, in capitals or in small letters. */
+function endsNote(line: string): boolean {
+  const said = line.toLowerCase()
+  return said.startsWith('end') && NOTE_WORDS.has(said.slice(afterBlanks(said, 'end'.length)))
 }
 
 /** Where the signs that begin at `at` end: at a blank, at the sign `stop` or at the end of the line. */
@@ -180,6 +185,13 @@ export function messageReader(tally: Tally): MessageReader {
     }
     labelCharacters += label.length
     return label
+  }
+
+  /** A line of the preprocessor, counted and never run: one that names another file says that the messages of the block may stand there. Nothing where the line is none. */
+  function directive(line: string): Passed | undefined {
+    const read = preprocessor(line, tally)
+    if (read?.namesFile) elsewhere = true
+    return read
   }
 
   /** Keeps the lines that a line which every block passes over begins. False where the line is not passed over. */
@@ -311,29 +323,29 @@ export function messageReader(tally: Tally): MessageReader {
 
   /**
    * A note. Its words stand after the first colon of its line, or on the lines that follow up to its end word,
-   * and it is handed on where they end. A note that is not written as `noteHead` reads one is counted, with its
-   * lines to its end, and no word of it is kept.
+   * and it is handed on where they end. A note that is not written as `noteHead` reads one is counted where it
+   * ends, with its lines to its end, and no word of it is kept.
    */
-  function note(word: string, rest: string): boolean {
+  function note(rest: string): boolean {
     const colon = colonAt(rest)
     const head = noteHead(colon < 0 ? rest : rest.slice(0, colon).trimEnd())
-    const ends = [`end ${word}`, `end${word}`]
-    if (head === null) {
-      if (colon < 0) run = toLine(...ends)
-      return counted(NOTES)
-    }
-    if (head.coloured) counts('styles')
-    if (colon < 0) gathering = { head, ends, lines: [], room: IMPORT_LIMITS.labelCharacters }
+    if (head?.coloured) counts('styles')
+    if (colon < 0) gathering = { head, lines: [], room: head === null ? 0 : IMPORT_LIMITS.labelCharacters }
+    else if (head === null) counts(NOTES)
     else noted(head, rest.slice(colon + 1).trim())
     return true
   }
 
-  /** A line of a note whose words are being gathered: its end word hands the note on, and any other line is copied while one label has room for its signs. */
+  /**
+   * A line of a note whose words are being gathered: its end word hands the note on, a line of the preprocessor is
+   * counted and begins no lines to pass over, and any other line is copied while one label has room for its signs.
+   */
   function gathered(note: Gathering, line: string): void {
-    if (note.ends.includes(line)) {
+    if (endsNote(line)) {
       gathering = null
-      noted(note.head, note.lines.join('\n'))
-    } else if (note.room > 0) {
+      if (note.head === null) counts(NOTES)
+      else noted(note.head, note.lines.join('\n'))
+    } else if (directive(line) === undefined && note.room > 0) {
       const copied = firstSigns(line, note.room)
       note.lines.push(copied)
       note.room -= copied.length + 1
@@ -362,7 +374,7 @@ export function messageReader(tally: Tally): MessageReader {
       open++
       return block(opens, rest)
     }
-    if (NOTE_WORDS.has(word)) return note(word, rest)
+    if (NOTE_WORDS.has(word)) return note(rest)
     if (LOOKS_OF_ITS_OWN.has(word)) return true
     switch (word) {
       case 'create':
@@ -443,7 +455,7 @@ export function messageReader(tally: Tally): MessageReader {
   function beside(line: string): void {
     const inner = line.slice(1).trimStart()
     const word = wordFrom(inner, 0)
-    if (!NOTE_WORDS.has(word) || !wordAt(inner, 0, word) || !note(word, inner.slice(word.length).trim())) notRead()
+    if (!NOTE_WORDS.has(word) || !wordAt(inner, 0, word) || !note(inner.slice(word.length).trim())) notRead()
   }
 
   function take(written: string): undefined {
@@ -460,11 +472,7 @@ export function messageReader(tally: Tally): MessageReader {
       if (opensComment(line)) run = { ends: closesComment }
       return
     }
-    const directive = preprocessor(line, tally)
-    if (directive !== undefined) {
-      if (directive.namesFile) elsewhere = true
-      return void passed(directive)
-    }
+    if (passed(directive(line))) return
     if (passed(styleBlock(line))) return
     if (line.startsWith('==')) return void divider(line)
     if (line.startsWith('/')) return void beside(line)

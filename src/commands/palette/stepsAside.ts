@@ -1469,6 +1469,17 @@ const THREAT: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]
 ]
 
 /**
+ * The three shapes of the pack "Incident response" (builtin/incident), each with the word that is its own: "incident" and "evidence", the whole
+ * names of the Incident and the Evidence, which led with an Alarm and a Verifier agent. The Response phase has none: its whole name found nothing
+ * before it came, and "response" and "phase" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const INCIDENT_RESPONSE: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['case', ['incident']],
+  ['phase', []],
+  ['evidence', ['evidence']],
+]
+
+/**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
  * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
  * whole names find nothing else.
@@ -1785,6 +1796,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.threat-${shape}`],
       words,
       why: 'The names and the hints of the fourteen shapes of the pack "Threat modelling" begin with letters and hold words that led with other rows before the pack came: "ex" and "external" with External system, "proc" and "process" with older shapes, "mar" with a command, "security c" with Security scan, "leg" and "th" with older rows, "data" with Database, "data store" with the Cylinder, "store" with Save, "and" with Traces, "or" with MCP server, "no" with Note, "node" with the Rounded box. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name, the word that names it or an everyday word of its own is typed whole.',
+    }),
+  ),
+  ...INCIDENT_RESPONSE.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.incident-${shape}`],
+      words,
+      why: 'The names and the hints of the three shapes of the pack "Incident response" begin with letters and hold words that led with other rows before the pack came: "inc" with Incoming email, "inci" with Alarm, "evi" with Reviewer, "resp" and "response" with a service of AWS, "phase" with Stage and the phases of a drawing, "proof" with Verifier agent, "wrong" with Watchdog. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name is typed.',
     }),
   ),
   {

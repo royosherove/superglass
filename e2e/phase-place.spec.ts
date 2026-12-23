@@ -8,7 +8,7 @@ import { openUnder, shapeMenu } from './shape-menu.ts'
 /**
  * A shape that stands in another place from a later phase on: while that phase is shown the stage draws it
  * there, as an export of the phase does; a drag and the arrow keys move it from that phase on, and a handle that
- * resizes writes nothing there. On the example "Ticket to pull
+ * resizes starts from the frame that is drawn and counts from that phase on. On the example "Ticket to pull
  * request in three phases" with classic shapes, in which a file says that "Review" stands south of its row from
  * "Pilot" on; opened by File, Open diagram, in the view "Phases", in both interfaces, with a real pointer and
  * real keys. What the stage draws is read from the scene.
@@ -285,15 +285,19 @@ for (const [ui, shell] of INTERFACES) {
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => text(page)).toBe(before)
     await expect.poll(() => drawnAt(page, review)).toEqual(south)
-    // The handle at a corner of the frame, which stands on the body that is drawn: it resizes nothing and says why.
+    // The handle at a corner of the frame, which stands on the body that is drawn: it resizes the shape from
+    // "Pilot" on and says nothing; one step of Undo gives back the file of before.
     const body = await onPage(page, south)
     await page.mouse.click(body.x, body.y)
     await expect.poll(() => selected(page)).toEqual([review])
     await saidSince(page)
     await drag(page, { x: south.x + HALF.width, z: south.z + HALF.depth })
-    expect(await saidSince(page)).toEqual([refused('resize')])
+    await expect.poll(() => text(page)).not.toBe(before)
+    expect(await saidSince(page)).toEqual([])
+    expect(await stepsOfUndo(page)).toBe(1)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => text(page)).toBe(before)
     await expect.poll(() => drawnAt(page, review)).toEqual(south)
-    expect(await text(page)).toBe(before)
     expect(await stepsOfUndo(page)).toBe(0)
 
     // With "Pilot" in hand a copy stands beside the shape as it is drawn, and comes in with "Pilot".

@@ -424,15 +424,15 @@ export function Geometry({ nodes, ids, view }: GroupProps & { view: PartView }) 
   const ownIds = own === nodes ? ids : own.map((n) => n.id)
   const length = bars.length === 1 && nodes.length === 1 ? barLength(doc, bars[0].id) : null
 
-  // X and Y are the place at which the stage draws each shape: that of the phase shown.
+  // X and Y, and Width, Depth and Height, are the place and the size in which the stage draws each shape: those of the phase shown.
   const drawn = useDocWithShapesOnStage().nodes
   const x = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.x, 1)
   const z = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.z, 1)
-  const width = commonNumber(own, (n) => n.size.width, 1)
-  const depth = commonNumber(own, (n) => n.size.depth, 1)
+  const width = commonNumber(own, (n) => (drawn[n.id] ?? n).size.width, 1)
+  const depth = commonNumber(own, (n) => (drawn[n.id] ?? n).size.depth, 1)
   // Free text lies flat: the height is that of the shapes that have one, and a number typed is theirs alone.
   const bodies = nodes.filter((n) => kindHasBody(n.kind))
-  const height = commonNumber(bodies, (n) => n.size.height, 1)
+  const height = commonNumber(bodies, (n) => (drawn[n.id] ?? n).size.height, 1)
   // So the field is greyed where none of THEM may be changed, as the two commands are (commands/defs/arrange.ts).
   // Beside a text that may be changed the other fields stay in hand, and the reason stands under this one;
   // where nothing of the selection may be changed the section's last line says it of every field (for bars alone that line is this one).

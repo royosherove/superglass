@@ -129,6 +129,17 @@ describe('diagram builder', () => {
     expect(() => d.view('v', 'Again', orbitPose([0, 0, 0], 0, 45, 1000))).toThrow(/view "v" is defined twice/)
     expect(() => startDiagram('Empty').build()).toThrow(/has no layers/)
   })
+
+  it('writes the state that a shape says, a ready word or any other short one, on that shape alone, and refuses a text that is no state', () => {
+    const d = twoShapes()
+    d.shape('base', 'c', { at: [300, 0], label: 'C', state: 'planned' })
+    d.shape('base', 'd', { at: [500, 0], label: 'D', state: 'on order' })
+    expect(() => d.shape('base', 'e', { at: [700, 0], state: ' planned ' })).toThrow(/shape "e" says the state " planned ", which a drawing does not keep as written/)
+    expect(() => d.shape('base', 'f', { at: [700, 0], state: 'x'.repeat(25) })).toThrow(/shape "f" says the state/)
+    const { nodes } = d.build()
+    expect([nodes.n_c.state, nodes.n_d.state]).toEqual(['planned', 'on order'])
+    expect(Object.values(nodes).filter((node) => 'state' in node).map((node) => node.id)).toEqual(['n_c', 'n_d'])
+  })
 })
 
 describe('sub-diagrams', () => {

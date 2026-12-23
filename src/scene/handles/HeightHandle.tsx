@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { HEIGHT_ROW, heightUnderPointer, heightWhileDragged, layerReached } from '../../commands/heightSays'
 import { nodeBaseY, nodeTopY } from '../../model/geometry'
 import type { ID, NodeItem, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { showPropertiesRow } from '../overlay/showProperties'
 import type { Ray3 } from './axisMath'
 import { dotQuadSize, UNIT_QUAD } from './dotMaterial'
@@ -82,7 +82,8 @@ function upTheScreen(camera: THREE.Camera, pixels: number, scale: number): THREE
  * into sight with the keyboard in it, for a number that is typed.
  */
 export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
-  const doc = useDoc((s) => s.doc)
+  // The drawing as the stage draws it: the handles stand at the shape as the phase shown has them.
+  const doc = useDocWithShapesOnStage()
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
   const invalidate = useThree((s) => s.invalidate)

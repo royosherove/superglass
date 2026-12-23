@@ -22,7 +22,6 @@ const INTERFACES = [
 /** The reviewer of "Today" and the database it is from "Pilot" on, as classic shapes: width and depth. */
 const REVIEWER = { width: 64, depth: 72 }
 const DATABASE = { width: 120, depth: 120 }
-const REFUSED = 'From “Pilot” on this shape is drawn as a different shape. Show an earlier phase to resize it.'
 
 const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
 const text = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
@@ -203,7 +202,7 @@ for (const [ui, shell] of INTERFACES) {
     expect(errors).toEqual([])
   })
 
-  test(`in ${ui} the frame stands on the shape that is drawn: its body moves the shape from that phase on, and a handle at its corner resizes nothing and says why`, async ({ page }) => {
+  test(`in ${ui} the frame stands on the shape that is drawn: its body moves the shape from that phase on, and a handle at its corner resizes it from that phase on`, async ({ page }) => {
     const { errors, review } = await openTheFile(page, `${EXAMPLE}&mode=2d${shell}`)
     await show(page, 'Pilot')
     await expect.poll(() => footprint(page, review)).toEqual(DATABASE)
@@ -214,14 +213,19 @@ for (const [ui, shell] of INTERFACES) {
     await page.mouse.click(onBody.x, onBody.y)
     await expect.poll(() => selected(page)).toEqual([review])
 
-    // A handle stands at the corner of the grown body: pressed and dragged, it resizes nothing and says why.
+    // A handle stands at the corner of the grown body: pressed and dragged, it makes the database larger from
+    // "Pilot" on and says nothing. The file keeps the size of the reviewer, and one step of Undo takes the pull back.
     const corner = await onPage(page, start.x + DATABASE.width / 2, start.z + DATABASE.depth / 2)
     await page.mouse.move(corner.x, corner.y)
     await page.mouse.down()
     await page.mouse.move(corner.x + 30, corner.y + 30, { steps: 4 })
     await page.mouse.up()
-    await expect.poll(() => toasts(page)).toContain(REFUSED)
+    await expect.poll(async () => (await footprint(page, review))!.width).toBeGreaterThan(DATABASE.width)
+    expect((await toasts(page)).filter((said) => said.includes('earlier phase'))).toEqual([])
     expect(await inFile(page, review)).toEqual(start)
+    expect(await stepsOfUndo(page)).toBe(1)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => footprint(page, review)).toEqual(DATABASE)
     expect(await stepsOfUndo(page)).toBe(0)
 
     // Dragged by its body it moves from "Pilot" on: the stage draws it further south, still as a database, and the file keeps its place.

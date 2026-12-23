@@ -4,7 +4,7 @@ import { SHIPPED_PACKS } from './defaults'
  * The packs that came to the app after its first catalogue, by their folders, in the order they came. A pack that is new is named last. The shapes of
  * the first catalogue came together: none of them is older than another.
  */
-export const CAME_LATER: readonly string[] = ['c4', 'abstract', 'open-factory', 'cloud', 'cloudflare', 'azure', 'gcp', 'network', 'programs', 'data-platforms', 'threat']
+export const CAME_LATER: readonly string[] = ['c4', 'abstract', 'open-factory', 'cloud', 'cloudflare', 'azure', 'gcp', 'network', 'programs', 'data-platforms', 'threat', 'incident']
 
 /**
  * The first pack that takes no half-typed word from an older shape in the Library. The packs before it keep the beginnings that they took: the rows of

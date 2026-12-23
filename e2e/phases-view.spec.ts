@@ -627,7 +627,7 @@ test('in the view the phases’ window and the dock, with its head line, each st
   expect(errors).toEqual([])
 })
 
-test('with Pilot in hand a shape of Today renamed by typing: the status line says once, whole, that it changed in every phase; the reviewer agent, which came in with Pilot, says nothing; a corner of the shape dragged after that says nothing, and not that the shape moved', async ({ page }) => {
+test('with Pilot in hand a shape of Today renamed by typing: the status line says once, whole, that it changed in every phase; the reviewer agent, which came in with Pilot, says nothing; a corner of the shape dragged after that resizes it from Pilot on, and the line says so and not that it moved', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, `${EXAMPLE}&mode=2d`)
   await toPhases(page)
@@ -635,7 +635,7 @@ test('with Pilot in hand a shape of Today renamed by typing: the status line say
   await viewAtRest(page)
   const statusLine = page.locator('.chrome-status__hint')
   const ofEveryPhase = 'in every phase'
-  const shape = (id: string) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId] as { label: string; size: { width: number }; position: { x: number } }, id)
+  const shape = (id: string) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId] as { label: string; size: { width: number }; position: { x: number }; later?: Array<{ size?: { width?: number }; position?: { x: number } }> }, id)
   /** A press on a shape, the key that opens its name, a name typed in the place of its own, Return. */
   const rename = async (id: string, name: string): Promise<void> => {
     const at = await shapeOnPage(page, id)
@@ -652,20 +652,23 @@ test('with Pilot in hand a shape of Today renamed by typing: the status line say
 
   // Review is there in Today: its name is Today's too, and the line says so, whole.
   await rename('n_review', 'Second look')
-  await expect(statusLine).toHaveText('“Second look” changed in every phase: a shape has one name, size and look.')
+  await expect(statusLine).toHaveText('“Second look” changed in every phase: a shape has one name and look.')
   expect(await statusLine.evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
 
   // Once in a visit: the sentence leaves with its time. A corner dragged then makes the shape wider and sets its
-  // middle at another place: that is a resize, said already, and the line does not say that the shape moved.
+  // middle at another place from Pilot on: the file keeps the size and the place of the shape, what it says of
+  // Pilot has both, and the line says that it was resized from Pilot on, whole, and not that it moved.
   await expect(statusLine).not.toContainText(ofEveryPhase, { timeout: 15_000 })
   await expect.poll(() => handle(page, 'resize:se')).not.toBeNull()
   const corner = (await handle(page, 'resize:se'))!
   const was = await shape('n_review')
   await drag(page, corner, { x: corner.x + 40, y: corner.y + 30 })
   const now = await shape('n_review')
-  expect(now.size.width, 'the shape is wider').toBeGreaterThan(was.size.width)
-  expect(now.position.x, 'and its middle stands at another place').not.toBe(was.position.x)
-  await expect(statusLine).not.toContainText(ofEveryPhase)
+  expect([now.size.width, now.position.x], 'the file keeps the size and the place').toEqual([was.size.width, was.position.x])
+  expect(now.later?.[0].size?.width, 'from Pilot on the shape is wider').toBeGreaterThan(was.size.width)
+  expect(now.later?.[0].position?.x, 'and its middle stands at another place').not.toBe(was.position.x)
+  await expect(statusLine).toHaveText('“Second look” resized from “Pilot” on. Earlier phases keep it as it was.')
+  expect(await statusLine.evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
 })
 

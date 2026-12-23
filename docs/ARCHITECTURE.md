@@ -4364,9 +4364,9 @@ layers, the fit of the view with what the camera keeps, and the small 3D model o
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
-`later` says, a handle that resizes or turns it, a move, Align or Space evenly that takes a zone along, and
-Arrange write nothing and say that an earlier phase is the place for it (`otherPlaceAmong`,
-src/scene/handles/laterShape.ts).
+`later` says, a move, Align or Space evenly that takes a zone along, Arrange, and a pull on the frame of
+several shapes with a bar of a Sankey among them write nothing and say that an earlier phase is the place for
+it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
 
 While a story is told (the view Story, somebody presenting, a clip that plays in steps) a shape also wears what
 the steps told so far say of its name and its fill colour (`looksAt`, src/factory/story/looksAt.ts): the
@@ -4380,8 +4380,7 @@ An edit made while a later phase holds the stage can count from that phase on. A
 drawing the stage shows) and writes the result to the file in three ways. What an entry lets in
 (`LATER_LETS_IN`, src/model/shapeDiffers.ts: a place and a size) of a shape that an
 earlier phase draws, and a change of its sort into something a shape can be from a later phase on, go into the
-shape's `later` entry of that phase, so every earlier phase is drawn as it was. No door of a hand says the word
-for a size yet: a resize by a handle, a command or a field writes the shape itself. The hand-made bends of a
+shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
 connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
 holds in every phase. The function answers what it caught, so a door can tell the person which changes count
 from the phase on and which hold in every phase.
@@ -4395,6 +4394,16 @@ src/ui/inspector/edits.ts). Such a move takes its starts from the drawing as the
 draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
 a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
 shapes moved from the phase on (`movedFromPhaseOn`, src/ui/phases/statusVoice.ts).
+A size made by hand says the word as well (`sizedApart`, `sizesFromPhaseOn`, src/scene/handles/laterShape.ts):
+a pull on a handle of the frame of a shape or of several and on the handle of the height (`startResize`,
+`startGroupResize`, `startHeight`, src/scene/handles/nodeDrags.ts), Make taller, Make shorter and Make the same
+size (src/commands/defs/arrange.ts) and the fields Width, Depth and Height of the options (`setSize`,
+src/ui/inspector/edits.ts), which show the size that the phase draws. It starts from the drawing as the stage
+draws it and ends as a move does (`settleSized`), in the same undo step. A bar of a Sankey is written without
+the word, because its Sankey lays its width, its depth and its place, and the writer keeps a zone one in every
+phase by itself. A turn is of every phase and pivots on the middle where the stage draws the shape. The status
+line says once which shapes were resized from the phase on (`resizedFromPhaseOn`), and once each that a size
+written into the file itself and a turn are of every phase (`resizedInEveryPhase`, `turnedInEveryPhase`).
 A change of shape made by hand says the word too: "Change shape…" and "Change shape to" ask one place
 (`changeShapes`, src/commands/changeShape.ts) and the store's one action `becomeShape`, whose recipe
 (`shapesBecome`, src/model/shapesBecome.ts) lays the new shape on what the phase before draws where the phase in

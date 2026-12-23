@@ -16,7 +16,7 @@ import { parseDocument, serializeDocument } from '../../model/validate'
 import { itByTheClock, quickestOf, steadyMs } from '../../testing/time'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from '../index'
 import { explodingProblems } from '../quality'
-import { onlyFrames } from '../standards'
+import { onlyFrames, onlySays } from '../standards'
 import { DAY } from './kit'
 
 /**
@@ -199,6 +199,8 @@ const COMES_TO: Record<string, { lead: string; load?: string }> = {
   'A routine files its own task': {
     lead: 'Done in 0 s (0 s, 0 cents)',
   },
+  // stolen-access-key: the one story of its playbook. Six steps of ten minutes, the watch of thirty and a minute at the forks.
+  'A key leaks into a public code repository': { lead: 'Done in 1.5 h (5460 s, 0 cents)' },
 }
 
 /**
@@ -253,6 +255,11 @@ const BUILT_IN_COMES_TO: Record<string, Record<string, { lead: string; load?: st
     'ai-software-factory': {
       lead: 'Done in 52 min, $0.78 (3102 s, 78 cents)',
       load: '11 of 13 done, 1 h typical, $1.52 each (13 started: 11 done, 0 failed, 0 dropped, 2 open). Keeps up.',
+    },
+    // An alarm is rare, so a day brings two keys and nothing waits: the drawing is made to be walked, not loaded.
+    'stolen-access-key': {
+      lead: 'Done in 1.5 h (5460 s, 0 cents)',
+      load: '2 of 2 done, 1.6 h typical (2 started: 2 done, 0 failed, 0 dropped, 0 open). Keeps up.',
     },
   },
 }
@@ -458,7 +465,8 @@ describe('the AI factory examples in the list', () => {
     // And the AWS example has its one request (docs/live-aws.md): held to this file's figures with it.
     // And the drawing in three phases has its one ticket (docs/phases.md): held to this file's figures too.
     // And the two drawings of how Superglass is built have their stories: held to this file's figures too.
-    expect(withScenarios.filter((id) => !MADE_FOR_THE_FACTORY.includes(id))).toEqual(['agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane', 'ai-software-factory'])
+    // And the stolen access key has the one story of its playbook: held to this file's figures too.
+    expect(withScenarios.filter((id) => !MADE_FOR_THE_FACTORY.includes(id))).toEqual(['agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane', 'ai-software-factory', 'stolen-access-key'])
     expect(example('ai-software-factory').own.length).toBe(2)
   })
 
@@ -561,8 +569,8 @@ describe.each(FACTORIES.map((one) => one.id))('factory example %s', (id) => {
     expect(parsed.doc).toEqual(doc)
   })
 
-  it('is drawn with the concepts of the catalogue: every shape is one, but for a zone that only frames shapes', () => {
-    for (const content of diagramsOf(doc)) for (const node of Object.values(content.nodes)) if (!onlyFrames(content, node)) expect(conceptById(node.concept), node.id).toBeDefined()
+  it('is drawn with the concepts of the catalogue: every shape is one, but for a zone that only frames shapes and a note that only says words', () => {
+    for (const content of diagramsOf(doc)) for (const node of Object.values(content.nodes)) if (!onlyFrames(content, node) && !onlySays(content, node)) expect(conceptById(node.concept), node.id).toBeDefined()
   })
 
   it('stores a run property only where its story needs one', () => {

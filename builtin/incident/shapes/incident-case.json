@@ -1,0 +1,11 @@
+{
+  "name": "Incident",
+  "hint": "What went wrong, as the team names it",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#c92a2a" },
+  "size": { "width": 150, "depth": 90 },
+  "run": { "role": "none" },
+  "order": 4671
+}

@@ -406,6 +406,9 @@ threat-legend
 threat-and
 threat-or
 threat-step
+incident-case
+incident-phase
+incident-evidence
 azure-virtual-machines
 azure-virtual-machine-scale-sets
 azure-static-web-apps

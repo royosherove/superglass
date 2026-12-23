@@ -761,3 +761,6 @@ Azure Disk Storage	azure-disk-storage
 Azure Database for PostgreSQL	azure-database-for-postgresql
 Azure Database for MySQL	azure-database-for-mysql
 STRIDE mark	threat-stride
+Incident	incident-case
+Response phase	incident-phase
+Evidence	incident-evidence

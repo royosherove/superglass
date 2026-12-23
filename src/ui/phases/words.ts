@@ -267,6 +267,18 @@ export function movedInEveryPhaseSays(name: string | undefined, shapes: number):
 }
 
 /**
+ * Said in the status line after shapes that were there in an earlier phase are resized or turned while a later
+ * phase is in hand, where the act is of every phase (a zone, a bar of a Sankey, a shape whose size follows what
+ * it holds, every turn): the one shape's name (none: it is counted), or how many. Such an act is not the phase's.
+ */
+function didInEveryPhaseSays(name: string | undefined, shapes: number, did: 'resized' | 'turned'): string {
+  return `${shapes === 1 && name ? nameInRoom(name) : thingsSaid(shapes, 0)} ${did} in every phase.`
+}
+
+export const resizedInEveryPhaseSays = (name: string | undefined, shapes: number): string => didInEveryPhaseSays(name, shapes, 'resized')
+export const turnedInEveryPhaseSays = (name: string | undefined, shapes: number): string => didInEveryPhaseSays(name, shapes, 'turned')
+
+/**
  * Said in the status line after shapes that were there in an earlier phase are moved from the phase in hand on:
  * the one shape's name (none: it is counted), or how many, and the phase. 120 letters at the most whatever the
  * two names.
@@ -282,6 +294,19 @@ export function movedFromPhaseOnSays(name: string | undefined, shapes: number, p
  */
 export function fromPhaseOnSays(phase: string, one: boolean): string {
   return `from ${nameInRoom(phase)} on. Earlier phases keep ${one ? 'it as it was' : 'them as they were'}.`
+}
+
+/** The room of a shape's name in the sentence of a size from a phase on: with a phase's name in its own room the sentence keeps to 120 letters. */
+const RESIZED_NAME_ROOM = 32
+
+/**
+ * Said in the status line after shapes that were there in an earlier phase are resized from the phase in hand
+ * on: the one shape's name (none: it is counted), or how many, and the phase. 120 letters at the most whatever
+ * the two names.
+ */
+export function resizedFromPhaseOnSays(name: string | undefined, shapes: number, phase: string): string {
+  const one = shapes === 1
+  return `${one && name ? nameInRoom(name, RESIZED_NAME_ROOM) : thingsSaid(shapes, 0)} resized ${fromPhaseOnSays(phase, one)}`
 }
 
 /** The half of a message that says a change was taken away, after the one thing or the several: nothing of a later phase is left. */
@@ -368,13 +393,13 @@ export function ownColoursSays(name: string | undefined, shapes: number): string
 }
 
 /**
- * Said in the status line after things that were there in an earlier phase get another name, size, look or pair
+ * Said in the status line after things that were there in an earlier phase get another name, look or pair
  * of ends while a later phase is in hand: the one thing's name (none: it is counted), or how many. It names what
  * a shape has one of, and what a connector has where connectors alone changed. Such a change is not the phase's.
  */
 export function changedInEveryPhaseSays(name: string | undefined, shapes: number, connectors: number): string {
   const things = shapes + connectors === 1 && name ? `“${name}”` : thingsSaid(shapes, connectors)
-  return `${things} changed in every phase: ${shapes > 0 ? 'a shape has one name, size and look' : 'a connector has one name, look and pair of ends'}.`
+  return `${things} changed in every phase: ${shapes > 0 ? 'a shape has one name and look' : 'a connector has one name, look and pair of ends'}.`
 }
 
 /**

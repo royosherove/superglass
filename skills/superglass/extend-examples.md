@@ -25,5 +25,5 @@ A path starts at the folder of Superglass, on the machine where it runs. A copy 
 | Costs | View | What each shape costs in a run. | `src/extend/view/examples/costs.superglass-ext.json` | In the app: File, Extensions, "Try an example". To change it, the person saves it as a file: Help, Extend Superglass, the row "View", "Save as a file". |
 
 - A file saved with "Save as a file" is named by the id of its example and ends `.superglass-ext.json`. The person changes it in any editor and adds it with File, Extensions, "Add from a file". It keeps that id: where the example was tried, the changed file replaces it in the same row, and "Put back" brings the example back. To have both, give the file an id of its own first: `x-`, then lower-case letters, digits and hyphens, 32 characters at most in all.
-- 32 packs of shapes come with Superglass: every folder of builtin/ that has shapes/, each with its page, README.md.
+- 33 packs of shapes come with Superglass: every folder of builtin/ that has shapes/, each with its page, README.md.
 - More packs to install, and a template for a pack of your own: https://github.com/royosherove/superglass-extra-shapes. To see them listed, the person types: `superglass pack install royosherove/superglass-extra-shapes`

@@ -1,0 +1,11 @@
+{
+  "name": "Evidence",
+  "hint": "Something kept as proof of what happened",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e9e5dc" },
+  "size": { "width": 150, "depth": 70 },
+  "run": { "role": "none" },
+  "order": 4677
+}

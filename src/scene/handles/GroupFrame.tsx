@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { footprintUnion, nodeBaseY } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import type { ID, NodeItem, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { worldToScreen } from '../bridge'
 import type { Ray3 } from './axisMath'
 import { resizeRoom } from './crowding'
@@ -40,7 +40,8 @@ const CORNERS: readonly ResizeHandle[] = ['nw', 'ne', 'se', 'sw'].map((id) => RE
  * of one shape (crowding.ts). While a corner is dragged the gizmo and the handle of the heights are away.
  */
 export function GroupFrame({ nodeIds, several }: GroupFrameProps) {
-  const doc = useDoc((s) => s.doc)
+  // The drawing as the stage draws it: the handles stand round the shapes as the phase shown has them.
+  const doc = useDocWithShapesOnStage()
   const palette = useHandlePalette()
   const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
   const key = nodeIds.join(' ')

@@ -25,7 +25,7 @@ import type {
   Size3,
   Vec2,
 } from '../../model/types'
-import { movedSettled } from '../../scene/handles/laterShape'
+import { movedSettled, settleSized, sizedApart } from '../../scene/handles/laterShape'
 import { moveSet } from '../../scene/interaction/zones'
 import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
 import { cleanLabel } from '../../scene/overlay/labelCommit'
@@ -239,15 +239,24 @@ export function resized(node: NodeItem, dimension: keyof Size3, value: number, f
 }
 
 /**
- * Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`). The row
- * is a hand (the store's word `byHand`): a bar of a Sankey stands as tall as it is made; its Sankey lays its
- * width and its depth again.
+ * Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`), in one
+ * step of Undo. With a later phase in hand the shapes have that size from that phase on and earlier phases keep
+ * them as they were: the number is set on the shape as the stage draws it, and each shape is then held to what a
+ * file is held to. A zone and a bar of a Sankey are one in every phase (`sizedApart`). The row is a hand (the
+ * store's word `byHand`): a bar of a Sankey stands as tall as it is made; its Sankey lays its width and its
+ * depth again.
  */
 export function setSize(ids: readonly ID[], dimension: keyof Size3, value: number, free = false): void {
   if (!Number.isFinite(value)) return
-  const targets = movableIds(ids)
-  if (targets.length === 0) return
-  useDoc.getState().apply((draft) => void targets.forEach((id) => Object.assign(draft.nodes[id].size, resized(draft.nodes[id], dimension, value, free))), { byHand: true })
+  const parts = sizedApart(movableIds(ids))
+  if (parts.length === 0) return
+  transact(() => {
+    const store = useDoc.getState()
+    for (const part of parts) {
+      store.apply((draft) => void part.ids.forEach((id) => Object.assign(draft.nodes[id].size, resized(draft.nodes[id], dimension, value, free))), { fromPhaseOn: part.fromPhaseOn, byHand: true })
+    }
+    settleSized(parts)
+  })
 }
 
 /** Degrees clockwise seen from above, kept within one turn (0 up to, not including, 360). */

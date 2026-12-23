@@ -8,7 +8,7 @@ import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
 import { changesFromSays, HINTS, NO_LATER_PHASE_SHOWN, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, TAKE_IT_BACK, takenBackSays } from './words'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
@@ -358,11 +358,31 @@ describe('what the status line says of a new shape and of a move', () => {
     expect(movedFromPhaseOnSays('So \u201d on', 1, 'Or \u201d so')).toBe('“So ’ on” moved from “Or ’ so” on. Earlier phases keep it where it was.')
   })
 
-  it('says that another name, size, look or pair of ends is of every phase: the one thing by its name, one with no name and several by their count, and what a connector has one of where connectors alone changed', () => {
-    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: a shape has one name, size and look.')
+  it('says that a size counts from the phase in hand on and what earlier phases keep, in 120 letters at the most whatever the two names, and neither name can close its marks', () => {
+    expect(resizedFromPhaseOnSays('Review', 1, 'Pilot')).toBe('“Review” resized from “Pilot” on. Earlier phases keep it as it was.')
+    expect(resizedFromPhaseOnSays('', 1, 'Pilot')).toBe('1 shape resized from “Pilot” on. Earlier phases keep it as it was.')
+    expect(resizedFromPhaseOnSays('Review', 3, 'Pilot')).toBe('3 shapes resized from “Pilot” on. Earlier phases keep them as they were.')
+    expect(resizedFromPhaseOnSays('N'.repeat(60), 1, 'P'.repeat(40)).length).toBe(120)
+    expect(resizedFromPhaseOnSays('A very long name of a shape '.repeat(20), 7, 'A very long name of a phase '.repeat(20)).length).toBeLessThanOrEqual(120)
+    const marks = String.fromCodePoint(0x201d).repeat(40)
+    expect(resizedFromPhaseOnSays(marks, 1, marks).length).toBeLessThanOrEqual(120)
+    expect(resizedFromPhaseOnSays('So \u201d on', 1, 'Or \u201d so')).toBe('“So ’ on” resized from “Or ’ so” on. Earlier phases keep it as it was.')
+  })
+
+  it('says that a size written into the file itself and a turn are of every phase: the one shape by its name, several by their count, and a name cannot close its marks', () => {
+    expect(resizedInEveryPhaseSays('Lane', 1)).toBe('“Lane” resized in every phase.')
+    expect(resizedInEveryPhaseSays('', 2)).toBe('2 shapes resized in every phase.')
+    expect(turnedInEveryPhaseSays('Review', 1)).toBe('“Review” turned in every phase.')
+    expect(turnedInEveryPhaseSays('Review', 3)).toBe('3 shapes turned in every phase.')
+    expect(turnedInEveryPhaseSays('A very long name of a shape '.repeat(20), 1).length).toBeLessThanOrEqual(120)
+    expect(resizedInEveryPhaseSays('So \u201d on', 1)).toBe('“So ’ on” resized in every phase.')
+  })
+
+  it('says that another name, look or pair of ends is of every phase: the one thing by its name, one with no name and several by their count, and what a connector has one of where connectors alone changed', () => {
+    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: a shape has one name and look.')
     expect(changedInEveryPhaseSays('calls', 0, 1)).toBe('“calls” changed in every phase: a connector has one name, look and pair of ends.')
     expect(changedInEveryPhaseSays('', 0, 1)).toBe('1 connector changed in every phase: a connector has one name, look and pair of ends.')
-    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: a shape has one name, size and look.')
+    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: a shape has one name and look.')
   })
 })
 

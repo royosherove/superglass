@@ -157,15 +157,17 @@ const ofEachScenario = (problems: (doc: ArchDocument, graph: FactoryGraph, scena
 /** The connectors along which something travels in a run: work, or a request and its answer. */
 const TRAVELLED: readonly LinkRole[] = ['flow', 'call']
 
+/** A part in a run: one written on the shape, or one that the model reads for it. */
+const hasPartInRun = (content: DiagramContent, node: NodeItem): boolean => (node.factory?.role ?? 'none') !== 'none' || resolveNodeFactory(content, node).role !== 'none'
+
 /**
- * A zone that only frames shapes, the one shape that needs no concept of the catalogue: it is a zone and no
- * concept, a shape of its layer stands wholly in it, it takes no part in a run, and nothing travels along a
+ * A zone that only frames shapes, one of the two shapes that need no concept of the catalogue: it is a zone and
+ * no concept, a shape of its layer stands wholly in it, it takes no part in a run, and nothing travels along a
  * connector that ends at it.
  */
 export function onlyFrames(content: DiagramContent, node: NodeItem): boolean {
   if (node.kind !== 'zone' || node.concept !== undefined) return false
-  // A part in a run: one written on the zone, or one that the model reads for it.
-  if ((node.factory?.role ?? 'none') !== 'none' || resolveNodeFactory(content, node).role !== 'none') return false
+  if (hasPartInRun(content, node)) return false
   const travelled = Object.values(content.edges).some((edge) => (edge.source.nodeId === node.id || edge.target.nodeId === node.id) && TRAVELLED.includes(resolveEdgeFactory(content, edge).role))
   if (travelled) return false
   const frame = footprintBounds(node)
@@ -175,9 +177,19 @@ export function onlyFrames(content: DiagramContent, node: NodeItem): boolean {
   })
 }
 
+/**
+ * A note that only says words, the other shape that needs no concept of the catalogue: it is a note and no
+ * concept, it takes no part in a run, and no connector begins or ends at it.
+ */
+export function onlySays(content: DiagramContent, node: NodeItem): boolean {
+  if (node.kind !== 'note' || node.concept !== undefined) return false
+  if (hasPartInRun(content, node)) return false
+  return !Object.values(content.edges).some((edge) => edge.source.nodeId === node.id || edge.target.nodeId === node.id)
+}
+
 function everyShapeAConcept(doc: ArchDocument): string[] {
   return [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) =>
-    Object.values(content.nodes).flatMap((node) => (conceptById(node.concept) || onlyFrames(content, node) ? [] : [`${node.id} is no concept of the catalogue.`])),
+    Object.values(content.nodes).flatMap((node) => (conceptById(node.concept) || onlyFrames(content, node) || onlySays(content, node) ? [] : [`${node.id} is no concept of the catalogue.`])),
   )
 }
 
@@ -263,7 +275,7 @@ function builtInPlays(doc: ArchDocument): string[] {
 
 /** How a drawing runs, a relation at a time: the ones `factory/factory.test.ts` holds every example with scenarios to. */
 export const FACTORY_STANDARDS: readonly Standard[] = [
-  { name: 'every shape is a concept of the catalogue, or a zone that only frames shapes', problems: everyShapeAConcept },
+  { name: 'every shape is a concept of the catalogue, a zone that only frames shapes or a note that only says words', problems: everyShapeAConcept },
   { name: 'there is nothing to fix', problems: nothingToFix },
   { name: 'each scenario can happen', problems: ofEachScenario((_doc, graph, scenario) => checkScenario(graph, scenario).map((problem) => `${problem.level}, ${problem.code}: ${problem.say}`)) },
   { name: 'there is nothing to fix with each scenario in hand', problems: ofEachScenario((doc, graph, scenario) => adviseFactory(doc, graph, scenario).filter((row) => toFix(row.level)).map((row) => `${row.level}, ${row.code}: ${row.say}`)) },

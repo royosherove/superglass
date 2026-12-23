@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { nodeBaseY } from '../../model/geometry'
 import type { ID, NodeItem } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import type { Ray3 } from './axisMath'
 import { rayEntry } from './dropTarget'
 import { draggedHandle, handleFamily, useHandleState } from './handleStore'
@@ -27,7 +27,8 @@ export interface SeveralHandlesProps {
  * shape next to an arrow moves the selection freely, it does not lift it or hold it to one axis.
  */
 export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
-  const doc = useDoc((s) => s.doc)
+  // The drawing as the stage draws it: the handles stand of the shapes as the phase shown has them.
+  const doc = useDocWithShapesOnStage()
   const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
   const key = nodeIds.join(' ')
   const nodes = useMemo(

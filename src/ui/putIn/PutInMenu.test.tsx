@@ -94,7 +94,7 @@ describe('the menu of "Put in…"', () => {
     openFor('agent')
     key('ArrowUp')
     key('ArrowRight')
-    expect(texts().slice(5).map((text) => text.split(/(?<=[a-z]|[A-Z]{2})(?=[A-Z][a-z ])/)[0])).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', 'Cloud account', 'Region', 'Virtual network', 'Availability zone', 'Public subnet', 'Private subnet', 'Security group', 'Site', 'Rack', 'VLAN', 'Data lake', 'Trust boundary', 'Legend', 'Zone'])
+    expect(texts().slice(5).map((text) => text.split(/(?<=[a-z]|[A-Z]{2})(?=[A-Z][a-z ])/)[0])).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Strands Box', 'Tenant', 'System boundary', 'Deployment node', 'Cloud account', 'Region', 'Virtual network', 'Availability zone', 'Public subnet', 'Private subnet', 'Security group', 'Site', 'Rack', 'VLAN', 'Data lake', 'Trust boundary', 'Legend', 'Response phase', 'Zone'])
   })
 
   it('has its first row lit when it opens: Down and Enter take the second kind, in one step', () => {

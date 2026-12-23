@@ -914,7 +914,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     const products = [...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map((shape) => shape.id)
     // And the shapes of the pack "Data platforms", the last that came.
     const dataPlatforms = packGroups().find((pack) => pack.pack === 'data-platforms')?.concepts.map((shape) => shape.id) ?? []
-    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // And the shapes of the pack "Incident response": "evidence", the name of one, is an everyday word of a shape of the abstract bindings.
+    const incidentResponse = packGroups().find((pack) => pack.pack === 'incident')?.concepts.map((shape) => shape.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

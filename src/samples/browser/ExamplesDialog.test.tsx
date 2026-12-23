@@ -131,11 +131,11 @@ describe('ExamplesDialog', () => {
     expect(network.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 19 shapes')
   })
 
-  it('shows the threats to a rider’s app under “Security”, with the same drawing in layers, the trust levels on storeys, the attack tree, the data flows and the ride request after it, and not on “Start here”, its two phases said first of its facts', () => {
+  it('shows the threats to a rider’s app under “Security”, with the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request and the stolen access key after it, and not on “Start here”, its two phases said first of its facts', () => {
     open()
     expect(shown()).not.toContain('threats-and-fixes')
     show('Security')
-    expect(shown()).toEqual(['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request'])
+    expect(shown()).toEqual(['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key'])
     const layered = card('threats-in-layers')
     expect(layered.querySelector('.ex-card__name')?.textContent).toBe("Threats to a rider's app, in layers")
     expect(layered.querySelector('.ex-card__desc')?.textContent).toBe('The same threat model on two layers, the bike share below and what was found above: in 3D each warning points down at what it strikes.')

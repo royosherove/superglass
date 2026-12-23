@@ -25,8 +25,8 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
 - A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md),
   [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data platforms](../data-platforms/README.md),
-  [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
-  [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+  [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

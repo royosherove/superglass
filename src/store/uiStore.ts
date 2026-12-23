@@ -455,8 +455,13 @@ function shownUnderPhase(holds: PhaseHolds, nodeIds: readonly ID[] | null, by: '
 }
 
 let toastSeq = 0
-/** The timer that takes each toast down again, by toast id. */
+/** The timer that takes each toast down again, by toast id: only a toast on the pile has one. */
 const toastTimers = new Map<number, ReturnType<typeof setTimeout>>()
+/** Gives the timer of a toast back, where it has one. */
+function stopToastTimer(id: number): void {
+  clearTimeout(toastTimers.get(id))
+  toastTimers.delete(id)
+}
 /**
  * The toasts whose time is up at this moment: the timer is taking them down. Whoever hears the toasts change
  * tells by it a toast that ran out from one that was taken back (src/ui/chrome/toastList.ts).
@@ -790,8 +795,12 @@ export const useUI = create<UIState>()((set, get) => ({
     // The same thing said again while it is still up is not said twice: it stays up for as long again.
     const up = get().toasts.find((t) => t.message === message && t.tone === tone)
     const id = up ? up.id : ++toastSeq
-    if (!up) set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, ...(action !== undefined && { action }) }] }))
-    clearTimeout(toastTimers.get(id))
+    if (!up) {
+      // A toast that makes way for this one leaves the pile with its timer.
+      for (const pushed of get().toasts.slice(0, -3)) stopToastTimer(pushed.id)
+      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, ...(action !== undefined && { action }) }] }))
+    }
+    stopToastTimer(id)
     if (stays) return
     toastTimers.set(
       id,
@@ -804,9 +813,8 @@ export const useUI = create<UIState>()((set, get) => ({
   },
 
   dismissToast: (id) => {
-    clearTimeout(toastTimers.get(id))
-    toastTimers.delete(id)
-    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+    stopToastTimer(id)
+    if (get().toasts.some((t) => t.id === id)) set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
   },
 }))
 

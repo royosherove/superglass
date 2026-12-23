@@ -406,6 +406,9 @@ threat-legend e5559cc9e43ee8dd
 threat-and c710a7e24fb2e2ee
 threat-or 6d88444dbd7b1951
 threat-step 5a944b5b65e6c19f
+incident-case cf463e997e5eb4b5
+incident-phase 33f22cb1551ccf1d
+incident-evidence 6a9f8d7316bf5e7f
 azure-virtual-machines 58db1aae954e28a2
 azure-virtual-machine-scale-sets c7f904f6955bfdaa
 azure-static-web-apps 5a12cbec7fa44680

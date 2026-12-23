@@ -68,6 +68,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
+- [Incident response](incident/README.md) (`incident`, 3 shapes): The shapes of an incident response playbook: what went wrong, the parts of the response and
+  the evidence.
 - [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
   Power.
 - [Models](models/README.md) (`models`, 9 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an

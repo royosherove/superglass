@@ -3,7 +3,7 @@ import type { SequenceEvent } from '../sequence/sequenceRead'
 import { openedSays } from '../words'
 import { plantuml } from './format'
 import { importer } from './index'
-import { diagramOf, sequenceOf } from './testing/text'
+import { diagramOf, refusalOf, sequenceOf } from './testing/text'
 
 type Note = Extract<SequenceEvent, { kind: 'note' }>
 
@@ -146,6 +146,65 @@ describe('the notes of a PlantUML sequence diagram, as the walk hands them on', 
   })
 })
 
+describe('the end of a PlantUML note of several lines, and a line of the preprocessor inside one', () => {
+  it.each(['end note', 'endnote', 'end  note', 'end\tnote', 'end \t note', 'END NOTE', 'End Note', 'ENDNOTE', 'EndNote'])('ends a note at "%s": capitals are read as small letters, and blanks and tabs between the two words as one blank or none', (end) => {
+    const made = read('Typesetter -> Press: Lock the forme', 'note over Press', 'Ink is low', end, 'Press --> Typesetter: Proof pulled', 'Typesetter -> Press: Again')
+    expect(made.notes).toEqual([{ at: [1], words: 'Ink is low' }])
+    expect([made.messages, made.leftOut]).toEqual([3, {}])
+  })
+
+  it.each([
+    ['hnote', 'end note'],
+    ['rnote', 'end note'],
+    ['hnote', 'end rnote'],
+    ['rnote', 'END HNOTE'],
+    ['note', 'endhnote'],
+    ['note', 'End Rnote'],
+  ])('ends a %s at "%s": any of the three words of a note ends any of them, and no line after it is a word of the note', (word, end) => {
+    const made = read('Typesetter -> Press: Lock the forme', `${word} over Press`, 'Ink is low', end, 'Press --> Typesetter: Proof pulled')
+    expect(made.notes).toEqual([{ at: [1], words: 'Ink is low' }])
+    expect([made.messages, made.leftOut]).toEqual([2, {}])
+  })
+
+  it('ends a note that it does not read at the same end words, and reads the lines after it', () => {
+    const made = read('Typesetter -> Press: Lock the forme', 'note top of Press', 'Above', 'END NOTE', 'hnote over [Binder]', 'Aside', 'end  note', 'Press --> Typesetter: Proof pulled')
+    expect([made.labels, made.notes, made.messages]).toEqual([['Typesetter', 'Press'], [], 2])
+    expect(made.leftOut).toEqual({ notes: 2 })
+  })
+
+  it('keeps a line that begins with the end word and goes on as a line of the note: the note ends at the end word alone on its line', () => {
+    const made = read('Typesetter -> Press: Lock the forme', 'note over Press', 'Ink is low', 'end note now', 'end notes', 'endnote', 'Press --> Typesetter: Proof pulled')
+    expect(made.notes).toEqual([{ at: [1], words: 'Ink is low\nend note now\nend notes' }])
+    expect([made.messages, made.leftOut]).toEqual([2, {}])
+  })
+
+  it('leaves a line of the preprocessor inside a note out of its words and counts it, begins no run of lines at it, and counts it inside a note that it does not read too', () => {
+    const made = read(
+      'Typesetter -> Press: Lock the forme',
+      'note over Press',
+      '!include /opt/parts/ink.puml',
+      'Ink is low',
+      '  !if %true()',
+      'Fetch a tin',
+      '!endif',
+      'end note',
+      'note top of Press',
+      '!define TIN 1',
+      'Above',
+      'end note',
+      'Press --> Typesetter: Proof pulled',
+    )
+    expect(made.notes).toEqual([{ at: [1], words: 'Ink is low\nFetch a tin' }])
+    expect(made.messages).toBe(2)
+    expect(made.leftOut).toEqual({ preprocessor: 4, notes: 1 })
+  })
+
+  it('refuses a block of no message whose note holds a line that names another file as one whose messages may stand there', () => {
+    expect(refusalOf(diagramOf('participant Press', 'note over Press', '!include /opt/parts/press.puml', 'end note'))).toEqual({ kind: 'own', key: 'macros' })
+    expect(refusalOf(diagramOf('participant Press', 'note over Press', '!define TIN 1', 'end note'))).toEqual({ kind: 'own', key: 'sequence' })
+  })
+})
+
 describe('the story of a PlantUML sequence diagram with a note, a block and a divider', () => {
   it('tells the note, the heads of the block and the divider as steps between the messages, where they stand in the file, and no longer says the note and the divider as left out', async () => {
     const made = await importer.read(
@@ -179,5 +238,19 @@ describe('the story of a PlantUML sequence diagram with a note, a block and a di
     expect(openedSays(plantuml, 'press.puml', made, importer)).toBe(
       'Opened “press.puml” as a new diagram, laid out by Superglass in its own colours. Its 7 steps are a story: press Play to walk them, and open Story to read their words. Left out: 1 block, read as one run of messages. The PlantUML file stays as it is.',
     )
+  })
+
+  it.each(['END NOTE', 'end  note', 'End\tNote'])('tells the four steps of a file whose note ends at "%s"', async (end) => {
+    const made = await importer.read(diagramOf('Typesetter -> Press: Lock the forme', 'hnote over Press', 'Ink is low', end, 'Press --> Typesetter: Proof pulled', 'Typesetter -> Press: Again'), 'press.puml')
+    if ('refused' in made) throw new Error(`refused: ${JSON.stringify(made.refused)}`)
+    expect(made.doc.factory?.scenarios?.[0]?.steps.map((step) => step.say)).toEqual(['Typesetter to Press: Lock the forme', 'Note at Press: Ink is low', 'Press to Typesetter: Proof pulled', 'Typesetter to Press: Again'])
+    expect([made.storySteps, made.leftOut]).toEqual([4, []])
+  })
+
+  it('says a line of the preprocessor inside a note as one that was not run, and tells no word of it', async () => {
+    const made = await importer.read(diagramOf('Typesetter -> Press: Lock the forme', 'note over Press', 'Ink is low', '!include /opt/parts/ink.puml', 'end note'), 'press.puml')
+    if ('refused' in made) throw new Error(`refused: ${JSON.stringify(made.refused)}`)
+    expect(made.doc.factory?.scenarios?.[0]?.steps.map((step) => step.say)).toEqual(['Typesetter to Press: Lock the forme', 'Note at Press: Ink is low'])
+    expect(openedSays(plantuml, 'press.puml', made, importer)).toContain('Left out: 1 line of the preprocessor, not run.')
   })
 })

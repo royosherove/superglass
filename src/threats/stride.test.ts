@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conceptById } from '../model/defaults'
+import { conceptById, SHIPPED_PACKS } from '../model/defaults'
 import { INCIDENT, kindsOfLabel, kindsSaid, STRIDE, STRIDE_MARK } from './stride'
 import { made, storeys } from './testing'
 import type { Made } from './testing'
@@ -50,8 +50,9 @@ describe('the six kinds of STRIDE', () => {
     expect(conceptById(STRIDE_MARK)).toMatchObject({ name: 'STRIDE mark', hint: STRIDE.map((kind) => kind.name).join(', ') })
   })
 
-  it('name the shape that says what went wrong by one id', () => {
+  it('name the shape that says what went wrong by one id, the id of the Incident of the pack Incident response', () => {
     expect(INCIDENT).toBe('incident-case')
+    expect(SHIPPED_PACKS.find((pack) => pack.id === 'incident')?.shapes.find((shape) => shape.id === INCIDENT)?.name).toBe('Incident')
   })
 })
 

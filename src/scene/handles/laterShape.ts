@@ -1,9 +1,10 @@
 import type { ThreeEvent } from '@react-three/fiber'
+import { isSankeyBar } from '../../geometry/sankeyBar'
 import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
 import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, withShapesOnStage } from '../../store/shapeOnStage'
+import { bendsAsideFrom, otherPlaceFrom, withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
 import { nameInRoom } from '../../ui/phases/words'
@@ -11,13 +12,11 @@ import { beginHandleDrag } from './drag'
 import { zonePassengers } from './moveSet'
 
 /*
- * A shape that the stage draws as another shape than the file's (a phase is shown from which it is another
- * shape) is not resized by its handles. A size set by hand is the shape's in every phase, and the size under
- * the handles is the other shape's: the handle says where the shape of the file is resized.
- *
- * A shape that the stage draws at a place that it says of a later phase is not resized or turned there: a
- * handle starts from the place of the file and would write a place that the stage does not show. It writes
- * nothing and says where the shape is changed.
+ * A size made by hand (a pull on a handle that sizes shapes, Make taller, Make shorter, Make the same size, the
+ * fields of a size) starts from the drawing as the stage draws it and counts from the phase in hand on
+ * (`sizedApart`, `sizesFromPhaseOn`). A bar of a Sankey is one in every phase: its Sankey lays its width, its
+ * depth and its place. So is a zone, which the writer of the store keeps so by itself. A turn is of every phase,
+ * about the middle where the stage draws the shape.
  *
  * A move made by hand (a drag, the arrow keys, the arrows and the square of the handle) starts from the drawing
  * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`), and so do Align and Space
@@ -30,18 +29,13 @@ import { zonePassengers } from './moveSet'
  * bend points that are not seen stay, and Tidy the connectors and Arrange write nothing and say which phase to show.
  */
 
-/** Why the handle resized nothing, and where it does. */
-export function anotherShapeSays(from: Pick<Phase, 'name'>): string {
-  return `From ${nameInRoom(from.name)} on this shape is drawn as a different shape. Show an earlier phase to resize it.`
-}
-
-/** What would write the place of a shape for every phase: its handles, a move, Align or Space evenly that takes a zone along, and Arrange. */
-export type ShapeAct = 'resize' | 'turn' | 'move' | 'arrange'
+/** What would write the place of a shape for every phase: a frame round several shapes with a bar of a Sankey among them, a move, Align or Space evenly that takes a zone along, and Arrange. */
+export type ShapeAct = 'resize' | 'move' | 'arrange'
 
 /** The acts that write what rides along in a zone too. */
 const WRITES_RIDERS: readonly ShapeAct[] = ['move', 'arrange']
 
-/** Why nothing was resized, turned or moved, and where it is. */
+/** Why nothing was resized, moved or arranged, and where it is. */
 export function otherPlaceSays(from: Pick<Phase, 'name'>, act: ShapeAct): string {
   return `From ${nameInRoom(from.name)} on this shape stands in another place. Show an earlier phase to ${act} it.`
 }
@@ -72,9 +66,43 @@ export function movesFromPhaseOn(nodeIds: readonly ID[]): boolean {
   return !nodeIds.some((id) => doc.nodes[id]?.kind === 'zone')
 }
 
+/** Those shapes in two lists: the bars of a Sankey among them, and the rest in their order. */
+function barsApart(nodeIds: readonly ID[]): { bars: ID[]; rest: ID[] } {
+  const { doc } = useDoc.getState()
+  const bars = nodeIds.filter((id) => isSankeyBar(doc, id))
+  return { bars, rest: bars.length === 0 ? [...nodeIds] : nodeIds.filter((id) => !bars.includes(id)) }
+}
+
+/** The shapes of one write of a size made by hand, and whether the write counts from the phase in hand on. */
+export interface SizedPart {
+  ids: ID[]
+  fromPhaseOn: boolean
+}
+
 /**
- * The drawing that a move takes its starts from: as the stage draws it where the move counts from the phase in
- * hand on, so that what is moved, lined up and routed is what is seen; the file where the move is of every phase.
+ * THE ONE QUESTION of a size made by hand that is written shape by shape (the handle of the height, Make taller,
+ * Make shorter, the fields of a size): those shapes in the parts that are written apart. The size of a bar of a
+ * Sankey is of every phase, that of every other shape counts from the phase in hand on. A part with no shape is
+ * left out.
+ */
+export function sizedApart(nodeIds: readonly ID[]): SizedPart[] {
+  const { bars, rest } = barsApart(nodeIds)
+  return [{ ids: rest, fromPhaseOn: true }, { ids: bars, fromPhaseOn: false }].filter(({ ids }) => ids.length > 0)
+}
+
+/**
+ * `sizedApart` for a size that is written of all those shapes at once, with their places (a handle of the frame
+ * of a shape or of several, Make the same size): it counts from the phase in hand on where no bar of a Sankey
+ * is among them, and is of every phase where one is.
+ */
+export function sizesFromPhaseOn(nodeIds: readonly ID[]): boolean {
+  return barsApart(nodeIds).bars.length === 0
+}
+
+/**
+ * The drawing that a move or a size made by hand takes its starts from: as the stage draws it where the act
+ * counts from the phase in hand on, so that what is moved, sized, lined up and routed is what is seen; the file
+ * where the act is of every phase.
  */
 export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
   const { doc } = useDoc.getState()
@@ -82,15 +110,21 @@ export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
 }
 
 /**
- * The recipe that ends a move which counted from the phase in hand on: each moved shape is held to what a file
- * is held to (the model's `shapesSettled`), so an entry of a later phase that says the place where the shape now
- * stands already goes, as it would when the file is read. A shape that says nothing of later phases is left.
+ * The recipe that ends a move or a size which counted from the phase in hand on: each such shape is held to what
+ * a file is held to (the model's `shapesSettled`), so an entry of a later phase that says the place where the
+ * shape now stands, or the size that it now has, goes, as it would when the file is read. A shape that says
+ * nothing of later phases is left.
  */
 export const movedSettled = shapesSettled
 
 /** `movedSettled` at the end of a drag of the shapes of `starts`, inside its step of Undo. Nothing for a move of every phase. */
 export function settleDragged(fromPhaseOn: boolean, starts: ReadonlyMap<ID, unknown>): void {
   if (fromPhaseOn) useDoc.getState().apply(movedSettled([...starts.keys()]))
+}
+
+/** `movedSettled` for each part of a size made by hand that counted from the phase in hand on, as a write of the store or of a run of presses lays it. */
+export function settleSized(parts: readonly SizedPart[], write: (recipe: (draft: ArchDocument) => void) => void = (recipe) => useDoc.getState().apply(recipe)): void {
+  for (const { ids, fromPhaseOn } of parts) if (fromPhaseOn) write(movedSettled(ids))
 }
 
 /** True where the act would write such a shape: it then writes nothing and says why. For a move with a zone and for the commands that arrange. */
@@ -152,11 +186,3 @@ export function placeRefusedAtHandle(e: ThreeEvent<PointerEvent>, nodeIds: reado
   return from !== undefined
 }
 
-/** True where one of those shapes is drawn as another shape than the file's: the handle resizes nothing, writes nothing and says why. */
-export function resizeRefused(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], handleId: string, cursor: string): boolean {
-  const { doc } = useDoc.getState()
-  const from = nodeIds.map((id) => doc.nodes[id] && anotherShapeFrom(doc, doc.nodes[id])).find((phase) => phase !== undefined)
-  if (!from) return false
-  saysAtHandle(e, handleId, 'resize', cursor, anotherShapeSays(from))
-  return true
-}

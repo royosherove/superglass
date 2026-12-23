@@ -319,11 +319,14 @@ describe('describeDocument, of a shape that links to another diagram', () => {
     expect(describeDocument(createDocument('Empty'))).not.toContain('States:')
   })
 
-  it.each(SAMPLES.map((sample) => sample.id))('%s: an example has no state, and its outline no line of states', (id) => {
+  /** The examples in which a shape says a state, each with the line of states of its outline. An example that is not named says none. */
+  const SAYS_STATES: Readonly<Record<string, string>> = { 'stolen-access-key': 'States: "planned" 2' }
+
+  it.each(SAMPLES.map((sample) => sample.id))('%s: an example says a state only where it is named for it, and its outline has a line of states only then', (id) => {
     const doc = loadSample(id)!
     const shapes = [doc, ...Object.values(doc.diagrams ?? {})].flatMap((content) => Object.values(content.nodes))
-    expect(shapes.filter((shape) => shape.state !== undefined)).toEqual([])
-    expect(describeDocument(doc)).not.toMatch(/^\s*States:/m)
+    expect(shapes.some((shape) => shape.state !== undefined)).toBe(id in SAYS_STATES)
+    expect(describeDocument(doc).split('\n').filter((line) => /^\s*States:/.test(line))).toEqual(id in SAYS_STATES ? [SAYS_STATES[id]] : [])
   })
 
   it('counts the states in use in one line behind the phases, a diagram inside counted too, the word as its first shape writes it', () => {

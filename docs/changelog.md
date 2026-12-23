@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- With a later phase shown, a resize counts from that phase on. Pull a handle of a shape, press
+  Make taller or Make shorter, choose Make the same size, or type into Width, Depth or Height in
+  the options: the shape has that size in that phase and after it, and earlier phases keep it as
+  it was. The status bar says so the first time, and Undo takes the resize back. A zone and a bar
+  of a Sankey keep one size in every phase.
+- File, Browse examples has a first incident response playbook on the tab "Security": "A stolen
+  access key". The roles that answer stand above, the response in the middle in four parts
+  (detect and analyse, contain, eradicate and recover, afterwards) with the steps of each one
+  under the other, and what is involved below. Press 3D in the bar to see the three layers apart.
+  In the Story view Space plays it, and the keys ' and ; go a step on and back, with notes for
+  whoever leads the exercise. Save a copy and make it yours: set the state of a step, change who
+  owns it, record a decision at a fork. It is drawn with the shapes of today and wears no STRIDE
+  mark yet. It follows the public incident response playbooks of AWS samples in our own words,
+  and nothing of a playbook is run.
+- A new pack of shapes, Incident response, for drawing how a team answers a security incident.
+  It has three shapes. Incident is what went wrong, as the team names it. Response phase is a
+  zone for one part of the response, such as containment, with its steps inside. Evidence is
+  something kept as proof. Find them in the Library and under "Shape…" in Incident response, or
+  type incident, evidence or response phase after "/". "Put in…" offers the Response phase when
+  an Incident or an Evidence is selected. The three are plain outlines: none has a picture of
+  its own. The steps, forks, signals and people of a playbook are shapes of the other packs. A
+  STRIDE mark of Threat modelling, grouped with an Incident, says its kind.
 - A large drawing whose shapes change size again and again, as when an agent lays it out anew,
   no longer makes the browser tab keep more and more memory during a long sitting.
 - In Settings, Agent's style guide, when the app's server is slow to answer: a text you type after
@@ -59,7 +81,8 @@
   counts a note or a divider as left out only where the story does not tell it.
 - A connector that says "trusts" is a double line in a saved SVG and PDF too, as on the stage: two
   thin lines with the page between them, round its bends, beside its label, with its dashes and
-  its arrowhead. Before, the saved file drew one plain line. Slides and the 3D model file still
+  its arrowhead. Before, the saved file drew one plain line. Where two shapes stand so close
+  that the pair has no room, the saved file keeps one line. Slides and the 3D model file still
   draw one line. We looked at the SVG in Chrome and at the PDF as Ghostscript draws it.
 - A loop now comes with its two shapes when you copy them. Select two shapes that have a loop
   between them and press Ctrl+D (Cmd+D on a Mac): the copies have the loop too, with its colour,
@@ -95,9 +118,8 @@
   a "width", a "depth" or a "height" to an entry of the shape's "later". With that phase shown the
   shape is drawn in that size, on the stage and in the pictures of that phase; earlier phases keep
   the size it starts with. The shape's options say so under "About it", for example 'From "Pilot"
-  on: resized.', with "Take it back". The handles and the fields Width, Depth and Height do not
-  write such a size yet: they change the size the shape starts with, in every phase. An older
-  copy of the app leaves that size out when it saves the file.
+  on: resized.', with "Take it back". An older copy of the app leaves that size out when it saves
+  the file.
 - A sticky note keeps code as you type it. In the note's editor, put lines between two fences (a line
   of three backticks or three tildes before them and after them): the look beside the field shows them
   in a monospace font, letter for letter, and their stars, dashes and hashes stay signs. On the canvas

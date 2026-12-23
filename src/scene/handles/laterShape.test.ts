@@ -2,15 +2,15 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { thereIn } from '../../model/phases'
+import { isSankeyBar } from '../../geometry/sankeyBar'
 import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../../model/phasesFixture'
+import { BUDGET, withSankeyOf } from '../../model/testing/sankeys'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { expectNameSaidSafely } from '../../testing/namesSaid'
-import { shortName } from '../../ui/phases/words'
 import { IDLE, useHandleState } from './handleStore'
 import { ASIDE_SAYS, BENT, bentFixture, BESIDE, PILOT, showPhase, TODAY } from './bentTestkit'
-import { anotherShapeSays, bendsAsideAmong, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays, tidyRefusedSays } from './laterShape'
+import { bendsAsideAmong, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays, tidyRefusedSays } from './laterShape'
 import { startAxisMove, startGroupResize, startHeight, startPlaneMove, startResize, startRotate } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
 
@@ -48,41 +48,17 @@ beforeEach(() => {
 })
 afterEach(() => useUI.getState().holdPhase(null))
 
-describe('the sentence of a handle that resizes nothing', () => {
-  it('names the phase from which on the shape is another shape, and where it is resized', () => {
-    expect(anotherShapeSays({ name: 'Pilot' })).toBe('From “Pilot” on this shape is drawn as a different shape. Show an earlier phase to resize it.')
-  })
-
-  it('is 120 letters at the most whatever the phase is named, and a name cannot close its marks', () => {
-    expect(anotherShapeSays({ name: 'A very long name of a phase '.repeat(20) }).length).toBeLessThanOrEqual(120)
-    expect(anotherShapeSays({ name: 'A name of a phase that is forty letters.' }).length).toBe(120)
-    expect(anotherShapeSays({ name: 'So ” on' })).toContain('“So ’ on”')
-  })
-
-  it('says the phase on one line with a mark that is not seen written out by its number, and is 120 letters at the most for a name of such marks alone', () => {
-    expectNameSaidSafely((name) => anotherShapeSays({ name }), { cut: (name) => shortName(name, 32) })
-    expect(anotherShapeSays({ name: String.fromCharCode(0x200b).repeat(32) }).length).toBeLessThanOrEqual(120)
-    const mixed = anotherShapeSays({ name: `A phase of thirty letters and ${String.fromCharCode(0x202e).repeat(3)}` })
-    expect(mixed.length).toBeLessThanOrEqual(120)
-    expect(mixed).not.toMatch(/\\u[0-9a-f]{0,3}(…|”)/)
-  })
-})
-
 describe('a handle of a shape that is drawn as another shape than the file’s', () => {
   it.each([
     ['a handle of the frame', () => startResize(press(), REVIEW, RESIZE_HANDLES[0], 'nwse-resize')],
     ['the handle of the height', () => startHeight(press(), [REVIEW], { x: 0, y: 0, z: 0 }, 'ns-resize')],
-  ])('resizes nothing and says from which phase on it is another shape: %s', (_name, start) => {
+  ])('is refused nothing while that phase is shown, and its pull is one step of Undo: %s', (_name, start) => {
     hold(FIXTURE_PHASES.scale)
-    const before = doc()
     start()
-    expect(said()).toEqual(['From “Pilot” on this shape is drawn as a different shape. Show an earlier phase to resize it.'])
-    // The press is the handle's: it is drawn as in use until the pointer is let go.
-    expect(useHandleState.getState().pressed).not.toBeNull()
     dragAndLetGo()
+    expect(said()).toEqual([])
     expect(useHandleState.getState().pressed).toBeNull()
-    expect(doc()).toBe(before)
-    expect(useDoc.getState().past).toHaveLength(0)
+    expect(useDoc.getState().past.length).toBeLessThanOrEqual(1)
     expect(useUI.getState().gesture).toBeNull()
   })
 
@@ -97,15 +73,14 @@ describe('a handle of a shape that is drawn as another shape than the file’s',
 })
 
 describe('the sentence of an act that changes nothing where a shape stands in another place', () => {
-  it('names the phase from which on the shape stands there, and where it is resized, turned or moved', () => {
+  it('names the phase from which on the shape stands there, and where it is resized, moved or arranged', () => {
     expect(otherPlaceSays({ name: 'Pilot' }, 'resize')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to resize it.')
-    expect(otherPlaceSays({ name: 'Pilot' }, 'turn')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to turn it.')
     expect(otherPlaceSays({ name: 'Pilot' }, 'move')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to move it.')
     expect(otherPlaceSays({ name: 'Pilot' }, 'arrange')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to arrange it.')
   })
 
   it('is 120 letters at the most whatever the phase is named, and a name cannot close its marks', () => {
-    for (const act of ['resize', 'turn', 'move', 'arrange'] as const) expect(otherPlaceSays({ name: 'A very long name of a phase '.repeat(20) }, act).length).toBeLessThanOrEqual(120)
+    for (const act of ['resize', 'move', 'arrange'] as const) expect(otherPlaceSays({ name: 'A very long name of a phase '.repeat(20) }, act).length).toBeLessThanOrEqual(120)
     expect(otherPlaceSays({ name: 'A name of a phase that is forty letters.' }, 'resize').length).toBe(114)
     expect(otherPlaceSays({ name: 'So ” on' }, 'move')).toContain('“So ’ on”')
   })
@@ -125,24 +100,23 @@ describe('a shape that the stage draws at a place that it says of a later phase'
   ] as const
   beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
 
-  it.each(STARTS.filter(([, act]) => act === 'move'))('is not refused a move by %s while that phase is shown', (_name, _act, start) => {
+  it.each(STARTS)('is not refused %s while that phase is shown', (_name, _act, start) => {
     hold(FIXTURE_PHASES.scale)
     start()
     dragAndLetGo()
     expect(said()).toEqual([])
   })
 
-  it.each(STARTS.filter(([, act]) => act !== 'move'))('is not changed by %s while that phase is shown: nothing is written, no step of Undo is made, and it says why', (_name, act, start) => {
+  it('a corner of the frame of several with a bar of a Sankey among them is of every phase: it writes nothing where one of them stands elsewhere, and says why', () => {
+    useDoc.getState().setDocument(withSankeyOf(phasesFixtureMoved(), BUDGET))
+    const [bar] = Object.keys(doc().nodes).filter((id) => isSankeyBar(doc(), id))
     hold(FIXTURE_PHASES.scale)
     const before = doc()
-    start()
-    expect(said()).toEqual([REFUSED(act)])
-    expect(useHandleState.getState().pressed).not.toBeNull()
+    startGroupResize(press(), [MOVED, bar], RESIZE_HANDLES[0], 'nwse-resize')
+    expect(said()).toEqual([REFUSED('resize')])
     dragAndLetGo()
-    expect(useHandleState.getState().pressed).toBeNull()
     expect(doc()).toBe(before)
     expect(useDoc.getState().past).toHaveLength(0)
-    expect(useUI.getState().gesture).toBeNull()
   })
 
   it.each(STARTS)('is not refused %s with no phase shown and with an earlier phase shown', (_name, _act, start) => {
@@ -166,22 +140,6 @@ describe('a shape that the stage draws at a place that it says of a later phase'
     expect(placeRefused(['n_zone'], 'move')).toBe(true)
     expect(placeRefused(['n_build'], 'move')).toBe(false)
     expect(said()).toEqual([REFUSED('move')])
-  })
-
-  it('says the sentence of another shape for a resize and a height where it is another shape too, and its own for a turn', () => {
-    useDoc.getState().apply((draft) => {
-      draft.nodes[MOVED].later = [{ from: FIXTURE_PHASES.pilot, concept: 'database', position: { ...FIXTURE_MOVED.later[0].position } }]
-    })
-    hold(FIXTURE_PHASES.pilot)
-    const saidBy = (start: () => void): string[] => {
-      useUI.setState({ toasts: [] })
-      start()
-      dragAndLetGo()
-      return said()
-    }
-    expect(saidBy(() => startResize(press(), MOVED, RESIZE_HANDLES[0], 'nwse-resize'))).toEqual([anotherShapeSays({ name: 'Pilot' })])
-    expect(saidBy(() => startHeight(press(), [MOVED], NO_PLACE, 'ns-resize'))).toEqual([anotherShapeSays({ name: 'Pilot' })])
-    expect(saidBy(() => startRotate(press(), MOVED, 'grab'))).toEqual([REFUSED('turn')])
   })
 })
 

@@ -1,0 +1,9 @@
+{
+  "name": "Response phase",
+  "hint": "One part of a response, such as containment: its steps stand inside",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#0e9488", "opacity": 0.06, "stroke": "#0e9488", "strokeWidth": 1 },
+  "run": { "role": "none" },
+  "order": 4673
+}

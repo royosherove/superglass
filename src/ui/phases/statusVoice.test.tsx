@@ -21,7 +21,7 @@ import type { HintContext } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { PhaseRows } from './marks'
-import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, tookOwnColours, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
+import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, resizedFromPhaseOn, resizedInEveryPhase, tookOwnColours, turnedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -34,7 +34,8 @@ const IN_SHORT = 'This run is of all phases at once.'
 const ONE_SHAPE = 'This shape is there from the first phase. Its options say “Comes in with”. To draw into a later phase, open the tab “Phases”.'
 const REVIEW_MOVED = '“Review” moved in every phase.'
 const REVIEW_MOVED_FROM_PILOT = '“Review” moved from “Pilot” on. Earlier phases keep it where it was.'
-const REVIEW_CHANGED = '“Second look” changed in every phase: a shape has one name, size and look.'
+const REVIEW_CHANGED = '“Second look” changed in every phase: a shape has one name and look.'
+const REVIEW_RESIZED_FROM_PILOT = '“Review” resized from “Pilot” on. Earlier phases keep it as it was.'
 const NOTHING = { shapes: [], connectors: [] }
 const OUTSIDE: readonly AnyView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added']
 let host: HTMLElement
@@ -239,7 +240,8 @@ describe('a move made with a later phase in hand, and how the app says it', () =
     const { position, size } = was.nodes.n_review
     act(() => useDoc.getState().updateNode('n_review', { position: { x: position.x + 10 }, size: { width: size.width + 20 } }))
     expect(movedInEveryPhase(was, doc(), PILOT)).toEqual([])
-    expect(changedInEveryPhase(was, doc(), PILOT)).toEqual({ shapes: ['n_review'], connectors: [] })
+    expect(resizedInEveryPhase(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(changedInEveryPhase(was, doc(), PILOT)).toEqual(NOTHING)
   })
 
   it.each([
@@ -333,17 +335,86 @@ describe('a move that counts from the phase in hand on, and how the app says it'
   })
 })
 
-/** The four changes that hold in every phase, each as one write of the store, with what is changed by it. */
+describe('a size made with a later phase in hand, and how the app says it', () => {
+  /** Makes a shape a little wider than the phase in hand draws it, written from that phase on: one write of the store. */
+  const widenFromPhaseOn = (id: string) => useDoc.getState().apply((draft) => void (draft.nodes[id].size.width += 20), { fromPhaseOn: true })
+  /** Makes the shape of the file a little wider: one write of the store, as for a zone. */
+  const widen = (id: string) => useDoc.getState().updateNode(id, { size: { width: doc().nodes[id].size.width + 20 } })
+
+  // The first case of this file whose size counts from the phase in hand on: the sentence is said once in a visit of the page, which a file's run is.
+  it('a size that counts from the phase in hand on is said once in a visit, whole, after the step; a shape that came in with the phase in hand says nothing', () => {
+    vi.useFakeTimers()
+    takeInHand(PILOT)
+    act(() => widenFromPhaseOn('n_reviewer_agent'))
+    expect(said.moved).toBeNull()
+    act(() => widenFromPhaseOn('n_review'))
+    expect(said.moved).toBe(REVIEW_RESIZED_FROM_PILOT)
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    expect(said.moved).toBeNull()
+    act(() => widenFromPhaseOn('n_review'))
+    expect(said.moved).toBeNull()
+  })
+
+  it('sees the shapes that the phase in hand draws in another size while every earlier phase draws them as it did; a pull that also set the middle elsewhere resized and did not move', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() =>
+      useDoc.getState().apply(
+        (draft) => {
+          for (const id of ['n_review', 'n_reviewer_agent']) [draft.nodes[id].size.width, draft.nodes[id].position.x] = [draft.nodes[id].size.width + 20, draft.nodes[id].position.x + 10]
+        },
+        { fromPhaseOn: true },
+      ),
+    )
+    // Review is there in Today and keeps its size there; the reviewer agent came in with Pilot and was resized in the file.
+    expect(resizedFromPhaseOn(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(movedFromPhaseOn(was, doc(), PILOT)).toEqual([])
+    expect(resizedInEveryPhase(was, doc(), PILOT)).toEqual([])
+    expect(changedInEveryPhase(was, doc(), PILOT)).toEqual(NOTHING)
+    for (const inHand of [SCALE, TODAY, undefined]) expect(resizedFromPhaseOn(was, doc(), inHand)).toEqual([])
+    expect(resizedFromPhaseOn(was, { ...doc(), id: 'other' }, PILOT)).toEqual([])
+  })
+
+  it('a step that made the shape another sort of shape from the phase in hand on, which works out another size, did not resize it', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => useDoc.getState().becomeShape(['n_review'], { concept: 'database' }))
+    expect(doc().nodes.n_review.later).toEqual([{ from: PILOT, concept: 'database' }])
+    expect(resizedFromPhaseOn(was, doc(), PILOT)).toEqual([])
+    expect(resizedInEveryPhase(was, doc(), PILOT)).toEqual([])
+  })
+
+  it('a size written into the file itself and a turn are of every phase for a shape that was there before the phase in hand, each said once in a visit', () => {
+    vi.useFakeTimers()
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => widen('n_review'))
+    expect(resizedInEveryPhase(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(resizedFromPhaseOn(was, doc(), PILOT)).toEqual([])
+    expect(resizedInEveryPhase(was, doc(), undefined)).toEqual([])
+    expect(said.moved).toBe('“Review” resized in every phase.')
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    const before = doc()
+    act(() => useDoc.getState().updateNode('n_review', { rotation: 45 }))
+    expect(turnedInEveryPhase(before, doc(), PILOT)).toEqual(['n_review'])
+    expect(turnedInEveryPhase(before, doc(), TODAY)).toEqual([])
+    expect(said.moved).toBe('“Review” turned in every phase.')
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    act(() => [widen('n_review'), useDoc.getState().updateNode('n_review', { rotation: 90 })])
+    expect(said.moved).toBeNull()
+  })
+})
+
+/** The three changes that hold in every phase, each as one write of the store, with what is changed by it. */
 const CHANGES = [
   ['a rename', () => useDoc.getState().updateNode('n_review', { label: 'Second look' }), { shapes: ['n_review'], connectors: [] }],
-  ['a resize', () => useDoc.getState().updateNode('n_review', { size: { width: doc().nodes.n_review.size.width + 20 } }), { shapes: ['n_review'], connectors: [] }],
   ['a change of look', () => useDoc.getState().updateNode('n_review', { style: { fill: '#123456' } }), { shapes: ['n_review'], connectors: [] }],
   ['a change of a connector’s ends', () => useDoc.getState().updateEdge('e_ticket_build', { target: { nodeId: 'n_review' } }), { shapes: [], connectors: ['e_ticket_build'] }],
 ] as const
 
-describe('a rename, a resize, a change of look and of a connector’s ends made with a later phase in hand, and how the app says them', () => {
+describe('a rename, a change of look and of a connector’s ends made with a later phase in hand, and how the app says them', () => {
   // The first case of this file that makes such a change while a later phase is in hand: the sentence is said once in a visit of the page, which a file's run is.
-  it('the first of them is said once in a visit, after its step: not in Bottleneck, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand; a second change of any of the four says nothing', () => {
+  it('the first of them is said once in a visit, after its step: not in Bottleneck, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand; a second change of any of the three says nothing', () => {
     vi.useFakeTimers()
     const rename = (id: string, label: string) => act(() => useDoc.getState().updateNode(id, { label }))
     // In Bottleneck no phase holds the stage, whatever is in hand.
